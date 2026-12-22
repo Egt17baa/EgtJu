@@ -13,11 +13,8 @@ const HOVERS: int = 3
 ## Of the warning, in dB: when it starts, and right before the shot.
 const ALARM_DB: Vector2 = Vector2(-13.0, -5.0)
 const ALARM_PITCH: Vector2 = Vector2(0.85, 1.35)
-## Each kind, by the name of its class: speed of its warning, and how long it lasts with a
-## warning of 1. The ones that nobody knows count as drones.
-const KINDS: Dictionary[StringName, Vector2] = {
-	&"Drone": Vector2(1.25, 0.7), &"Walker": Vector2(1.0, 0.95), &"Guardian": Vector2(0.72, 1.1),
-}
+## Speed of the warning of each kind, by the name of its class.
+const KINDS: Dictionary[StringName, float] = {&"Drone": 1.25, &"Walker": 1.0, &"Guardian": 0.72}
 const FLOOR_PITCH: float = 0.72
 const HOVER_DB: float = -19.0
 ## A drone further than this is not heard.
@@ -25,9 +22,6 @@ const HOVER_REACH: float = 26.0
 const HOVER_SECONDS: float = 0.25
 ## Steps under this weight are those of a robot that walks.
 const HEAVY_STEP: float = 0.3
-## Of the enemies: each one has some of them.
-const SIGNALS: Array[StringName] = [&"charging_started", &"stepped", &"weak_hit", &"damaged", &"shield_lost",
-		&"phase_changed", &"opened", &"staggered", &"strike_aimed"]
 
 
 ## One warning that is sounding.
@@ -57,10 +51,7 @@ func _ready() -> void:
 	for i: int in HOVERS:
 		_hovers.append(_add_player(1.0))
 		_hovering.append(null)
-	# TODO(merge of the enemies): only enemy_spawned stays, and with it the types.
-	for title: StringName in [&"enemy_spawned", &"drone_spawned"] as Array[StringName]:
-		if session.has_signal(title):
-			session.connect(title, _on_spawned)
+	session.enemy_spawned.connect(_on_spawned)
 
 
 func _process(delta: float) -> void:
@@ -95,9 +86,7 @@ static func kind_of(enemy: Node) -> StringName:
 ## The class of the enemy that is there, or nothing.
 func kind_near(at: Vector3, reach: float) -> StringName:
 	var found: StringName = &""
-	# TODO(merge of the enemies): session.enemies.
-	var all: Array = session.get(&"enemies") if &"enemies" in session else session.get(&"drones")
-	for enemy: Node3D in all:
+	for enemy: Enemy in session.enemies:
 		var distance: float = enemy.global_position.distance_to(at)
 		if distance < reach:
 			reach = distance
@@ -110,34 +99,39 @@ func alarms_playing() -> int:
 	return _alarms.filter(func(alarm: Alarm) -> bool: return alarm.player.playing).size()
 
 
-func _on_spawned(enemy: Node3D) -> void:
-	if kind_of(enemy) == &"Drone":
-		_drones.append(enemy)
-	for title: StringName in SIGNALS:
-		var action: Callable = Callable(self, "_on_" + title)
-		# The guardian can come back to fight again.
-		if enemy.has_signal(title) and not enemy.is_connected(title, action):
-			enemy.connect(title, action)
+func _on_spawned(enemy: Enemy) -> void:
+	# The guardian can come back to fight again.
+	if enemy.charging_started.is_connected(_on_charging_started):
+		return
+	enemy.charging_started.connect(_on_charging_started)
+	enemy.stepped.connect(_on_stepped)
+	enemy.weak_hit.connect(_on_weak_hit)
+	enemy.damaged.connect(_on_damaged)
 	# The rest of the burst has its own sound.
-	if not enemy.is_connected(&"fired", _on_fired):
-		enemy.connect(&"fired", _on_fired.bind(enemy))
+	enemy.fired.connect(_on_fired.bind(enemy))
+	if enemy is Drone:
+		_drones.append(enemy)
+	elif enemy is Walker:
+		(enemy as Walker).shield_lost.connect(_on_shield_lost)
+	elif enemy is Guardian:
+		var guardian: Guardian = enemy as Guardian
+		guardian.phase_changed.connect(_on_phase_changed)
+		guardian.opened.connect(_on_opened)
+		guardian.staggered.connect(_on_staggered)
+		guardian.strike_aimed.connect(_on_strike_aimed)
 
 
 ## The warning is over.
-func _on_fired(_origin: Vector3, _direction: Vector3, enemy: Node3D) -> void:
+func _on_fired(_origin: Vector3, _direction: Vector3, enemy: Enemy) -> void:
 	for alarm: Alarm in _alarms:
 		if alarm.player.playing and alarm.enemy == enemy:
 			alarm.player.stop()
 
 
-## TODO(merge of the enemies): seconds always comes, and KINDS only needs its speeds.
-func _on_charging_started(enemy: Node3D, seconds: float = 0.0) -> void:
-	var kind: Vector2 = KINDS.get(kind_of(enemy), KINDS[&"Drone"])
-	if seconds <= 0.0:
-		seconds = kind.y * (enemy.get(&"warning") as float)
-	_start_alarm(enemy, enemy.global_position, seconds, kind.x)
-	if kind_of(enemy) != &"Drone":
-		audio.play(&"robot_charge", enemy.global_position, -9.0, 1.15 if kind.x == 1.0 else 0.75)
+func _on_charging_started(enemy: Enemy, seconds: float) -> void:
+	_start_alarm(enemy, enemy.global_position, seconds, KINDS[kind_of(enemy)])
+	if enemy is not Drone:
+		audio.play(&"robot_charge", enemy.global_position, -9.0, 1.15 if enemy is Walker else 0.75)
 
 
 func _on_strike_aimed(at: Vector3, radius: float, seconds: float, _damage: float) -> void:
@@ -151,11 +145,11 @@ func _on_stepped(at: Vector3, weight: float) -> void:
 		audio.play(&"heavy_step", at, lerpf(-10.0, 0.0, weight), lerpf(1.25, 0.9, weight))
 
 
-func _on_weak_hit(_enemy: Node3D, at: Vector3) -> void:
+func _on_weak_hit(_enemy: Enemy, at: Vector3) -> void:
 	audio.play(&"robot_hit", at, -2.0, 1.25)
 
 
-func _on_damaged(_enemy: Node3D, at: Vector3) -> void:
+func _on_damaged(_enemy: Enemy, at: Vector3) -> void:
 	audio.play(&"robot_hit", at, -8.0, 0.9)
 
 
@@ -180,8 +174,7 @@ func _on_staggered(at: Vector3) -> void:
 
 
 func _boss_place() -> Vector3:
-	var boss: Node3D = session.get(&"guardian") as Node3D
-	return boss.global_position if boss != null else Vector3.ZERO
+	return session.guardian.global_position
 
 
 func _start_alarm(enemy: Node3D, at: Vector3, seconds: float, pitch: float) -> void:

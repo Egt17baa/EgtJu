@@ -99,9 +99,7 @@ func _ready() -> void:
 	session.player_hurt.connect(_on_player_hurt)
 	session.shot_fired.connect(_on_shot_fired)
 	session.blasted.connect(func(at: Vector3, _radius: float) -> void: play(&"explosion", at, -7.0, 1.5))
-	# TODO(merge of the enemies): connect it as the rest.
-	if session.has_signal(&"struck"):
-		session.connect(&"struck", _on_struck)
+	session.struck.connect(_on_struck)
 	session.game_over.connect(_on_game_over)
 	session.restarted.connect(stop_all)
 	session.place_changed.connect(_on_place_changed)

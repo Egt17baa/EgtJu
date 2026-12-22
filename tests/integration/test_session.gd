@@ -227,7 +227,7 @@ func test_a_drone_keeps_its_distance_and_warns_before_firing() -> void:
 	var drone: Drone = _session.spawn_drone(Vector3(3, 12, -24))
 	var charged: Array[int] = []
 	var fired: Array[int] = []
-	drone.charging_started.connect(func(_drone: Drone) -> void: charged.append(Engine.get_physics_frames()))
+	drone.charging_started.connect(func(_enemy: Enemy, _seconds: float) -> void: charged.append(Engine.get_physics_frames()))
 	drone.fired.connect(func(_from: Vector3, _to: Vector3) -> void: fired.append(Engine.get_physics_frames()))
 	await _ticks(240)
 	for i: int in 24:

@@ -47,12 +47,15 @@ func test_the_script_multiplies_the_warning_of_each_kind() -> void:
 			await _setup()
 			_session.is_harmless = true
 			var enemy: Enemy = _session.spawn_enemy(kind, Vector3(0, 3, 6), warning)
+			var told: Array[float] = []
+			enemy.charging_started.connect(func(_enemy: Enemy, left: float) -> void: told.append(left))
 			await _until(func() -> bool: return enemy.is_charging(), 900)
 			var ticks: Array[int] = [0]
 			while _session.projectiles.is_empty() and ticks[0] < 600:
 				await tree.physics_frame
 				ticks[0] += 1
 			check_near(ticks[0] / 60.0, seconds[kind] * warning, 0.06, "%s x%.1f" % [kind, warning])
+			check_near(told[0], seconds[kind] * warning, 0.001, "and it says so")
 			_teardown()
 
 
@@ -280,6 +283,29 @@ func test_every_attack_of_the_guardian_warns_in_red() -> void:
 			boss.hit(9999.0, _player.global_position)
 	check(attacks.has("shot") and attacks.has("strike"), "it attacks")
 	check(unwarned.is_empty(), "without warning: %s" % [unwarned])
+	_teardown()
+
+
+func test_the_guardian_says_how_long_each_warning_lasts() -> void:
+	await _setup(true)
+	_session.is_harmless = true
+	var boss: Guardian = _session.spawn_enemy(&"guardian", Vector3.INF, 1.25)
+	var told: Array[float] = []
+	boss.charging_started.connect(func(_enemy: Enemy, left: float) -> void: told.append(left))
+	var seconds: Dictionary[Guardian.Attack, float] = {
+		Guardian.Attack.VOLLEY: Guardian.VOLLEY_WARNING, Guardian.Attack.STRIKES: Guardian.STRIKES_WARNING,
+		Guardian.Attack.STORM: Guardian.STORM_WARNING, Guardian.Attack.STOMP: Guardian.STOMP_WARNING,
+	}
+	for attack: Guardian.Attack in seconds:
+		boss.call("_stop_charging")
+		boss.sees_player = true
+		boss.call("_begin", attack)
+		var ticks: int = 0
+		while boss.state == Guardian.State.CHARGING and ticks < 300:
+			await tree.physics_frame
+			ticks += 1
+		check_near(told.back(), seconds[attack] * 1.25, 0.001, "attack %d" % attack)
+		check_near(ticks / 60.0, told.back(), 0.06, "and it is true")
 	_teardown()
 
 

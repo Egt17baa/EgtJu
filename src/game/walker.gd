@@ -154,7 +154,7 @@ func _enter(next: State) -> void:
 			_way.clear()
 			_play(&"Idle-cycle")
 			_aim = player.vortex_center()
-			_start_charging()
+			_start_charging(WARNING_SECONDS * warning)
 		State.SHOOTING:
 			_shots = 0
 		State.STAGGERED:

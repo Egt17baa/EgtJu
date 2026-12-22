@@ -381,7 +381,7 @@ func _begin(attack: Attack) -> void:
 	_near_time = 0.0
 	_way.clear()
 	_enter(State.CHARGING)
-	_start_charging()
+	_start_charging(_warning_seconds())
 	if _attack == Attack.STOMP:
 		strike_aimed.emit(_floor(), STOMP_RADIUS, STOMP_WARNING * warning, STOMP_DAMAGE)
 

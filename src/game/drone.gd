@@ -120,7 +120,7 @@ func _update_gun(delta: float) -> void:
 		# It is not fair to shoot from where it cannot be seen.
 		if _reload >= FIRE_INTERVAL - WARNING_SECONDS - 0.001 and sees_player:
 			_reload = 0.0
-			_start_charging()
+			_start_charging(warning_seconds)
 		return
 	var left: float = warning_seconds - _reload
 	if left > LOCK_SECONDS:

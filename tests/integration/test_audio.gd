@@ -104,7 +104,7 @@ func test_a_red_glow_can_always_be_heard() -> void:
 	check(alarm.playing and alarm.pitch_scale > pitch, "over everything else, and rising")
 	drone.emit_signal(&"fired", drone.global_position, Vector3.UP)
 	check_eq(_audio.enemies.alarms_playing(), 0, "until it fires")
-	_audio.enemies.call("_on_charging_started", drone)
+	_audio.enemies.call("_on_charging_started", drone, 0.7)
 	check_eq(_audio.enemies.alarms_playing(), 1, "again")
 	drone.call("hit", 1000.0, Vector3.ZERO)
 	await _frames(2)
@@ -311,7 +311,7 @@ func test_no_warning_is_ever_lost() -> void:
 		drone.set_physics_process(false)
 		drone.set("_is_charging", true)
 		drones.append(drone)
-		drone.emit_signal(&"charging_started", drone)
+		drone.emit_signal(&"charging_started", drone, 0.7)
 	for i: int in 5:
 		_audio.enemies.call("_on_strike_aimed", Vector3(i * 3, 0, 5), 2.4, 1.1, 8.0)
 	await _frames(2)
@@ -334,7 +334,6 @@ func test_no_warning_is_ever_lost() -> void:
 	_teardown()
 
 
-## With or without the seconds, that only the newer enemies give.
 func test_the_warning_lasts_what_the_enemy_says() -> void:
 	await _setup()
 	await _ready_sounds()
@@ -343,9 +342,24 @@ func test_the_warning_lasts_what_the_enemy_says() -> void:
 	var drone: Node3D = _session.call("spawn_drone", _player.global_position + Vector3(0, 3, -9))
 	_audio.enemies.call("_on_charging_started", drone, 1.7)
 	check_eq((_audio.enemies.get("_alarms") as Array)[0].get("seconds"), 1.7)
-	_audio.stop_all()
-	_audio.enemies.call("_on_charging_started", drone)
-	check_near((_audio.enemies.get("_alarms") as Array)[0].get("seconds"), EnemySounds.KINDS[&"Drone"].y, 0.001)
+	_teardown()
+
+
+func test_each_robot_shoots_with_its_own_sound() -> void:
+	await _setup()
+	await _ready_sounds()
+	_main.call("start_endless")
+	_session.set_physics_process(false)
+	var sounds: Dictionary[StringName, StringName] = {&"walker": &"robot_shot", &"drone": &"drone_shot"}
+	for kind: StringName in sounds:
+		_audio.stop_all()
+		_session.clear_enemies()
+		var enemy: Enemy = _session.spawn_enemy(kind, _player.global_position + Vector3(0, 1.2, -9))
+		enemy.set_physics_process(false)
+		(_audio.get("_last_played") as Dictionary).clear()
+		enemy.fired.emit(enemy.global_position + Vector3(0, 0.8, 1.6), Vector3.UP)
+		for other: StringName in sounds.values() as Array[StringName]:
+			check_eq(_heard(other), 1 if other == sounds[kind] else 0, "%s: %s" % [kind, other])
 	_teardown()
 
 

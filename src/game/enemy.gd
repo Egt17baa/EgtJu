@@ -10,8 +10,9 @@ signal died(enemy: Enemy, position: Vector3)
 signal damaged(enemy: Enemy, position: Vector3)
 ## The hit was where it hurts the most. It comes before the other two.
 signal weak_hit(enemy: Enemy, position: Vector3)
-## It turns red: an attack will follow, unless it is hit hard or dies first.
-signal charging_started(enemy: Enemy)
+## It turns red: an attack will follow in so many seconds, unless it is hit hard or dies
+## first.
+signal charging_started(enemy: Enemy, seconds: float)
 signal fired(origin: Vector3, direction: Vector3)
 ## Something heavy hit the floor, from 0 to 1.
 signal stepped(position: Vector3, weight: float)
@@ -158,10 +159,10 @@ func _look_out(delta: float) -> void:
 			_appear(place)
 
 
-func _start_charging() -> void:
+func _start_charging(seconds: float) -> void:
 	if not _is_charging:
 		_is_charging = true
-		charging_started.emit(self)
+		charging_started.emit(self, seconds)
 
 
 func _stop_charging() -> void:
