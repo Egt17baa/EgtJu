@@ -51,8 +51,8 @@ static func fill(kind: StringName, samples: PackedFloat32Array, rate: int) -> vo
 			for note: float in [146.8, 220.0, 293.7, 370.0, 440.0] as Array[float]:
 				Synth.chime(samples, (note - 146.8) * 0.0006, note, 0.6, 2.2, rate)
 		&"choice":
-			for note: Vector2 in [Vector2(98.0, 1.0), Vector2(196.0, 0.8), Vector2(233.1, 0.35), Vector2(392.0, 0.3),
-					Vector2(541.0, 0.18)] as Array[Vector2]:
+			for note: Vector2 in [Vector2(98.0, 1.0), Vector2(196.0, 0.8), Vector2(233.1, 0.35), Vector2(392.0, 0.5),
+					Vector2(541.0, 0.3)] as Array[Vector2]:
 				Synth.chime(samples, 0.0, note.x, note.y, 1.3 + note.x * 0.002, rate)
 		&"title":
 			_title(samples)
@@ -99,7 +99,7 @@ static func _pulse(samples: PackedFloat32Array, beats: int, pitch: float) -> voi
 		for i: int in roundi(0.3 * Synth.RATE):
 			var t: float = float(i) / Synth.RATE
 			var turn: float = TAU * note * t
-			var value: float = (sin(turn) + 0.6 * sin(turn * 2.0) + 0.45 * sin(turn * 3.0) + 0.25 * sin(turn * 5.0)) \
+			var value: float = (sin(turn) + 0.6 * sin(turn * 2.0) + 0.45 * sin(turn * 3.0) + 0.35 * sin(turn * 5.0) + 0.2 * sin(turn * 7.0)) \
 					* level * exp(-t * 19.0)
 			if is_beat:
 				kick += (46.0 + 150.0 * exp(-t * 30.0)) / Synth.RATE
@@ -120,7 +120,8 @@ static func _core(samples: PackedFloat32Array) -> void:
 			if own > 0.0:
 				beat += minf(own * 14.0, 1.0) * exp(-own * 5.0) * (1.0 if at in [0.3, 2.3] else 0.6)
 		var turn: float = TAU * t
-		samples[i] = (sin(turn * 49.0) + 0.8 * sin(turn * 98.0) + 0.5 * sin(turn * 147.0) + 0.25 * sin(turn * 196.0)) \
+		samples[i] = (sin(turn * 49.0) + 0.8 * sin(turn * 98.0) + 0.5 * sin(turn * 147.0) + 0.4 * sin(turn * 196.0)
+				+ 0.35 * sin(turn * 343.0) + 0.2 * sin(turn * 490.0)) \
 				* (0.16 + beat) + (sin(turn * 293.75) + sin(turn * 294.25)) * 0.07 * (1.0 + sin(turn * 0.5))
 
 

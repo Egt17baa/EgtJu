@@ -22,7 +22,8 @@ static func fill(kind: StringName, samples: PackedFloat32Array) -> void:
 			_tick(samples, 1760.0)
 
 
-## Deep, round and with no edges, as someone close; and then, far away, its own echo.
+## Deep, round and with no edges, as someone close; and then, far away, its own echo. The
+## high harmonics are what the speaker of a phone can give of it.
 static func _eco(samples: PackedFloat32Array) -> void:
 	const PITCH: float = 131.0
 	var rate: float = Synth.RATE
@@ -31,7 +32,8 @@ static func _eco(samples: PackedFloat32Array) -> void:
 		var t: float = float(i) / rate
 		var body: float = pow(sin(PI * minf(t / 0.17, 1.0)), 1.5)
 		var turn: float = TAU * PITCH * t
-		samples[i] = (sin(turn) + 0.55 * sin(turn * 2.0) + 0.3 * sin(turn * 3.0) + 0.08 * sin(turn * 4.0)) * body
+		samples[i] = (sin(turn) + 0.6 * sin(turn * 2.0) + 0.5 * sin(turn * 3.0) + 0.24 * sin(turn * 4.0)
+				+ 0.1 * sin(turn * 5.0)) * body
 	for i: int in range(delay, samples.size()):
 		samples[i] += samples[i - delay] * 0.24
 

@@ -15,7 +15,7 @@ const ALARM_PITCH: Vector2 = Vector2(0.85, 1.35)
 ## Each kind, by the name of its class: speed of its warning, and how long it lasts with a
 ## warning of 1. The ones that nobody knows count as drones.
 const KINDS: Dictionary[StringName, Vector2] = {
-	&"Drone": Vector2(1.25, 1.0), &"Walker": Vector2(1.0, 0.95), &"Guardian": Vector2(0.72, 1.1),
+	&"Drone": Vector2(1.25, 0.7), &"Walker": Vector2(1.0, 0.95), &"Guardian": Vector2(0.72, 1.1),
 }
 const FLOOR_PITCH: float = 0.72
 const HOVER_DB: float = -19.0
@@ -119,6 +119,16 @@ func _on_spawned(enemy: Node3D) -> void:
 		# The guardian can come back to fight again.
 		if enemy.has_signal(title) and not enemy.is_connected(title, action):
 			enemy.connect(title, action)
+	# The rest of the burst has its own sound.
+	if not enemy.is_connected(&"fired", _on_fired):
+		enemy.connect(&"fired", _on_fired.bind(enemy))
+
+
+## The warning is over.
+func _on_fired(_origin: Vector3, _direction: Vector3, enemy: Node3D) -> void:
+	for alarm: Alarm in _alarms:
+		if alarm.player.playing and alarm.enemy == enemy:
+			alarm.player.stop()
 
 
 func _on_charging_started(enemy: Node3D) -> void:

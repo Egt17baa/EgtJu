@@ -11,6 +11,9 @@ const MUSIC: StringName = &"Music"
 const EFFECTS: StringName = &"Effects"
 const VOICE: StringName = &"Voice"
 const INTERFACE: StringName = &"Interface"
+## Of each one with the settings at their most: a crowded fight comes to about -16 LUFS,
+## and the limiter only touches its worst blows.
+const LEVELS: Dictionary[StringName, float] = {MUSIC: 6.0, EFFECTS: 5.0, VOICE: 5.0, INTERFACE: 5.0}
 ## With nothing to cut.
 const OPEN_HZ: float = 18000.0
 ## Quieter than everything: this is off.
@@ -55,6 +58,8 @@ static func build() -> void:
 
 static func apply_settings() -> void:
 	_set_bus(MUSIC, linear_to_db(maxf(Settings.data.music_volume, 0.001)) + _duck_db)
+	_set_bus(EFFECTS, 0.0)
+	_set_bus(INTERFACE, 0.0)
 	_set_bus(VOICE, linear_to_db(maxf(Settings.data.voice_volume, 0.001)))
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(MUSIC), Settings.data.music_volume <= 0.0)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(VOICE), Settings.data.voice_volume <= 0.0)
@@ -85,4 +90,4 @@ static func set_volume(player: Node, volume_db: float) -> void:
 
 
 static func _set_bus(bus: StringName, volume_db: float) -> void:
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus), volume_db)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus), LEVELS[bus] + volume_db)

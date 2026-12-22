@@ -102,6 +102,10 @@ func test_a_red_glow_can_always_be_heard() -> void:
 		_audio.play(&"burst", Vector3.ZERO)
 	await _frames(12)
 	check(alarm.playing and alarm.pitch_scale > pitch, "over everything else, and rising")
+	drone.emit_signal(&"fired", drone.global_position, Vector3.UP)
+	check_eq(_audio.enemies.alarms_playing(), 0, "until it fires")
+	_audio.enemies.call("_on_charging_started", drone)
+	check_eq(_audio.enemies.alarms_playing(), 1, "again")
 	drone.call("hit", 1000.0, Vector3.ZERO)
 	await _frames(2)
 	check_eq(_audio.enemies.alarms_playing(), 0, "until someone stops it")
@@ -131,7 +135,7 @@ func test_who_speaks_is_heard() -> void:
 	check(heard[&"eco"] >= 3 and heard[&"eco"] <= 8, "not on every letter: %d" % heard[&"eco"])
 	check(_audio.speech.is_talking, "the music goes down")
 	await _frames(30)
-	check(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(AudioMix.MUSIC)) < -3.0, "it does")
+	check(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(AudioMix.MUSIC)) < AudioMix.LEVELS[AudioMix.MUSIC] - 3.0, "it does")
 	_teardown()
 
 
@@ -168,7 +172,8 @@ func test_the_volumes_of_the_settings() -> void:
 	Settings.data.music_volume = 0.5
 	Settings.data.voice_volume = 0.0
 	Settings.changed.emit()
-	check_near(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(AudioMix.MUSIC)), linear_to_db(0.5), 0.2)
+	check_near(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(AudioMix.MUSIC)),
+			AudioMix.LEVELS[AudioMix.MUSIC] + linear_to_db(0.5), 0.2)
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioMix.VOICE)), "no voices")
 	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioMix.MUSIC)), "only them")
 	Settings.data = SettingsData.new()

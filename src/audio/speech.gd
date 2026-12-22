@@ -7,11 +7,11 @@ extends Node
 ## sound: in the bank. gap: least time between two, in seconds. pitch, and how far each
 ## vowel takes it away, in semitones. tune: how much a sentence goes down as it ends.
 const VOICES: Dictionary[StringName, Dictionary] = {
-	&"eco": {"sound": &"voice_eco", "db": -14.0, "gap": 0.13, "pitch": 1.0, "vowels": 2.0, "tune": 2.0},
+	&"eco": {"sound": &"voice_eco", "db": -17.0, "gap": 0.13, "pitch": 1.0, "vowels": 2.0, "tune": 2.0},
 	&"ibarra": {"sound": &"voice_ibarra", "db": -17.0, "gap": 0.1, "pitch": 1.0, "vowels": 1.5, "tune": 3.0},
 	&"log": {"sound": &"voice_log", "db": -25.0, "gap": 0.09, "pitch": 1.0, "vowels": 0.0, "tune": 0.0},
 	&"sentinel": {"sound": &"voice_sentinel", "db": -20.0, "gap": 0.12, "pitch": 1.0, "vowels": 3.0, "tune": -2.0},
-	&"guardian": {"sound": &"voice_guardian", "db": -13.0, "gap": 0.19, "pitch": 1.0, "vowels": 1.0, "tune": 2.0},
+	&"guardian": {"sound": &"voice_guardian", "db": -14.5, "gap": 0.19, "pitch": 1.0, "vowels": 1.0, "tune": 2.0},
 	&"vega": {"sound": &"voice_vega", "db": -24.0, "gap": 0.16, "pitch": 1.0, "vowels": 0.0, "tune": 0.0},
 	&"vega_4": {"sound": &"voice_vega_4", "db": -23.0, "gap": 0.13, "pitch": 1.0, "vowels": 1.0, "tune": 0.0},
 }

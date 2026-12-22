@@ -54,7 +54,7 @@ const MOODS: Dictionary[StringName, Dictionary] = {
 	&"boss_1": {"mix": {&"strings": -12.0, &"menu_pulse": -21.0}, "cutoff": 5000.0, "fade": 0.4, "waits": true},
 	&"boss_2": {"mix": {&"return": -11.0, &"menu_pulse": -18.0}, "cutoff": 18000.0, "fade": 0.4, "waits": true},
 	&"boss_3": {"mix": {&"theme": -10.0, &"menu_pulse": -14.0}, "cutoff": 18000.0, "fade": 0.3, "waits": true},
-	&"farewell": {"mix": {&"echo": -21.0}, "cutoff": 1000.0, "fade": 3.0},
+	&"farewell": {"mix": {&"echo": -18.0}, "cutoff": 1000.0, "fade": 3.0},
 	&"sunrise": {"mix": {&"memory": -14.0}, "cutoff": 2600.0, "fade": 3.5},
 	&"escape": {"mix": {&"strings": -13.0, &"menu_pulse": -20.0}, "cutoff": 6000.0, "fade": 1.0},
 	&"fall": {"mix": {&"memory": -12.0}, "cutoff": 4000.0, "fade": 1.5},
