@@ -25,10 +25,6 @@ var player: Player
 var vortex: Vortex
 var rig: CameraRig
 var hud: Hud
-var is_touch: bool = false:
-	set(value):
-		is_touch = value
-		tutorial.is_touch = value
 
 var data: CampaignData = CampaignData.new()
 var model: CampaignModel = CampaignModel.new()
@@ -277,8 +273,6 @@ func _stop_all(keeps_camera: bool = false) -> void:
 ## To close the cage they leave the glove inside, in the first shot of that ending.
 func _update_glove(shot: int) -> void:
 	player.has_glove = model.ending != &"close" or (shot == 0 and model.current().has("ending"))
-	if not player.has_glove:
-		_let_go()
 
 
 ## The pieces fall where they are, and what was about to burst no longer does.

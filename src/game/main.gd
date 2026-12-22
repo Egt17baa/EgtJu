@@ -207,8 +207,7 @@ func _add_campaign() -> void:
 	campaign.vortex = _vortex
 	campaign.rig = $World/CameraRig
 	campaign.hud = _hud
-	campaign.is_touch = _touch_controls != null
-	LastInput.kind = LastInput.Kind.TOUCH if campaign.is_touch else LastInput.Kind.KEYBOARD
+	LastInput.kind = LastInput.Kind.TOUCH if _touch_controls != null else LastInput.Kind.KEYBOARD
 	campaign.data.path = campaign_path
 	campaign.data.load_file()
 	_world.add_child(campaign)

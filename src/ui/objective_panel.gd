@@ -50,6 +50,10 @@ func present(text: String, hint: String) -> void:
 	show()
 
 
+func set_hint(hint: String) -> void:
+	_hint.text = hint
+
+
 func set_progress(ratio: float) -> void:
 	_ratio = clampf(ratio, 0.0, 1.0)
 

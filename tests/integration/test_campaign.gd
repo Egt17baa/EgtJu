@@ -873,6 +873,39 @@ func test_a_text_is_not_cut_before_it_can_be_read() -> void:
 	_teardown()
 
 
+func test_shots_from_the_same_place_are_one_move() -> void:
+	await _setup()
+	_jump(&"wake")
+	var cutscene: Cutscene = _campaign.cutscene
+	cutscene.play([{"id": &"a", "seconds": 0.5}, {"id": &"a", "seconds": 1.5}, {"id": &"b", "seconds": 1.0},
+			{"id": &"a", "seconds": 4.0}])
+	check_near(cutscene.get("_view_seconds"), 2.0, 0.001, "until the next place")
+	await _until(func() -> bool: return cutscene.get("_index") == 1, 120)
+	check(cutscene.get("_view_time") >= 0.5, "it goes on")
+	var before: Vector3 = cutscene.camera.global_position
+	await _frames(1)
+	check(cutscene.camera.global_position.distance_to(before) < 0.05, "without a jump")
+	cutscene.call("_go_on")
+	check_near(cutscene.get("_view_seconds"), 1.0, 0.001, "another place")
+	check_near(cutscene.get("_view_time"), 0.0, 0.001, "from the beginning")
+	_teardown()
+
+
+func test_the_hints_follow_what_the_player_uses() -> void:
+	await _setup()
+	_jump(&"training")
+	var goal: Dictionary = (_campaign.model.current()["goals"] as Array)[0]
+	var hint: Label = _hud.objective.get("_hint")
+	check_eq(hint.text, goal["desktop"])
+	for kind: LastInput.Kind in [LastInput.Kind.TOUCH, LastInput.Kind.GAMEPAD] as Array[LastInput.Kind]:
+		LastInput.kind = kind
+		await _ticks(2)
+		check_eq(hint.text, goal["touch" if kind == LastInput.Kind.TOUCH else "desktop"])
+	check_eq(_campaign.tutorial.goal(), &"move", "the goal is the same")
+	LastInput.kind = LastInput.Kind.KEYBOARD
+	_teardown()
+
+
 func test_the_mouse_is_only_taken_to_play() -> void:
 	await _setup()
 	var input: DesktopInput = _main.get("_input_source")

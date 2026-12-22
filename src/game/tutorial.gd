@@ -22,13 +22,14 @@ var session: GameSession
 var player: Player
 var vortex: Vortex
 var hud: Hud
-var is_touch: bool = false
 
 var _goals: Array = []
 var _index: int = 0
 var _progress: float = 0.0
 var _is_done: bool = false
 var _wait: float = 0.0
+## The one that the hint is for.
+var _hint_kind: LastInput.Kind = LastInput.Kind.TOUCH
 
 
 func _ready() -> void:
@@ -40,6 +41,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_wait -= delta
+	if _hint_kind != LastInput.kind:
+		_hint_kind = LastInput.kind
+		hud.objective.set_hint(_hint())
 	if _is_done:
 		if _wait <= 0.0 and not hud.barks.is_busy():
 			_index += 1
@@ -85,6 +89,11 @@ func goal() -> StringName:
 	return _goals[_index]["id"] if is_active() and not _is_done else &""
 
 
+## A phone may have a gamepad, and a computer, a touch screen.
+func _hint() -> String:
+	return _goals[_index]["touch" if LastInput.kind == LastInput.Kind.TOUCH else "desktop"]
+
+
 func _start_goal() -> void:
 	if _index >= _goals.size():
 		_end()
@@ -94,7 +103,8 @@ func _start_goal() -> void:
 	_progress = 0.0
 	_wait = FIRST_SHOT_SECONDS
 	hud.barks.interrupt(&"eco", next["intro"])
-	hud.objective.present(next["text"], next["touch" if is_touch else "desktop"])
+	hud.objective.present(next["text"], _hint())
+	_hint_kind = LastInput.kind
 
 
 func _count(id: StringName) -> void:
