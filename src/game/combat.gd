@@ -18,7 +18,8 @@ const PHASES: Dictionary[StringName, float] = {&"phase_2": 2.0 / 3.0, &"phase_3"
 var session: GameSession
 var hud: Hud
 var story: DialogueScript
-## Makes an enemy appear, from its kind, its place and its warning in seconds.
+## Makes an enemy appear, from its kind, its place and what multiplies the time that it
+## warns before each attack.
 var spawn: Callable
 
 var _step: Dictionary = {}

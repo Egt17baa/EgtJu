@@ -40,6 +40,22 @@ func test_a_walker_lands_walks_and_turns_red_before_it_shoots() -> void:
 	_teardown()
 
 
+func test_the_script_multiplies_the_warning_of_each_kind() -> void:
+	var seconds: Dictionary[StringName, float] = {&"walker": Walker.WARNING_SECONDS, &"drone": Drone.WARNING_SECONDS}
+	for kind: StringName in seconds:
+		for warning: float in [1.0, 2.5] as Array[float]:
+			await _setup()
+			_session.is_harmless = true
+			var enemy: Enemy = _session.spawn_enemy(kind, Vector3(0, 3, 6), warning)
+			await _until(func() -> bool: return enemy.is_charging(), 900)
+			var ticks: Array[int] = [0]
+			while _session.projectiles.is_empty() and ticks[0] < 600:
+				await tree.physics_frame
+				ticks[0] += 1
+			check_near(ticks[0] / 60.0, seconds[kind] * warning, 0.06, "%s x%.1f" % [kind, warning])
+			_teardown()
+
+
 func test_a_hard_hit_stops_the_shot_and_shields_fall_off() -> void:
 	await _setup()
 	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 3, 6))
@@ -306,6 +322,8 @@ func test_the_guardian_rises_stands_and_falls_for_the_story() -> void:
 	await _ticks(2)
 	check(boss.global_position.y < 0.0, "it comes from below: %.1f" % boss.global_position.y)
 	await _ticks(int(Guardian.RISE_SECONDS * 60.0) + 5)
+	check(boss.global_position.y > 2.0, "over the edge: %.1f" % boss.global_position.y)
+	_session.stage_guardian(&"standing")
 	check_near(boss.global_position.y, Guardian.CENTER, 0.01)
 	check(_session.enemies.is_empty(), "it is not fighting yet")
 	var health: float = boss.health

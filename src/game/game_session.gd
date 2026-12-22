@@ -400,7 +400,9 @@ func _call_guardian() -> Guardian:
 	_introduce(guardian, _guardian_ground)
 	guardian.strike_aimed.connect(aim_strike)
 	guardian.phase_changed.connect(_on_phase_changed)
-	guardian.post = _guardian_ground.nearest(_post())
+	guardian.scene_post = Vector3(_post().x, 0.0, _post().z)
+	guardian.scene_eye = arena.shot(&"guardian_down").origin
+	guardian.post = _guardian_ground.nearest(guardian.scene_post)
 	add_child(guardian)
 	guardian.stage(&"standing")
 	return guardian

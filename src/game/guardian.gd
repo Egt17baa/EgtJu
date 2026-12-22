@@ -49,7 +49,7 @@ const PETAL_RADIUS: float = 1.0
 ## Turn of a plate from open to closed.
 const PETAL_FOLD: float = PI / 2.0 + 0.42
 
-const HEALTH: float = 1200.0
+const HEALTH: float = 1400.0
 ## Of its health, in which the second and the third phase start.
 const PHASES: Array[float] = [0.8, 0.32]
 ## Height of its center.
@@ -83,7 +83,11 @@ const FALL_SECONDS: float = 1.5
 const LAST_LIGHT: float = 0.4
 const LAST_SECONDS: float = 3.0
 const RISE_DEPTH: float = 11.0
+## How far behind its place in the story it comes up, and how far it stays: leaning on
+## the edge of the pit, as large as the camera can take.
 const RISE_BACK: float = 7.5
+const RISE_STAY: float = 4.6
+const RISE_SUNK: float = 0.9
 
 const VOLLEY_WARNING: float = 1.0
 const VOLLEY_INTERVAL: float = 0.15
@@ -122,6 +126,10 @@ var state: State = State.STAGED
 var is_open: bool = false
 ## Where it stands guard, on the floor.
 var post: Vector3 = Vector3.ZERO
+## Where the camera of the story looks for it, on the floor, and from where. The place
+## has no room to fight there.
+var scene_post: Vector3 = Vector3.ZERO
+var scene_eye: Vector3 = Vector3.ZERO
 
 var _state_time: float = 0.0
 var _attack: Attack = Attack.VOLLEY
@@ -144,6 +152,7 @@ var _core_power: float = 0.0
 ## The light of its eyes: 1, or less as it goes out.
 var _life: float = 1.0
 var _is_ending: bool = false
+var _has_risen: bool = false
 var _pose: PackedFloat32Array = []
 var _pose_speed: PackedFloat32Array = []
 var _pose_goal: PackedFloat32Array = []
@@ -187,13 +196,14 @@ func aim_node() -> Node3D:
 	return _heart
 
 
-## For the story, out of the fight: &"rising" comes out of the pit up to its post;
-## &"standing" waits there; &"down" has fallen there, and speaks; &"ending" goes out.
+## For the story, out of the fight: &"rising" comes out of the pit; &"standing" waits at
+## its post; &"down" has fallen in front of the camera, and speaks; &"ending" goes out.
 func stage(pose: StringName) -> void:
 	_stop_charging()
-	_stand_at(post)
+	_stand_at(post if pose == &"standing" else scene_post)
 	match pose:
 		&"rising":
+			_has_risen = false
 			_enter(State.RISING)
 		&"standing":
 			_enter(State.STAGED)
@@ -202,6 +212,7 @@ func stage(pose: StringName) -> void:
 			_settle()
 		&"down", &"ending":
 			_enter(State.FALLEN)
+			_turn_towards(scene_eye, INF, 1.0)
 			_state_time = FALL_SECONDS
 			_is_ending = pose == &"ending"
 			_set_goals()
@@ -211,6 +222,8 @@ func stage(pose: StringName) -> void:
 
 ## From here on it is an enemy like the others.
 func fight() -> void:
+	if state == State.RISING:
+		_stand_at(post)
 	_life = 1.0
 	_turn = 0
 	_enter(State.RESTING)
@@ -334,18 +347,15 @@ func _set_open(open: bool) -> void:
 
 func _rise() -> void:
 	var progress: float = clampf(_state_time / RISE_SECONDS, 0.0, 1.0)
-	# Up from the pit first, and then forward onto its post, as if it climbed.
-	var up: float = sin(minf(progress / 0.72, 1.0) * PI / 2.0)
-	var ahead: float = smoothstep(0.35, 1.0, progress)
-	var back: Vector3 = global_basis.z * RISE_BACK
-	var height: float = -RISE_DEPTH * (1.0 - up) + 1.6 * smoothstep(0.4, 0.75, progress) * (1.0 - smoothstep(0.8, 1.0, progress))
-	global_position = post + back * (1.0 - ahead) + Vector3.UP * (CENTER + height)
-	_shadow.visible = progress >= 0.8
-	if progress >= 1.0:
-		_stand_at(post)
-		_enter(State.STAGED)
-		_pose_speed[Joint.HIPS_Y] = -7.0
-		stepped.emit(_floor(), 1.0)
+	# Up first, and then it leans forward.
+	var up: float = sin(minf(progress / 0.8, 1.0) * PI / 2.0)
+	var back: float = lerpf(RISE_BACK, RISE_STAY, smoothstep(0.45, 1.0, progress))
+	global_position = scene_post + global_basis.z * back + Vector3.UP * (CENTER - RISE_SUNK - RISE_DEPTH * (1.0 - up))
+	_shadow.hide()
+	if progress >= 1.0 and not _has_risen:
+		_has_risen = true
+		_pose_speed[Joint.HIPS_Y] = -5.0
+		stepped.emit(scene_post, 1.0)
 
 
 ## Between attacks it turns to the player and takes a few steps.
@@ -583,14 +593,15 @@ func _set_goals() -> void:
 			_pose_goal[Joint.HIPS_ROLL] = 0.1
 			_pose_goal[Joint.CHEST_PITCH] = 0.12
 			_pose_goal[Joint.CHEST_ROLL] = 0.12
-			_pose_goal[Joint.HEAD_PITCH] = 0.55
-			_pose_goal[Joint.HEAD_YAW] = 0.25
+			# It still looks at whom it speaks to, until its light goes out.
+			_pose_goal[Joint.HEAD_PITCH] = lerpf(0.6, 0.12, minf(_life / LAST_LIGHT, 1.0))
+			_pose_goal[Joint.HEAD_YAW] = 0.1
 			_pose_goal[Joint.OPEN] = 1.0
 			_pose_goal[Joint.DROOP] = 1.0
-			_pose_goal[Joint.ARM_L_PITCH] = -0.9
-			_pose_goal[Joint.ARM_L_SPREAD] = 0.55
+			_pose_goal[Joint.ARM_L_PITCH] = 0.35
+			_pose_goal[Joint.ARM_L_SPREAD] = 0.6
 			_pose_goal[Joint.ARM_R_PITCH] = 0.5
-			_pose_goal[Joint.ARM_R_SPREAD] = 0.75
+			_pose_goal[Joint.ARM_R_SPREAD] = 0.8
 
 
 func _pose_charge(progress: float) -> void:

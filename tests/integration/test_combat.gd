@@ -105,8 +105,9 @@ func test_the_boss_comes_alone_and_is_called_by_its_name() -> void:
 	_combat.play({"waves": [], "boss": &"guardian", "warning": 1.25, "barks": []})
 	await _ticks(200)
 	check_eq(_asked, [[&"guardian", 1.25]])
-	_kill_all()
-	await _ticks(400)
+	# No hit takes more than one of its phases.
+	await _kill_until(func() -> bool: return _ends == 1)
+	await _ticks(100)
 	check_eq(_ends, 1)
 	_teardown()
 
