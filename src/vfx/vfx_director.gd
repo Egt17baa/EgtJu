@@ -84,6 +84,7 @@ var trails: EffectPool
 var lights: EffectPool
 var shot_bursts: EffectPool
 var scorches: EffectPool
+var haptics: Haptics = Haptics.new()
 var wreckage: Wreckage = Wreckage.new()
 
 ## Until the next big burst can shine as much.
@@ -121,6 +122,10 @@ func _ready() -> void:
 	shot_bursts = EffectPool.new(self, SHOT_BURSTS, func() -> Effect: return Explosion.new())
 	scorches = EffectPool.new(self, SCORCHES, func() -> Effect: return Scorch.new())
 	add_child(wreckage)
+	haptics.session = session
+	haptics.player = player
+	haptics.vortex = vortex
+	add_child(haptics)
 	_add_flash()
 	_add_tether()
 

@@ -87,6 +87,13 @@ check_texts() {
 	fi
 }
 
+# To vibrate, if the player asks for it, and nothing else. Neither asked for nor declared.
+check_permissions() {
+	expect "permissions, VIBRATE and nothing else" "uses-permission: name='android.permission.VIBRATE'" \
+		"$(grep -E '^(uses-)?permission' <<<"$1")"
+	expect "permissions in the manifest" 1 "$(grep -cE 'E: (uses-)?permission' <<<"$2")"
+}
+
 check_android() {
 	local apk="build/vortice.apk" tools badging manifest certs line lib align
 	echo "$apk"
@@ -113,7 +120,7 @@ check_android() {
 	expect "minSdk" 35 "$(sed -n "s/^minSdkVersion:'\(.*\)'/\1/p" <<<"$badging")"
 	expect "targetSdk" 36 "$(sed -n "s/^targetSdkVersion:'\(.*\)'/\1/p" <<<"$badging")"
 	expect "native code" "'arm64-v8a'" "$(sed -n 's/^native-code: //p' <<<"$badging")"
-	expect_none "no permissions" "$(grep -E '^(uses-)?permission' <<<"$badging"; grep -E 'E: (uses-)?permission' <<<"$manifest")"
+	check_permissions "$badging" "$manifest"
 	if grep -qE "^application: .* icon='[^']+\.xml'" <<<"$badging"; then
 		ok "adaptive icon"
 	else

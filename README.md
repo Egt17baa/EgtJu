@@ -70,7 +70,7 @@ Necesitas Android 15 o posterior y un móvil de 64 bits (arm64).
 2. Android avisará de que el navegador o el gestor de archivos no puede instalar aplicaciones desconocidas. Es normal fuera de Google Play: da permiso a esa aplicación y vuelve atrás. Después de instalar puedes quitárselo.
 3. Play Protect puede decir que no conoce al desarrollador o proponer analizar la aplicación. Si el hash coincide, puedes elegir instalar de todos modos. Si te dice que la aplicación es **dañina**, no la instales y abre una incidencia.
 
-La aplicación no pide ningún permiso.
+La aplicación solo usa un permiso, el de vibrar (`VIBRATE`), que Android concede sin preguntar. La vibración viene apagada: solo funciona si la activas en los ajustes. No pide ningún otro permiso.
 
 **Actualizar.** Instala la versión nueva encima de la anterior, sin desinstalar: conservas tu partida, tu récord y tus ajustes. Android solo lo permite si las dos están firmadas con la misma clave. La 0.1.0 y la 0.2.0 usan la misma, que es provisional. Al pasar a una versión firmada con la definitiva verás un error de conflicto: tendrás que desinstalar primero, y **eso borra tu partida, tu récord y tus ajustes**.
 
