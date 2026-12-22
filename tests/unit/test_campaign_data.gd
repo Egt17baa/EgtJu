@@ -25,7 +25,7 @@ func test_continues_from_the_checkpoint_with_the_upgrades_it_had() -> void:
 	data.record(campaign, upgrades)
 	var fights: int = 0
 	while fights < 3:
-		campaign.advance()
+		_advance(campaign)
 		if campaign.current()["type"] == &"upgrade":
 			upgrades.take(&"blast")
 		if campaign.current()["type"] == &"combat":
@@ -52,14 +52,14 @@ func test_closing_on_an_upgrade_offers_it_again_and_grants_only_one() -> void:
 	var upgrades: UpgradeModel = UpgradeModel.new()
 	var data: CampaignData = _loaded()
 	while campaign.current()["type"] != &"upgrade":
-		campaign.advance()
+		_advance(campaign)
 		data.record(campaign, upgrades)
 	var at: StringName = campaign.current()["id"]
 	# Closed right after taking it, even if that is recorded, or on the next step.
 	upgrades.take(&"blast")
 	data.record(campaign, upgrades)
 	_check_resumes_without_upgrades(at)
-	campaign.advance()
+	_advance(campaign)
 	data.record(campaign, upgrades)
 	_check_resumes_without_upgrades(at)
 	# The same with a game that was itself loaded.
@@ -69,9 +69,9 @@ func test_closing_on_an_upgrade_offers_it_again_and_grants_only_one() -> void:
 	data.record(campaign, upgrades)
 	_check_resumes_without_upgrades(at)
 	# The next checkpoint is where it is kept.
-	campaign.advance()
+	_advance(campaign)
 	while not campaign.is_at_checkpoint():
-		campaign.advance()
+		_advance(campaign)
 	data.record(campaign, upgrades)
 	check(_loaded().resume(campaign, upgrades), "resumed")
 	check_eq(upgrades.level(&"blast"), 1)
@@ -86,10 +86,7 @@ func test_reaching_the_credits_unlocks_the_endless_mode_for_good() -> void:
 	while campaign.current()["type"] != &"credits":
 		data.record(campaign, upgrades)
 		check(not data.is_endless_unlocked, "locked until the end")
-		if campaign.current()["type"] == &"choice":
-			campaign.choose(&"release")
-		else:
-			campaign.advance()
+		_advance(campaign, &"release")
 	data.record(campaign, upgrades)
 	check_eq(_loaded().ending, &"release")
 	# What comes after the credits waits until it has been seen.
@@ -100,9 +97,9 @@ func test_reaching_the_credits_unlocks_the_endless_mode_for_good() -> void:
 		check_eq(later.ending, &"release", "of its ending")
 		check(_loaded().is_endless_unlocked, "already unlocked")
 		if i == 0:
-			campaign.advance()
+			_advance(campaign)
 			data.record(campaign, upgrades)
-	campaign.advance()
+	_advance(campaign)
 	check(campaign.is_finished, "finished")
 	data.record(campaign, upgrades)
 	data = _loaded()
@@ -129,6 +126,95 @@ func test_an_epilogue_without_its_ending_is_lost() -> void:
 		check(_loaded().is_endless_unlocked, "still unlocked")
 	_write(good.replace(step, "step=\"epilogue\"").replace("ending=\"\"", "ending=\"close\"").to_utf8_buffer())
 	check(_loaded().has_progress(), "with it, it is there")
+	_remove()
+
+
+func test_the_answers_are_kept_with_each_checkpoint() -> void:
+	_remove()
+	var campaign: CampaignModel = CampaignModel.new()
+	var data: CampaignData = _loaded()
+	var at_checkpoint: Dictionary[StringName, StringName] = {}
+	while not campaign.is_finished:
+		data.record(campaign, UpgradeModel.new())
+		if campaign.is_at_checkpoint():
+			at_checkpoint = campaign.answers.duplicate()
+		if campaign.current()["type"] != &"credits":
+			var later: CampaignModel = CampaignModel.new()
+			check(_loaded().resume(later, UpgradeModel.new()), "resumed")
+			check_eq(later.answers, at_checkpoint, "before %s" % campaign.current()["id"])
+		_advance(campaign, &"release")
+	check_eq(at_checkpoint.size(), 3)
+	data.record(campaign, UpgradeModel.new())
+	for question: StringName in at_checkpoint:
+		check(FileAccess.get_file_as_string(_path).contains("answer_%s=\"%s\"" % [question, at_checkpoint[question]]),
+				"kept with the ending")
+	data = _loaded()
+	data.save_file()
+	check(FileAccess.get_file_as_string(_path).contains("answer_truce"), "also after loading it")
+	data.record(CampaignModel.new(), UpgradeModel.new())
+	check(not FileAccess.get_file_as_string(_path).contains("answer_"), "a new game has none")
+	_remove()
+
+
+func test_a_chosen_ending_can_be_continued() -> void:
+	for ending: StringName in [&"close", &"release"] as Array[StringName]:
+		_remove()
+		var data: CampaignData = _loaded()
+		# Of a game before this one.
+		data.ending = &"release" if ending == &"close" else &"close"
+		var campaign: CampaignModel = CampaignModel.new()
+		data.record(campaign, UpgradeModel.new())
+		while campaign.current()["type"] != &"marks":
+			_advance(campaign, ending)
+			data.record(campaign, UpgradeModel.new())
+		check_eq(_loaded().ending, ending)
+		check(not _loaded().is_endless_unlocked, "not until the credits")
+		var later: CampaignModel = CampaignModel.new()
+		check(_loaded().resume(later, UpgradeModel.new()), "resumed")
+		check_eq(later.current()["id"], campaign.current()["id"])
+		check_eq(later.ending, ending)
+	_remove()
+
+
+## Written by 0.2.0 at each place where it saved.
+func test_a_game_of_the_version_before_goes_on() -> void:
+	var taken: Dictionary[String, int] = {"wake": 0, "dock_first": 0, "deck_arrival": 0, "cargo_1": 0, "upgrade_1": 0,
+			"cargo_2": 1, "upgrade_2": 1, "cargo_3": 2, "upgrade_3": 2, "core_arrival": 3, "guardian": 3,
+			"final_choice": 3, "epilogue": 3}
+	for step: String in taken:
+		var is_over: bool = step == "epilogue"
+		_write(("[campaign]\nversion=1\nendless_unlocked=%s\nending=\"%s\"\nstep=\"%s\"\nupgrade_capacity=%d\n" % [
+				is_over, "close" if is_over else "", step, mini(taken[step], 2)] + "upgrade_wide_magnet=%d\n" % maxi(taken[step] - 2, 0)
+				+ "upgrade_double_launch=0\nupgrade_blast=0\nupgrade_tough_shield=0\nupgrade_repair=0\n"
+				+ "upgrade_fast_legs=0\nupgrade_late_overload=0\n").to_utf8_buffer())
+		var campaign: CampaignModel = CampaignModel.new()
+		var upgrades: UpgradeModel = UpgradeModel.new()
+		check(_loaded().resume(campaign, upgrades), "goes on at %s" % step)
+		check_eq(campaign.current().get("id"), StringName(step))
+		check_eq(campaign.answers, {})
+		check_eq(upgrades.level(&"capacity"), mini(taken[step], 2))
+	_remove()
+
+
+func test_a_false_answer_only_loses_the_answer() -> void:
+	var good: String = _good_file().replace("step=\"wake\"", "step=\"cargo_3\"")
+	var tail: String = "answer_suspicion=\"hide\"\n"
+	for bad: String in ["answer_farewell=\"\"\n", "answer_farewell=\"listen\"\n", "answer_farewell=\"both\"\n"] as Array[String]:
+		_write((good + bad + tail).to_utf8_buffer())
+		var campaign: CampaignModel = CampaignModel.new()
+		check(_loaded().resume(campaign, UpgradeModel.new()), "the rest is good: %s" % bad)
+		check_eq(campaign.answers, {&"suspicion": &"hide"}, bad)
+	# Answers from later than the checkpoint.
+	_write((good.replace("cargo_3", "cargo_1") + tail + "answer_truce=\"fire\"\nanswer_farewell=\"go\"\n").to_utf8_buffer())
+	var early: CampaignModel = CampaignModel.new()
+	check(_loaded().resume(early, UpgradeModel.new()), "resumed")
+	check_eq(early.answers, {&"farewell": &"go"})
+	# These are not ours.
+	for bad: String in ["answer_farewell=1\n", "answer_farewell=true\n", "answer_farewell=stay\n", "answer_farewell=\n",
+			"answer_nothing=\"stay\"\n", "answer_final_choice=\"close\"\n", "answer_farewell=\"a b\"\n",
+			"answer_=\"stay\"\n", tail] as Array[String]:
+		_write((good + tail + bad).to_utf8_buffer())
+		_check_empty(_loaded(), bad)
 	_remove()
 
 
@@ -182,10 +268,10 @@ func test_more_upgrades_than_the_story_gave_only_lose_the_progress() -> void:
 	var data: CampaignData = CampaignData.new()
 	data.path = _path
 	while campaign.current()["type"] != &"upgrade":
-		campaign.advance()
+		_advance(campaign)
 	upgrades.take(&"blast")
 	while not campaign.is_at_checkpoint() or campaign.current()["type"] == &"upgrade":
-		campaign.advance()
+		_advance(campaign)
 	data.record(campaign, upgrades)
 	check(_loaded().has_progress(), "one upgrade after one offer")
 	var content: String = FileAccess.get_file_as_string(_path)
@@ -206,7 +292,7 @@ func test_an_unknown_step_only_loses_the_progress() -> void:
 	var good: String = _good_file()
 	var campaign: CampaignModel = CampaignModel.new()
 	var step: String = "\"%s\"" % campaign.current()["id"]
-	campaign.advance()
+	_advance(campaign)
 	for other: String in ["nowhere", campaign.current()["id"]] as Array[String]:
 		_write(good.replace(step, "\"%s\"" % other).replace("upgrade_blast=0", "upgrade_blast=1").to_utf8_buffer())
 		var data: CampaignData = _loaded()
@@ -225,7 +311,7 @@ func test_a_save_that_does_not_fit_keeps_the_previous_one() -> void:
 		data.load_file()
 		var campaign: CampaignModel = CampaignModel.new()
 		while campaign.current()["type"] != &"combat":
-			campaign.advance()
+			_advance(campaign)
 		# It warns, as it should.
 		Engine.print_error_messages = false
 		data.record(campaign, UpgradeModel.new())
@@ -268,7 +354,7 @@ func _check_empty(data: CampaignData, msg: String) -> void:
 	check(not data.is_endless_unlocked, "locked: %s" % msg)
 	check_eq(data.ending, &"", msg)
 	var campaign: CampaignModel = CampaignModel.new()
-	campaign.advance()
+	_advance(campaign)
 	var upgrades: UpgradeModel = UpgradeModel.new()
 	upgrades.take(&"blast")
 	check(not data.resume(campaign, upgrades), "nothing to resume: %s" % msg)
@@ -301,3 +387,15 @@ func _write(content: PackedByteArray) -> void:
 func _remove() -> void:
 	if FileAccess.file_exists(_path):
 		DirAccess.remove_absolute(_path)
+
+
+## Takes the first option of everything, except for the ending.
+func _advance(campaign: CampaignModel, ending: StringName = &"close") -> void:
+	if campaign.is_finished:
+		return
+	if campaign.current()["type"] == &"choice":
+		campaign.choose(ending)
+	elif campaign.questions().has(campaign.current()["id"]):
+		campaign.answer(campaign.questions()[campaign.current()["id"]][0])
+	else:
+		campaign.advance()
