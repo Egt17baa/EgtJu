@@ -110,8 +110,6 @@ func test_a_broken_file_starts_again() -> void:
 	var step: String = "step=\"%s\"" % CampaignModel.new().current()["id"]
 	var bad: Array[String] = ["", "[campaign", "[campaign]", "\n\n", "version=1", good.left(good.length() / 2),
 			good + good, good + "extra=1\n", good + "[other]\n", good.replace("[campaign]", "[settings]"),
-			good.replace("upgrade_blast=0", "upgrade_blast=1"),
-			good.replace(step, "step=\"\"").replace("upgrade_blast=0", "upgrade_blast=1"),
 			good.replace("version=1", "version=2"), good.replace("version=1", "version=1.0"),
 			good.replace("version=1", "version=\"1\""), good.replace("version=1\n", ""),
 			good + "version=1\n", good.repeat(100)]
@@ -134,7 +132,7 @@ func test_a_broken_file_starts_again() -> void:
 	_remove()
 
 
-func test_more_upgrades_than_the_story_gave_are_rejected() -> void:
+func test_more_upgrades_than_the_story_gave_only_lose_the_progress() -> void:
 	var campaign: CampaignModel = CampaignModel.new()
 	var upgrades: UpgradeModel = UpgradeModel.new()
 	var data: CampaignData = CampaignData.new()
@@ -147,8 +145,16 @@ func test_more_upgrades_than_the_story_gave_are_rejected() -> void:
 	data.record(campaign, upgrades)
 	check(_loaded().has_progress(), "one upgrade after one offer")
 	var content: String = FileAccess.get_file_as_string(PATH)
-	_write(content.replace("upgrade_repair=0", "upgrade_repair=1").to_utf8_buffer())
-	_check_empty(_loaded(), "two upgrades after one offer")
+	var good: String = _good_file()
+	for excess: String in [
+			content.replace("upgrade_repair=0", "upgrade_repair=1").replace("unlocked=false", "unlocked=true"),
+			good.replace("upgrade_blast=0", "upgrade_blast=1")] as Array[String]:
+		_write(excess.to_utf8_buffer())
+		data = _loaded()
+		check(data.is_endless_unlocked, "still unlocked: %s" % excess)
+		check(not data.has_progress(), "no progress: %s" % excess)
+		check(not data.resume(campaign, upgrades), "nothing to resume")
+		check_eq(upgrades.levels(), UpgradeModel.new().levels(), "nor upgrades to keep")
 	_remove()
 
 

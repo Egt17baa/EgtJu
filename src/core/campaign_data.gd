@@ -6,7 +6,7 @@ extends RefCounted
 ## The file has the look of a ConfigFile, but it is read here line by line: ConfigFile
 ## would build any object written in it, and the file cannot be trusted. Anything
 ## unexpected in it counts as if there was no file, except for a step that is no longer
-## in the story: that only loses the progress.
+## in the story, or more upgrades than it had given by then: that only loses the progress.
 
 const PATH: String = "user://campaign.cfg"
 const VERSION: int = 1
@@ -66,14 +66,11 @@ func load_file() -> void:
 	# A StringName, like the checkpoints of the model: record() compares them.
 	var checkpoint: Dictionary = {"step": StringName(values["step"] as String)}
 	var campaign: CampaignModel = CampaignModel.new()
-	var is_known: bool = campaign.restore(checkpoint)
+	is_endless_unlocked = values["endless_unlocked"]
 	var taken: int = 0
 	for amount: int in levels.values():
 		taken += amount
-	if (is_known or values["step"] == "") and taken > campaign.upgrades_before():
-		return
-	is_endless_unlocked = values["endless_unlocked"]
-	if is_known:
+	if campaign.restore(checkpoint) and taken <= campaign.upgrades_before():
 		_checkpoint = checkpoint
 		_levels = levels
 
