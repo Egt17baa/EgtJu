@@ -36,6 +36,7 @@ func _ready() -> void:
 	var limiter: AudioEffectHardLimiter = AudioEffectHardLimiter.new()
 	limiter.ceiling_db = CEILING_DB
 	AudioServer.add_bus_effect(0, limiter)
+	get_tree().process_frame.connect(_let_audio_finish)
 	_apply_engine()
 
 
@@ -90,6 +91,14 @@ func save_file() -> void:
 	var error: Error = file.save(path)
 	if error != OK:
 		push_warning("Could not save the settings: %s" % error_string(error))
+
+
+## Godot 4.8 frees the old volumes of a sound two frames after they change, even if the
+## audio thread is still reading them, and then it crashes. The lock is held for the whole
+## mix, so having it once per frame means that nobody reads what is about to be freed.
+func _let_audio_finish() -> void:
+	AudioServer.lock()
+	AudioServer.unlock()
 
 
 func _apply_engine() -> void:
