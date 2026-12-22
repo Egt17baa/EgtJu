@@ -8,8 +8,10 @@ extends Enemy
 
 ## A shield came off: which one, and where the robot was.
 signal shield_lost(part: StringName, from: Transform3D)
+## Something was launched at it while it is calm. By itself that does nothing.
+signal provoked(at: Vector3)
 
-enum State { FALLING, LANDING, WALKING, AIMING, SHOOTING, STAGGERED }
+enum State { FALLING, LANDING, WALKING, AIMING, SHOOTING, STAGGERED, CALM }
 
 const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
 const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/walker.res")
@@ -73,11 +75,28 @@ const BLAST_RADIUS: float = 5.0
 const BLAST_DAMAGE: float = 22.0
 const TURRET: Vector3 = Vector3(0, 1.79, 0.17)
 const MUZZLE: Vector3 = Vector3(0, 0.17, -1.62)
+## While it is calm: its cannon points at the floor and there is a light on its chest, in
+## the space of the model.
+const CALM_PITCH: float = -0.9
+const CALM_LIGHT: Vector3 = Vector3(0.0, 1.35, 1.75)
+const CALM_LIGHT_RADIUS: float = 0.3
 
 var state: State = State.FALLING
 ## The first one that the player ever meets: nothing stops it until it has shown how it
 ## warns and shoots.
 var is_lesson: bool = false
+## Set it before it enters the tree, or use GameSession.create_calm(). It is already on the
+## floor, at its place, and it only turns towards the player.
+var is_calm: bool = false:
+	set(value):
+		is_calm = value
+		is_hostile = not value
+		if value:
+			can_fire = false
+## Calm, and nothing touches it: neither the player nor what they launch.
+var is_untouchable: bool = false
+## Only if it is calm.
+var calm_light: CalmLight
 
 var _state_time: float = 0.0
 var _way: PackedVector3Array = []
@@ -118,8 +137,20 @@ func _ready() -> void:
 	_build_rig()
 	_turn_towards(player.global_position, INF, 1.0)
 	_play(&"Idle-cycle")
+	if is_calm:
+		_calm_down()
+		return
 	# Not while the player still learns the other one.
 	_is_lob = warning < GENTLE_WARNING and randf() < 0.5
+
+
+## Its blow counts for nothing while it is calm.
+func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
+	if not is_calm:
+		super(damage, from, at)
+		return
+	last_push = from.direction_to(global_position) * damage
+	provoked.emit(at if at.is_finite() else global_position)
 
 
 func wreck_parts() -> Array[StringName]:
@@ -156,7 +187,27 @@ func _act(delta: float) -> void:
 			if _state_time >= STAGGER_SECONDS:
 				_enter(State.WALKING)
 			_stand(delta)
-	_turn_turret(delta)
+		State.CALM:
+			_turn_towards(player.global_position, TURN_SPEED, delta)
+			_stand(delta)
+	if state != State.CALM:
+		_turn_turret(delta)
+
+
+func _calm_down() -> void:
+	state = State.CALM
+	_turret.pitch = CALM_PITCH
+	_shadow.show()
+	calm_light = CalmLight.new(CALM_LIGHT_RADIUS)
+	calm_light.position = CALM_LIGHT
+	_rig.add_child(calm_light)
+	_become_solid()
+
+
+## It is never lost: nothing moves it from where it is.
+func _look_out(delta: float) -> void:
+	if not is_calm:
+		super(delta)
 
 
 func _appear(at: Vector3) -> void:
@@ -207,7 +258,9 @@ func _fall(delta: float) -> void:
 ## The player cannot walk through it, once it has landed and they are out of it: what
 ## closes on someone pushes them through the floor.
 func _become_solid() -> void:
-	if state == State.FALLING:
+	if is_untouchable:
+		_hit_body.collision_layer = 0
+	elif state == State.FALLING:
 		_hit_body.collision_layer = Debris.LAYER_TARGET
 	elif _hit_body.collision_layer & LAYER_BULK == 0:
 		var gap: Vector3 = player.global_position - global_position

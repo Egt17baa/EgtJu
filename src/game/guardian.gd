@@ -858,7 +858,7 @@ static func _vent_mesh() -> Mesh:
 	ball.height = 1.5
 	ball.radial_segments = 16
 	ball.rings = 8
-	ball.material = _light(VENT_COLOR, 1.5, 0.75)
+	ball.material = light_material(VENT_COLOR, 1.5, 0.75)
 	return ball
 
 

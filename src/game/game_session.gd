@@ -293,6 +293,23 @@ func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1
 	return enemy
 
 
+## A sentinel that neither attacks nor walks; see Walker.is_calm. at: a point of the floor.
+## With is_enemy it is one of the enemies, and leaves with them: the crosshair helps to hit it.
+## Otherwise nothing touches it, and whoever asked for it takes it away.
+func create_calm(at: Vector3, is_enemy: bool) -> Walker:
+	var walker: Walker = Walker.new()
+	walker.is_calm = true
+	walker.is_untouchable = not is_enemy
+	_introduce(walker, ground())
+	walker.position = Vector3(at.x, Walker.CENTER, at.z)
+	if is_enemy:
+		enemies.append(walker)
+	add_child(walker)
+	if is_enemy:
+		enemy_spawned.emit(walker)
+	return walker
+
+
 ## Shows the guardian out of its fight; see Guardian.stage(). It comes if it is not here.
 func stage_guardian(pose: StringName) -> void:
 	_call_guardian().stage(pose)

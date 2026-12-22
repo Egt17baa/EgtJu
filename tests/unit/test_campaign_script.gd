@@ -5,7 +5,8 @@ const MAX_LENGTH: int = 89
 ## Characters per second that anyone can read, and the least time for any text.
 const READING_SPEED: float = 13.0
 const MIN_READING: float = 4.0
-const TYPES: Array[String] = ["cutscene", "dialogue", "tutorial", "combat", "upgrade", "choice", "credits"]
+const TYPES: Array[String] = ["cutscene", "dialogue", "tutorial", "combat", "upgrade", "choice", "credits",
+		"ask", "truce", "marks"]
 const GOALS: Array[String] = ["move", "look", "absorb", "shield", "launch"]
 const LEVELS: Array[String] = ["dock", "cargo_deck", "reactor"]
 ## The most enemies alive at once, for a phone.
@@ -19,6 +20,9 @@ const FIELDS: Dictionary[String, Array] = {
 	"upgrade": [["lines"], []],
 	"choice": [["prompt", "options"], []],
 	"credits": [["title", "lines"], []],
+	"ask": [["shot", "seconds", "prompt", "options"], []],
+	"truce": [["start", "place", "text", "hint", "barks"], []],
+	"marks": [["ending", "level", "start", "strikes", "watchers", "hint", "marks"], []],
 }
 
 
@@ -46,12 +50,13 @@ func test_every_step_has_exactly_the_agreed_fields() -> void:
 			check(type in TYPES, "%s has a known type" % id)
 			_check_fields(step, ["id", "type"] + (FIELDS[type][0] as Array), FIELDS[type][1], id)
 			for line: Dictionary in step.get("lines", []) as Array:
-				_check_fields(line, ["speaker", "text"], [], id)
+				_check_fields(line, ["speaker", "text"], ["if"], id)
 				check(speakers.has(line["speaker"]), "%s: known speaker" % id)
 			for shot: Dictionary in step.get("shots", []) as Array:
 				check(float(shot["seconds"]) >= 2.0 and float(shot["seconds"]) <= 8.0, "%s: shot length" % id)
 				check(shot.has("speaker") == shot.has("text"), "%s: a subtitle has a speaker" % id)
-				_check_fields(shot, ["id", "seconds"], ["speaker", "text", "ending"], id)
+				_check_fields(shot, ["id", "seconds"], ["speaker", "text", "ending", "if", "act"], id)
+				check(shot.get("act", "point") in ["light_out", "point"], "%s: known act" % id)
 				check(not shot.has("speaker") or speakers.has(shot["speaker"]), "%s: known speaker" % id)
 
 
@@ -101,7 +106,7 @@ func test_combats_have_enemies_and_barks_that_can_happen() -> void:
 			var count: float = float(wave["walkers"]) + float(wave["drones"])
 			check(count >= 1.0 and count <= MAX_WAVE, "%s: enemies in a wave" % id)
 		for bark: Dictionary in step["barks"] as Array:
-			_check_fields(bark, ["at", "speaker", "text"], [], id)
+			_check_fields(bark, ["at", "speaker", "text"], ["if"], id)
 			check(bark["at"] in moments, "%s: %s happens" % [id, bark["at"]])
 	var first: Dictionary = _steps("combat")[0]
 	check_eq(first["waves"].size(), 1)
@@ -121,10 +126,12 @@ func test_the_story_has_three_chapters_three_upgrades_and_two_endings() -> void:
 	var endings: Array[String] = []
 	for option: Dictionary in choices[0]["options"] as Array:
 		_check_fields(option, ["id", "title", "text"], [], "option")
-		var shown: int = 0
-		for step: Dictionary in _steps("cutscene"):
-			shown += int(step.get("ending", "") == option["id"])
-		check_eq(shown, 1, "scenes of the ending %s" % option["id"])
+		var shown: Array[String] = []
+		for step: Dictionary in _steps(""):
+			if step.get("ending", "") == option["id"]:
+				shown.append(step["type"])
+		# The cage opens before they run.
+		check_eq(shown, ["marks", "cutscene"] if option["id"] == "close" else ["cutscene", "marks", "cutscene"])
 		endings.append(option["id"])
 	check_eq(endings, ["close", "release"] as Array[String])
 
@@ -136,21 +143,101 @@ func test_the_epilogue_repeats_the_first_words_of_the_voice() -> void:
 	var phrase: String = "Digamos que soy el asistente de la estación."
 	check((_steps("dialogue")[0]["lines"][0]["text"] as String).ends_with(phrase), "the opening")
 	for ending: String in ["close", "release"] as Array[String]:
-		var seconds: float = 0.0
-		var is_repeated: bool = false
-		var answers: Array = []
-		for shot: Dictionary in epilogue["shots"] as Array:
-			check(shot.get("ending", "close") in ["close", "release"], "a known ending")
-			if shot.get("ending", ending) != ending:
-				continue
-			seconds += float(shot["seconds"])
-			is_repeated = is_repeated or (shot.get("text", "") as String).ends_with(phrase)
-			if shot.get("speaker", "") == "vega_4":
-				answers.append(shot["id"])
-		# First it is heard from the glove. Who is seen from behind is not VEGA-4.
-		check_eq(answers, ["glove_in_cage" if ending == "close" else "glove_glow", "vega_back"])
-		check(seconds >= 20.0 and seconds <= 36.0, "%s lasts %d s" % [ending, seconds])
-		check(is_repeated, "%s mirrors the opening" % ending)
+		for answer: String in ["truce/listen", "truce/fire", ""] as Array[String]:
+			_check_epilogue(epilogue["shots"], ending, answer, phrase)
+
+
+## What each one sees. Without an answer, in a game of 0.2.0, it is as clear.
+func _check_epilogue(shots: Array, ending: String, answer: String, phrase: String) -> void:
+	var seconds: float = 0.0
+	var is_repeated: bool = false
+	var answers: Array = []
+	var first: String = ""
+	for shot: Dictionary in shots:
+		check(shot.get("ending", "close") in ["close", "release"], "a known ending")
+		if shot.get("ending", ending) != ending or shot.get("if", answer) != answer:
+			continue
+		first = shot["id"] if first.is_empty() else first
+		seconds += float(shot["seconds"])
+		is_repeated = is_repeated or (shot.get("text", "") as String).ends_with(phrase)
+		if shot.get("speaker", "") == "vega_4":
+			answers.append(shot["id"])
+	# First it is heard from the glove. Who is seen from behind is not VEGA-4.
+	check_eq(answers, ["glove_in_cage" if ending == "close" else "glove_glow", "vega_back"])
+	check(seconds >= 20.0 and seconds <= 37.0, "%s lasts %d s" % [ending, seconds])
+	check(is_repeated, "%s mirrors the opening" % ending)
+	if ending == "close":
+		check_eq(first, "reactor_dark", "it is what puts the core out")
+
+
+func test_every_condition_is_a_real_answer_and_every_answer_matters() -> void:
+	var questions: Dictionary[StringName, Array] = CampaignModel.new().questions()
+	var used: Dictionary[String, int] = {}
+	var asked: Array[String] = []
+	for step: Dictionary in _steps(""):
+		_collect_conditions(step, asked, used)
+		if questions.has(StringName(step["id"])):
+			asked.append(step["id"])
+	check_eq(asked.size(), 3)
+	for question: StringName in questions:
+		check_eq(questions[question].size(), 2)
+		for option: StringName in questions[question]:
+			check(used.get("%s/%s" % [question, option], 0) >= 3, "%s/%s comes back later" % [question, option])
+			used.erase("%s/%s" % [question, option])
+	check_eq(used.keys(), [], "conditions that are never true")
+	for step: Dictionary in _steps("ask"):
+		for option: Dictionary in step["options"] as Array:
+			_check_fields(option, ["id", "title", "text"], [], step["id"])
+
+
+func _collect_conditions(value: Variant, asked: Array[String], into: Dictionary[String, int]) -> void:
+	if value is Array:
+		for item: Variant in value as Array:
+			_collect_conditions(item, asked, into)
+	elif value is Dictionary:
+		for key: String in value as Dictionary:
+			if key == "if":
+				into[value[key]] = into.get(value[key], 0) + 1
+				check((value[key] as String).get_slice("/", 0) in asked, "%s was asked before" % value[key])
+			else:
+				_collect_conditions(value[key], asked, into)
+
+
+func test_the_truce_says_something_in_each_moment() -> void:
+	var truces: Array[Dictionary] = _steps("truce")
+	check_eq(truces.size(), 1)
+	_check_place(truces[0]["start"], "start")
+	_check_place(truces[0]["place"], "place")
+	var count: Dictionary[String, int] = {}
+	for bark: Dictionary in truces[0]["barks"] as Array:
+		_check_fields(bark, ["at", "speaker", "text"], [], "truce")
+		count[bark["at"]] = count.get(bark["at"], 0) + 1
+	check_eq(count, {"start": 4, "hit": 1, "listen": 1, "fire": 1})
+
+
+func test_the_marks_have_all_that_they_need() -> void:
+	for step: Dictionary in _steps("marks"):
+		var id: String = step["id"]
+		check(step["level"] in LEVELS and step["ending"] in ["close", "release"], "%s: where and when" % id)
+		_check_place(step["start"], id)
+		for watcher: Dictionary in step["watchers"] as Array:
+			_check_fields(watcher, ["place"], ["if"], id)
+			_check_place(watcher["place"], id)
+		var gestures: Array = ["touch", "desktop", "one_finger", "keys_left", "keys_right"]
+		for mark: Dictionary in step["marks"] as Array:
+			var fields: Array = ["text", "place", "look", "radius", "seconds", "pull", "dims", "barks"]
+			_check_fields(mark, fields + (["ends"] + gestures if mark.has("ends") else []), [], id)
+			check_eq(mark.get("ends", "launch"), "launch")
+			_check_place(mark["place"], id)
+			_check_place(mark["look"], id)
+			check(float(mark["radius"]) >= 2.0 and float(mark["dims"]) <= 1.0, "%s: sizes" % id)
+			for bark: Dictionary in mark["barks"] as Array:
+				_check_fields(bark, ["at", "speaker", "text"], ["if"], id)
+				check(bark["at"] in ["go", "stay", "done"], "%s: %s happens" % [id, bark["at"]])
+
+
+func _check_place(place: Array, where: String) -> void:
+	check_eq(place.size(), 2, "%s: x and z" % where)
 
 
 func test_every_upgrade_has_its_texts() -> void:
@@ -172,6 +259,11 @@ func test_loading_gives_typed_steps() -> void:
 	check(combat["warning"] is float, "warning is a factor")
 	check(combat["barks"][0]["at"] is StringName and combat["barks"][0]["text"] is String, "ids and texts")
 	check(script.steps[0]["shots"][0]["seconds"] is float, "seconds")
+	var truce: Dictionary = script.steps.filter(func(step: Dictionary) -> bool: return step["type"] == &"truce")[0]
+	check_eq(truce["start"], [0.6, -5.0], "places are not rounded")
+	var marks: Dictionary = script.steps.filter(func(step: Dictionary) -> bool: return step["type"] == &"marks")[0]
+	check_eq(marks["marks"][0]["place"], [-14.5, 3.5])
+	check(marks["marks"][0]["dims"] is float and marks["marks"].back()["ends"] is StringName, "nor the rest")
 	check_eq(script.chapter_title(1), "Despertar")
 	check_eq(script.chapter_level(3), &"reactor")
 	check_eq(script.speaker_name(&"eco"), "ECO")

@@ -5,9 +5,11 @@ extends RefCounted
 
 const PATH: String = "res://data/campaign_es.json"
 ## Texts with these names are ids, and become StringName. The rest are to be read.
-const ID_FIELDS: Array[String] = ["id", "type", "level", "speaker", "at", "boss", "ending"]
+const ID_FIELDS: Array[String] = ["id", "type", "level", "speaker", "at", "boss", "ending",
+		"if", "shot", "act", "ends"]
 ## JSON does not tell whole numbers apart. All are whole except these.
-const DECIMAL_FIELDS: Array[String] = ["seconds", "warning"]
+const DECIMAL_FIELDS: Array[String] = ["seconds", "warning", "start", "place", "look", "radius",
+		"pull", "strikes", "dims"]
 
 ## Each with its id, type, chapter (from 1) and whatever its type needs.
 var steps: Array[Dictionary] = []

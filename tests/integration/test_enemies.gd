@@ -961,6 +961,41 @@ func _circles() -> Array[StrikeZone]:
 
 
 ## level: without any, a flat room that is always the same.
+## The one of the truce, and the ones that watch.
+func test_a_calm_sentinel_only_looks_at_the_player() -> void:
+	await _setup()
+	for is_enemy: bool in [true, false] as Array[bool]:
+		var walker: Walker = _session.create_calm(Vector3(0, 0, -7), is_enemy)
+		check_eq(walker in _session.enemies, is_enemy)
+		check(not walker.is_hostile and not walker.can_fire, "it means no harm")
+		check(walker.is_on_floor() or walker.position.y < Walker.CENTER + 0.01, "already standing")
+		var hits: Array[Vector3] = []
+		walker.provoked.connect(func(at: Vector3) -> void: hits.append(at))
+		var shots: Array[int] = [0]
+		walker.fired.connect(func(_from: Vector3, _way: Vector3) -> void: shots[0] += 1)
+		_player.teleport(Vector3(8, 0, -7))
+		for i: int in 40:
+			walker.hit(500.0, _player.global_position)
+			await _ticks(20)
+		check_eq(walker.state, Walker.State.CALM)
+		check_eq(shots[0], 0)
+		check(walker.get("_alert") == 0.0, "never red")
+		check_eq(walker.health, walker.max_health)
+		check_eq(hits.size(), 40, "it tells")
+		check(Vector2(walker.position.x, walker.position.z + 7.0).length() < 0.05, "it does not move")
+		check((-walker.global_basis.z).dot(walker.global_position.direction_to(_player.global_position)) > 0.95, "it turns")
+		check_near((walker.get("_turret") as TurretAim).pitch, Walker.CALM_PITCH, 0.01, "its cannon is down")
+		check(walker.calm_light.visible, "its light")
+		var layer: int = (walker.get("_hit_body") as CollisionObject3D).collision_layer
+		check_eq(layer, Debris.LAYER_TARGET | Enemy.LAYER_BULK if is_enemy else 0)
+		_session.clear_enemies()
+		if not is_enemy:
+			walker.queue_free()
+		await _ticks(2)
+		check(not is_instance_valid(walker), "gone")
+	_teardown()
+
+
 func _setup(level: StringName = &"") -> void:
 	DirAccess.remove_absolute(RECORD_PATH)
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()

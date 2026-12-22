@@ -5,7 +5,11 @@ extends RefCounted
 ## Besides the start of each chapter, where a closed or lost game goes on from. Outside
 ## the combats nothing may hurt the player, so dying always repeats a combat. After the
 ## credits there is one more: what is left to see.
-const CHECKPOINT_TYPES: Array[StringName] = [&"combat", &"upgrade", &"choice"]
+const CHECKPOINT_TYPES: Array[StringName] = [&"combat", &"upgrade", &"choice", &"marks"]
+## Of the steps that ask something and remember the answer. A truce has no menu: what the
+## player does in it is the answer.
+const QUESTION_TYPES: Array[StringName] = [&"ask", &"truce"]
+const TRUCE_OPTIONS: Array[StringName] = [&"listen", &"fire"]
 
 var story: DialogueScript
 var chapter: int = 1
@@ -14,6 +18,8 @@ var step: int = 0
 var is_finished: bool = false
 ## The option taken in the final choice; empty until then.
 var ending: StringName = &""
+## What the player has answered in this game: the option of each question, by its step.
+var answers: Dictionary[StringName, StringName] = {}
 
 
 func _init(told: DialogueScript = DialogueScript.load_default()) -> void:
@@ -25,9 +31,10 @@ func current() -> Dictionary:
 	return {} if is_finished else story.steps[step]
 
 
-## Goes on to the next step. At a choice it does nothing: use choose().
+## Goes on to the next step. At a choice it does nothing: use choose(). Nor at a question:
+## use answer().
 func advance() -> void:
-	if is_finished or current()["type"] == &"choice":
+	if is_finished or current()["type"] == &"choice" or current()["type"] in QUESTION_TYPES:
 		return
 	_go_on()
 
@@ -43,6 +50,34 @@ func choose(option: StringName) -> void:
 			return
 
 
+## Answers the current question and goes on. Ignores anything else.
+func answer(option: StringName) -> void:
+	if is_finished or option not in _options_of(current()):
+		return
+	answers[current()["id"]] = option
+	_go_on()
+
+
+## The options of every question, by its step.
+func questions() -> Dictionary[StringName, Array]:
+	var asked: Dictionary[StringName, Array] = {}
+	for told: Dictionary in story.steps:
+		if told["type"] in QUESTION_TYPES:
+			asked[told["id"]] = _options_of(told)
+	return asked
+
+
+## Of some shots, lines or whatever, the ones for this ending and these answers. Without an
+## answer, none of the ones that depend on it.
+func shown(items: Array) -> Array:
+	return items.filter(func(item: Dictionary) -> bool:
+		if item.get("ending", ending) != ending:
+			return false
+		var condition: String = item.get("if", "")
+		return condition.is_empty() \
+				or answers.get(StringName(condition.get_slice("/", 0)), &"") == StringName(condition.get_slice("/", 1)))
+
+
 func is_at_checkpoint() -> bool:
 	return not is_finished and _is_checkpoint(step)
 
@@ -56,7 +91,7 @@ func checkpoint() -> Dictionary:
 		var after: int = _next_step()
 		return {"step": story.steps[after]["id"]} if after < story.steps.size() else {}
 	var index: int = step
-	while not _is_checkpoint(index):
+	while not _is_checkpoint(index) or story.steps[index].get("ending", ending) != ending:
 		index -= 1
 	return {"step": story.steps[index]["id"]}
 
@@ -71,18 +106,21 @@ func upgrades_before() -> int:
 func endings() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for told: Dictionary in story.steps:
-		for option: Dictionary in told.get("options", []) as Array:
-			ids.append(option["id"])
+		if told["type"] == &"choice":
+			for option: Dictionary in told["options"] as Array:
+				ids.append(option["id"])
 	return ids
 
 
 ## Goes to a checkpoint. If it is not valid, goes to the start and returns false. After the
-## choice it needs the ending that was reached; before it, that is of another game.
-func restore(data: Dictionary, reached: StringName = &"") -> bool:
+## choice it needs the ending that was reached; before it, that is of another game. Of the
+## replies, it takes the ones to the questions before that step.
+func restore(data: Dictionary, reached: StringName = &"", replies: Dictionary[StringName, StringName] = {}) -> bool:
 	chapter = 1
 	step = 0
 	is_finished = false
 	ending = &""
+	answers = {}
 	var id: Variant = data.get("step")
 	if data.size() != 1 or not (id is String or id is StringName):
 		return false
@@ -97,8 +135,22 @@ func restore(data: Dictionary, reached: StringName = &"") -> bool:
 				ending = reached
 			step = i
 			chapter = story.steps[i]["chapter"]
+			for past: Dictionary in story.steps.slice(0, i):
+				if replies.get(past["id"], &"") in _options_of(past):
+					answers[past["id"]] = replies[past["id"]]
 			return true
 	return false
+
+
+## Of a question; none if it is another type of step.
+static func _options_of(told: Dictionary) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	if told["type"] == &"truce":
+		return TRUCE_OPTIONS
+	if told["type"] == &"ask":
+		for option: Dictionary in told["options"] as Array:
+			ids.append(option["id"])
+	return ids
 
 
 func _go_on() -> void:
