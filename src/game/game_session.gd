@@ -371,7 +371,7 @@ func _spawn_place() -> Vector3:
 		if not place.is_finite():
 			place = ground().sample(_rng, player.global_position, SPAWN_SMALL_ROOM, SPAWN_MIN_DISTANCE)
 		if not place.is_finite():
-			place = arena.random_point(_rng, SPAWN_MARGIN)
+			place = arena.random_point(_rng, SPAWN_MARGIN) if ground().is_empty() else ground().farthest(player.global_position)
 		var merit: float = player.aim_direction().dot(player.global_position.direction_to(place)) * SPAWN_AHEAD
 		for other: Enemy in enemies:
 			merit -= maxf(SPAWN_AHEAD - other.global_position.distance_to(place), 0.0)

@@ -83,6 +83,15 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	return way
 
 
+## The free place that is the furthest from a point.
+func farthest(from: Vector3) -> Vector3:
+	var best: Vector3 = free_places[0]
+	for place: Vector3 in free_places:
+		if from.distance_squared_to(place) > from.distance_squared_to(best):
+			best = place
+	return best
+
+
 ## A free place between those distances of a point, on the floor. With an eye height, one
 ## from which the point can be seen, if there is any. Vector3.INF if there is no luck.
 func sample(rng: RandomNumberGenerator, around: Vector3, least: float, most: float, eye: float = 0.0) -> Vector3:

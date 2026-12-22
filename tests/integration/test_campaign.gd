@@ -615,6 +615,18 @@ func test_a_new_place_is_ready_to_play() -> void:
 	_teardown()
 
 
+## In the middle of the smallest room, with few places that are far enough.
+func test_enemies_never_arrive_on_the_player() -> void:
+	await _setup()
+	_session.go_to(&"dock")
+	await tree.physics_frame
+	_player.teleport(Vector3.ZERO)
+	for i: int in 200:
+		var place: Vector3 = _session.call("_spawn_place")
+		check(Vector2(place.x, place.z).length() > 5.0, "%s is away from them" % place)
+	_teardown()
+
+
 func test_the_training_starts_where_the_player_is_seen() -> void:
 	await _setup()
 	_jump(&"wake")
