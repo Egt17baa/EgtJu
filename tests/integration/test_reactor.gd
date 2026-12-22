@@ -136,7 +136,11 @@ func _hits_solid(at: Vector3) -> bool:
 	query.shape = ball
 	query.transform.origin = at + Vector3.UP * (Level.BODY_RADIUS + 0.1)
 	query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
-	return not _level.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	for hit: Dictionary in _level.get_world_3d().direct_space_state.intersect_shape(query):
+		# Not what another test left behind if it ran out of time.
+		if _level.is_ancestor_of(hit["collider"] as Node):
+			return true
+	return false
 
 
 func _setup() -> void:
