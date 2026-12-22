@@ -48,6 +48,7 @@ func test_a_blow_throws_the_player_away_a_little() -> void:
 	await _calm()
 	var moved: Vector3 = _player.global_position
 	check_near(moved.z, Player.SHOVE_METRES, 0.03, "away from the shot")
+	check(moved.z < 0.6 and Player.SHOVE_SECONDS < 0.25, "and little and soon: it is theirs to move")
 	check_near(moved.x, 0.0, 0.01)
 	check_near(moved.y, 0.0, 0.02, "on the floor")
 	check_eq(_player.velocity * Vector3(1, 0, 1), Vector3.ZERO, "the enemies do not see them run")
