@@ -376,9 +376,21 @@ func test_the_camera_never_enters_the_obstacles() -> void:
 	main.free()
 
 
+func test_running_past_obstacles_does_not_jerk_the_camera() -> void:
+	await _check_running_past_obstacles(0.0)
+
+
+func test_running_past_obstacles_looking_a_little_up() -> void:
+	await _check_running_past_obstacles(0.1)
+
+
+func test_running_past_obstacles_looking_up() -> void:
+	await _check_running_past_obstacles(0.35)
+
+
 ## Runs along the right and the left of every obstacle, and past the corners of the
 ## roof. The bound is CAMERA_STEP: see there.
-func test_running_past_obstacles_does_not_jerk_the_camera() -> void:
+func _check_running_past_obstacles(pitch: float) -> void:
 	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var rig: CameraRig = main.get_node("World/CameraRig")
@@ -399,23 +411,22 @@ func test_running_past_obstacles_does_not_jerk_the_camera() -> void:
 	lanes.append(Transform3D(Basis.IDENTITY, Vector3(26.5, 0, 29.3)))
 	lanes.append(Transform3D(Basis(Vector3.UP, PI), Vector3(-26.5, 0, -29.3)))
 	for lane: Transform3D in lanes:
-		for pitch: float in [0.0, 0.35] as Array[float]:
-			player.look_yaw = lane.basis.get_euler().y
-			player.look_pitch = pitch
-			player.intent.move = Vector2.ZERO
-			player.teleport(lane.origin.clamp(Vector3(-29.5, 0, -29.5), Vector3(29.5, 0, 29.5)))
+		player.look_yaw = lane.basis.get_euler().y
+		player.look_pitch = pitch
+		player.intent.move = Vector2.ZERO
+		player.teleport(lane.origin.clamp(Vector3(-29.5, 0, -29.5), Vector3(29.5, 0, 29.5)))
+		await _ticks(1)
+		player.intent.move = Vector2(0, 1)
+		var last: Vector3 = _camera_offset(rig, player)
+		for tick: int in 90:
 			await _ticks(1)
-			player.intent.move = Vector2(0, 1)
-			var last: Vector3 = _camera_offset(rig, player)
-			for tick: int in 90:
-				await _ticks(1)
-				var now: Vector3 = _camera_offset(rig, player)
-				if now.distance_to(last) > CAMERA_STEP:
-					check(false, "%.2f m in one tick from %s, yaw %.1f, pitch %.2f, tick %d" % [
-							now.distance_to(last), lane.origin, player.look_yaw, pitch, tick])
-				worst = maxf(worst, now.distance_to(last))
-				last = now
-				clipped += int(_is_clipping(rig))
+			var now: Vector3 = _camera_offset(rig, player)
+			if now.distance_to(last) > CAMERA_STEP:
+				check(false, "%.2f m in one tick from %s, yaw %.1f, pitch %.2f, tick %d" % [
+						now.distance_to(last), lane.origin, player.look_yaw, pitch, tick])
+			worst = maxf(worst, now.distance_to(last))
+			last = now
+			clipped += int(_is_clipping(rig))
 	check(worst <= CAMERA_STEP, "worst step: %.2f m" % worst)
 	check_eq(clipped, 0, "never inside anything")
 	main.free()

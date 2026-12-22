@@ -8,9 +8,14 @@ const SOURCE_DIR: String = "res://src"
 const COMPILE_ONLY_ARG: String = "--compile-only"
 const PART_ARG: String = "--part="
 const TEST_DIRS: Array[String] = ["res://tests/unit", "res://tests/integration"]
-## Wall-clock limit per test, so that awaiting something that never happens
-## fails that test instead of hanging the run.
-const TEST_TIMEOUT_MSEC: int = 20_000
+## Limit per test, so that awaiting something that never happens fails that test instead
+## of hanging the run. In game time, which is the same however busy the machine is.
+const MAX_TICKS: int = 100_000
+## A test that only waits for something real, such as the audio, runs through its ticks in
+## an instant: it has this long in any case.
+const LEAST_MSEC: int = 20_000
+## In case the game time itself stops.
+const MAX_MSEC: int = 180_000
 
 var _passed: int = 0
 var _failed: int = 0
@@ -104,15 +109,21 @@ func _run_test(script: GDScript, method_name: String, id: String) -> void:
 		await test.call(method_name)
 		state["done"] = true
 	run.call()
-	var deadline: int = Time.get_ticks_msec() + TEST_TIMEOUT_MSEC
-	while not state["done"] and Time.get_ticks_msec() < deadline:
+	var first_tick: int = Engine.get_physics_frames()
+	var start: int = Time.get_ticks_msec()
+	while not state["done"]:
+		var spent: int = Time.get_ticks_msec() - start
+		var ticks: int = Engine.get_physics_frames() - first_tick
+		if spent > MAX_MSEC or (spent > LEAST_MSEC and ticks > MAX_TICKS):
+			break
 		await process_frame
 	# Do not let one test's pause or slow motion leak into the next.
 	paused = false
 	Engine.time_scale = 1.0
 	var problems: PackedStringArray = test.failures.duplicate()
 	if not state["done"]:
-		problems.append("did not finish within %d s" % (TEST_TIMEOUT_MSEC / 1000))
+		problems.append("did not finish in %d ticks and %d s" % [
+				Engine.get_physics_frames() - first_tick, (Time.get_ticks_msec() - start) / 1000])
 	elif test.checks == 0:
 		problems.append("made no checks")
 	_report(id, problems)

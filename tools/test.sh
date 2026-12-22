@@ -2,6 +2,8 @@
 # Imports the project, checks that all of src compiles and runs the tests.
 # Usage: tools/test.sh [filter | --compile-only]
 # TEST_PARTS changes in how many processes the whole suite runs (default: 3).
+# TEST_TIMEOUT changes the seconds that each process can take (default: 300): only for
+# real hangs, as each test has a limit in game time.
 # IMPORT_TIMEOUT changes the seconds that the import can take (default: 50).
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -11,6 +13,7 @@ log="$work/all.txt"
 trap 'rm -rf "$work"' EXIT
 
 import_timeout="${IMPORT_TIMEOUT:-50}"
+test_timeout="${TEST_TIMEOUT:-300}"
 timeout "$import_timeout" godot --headless --path . --import >"$log" 2>&1
 import_code=$?
 if [ "$import_code" -eq 124 ]; then
@@ -29,12 +32,13 @@ fi
 # Each has a user folder of its own, so that they do not touch each other's files.
 parts=1
 [ "$#" -eq 0 ] && parts="${TEST_PARTS:-3}"
+[[ "$parts" =~ ^[1-9][0-9]*$ ]] || parts=1
 pids=()
 for ((part = 0; part < parts; part++)); do
 	args=("$@")
 	[ "$parts" -gt 1 ] && args=("--part=$part/$parts")
 	mkdir -p "$work/$part"
-	XDG_DATA_HOME="$work/$part" timeout 50 godot --headless --fixed-fps 60 --path . \
+	XDG_DATA_HOME="$work/$part" timeout "$test_timeout" godot --headless --fixed-fps 60 --path . \
 		-s res://tests/run_tests.gd -- "${args[@]}" >"$work/$part.log" 2>&1 &
 	pids+=($!)
 done
