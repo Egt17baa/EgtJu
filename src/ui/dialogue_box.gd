@@ -11,6 +11,10 @@ signal tapped
 signal skipped
 ## The conversation is over, read or skipped.
 signal ended
+## A new line, before its first letter.
+signal line_shown(speaker: StringName, text: String)
+## The letter of the text that has just appeared, counting from 0.
+signal typed(speaker: StringName, text: String, index: int)
 
 const LETTERS_PER_SECOND: float = 46.0
 ## A few words weigh more, and are said slower.
@@ -169,6 +173,7 @@ func show_line(line: Dictionary, is_caption: bool = false) -> void:
 	_panel.add_theme_stylebox_override(&"panel", style)
 	_panel.set_meta(&"height", CAPTION_HEIGHT if is_caption else HEIGHT)
 	_place()
+	line_shown.emit(speaker, _text.text)
 
 
 func is_complete() -> bool:
@@ -225,6 +230,8 @@ func _write(delta: float) -> void:
 			_pause = seconds
 			break
 	_text.visible_characters = int(_letters)
+	for i: int in range(before, mini(int(_letters), _text.text.length())):
+		typed.emit(_glyph.speaker, _text.text, i)
 
 
 func _go_on() -> void:

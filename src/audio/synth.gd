@@ -1,29 +1,70 @@
 class_name Synth
 extends RefCounted
-## Makes every sound of the game from formulas. It takes a while, so AudioDirector
+## Makes from formulas every sound that is not in assets/: the effects are here, the
+## voices in SynthVoices and the music in SynthMusic. It takes a while, so SoundBank
 ## calls it from another thread: nothing here touches shared state.
 ## The speaker of a phone plays almost nothing below 200 Hz, so even the deepest
 ## sounds carry something above that.
 
 const RATE: int = 22050
 const PEAK: float = 0.88
-const LOOP: StringName = &"ambient"
+## Length of each one. They are made in this order, so what is heard first goes first.
 const SECONDS: Dictionary[StringName, float] = {
+	&"press": 0.12,
+	&"focus": 0.06,
 	&"absorb": 0.3,
+	&"pad_echo": 12.0,
+	&"pad_home": 12.0,
+	&"bells": 15.0,
+	&"voice_eco": 0.42,
+	&"voice_log": 0.05,
+	&"motif": 3.6,
+	&"motif_home": 4.2,
+	&"title": 2.8,
+	&"ambient": 3.0,
+	&"klaxon": 1.6,
+	&"servo": 0.8,
+	&"goal": 0.6,
+	&"glove": 2.0,
 	&"launch": 0.45,
 	&"impact": 0.55,
+	&"shield": 0.5,
 	&"explosion": 1.5,
 	&"hurt": 0.45,
 	&"burst": 2.2,
 	&"overload": 0.34,
-	&"ambient": 2.8,
+	&"alert": 0.5,
+	&"voice_sentinel": 0.11,
+	&"voice_ibarra": 0.09,
+	&"voice_vega": 0.05,
+	&"voice_vega_4": 0.05,
+	&"voice_guardian": 0.22,
+	&"hover": 1.0,
+	&"drone_shot": 0.3,
+	&"cleared": 2.2,
+	&"upgrade": 1.7,
+	&"core": 4.0,
+	&"pulse_level": SynthMusic.LEVEL_BAR,
+	&"pulse_menu": SynthMusic.MENU_BAR,
+	&"heavy_step": 0.9,
+	&"roar": 2.4,
+	&"cage_close": 3.6,
+	&"cage_open": 3.6,
+	&"choice": 3.4,
 }
+## These start again when they end, with no seam.
+const LOOPS: Array[StringName] = [&"ambient", &"glove", &"alert", &"hover", &"core", &"pad_echo", &"pad_home",
+		&"bells", &"pulse_level", &"pulse_menu"]
+## The ones with nothing high in them need fewer samples.
+const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000,
+		&"bells": 11025, &"motif": 11025, &"motif_home": 11025, &"cleared": 11025, &"choice": 11025, &"goal": 11025,
+		&"upgrade": 11025}
 
 
 static func render(kind: StringName) -> AudioStreamWAV:
-	var count: int = roundi(SECONDS[kind] * RATE)
+	var rate: int = RATES.get(kind, RATE)
 	var samples: PackedFloat32Array = []
-	samples.resize(count)
+	samples.resize(roundi(SECONDS[kind] * rate))
 	match kind:
 		&"absorb":
 			_absorb(samples)
@@ -31,6 +72,8 @@ static func render(kind: StringName) -> AudioStreamWAV:
 			_launch(samples)
 		&"impact":
 			_impact(samples)
+		&"shield":
+			_shield(samples)
 		&"explosion":
 			_explosion(samples, 78.0, 3.4, 11)
 		&"hurt":
@@ -40,11 +83,57 @@ static func render(kind: StringName) -> AudioStreamWAV:
 			_add_dive(samples)
 		&"overload":
 			_overload(samples)
+		&"alert":
+			_alert(samples)
 		&"ambient":
 			_ambient(samples)
-	if kind != LOOP:
+		&"glove":
+			_glove(samples)
+		&"hover":
+			_hover(samples)
+		&"drone_shot":
+			_drone_shot(samples)
+		&"heavy_step":
+			_heavy_step(samples)
+		&"roar":
+			_roar(samples)
+		&"servo":
+			_servo(samples)
+		&"klaxon":
+			_klaxon(samples)
+		&"cage_close":
+			_sweep(samples, 520.0, 42.0)
+		&"cage_open":
+			_sweep(samples, 60.0, 760.0)
+		&"press":
+			chime(samples, 0.0, 880.0, 1.0, 45.0)
+			chime(samples, 0.03, 1320.0, 0.6, 50.0)
+		&"focus":
+			chime(samples, 0.0, 1100.0, 1.0, 90.0)
+		_:
+			if String(kind).begins_with("voice_"):
+				SynthVoices.fill(kind, samples)
+			else:
+				SynthMusic.fill(kind, samples, rate)
+	if kind not in LOOPS:
 		_fade_out(samples)
-	return _to_wav(samples, kind == LOOP)
+	return _to_wav(samples, rate, kind in LOOPS)
+
+
+## A clean note that fades away: a sine with a little of its octave and of its twelfth.
+## With wraps, what does not fit goes on from the beginning, as loops need.
+static func chime(samples: PackedFloat32Array, at: float, pitch: float, level: float, decay: float,
+		rate: int = RATE, wraps: bool = false) -> void:
+	var first: int = roundi(at * rate)
+	# Until it is a thousandth.
+	var count: int = roundi(6.9 / decay * rate)
+	if not wraps:
+		count = mini(count, samples.size() - first)
+	for i: int in count:
+		var t: float = float(i) / rate
+		var turn: float = TAU * pitch * t
+		samples[(first + i) % samples.size()] += (sin(turn) + 0.28 * sin(turn * 2.0) * exp(-t * decay)
+				+ 0.12 * sin(turn * 3.0) * exp(-t * decay * 2.0)) * level * exp(-t * decay) * minf(t * 400.0, 1.0)
 
 
 ## A drop that goes up: something small gets sucked in.
@@ -145,19 +234,160 @@ static func _overload(samples: PackedFloat32Array) -> void:
 		samples[i] = wave * minf(own * 300.0, 1.0) * exp(-own * 15.0)
 
 
-## A deep chord that breathes. Every frequency fits a whole number of times in the
-## loop, so the seam cannot be heard.
+## The air of a large metal place, and the hum of its wires. The hum fits a whole number
+## of times in the loop.
 static func _ambient(samples: PackedFloat32Array) -> void:
-	var notes: Array[float] = [55.0, 110.0, 110.7, 164.8, 165.5, 246.9, 329.6, 392.0]
-	var levels: Array[float] = [0.7, 0.7, 0.6, 0.45, 0.4, 0.3, 0.22, 0.14]
-	for note: int in notes.size():
-		var turns: float = roundf(notes[note] * SECONDS[LOOP])
-		var breaths: float = 1.0 + note % 3
-		var shift: float = note * 1.3
+	_noise_loop(samples, 0.035, 41)
+	var length: float = SECONDS[&"ambient"]
+	for note: Vector2 in [Vector2(73.4, 0.25), Vector2(110.0, 0.35), Vector2(146.8, 0.3), Vector2(220.0, 0.2),
+			Vector2(220.7, 0.16)] as Array[Vector2]:
+		var turns: float = roundf(note.x * length)
 		for i: int in samples.size():
 			var t: float = TAU * i / samples.size()
-			samples[i] += (sin(t * turns) + 0.3 * sin(t * turns * 2.0) + 0.16 * sin(t * turns * 3.0)) \
-					* levels[note] * (0.65 + 0.35 * sin(t * breaths + shift))
+			samples[i] += (sin(t * turns) + 0.3 * sin(t * turns * 2.0)) * note.y * (0.8 + 0.2 * sin(t + note.x))
+
+
+## The pull of the glove: air that turns around, over a fifth.
+static func _glove(samples: PackedFloat32Array) -> void:
+	_noise_loop(samples, 0.22, 43)
+	for i: int in samples.size():
+		var t: float = TAU * i / samples.size()
+		samples[i] = samples[i] * (0.45 + 0.35 * sin(t * 6.0)) \
+				+ (sin(t * 220.0) + 0.6 * sin(t * 330.0) + 0.4 * sin(t * 441.0)) * (0.3 + 0.1 * sin(t * 12.0))
+
+
+## Two rotors that do not turn quite the same.
+static func _hover(samples: PackedFloat32Array) -> void:
+	_noise_loop(samples, 0.3, 47)
+	for i: int in samples.size():
+		var t: float = TAU * i / samples.size()
+		var blades: float = 0.6 + 0.4 * sin(t * 23.0)
+		samples[i] = samples[i] * 0.4 * blades + (tanh(sin(t * 174.0) * 2.0) + 0.7 * tanh(sin(t * 181.0) * 2.0)
+				+ 0.5 * sin(t * 522.0)) * 0.4 * blades
+
+
+## The sound of danger, and only of danger: two notes that alternate quickly, a tritone
+## apart. EnemySounds makes it go up until the shot comes.
+static func _alert(samples: PackedFloat32Array) -> void:
+	# Of the loop: each note lasts one sixth.
+	const NOTES: int = 6
+	for i: int in samples.size():
+		var t: float = float(i) / samples.size()
+		var place: float = t * NOTES
+		var turns: float = 460.0 if int(place) % 2 == 0 else 325.0
+		var own: float = place - floorf(place)
+		var wave: float = sin(TAU * turns * t) + 0.45 * sin(TAU * turns * 3.0 * t) + 0.25 * sin(TAU * turns * 5.0 * t)
+		samples[i] = wave * minf(own * 14.0, 1.0) * minf((1.0 - own) * 7.0, 1.0)
+
+
+## Glass over a blow: something else took the hit.
+static func _shield(samples: PackedFloat32Array) -> void:
+	var thump: float = 0.0
+	var rng: RandomNumberGenerator = _random(29)
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		thump += (90.0 + 240.0 * exp(-t * 40.0)) / RATE
+		samples[i] = tanh(sin(TAU * thump) * 2.0) * exp(-t * 18.0) * 0.8 + rng.randf_range(-1.0, 1.0) * 0.35 * exp(-t * 45.0)
+	for note: Vector2 in [Vector2(1318.5, 0.5), Vector2(1975.5, 0.35), Vector2(2793.8, 0.22)] as Array[Vector2]:
+		chime(samples, 0.0, note.x, note.y, 11.0)
+
+
+static func _drone_shot(samples: PackedFloat32Array) -> void:
+	var phase: float = 0.0
+	var rng: RandomNumberGenerator = _random(31)
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		phase += (260.0 + 1500.0 * exp(-t * 17.0)) / RATE
+		samples[i] = (tanh(sin(TAU * phase) * 2.5) * 0.7 + 0.4 * sin(TAU * phase * 0.5)) * exp(-t * 13.0) * minf(t * 900.0, 1.0) \
+				+ rng.randf_range(-1.0, 1.0) * 0.3 * exp(-t * 60.0)
+
+
+## Tons of metal on a metal floor.
+static func _heavy_step(samples: PackedFloat32Array) -> void:
+	var low: float = 0.0
+	var air: float = 0.0
+	var rng: RandomNumberGenerator = _random(37)
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		low += (38.0 + 130.0 * exp(-t * 18.0)) / RATE
+		air += (rng.randf_range(-1.0, 1.0) - air) * (0.06 + 0.4 * exp(-t * 25.0))
+		var ring: float = sin(TAU * 187.0 * t) * exp(-t * 7.0) + 0.5 * sin(TAU * 293.0 * t) * exp(-t * 9.0) \
+				+ 0.3 * sin(TAU * 641.0 * t) * exp(-t * 16.0)
+		samples[i] = (tanh(sin(TAU * low) * 3.0) * exp(-t * 6.0) + ring * 0.35 + air * 1.4 * exp(-t * 9.0)) * minf(t * 600.0, 1.0)
+
+
+## A machine that complains: a very low voice that rises and breaks.
+static func _roar(samples: PackedFloat32Array) -> void:
+	var phase: float = 0.0
+	var air: float = 0.0
+	var rng: RandomNumberGenerator = _random(53)
+	for i: int in samples.size():
+		var t: float = float(i) / samples.size()
+		phase += (58.0 + 46.0 * sin(PI * minf(t * 1.6, 1.0)) + 5.0 * sin(TAU * 27.0 * t)) / RATE
+		air += (rng.randf_range(-1.0, 1.0) - air) * 0.18
+		var throat: float = sin(TAU * phase + 2.4 * sin(TAU * phase * 1.5)) + 0.6 * sin(TAU * phase * 3.02 + sin(TAU * phase))
+		samples[i] = tanh((throat + air * 1.6) * 1.6) * minf(t * 9.0, 1.0) * pow(1.0 - t, 1.3)
+
+
+## Plates that slide and lock.
+static func _servo(samples: PackedFloat32Array) -> void:
+	var phase: float = 0.0
+	var rng: RandomNumberGenerator = _random(59)
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		phase += (190.0 + 330.0 * smoothstep(0.0, 0.5, t)) / RATE
+		var motor: float = tanh(sin(TAU * phase) * 1.6) * 0.35 + 0.2 * sin(TAU * phase * 4.03)
+		var after: float = t - 0.52
+		samples[i] = (motor + rng.randf_range(-0.12, 0.12)) * minf(t * 30.0, 1.0) * (1.0 - smoothstep(0.48, 0.54, t))
+		if after > 0.0:
+			samples[i] += (sin(TAU * 233.0 * after) + 0.6 * sin(TAU * 571.0 * after) + rng.randf_range(-0.6, 0.6)) * exp(-after * 22.0)
+
+
+## The alarm of the station: old, slow and tired. Nothing like the one of danger.
+static func _klaxon(samples: PackedFloat32Array) -> void:
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		var pitch: float = 311.0 if t < 0.7 else 247.0
+		var own: float = t if t < 0.7 else t - 0.7
+		var wave: float = sin(TAU * pitch * t) + 0.4 * sin(TAU * pitch * 2.0 * t) + 0.25 * sin(TAU * pitch * 3.0 * t)
+		samples[i] = wave * minf(own * 25.0, 1.0) * minf((0.7 - own) * 12.0, 1.0) if own < 0.7 else 0.0
+
+
+## Something huge that stops, or that lets go.
+static func _sweep(samples: PackedFloat32Array, from: float, to: float) -> void:
+	var phase: float = 0.0
+	var air: float = 0.0
+	var rng: RandomNumberGenerator = _random(61)
+	for i: int in samples.size():
+		var t: float = float(i) / samples.size()
+		var pitch: float = from * pow(to / from, t)
+		phase += pitch / RATE
+		air += (rng.randf_range(-1.0, 1.0) - air) * clampf(pitch / 1500.0, 0.02, 0.6)
+		var loudness: float = pow(1.0 - t, 0.7) if to < from else pow(t, 1.4) * (1.0 - smoothstep(0.8, 1.0, t))
+		samples[i] = (sin(TAU * phase) + 0.5 * sin(TAU * phase * 1.498) + 0.3 * sin(TAU * phase * 2.01) + air * 1.5) \
+				* loudness * minf(t * 20.0, 1.0)
+
+
+## Noise without a seam: its end blends with what would come before its beginning.
+static func _noise_loop(samples: PackedFloat32Array, brightness: float, key: int) -> void:
+	var rng: RandomNumberGenerator = _random(key)
+	var blend: int = samples.size() / 5
+	var before: PackedFloat32Array = []
+	before.resize(blend)
+	var value: float = 0.0
+	for i: int in blend + samples.size():
+		value += (rng.randf_range(-1.0, 1.0) - value) * brightness
+		if i < blend:
+			before[i] = value
+		else:
+			samples[i - blend] = value
+	var first: int = samples.size() - blend
+	var gain: float = 0.9 / sqrt(brightness)
+	for i: int in blend:
+		var turn: float = PI / 2.0 * i / blend
+		samples[first + i] = samples[first + i] * cos(turn) + before[i] * sin(turn)
+	for i: int in samples.size():
+		samples[i] *= gain
 
 
 static func _fade_out(samples: PackedFloat32Array) -> void:
@@ -166,7 +396,7 @@ static func _fade_out(samples: PackedFloat32Array) -> void:
 		samples[samples.size() - 1 - i] *= float(i) / length
 
 
-static func _to_wav(samples: PackedFloat32Array, loops: bool) -> AudioStreamWAV:
+static func _to_wav(samples: PackedFloat32Array, rate: int, loops: bool) -> AudioStreamWAV:
 	var peak: float = 0.0001
 	for sample: float in samples:
 		peak = maxf(peak, absf(sample))
@@ -176,7 +406,7 @@ static func _to_wav(samples: PackedFloat32Array, loops: bool) -> AudioStreamWAV:
 		bytes.encode_s16(i * 2, roundi(samples[i] / peak * PEAK * 32767.0))
 	var wav: AudioStreamWAV = AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = RATE
+	wav.mix_rate = rate
 	wav.data = bytes
 	if loops:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD

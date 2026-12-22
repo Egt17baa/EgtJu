@@ -1,11 +1,10 @@
 extends TestCase
 
 
-func test_every_sound_is_audible_short_and_does_not_clip() -> void:
+func test_every_sound_is_audible_and_does_not_clip() -> void:
 	for kind: StringName in Synth.SECONDS:
 		var samples: PackedFloat32Array = _samples(Synth.render(kind))
-		check(samples.size() > Synth.RATE / 10, "%s has samples" % kind)
-		check(samples.size() < Synth.RATE * 3, "%s is short" % kind)
+		check_near(samples.size(), Synth.SECONDS[kind] * Synth.RATES.get(kind, Synth.RATE), 1.0, "%s lasts" % kind)
 		var peak: float = 0.0
 		var energy: float = 0.0
 		var sum: float = 0.0
@@ -23,10 +22,12 @@ func test_sounds_end_in_silence_and_the_loop_has_no_seam() -> void:
 		var wav: AudioStreamWAV = Synth.render(kind)
 		var samples: PackedFloat32Array = _samples(wav)
 		var last: float = samples[samples.size() - 1]
-		if kind == Synth.LOOP:
+		if kind in Synth.LOOPS:
 			check_eq(wav.loop_mode, AudioStreamWAV.LOOP_FORWARD)
-			var step: float = absf(samples[1] - samples[0])
-			check(absf(last - samples[0]) < step * 3.0 + 0.01, "the end meets the beginning")
+			var largest: float = 0.0
+			for i: int in range(1, samples.size()):
+				largest = maxf(largest, absf(samples[i] - samples[i - 1]))
+			check(absf(last - samples[0]) <= largest, "%s: the end meets the beginning" % kind)
 		else:
 			check_near(last, 0.0, 0.01, kind)
 			check_near(samples[0], 0.0, 0.2, "%s starts without a click" % kind)

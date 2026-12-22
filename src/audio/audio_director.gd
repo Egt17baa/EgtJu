@@ -1,135 +1,222 @@
 class_name AudioDirector
 extends Node3D
-## Gives each event its sound. It only listens to the game. The sounds are made in
-## another thread during the first moments, and kept for as long as the app runs.
-## The players pause along with the world.
+## Gives each event its sound. It only listens to the game. The sounds of the place are
+## here; those of the enemies, the story, the voices, the music and the menus, in the nodes
+## that it carries. All of it pauses along with the world, except for the menus.
 
-const VOICES: int = 12
-## A sound does not start again before this, in milliseconds of real time: many at
-## once are only louder.
-const LEAST_GAP: int = 45
-## Room for several at once. The limiter of Settings takes care of the rest.
+const VOICES: int = 14
+const FLAT_VOICES: int = 4
+## A sound does not start again before this, in seconds of real time: many at once are
+## only louder.
+const LEAST_GAP: float = 0.045
+## Room for several at once. The compressor of the bus takes care of the rest.
 const LEVEL_DB: float = -3.0
 const PITCH_SPREAD: float = 0.09
-const AMBIENT_DB: float = -17.0
-const HUM_DB: float = -13.0
+const HUM_DB: float = -16.0
+const CORE_DB: float = -9.0
+## The air of each place, by the name of its class: volume in dB, speed and echo. Outside
+## there is none.
+const PLACES: Dictionary[StringName, Vector3] = {
+	&"Dock": Vector3(-24.0, 1.0, 0.09), &"CargoDeck": Vector3(-25.0, 0.8, 0.12), &"Reactor": Vector3(-27.0, 0.6, 0.14),
+	&"Outside": Vector3(-60.0, 0.5, 0.0),
+}
+const ANY_PLACE: Vector3 = Vector3(-26.0, 0.8, 0.08)
 ## Interval between warnings when overloaded: at the beginning and at the end.
 const WARNING_SECONDS: Vector2 = Vector2(0.42, 0.16)
-## Quieter than everything: this is off.
-const SILENCE_DB: float = -60.0
-## Smaller changes of volume are not worth it, nor heard.
-const VOLUME_STEP_DB: float = 0.1
-
-static var _bank: Dictionary[StringName, AudioStreamWAV] = {}
-static var _task: int = -1
-static var _is_quitting: bool = false
+## Metres of each step, walking and at full speed, and how loud it is.
+const STRIDE: Vector2 = Vector2(1.1, 2.3)
+const STEP_DB: Vector2 = Vector2(-24.0, -15.0)
+const SLOWEST_STEP: float = 0.8
+## An enemy shot comes out no further than this from who made it.
+const SHOOTER_REACH: float = 7.0
 
 var session: GameSession
 var player: Player
 var vortex: Vortex
+## Without it, there is only the sound of the fights.
+var campaign: CampaignDirector
+
+var music: MusicDirector = MusicDirector.new()
+var speech: Speech = Speech.new()
+var enemies: EnemySounds = EnemySounds.new()
+var story: StorySounds = StorySounds.new()
+var interface: InterfaceSounds = InterfaceSounds.new()
+## How alive the heart of the reactor is: 1 as always, 0 gone.
+var core_life: float = 1.0
 
 ## The one that started the longest ago comes first.
 var _voices: Array[AudioStreamPlayer3D] = []
-var _last_played: Dictionary[StringName, int] = {}
+var _last_played: Dictionary[StringName, float] = {}
+var _clock: float = 0.0
+## Without a place: the notes of the story.
+var _flats: Array[AudioStreamPlayer] = []
+var _next_flat: int = 0
 var _ambient: AudioStreamPlayer = AudioStreamPlayer.new()
-## The same loop, higher: the voice of the vortex, which rises with the load.
+## The voice of the vortex, which rises with the load.
 var _hum: AudioStreamPlayer = AudioStreamPlayer.new()
-var _ambient_db: float = SILENCE_DB
+var _core: AudioStreamPlayer3D = create_voice()
+var _air: Vector3 = ANY_PLACE
+var _ambient_db: float = AudioMix.SILENCE_DB
 var _pull: float = 0.0
+var _core_level: float = 0.0
 var _warning_time: float = 0.0
+var _walked: float = 0.0
 
 
 func _ready() -> void:
-	_is_quitting = false
-	if _bank.size() < Synth.SECONDS.size() and _task == -1:
-		_task = WorkerThreadPool.add_task(_render_all, false, "Synth")
+	AudioMix.build()
+	SoundBank.start()
 	for i: int in VOICES:
-		var voice: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-		voice.unit_size = 14.0
-		voice.max_db = LEVEL_DB
-		voice.panning_strength = 0.6
-		voice.attenuation_filter_db = 0.0
+		var voice: AudioStreamPlayer3D = create_voice()
 		add_child(voice)
 		_voices.append(voice)
+	_core.unit_size = 20.0
+	add_child(_core)
 	for loop: AudioStreamPlayer in [_ambient, _hum] as Array[AudioStreamPlayer]:
-		loop.volume_db = SILENCE_DB
+		loop.volume_db = AudioMix.SILENCE_DB
+		loop.bus = AudioMix.EFFECTS
 		add_child(loop)
+	for i: int in FLAT_VOICES:
+		_flats.append(AudioStreamPlayer.new())
+		_flats[i].bus = AudioMix.INTERFACE
+		add_child(_flats[i])
+	enemies.session = session
+	enemies.audio = self
+	story.session = session
+	story.campaign = campaign
+	story.audio = self
+	for part: Node in [music, speech, enemies, story, interface] as Array[Node]:
+		add_child(part)
 	vortex.absorbed.connect(_on_absorbed)
 	vortex.launched.connect(_on_launched)
-	vortex.shielded.connect(func(at: Vector3) -> void: play(&"impact", at, -5.0, 1.5))
+	vortex.shielded.connect(func(at: Vector3) -> void: play(&"shield", at, -4.0))
 	vortex.overloaded.connect(func(at: Vector3) -> void: play(&"burst", at, 3.0))
 	session.enemy_killed.connect(_on_enemy_killed)
 	session.player_hurt.connect(_on_player_hurt)
-	session.game_over.connect(func(_score: int, _best: int) -> void: play(&"burst", player.global_position, 2.0, 0.7))
+	session.shot_fired.connect(_on_shot_fired)
+	session.blasted.connect(func(at: Vector3, _radius: float) -> void: play(&"explosion", at, -7.0, 1.5))
+	# TODO(merge of the enemies): connect it as the rest.
+	if session.has_signal(&"struck"):
+		session.connect(&"struck", _on_struck)
+	session.game_over.connect(_on_game_over)
 	session.restarted.connect(stop_all)
+	session.place_changed.connect(_on_place_changed)
+	_on_place_changed()
 
 
 func _exit_tree() -> void:
-	# The engine must not close with the thread at work.
-	if _task != -1:
-		_is_quitting = true
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	SoundBank.finish()
+
+
+func _notification(what: int) -> void:
+	# The world does not stop behind the menu nor in the credits.
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		music.hold(true)
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED] and is_inside_tree():
+		music.hold(not music.can_process())
 
 
 func _process(delta: float) -> void:
-	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-	if not _ambient.playing and _bank.has(Synth.LOOP):
-		_ambient.stream = _bank[Synth.LOOP]
-		_hum.stream = _bank[Synth.LOOP]
-		_ambient.play()
-		_hum.play()
-	var smoothing: float = 1.0 - exp(-6.0 * delta)
-	var ratio: float = minf(vortex.model.load_ratio(), 1.3)
-	_pull = lerpf(_pull, 1.0 if player.intent.absorb and not session.is_over else ratio * 0.35, smoothing)
-	# Everything sounds deeper in slow motion.
-	var tempo: float = lerpf(0.55, 1.0, Engine.time_scale)
-	_ambient_db = lerpf(_ambient_db, AMBIENT_DB, smoothing * 0.3)
-	_set_volume(_ambient, _ambient_db)
-	_ambient.pitch_scale = tempo
-	_set_volume(_hum, linear_to_db(maxf(_pull * db_to_linear(HUM_DB), 0.001)))
-	_hum.pitch_scale = (1.8 + ratio * 1.6) * tempo
+	SoundBank.check()
+	_clock += delta / Engine.time_scale
+	music.is_talking = speech.is_talking
+	_sound_loops(delta)
 	_warn(delta)
+	_walk(delta)
 
 
 ## Null while it is still being made.
 static func sound(kind: StringName) -> AudioStreamWAV:
-	return _bank.get(kind)
+	return SoundBank.sound(kind)
+
+
+## Everything sounds deeper in slow motion.
+static func tempo() -> float:
+	return lerpf(0.6, 1.0, minf(Engine.time_scale, 1.0))
+
+
+static func create_voice() -> AudioStreamPlayer3D:
+	var voice: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	voice.bus = AudioMix.EFFECTS
+	voice.unit_size = 14.0
+	voice.max_db = LEVEL_DB
+	voice.panning_strength = 0.8
+	voice.attenuation_filter_db = 0.0
+	return voice
 
 
 ## Plays it somewhere, each time at a slightly different pitch. With no free voice
 ## it takes the one that has been playing the longest.
 func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> void:
-	var now: int = Time.get_ticks_msec()
-	if not _bank.has(kind) or now - _last_played.get(kind, -LEAST_GAP) < LEAST_GAP:
+	var stream: AudioStreamWAV = SoundBank.sound(kind)
+	if stream == null or _clock - _last_played.get(kind, -LEAST_GAP) < LEAST_GAP:
 		return
-	_last_played[kind] = now
+	_last_played[kind] = _clock
 	var place: int = maxi(_voices.find_custom(
 			func(one: AudioStreamPlayer3D) -> bool: return not one.playing), 0)
 	var voice: AudioStreamPlayer3D = _voices.pop_at(place)
 	_voices.append(voice)
-	voice.stream = _bank[kind]
+	voice.stream = stream
 	voice.global_position = at
 	voice.volume_db = volume_db + LEVEL_DB
-	voice.pitch_scale = pitch * randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD) \
-			* lerpf(0.6, 1.0, Engine.time_scale)
+	voice.pitch_scale = pitch * randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD) * tempo()
+	voice.play()
+
+
+## Plays it nowhere, always the same: for what is told and not seen.
+func play_flat(kind: StringName, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var stream: AudioStreamWAV = SoundBank.sound(kind)
+	if stream == null:
+		return
+	var voice: AudioStreamPlayer = _flats[_next_flat]
+	_next_flat = (_next_flat + 1) % FLAT_VOICES
+	voice.stream = stream
+	voice.volume_db = volume_db
+	voice.pitch_scale = pitch
 	voice.play()
 
 
 func stop_all() -> void:
 	for voice: AudioStreamPlayer3D in _voices:
 		voice.stop()
+	enemies.stop_all()
 	_pull = 0.0
 	_warning_time = 0.0
+	core_life = 1.0
+	music.is_fallen = false
 
 
-## Changing the volume of what is playing on every frame can crash the audio thread of
-## the engine, so it moves in steps, and stops within one of where it was going.
-func _set_volume(loop: AudioStreamPlayer, volume_db: float) -> void:
-	if absf(volume_db - loop.volume_db) > VOLUME_STEP_DB:
-		loop.volume_db = volume_db
+func _sound_loops(delta: float) -> void:
+	_keep_playing(_ambient, &"ambient")
+	_keep_playing(_hum, &"glove")
+	var smoothing: float = 1.0 - exp(-6.0 * delta)
+	var ratio: float = minf(vortex.model.load_ratio(), 1.3)
+	_pull = lerpf(_pull, 1.0 if player.intent.absorb and not session.is_over else ratio * 0.3, smoothing)
+	_ambient_db = lerpf(_ambient_db, _air.x, smoothing * 0.5)
+	AudioMix.set_volume(_ambient, _ambient_db)
+	_ambient.pitch_scale = _air.y * tempo()
+	AudioMix.set_volume(_hum, linear_to_db(maxf(_pull * db_to_linear(HUM_DB), 0.001)))
+	_hum.pitch_scale = (0.9 + ratio * 0.9) * tempo()
+	var heart: Node3D = session.arena.get(&"core") as Node3D
+	if heart == null:
+		_core.stop()
+		_core_level = 0.0
+		return
+	if not _core.playing and SoundBank.sound(&"core") != null:
+		_core.stream = SoundBank.sound(&"core")
+		_core.volume_db = AudioMix.SILENCE_DB
+		_core.play()
+	_core.global_position = heart.global_position
+	_core_level = lerpf(_core_level, core_life, 1.0 - exp(-1.2 * delta))
+	AudioMix.set_volume(_core, linear_to_db(maxf(_core_level * db_to_linear(CORE_DB), 0.001)))
+	# It slows down as it falls asleep.
+	_core.pitch_scale = lerpf(0.7, 1.0, _core_level) * tempo()
+
+
+func _keep_playing(loop: AudioStreamPlayer, kind: StringName) -> void:
+	if not loop.playing and SoundBank.sound(kind) != null:
+		loop.stream = SoundBank.sound(kind)
+		loop.play()
 
 
 func _warn(delta: float) -> void:
@@ -143,13 +230,34 @@ func _warn(delta: float) -> void:
 		play(&"overload", vortex.global_position, -4.0, 1.0 + progress * 0.35)
 
 
+## The faster, the longer the steps, and the harder.
+func _walk(delta: float) -> void:
+	var speed: float = Vector2(player.velocity.x, player.velocity.z).length()
+	if speed < SLOWEST_STEP or not player.is_on_floor() or session.is_over:
+		# The first one comes soon.
+		_walked = STRIDE.x * 0.6
+		return
+	var pace: float = minf(speed / Player.BASE_SPEED, 1.0)
+	_walked += speed * delta
+	if _walked >= lerpf(STRIDE.x, STRIDE.y, pace):
+		_walked = 0.0
+		play(&"step", player.global_position, lerpf(STEP_DB.x, STEP_DB.y, pace), lerpf(0.9, 1.1, pace))
+		# The weight of what turns around them.
+		play(&"land", player.global_position, lerpf(-24.0, -16.0, pace), 1.2 - 0.3 * minf(vortex.model.load_ratio(), 1.0))
+
+
+func _on_place_changed() -> void:
+	_air = PLACES.get(EnemySounds.kind_of(session.arena), ANY_PLACE)
+	AudioMix.set_echo(_air.z)
+
+
 func _on_absorbed(_piece: Debris) -> void:
 	# The fuller, the higher: the ear knows how close the overload is.
-	play(&"absorb", vortex.global_position, -5.0, 0.75 + 0.7 * minf(vortex.model.load_ratio(), 1.2))
+	play(&"absorb", vortex.global_position, -7.0, 0.75 + 0.7 * minf(vortex.model.load_ratio(), 1.2))
 
 
 func _on_launched(piece: Debris) -> void:
-	play(&"launch", piece.global_position, -3.0, 1.25 - piece.mass_value * 0.022)
+	play(&"launch", piece.global_position, -4.0, 1.25 - piece.mass_value * 0.022)
 	# The same piece can be launched many times.
 	if not piece.impacted.is_connected(_on_impacted):
 		piece.impacted.connect(_on_impacted)
@@ -160,21 +268,38 @@ func _on_impacted(piece: Debris, _target: Node3D, at: Vector3) -> void:
 
 
 func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
-	play(&"explosion", at, 5.0 if last_of_wave else 1.0, 0.8 if last_of_wave else 1.1)
+	play(&"explosion", at, 4.0 if last_of_wave else 0.0, 0.8 if last_of_wave else 1.1)
+	play(&"robot_blast", at, 1.0 if last_of_wave else -4.0, 0.85 if last_of_wave else 1.15)
 
 
 func _on_player_hurt(_amount: float) -> void:
 	play(&"hurt", player.vortex_center(), 0.0)
 
 
-## In the other thread. The bank belongs to the main one, which gets each sound as
-## soon as it is ready.
-static func _render_all() -> void:
-	for kind: StringName in Synth.SECONDS:
-		if _is_quitting:
-			return
-		_store.call_deferred(kind, Synth.render(kind))
+func _on_game_over(_score: int, _best: int) -> void:
+	play(&"burst", player.global_position, 2.0, 0.7)
+	enemies.stop_all()
+	music.is_fallen = true
 
 
-static func _store(kind: StringName, sound: AudioStreamWAV) -> void:
-	_bank[kind] = sound
+## The shot does not say who made it.
+func _on_shot_fired(shot: Projectile) -> void:
+	if not shot.expired.is_connected(_on_shot_expired):
+		shot.expired.connect(_on_shot_expired)
+	var from: Vector3 = shot.global_position
+	match enemies.kind_near(from, SHOOTER_REACH):
+		&"Walker":
+			play(&"robot_shot", from, -5.0, 1.15)
+		&"Guardian":
+			play(&"robot_shot", from, -3.0, 0.8)
+		_:
+			play(&"drone_shot", from, -6.0)
+
+
+func _on_shot_expired(at: Vector3) -> void:
+	play(&"shot_end", at, -13.0, 1.5)
+
+
+func _on_struck(at: Vector3, radius: float) -> void:
+	play(&"explosion", at, -1.0, 1.35 - radius * 0.06)
+	play(&"shot_end", at, -4.0, 0.7)

@@ -13,8 +13,9 @@ func test_defaults() -> void:
 
 func test_goes_through_a_dictionary() -> void:
 	var data: SettingsData = SettingsData.from_dict(
-			{"quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0})
-	check_eq(data.to_dict(), {"quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0})
+			{"quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0})
+	check_eq(data.to_dict(), {"quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
+			"music_volume": 0.5, "voice_volume": 0.0})
 	check_eq(SettingsData.from_dict(data.to_dict()).to_dict(), data.to_dict())
 
 
@@ -22,7 +23,8 @@ func test_nonsense_becomes_the_default() -> void:
 	var defaults: Dictionary = SettingsData.new().to_dict()
 	for bad: Variant in ["x", null, NAN, INF, -INF, -5, 99, 1e30, [], {}, Vector2.ONE] as Array[Variant]:
 		var data: SettingsData = SettingsData.from_dict(
-				{"quality": bad, "reduce_flashes": bad, "sensitivity": bad, "volume": bad})
+				{"quality": bad, "reduce_flashes": bad, "sensitivity": bad, "volume": bad,
+				"music_volume": bad, "voice_volume": bad})
 		check_eq(data.to_dict(), defaults, str(bad))
 	check_eq(SettingsData.from_dict({}).to_dict(), defaults)
 	check_eq(SettingsData.from_dict({"quality": 1.5}).to_dict(), defaults)
@@ -37,6 +39,9 @@ func test_setting_values_keeps_them_in_range() -> void:
 	check_eq(data.quality, 2)
 	check_eq(data.sensitivity, 3.0)
 	check_eq(data.volume, 0.0)
+	data.music_volume = 3.0
+	data.voice_volume = -0.1
+	check_eq(Vector2(data.music_volume, data.voice_volume), Vector2(1, 0))
 	data.volume = NAN
 	check_eq(data.volume, 0.0)
 

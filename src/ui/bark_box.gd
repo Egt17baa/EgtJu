@@ -2,6 +2,10 @@ class_name BarkBox
 extends PanelContainer
 ## What is said during the action: it never stops the game, and leaves by itself.
 
+## As in DialogueBox.
+signal line_shown(speaker: StringName, text: String)
+signal typed(speaker: StringName, text: String, index: int)
+
 const LETTERS_PER_SECOND: float = 60.0
 ## To read it once it is complete: a base, and more for each letter.
 const LEAST_SECONDS: float = 1.5
@@ -46,8 +50,11 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	var real: float = delta / Engine.time_scale
+	var before: int = int(_letters)
 	_letters += LETTERS_PER_SECOND * real
 	_text.visible_characters = int(_letters)
+	for i: int in range(before, mini(int(_letters), _text.text.length())):
+		typed.emit(_glyph.speaker, _text.text, i)
 	_glyph.is_talking = _letters < _text.text.length()
 	_time_left -= real
 	modulate.a = clampf(_time_left * 5.0, 0.0, 1.0)
@@ -98,3 +105,4 @@ func _show_next() -> void:
 	add_theme_stylebox_override(&"panel", style)
 	modulate.a = 1.0
 	show()
+	line_shown.emit(speaker, _text.text)

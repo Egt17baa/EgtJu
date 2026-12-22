@@ -20,6 +20,15 @@ var volume: float = DEFAULT_VOLUME:
 	set(value):
 		if is_finite(value):
 			volume = clampf(value, 0.0, 1.0)
+## Of the music and of the voices, on top of the other one.
+var music_volume: float = 1.0:
+	set(value):
+		if is_finite(value):
+			music_volume = clampf(value, 0.0, 1.0)
+var voice_volume: float = 1.0:
+	set(value):
+		if is_finite(value):
+			voice_volume = clampf(value, 0.0, 1.0)
 
 
 static func default_quality() -> int:
@@ -32,6 +41,8 @@ func to_dict() -> Dictionary:
 		"reduce_flashes": reduce_flashes,
 		"sensitivity": sensitivity,
 		"volume": volume,
+		"music_volume": music_volume,
+		"voice_volume": voice_volume,
 	}
 
 
@@ -46,6 +57,8 @@ static func from_dict(d: Dictionary) -> SettingsData:
 		data.reduce_flashes = saved_flashes
 	data.sensitivity = _number(d.get("sensitivity"), MIN_SENSITIVITY, MAX_SENSITIVITY, data.sensitivity)
 	data.volume = _number(d.get("volume"), 0.0, 1.0, data.volume)
+	data.music_volume = _number(d.get("music_volume"), 0.0, 1.0, data.music_volume)
+	data.voice_volume = _number(d.get("voice_volume"), 0.0, 1.0, data.voice_volume)
 	return data
 
 

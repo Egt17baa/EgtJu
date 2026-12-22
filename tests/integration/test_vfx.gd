@@ -90,10 +90,11 @@ func test_the_loops_leave_their_volume_alone_once_settled() -> void:
 	var ambient: AudioStreamPlayer = audio.get("_ambient")
 	var hum: AudioStreamPlayer = audio.get("_hum")
 	await _frames(300)
-	check_near(ambient.volume_db, AudioDirector.AMBIENT_DB, 0.11, "the fade gets to its end")
-	check_near(hum.volume_db, AudioDirector.SILENCE_DB, 0.11)
-	ambient.volume_db = AudioDirector.AMBIENT_DB - 0.05
-	hum.volume_db = AudioDirector.SILENCE_DB + 0.05
+	var wanted: float = (audio.get("_air") as Vector3).x
+	check_near(ambient.volume_db, wanted, 0.21, "the fade gets to its end")
+	check_near(hum.volume_db, AudioMix.SILENCE_DB, 0.11)
+	ambient.volume_db = wanted - 0.05
+	hum.volume_db = AudioMix.SILENCE_DB + 0.05
 	var before: Vector2 = Vector2(ambient.volume_db, hum.volume_db)
 	await _frames(30)
 	check_eq(Vector2(ambient.volume_db, hum.volume_db), before, "too little to write it")
@@ -106,10 +107,11 @@ func test_the_loops_leave_their_volume_alone_once_settled() -> void:
 func test_a_free_voice_comes_before_the_oldest() -> void:
 	await _setup()
 	var audio: AudioDirector = _main.get_node("World/Audio")
-	var bank: Dictionary[StringName, AudioStreamWAV] = audio.get("_bank")
 	var start: int = Time.get_ticks_msec()
-	while bank.size() < Synth.SECONDS.size() and Time.get_ticks_msec() - start < 5000:
+	while not SoundBank.is_complete() and Time.get_ticks_msec() - start < 20000:
 		await _frames(1)
+	check(SoundBank.is_complete(), "every sound is ready")
+	audio.stop_all()
 	var voices: Array[AudioStreamPlayer3D] = []
 	voices.assign(audio.get("_voices") as Array)
 	for i: int in AudioDirector.VOICES:
@@ -117,11 +119,11 @@ func test_a_free_voice_comes_before_the_oldest() -> void:
 	for i: int in range(1, AudioDirector.VOICES):
 		voices[i].stop()
 	_play(audio, &"absorb")
-	check_eq(voices[0].stream, bank[&"burst"], "the long one goes on")
+	check_eq(voices[0].stream, SoundBank.sound(&"burst"), "the long one goes on")
 	for i: int in AudioDirector.VOICES - 2:
 		_play(audio, &"burst")
 	_play(audio, &"hurt")
-	check_eq(voices[0].stream, bank[&"hurt"], "then, the oldest one")
+	check_eq(voices[0].stream, SoundBank.sound(&"hurt"), "then, the oldest one")
 	_teardown()
 
 

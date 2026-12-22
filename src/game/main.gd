@@ -232,6 +232,7 @@ func _add_spectacle() -> void:
 	audio.session = _session
 	audio.player = _player
 	audio.vortex = _vortex
+	audio.campaign = campaign
 	_world.add_child(audio)
 
 
