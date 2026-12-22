@@ -14,9 +14,13 @@ const EFFECTS: StringName = &"Effects"
 const VOICE: StringName = &"Voice"
 const INTERFACE: StringName = &"Interface"
 const BLOWS: StringName = &"Blows"
+## The shots, away from the compressor of the effects: it would flatten them against the
+## warnings.
+const SHOTS: StringName = &"Shots"
 ## Of each one with the settings at their most: a crowded fight comes to about -16 LUFS,
 ## and the limiter only touches its worst blows.
-const LEVELS: Dictionary[StringName, float] = {MUSIC: 6.0, EFFECTS: 5.0, VOICE: 5.0, INTERFACE: 5.0, BLOWS: 4.0}
+const LEVELS: Dictionary[StringName, float] = {MUSIC: 6.0, EFFECTS: 5.0, VOICE: 5.0, INTERFACE: 5.0, BLOWS: 4.0,
+		SHOTS: 5.0}
 ## With nothing to cut.
 const OPEN_HZ: float = 18000.0
 ## Quieter than everything: this is off.
@@ -35,7 +39,7 @@ static var _duck_db: float = 0.0
 static func build() -> void:
 	if AudioServer.get_bus_index(MUSIC) != -1:
 		return
-	for bus: StringName in [MUSIC, EFFECTS, VOICE, INTERFACE, BLOWS] as Array[StringName]:
+	for bus: StringName in [MUSIC, EFFECTS, VOICE, INTERFACE, BLOWS, SHOTS] as Array[StringName]:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 		AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
@@ -66,6 +70,7 @@ static func apply_settings() -> void:
 	_set_bus(EFFECTS, 0.0)
 	_set_bus(INTERFACE, 0.0)
 	_set_bus(BLOWS, 0.0)
+	_set_bus(SHOTS, 0.0)
 	_set_bus(VOICE, linear_to_db(maxf(Settings.data.voice_volume, 0.001)))
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(MUSIC), Settings.data.music_volume <= 0.0)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(VOICE), Settings.data.voice_volume <= 0.0)

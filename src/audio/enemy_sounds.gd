@@ -165,14 +165,14 @@ func _on_shield_lost(_part: StringName, from: Transform3D) -> void:
 
 func _on_phase_changed(phase: int) -> void:
 	var at: Vector3 = _boss_place()
-	audio.play(&"roar", at, 1.0, 1.1 - 0.12 * phase)
+	audio.play(&"roar", at, 0.0, 1.1 - 0.12 * phase)
 	audio.play(&"burst", at, -4.0, 0.6)
 	_stop_floor_alarms()
 	phase_changed.emit(phase)
 
 
 func _on_opened(is_open: bool) -> void:
-	audio.play(&"servo", _boss_place(), 1.0, 0.85 if is_open else 0.6)
+	audio.play(&"servo", _boss_place(), 0.0, 0.85 if is_open else 0.6)
 
 
 ## Its circles go away with it.

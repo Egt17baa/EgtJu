@@ -113,8 +113,8 @@ func _ready() -> void:
 		add_child(part)
 	vortex.absorbed.connect(_on_absorbed)
 	vortex.launched.connect(_on_launched)
-	vortex.shielded.connect(func(at: Vector3) -> void: _strike(_clang, &"shield", at, -5.0))
-	vortex.overloaded.connect(func(at: Vector3) -> void: play(&"burst", at, 3.0))
+	vortex.shielded.connect(func(at: Vector3) -> void: _strike(_clang, &"shield", at, -1.0))
+	vortex.overloaded.connect(func(at: Vector3) -> void: play(&"burst", at))
 	session.enemy_killed.connect(_on_enemy_killed)
 	session.player_hurt.connect(_on_player_hurt)
 	session.shot_fired.connect(_on_shot_fired)
@@ -175,7 +175,8 @@ static func create_voice() -> AudioStreamPlayer3D:
 
 ## Plays it somewhere, each time at a slightly different pitch. With no free voice
 ## it takes the one that has been playing the longest. always: even right after another.
-func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, always: bool = false) -> void:
+func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, always: bool = false,
+		bus: StringName = AudioMix.EFFECTS) -> void:
 	var stream: AudioStreamWAV = SoundBank.sound(kind)
 	if stream == null or (not always and _clock - _last_played.get(kind, -LEAST_GAP) < LEAST_GAP):
 		return
@@ -185,8 +186,11 @@ func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 
 	var voice: AudioStreamPlayer3D = _voices.pop_at(place)
 	_voices.append(voice)
 	voice.stream = stream
+	voice.bus = bus
 	voice.global_position = at
 	voice.volume_db = volume_db + LEVEL_DB
+	# Only what asks for more than the usual level gets it.
+	voice.max_db = LEVEL_DB + maxf(volume_db, 0.0)
 	voice.pitch_scale = pitch * randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD) * tempo()
 	voice.play()
 
@@ -314,16 +318,16 @@ func _on_impacted(piece: Debris, _target: Node3D, at: Vector3) -> void:
 
 
 func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
-	play(&"explosion", at, 4.0 if last_of_wave else 0.0, 0.8 if last_of_wave else 1.1, last_of_wave)
-	play(&"robot_blast", at, 1.0 if last_of_wave else -4.0, 0.85 if last_of_wave else 1.15, last_of_wave)
+	play(&"explosion", at, 0.0, 0.8 if last_of_wave else 1.1, last_of_wave)
+	play(&"robot_blast", at, 0.0 if last_of_wave else -4.0, 0.85 if last_of_wave else 1.15, last_of_wave)
 
 
 func _on_player_hurt(_amount: float) -> void:
-	_strike(_blow, &"hurt", player.vortex_center(), 0.0)
+	_strike(_blow, &"hurt", player.vortex_center(), 3.0)
 
 
 func _on_game_over(_score: int, _best: int) -> void:
-	play(&"burst", player.global_position, 2.0, 0.7)
+	play(&"burst", player.global_position, 0.0, 0.7)
 	enemies.stop_all()
 	music.is_fallen = true
 
@@ -337,13 +341,13 @@ func _on_shot_fired(shot: Projectile) -> void:
 	_end_charge(from)
 	match enemies.kind_near(from, SHOOTER_REACH):
 		&"Walker":
-			play(&"cannon", from, 2.0, 1.1)
+			play(&"cannon", from, 2.0, 1.1, false, AudioMix.SHOTS)
 			play(&"robot_shot", from, -11.0, 1.0)
 		&"Guardian":
-			play(&"cannon", from, 3.0, 0.8)
+			play(&"cannon", from, 1.0, 0.8, false, AudioMix.SHOTS)
 			play(&"robot_shot", from, -9.0, 0.7)
 		_:
-			play(&"drone_shot", from, -4.0)
+			play(&"drone_shot", from, -2.0, 1.0, false, AudioMix.SHOTS)
 
 
 ## The whine of the charge lasts longer than the charge: it would cover the shot.
@@ -375,6 +379,7 @@ func _strike(voice: AudioStreamPlayer3D, kind: StringName, at: Vector3, volume_d
 		return
 	voice.global_position = at
 	voice.volume_db = volume_db + LEVEL_DB
+	voice.max_db = LEVEL_DB + maxf(volume_db, 0.0)
 	voice.pitch_scale = randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD) * 0.97
 	voice.play()
 
