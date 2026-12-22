@@ -13,6 +13,8 @@ const TARGET_RADIUS: float = 1.3
 const SHADOW_SCALE: float = 0.86
 ## Pieces further than this from the camera are drawn with their simpler mesh.
 const FAR_DISTANCE: float = 5.5
+## This much closer or further, they keep the mesh that they had.
+const FAR_MARGIN: float = 0.25
 const CONTACT_MARGIN: float = 1.35
 ## The dark spot on the floor is gone when the piece is this high.
 const CONTACT_REACH: float = 1.6
@@ -29,6 +31,7 @@ static var _spots: PackedVector4Array = [Vector4(), Vector4(), Vector4(), Vector
 ## By variant, and then the simpler ones, again by variant.
 var _models: Array[MultiMesh] = []
 var _counts: PackedInt32Array = []
+var _instances: Dictionary[MultiMesh, MultiMeshInstance3D] = {}
 var _is_round: Array[bool] = []
 ## Of the largest group.
 var _room: int = 0
@@ -77,7 +80,9 @@ func _process(delta: float) -> void:
 		at.basis = at.basis.scaled_local(Vector3.ONE * piece.visual_scale)
 		piece.glow = move_toward(piece.glow, _wanted_glow(piece, tick), GLOW_RATE * delta)
 		var model: int = piece.variant
-		if at.origin.distance_squared_to(eye) > FAR_DISTANCE * FAR_DISTANCE:
+		var limit: float = FAR_DISTANCE + (-FAR_MARGIN if piece.is_far else FAR_MARGIN)
+		piece.is_far = piece.state != Debris.State.ORBITING and at.origin.distance_squared_to(eye) > limit * limit
+		if piece.is_far:
 			model += _is_round.size()
 		_draw(model, _counts[model], at * piece.placement(),
 				Color(1.0 if piece.state == Debris.State.ORBITING else 0.0, piece.glow, 0.0, 0.0))
@@ -93,10 +98,16 @@ func _process(delta: float) -> void:
 			_contacts.set_instance_transform(contacts, _contact_of(at, piece.size))
 			contacts += 1
 	for model: int in _models.size():
-		_models[model].visible_instance_count = _counts[model]
-	_boxes.visible_instance_count = boxes
-	_cylinders.visible_instance_count = cylinders
-	_contacts.visible_instance_count = contacts
+		_show(_models[model], _counts[model])
+	_show(_boxes, boxes)
+	_show(_cylinders, cylinders)
+	_show(_contacts, contacts)
+
+
+## An empty group would still take a draw call.
+func _show(group: MultiMesh, count: int) -> void:
+	group.visible_instance_count = count
+	_instances[group].visible = count > 0
 
 
 ## Alone, so that the tests can see it: without a screen the engine keeps none of it.
@@ -163,7 +174,9 @@ func _add_group(mesh: Mesh, material: Material, has_data: bool) -> MultiMesh:
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# They can be anywhere, and finding out where costs more than drawing them.
 	instance.custom_aabb = AABB(Vector3.ONE * -200.0, Vector3.ONE * 400.0)
+	instance.hide()
 	add_child(instance)
+	_instances[group] = instance
 	return group
 
 

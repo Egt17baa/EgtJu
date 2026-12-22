@@ -168,7 +168,192 @@ func test_a_teleport_leaves_nothing_from_before() -> void:
 	for value: StringName in [&"_aim", &"_charge", &"_run", &"_move", &"_hurt", &"_kick", &"_twist", &"_aim_time", &"_speed"] as Array[StringName]:
 		check_near(_model.get(value) as float, 0.0, 0.0001, value)
 	var pose: PlayerModel.Pose = _model.get("_pose")
-	check_near(absf(pose.waist) + absf(pose.neck) + pose.recoil + pose.hurt, 0.0, 0.0001, "the pose")
+	check_near(absf(pose.waist) + absf(pose.neck) + pose.recoil + pose.flinch.length(), 0.0, 0.0001, "the pose")
+	_teardown()
+
+
+## Whenever the second blow comes, and from the other side.
+func test_blows_in_a_row_do_not_snap() -> void:
+	await _setup()
+	var chest: BoneAttachment3D = _follow_bone("chest")
+	for wait: int in [3, 6, 10, 15, 20, 26] as Array[int]:
+		for second: Vector3 in [Vector3(0, 0, 3), Vector3(3, 0, 0), Vector3(0, 0, -3)] as Array[Vector3]:
+			_player.teleport(Vector3.ZERO)
+			await _frames(30)
+			var last: Basis = chest.global_basis.orthonormalized()
+			var place: Vector3 = chest.global_position
+			var worst: float = 0.0
+			var jump: float = 0.0
+			var bent: float = 0.0
+			var calm: Basis = last
+			_player.show_hurt(Vector3(0, 0, -3))
+			for frame: int in wait + 40:
+				if frame == wait:
+					_player.show_hurt(second)
+				await _frames(1)
+				var now: Basis = chest.global_basis.orthonormalized()
+				worst = maxf(worst, rad_to_deg(last.get_rotation_quaternion().angle_to(now.get_rotation_quaternion())))
+				jump = maxf(jump, place.distance_to(chest.global_position))
+				bent = maxf(bent, rad_to_deg(calm.get_rotation_quaternion().angle_to(now.get_rotation_quaternion())))
+				last = now
+				place = chest.global_position
+			check(worst < 20.0, "again after %d frames, from %s: the chest turns %.0f degrees in one" % [wait, second, worst])
+			check(jump < 0.15, "again after %d frames, from %s: it jumps %.2f m in one" % [wait, second, jump])
+			check(bent > 25.0, "and it is still a blow, it bends %.0f degrees" % bent)
+	_teardown()
+
+
+## The armour of that forearm goes with the glove. The hand keeps its size.
+func test_the_forearm_is_bare_without_the_glove() -> void:
+	await _setup()
+	var arm: BoneAttachment3D = _follow_bone("forearm.R.003")
+	var hand: BoneAttachment3D = _follow_bone("hand.R")
+	await _frames(2)
+	var with_it: Vector3 = arm.global_basis.get_scale()
+	var hand_size: Vector3 = hand.global_basis.get_scale()
+	_player.has_glove = false
+	await _frames(2)
+	var without: Vector3 = arm.global_basis.get_scale()
+	check_near(without.x / with_it.x, PlayerModel.Pose.BARE / PlayerModel.Pose.ARMOUR, 0.01, "thinner")
+	check_near(without.z / with_it.z, PlayerModel.Pose.BARE / PlayerModel.Pose.ARMOUR, 0.01, "both ways")
+	check_near(without.y / with_it.y, 1.0, 0.01, "as long")
+	check((hand.global_basis.get_scale() / hand_size - Vector3.ONE).length() < 0.03, "the same hand, %s and %s" % [hand_size, hand.global_basis.get_scale()])
+	_teardown()
+
+
+## They are anywhere in the room: the engine must never leave a group out for its place.
+func test_no_group_of_debris_is_culled_nor_drawn_empty() -> void:
+	var view: DebrisView = DebrisView.new()
+	tree.root.add_child(view)
+	await _frames(2)
+	var room: AABB = AABB(Vector3(-60, -5, -60), Vector3(120, 40, 120))
+	for node: Node in view.get_children():
+		var group: MultiMeshInstance3D = node as MultiMeshInstance3D
+		check(group.custom_aabb.encloses(room), "covers the room")
+		check(not group.visible, "nothing in it, not drawn")
+	var piece: Debris = Debris.create(Debris.Kind.CRATE, 0)
+	tree.root.add_child(piece)
+	await _frames(2)
+	var shown: int = 0
+	for node: Node in view.get_children():
+		var group: MultiMeshInstance3D = node as MultiMeshInstance3D
+		check_eq(group.visible, group.multimesh.visible_instance_count > 0)
+		shown += int(group.visible)
+	check_eq(shown, 3, "its model, its shadow and its contact")
+	piece.free()
+	view.free()
+
+
+## Around the limit it keeps the mesh that it had, and in orbit it has the good one.
+func test_the_detail_of_a_piece_does_not_flicker() -> void:
+	var view: RecordedView = RecordedView.new()
+	tree.root.add_child(view)
+	var eye: Camera3D = Camera3D.new()
+	tree.root.add_child(eye)
+	eye.make_current()
+	var piece: Debris = Debris.create(Debris.Kind.CRATE, 0)
+	piece.freeze = true
+	tree.root.add_child(piece)
+	var limit: float = DebrisView.FAR_DISTANCE
+	var far: int = Debris.VARIANTS.size()
+	for step: Vector2 in [Vector2(-1.0, 0), Vector2(0.2, 0), Vector2(1.0, far), Vector2(-0.2, far), Vector2(0.2, far),
+			Vector2(-1.0, 0)] as Array[Vector2]:
+		eye.position = piece.position + Vector3(0, 0, limit + step.x)
+		view._process(0.0)
+		check_eq(view.drawn[0][0] as int, int(step.y), "%.1f m from the limit" % step.x)
+	eye.position = piece.position + Vector3(0, 0, limit + 4.0)
+	piece.capture(Vector3.ZERO)
+	view._process(0.0)
+	check_eq(view.drawn[0][0] as int, 0, "in orbit")
+	piece.free()
+	eye.free()
+	view.free()
+
+
+## It shrinks in orbit and shines, more or less, for as long as the vortex has to do with it.
+func test_a_piece_shrinks_and_shines_in_the_vortex() -> void:
+	await _setup()
+	var view: DebrisView = DebrisView.new()
+	tree.root.add_child(view)
+	var vortex: Vortex = Vortex.new()
+	vortex.player = _player
+	tree.root.add_child(vortex)
+	var piece: Debris = Debris.create(Debris.Kind.CRATE)
+	piece.position = Vector3(0, 1, -4.5)
+	tree.root.add_child(piece)
+	await _frames(20)
+	check_near(piece.glow, 0.0, 0.001, "dark when loose")
+	check_near(piece.visual_scale, 1.0, 0.001, "whole when loose")
+	_player.intent.absorb = true
+	var pulled: float = 0.0
+	for frame: int in 120:
+		await _frames(1)
+		if piece.state != Debris.State.LOOSE:
+			break
+		pulled = maxf(pulled, piece.glow)
+	check(pulled > 0.1 and pulled <= DebrisView.PULLED_GLOW, "a bit while it comes, got %.2f" % pulled)
+	await _frames(90)
+	check_near(piece.glow, 1.0, 0.001, "in orbit")
+	check_near(piece.visual_scale, Debris.ORBIT_SCALES[piece.kind], 0.02, "smaller in orbit")
+	_player.intent.absorb = false
+	_player.intent.launch = true
+	await _frames(1)
+	_player.intent.launch = false
+	await _frames(1)
+	check_eq(piece.state, Debris.State.LAUNCHED)
+	check_near(piece.visual_scale, 1.0, 0.001, "whole again")
+	await _frames(6)
+	check_near(piece.glow, DebrisView.FLYING_GLOW, 0.001, "flying")
+	piece.cancel_launch()
+	await _frames(20)
+	check_near(piece.glow, 0.0, 0.001, "and dark again")
+	vortex.free()
+	_free_debris()
+	view.free()
+	_teardown()
+
+
+## The shader is told what the orbit must not hide.
+func test_the_orbit_is_told_what_to_keep_clear() -> void:
+	await _setup()
+	var view: DebrisView = DebrisView.new()
+	tree.root.add_child(view)
+	var enemies: Array[Node3D] = []
+	for i: int in DebrisView.MAX_TARGETS + 2:
+		var enemy: Node3D = Node3D.new()
+		enemy.position = Vector3(i, 2, -9)
+		tree.root.add_child(enemy)
+		enemies.append(enemy)
+	var vortex: Vortex = Vortex.new()
+	vortex.player = _player
+	var amount: Array[int] = [2]
+	vortex.target_provider = func() -> Array[Node3D]: return enemies.slice(0, amount[0])
+	tree.root.add_child(vortex)
+	var piece: Debris = Debris.create(Debris.Kind.CRATE)
+	piece.position = Vector3(0, 1, -2.5)
+	tree.root.add_child(piece)
+	_player.intent.absorb = true
+	await _frames(60)
+	check_eq(piece.state, Debris.State.ORBITING)
+	_player.teleport(Vector3(4, 0, 3))
+	await _frames(3)
+	var materials: Dictionary = DebrisView._materials
+	check(materials.size() > 0, "some material")
+	for expected: int in [2, DebrisView.MAX_TARGETS] as Array[int]:
+		amount[0] = enemies.size() if expected > 2 else expected
+		await _frames(2)
+		for source: Material in materials:
+			var material: ShaderMaterial = materials[source]
+			check_near((material.get_shader_parameter(&"focus") as Vector3).distance_to(vortex.global_position), 0.0, 0.05, "the player")
+			check_eq(material.get_shader_parameter(&"target_count") as int, expected, "the enemies")
+			var spots: PackedVector4Array = material.get_shader_parameter(&"targets")
+			for i: int in expected:
+				check(spots[i].is_equal_approx(Vector4(i, 2, -9, DebrisView.TARGET_RADIUS)), "enemy %d, got %s" % [i, spots[i]])
+	vortex.free()
+	for enemy: Node3D in enemies:
+		enemy.free()
+	_free_debris()
+	view.free()
 	_teardown()
 
 

@@ -220,6 +220,53 @@ func test_a_blow_turns_the_edges_of_the_screen_red() -> void:
 	_teardown()
 
 
+## However many blows, and without staying over the pause menu.
+func test_the_red_edges_neither_flicker_nor_stay() -> void:
+	await _setup()
+	var edge: ColorRect = _vfx.get("_hurt_edge")
+	var material: ShaderMaterial = edge.material
+	var rises: int = 0
+	var last: float = 0.0
+	for frame: int in 120:
+		_vfx.call("_on_player_hurt", 5.0)
+		await _frames(1)
+		var now: float = material.get_shader_parameter(&"strength") if edge.visible else 0.0
+		rises += int(now > last + 0.1)
+		last = now
+	check(rises >= 3 and rises <= 5, "two a second at most, got %d in 2 s" % rises)
+	await _frames(40)
+	_vfx.call("_on_player_hurt", 5.0)
+	await _frames(2)
+	check(edge.visible, "it is there")
+	_vfx.notification(Node.NOTIFICATION_PAUSED)
+	check(not edge.visible, "not over the pause menu")
+	await _frames(1)
+	check(not edge.visible, "nor after it")
+	_teardown()
+
+
+## Not even over a white view it covers more of the screen than a flash may.
+func test_the_red_edges_are_a_small_part_of_the_screen() -> void:
+	await _setup()
+	var material: ShaderMaterial = (_vfx.get("_hurt_edge") as ColorRect).material
+	var reduced: bool = Settings.data.reduce_flashes
+	for soft: bool in [false, true] as Array[bool]:
+		Settings.data.reduce_flashes = soft
+		_vfx.call("_on_player_hurt", 5.0)
+		await _frames(2)
+		var start: float = material.get_shader_parameter(&"start")
+		var touched: int = 0
+		for x: int in 200:
+			for y: int in 200:
+				var at: Vector2 = Vector2(x + 0.5, y + 0.5) / 200.0
+				touched += int(Vector2(at.x * at.x, at.y * at.y).length() > start)
+		var part: float = touched / 40000.0
+		check(part > 0.05 and part < (0.09 if soft else 0.18), "%.3f of the screen, soft %s" % [part, soft])
+		await _frames(40)
+	Settings.data.reduce_flashes = reduced
+	_teardown()
+
+
 func test_effects_are_recycled() -> void:
 	await _setup()
 	for i: int in 5:

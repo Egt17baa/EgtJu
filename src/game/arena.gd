@@ -67,6 +67,10 @@ func random_point(rng: RandomNumberGenerator, margin: float,
 	return Vector3.ZERO
 
 
+func is_inside(point: Vector3) -> bool:
+	return point.y > -0.5 and absf(point.x) < HALF_SIZE and absf(point.z) < HALF_SIZE
+
+
 func _is_free(point: Vector2, clearance: float) -> bool:
 	for footprint: Rect2 in _footprints:
 		if footprint.grow(clearance).has_point(point):

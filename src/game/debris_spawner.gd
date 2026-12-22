@@ -11,8 +11,9 @@ const EDGE_GAP: float = 1.0
 const OBSTACLE_GAP: float = 0.4
 const DROP_HEIGHT: float = 9.0
 const PLACE_ATTEMPTS: int = 12
-## Below the roof: a piece that went over the barrier.
-const LOST_HEIGHT: float = -4.0
+## A piece may go through a wall. After this long where nobody can take it, it comes back.
+const LOST_SECONDS: float = 2.0
+const LOST_CHECK_SECONDS: float = 0.5
 ## In the order of Debris.Kind. Scrap only comes from destroyed drones.
 const WEIGHTS: PackedFloat32Array = [45.0, 30.0, 18.0, 7.0]
 
@@ -23,6 +24,7 @@ var max_count: int = Settings.debris_cap()
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _refill_time: float = 0.0
+var _check_time: float = 0.0
 
 
 func _ready() -> void:
@@ -33,13 +35,14 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_check_time += delta
+	if _check_time >= LOST_CHECK_SECONDS:
+		_bring_back_the_lost(_check_time)
+		_check_time = 0.0
 	_refill_time += delta
 	if _refill_time < REFILL_SECONDS:
 		return
 	_refill_time = 0.0
-	for piece: Node in get_children():
-		if (piece as Debris).position.y < LOST_HEIGHT:
-			piece.queue_free()
 	# The quality may have gone down.
 	for i: int in _count() - max_count:
 		_remove_farthest_loose()
@@ -67,13 +70,35 @@ func restock() -> void:
 	_refill(0.0)
 
 
+## Another one like it falls on a free place. If there is none now, it is tried again.
+func _bring_back_the_lost(delta: float) -> void:
+	for child: Node in get_children():
+		var piece: Debris = child as Debris
+		if piece.is_queued_for_deletion():
+			continue
+		if piece.state != Debris.State.LOOSE or arena.is_inside(piece.global_position):
+			piece.lost_time = 0.0
+			continue
+		piece.lost_time += delta
+		if piece.lost_time < LOST_SECONDS:
+			continue
+		if _drop(piece.kind, DROP_HEIGHT):
+			piece.queue_free()
+
+
 func _refill(height: float) -> void:
 	for i: int in max_count - _count():
-		var kind: Debris.Kind = _rng.rand_weighted(WEIGHTS) as Debris.Kind
-		var at: Vector3 = _free_place(Debris.footprint_radius(kind))
-		if at != Vector3.INF:
-			var piece: Debris = Debris.create(kind)
-			_place(piece, at + Vector3.UP * (height + piece.size.y / 2.0 + 0.02))
+		_drop(_rng.rand_weighted(WEIGHTS) as Debris.Kind, height)
+
+
+## Returns false if it found no place.
+func _drop(kind: Debris.Kind, height: float) -> bool:
+	var at: Vector3 = _free_place(Debris.footprint_radius(kind))
+	if at == Vector3.INF:
+		return false
+	var piece: Debris = Debris.create(kind)
+	_place(piece, at + Vector3.UP * (height + piece.size.y / 2.0 + 0.02))
+	return true
 
 
 func _place(piece: Debris, at: Vector3) -> void:

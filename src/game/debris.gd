@@ -82,6 +82,10 @@ var orbit_spin: Vector3 = Vector3.ZERO
 
 ## Only what is seen, for DebrisView.
 var visual_scale: float = 1.0
+## If it is drawn with its simpler mesh.
+var is_far: bool = false
+## Seconds that it has been where nobody can take it, for DebrisSpawner.
+var lost_time: float = 0.0
 ## Tick in which a vortex last pulled at it.
 var pulled_tick: int = -1000
 ## From 0 to 1, how much the vortex makes it shine.

@@ -291,6 +291,73 @@ func test_scrap_from_an_impact_can_replace_the_emitter() -> void:
 	_teardown()
 
 
+## A thin piece can go through a wall. It comes back somewhere else, so that there is
+## always something to absorb.
+func test_lost_pieces_come_back() -> void:
+	await _setup()
+	var spawner: DebrisSpawner = DebrisSpawner.new()
+	spawner.arena = _arena
+	spawner.player = _player
+	spawner.max_count = 0
+	tree.root.add_child(spawner)
+	spawner.max_count = 4
+	var kinds: Array[Debris.Kind] = [Debris.Kind.SCRAP, Debris.Kind.CAR, Debris.Kind.BARREL]
+	var lost: Array[Debris] = []
+	for i: int in 3:
+		var piece: Debris = Debris.create(kinds[i])
+		# Two beyond the limit, and one under the floor.
+		piece.position = [Vector3(33, 1, 0), Vector3(0, 1, -33), Vector3(3, -1.5, 3)][i]
+		piece.gravity_scale = 0.0
+		spawner.add_child(piece)
+		lost.append(piece)
+	var held: Debris = Debris.create(Debris.Kind.CRATE)
+	held.position = Vector3(0, 1, 33)
+	spawner.add_child(held)
+	held.capture(Vector3.ZERO)
+	await _ticks(60)
+	for piece: Debris in lost:
+		check(is_instance_valid(piece), "not at once")
+	await _ticks(120)
+	for piece: Variant in lost:
+		check(not is_instance_valid(piece), "gone from there")
+	check(is_instance_valid(held), "what is held stays")
+	check_eq(spawner.get_child_count(), 4, "as many as before")
+	var back: Array[Debris.Kind] = []
+	for node: Node in spawner.get_children():
+		if node != held:
+			back.append((node as Debris).kind)
+			check(_arena.is_inside((node as Debris).position), "inside, at %s" % (node as Debris).position)
+	back.sort()
+	kinds.sort()
+	check_eq(back, kinds, "the same things")
+	spawner.free()
+	_teardown()
+
+
+## In a real room, with its own idea of what is inside.
+func test_pieces_lost_behind_the_wall_of_a_room_come_back() -> void:
+	await _setup()
+	var room: Reactor = Reactor.new()
+	tree.root.add_child(room)
+	var spawner: DebrisSpawner = DebrisSpawner.new()
+	spawner.arena = room
+	spawner.player = _player
+	spawner.max_count = 0
+	tree.root.add_child(spawner)
+	spawner.max_count = 1
+	var piece: Debris = Debris.create(Debris.Kind.SCRAP)
+	piece.position = Vector3(27, 0.5, 27)
+	piece.gravity_scale = 0.0
+	spawner.add_child(piece)
+	check(not room.is_inside(piece.position), "behind the wall")
+	await _ticks(200)
+	check_eq(spawner.get_child_count(), 1)
+	check(room.is_inside((spawner.get_child(0) as Debris).position), "back in the room")
+	spawner.free()
+	room.free()
+	_teardown()
+
+
 func test_damage_is_only_for_the_shot() -> void:
 	await _setup()
 	var piece: Debris = _add_debris(Debris.Kind.CRATE, Vector3(0, 3, -20))

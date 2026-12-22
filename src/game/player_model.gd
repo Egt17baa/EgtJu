@@ -15,6 +15,8 @@ const BURN_HOLD: float = 0.16
 const HURT_SHINE: float = 0.8
 ## How far a blow moves the robot, in metres.
 const HURT_PUSH: float = 0.28
+## It takes a few frames to bend all the way, also from one side to the other.
+const FLINCH_RATE: float = 14.0
 ## Half the triangles at the distance of the camera of the game, where nobody can tell.
 const LOD_BIAS: float = 0.5
 
@@ -72,6 +74,7 @@ const RUN_AT: StringName = &"parameters/run_at/seek_request"
 const MOVE: StringName = &"parameters/move/blend_amount"
 const GROUND: StringName = &"parameters/ground/blend_amount"
 const HURT_REQUEST: StringName = &"parameters/hurt/request"
+const HURT_ACTIVE: StringName = &"parameters/hurt/active"
 
 var has_glove: bool = true:
 	set(value):
@@ -119,6 +122,8 @@ var _kick: float = 0.0
 var _shown_load: float = 0.0
 var _pulse: float = 0.0
 var _hurt: float = 0.0
+## Which way the last blow pushes, in the space of the skeleton.
+var _push: Vector3 = Vector3.ZERO
 ## Seconds since it started to burn.
 var _burn_time: float = BURN_SECONDS
 var _dying: float = 0.0
@@ -214,8 +219,10 @@ func show_hurt(from: Vector3) -> void:
 		_burn_time = 0.0
 	var push: Vector3 = (global_position - from) * Vector3(1, 0, 1)
 	# In the space of the skeleton, that looks at +Z.
-	_pose.push = (push * Basis(Vector3.UP, rotation.y + PI)).normalized()
-	_tree.set(HURT_REQUEST, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	_push = (push * Basis(Vector3.UP, rotation.y + PI)).normalized()
+	# Started again halfway, the animation would jump. The body bends anyway.
+	if not _tree.get(HURT_ACTIVE):
+		_tree.set(HURT_REQUEST, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 ## From 0, alive, to 1, gone.
@@ -249,7 +256,6 @@ func _process(delta: float) -> void:
 	_pose.tremble = _charge * 0.012 + overload * 0.035
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-11.0 * delta))
 	_pose.recoil = move_toward(_pose.recoil, _kick, KICK_RATE * delta)
-	_pose.hurt = _hurt
 	_show_blow(delta)
 	_shine(smoothing, delta)
 
@@ -273,9 +279,9 @@ func _aims() -> bool:
 
 ## It is thrown back and burns for an instant.
 func _show_blow(delta: float) -> void:
-	var force: float = _hurt * _hurt
-	# The push is in the space of the robot, which looks the other way.
-	_robot.position = Vector3(-_pose.push.x, 0.0, -_pose.push.z) * HURT_PUSH * force
+	_pose.flinch = _pose.flinch.move_toward(_push * _hurt * _hurt, FLINCH_RATE * delta)
+	# It is in the space of the robot, which looks the other way.
+	_robot.position = Vector3(-_pose.flinch.x, 0.0, -_pose.flinch.z) * HURT_PUSH
 	_hurt = move_toward(_hurt, 0.0, delta * 2.2)
 
 
@@ -410,7 +416,7 @@ func _build_tree(robot: Node3D) -> void:
 	_mix(graph, &"arm", &"point", &"charging")
 	_mix(graph, &"armed", &"ground", &"arm", arm)
 	var hurt: AnimationNodeOneShot = AnimationNodeOneShot.new()
-	hurt.fadein_time = 0.04
+	hurt.fadein_time = 0.1
 	hurt.fadeout_time = 0.2
 	# The legs keep on running.
 	hurt.filter_enabled = true
@@ -481,9 +487,8 @@ class Pose extends SkeletonModifier3D:
 	var spread: float = 0.0
 	var recoil: float = 0.0
 	var tremble: float = 0.0
-	var hurt: float = 0.0
-	## Which way the blow pushes.
-	var push: Vector3 = Vector3.BACK
+	## Which way a blow bends it, and how much, from 0 to 1.
+	var flinch: Vector3 = Vector3.ZERO
 
 	## The arm without the glove, from 0 to 1: thin and bare.
 	var bareness: float = 0.0
@@ -507,7 +512,7 @@ class Pose extends SkeletonModifier3D:
 		neck = 0.0
 		lean = 0.0
 		recoil = 0.0
-		hurt = 0.0
+		flinch = Vector3.ZERO
 
 
 	func _process_modification_with_delta(delta: float) -> void:
@@ -518,10 +523,9 @@ class Pose extends SkeletonModifier3D:
 		_turn(_spine[0], Basis(Vector3.RIGHT, lean))
 		for bone: int in _spine:
 			_turn(bone, Basis(Vector3.UP, waist / _spine.size()))
-		if hurt > 0.0:
-			var axis: Vector3 = Vector3.UP.cross(push)
-			if axis.is_normalized():
-				_turn(_spine[0], Basis(axis, 0.95 * hurt * hurt))
+		var force: float = flinch.length()
+		if force > 0.001:
+			_turn(_spine[0], Basis(Vector3.UP.cross(flinch / force), 0.95 * force))
 		if recoil > 0.01:
 			_turn(_spine[2], Basis(Vector3.UP, -0.3 * recoil))
 		_aim_arm()

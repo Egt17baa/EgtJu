@@ -32,6 +32,11 @@ func random_point(_rng: RandomNumberGenerator, _margin: float,
 	return Vector3.ZERO
 
 
+## If something at that point can be reached, or at least seen.
+func is_inside(point: Vector3) -> bool:
+	return point.y > -0.5
+
+
 ## The view of the camera for a shot of the story. Transform3D.IDENTITY if this place
 ## has none with that name: then the cutscene makes one up.
 func shot(_id: StringName) -> Transform3D:

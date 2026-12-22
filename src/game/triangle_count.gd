@@ -7,9 +7,11 @@ extends RefCounted
 
 
 ## Of the last frame, seen from the current camera: what the engine says plus the
-## instances that it leaves out of every MultiMesh in view. Their detail is taken as whole, as it is
-## for a MultiMesh that surrounds the camera, so it can only be too high. It needs a
-## real renderer, and to be called right after RenderingServer.frame_post_draw.
+## instances that it leaves out of every MultiMesh in view. Their detail is taken as
+## whole, as it is for a MultiMesh that surrounds the camera, so it can only be too high.
+## The engine counts one instance even when none is visible, which is why an empty one
+## subtracts. It needs a real renderer, and to be called right after
+## RenderingServer.frame_post_draw.
 static func in_frame(root: Node) -> int:
 	var total: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	var camera: Camera3D = root.get_viewport().get_camera_3d()
@@ -25,7 +27,7 @@ static func in_frame(root: Node) -> int:
 				passes = 2 if has_shadows else 1
 			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 				passes = 1 if has_shadows else 0
-		total += maxi(instances(group.multimesh) - 1, 0) * _of_detailed(group.multimesh.mesh) * passes
+		total += (instances(group.multimesh) - 1) * _of_detailed(group.multimesh.mesh) * passes
 	return total
 
 

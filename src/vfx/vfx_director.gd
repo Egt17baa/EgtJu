@@ -34,10 +34,14 @@ const DEATH_SLOW_SECONDS: float = 0.7
 ## Moment of the player's end when the hole collapses, in real seconds.
 const COLLAPSE_SECONDS: float = 0.62
 const FLASH_FADE: float = 3.2
-## The red of the edges when the player is hurt: its opacity, also with reduced flashes,
+## The red of the edges when the player is hurt: where it starts, as in hurt_edge.gdshader,
+## so that it touches 17% of the screen, and 8% with reduced flashes. Whatever is behind,
+## it never flashes over more than that. Then its opacity, also with reduced flashes,
 ## and the seconds that it takes to appear in that case.
-const HURT_EDGE: float = 0.6
-const HURT_EDGE_REDUCED: float = 0.3
+const HURT_EDGE_START: float = 0.896
+const HURT_EDGE_START_REDUCED: float = 0.993
+const HURT_EDGE: float = 0.95
+const HURT_EDGE_REDUCED: float = 0.5
 const HURT_EDGE_RISE: float = 0.15
 ## From this load on, sparks jump between the hole and the pieces.
 const ARC_LOAD: float = 0.45
@@ -127,6 +131,8 @@ func _notification(what: int) -> void:
 	# It would stay there, whiter than the menu.
 	if what == NOTIFICATION_PAUSED and _flash != null:
 		_flash.hide()
+		_hurt_time = PlayerModel.BURN_SECONDS
+		_hurt_edge.hide()
 
 
 func _apply_settings() -> void:
@@ -446,7 +452,10 @@ func _fade_hurt_edge(delta: float) -> void:
 	if Settings.data.reduce_flashes:
 		strength = PlayerModel.burn_at(_hurt_time) * HURT_EDGE_REDUCED * minf(_hurt_time / HURT_EDGE_RISE, 1.0)
 	_hurt_edge.visible = strength > 0.0
-	(_hurt_edge.material as ShaderMaterial).set_shader_parameter(&"strength", strength)
+	var material: ShaderMaterial = _hurt_edge.material
+	material.set_shader_parameter(&"strength", strength)
+	material.set_shader_parameter(&"start",
+			HURT_EDGE_START_REDUCED if Settings.data.reduce_flashes else HURT_EDGE_START)
 
 
 ## 1 next to the player, and almost nothing across the roof.
