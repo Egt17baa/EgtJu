@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 # Imports the project, checks that all of src compiles and runs the tests.
 # Usage: tools/test.sh [filter | --compile-only]
+# IMPORT_TIMEOUT changes the seconds that the import can take (default: 50).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 
-timeout 50 godot --headless --path . --import >"$log" 2>&1
+import_timeout="${IMPORT_TIMEOUT:-50}"
+timeout "$import_timeout" godot --headless --path . --import >"$log" 2>&1
 import_code=$?
+if [ "$import_code" -eq 124 ]; then
+	cat "$log"
+	echo "test.sh: the import took more than $import_timeout s; run it again or raise IMPORT_TIMEOUT" >&2
+	exit 1
+fi
 if [ "$import_code" -ne 0 ] || grep -q 'SCRIPT ERROR' "$log"; then
 	cat "$log"
 	echo "test.sh: import failed (exit code $import_code)" >&2

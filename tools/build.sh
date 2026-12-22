@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Exports the game. Usage: tools/build.sh android|windows
-# Output: build/vortice.apk or build/vortice.exe, plus its .sha256.
+# Output: build/vortice.apk or build/vortice.exe, plus its .sha256, and the licenses
+# that have to be published next to them.
 #
 # Android signing comes only from environment variables:
 #   GODOT_ANDROID_KEYSTORE_RELEASE_PATH, _USER and _PASSWORD
-# With none of them set, the APK is a debug build signed with a debug key.
+# With them, the APK uses the release template (fast, not debuggable) and that
+# key, whether it is the final one or a throwaway one for a prototype.
+# With none of them, it is a debug build signed with the debug key of the editor.
 # ANDROID_HOME locates the Android SDK (default: /opt/android-sdk).
+# Every build has to pass tools/verify_builds.sh; one that does not is deleted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -29,51 +33,17 @@ prepare_android_template() {
 
 # Never leaves a rejected or half-finished build behind.
 cleanup() {
-	rm -f "$log"
+	rm -f "$log" build_info.txt
 	[ "$finished" = true ] || rm -f "$out" "$out.sha256"
-}
-
-find_aapt2() {
-	local build_tools="${ANDROID_HOME:-/opt/android-sdk}/build-tools"
-	if [ -d "$build_tools" ]; then
-		aapt2="$(find "$build_tools" -name aapt2 | sort -V | tail -1)"
-	fi
-	[ -n "$aapt2" ] || fail "aapt2 not found in $build_tools, cannot verify the APK; set ANDROID_HOME"
-}
-
-verify_apk() {
-	local badging line
-	badging="$("$aapt2" dump badging "$1")"
-	grep -E "^(package|minSdkVersion|targetSdkVersion|uses-permission|native-code)" <<<"$badging" || true
-	for line in "minSdkVersion:'35'" "targetSdkVersion:'36'" "native-code: 'arm64-v8a'"; do
-		grep -qxF "$line" <<<"$badging" || fail "the APK does not declare $line"
-	done
-	if grep -q '^uses-permission' <<<"$badging"; then
-		fail "the APK requests permissions, and it must request none"
-	fi
 }
 
 mode="--export-release"
 template_args=()
-aapt2=""
+verify_args=()
 case "${1:-}" in
 	android)
 		preset="Android"
 		out="build/vortice.apk"
-		path="${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:-}"
-		user="${GODOT_ANDROID_KEYSTORE_RELEASE_USER:-}"
-		password="${GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD:-}"
-		if [ -z "$path$user$password" ]; then
-			mode="--export-debug"
-			signing="DEBUG build signed with a debug key: fine for testing, do not publish it"
-		elif [ -z "$path" ] || [ -z "$user" ] || [ -z "$password" ]; then
-			fail "set all three GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD}, or none"
-		else
-			[ -f "$path" ] || fail "release keystore not found: $path"
-			signing="release build signed with the release key"
-		fi
-		echo "build.sh: $signing"
-		find_aapt2
 		;;
 	windows)
 		preset="Windows"
@@ -85,15 +55,47 @@ case "${1:-}" in
 		;;
 esac
 
-mkdir -p build
-touch build/.gdignore
-rm -f "$out" "$out.sha256"
+# From here on, any failure leaves no package behind, not even an older one.
 finished=false
 log="$(mktemp)"
 trap cleanup EXIT
+mkdir -p build
+touch build/.gdignore
+rm -f "$out" "$out.sha256"
+
+if [ "$1" = android ]; then
+	path="${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:-}"
+	user="${GODOT_ANDROID_KEYSTORE_RELEASE_USER:-}"
+	password="${GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD:-}"
+	if [ -z "$path$user$password" ]; then
+		mode="--export-debug"
+		verify_args=(--allow-debug)
+		signing="DEBUG build signed with a debug key: fine for testing, do not publish it"
+	elif [ -z "$path" ] || [ -z "$user" ] || [ -z "$password" ]; then
+		fail "set all three GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD}, or none"
+	else
+		[ -f "$path" ] || fail "release keystore not found: $path"
+		signing="release build signed with $path"
+	fi
+	echo "build.sh: $signing"
+	# Better now than after the whole export.
+	[ -d "${ANDROID_HOME:-/opt/android-sdk}/build-tools" ] \
+		|| fail "no build-tools in ${ANDROID_HOME:-/opt/android-sdk}, cannot verify the APK; set ANDROID_HOME"
+fi
+
+# The package carries the commit it comes from, so that an old one is noticed.
+commit="$(git rev-parse HEAD)"
+if [ -n "$(git status --porcelain)" ]; then
+	commit="$commit-dirty"
+	verify_args+=(--allow-dirty)
+	echo "build.sh: there are uncommitted changes: fine for testing, do not publish it" >&2
+fi
+echo "$commit" >build_info.txt
 
 # Godot exports scripts that do not compile and still exits with 0.
-tools/test.sh --compile-only || fail "the project does not compile"
+# The first import of a fresh clone can be slow, so it gets more time here.
+IMPORT_TIMEOUT="${IMPORT_TIMEOUT:-240}" tools/test.sh --compile-only \
+	|| fail "the check before the export failed, see above"
 
 [ "$1" != android ] || prepare_android_template
 godot --headless --path . "${template_args[@]}" "$mode" "$preset" "$out" 2>&1 | tee "$log" \
@@ -101,9 +103,10 @@ godot --headless --path . "${template_args[@]}" "$mode" "$preset" "$out" 2>&1 | 
 # Plain ERROR: lines also appear in good Android exports, so only look for this.
 ! grep -q 'SCRIPT ERROR' "$log" || fail "the export output contains SCRIPT ERROR"
 [ -s "$out" ] || fail "the export produced no file"
-[ "$1" != android ] || verify_apk "$out"
 
 (cd build && sha256sum "$(basename "$out")" >"$(basename "$out").sha256")
+tools/verify_builds.sh "${verify_args[@]}" "$1" || fail "the package did not pass the verification"
+cp LICENSE THIRD_PARTY_LICENSES.txt build/
 finished=true
 echo "build.sh: created $out"
 cat "$out.sha256"

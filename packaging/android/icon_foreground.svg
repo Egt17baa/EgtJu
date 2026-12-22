@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 432 432">
+  <!-- The drawing of icon.svg, inside the circle of 264 px that no launcher mask cuts. -->
+  <g transform="translate(24 24) scale(0.75)" fill="none" stroke-width="22" stroke-linecap="round">
+    <path d="M256 104a152 152 0 0 1 152 152" stroke="#23e6ff"/>
+    <path d="M408 300a152 152 0 0 1-152 108" stroke="#ff2bd6"/>
+    <path d="M212 402a152 152 0 0 1-108-146" stroke="#23e6ff"/>
+    <path d="M110 212a152 152 0 0 1 100-102" stroke="#ff2bd6"/>
+    <path d="M256 176a80 80 0 0 1 80 80" stroke="#ff2bd6"/>
+    <path d="M256 336a80 80 0 0 1-80-80" stroke="#23e6ff"/>
+    <circle cx="256" cy="256" r="34" fill="#ffffff"/>
+  </g>
+</svg>
