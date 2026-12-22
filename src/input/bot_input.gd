@@ -66,7 +66,7 @@ func _attack(intent: PlayerIntent, delta: float) -> void:
 		_look_at(intent, player.global_position + player.aim_direction(), LAUNCH_PITCH, delta)
 		intent.launch = true
 		return
-	var eye: Vector3 = player.global_position + Vector3.UP * CameraRig.HEIGHT
+	var eye: Vector3 = CameraRig.aim_origin(player)
 	var direction: Vector3 = eye.direction_to(target.global_position)
 	_look_at(intent, target.global_position, asin(direction.y), delta)
 	intent.launch = player.aim_direction().angle_to(direction) < Vortex.AIM_CONE / 2.0

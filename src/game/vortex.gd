@@ -19,6 +19,11 @@ const SWIRL_SPEED: float = 6.0
 const PULL_ACCELERATION: float = 75.0
 const PULL_RESPONSE: float = 9.0
 
+## Loose pieces get out of the player's way with a push of limited strength.
+const SHOVE_MARGIN: float = 0.7
+const SHOVE_ACCELERATION: float = 100.0
+const SHOVE_HEIGHT: float = 2.0
+
 ## Stiffness of the spring that holds each piece in its orbit.
 const ORBIT_FREQUENCY: float = 13.0
 ## How much of the player's speed the orbits follow without lagging behind.
@@ -33,8 +38,13 @@ const OVERLOAD_SPIN_UP: float = 1.6
 
 ## Angle from the aim up to which a target attracts the shot.
 const AIM_CONE: float = deg_to_rad(20.0)
-## Without a target, shots cross the center of the screen at this distance.
-const AIM_DISTANCE: float = 40.0
+## Without a target, shots go to what the crosshair covers, up to this distance.
+const AIM_DISTANCE: float = 100.0
+## The player always stays this far from the walls, so this fits in the center.
+const CLEAR_RADIUS: float = 0.35
+const PUSH_STEPS: int = 8
+## Air left between a pushed piece and the wall.
+const PUSH_GAP: float = 0.03
 const BURST_SPEED: float = 13.0
 ## After a burst it cannot absorb for a moment, or it would swallow it all again.
 const BURST_RECOVERY: float = 0.8
@@ -48,12 +58,16 @@ var target_provider: Callable
 var _orbiting: Array[Debris] = []
 var _time: float = 0.0
 var _recovery: float = 0.0
-var _obstacle_query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+var _path_query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+var _overlap_query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 
 
 func _ready() -> void:
-	_obstacle_query.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
-	_obstacle_query.margin = 0.04
+	var probe: SphereShape3D = SphereShape3D.new()
+	probe.radius = CLEAR_RADIUS
+	_path_query.shape = probe
+	_path_query.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
+	_overlap_query.collision_mask = _path_query.collision_mask
 	player.teleported.connect(_follow_teleport)
 	_follow_teleport()
 
@@ -66,13 +80,16 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	global_position = player.vortex_center()
+	Debris.set_view_focus(global_position)
 	_time += delta * (1.0 + OVERLOAD_SPIN_UP * model.overload_progress())
 	_recovery = maxf(_recovery - delta, 0.0)
 	var has_burst: bool = model.tick(delta)
-	if player.intent.launch:
+	if player.intent.launch and not has_burst:
 		_launch()
 	if player.intent.absorb and _recovery <= 0.0 and not has_burst:
 		_pull(delta)
+	else:
+		_shove()
 	_move_orbits(delta)
 	if has_burst:
 		_burst()
@@ -123,6 +140,21 @@ func _pull(delta: float) -> void:
 			_attract(piece, offset, distance, delta)
 
 
+## Keeps loose pieces from standing inside the player.
+func _shove() -> void:
+	var feet: Vector3 = player.global_position
+	for piece: Debris in Debris.active:
+		if piece.state != Debris.State.LOOSE:
+			continue
+		var offset: Vector3 = piece.global_position - feet
+		if absf(offset.y) > SHOVE_HEIGHT:
+			continue
+		offset.y = 0.0
+		var overlap: float = 1.0 - offset.length() / (Debris.footprint_radius(piece.kind) + SHOVE_MARGIN)
+		if overlap > 0.0:
+			piece.apply_central_force(offset.normalized() * SHOVE_ACCELERATION * overlap * piece.mass)
+
+
 ## Steers the piece in a spiral towards the center. The heavy ones take longer.
 func _attract(piece: Debris, offset: Vector3, distance: float, delta: float) -> void:
 	var lightness: float = 1.0 - 0.4 * piece.mass_value / Debris.MASSES[Debris.Kind.CAR]
@@ -168,33 +200,45 @@ func _launch() -> void:
 	var piece: Debris = _find(shot["id"])
 	_forget(piece)
 	var target: Node3D = _find_target()
-	var direction: Vector3 = _shot_direction(piece.global_position, target)
+	var aimed: Vector3 = Vector3.ZERO
+	if target == null:
+		aimed = CameraRig.aim_point(player, AIM_DISTANCE, Debris.LAUNCHED_MASK)
+	var direction: Vector3 = _shot_direction(piece.global_position, target, aimed)
 	var from: Transform3D = _unblocked(piece,
 			Transform3D(Basis.looking_at(direction), piece.global_position))
 	# From where it really starts.
-	direction = _shot_direction(from.origin, target)
+	direction = _shot_direction(from.origin, target, aimed)
 	piece.launch(from, direction, shot["damage"])
 	launched.emit(piece)
 
 
-## The target closest to the center of the screen, inside the cone; null if none.
+## The target closest to the crosshair, inside the cone and in sight; null if none.
 func _find_target() -> Node3D:
 	if not target_provider.is_valid():
 		return null
 	var best: Node3D = null
 	var smallest: float = AIM_CONE
+	var from: Vector3 = CameraRig.aim_origin(player)
 	var targets: Array[Node3D] = target_provider.call()
 	for target: Node3D in targets:
-		var angle: float = player.aim_direction().angle_to(target.global_position - _aim_origin())
-		if angle <= smallest and not target.is_queued_for_deletion():
+		var angle: float = player.aim_direction().angle_to(target.global_position - from)
+		if angle <= smallest and not target.is_queued_for_deletion() \
+				and _is_in_sight(from, target.global_position):
 			best = target
 			smallest = angle
 	return best
 
 
-func _shot_direction(from: Vector3, target: Node3D) -> Vector3:
+func _is_in_sight(from: Vector3, to: Vector3) -> bool:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			from, to, _path_query.collision_mask)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## Towards the target, or towards the aimed point if there is none.
+func _shot_direction(from: Vector3, target: Node3D, aimed: Vector3) -> Vector3:
 	if target == null:
-		return from.direction_to(_aim_origin() + player.aim_direction() * AIM_DISTANCE)
+		return from.direction_to(aimed)
 	var at: Vector3 = target.global_position
 	if target is CharacterBody3D:
 		# Aims where it will be. Twice is precise enough for something this slow.
@@ -204,21 +248,35 @@ func _shot_direction(from: Vector3, target: Node3D) -> Vector3:
 	return from.direction_to(at)
 
 
-## The camera turns around this point, so the line of the aim through it is
-## exactly the center of the screen.
-func _aim_origin() -> Vector3:
-	return player.global_position + Vector3.UP * CameraRig.HEIGHT
-
-
-## Orbits go through walls. This moves a piece back along the line from the center
-## until its body fits, before it becomes solid again.
+## Orbits go through walls. This brings a piece back to this side, and pushes it
+## out of whatever it overlaps, before it becomes solid again.
 func _unblocked(piece: Debris, wanted: Transform3D) -> Transform3D:
-	var motion: Vector3 = wanted.origin - global_position
-	_obstacle_query.shape = piece.shape()
-	_obstacle_query.transform = Transform3D(wanted.basis, global_position)
-	_obstacle_query.motion = motion
-	var fractions: PackedFloat32Array = get_world_3d().direct_space_state.cast_motion(_obstacle_query)
-	return Transform3D(wanted.basis, global_position + motion * fractions[0])
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	# A cast ignores what it overlaps at the start, so it is done with a sphere
+	# that always fits there and not with the piece.
+	_path_query.transform.origin = global_position
+	_path_query.motion = wanted.origin - global_position
+	var fraction: float = space.cast_motion(_path_query)[0]
+	var placed: Transform3D = Transform3D(wanted.basis, global_position + _path_query.motion * fraction)
+	_overlap_query.shape = piece.shape()
+	var reach: float = Debris.SIZES[piece.kind].length() / 2.0
+	for step: int in PUSH_STEPS:
+		_overlap_query.transform = placed
+		# Pairs of points: the deepest of the piece and the surface it went through.
+		var contacts: PackedVector3Array = space.collide_shape(_overlap_query, 8)
+		var push: Vector3 = Vector3.ZERO
+		for i: int in range(0, contacts.size(), 2):
+			var way_out: Vector3 = contacts[i + 1] - contacts[i]
+			# Its middle is on this side, so this side is never farther than its
+			# own reach. Sometimes the engine offers the far side of the wall.
+			if way_out.length() > reach:
+				way_out = way_out.normalized() * reach * -0.25
+			if way_out.length_squared() > push.length_squared():
+				push = way_out
+		if push.is_zero_approx():
+			break
+		placed.origin += push + push.normalized() * PUSH_GAP
+	return placed
 
 
 func _find(id: int) -> Debris:

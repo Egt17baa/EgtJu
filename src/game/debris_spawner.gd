@@ -5,8 +5,10 @@ extends Node3D
 
 const REFILL_SECONDS: float = 1.5
 const PLAYER_CLEARANCE: float = 6.0
-const PIECE_CLEARANCE: float = 2.2
-const EDGE_MARGIN: float = 2.0
+## Free space around each piece, besides its own radius.
+const PIECE_GAP: float = 0.8
+const EDGE_GAP: float = 1.0
+const OBSTACLE_GAP: float = 0.4
 const DROP_HEIGHT: float = 9.0
 const PLACE_ATTEMPTS: int = 12
 ## Below the roof: a piece that went over the barrier.
@@ -42,7 +44,7 @@ func _physics_process(delta: float) -> void:
 ## A small piece that jumps out of something destroyed. When the roof is full it
 ## takes the place of the loose piece farthest from the player.
 func spawn_scrap(at: Vector3) -> void:
-	if get_child_count() >= max_count:
+	if _count() >= max_count:
 		_remove_farthest_loose()
 	var spread: Vector3 = Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1))
 	var piece: Debris = _spawn(Debris.Kind.SCRAP, at + spread * 0.4)
@@ -51,10 +53,10 @@ func spawn_scrap(at: Vector3) -> void:
 
 
 func _refill(height: float) -> void:
-	for i: int in max_count - get_child_count():
-		var at: Vector3 = _free_place()
+	for i: int in max_count - _count():
+		var kind: Debris.Kind = _rng.rand_weighted(WEIGHTS) as Debris.Kind
+		var at: Vector3 = _free_place(Debris.footprint_radius(kind))
 		if at != Vector3.INF:
-			var kind: Debris.Kind = _rng.rand_weighted(WEIGHTS) as Debris.Kind
 			_spawn(kind, at + Vector3.UP * (height + Debris.SIZES[kind].y / 2.0 + 0.02))
 
 
@@ -67,19 +69,20 @@ func _spawn(kind: Debris.Kind, at: Vector3) -> Debris:
 
 
 ## Vector3.INF if there was no luck: the next refill will try again.
-func _free_place() -> Vector3:
+func _free_place(radius: float) -> Vector3:
 	for attempt: int in PLACE_ATTEMPTS:
-		var at: Vector3 = arena.random_point(_rng, EDGE_MARGIN)
-		if _is_free(at):
+		var at: Vector3 = arena.random_point(_rng, radius + EDGE_GAP, radius + OBSTACLE_GAP)
+		if _is_free(at, radius):
 			return at
 	return Vector3.INF
 
 
-func _is_free(at: Vector3) -> bool:
-	if _flat_distance(at, player.global_position) < PLAYER_CLEARANCE:
+func _is_free(at: Vector3, radius: float) -> bool:
+	if _flat_distance(at, player.global_position) < PLAYER_CLEARANCE + radius:
 		return false
 	for piece: Debris in Debris.active:
-		if _flat_distance(at, piece.global_position) < PIECE_CLEARANCE:
+		var apart: float = radius + Debris.footprint_radius(piece.kind) + PIECE_GAP
+		if _flat_distance(at, piece.global_position) < apart:
 			return false
 	return true
 
@@ -88,14 +91,26 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
+## Pieces that are about to be freed no longer count.
+func _count() -> int:
+	var count: int = 0
+	for piece: Node in get_children():
+		if not piece.is_queued_for_deletion():
+			count += 1
+	return count
+
+
 func _remove_farthest_loose() -> void:
 	var farthest: Debris = null
 	var longest: float = -1.0
 	for child: Node in get_children():
 		var piece: Debris = child as Debris
+		if piece.state != Debris.State.LOOSE or piece.is_queued_for_deletion():
+			continue
 		var distance: float = piece.global_position.distance_squared_to(player.global_position)
-		if piece.state == Debris.State.LOOSE and distance > longest:
+		if distance > longest:
 			farthest = piece
 			longest = distance
 	if farthest != null:
-		farthest.free()
+		# Not free(): it may be the piece whose impact brought us here.
+		farthest.queue_free()

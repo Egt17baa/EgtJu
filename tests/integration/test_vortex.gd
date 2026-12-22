@@ -64,7 +64,7 @@ func test_launches_along_the_aim() -> void:
 	await _ticks(2)
 	check_eq(piece.state, Debris.State.LAUNCHED)
 	check_near(piece.linear_velocity.length(), 38.0, 0.5)
-	check(rad_to_deg(piece.linear_velocity.angle_to(_player.aim_direction())) < 6.0, "towards the aim")
+	check(rad_to_deg(piece.linear_velocity.angle_to(_player.aim_direction())) < 10.0, "towards the aim")
 	check_near(piece.damage, 6.0 * 2.0 * 1.06, 0.001)
 	check_eq(_vortex.model.load_mass(), 0.0)
 	_teardown()
@@ -75,7 +75,7 @@ func test_hits_a_target_inside_the_cone() -> void:
 	_player.look_pitch = 0.0
 	for degrees: float in [-17.0, 17.0] as Array[float]:
 		var direction: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(degrees))
-		var target: Node3D = _add_target(direction * 14.0 + Vector3.UP * 3.0)
+		var target: Node3D = _add_target(CameraRig.aim_origin(_player) + direction * 14.0)
 		_impacts.clear()
 		for kind: Debris.Kind in [Debris.Kind.CRATE, Debris.Kind.CAR] as Array[Debris.Kind]:
 			var piece: Debris = await _capture(kind)
@@ -131,6 +131,204 @@ func test_never_leaves_through_a_wall() -> void:
 	for piece: Debris in pieces:
 		check(piece.position.z > -Arena.HALF_SIZE and piece.position.y > 0.0,
 				"stays on the roof, got %s" % piece.position)
+	_teardown()
+
+
+## With the back against a barrier, half of the orbit is on the other side.
+func test_shoots_away_from_a_wall_it_touches() -> void:
+	await _setup()
+	_player.teleport(Vector3(0, 0, Arena.HALF_SIZE - 0.401))
+	_player.look_pitch = 0.0
+	for kind: int in Debris.Kind.values():
+		for phase: int in 6:
+			var piece: Debris = _add_debris(kind, _player.position + CENTER_HEIGHT + Vector3(0, 0, -1.6))
+			_player.intent.absorb = true
+			await _until(func() -> bool: return piece.state == Debris.State.ORBITING, 60)
+			_player.intent.absorb = false
+			await _ticks(12 + phase * 15)
+			_player.intent.launch = true
+			await _until(func() -> bool: return piece.state != Debris.State.ORBITING, 20)
+			_player.intent.launch = false
+			await _ticks(10)
+			check_eq(piece.state, Debris.State.LAUNCHED, "kind %d, phase %d still flies" % [kind, phase])
+			check(piece.position.z < Arena.HALF_SIZE - 4.0, "and moves away, got %s" % piece.position)
+			piece.free()
+	_teardown()
+
+
+func test_drops_everything_inside_the_roof() -> void:
+	await _setup()
+	var edge: float = Arena.HALF_SIZE - 0.401
+	for at: Vector3 in [Vector3(0, 0, edge), Vector3(edge, 0, edge)] as Array[Vector3]:
+		_player.teleport(at)
+		for kind: int in Debris.Kind.values():
+			for phase: int in 4:
+				var pieces: Array[Debris] = []
+				for i: int in 8:
+					pieces.append(_add_debris(kind, at + Vector3(-0.9, 1.4, -0.9)))
+				_player.intent.absorb = true
+				await _ticks(2)
+				_player.intent.absorb = false
+				await _ticks(40 + phase * 25)
+				check_eq(_vortex.model.item_ids().size(), 8, "all in orbit")
+				_vortex.release_all()
+				await _ticks(40)
+				var lost: int = 0
+				for piece: Debris in pieces:
+					var reach: float = maxf(absf(piece.position.x), absf(piece.position.z))
+					if reach > Arena.HALF_SIZE or piece.position.y < 0.0:
+						lost += 1
+					piece.free()
+				check_eq(lost, 0, "kind %d, phase %d from %s: lost" % [kind, phase, at])
+	_teardown()
+
+
+func test_the_player_does_not_crush_pieces_through_a_wall() -> void:
+	await _setup()
+	for kind: int in Debris.Kind.values():
+		var piece: Debris = _add_debris(kind, Vector3(0, 0.6, 27.5))
+		_player.teleport(Vector3(0, 0, 24))
+		_player.look_yaw = PI
+		_player.intent.move = Vector2(0, 1)
+		await _ticks(90)
+		check(piece.position.z < Arena.HALF_SIZE, "kind %d stays inside, got %s" % [kind, piece.position])
+		piece.free()
+	var crate: Debris = _add_debris(Debris.Kind.CRATE, Vector3(0, 0.4, 5))
+	_player.teleport(Vector3.ZERO)
+	await _ticks(60)
+	check(crate.position.distance_to(Vector3(0, 0.4, 5)) > 1.0, "pieces on the way are pushed")
+	_teardown()
+
+
+func test_shots_cross_the_crosshair() -> void:
+	await _setup()
+	_player.look_pitch = 0.05
+	_player.teleport(Vector3(0, 0, 18))
+	for distance: float in [10.0, 30.0] as Array[float]:
+		# Something to aim at, too thin to stop the pieces beside the point.
+		var at: Vector3 = CameraRig.aim_origin(_player) + _player.aim_direction() * distance
+		var marker: StaticBody3D = StaticBody3D.new()
+		var collider: CollisionShape3D = CollisionShape3D.new()
+		var sphere: SphereShape3D = SphereShape3D.new()
+		sphere.radius = 0.05
+		collider.shape = sphere
+		marker.add_child(collider)
+		marker.position = at
+		tree.root.add_child(marker)
+		for phase: int in 4:
+			var piece: Debris = await _capture(Debris.Kind.CRATE)
+			await _ticks(10 + phase * 25)
+			_player.intent.launch = true
+			await _until(func() -> bool: return piece.state == Debris.State.LAUNCHED, 20)
+			_player.intent.launch = false
+			var course: Vector3 = piece.linear_velocity.normalized()
+			var miss: float = (at - piece.position).cross(course).length()
+			check(miss < 0.3, "at %s m, phase %d: misses by %s" % [distance, phase, miss])
+			piece.free()
+		marker.free()
+	_teardown()
+
+
+func test_does_not_assist_towards_a_hidden_target() -> void:
+	await _setup()
+	# The stairwell stands between the player and the target.
+	_player.teleport(Vector3(-19, 0, -10))
+	_player.look_pitch = 0.0
+	_player.look_yaw = deg_to_rad(15)
+	_add_target(Vector3(-19, 1.5, -24))
+	var piece: Debris = await _capture(Debris.Kind.CRATE)
+	_player.intent.launch = true
+	await _until(func() -> bool: return piece.state == Debris.State.LAUNCHED, 20)
+	var seen: Vector3 = CameraRig.aim_point(_player, 60.0, Arena.LAYER_WORLD)
+	var error: float = rad_to_deg(piece.linear_velocity.angle_to(seen - piece.position))
+	check(error < 3.0, "goes to the crosshair, got %s degrees off" % error)
+	_teardown()
+
+
+func test_does_not_launch_while_bursting() -> void:
+	await _setup()
+	_vortex.overloaded.connect(func(_at: Vector3) -> void: _overloads += 1)
+	var launches: Array[Debris] = []
+	_vortex.launched.connect(func(piece: Debris) -> void: launches.append(piece))
+	for i: int in 6:
+		await _capture(Debris.Kind.CAR)
+	# physics_frame comes before the nodes of that tick: the next one bursts.
+	await _until(func() -> bool: return _vortex.model.overload_progress() > 1.0 - 1.5 / 120.0, 150)
+	_player.intent.launch = true
+	await _ticks(1)
+	_player.intent.launch = false
+	check_eq(_overloads, 1, "burst in that tick")
+	check_eq(launches.size(), 0, "and nothing was launched")
+	_teardown()
+
+
+func test_scrap_from_an_impact_can_replace_the_emitter() -> void:
+	await _setup()
+	var spawner: DebrisSpawner = DebrisSpawner.new()
+	spawner.arena = _arena
+	spawner.player = _player
+	spawner.max_count = 0
+	tree.root.add_child(spawner)
+	spawner.max_count = 2
+	var piece: Debris = Debris.create(Debris.Kind.CRATE)
+	piece.position = Vector3(0, 3, -20)
+	spawner.add_child(piece)
+	spawner.spawn_scrap(Vector3(2, 1, 0))
+	var seen: Array = []
+	piece.impacted.connect(func(emitter: Debris, _target: Node3D, _at: Vector3) -> void:
+		spawner.spawn_scrap(Vector3(3, 1, 0))
+		spawner.spawn_scrap(Vector3(-3, 1, 0))
+		seen.append_array([is_instance_valid(emitter), emitter.is_queued_for_deletion()]))
+	await _ticks(1)
+	piece.launch(piece.global_transform, Vector3.FORWARD, 10.0)
+	await _ticks(40)
+	check_eq(seen, [true, true], "alive during the signal, and gone later")
+	check(not is_instance_valid(piece), "it was the farthest one")
+	check_eq(spawner.get_child_count(), 2, "respects the cap")
+	spawner.free()
+	_teardown()
+
+
+func test_damage_is_only_for_the_shot() -> void:
+	await _setup()
+	var piece: Debris = _add_debris(Debris.Kind.CRATE, Vector3(0, 3, -20))
+	var seen: Array[float] = []
+	piece.impacted.connect(func(emitter: Debris, _target: Node3D, _at: Vector3) -> void:
+		seen.append(emitter.damage))
+	piece.launch(piece.global_transform, Vector3.FORWARD, 10.0)
+	await _ticks(40)
+	check_eq(seen, [10.0] as Array[float])
+	check_eq(piece.damage, 0.0, "after an impact")
+	piece.launch(Transform3D(Basis.IDENTITY, Vector3(0, 40, 0)), Vector3.UP, 10.0)
+	await _ticks(185)
+	check_eq(piece.damage, 0.0, "after flying for too long")
+	_teardown()
+
+
+func test_spawned_pieces_do_not_touch() -> void:
+	await _setup()
+	var touching: int = 0
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | Debris.LAYER_DEBRIS
+	for round_index: int in 5:
+		var spawner: DebrisSpawner = DebrisSpawner.new()
+		spawner.arena = _arena
+		spawner.player = _player
+		spawner.max_count = 80
+		tree.root.add_child(spawner)
+		await _ticks(1)
+		for piece: Debris in Debris.active:
+			# Covers the piece whichever way it is turned.
+			var cylinder: CylinderShape3D = CylinderShape3D.new()
+			cylinder.radius = Vector2(Debris.SIZES[piece.kind].x, Debris.SIZES[piece.kind].z).length() / 2.0
+			cylinder.height = 0.4
+			query.shape = cylinder
+			query.transform.origin = piece.position
+			query.exclude = [piece.get_rid()]
+			if not _arena.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+				touching += 1
+		spawner.free()
+	check_eq(touching, 0)
 	_teardown()
 
 

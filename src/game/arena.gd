@@ -8,7 +8,7 @@ const HALF_SIZE: float = 30.0
 const LAYER_WORLD: int = 1
 ## The barriers have their own layer, because the camera may cross them.
 const LAYER_BARRIER: int = 2
-## Free space that random_point() leaves around the obstacles.
+## Free space that random_point() leaves around the obstacles, unless told otherwise.
 const OBSTACLE_CLEARANCE: float = 1.0
 const BARRIER_HEIGHT: float = 2.4
 ## The invisible wall goes much higher than what is seen.
@@ -50,21 +50,23 @@ func _ready() -> void:
 	_add_boxes(_neon_boxes, _neon_colors, _neon_material())
 
 
-## A point on the floor, clear of obstacles and at least margin metres from the edge.
-func random_point(rng: RandomNumberGenerator, margin: float) -> Vector3:
+## A point on the floor, at least clearance metres away from the obstacles and margin
+## metres from the edge.
+func random_point(rng: RandomNumberGenerator, margin: float,
+		clearance: float = OBSTACLE_CLEARANCE) -> Vector3:
 	var limit: float = maxf(HALF_SIZE - margin, 0.0)
 	var point: Vector2 = Vector2.ZERO
 	for attempt: int in 32:
 		point = Vector2(rng.randf_range(-limit, limit), rng.randf_range(-limit, limit))
-		if _is_free(point):
+		if _is_free(point, clearance):
 			return Vector3(point.x, 0.0, point.y)
 	# The center of the roof is always free.
 	return Vector3.ZERO
 
 
-func _is_free(point: Vector2) -> bool:
+func _is_free(point: Vector2, clearance: float) -> bool:
 	for footprint: Rect2 in _footprints:
-		if footprint.grow(OBSTACLE_CLEARANCE).has_point(point):
+		if footprint.grow(clearance).has_point(point):
 			return false
 	return true
 

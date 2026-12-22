@@ -27,10 +27,12 @@ const COLORS: Array[Color] = [Color(0.05, 0.75, 1.0), Color(0.3, 1.0, 0.25),
 const METAL: Color = Color(0.13, 0.14, 0.22, 0.0)
 const PALE_METAL: Color = Color(0.25, 0.27, 0.39, 0.0)
 
-const LOOSE_MASK: int = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | Player.LAYER_PLAYER | LAYER_DEBRIS
+## Not the player, who would crush pieces through a wall. The vortex shoves them.
+const LOOSE_MASK: int = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | LAYER_DEBRIS
 ## Launched pieces push the loose ones aside without being stopped by them.
 const LAUNCHED_MASK: int = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | LAYER_TARGET
-## Contacts flatter than this against the scenery are grazes, not impacts.
+## Contacts flatter than this against the scenery are grazes, not impacts. Any
+## touch counts on a target.
 const GRAZE: float = 0.12
 
 ## Every piece in the tree.
@@ -95,13 +97,13 @@ func _exit_tree() -> void:
 ## Runs only while launched. Contacts arrive just before, in _integrate_forces().
 func _physics_process(delta: float) -> void:
 	_time_left -= delta
-	if _hit != null:
-		var target: Node3D = _hit as Node3D if is_instance_valid(_hit) else null
-		_become_loose()
-		if target != null:
-			impacted.emit(self, target, _hit_position)
-	elif _time_left <= 0.0:
-		_become_loose()
+	if _hit == null and _time_left > 0.0:
+		return
+	var target: Node3D = _hit as Node3D if is_instance_valid(_hit) else null
+	_become_loose()
+	if target != null:
+		impacted.emit(self, target, _hit_position)
+	damage = 0.0
 
 
 func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
@@ -112,10 +114,22 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		if collider == null or collider.collision_layer & LAUNCHED_MASK == 0:
 			continue
 		var is_target: bool = collider.collision_layer & LAYER_TARGET != 0
-		if is_target or absf(body_state.get_contact_local_normal(i).dot(_heading)) > GRAZE:
+		# The normal points at this piece, so leaving a wall behind is no impact.
+		if is_target or body_state.get_contact_local_normal(i).dot(_heading) < -GRAZE:
 			_hit = collider
 			_hit_position = body_state.get_contact_collider_position(i)
 			return
+
+
+## Pieces in orbit thin out where they would cover the character of this vortex.
+static func set_view_focus(center: Vector3) -> void:
+	if _material != null:
+		_material.set_shader_parameter(&"focus", center)
+
+
+## Radius of the circle on the floor that covers it, whichever way it is turned.
+static func footprint_radius(of_kind: Kind) -> float:
+	return Vector2(SIZES[of_kind].x, SIZES[of_kind].z).length() / 2.0
 
 
 func shape() -> Shape3D:
@@ -130,6 +144,7 @@ func capture(spin: Vector3) -> void:
 	collision_layer = 0
 	collision_mask = 0
 	freeze = true
+	_visual.set_instance_shader_parameter(&"in_orbit", 1.0)
 
 
 ## One tick in orbit. Bodies in orbit do not move by themselves.
@@ -169,6 +184,7 @@ func _leave_orbit(from: Transform3D) -> void:
 	global_transform = from
 	collision_layer = LAYER_DEBRIS
 	_visual.scale = Vector3.ONE
+	_visual.set_instance_shader_parameter(&"in_orbit", 0.0)
 
 
 func _become_loose() -> void:
