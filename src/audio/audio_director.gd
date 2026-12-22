@@ -17,6 +17,8 @@ const HUM_DB: float = -13.0
 const WARNING_SECONDS: Vector2 = Vector2(0.42, 0.16)
 ## Quieter than everything: this is off.
 const SILENCE_DB: float = -60.0
+## Smaller changes of volume are not worth it, nor heard.
+const VOLUME_STEP_DB: float = 0.1
 
 static var _bank: Dictionary[StringName, AudioStreamWAV] = {}
 static var _task: int = -1
@@ -32,6 +34,7 @@ var _last_played: Dictionary[StringName, int] = {}
 var _ambient: AudioStreamPlayer = AudioStreamPlayer.new()
 ## The same loop, higher: the voice of the vortex, which rises with the load.
 var _hum: AudioStreamPlayer = AudioStreamPlayer.new()
+var _ambient_db: float = SILENCE_DB
 var _pull: float = 0.0
 var _warning_time: float = 0.0
 
@@ -83,9 +86,10 @@ func _process(delta: float) -> void:
 	_pull = lerpf(_pull, 1.0 if player.intent.absorb and not session.is_over else ratio * 0.35, smoothing)
 	# Everything sounds deeper in slow motion.
 	var tempo: float = lerpf(0.55, 1.0, Engine.time_scale)
-	_ambient.volume_db = lerpf(_ambient.volume_db, AMBIENT_DB, smoothing * 0.3)
+	_ambient_db = lerpf(_ambient_db, AMBIENT_DB, smoothing * 0.3)
+	_set_volume(_ambient, _ambient_db)
 	_ambient.pitch_scale = tempo
-	_hum.volume_db = linear_to_db(maxf(_pull * db_to_linear(HUM_DB), 0.001))
+	_set_volume(_hum, linear_to_db(maxf(_pull * db_to_linear(HUM_DB), 0.001)))
 	_hum.pitch_scale = (1.8 + ratio * 1.6) * tempo
 	_warn(delta)
 
@@ -119,6 +123,13 @@ func stop_all() -> void:
 		voice.stop()
 	_pull = 0.0
 	_warning_time = 0.0
+
+
+## Changing the volume of what is playing on every frame can crash the audio thread of
+## the engine, so it moves in steps, and stops within one of where it was going.
+func _set_volume(loop: AudioStreamPlayer, volume_db: float) -> void:
+	if absf(volume_db - loop.volume_db) > VOLUME_STEP_DB:
+		loop.volume_db = volume_db
 
 
 func _warn(delta: float) -> void:

@@ -64,7 +64,9 @@ func _physics_process(delta: float) -> void:
 	if is_over:
 		return
 	health.tick(delta)
-	score.tick(delta)
+	# With nobody to hit, the combo waits: the break is as long as its window.
+	if not drones.is_empty():
+		score.tick(delta)
 	var wave: int = director.wave
 	if director.tick(delta, drones.size()) > 0:
 		if director.wave != wave:

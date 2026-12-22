@@ -1,7 +1,7 @@
 class_name VfxDirector
 extends Node3D
-## Turns what happens in the game into light. It only listens: nothing in the game
-## depends on it. Every effect exists from the start and is used again and again,
+## Turns what happens in the game into light. It only listens, but its slow motion
+## (Engine.time_scale) slows the rules of the game down too. Every effect exists from the start and is used again and again,
 ## and the first frames draw each of them once, behind a cover, so that no shader
 ## has to be compiled in the middle of a fight.
 ## Red-orange is only for the enemy shots, so nothing here uses it, except for the

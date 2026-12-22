@@ -55,6 +55,26 @@ func test_the_sound_never_goes_over_the_top() -> void:
 	check_eq(limiters, 1, "one, however many games have started")
 
 
+## The engine can crash if the volume of what is playing changes on every frame.
+func test_the_loops_leave_their_volume_alone_once_settled() -> void:
+	await _setup()
+	var audio: AudioDirector = _main.get_node("World/Audio")
+	var ambient: AudioStreamPlayer = audio.get("_ambient")
+	var hum: AudioStreamPlayer = audio.get("_hum")
+	await _frames(300)
+	check_near(ambient.volume_db, AudioDirector.AMBIENT_DB, 0.11, "the fade gets to its end")
+	check_near(hum.volume_db, AudioDirector.SILENCE_DB, 0.11)
+	ambient.volume_db = AudioDirector.AMBIENT_DB - 0.05
+	hum.volume_db = AudioDirector.SILENCE_DB + 0.05
+	var before: Vector2 = Vector2(ambient.volume_db, hum.volume_db)
+	await _frames(30)
+	check_eq(Vector2(ambient.volume_db, hum.volume_db), before, "too little to write it")
+	_player.intent.absorb = true
+	await _frames(120)
+	check_near(hum.volume_db, AudioDirector.HUM_DB, 0.11, "and the hum rises")
+	_teardown()
+
+
 func test_a_free_voice_comes_before_the_oldest() -> void:
 	await _setup()
 	var audio: AudioDirector = _main.get_node("World/Audio")

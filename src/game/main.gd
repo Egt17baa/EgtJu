@@ -65,7 +65,8 @@ func _go_back() -> void:
 		_session.set_paused(true)
 
 
-## They only listen, so the game is the same without them.
+## They only listen, but not all is for show: the slow motion of Vfx, through
+## Engine.time_scale, slows the rules down too.
 func _add_spectacle() -> void:
 	var vfx: VfxDirector = VfxDirector.new()
 	vfx.name = "Vfx"

@@ -73,6 +73,36 @@ func test_last_enemy_of_the_wave() -> void:
 	_teardown()
 
 
+func test_the_combo_waits_for_the_next_wave() -> void:
+	await _setup()
+	_session.set_physics_process(true)
+	for kill: int in 3:
+		await _until(func() -> bool: return _session.drones.size() > 0, 120)
+		_session.drones[0].hit(40.0, Vector3.ZERO)
+	await _until(func() -> bool: return _waves.size() == 2 and _session.drones.size() > 0, 400)
+	check_eq(_waves, [1, 2] as Array[int])
+	check_eq(_session.score.combo, 3, "it survives the break")
+	# Only the time counts from here on, not the shots.
+	_session.drone_spawned.connect(func(drone: Drone) -> void: drone.can_fire = false)
+	_session.drones[0].can_fire = false
+	await _ticks(170)
+	check_eq(_session.score.combo, 3, "still in time")
+	await _ticks(20)
+	check_eq(_session.score.combo, 0, "too late, with a drone in sight")
+	check_eq(_hurts.size(), 0)
+	_teardown()
+
+
+func test_a_hit_during_the_break_ends_the_combo() -> void:
+	await _setup()
+	_session.score.register_kill(100)
+	_session.set_physics_process(true)
+	check_eq(_session.drones.size(), 0)
+	_session.call("_hurt", 10.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
+	check_eq(_session.score.combo, 0)
+	_teardown()
+
+
 func test_a_shot_spends_a_piece_or_hurts() -> void:
 	await _setup()
 	_session.score.register_kill(100)
