@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Starts the exported game, played by the bot, and saves a screenshot of each package.
 # Usage: tools/smoke_test.sh OUT_DIR [android|windows]
-# It takes about a minute for each one; SECONDS_TO_SHOT changes the wait (default: 50).
+# It takes a minute and a half for each one; SECONDS_TO_SHOT changes the wait (default: 80).
 #
 # It takes the game data out of the APK and the .exe in build/ and runs them with
 # the official release template for Linux and the renderer of each platform. The
 # Android and Windows binaries themselves are not executed.
 # The wait is long because the software renderer needs some 40 s to compile the shaders
-# the first time, behind the loading cover. In that first run the game may then hang on
-# closing, for a cause not found yet: that gives a warning, not a failure.
+# the first time, behind the loading cover, and goes on in the background for a while.
+# Closing the game before it ends can hang: that gives a warning, not a failure.
 # The template comes with the official export templates; LINUX_TEMPLATE overrides it.
 set -euo pipefail
 
@@ -19,7 +19,7 @@ fi
 mkdir -p "$1"
 out="$(realpath "$1")"
 only="${2:-}"
-wait="${SECONDS_TO_SHOT:-50}"
+wait="${SECONDS_TO_SHOT:-80}"
 cd "$(dirname "$0")/.."
 
 godot_version="$(godot --version | sed 's/\.official.*//')"
