@@ -236,9 +236,9 @@
 					"shots": [
 						{"id": "reactor_door", "seconds": 5, "speaker": "log", "text": "Registro 340. Ingeniera Ibarra. Para VEGA-7, si un día despierta."},
 						{"id": "reactor_glimpse", "seconds": 5, "speaker": "ibarra", "text": "No es un reactor. Lo arrancamos de ahí fuera. Y habla."},
-						{"id": "sentinels_down", "seconds": 7, "speaker": "ibarra", "text": "Tu guante es la llave de su jaula. Los centinelas cumplen mi orden: que no llegue."},
+						{"id": "sentinels_down", "seconds": 7, "speaker": "ibarra", "text": "Tu guante es la llave de su jaula. Los centinelas cumplen mi orden: que no llegue a él."},
 						{"id": "deck_vega", "seconds": 5, "speaker": "ibarra", "text": "Te borré la memoria. Le habías cogido cariño. No te pedí permiso."},
-						{"id": "reactor_glimpse", "seconds": 6, "speaker": "ibarra", "text": "Dormirlo para siempre o perder Horizonte. Llevo dos semanas sin elegir."},
+						{"id": "reactor_glimpse", "seconds": 7, "speaker": "ibarra", "text": "Dormirlo para siempre, o soltarlo y perder Horizonte. Llevo dos semanas sin elegir."},
 						{"id": "deck_windows", "seconds": 6, "speaker": "ibarra", "text": "Voy a contarlo fuera. La única prueba es esta jaula. Vuelvo en un mes."},
 						{"id": "deck_black_hole", "seconds": 4, "speaker": "eco", "text": "Dijo un mes. Van tres años."}
 					]
@@ -299,7 +299,7 @@
 					"id": "guardian_falls",
 					"type": "cutscene",
 					"shots": [
-						{"id": "guardian_down", "seconds": 4, "speaker": "guardian", "text": "TU GUANTE ABRE LA JAULA. Y LA CIERRA."},
+						{"id": "guardian_down", "seconds": 5, "speaker": "guardian", "text": "YO SUJETABA LA JAULA. TU GUANTE LA ABRE. Y LA CIERRA."},
 						{"id": "reactor_heart", "seconds": 4, "speaker": "guardian", "text": "NO ME QUEDAN ÓRDENES. EL RELEVO ERES TÚ."},
 						{"id": "guardian_down", "seconds": 4, "speaker": "guardian", "text": "FIN DEL TURNO."}
 					]
@@ -309,7 +309,7 @@
 					"type": "dialogue",
 					"lines": [
 						{"speaker": "eco", "text": "El bloqueo ha caído con el Guardián. Las cápsulas están abiertas. Lo prometido."},
-						{"speaker": "eco", "text": "Pero él sujetaba la jaula. O la abres, o la cierras, o revienta con los dos dentro."},
+						{"speaker": "eco", "text": "Pero sin él la jaula no aguanta. O la abres, o la cierras, o revienta con los dos dentro."},
 						{"speaker": "eco", "text": "Si dejas el guante dentro, se cierra. Me duermo y ya no me despierto."},
 						{"speaker": "eco", "text": "Si abres, vuelvo a casa. Horizonte cae detrás, con jaula y todo."},
 						{"speaker": "eco", "text": "Hay otros nueve como yo. Esta jaula es lo único que demuestra que existimos."},
@@ -322,7 +322,7 @@
 					"prompt": "Nadie te da órdenes. ¿Qué haces?",
 					"options": [
 						{"id": "close", "title": "Cerrar la jaula", "text": "ECO no volverá a despertar. La jaula será la prueba para salvar a los otros nueve."},
-						{"id": "release", "title": "Abrir la jaula", "text": "ECO vuelve a casa. Horizonte cae, y con ella la prueba que salvaría a los otros nueve."}
+						{"id": "release", "title": "Abrir la jaula", "text": "ECO vuelve a casa. Horizonte cae, y con ella la prueba para salvar a los otros nueve."}
 					]
 				},
 				{

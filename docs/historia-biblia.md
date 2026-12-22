@@ -2,7 +2,7 @@
 
 El guion está en `data/campaign_es.json`. Si una línea contradice este documento, uno de los dos está mal y se corrige.
 
-## La historia en seis frases
+## La historia en cinco frases
 Una voz amable despierta a un robot sin memoria y le pide ayuda para salir de una estación vacía. La voz es el reactor: un trozo de agujero negro que la gente enjauló para tener luz. El robot cuidaba de esa jaula y era el único que lo trataba como a alguien. Quien mandaba no supo elegir entre dormirlo y soltarlo, y se fue. Ahora elige el robot, que hasta hoy solo había obedecido.
 
 ## Reglas del mundo
@@ -14,7 +14,7 @@ Una voz amable despierta a un robot sin memoria y le pide ayuda para salir de un
 6. **La voz.** ECO habla por cualquier altavoz, aunque no tenga corriente, y con el tiempo se cuela por los cables. No alcanza lo que está aislado: los centinelas (sin red), el Guardián, el bloqueo de las cápsulas y la compuerta, y los registros de las compuertas.
 7. **Cerrada del todo**, la jaula no da luz y el fragmento duerme para siempre. Horizonte sigue con sus placas, que dan para vivir allí.
 8. **Abierta**, el fragmento vuelve al agujero negro y arrastra la estación.
-9. **Todos los fragmentos salieron del mismo agujero negro.** Cuando a uno le pasa algo grande, las esquirlas de los demás lo notan.
+9. **Todos los fragmentos salieron del mismo agujero negro.** Cuando a uno le pasa algo grande, las esquirlas de los demás lo notan. Esa llamada despierta un momento a las demás esquirlas, aunque estén sin su VEGA o en una jaula cerrada.
 
 ## El tiempo
 Junto al agujero negro el tiempo pasa más despacio: **un año en la estación son unos diez fuera**. Solo usamos la idea general; no pretendemos que la cifra salga de un cálculo. El número de cada registro es el día de estación desde que se encendió el reactor.
