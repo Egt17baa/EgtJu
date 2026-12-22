@@ -171,7 +171,8 @@ func _watch_hint(delta: float) -> void:
 	_hint_time += delta
 	if not is_instance_valid(_boss) or (_boss as Guardian).phase > 1:
 		_end_hint()
-	elif _hint == Hint.WAITING and (_armor_hits >= HINT_HITS or _hint_time >= HINT_SECONDS):
+	elif _hint == Hint.WAITING and (_armor_hits >= HINT_HITS or _hint_time >= HINT_SECONDS) \
+			and not hud.barks.is_busy():
 		_hint = Hint.SHOWN
 		hud.objective.present(HINT_TEXT, HINT_HOW)
 	elif _hint == Hint.DONE and _hint_time >= HINT_REST:

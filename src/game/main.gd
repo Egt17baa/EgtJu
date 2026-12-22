@@ -45,7 +45,7 @@ func _ready() -> void:
 	_add_spectacle()
 	Settings.changed.connect(_on_settings_changed)
 	_input_source.sensitivity = Settings.data.sensitivity
-	_session.game_over.connect(func(_score: int, _best: int) -> void: _refresh())
+	_session.game_over.connect(_on_game_over)
 	_session.restarted.connect(_refresh)
 	_session.pause_changed.connect(_on_pause_changed)
 	campaign.changed.connect(_refresh)
@@ -169,7 +169,21 @@ func _pause() -> void:
 		_pause_menu.describe("Pausa", true, false)
 	else:
 		_pause_menu.describe(campaign.place_text(), campaign.can_retry(), campaign.tutorial.is_active())
+		_prepare_way_back()
 	_session.set_paused(true)
+
+
+func _on_game_over(_score: int, _best: int) -> void:
+	if mode == Mode.CAMPAIGN:
+		_prepare_way_back()
+	_refresh()
+
+
+## From here they may go to the menu, which happens in another place: it is loaded while
+## they decide.
+func _prepare_way_back() -> void:
+	if not _session.is_at(HOME_LEVEL):
+		Place.prepare(HOME_LEVEL, true)
 
 
 func _skip_tutorial() -> void:
@@ -207,6 +221,7 @@ func _add_campaign() -> void:
 	campaign.vortex = _vortex
 	campaign.rig = $World/CameraRig
 	campaign.hud = _hud
+	campaign.tutorial.is_touch = _touch_controls != null
 	LastInput.kind = LastInput.Kind.TOUCH if _touch_controls != null else LastInput.Kind.KEYBOARD
 	campaign.data.path = campaign_path
 	campaign.data.load_file()

@@ -66,9 +66,10 @@ func _init() -> void:
 
 ## Starts to load what a level is made of, in the background. Nothing keeps it: when the
 ## level goes, its memory is free again. Of the levels that were asked for and not used,
-## only the last one stays.
-static func load_ahead(title: String) -> void:
-	_forget_others(title)
+## only the last one stays, unless keeps_others.
+static func load_ahead(title: String, keeps_others: bool = false) -> void:
+	if not keeps_others:
+		_forget_others(title)
 	if title not in _asked:
 		_asked.append(title)
 	for path: String in _paths(title):

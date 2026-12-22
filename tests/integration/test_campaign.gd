@@ -996,19 +996,76 @@ func test_shots_from_the_same_place_are_one_move() -> void:
 	_teardown()
 
 
-func test_the_hints_follow_what_the_player_uses() -> void:
+## The touch controls ignore a gamepad, so its text would be a lie on a phone.
+func test_the_hints_are_for_the_controls_that_there_are() -> void:
+	for is_touch: bool in [false, true] as Array[bool]:
+		await _setup()
+		_campaign.tutorial.is_touch = is_touch
+		_jump(&"training")
+		var goal: Dictionary = (_campaign.model.current()["goals"] as Array)[0]
+		for kind: LastInput.Kind in LastInput.Kind.values() as Array:
+			LastInput.kind = kind
+			await _ticks(2)
+			check_eq((_hud.objective.get("_hint") as Label).text, goal["touch" if is_touch else "desktop"])
+		LastInput.kind = LastInput.Kind.KEYBOARD
+		_teardown()
+
+
+## The menu happens in the reactor: it gets ready while they decide, and what was already
+## being loaded is not lost.
+func test_the_way_back_to_the_menu_is_ready_in_the_pause() -> void:
 	await _setup()
-	_jump(&"training")
-	var goal: Dictionary = (_campaign.model.current()["goals"] as Array)[0]
-	var hint: Label = _hud.objective.get("_hint")
-	check_eq(hint.text, goal["desktop"])
-	for kind: LastInput.Kind in [LastInput.Kind.TOUCH, LastInput.Kind.GAMEPAD] as Array[LastInput.Kind]:
-		LastInput.kind = kind
-		await _ticks(2)
-		check_eq(hint.text, goal["touch" if kind == LastInput.Kind.TOUCH else "desktop"])
-	check_eq(_campaign.tutorial.goal(), &"move", "the goal is the same")
-	LastInput.kind = LastInput.Kind.KEYBOARD
+	_jump(&"dock_first")
+	_session.go_to(&"dock")
+	check(not _is_loading(&"reactor"), "not before")
+	Place.prepare(&"cargo_deck")
+	_main.call("_pause")
+	await _frames(2)
+	check(_is_loading(&"reactor") and _is_loading(&"cargo_deck"), "both")
+	_main.call("go_to_menu")
+	check(not _is_loading(&"reactor"), "used")
+	# The same after losing.
+	_jump(&"dock_first")
+	_session.go_to(&"dock")
+	_session.call("_hurt", 200.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
+	check(_is_loading(&"reactor"), "after losing")
+	_main.call("go_to_menu")
+	check(_session.is_at(&"reactor"), "back")
+	# Nothing to load for what is already there.
+	_main.call("start_endless")
+	_main.call("_pause")
+	check(not _is_loading(&"reactor"), "already there")
 	_teardown()
+
+
+func test_the_final_screen_tells_the_truth() -> void:
+	await _setup()
+	var over: GameOver = _main.get_node("UI/GameOver")
+	var texts: Array[String] = []
+	for cause: GameSession.HurtCause in [GameSession.HurtCause.SHOT, GameSession.HurtCause.STRIKE,
+			GameSession.HurtCause.OVERLOAD] as Array[GameSession.HurtCause]:
+		_jump(&"dock_first")
+		if cause == GameSession.HurtCause.STRIKE:
+			var zone: StrikeZone = StrikeZone.new()
+			zone.damage = 200.0
+			zone.radius = 3.0
+			_main.get_node("World").add_child(zone)
+			zone.global_position = _player.global_position
+			_session.call("_on_zone_struck", zone)
+			zone.free()
+		else:
+			_session.call("_hurt", 200.0, cause, Vector3.ZERO)
+		check(_session.is_over, "over")
+		check_eq(_session.hurt_cause, cause)
+		texts.append((over.get("_cause") as Label).text)
+		check_eq((over.get("_best") as Label).text, "Vuelves al principio de este combate.")
+	check_eq(texts, ["Te alcanzó un disparo", "Te alcanzó un círculo rojo", "Tu vórtice estalló por sobrecarga"] as Array[String])
+	_teardown()
+
+
+func _is_loading(level: String) -> bool:
+	return ResourceLoader.load_threaded_get_status("%s/%s/%s.glb" % [Level.MODELS, level, level]) \
+			!= ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
 
 
 func test_the_mouse_is_only_taken_to_play() -> void:
@@ -1340,6 +1397,12 @@ func _instantiate() -> void:
 func _teardown() -> void:
 	tree.paused = false
 	_main.free()
+	# Whoever waits for something half loaded draws meanwhile, and the next game may not
+	# be ready for that.
+	for level: String in ["reactor", "dock", "cargo_deck", "outside"] as Array[String]:
+		for path: String in Level._paths(level):
+			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				ResourceLoader.load_threaded_get(path)
 	_remove_files()
 
 

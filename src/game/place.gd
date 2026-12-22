@@ -46,9 +46,10 @@ static func create(level: StringName) -> Place:
 	return Reactor.new()
 
 
-## Starts to load a level before it is needed, in the background.
-static func prepare(level: StringName) -> void:
-	Level.load_ahead(resolve(level))
+## Starts to load a level before it is needed, in the background. keeps_others: also what
+## had been asked for before.
+static func prepare(level: StringName, keeps_others: bool = false) -> void:
+	Level.load_ahead(resolve(level), keeps_others)
 
 
 ## Two levels with the same name here are the same place.

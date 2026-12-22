@@ -180,7 +180,7 @@ func _draw() -> void:
 				NeonTheme.speaker_color(&"guardian"))
 	_draw_crosshair()
 	_draw_enemies()
-	if _hurt_time > 0.0 and session.hurt_cause == GameSession.HurtCause.SHOT:
+	if _hurt_time > 0.0 and session.hurt_cause != GameSession.HurtCause.OVERLOAD:
 		_draw_hurt()
 
 

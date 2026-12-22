@@ -1,6 +1,6 @@
 class_name DebrisSpawner
 extends Node3D
-## Keeps the roof stocked with debris. All the pieces are its children.
+## Keeps the place stocked with debris. All the pieces are its children.
 ## Place it after the arena and the player in the tree.
 
 const REFILL_SECONDS: float = 1.5
@@ -51,7 +51,7 @@ func _physics_process(delta: float) -> void:
 	_refill(DROP_HEIGHT)
 
 
-## A small piece that jumps out of something destroyed. When the roof is full it
+## A small piece that jumps out of something destroyed. When the place is full it
 ## takes the place of the loose piece farthest from the player.
 func spawn_scrap(at: Vector3) -> void:
 	if _count() >= max_count:

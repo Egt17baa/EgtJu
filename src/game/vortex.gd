@@ -326,7 +326,7 @@ func _on_piece_exiting(piece: Debris) -> void:
 	_forget(piece)
 
 
-## The player jumped: the orbit goes along instead of flying across the roof.
+## The player jumped: the orbit goes along instead of flying across the place.
 func _follow_teleport() -> void:
 	var jump: Vector3 = player.vortex_center() - global_position
 	global_position += jump

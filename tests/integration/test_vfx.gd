@@ -410,7 +410,9 @@ func test_low_quality_is_lighter() -> void:
 	spawner.max_count = DebrisSpawner.MAX_COUNT
 	Settings.apply()
 	check_eq(spawner.max_count, 40, "as many to launch as with any other quality")
-	spawner.call("_refill", 0.0)
+	# A piece without luck waits for the next time, as in the game.
+	for i: int in 5:
+		spawner.call("_refill", 0.0)
 	check_eq(spawner.get_child_count(), 40)
 	spawner.max_count = 10
 	spawner.set_physics_process(true)

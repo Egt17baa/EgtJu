@@ -126,6 +126,8 @@ pause={
 3d_physics/layer_3="player"
 3d_physics/layer_4="debris"
 3d_physics/layer_5="target"
+3d_physics/layer_6="bulk"
+3d_physics/layer_7="camera"
 
 [physics]
 

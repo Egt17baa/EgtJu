@@ -25,7 +25,7 @@ signal multi_killed(count: int, position: Vector3)
 ## The arena is another one.
 signal place_changed
 
-enum HurtCause { NONE, SHOT, OVERLOAD }
+enum HurtCause { NONE, SHOT, OVERLOAD, STRIKE }
 
 const KILL_POINTS: int = 100
 ## A larger one can only come from a broken file.
@@ -319,10 +319,7 @@ func aim_strike(at: Vector3, radius: float, seconds: float, damage: float) -> vo
 ## Any file that is missing, broken or absurd counts as no record.
 func load_record() -> void:
 	best = 0
-	var file: ConfigFile = ConfigFile.new()
-	if not FileAccess.file_exists(record_path) or file.load(record_path) != OK:
-		return
-	var saved: Variant = file.get_value("record", "score", 0)
+	var saved: Variant = SafeFile.read_config(record_path).get_value("record", "score", 0)
 	if saved is int and saved > 0 and saved <= MAX_RECORD:
 		best = saved
 
@@ -334,7 +331,7 @@ func _save_record() -> void:
 	is_new_record = true
 	var file: ConfigFile = ConfigFile.new()
 	file.set_value("record", "score", best)
-	var error: Error = file.save(record_path)
+	var error: Error = SafeFile.save(record_path, file.encode_to_text())
 	if error != OK:
 		push_warning("Could not save the record: %s" % error_string(error))
 
@@ -521,7 +518,7 @@ func _on_enemy_died(enemy: Enemy, position: Vector3) -> void:
 			else reserves == 0 and enemies.size() == 1
 	enemies.erase(enemy)
 	for i: int in SCRAP_PER_ENEMY:
-		# Later: on a full roof it frees a piece, maybe the one now calling us.
+		# Later: in a full place it frees a piece, maybe the one now calling us.
 		spawner.spawn_scrap.call_deferred(position)
 	enemy_killed.emit(position, score.register_kill(KILL_POINTS), is_last)
 	_multi_kill = _multi_kill + 1 if _multi_kill_time > 0.0 else 1
@@ -555,7 +552,7 @@ func _on_shot_expired(_position: Vector3, shot: Projectile) -> void:
 func _on_zone_struck(zone: StrikeZone) -> void:
 	struck.emit(zone.position, zone.radius)
 	if zone.covers(player.global_position):
-		_hurt(zone.damage, HurtCause.SHOT, zone.position)
+		_hurt(zone.damage, HurtCause.STRIKE, zone.position)
 
 
 func _on_overloaded(position: Vector3) -> void:

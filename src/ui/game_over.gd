@@ -5,6 +5,12 @@ extends HubMenu
 signal retry_pressed
 signal menu_pressed
 
+const CAUSES: Dictionary[GameSession.HurtCause, String] = {
+	GameSession.HurtCause.SHOT: "Te alcanzó un disparo",
+	GameSession.HurtCause.STRIKE: "Te alcanzó un círculo rojo",
+	GameSession.HurtCause.OVERLOAD: "Tu vórtice estalló por sobrecarga",
+}
+
 @export var session: GameSession
 
 ## The screen lets the player's end be seen first. The buttons work long before.
@@ -36,15 +42,14 @@ func _on_game_over(score: int, best: int) -> void:
 	var is_endless: bool = session.is_endless
 	_title.text = "FIN DE LA PARTIDA" if is_endless else "UNIDAD CAÍDA"
 	_retry.text = "Otra partida" if is_endless else "Repetir el combate"
-	_cause.text = "Tu vórtice estalló por sobrecarga" \
-			if session.hurt_cause == GameSession.HurtCause.OVERLOAD else "Te alcanzó un disparo"
+	_cause.text = CAUSES.get(session.hurt_cause, "")
 	# The campaign does not count points.
 	_score.visible = is_endless
 	_score.text = str(score)
 	var is_record: bool = is_endless and session.is_new_record
 	_best.text = "¡Nuevo récord!" if is_record else "Récord: %d" % best
 	if not is_endless:
-		_best.text = "ECO te vuelve a encender justo antes."
+		_best.text = "Vuelves al principio de este combate."
 	_best.add_theme_color_override(&"font_color", NeonTheme.GOLD if is_record else NeonTheme.DIM_TEXT)
 	open()
 	_raise_curtain()

@@ -1,8 +1,8 @@
 class_name CameraRig
 extends Node3D
 ## Third-person camera, over the right shoulder: the character stays below and to
-## the left of the crosshair. The shoulder passes above or away from everything on the
-## roof, so the line of the crosshair never moves aside. If a solid object is behind,
+## the left of the crosshair. The shoulder passes above or away from everything in the
+## place, so the line of the crosshair never moves aside. If a solid object is behind,
 ## the camera comes closer along that line.
 ##
 ## Everything is decided in physics ticks and interpolated here, except turning: that

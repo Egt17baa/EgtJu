@@ -486,7 +486,7 @@ func _fade_hurt_edge(delta: float) -> void:
 			HURT_EDGE_REACH_REDUCED if Settings.data.reduce_flashes else HURT_EDGE_REACH)
 
 
-## 1 next to the player, and almost nothing across the roof.
+## 1 next to the player, and almost nothing across the place.
 func _nearness(at: Vector3) -> float:
 	return clampf(1.0 - at.distance_to(player.global_position) / 35.0, 0.15, 1.0)
 
