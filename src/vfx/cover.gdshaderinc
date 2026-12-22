@@ -5,3 +5,9 @@
 float cover(vec3 light, float strength) {
 	return clamp(max(max(light.r, light.g), light.b) * strength, 0.0, 0.85);
 }
+
+// How white the hottest part turns. Red has to stay red: whitened, it would be the pink of
+// a red light over any bright floor.
+float whitening(vec3 color) {
+	return clamp(color.b * 2.0, 0.08, 1.0);
+}

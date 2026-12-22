@@ -41,6 +41,6 @@ void vertex() {
 
 void fragment() {
 	float across = 1.0 - abs(UV.x - 0.5) * 2.0;
-	ALBEDO = mix(color, vec3(1.0), heat * across * 0.8) * across * UV.y * heat * 3.0;
-	ALPHA = cover(ALBEDO, 0.6);
+	ALBEDO = mix(color, vec3(1.0), heat * across * 0.8 * whitening(color)) * across * UV.y * heat * 3.0;
+	ALPHA = cover(ALBEDO, 1.2);
 }

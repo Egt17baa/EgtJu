@@ -267,6 +267,44 @@ func test_the_red_edges_are_a_small_part_of_the_screen() -> void:
 	_teardown()
 
 
+## Three flashes a second are the most that anyone should see, and never all white.
+func test_flashes_are_slow_and_thin() -> void:
+	check(BlackHole.HEARTBEAT <= 3.0, "the hole about to burst")
+	await _setup()
+	var veil: ColorRect = _vfx.get("_flash")
+	for amount: float in [VfxDirector.FLASH_LARGE, VfxDirector.FLASH_SMALL] as Array[float]:
+		_vfx.call("_flash_screen", amount)
+		check(veil.visible and veil.color.a <= 0.25, "a veil, got %.2f" % veil.color.a)
+	_teardown()
+
+
+## Light that is only added cannot be seen over a white wall.
+func test_the_effects_cover_what_is_behind() -> void:
+	for path: String in DirAccess.get_files_at("res://src/vfx"):
+		if path.get_extension() == "gdshader":
+			var code: String = (load("res://src/vfx".path_join(path)) as Shader).code
+			check(not code.contains("blend_add"), path)
+
+
+func test_the_hole_is_smaller_with_the_camera_against_a_wall() -> void:
+	await _setup()
+	var hole: BlackHole = _vfx.black_hole
+	# It has no place until it is seen.
+	hole.set("_presence", 1.0)
+	hole.call("_update")
+	var ratios: Array[float] = []
+	for distance: float in [6.0, 1.0] as Array[float]:
+		var camera: Camera3D = Camera3D.new()
+		tree.root.add_child(camera)
+		camera.global_position = hole.center() + Vector3.BACK * distance
+		camera.make_current()
+		hole.call("_update")
+		ratios.append(hole.get("_distance_ratio") as float)
+		camera.free()
+	check(ratios[0] == 1.0 and ratios[1] < 0.5 and ratios[1] > 0.1, "got %s" % [ratios])
+	_teardown()
+
+
 func test_effects_are_recycled() -> void:
 	await _setup()
 	for i: int in 5:

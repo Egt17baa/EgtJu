@@ -116,7 +116,7 @@ func announce(text: String, hint: String = "", seconds: float = BANNER_SECONDS) 
 	_banner.text = text.to_upper()
 	_hint.text = hint
 	_hint.visible = not hint.is_empty()
-	_banner_time = seconds
+	_banner_time = 0.0 if text.is_empty() else seconds
 
 
 ## With the health of the boss on top. null when there is none.

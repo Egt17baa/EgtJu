@@ -23,10 +23,10 @@ void fragment() {
 	vec3 light = glow;
 #ifdef DISTORTION
 	vec2 push = normalize(NORMAL.xy + 0.0001) * vec2(-1.0, 1.0) * band * left * 0.075 * power;
-	light += textureLod(screen, clamp(SCREEN_UV + push, 0.0, 1.0), 0.0).rgb * band * (1.0 - cover(glow, 0.7));
+	light += textureLod(screen, clamp(SCREEN_UV + push, 0.0, 1.0), 0.0).rgb * band * (1.0 - cover(glow, 1.4));
 	ALPHA = band;
 #else
-	ALPHA = cover(glow, 0.7);
+	ALPHA = cover(glow, 1.4);
 #endif
 	ALBEDO = light;
 }

@@ -442,6 +442,24 @@ func test_closing_the_window_saves_the_record() -> void:
 	_teardown()
 
 
+func test_the_texts_over_the_room_have_a_backing() -> void:
+	await _setup()
+	var hud: Hud = _main.get_node("UI/Hud")
+	var notice: PanelContainer = hud.get("_notice")
+	hud.announce("")
+	await _ticks(2)
+	check(not notice.visible, "nothing to say, no box")
+	hud.announce("Una", "pista")
+	await _ticks(2)
+	check(notice.visible, "a box with the banner")
+	for text: String in ["_banner", "_hint"] as Array[String]:
+		var label: Label = hud.get(text)
+		check(notice.get_global_rect().encloses(label.get_global_rect()), "%s inside" % text)
+	for text: String in ["_overload", "_gain"] as Array[String]:
+		check((hud.get(text) as Label).get_theme_stylebox(&"normal") is StyleBoxFlat, text)
+	_teardown()
+
+
 func test_hud_marks_do_not_overlap() -> void:
 	await _setup()
 	var hud: Hud = _main.get_node("UI/Hud")
