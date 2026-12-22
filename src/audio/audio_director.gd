@@ -112,6 +112,11 @@ func _notification(what: int) -> void:
 	# The world does not stop behind the menu nor in the credits.
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		music.hold(true)
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		# The audio thread needs a moment to let go of what was playing.
+		process_mode = Node.PROCESS_MODE_DISABLED
+		for loop: Node in find_children("*", "AudioStreamPlayer", true, false) + find_children("*", "AudioStreamPlayer3D", true, false):
+			loop.call(&"stop")
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED] and is_inside_tree():
 		music.hold(not music.can_process())
 
