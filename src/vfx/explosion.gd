@@ -5,6 +5,8 @@ extends Effect
 
 const SPARKS: int = 90
 const SHARDS: int = 16
+## How much the splinters of something that is not energy glow.
+const METAL_HEAT: float = 0.12
 const LOW_QUALITY_PARTICLES: float = 0.4
 
 ## Set by the director for all of them.
@@ -35,22 +37,23 @@ func play_sparks(at: Vector3, aim: Vector3, size: float, color: Color) -> void:
 ## Something solid that breaks: sparks and splinters, without the ball.
 func play_shatter(at: Vector3, aim: Vector3, size: float, color: Color) -> void:
 	_plasma.hide()
-	_throw_shards(size, color)
+	_throw_shards(size, color, METAL_HEAT)
 	_play(at, aim, size, color, 0.8)
 
 
 ## The whole thing.
 func play_blast(at: Vector3, size: float, color: Color, late_color: Color) -> void:
 	_plasma.show()
-	_throw_shards(size, color)
+	_throw_shards(size, color, 1.0)
 	_plasma.set_instance_shader_parameter(&"color", color)
 	_plasma.set_instance_shader_parameter(&"late_color", late_color)
 	_plasma.set_instance_shader_parameter(&"seed", randf())
 	_play(at, Vector3.ZERO, size, color, 1.15)
 
 
-func _throw_shards(size: float, color: Color) -> void:
+func _throw_shards(size: float, color: Color, heat: float) -> void:
 	_shards.show()
+	_shards.set_instance_shader_parameter(&"heat", heat)
 	_shards.set_instance_shader_parameter(&"color", color)
 	_shards.set_instance_shader_parameter(&"speed", 8.0 * sqrt(size))
 

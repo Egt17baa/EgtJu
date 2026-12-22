@@ -26,5 +26,5 @@ func play(at: Vector3, normal: Vector3, radius: float) -> void:
 
 
 func _show_age(progress: float) -> void:
-	_mark.set_instance_shader_parameter(&"heat", exp(-age * 2.6))
+	_mark.set_instance_shader_parameter(&"heat", exp(-age * 5.0))
 	_mark.set_instance_shader_parameter(&"left", 1.0 - smoothstep(0.55, 1.0, progress))

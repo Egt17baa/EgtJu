@@ -7,6 +7,8 @@ instance uniform float age = 0.0;
 instance uniform float seconds = 1.1;
 instance uniform float speed = 9.0;
 instance uniform vec3 color : source_color = vec3(0.3, 0.8, 1.0);
+// How much they glow at first. With little, they are seen to be metal.
+instance uniform float heat = 1.0;
 
 varying float hot;
 
@@ -32,5 +34,5 @@ void fragment() {
 	ALBEDO = vec3(0.16, 0.17, 0.25);
 	METALLIC = 0.4;
 	ROUGHNESS = 0.4;
-	EMISSION = mix(color, vec3(1.0), hot) * hot * 1.8;
+	EMISSION = mix(color, vec3(1.0), hot) * hot * 1.8 * heat;
 }

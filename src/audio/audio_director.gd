@@ -334,15 +334,25 @@ func _on_shot_fired(shot: Projectile) -> void:
 		shot.expired.connect(_on_shot_expired.bind(shot))
 		shot.passed.connect(_on_shot_passed)
 	var from: Vector3 = shot.global_position
+	_end_charge(from)
 	match enemies.kind_near(from, SHOOTER_REACH):
 		&"Walker":
-			play(&"cannon", from, -3.0, 1.1)
+			play(&"cannon", from, 2.0, 1.1)
 			play(&"robot_shot", from, -11.0, 1.0)
 		&"Guardian":
-			play(&"cannon", from, 0.0, 0.8)
+			play(&"cannon", from, 3.0, 0.8)
 			play(&"robot_shot", from, -9.0, 0.7)
 		_:
 			play(&"drone_shot", from, -4.0)
+
+
+## The whine of the charge lasts longer than the charge: it would cover the shot.
+func _end_charge(from: Vector3) -> void:
+	var charge: AudioStreamWAV = SoundBank.sound(&"robot_charge")
+	for voice: AudioStreamPlayer3D in _voices:
+		if voice.playing and voice.stream == charge \
+				and voice.global_position.distance_to(from) < SHOOTER_REACH:
+			voice.stop()
 
 
 func _on_shot_expired(at: Vector3, shot: Projectile) -> void:

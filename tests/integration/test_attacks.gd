@@ -159,6 +159,19 @@ func test_a_stronger_slow_motion_stays() -> void:
 	_teardown()
 
 
+func test_the_whine_of_the_charge_ends_with_the_shot() -> void:
+	await _setup()
+	var whine: Callable = func() -> bool:
+		return _audio._voices.any(func(one: AudioStreamPlayer3D) -> bool:
+				return one.playing and one.stream == SoundBank.sound(&"robot_charge"))
+	_audio.play(&"robot_charge", Vector3(0, 1, -10))
+	_session.fire(Vector3(0, 1.4, 5), Vector3.BACK)
+	check(whine.call() as bool, "another one, far away")
+	_session.fire(Vector3(0, 1.4, -9), Vector3.BACK)
+	check(not (whine.call() as bool), "it would cover the shot")
+	_teardown()
+
+
 func test_the_shots_leave_a_mark_where_they_hit() -> void:
 	await _setup()
 	_player.teleport(Vector3(20, 0, 0))
