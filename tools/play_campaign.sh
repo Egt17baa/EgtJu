@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# A bot plays the whole story in the real rooms, fighting for real, faster than real time and
+# without a window. It is slow for the usual tests: run it before a delivery.
+# Usage: tools/play_campaign.sh DIR close|release [--clumsy] [--careless]
+#   DIR         keeps the saved game and the log (campaign.log), so that it can go on later
+#   --clumsy    late, slow and shaky, closer to a person
+#   --careless  lets itself be defeated the first time in each combat, to try the retries
+# It plays for PART_SECONDS (default: 45), closes the game at the next checkpoint and starts
+# it again with "Continuar", PARTS times at most (default: 40). Run it again to go on.
+# Exits with 0 once the story is finished, 10 if there is more to play, and 3 if it is stuck.
+set -uo pipefail
+
+if [ $# -lt 2 ] || [[ "$2" != @(close|release) ]]; then
+	echo "Usage: tools/play_campaign.sh DIR close|release [--clumsy] [--careless]" >&2
+	exit 2
+fi
+mkdir -p "$1"
+out="$(realpath "$1")"
+ending="$2"
+shift 2
+cd "$(dirname "$0")/.."
+
+for ((part = 0; part < ${PARTS:-40}; part++)); do
+	log="$(mktemp)"
+	XDG_DATA_HOME="$out/data" timeout "${PART_TIMEOUT:-300}" godot --headless --fixed-fps 60 --path . \
+		res://tools/play_campaign.tscn -- "--ending=$ending" "--budget=${PART_SECONDS:-45}" "$@" >"$log" 2>&1
+	code=$?
+	grep -E '^(PART|STEP|STUCK|FAILED|FINISHED|SCRIPT ERROR|ERROR|      )' "$log" | head -200 | tee -a "$out/campaign.log"
+	if grep -q 'SCRIPT ERROR' "$log"; then
+		echo "play_campaign.sh: the output contains SCRIPT ERROR, see $log" >&2
+		exit 1
+	fi
+	if [ "$code" -ne 10 ]; then
+		[ "$code" -eq 0 ] && rm -f "$log" || echo "play_campaign.sh: ended with $code, see $log" >&2
+		exit "$code"
+	fi
+	rm -f "$log"
+done
+echo "play_campaign.sh: there is more to play; run it again to go on"
+exit 10

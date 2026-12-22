@@ -11,7 +11,9 @@ cd "$(dirname "$0")/.."
 
 readonly PAGE_SIZE=$((16 * 1024))
 # Everything the game needs. Any other packed file is a leak (tests, docs, tools...).
-readonly PACKED_FILES='^(LICENSE|THIRD_PARTY_LICENSES\.txt|build_info\.txt|src/.+\.(gdc|gd\.remap|gdshader|gdshaderinc)|assets/.+\.(import|tres\.remap|res)|scenes/.+\.remap|icon\.svg(\.import)?|project\.binary|\.godot/(global_script_class_cache\.cfg|uid_cache\.bin|(exported|imported)/.+))$'
+readonly PACKED_FILES='^(LICENSE|THIRD_PARTY_LICENSES\.txt|build_info\.txt|src/.+\.(gdc|gd\.remap|gdshader|gdshaderinc)|assets/.+\.(import|tres\.remap|res)|data/campaign_es\.json|scenes/.+\.remap|icon\.svg(\.import)?|project\.binary|\.godot/(global_script_class_cache\.cfg|uid_cache\.bin|(exported|imported)/.+))$'
+# Development aids that look like files of the game.
+readonly AIDS='(^|[/_-])(showcase|play_campaign)'
 # Added to the assets by the Android export and by Gradle.
 readonly ANDROID_FILES='^(_cl_|assets\.sparsepck|dexopt/baseline\.profm?)$'
 readonly KEY_FILES='(\.(keystore|jks|p12|pfx|pem|key|idsig)|export_credentials\.cfg)$'
@@ -60,6 +62,16 @@ check_hash() {
 	fi
 }
 
+# check_files DIR LIST: the files of the game are all there, and nothing else. LIST has the
+# names of everything in the package, and DIR the files.
+check_files() {
+	local missing
+	expect_none "only game files packed" "$(grep -vE "$PACKED_FILES|$ANDROID_FILES" <<<"$2")"
+	expect_none "no tests, tools or showcase" "$(grep -E "^(tests|tools|docs|packaging)/|$AIDS" <<<"$2")"
+	missing="$(tools/missing_files.py "$1" 2>&1)" || missing="missing_files.py failed: $missing"
+	expect_none "the three rooms, models, textures, sounds, scripts and story packed" "$missing"
+}
+
 # check_texts DIR: the licenses and the commit, among the files of a package.
 check_texts() {
 	local file commit head
@@ -84,6 +96,7 @@ check_android() {
 		[ -x "$tools/$line" ] || { bad "$line not found in '$tools'; set ANDROID_HOME"; return; }
 	done
 	check_hash vortice.apk
+	echo "  info  size: $(du -h --apparent-size "$apk" | cut -f1)"
 	mkdir "$tmp/apk"
 	unzip -qo "$apk" -d "$tmp/apk" || { bad "it cannot be unzipped"; return; }
 
@@ -142,8 +155,7 @@ check_android() {
 		done
 	done < <(find "$tmp/apk/lib" -name '*.so')
 
-	expect_none "only game files packed" \
-		"$(cd "$tmp/apk/assets" && find . -type f | sed 's|^\./||' | grep -vE "$PACKED_FILES|$ANDROID_FILES")"
+	check_files "$tmp/apk/assets" "$(cd "$tmp/apk/assets" && find . -type f | sed 's|^\./||')"
 	check_texts "$tmp/apk/assets"
 	expect_none "no keys packed" "$(cd "$tmp/apk" && find . -type f | grep -iE "$KEY_FILES")"
 	check_password "no password packed" < <(find "$tmp/apk" -type f -print0)
@@ -154,6 +166,7 @@ check_windows() {
 	echo "$exe"
 	[ -s "$exe" ] || { bad "it does not exist"; return; }
 	check_hash vortice.exe
+	echo "  info  size: $(du -h --apparent-size "$exe" | cut -f1)"
 	info="$(tools/inspect_exe.py "$exe" --extract "$tmp/exe")" || { bad "it cannot be read"; return; }
 	files="$(sed -n 's/^file=//p' <<<"$info")"
 	expect "PE machine (x86-64)" 0x8664 "$(sed -n 's/^machine=//p' <<<"$info")"
@@ -161,7 +174,7 @@ check_windows() {
 	expect "name" "$name" "$(sed -n 's/^ProductName=//p' <<<"$info")"
 	expect "version" "$version.0" "$(sed -n 's/^FileVersion=//p' <<<"$info")"
 	if grep -qx 'project.binary' <<<"$files"; then ok "game embedded"; else bad "no game embedded"; fi
-	expect_none "only game files packed" "$(grep -vE "$PACKED_FILES" <<<"$files")"
+	check_files "$tmp/exe/files" "$files"
 	check_texts "$tmp/exe/files"
 	check_password "no password packed" < <(printf '%s\0' "$exe")
 }

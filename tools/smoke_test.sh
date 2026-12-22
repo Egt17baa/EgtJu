@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Starts the exported game, played by the bot, and saves a screenshot of each package.
-# Usage: tools/smoke_test.sh OUT_DIR [android|windows]
-# It takes a minute and a half for each one; SECONDS_TO_SHOT changes the wait (default: 80).
+# Starts the exported game, played by the bot, in a fight of each of the three rooms, and
+# saves a screenshot of each one: OUT_DIR/PLATFORM_ROOM.png.
+# Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor]
+# Without a platform or a room, all of them. It takes a minute and a half for each one;
+# SECONDS_TO_SHOT changes the wait (default: 80).
 #
 # It takes the game data out of the APK and the .exe in build/ and runs them with
 # the official release template for Linux and the renderer of each platform. The
@@ -12,13 +14,19 @@
 # The template comes with the official export templates; LINUX_TEMPLATE overrides it.
 set -euo pipefail
 
-if [ $# -lt 1 ] || [ $# -gt 2 ] || [[ "${2:-android}" != @(android|windows) ]]; then
-	echo "Usage: tools/smoke_test.sh OUT_DIR [android|windows]" >&2
+# A checkpoint of the story for each room, and the class of the room.
+declare -A steps=([dock]=dock_first [cargo_deck]=cargo_1 [reactor]=guardian)
+declare -A classes=([dock]=Dock [cargo_deck]=CargoDeck [reactor]=Reactor)
+
+if [ $# -lt 1 ] || [ $# -gt 3 ] || [[ "${2:-android}" != @(android|windows) ]] \
+		|| [ -z "${steps[${3:-dock}]:-}" ]; then
+	echo "Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor]" >&2
 	exit 2
 fi
 mkdir -p "$1"
 out="$(realpath "$1")"
 only="${2:-}"
+rooms="${3:-dock cargo_deck reactor}"
 wait="${SECONDS_TO_SHOT:-80}"
 cd "$(dirname "$0")/.."
 
@@ -29,29 +37,48 @@ template="${LINUX_TEMPLATE:-$HOME/.local/share/godot/export_templates/$godot_ver
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# The bot must not touch the record of whoever runs this, hence the other HOME.
-# run NAME RENDERER: a release template only runs the pack that has its own name.
+# save_story ROOM: as if the player had closed the game just before a fight there.
+save_story() {
+	local dir="$tmp/data/godot/app_userdata/Vórtice" id
+	mkdir -p "$dir"
+	{
+		printf '[campaign]\nversion=1\nendless_unlocked=false\nending=""\nstep="%s"\n' "${steps[$1]}"
+		for id in capacity wide_magnet double_launch blast tough_shield repair fast_legs late_overload; do
+			echo "upgrade_$id=0"
+		done
+	} >"$dir/campaign.cfg"
+}
+
+# The bot must not touch the record of whoever runs this, hence the other folders.
+# run NAME RENDERER ROOM: a release template only runs the pack that has its own name.
 run() {
-	local shot="$out/$1.png" log="$tmp/$1.log" code=0
+	local name="$1_$3" code=0
+	local shot="$out/$name.png" log="$tmp/$name.log"
 	rm -f "$shot"
+	save_story "$3"
 	install -m 755 "$template" "$tmp/$1/vortice"
-	HOME="$tmp/home" XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}" timeout $((wait + 30)) xvfb-run -a -s "-screen 0 1280x720x24" \
+	HOME="$tmp/home" XDG_DATA_HOME="$tmp/data" XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}" \
+		timeout $((wait + 30)) xvfb-run -a -s "-screen 0 1280x720x24" \
 		"$tmp/$1/vortice" --rendering-method "$2" --audio-driver Dummy --resolution 1280x720 \
-		-- --bot "--shot=$shot" "--shot-after=$wait" 2>&1 | tee "$log" || code=$?
+		-- --bot --story "--shot=$shot" "--shot-after=$wait" 2>&1 | tee "$log" || code=$?
 	# A PNG of one plain colour takes about 4 KB; one of the game, more than 500.
 	if [ -s "$shot" ] && [ "$(stat -c %s "$shot")" -lt 100000 ]; then
-		echo "smoke_test.sh: $1 was still loading, or shows nothing; see $shot. Try a higher SECONDS_TO_SHOT" >&2
+		echo "smoke_test.sh: $name was still loading, or shows nothing; see $shot. Try a higher SECONDS_TO_SHOT" >&2
 		exit 1
 	fi
 	if [ "$code" -eq 124 ] && [ -s "$shot" ]; then
-		echo "smoke_test.sh: WARNING, $1 ran but did not close by itself" >&2
+		echo "smoke_test.sh: WARNING, $name ran but did not close by itself" >&2
 		code=0
 	fi
 	if [ "$code" -ne 0 ] || [ ! -s "$shot" ] || grep -qE '^(SCRIPT )?ERROR:' "$log"; then
-		echo "smoke_test.sh: $1 failed (exit code $code)" >&2
+		echo "smoke_test.sh: $name failed (exit code $code)" >&2
 		exit 1
 	fi
-	echo "smoke_test.sh: $1 runs, see $shot"
+	if ! grep -qx "Screenshot of ${classes[$3]}" "$log"; then
+		echo "smoke_test.sh: $name did not reach the room; see $shot" >&2
+		exit 1
+	fi
+	echo "smoke_test.sh: $name runs, see $shot"
 }
 
 mkdir -p "$tmp/home" "$tmp/windows"
@@ -59,9 +86,9 @@ if [ "$only" != windows ]; then
 	unzip -qo build/vortice.apk 'assets/*' -d "$tmp"
 	mv "$tmp/assets" "$tmp/android"
 	mv "$tmp/android/assets.sparsepck" "$tmp/android/vortice.pck"
-	run android mobile
+	for room in $rooms; do run android mobile "$room"; done
 fi
 if [ "$only" != android ]; then
 	tools/inspect_exe.py build/vortice.exe --extract "$tmp/windows" >/dev/null
-	run windows forward_plus
+	for room in $rooms; do run windows forward_plus "$room"; done
 fi

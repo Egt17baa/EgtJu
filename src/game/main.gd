@@ -6,6 +6,8 @@ extends Node3D
 enum Mode { MENU, ENDLESS, CAMPAIGN }
 
 const BOT_ARG: String = "--bot"
+## With --bot: it goes on with the saved story, if there is one, instead of the endless mode.
+const STORY_ARG: String = "--story"
 ## Development aid: uses the touch controls on a computer.
 const TOUCH_ARG: String = "--touch"
 const SHOT_ARG: String = "--shot="
@@ -16,6 +18,7 @@ const HOME_LEVEL: StringName = &"reactor"
 
 ## Set it before the scene enters the tree.
 var campaign_path: String = CampaignData.PATH
+var bot_plays_story: bool = OS.get_cmdline_user_args().has(STORY_ARG)
 var mode: Mode = Mode.MENU
 var campaign: CampaignDirector = CampaignDirector.new()
 var menu: MainMenu = MainMenu.new()
@@ -262,7 +265,10 @@ func _on_uncovered() -> void:
 	if mode == Mode.MENU:
 		menu.open()
 	if _input_source is BotInput:
-		start_endless()
+		if bot_plays_story and campaign.data.has_progress():
+			continue_campaign()
+		else:
+			start_endless()
 
 
 func _on_settings_changed() -> void:
@@ -304,4 +310,6 @@ func _handle_shot_args(args: PackedStringArray) -> void:
 	var error: Error = get_viewport().get_texture().get_image().save_png(path)
 	if error != OK:
 		push_error("Could not save the screenshot to %s: %s" % [path, error_string(error)])
+	# For tools/smoke_test.sh.
+	print("Screenshot of %s" % (_session.arena.get_script() as Script).get_global_name())
 	AppExit.quit(get_tree(), 0 if error == OK else 1)
