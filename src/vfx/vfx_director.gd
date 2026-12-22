@@ -161,7 +161,9 @@ func _apply_settings() -> void:
 	Wreckage.few_pieces = is_low
 	shake.strength = 0.0 if reduced else 1.0
 	if reduced:
-		bolts.stop()
+		# Also what was already shining when it was turned on, in the pause.
+		for pool: EffectPool in [bolts, lights, shockwaves] as Array[EffectPool]:
+			pool.stop()
 		_flash.hide()
 	session.arena.apply_quality(quality)
 
@@ -378,8 +380,8 @@ func _blast(at: Vector3, size: float, wave: float, color: Color, late_color: Col
 	(shockwaves.next() as Shockwave).play_blast(at, wave, color, 0.5 + wave * 0.03, bends)
 
 
-## One of the great moments: it lights the whole room up, and whitens the view. Never
-## twice in a second.
+## One of the great moments: it lights the whole room up and whitens the view, both at
+## most once a second. Its ball and its wave are always whole.
 func _burst(at: Vector3, size: float, wave: float, color: Color, late_color: Color, veil: float) -> void:
 	_blast(at, size, wave, color, late_color, true)
 	var is_first: bool = _burst_rest <= 0.0
@@ -442,7 +444,6 @@ func _add_tether() -> void:
 	var light: StandardMaterial3D = StandardMaterial3D.new()
 	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	light.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	light.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	line.material = light
 	_tether = MeshInstance3D.new()
 	_tether.mesh = line

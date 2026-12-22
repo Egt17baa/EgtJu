@@ -273,7 +273,6 @@ func test_the_red_edges_are_a_small_part_of_the_screen() -> void:
 	_teardown()
 
 
-## Three flashes a second are the most that anyone should see, and never all white.
 ## Two great bursts in the same second: only the first one lights the room and whitens it.
 func test_one_great_burst_a_second() -> void:
 	await _setup()
@@ -281,17 +280,93 @@ func test_one_great_burst_a_second() -> void:
 	var powers: Array[float] = []
 	for pause: int in [0, 20, 60] as Array[int]:
 		await _frames(pause)
-		for item: Effect in _vfx.lights.items:
-			item.stop()
+		_light_power()
 		veil.hide()
 		_vortex.overloaded.emit(_player.vortex_center())
-		var power: float = 0.0
-		for item: Effect in _vfx.lights.items:
-			power = maxf(power, item.get("_energy") as float if item.is_playing() else 0.0)
-		powers.append(power)
+		powers.append(_light_power())
 		check_eq(veil.visible, powers.size() != 2, "veil %d" % powers.size())
 	check(powers[1] < powers[0] * 0.2, "dimmer, got %s" % [powers])
 	check_near(powers[2], powers[0], 0.01, "a second later, whole again")
+	_teardown()
+
+
+## The rest is of real seconds, whatever the slow motion, and is for all of them.
+func test_the_rest_between_great_bursts() -> void:
+	await _setup()
+	var guardian: Guardian = _session.spawn_enemy(&"guardian")
+	_light_power()
+	_kill_last()
+	var full: float = _light_power()
+	check(Engine.time_scale < 1.0, "in slow motion")
+	await _frames(20)
+	guardian.phase_changed.emit(1)
+	check(_light_power() < full * 0.2, "a new phase too soon")
+	await _frames(45)
+	_kill_last()
+	check_near(_light_power(), full, 0.01, "a real second later")
+	await _frames(65)
+	guardian.phase_changed.emit(2)
+	check_near(_light_power(), full, 0.01, "a phase on its own")
+	_session.enemy_killed.emit(Vector3(0, 3, -8), 100, false)
+	var plain: float = _light_power()
+	check(plain > 0.0 and plain < full * 0.5, "a plain kill, got %.1f" % plain)
+	_session.restart()
+	_kill_last()
+	check_near(_light_power(), full, 0.01, "a new game does not wait")
+	_teardown()
+
+
+func test_turning_reduced_flashes_on_puts_out_what_shines() -> void:
+	await _setup()
+	_kill_last()
+	var full: float = _light_power()
+	_vfx.set("_burst_rest", 0.0)
+	_kill_last()
+	Settings.data.reduce_flashes = true
+	Settings.apply()
+	for pool: EffectPool in [_vfx.lights, _vfx.shockwaves, _vfx.bolts] as Array[EffectPool]:
+		check_eq(pool.playing(), 0, "out at once")
+	_vfx.set("_burst_rest", 0.0)
+	_kill_last()
+	check(Explosion.soft_flash, "its flare")
+	check_near(_light_power(), full * BlastLight.SOFT_POWER, 0.01, "and the light of the next one")
+	Settings.data.reduce_flashes = false
+	Settings.apply()
+	check(not Explosion.soft_flash, "as before")
+	_teardown()
+
+
+func test_what_hurts_is_red_with_a_dark_rim() -> void:
+	var shot: Mesh = Projectile._build_mesh()
+	var has_rim: bool = false
+	for i: int in shot.get_surface_count():
+		var material: StandardMaterial3D = shot.surface_get_material(i)
+		if material.cull_mode == BaseMaterial3D.CULL_FRONT:
+			has_rim = material.emission.get_luminance() < 0.1 and material.albedo_color.a > 0.7
+	check(has_rim, "dark around the shot")
+	var line: RegEx = RegEx.create_from_string("ALBEDO = .*")
+	var number: RegEx = RegEx.create_from_string("vec3\\(([\\d.]+), ([\\d.]+), ([\\d.]+)\\)")
+	var colors: Array[RegExMatch] = number.search_all(line.search(StrikeZone.SHADER.code).get_string())
+	check_eq(colors.size(), 2, "the dark and the light of the circle")
+	for color: RegExMatch in colors:
+		check(color.get_string(1).to_float() > 0.25, "red: %s" % color.get_string())
+		check(color.get_string(2).to_float() + color.get_string(3).to_float() < 0.05, "and only red: %s" % color.get_string())
+
+
+func test_the_hole_about_to_burst_beats_slowly() -> void:
+	await _setup()
+	var hole: BlackHole = _vfx.black_hole
+	_vortex.model.set("_overload_time", VortexModel.OVERLOAD_SECONDS / 2.0)
+	check(_vortex.model.overload_progress() > 0.0, "overloaded")
+	hole.set("_presence", 1.0)
+	var beats: int = 0
+	var sizes: Array[float] = []
+	for i: int in 241:
+		hole.set("_time", i / 120.0)
+		sizes.append(hole.call("_radius") as float)
+		if i > 1 and sizes[i - 1] > sizes[i - 2] and sizes[i - 1] >= sizes[i]:
+			beats += 1
+	check_eq(beats, 5, "in two seconds")
 	_teardown()
 
 
@@ -303,6 +378,7 @@ func test_reduced_flashes_hardly_light_the_room() -> void:
 	check(VfxDirector.HURT_EDGE_REDUCED <= 0.1, "the red of a blow")
 
 
+## Three flashes a second are the most that anyone should see, and never all white.
 func test_flashes_are_slow_and_thin() -> void:
 	check(BlackHole.HEARTBEAT <= 3.0, "the hole about to burst")
 	await _setup()
@@ -594,6 +670,15 @@ func _teardown() -> void:
 	Settings.path = _settings_path
 	DirAccess.remove_absolute(RECORD_PATH)
 	DirAccess.remove_absolute(SETTINGS_PATH)
+
+
+## Of the strongest light that a blast throws now. Then they all go out.
+func _light_power() -> float:
+	var power: float = 0.0
+	for item: Effect in _vfx.lights.items:
+		power = maxf(power, item.get("_energy") as float if item.is_playing() else 0.0)
+		item.stop()
+	return power
 
 
 func _kill_last() -> void:
