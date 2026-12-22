@@ -161,7 +161,7 @@ func go_to(level: StringName) -> void:
 		return
 	_place = Place.resolve(level)
 	clear_enemies()
-	_dismiss_guardian()
+	dismiss_guardian()
 	vortex.release_all()
 	var next: Place = Place.create(level)
 	next.name = arena.name
@@ -179,6 +179,10 @@ func go_to(level: StringName) -> void:
 	spawner.arena = next
 	spawner.restock()
 	place_changed.emit()
+
+
+func is_at(level: StringName) -> bool:
+	return Place.resolve(level) == _place
 
 
 ## Gives the player what the upgrades are worth. Without any, the usual.
@@ -219,7 +223,7 @@ func place_player() -> void:
 ## Works at any moment, also during a pause or after the end.
 func restart() -> void:
 	clear_enemies()
-	_dismiss_guardian()
+	dismiss_guardian()
 	vortex.release_all()
 	# What was in the air belongs to the last game.
 	for piece: Debris in Debris.active:
@@ -426,7 +430,8 @@ func _stop_strikes() -> void:
 		zone.stop()
 
 
-func _dismiss_guardian() -> void:
+## It is no longer part of the place.
+func dismiss_guardian() -> void:
 	if guardian != null:
 		guardian.queue_free()
 		guardian = null

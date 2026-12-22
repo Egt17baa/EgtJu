@@ -30,7 +30,9 @@ const DUST_HEIGHT: float = 14.0
 
 ## Where the glove fits, and how high it stays.
 const PEDESTAL: Vector3 = Vector3(0.0, 0.0, 0.9)
-const GLOVE_HEIGHT: float = 1.32
+const GLOVE_HEIGHT: float = 1.55
+const GLOVE_ENERGY: float = 1.0
+const GLOVE_TURN: Basis = Basis(Vector3(0.9, 0.0, -0.43589), Vector3(0.26153, 0.8, 0.54), Vector3(0.34871, -0.6, 0.72))
 ## How asleep the reactor is from each shot on.
 const SLEEP_IN_SHOTS: Dictionary[StringName, float] = {&"reactor_dims": 0.5, &"reactor_dark": 1.0}
 ## The shots of the story look up, where it is darker, except the ones of a face.
@@ -186,7 +188,7 @@ func _add_shots() -> void:
 	# To close it, they put the glove in its place, at the edge of the pit.
 	_add_view_of(PEDESTAL + Vector3(0.0, 0.0, 3.0), "/close")
 	_add_stand([&"glove_in_cage", &"reactor_dims"], PEDESTAL + Vector3(0.0, 0.0, 1.5), CORE_POSITION)
-	_add_shot(&"glove_in_cage", PEDESTAL + Vector3(2.1, 1.9, 3.4), CORE_POSITION + Vector3.DOWN * 4.5)
+	_add_shot(&"glove_in_cage", PEDESTAL + Vector3(1.5, 2.0, 4.7), PEDESTAL + Vector3(-0.6, 3.9, -5.0))
 	_add_extra(_create_glove(), [&"glove_in_cage", &"reactor_dims", &"reactor_dark"])
 
 
@@ -195,25 +197,13 @@ func _add_view_of(feet: Vector3, ending: String) -> void:
 	_add_shot(StringName("vega_face" + ending), feet + Vector3(0.9, 1.5, -1.7), feet + Vector3.UP * 1.3)
 
 
-## The cuff of VEGA-7, on its own and lit.
+## The one that VEGA-7 wore, on its own and lit, turned so that its ring is seen.
 func _create_glove() -> Node3D:
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = Color(0.1, 0.12, 0.15)
-	material.emission_enabled = true
-	material.emission = CYAN
-	material.emission_energy_multiplier = 2.2
-	var ring: TorusMesh = TorusMesh.new()
-	ring.inner_radius = 0.1
-	ring.outer_radius = 0.17
-	ring.material = material
-	var glove: Node3D = Node3D.new()
+	var glove: Gauntlet = Gauntlet.new()
 	glove.name = "Glove"
-	glove.position = PEDESTAL + Vector3.UP * GLOVE_HEIGHT
-	for height: float in [-0.08, 0.08] as Array[float]:
-		var cuff: MeshInstance3D = MeshInstance3D.new()
-		cuff.mesh = ring
-		cuff.position.y = height
-		glove.add_child(cuff)
+	glove.glow.emission = PlayerModel.CALM_COLOR
+	glove.glow.emission_energy_multiplier = GLOVE_ENERGY
+	glove.transform = Transform3D(GLOVE_TURN, PEDESTAL + Vector3.UP * GLOVE_HEIGHT - GLOVE_TURN * Gauntlet.RING_CENTER)
 	return glove
 
 

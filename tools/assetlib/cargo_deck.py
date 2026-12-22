@@ -7,8 +7,8 @@ import numpy as np
 from . import mesh
 from .bake import Emitters
 from .gltf import scaling, translation, turn
-from .pieces import (DISC, DISC_LIGHT, FLOOR, add_glowing, beam, block, box_around, lighter, loose, panel, placed,
-                     room_boxes, sheet, size_of, sky_light, standing, unbent, window_light)
+from .pieces import (DISC, DISC_LIGHT, FLOOR, add_glowing, backing, beam, block, box_around, lighter, loose, panel, placed,
+                     room_boxes, sheet, size_of, sky_light, standing, unbent, wall_light, window_light)
 
 FLOOR_HALF = 30.0
 PANORAMA_EYE = (3.0, 3.0, 0.0)
@@ -188,6 +188,8 @@ def compose(structure, props):
             parts += placed(whole, translation(0, 0, z * (1 - 0.6 / HALF_LENGTH)))
         else:
             parts += placed(rib, translation(0, 0, z))
+    parts += backing("tile_painted_gun_metal", (WEST - 1.2, -0.5, -HALF_LENGTH - 1.0), (EAST + 1.0, CEILING, HALF_LENGTH + 1.0),
+                     ("west", "north", "south", "down"))
     cache = {}
     for names, x, y, z, degrees in COVER:
         if (names, x > MIDDLE) not in cache:
@@ -222,6 +224,10 @@ def emitters(parts, surfaces):
     lamps.add(panel((3.0, 13.2, 0), 2, 26), np.array([0.85, 0.95, 1.0]) * 2.0, 32)
     # Over the door of the reactor, where everything leads to.
     lamps.add(panel((0.0, 9.0, -23.5), 5, 1.5), np.array([0.85, 0.95, 1.0]) * 3.0, 24)
+    # On what the windows do not reach: the wall of the dock, and what is between the ribs and the west.
+    lamps.add(wall_light((0, 6.5, 19.0), (0, 0, 1), 22, 7), np.array([0.85, 0.95, 1.0]) * 1.6, 24)
+    lamps.add(wall_light((0, 6.5, -17.0), (0, 0, -1), 22, 7), np.array([0.85, 0.95, 1.0]) * 0.8, 24)
+    lamps.add(wall_light((-5.0, 6.0, 0), (-1, 0, 0), 52, 6), np.array([0.85, 0.95, 1.0]) * 0.8, 32)
     add_glowing(lamps, parts, surfaces)
     return lamps
 

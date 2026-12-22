@@ -13,6 +13,7 @@ const ENEMY_RADIUS: float = 1.7
 const VIEWS: int = 1500
 const MOST_HIDDEN: float = 0.01
 const MOST_CLOSE: float = 0.04
+const RAYS: int = 20_000
 ## A layer of its own for what is seen.
 const LAYER_VISIBLE: int = 1 << 20
 
@@ -262,6 +263,74 @@ func test_inside_is_only_where_the_glove_gets() -> void:
 		_teardown()
 
 
+## Where the obstacles close a corner, nobody gets, whatever fits in it.
+func test_a_closed_corner_is_not_inside() -> void:
+	await _setup(&"reactor")
+	var middle: Vector3 = Vector3(0.0, 0.4, 12.0)
+	check(_level.is_inside(middle), "open")
+	for side: float in [-6.0, 6.0] as Array[float]:
+		_level.call("_add_solid", Transform3D(Basis.IDENTITY, middle + Vector3(side, 0.6, 0.0)), Vector3(1.0, 2.0, 13.0))
+		_level.call("_add_solid", Transform3D(Basis.IDENTITY, middle + Vector3(0.0, 0.6, side)), Vector3(13.0, 2.0, 1.0))
+	(_level.get("_reached") as Dictionary).clear()
+	check(not _level.is_inside(middle), "closed")
+	check(_level.is_inside(middle + Vector3(0.0, 0.0, 9.0)), "and only there")
+	_teardown()
+
+
+## From the camera of the game, in any place and direction: only the windows let the outside in.
+func test_there_are_no_holes_in_the_walls() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 9
+	for title: StringName in PLAYABLE:
+		await _setup(title)
+		_add_visible(true)
+		await tree.physics_frame
+		await tree.physics_frame
+		var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+		var holes: PackedVector3Array = []
+		for i: int in RAYS:
+			var from: Vector3 = _level.random_point(rng, 0.6, 0.6) + Vector3.UP * rng.randf_range(0.5, 4.0)
+			var way: Vector3 = Vector3(rng.randfn(), rng.randfn() * 0.5, rng.randfn()).normalized()
+			var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + way * 400.0, LAYER_VISIBLE)
+			if space.intersect_ray(ray).is_empty():
+				holes.append(from + way * 30.0)
+		check_eq(holes.size(), 0, "%s: seen through at %s" % [title, holes.slice(0, 5)])
+		_teardown()
+
+
+## They wake up against a wall: the game starts where the camera sees them whole.
+func test_the_player_is_seen_at_the_start() -> void:
+	for title: StringName in PLAYABLE:
+		await _setup(title)
+		var player: Player = Player.new()
+		_level.add_child(player)
+		var rig: CameraRig = CameraRig.new()
+		rig.target = player
+		_level.add_child(rig)
+		player.look_yaw = _level.player_start().basis.get_euler().y
+		player.look_pitch = Player.START_PITCH
+		player.teleport(_level.player_start().origin)
+		await tree.physics_frame
+		await tree.process_frame
+		for height: float in [1.6, 0.9] as Array[float]:
+			check(rig.camera.is_position_in_frustum(player.global_position + Vector3.UP * height),
+					"%s: seen at %.1f m, from %s" % [title, height, rig.camera.global_position])
+		_teardown()
+
+
+## Some things are only there in their shots.
+func test_what_a_shot_shows_goes_with_it() -> void:
+	for entry: Array in [[&"cargo_deck", &"vega_waves", &"close"], [&"cargo_deck", &"sentinels_down", &""],
+			[&"reactor", &"reactor_dims", &"close"], [&"outside", &"rescue_ship", &"release"]]:
+		await _setup(entry[0])
+		check_eq(_shown(), 0, "%s: nothing before" % entry[0])
+		_level.begin_shot(entry[1], entry[2])
+		check(_shown() > 0, "%s: something in %s" % [entry[0], entry[1]])
+		_level.end_shots()
+		check_eq(_shown(), 0, "%s: nothing after" % entry[0])
+		_teardown()
+
+
 ## All the shots of the script, each one where it is filmed.
 func test_has_the_shots_of_the_story() -> void:
 	var story: DialogueScript = CampaignModel.new().story
@@ -354,15 +423,22 @@ func _is_hidden(space: PhysicsDirectSpaceState3D, feet: Vector3, right: Vector3,
 	return true
 
 
-## What is seen of the room, without its floor, as a body.
-func _add_visible() -> void:
+func _shown() -> int:
+	return (_level.get("_extras") as Dictionary).keys().filter(func(one: Node3D) -> bool: return one.visible).size()
+
+
+## What is seen of the room as a body, without its floor. with_all: with it, and with the sky.
+func _add_visible(with_all: bool = false) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.collision_layer = LAYER_VISIBLE
 	body.collision_mask = 0
 	for node: Node in _level.find_children("*", "MeshInstance3D", true, false):
 		var part: MeshInstance3D = node as MeshInstance3D
 		var material: Material = part.mesh.surface_get_material(0)
-		if not part.is_visible_in_tree() or material == null or material.resource_name.is_empty() \
+		if with_all:
+			if not part.is_visible_in_tree() or part.name == &"Halo":
+				continue
+		elif not part.is_visible_in_tree() or material == null or material.resource_name.is_empty() \
 				or part.layers == Look.LAYER_FLOOR:
 			continue
 		var shape: ConcavePolygonShape3D = part.mesh.create_trimesh_shape()

@@ -1,5 +1,8 @@
 extends TestCase
 
+const SHOTS_OF_THE_CORE: Array[StringName] = [
+		&"glove_in_cage", &"reactor_heart", &"reactor_dims", &"reactor_free", &"cage_opens"]
+
 ## Someone else may be running the tests at the same time.
 var _record_path: String = "user://test_campaign_record_%d.cfg" % OS.get_process_id()
 var _save_path: String = "user://test_campaign_%d.cfg" % OS.get_process_id()
@@ -532,6 +535,94 @@ func test_the_guardian_is_there_for_the_scenes_around_its_fight() -> void:
 	await _setup()
 	_jump(&"last_talk")
 	check(_session.guardian != null and _session.guardian.has_fallen(), "still there")
+	_teardown()
+
+
+## Both endings as they are played, shot by shot: nothing in the way of what they show,
+## each one in its place and with what depends on the ending.
+func test_nothing_is_in_the_way_in_the_endings() -> void:
+	await _setup()
+	for ending: StringName in [&"close", &"release"] as Array[StringName]:
+		_jump(&"final_choice")
+		check(_session.guardian != null, "it is still there when they choose")
+		_campaign.call("_on_option_chosen", ending)
+		var seen: int = 0
+		while _main.get("mode") != 0:
+			if _step_type() == &"credits":
+				_campaign.credits.go_back()
+				continue
+			var cutscene: Cutscene = _campaign.cutscene
+			var id: StringName = cutscene.shot_id(cutscene.get("_index"))
+			var title: String = "%s, %s: %s" % [ending, _step(), id]
+			seen += 1
+			check(_session.guardian == null, "%s: the guardian is not there" % title)
+			check(_session.is_at(Place.level_of_shot(id, ending, &"reactor")), "%s: in its place" % title)
+			await tree.physics_frame
+			await tree.physics_frame
+			var targets: PackedVector3Array = []
+			if id in SHOTS_OF_THE_CORE:
+				targets.append((_session.arena as Reactor).core.global_position + Vector3.BACK * Reactor.CORE_RADIUS)
+			var glove: Node3D = _session.arena.get_node_or_null("Glove")
+			if id == &"glove_in_cage" and glove != null and glove.visible:
+				targets = [glove.global_position]
+			for target: Vector3 in targets:
+				var from: Vector3 = cutscene.camera.global_position
+				var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from.lerp(target, 0.9))
+				var hit: Dictionary = _player.get_world_3d().direct_space_state.intersect_ray(ray)
+				check(hit.is_empty() or (hit["collider"] as CollisionObject3D).collision_layer == Level.LAYER_BARRIER,
+						"%s: %s is in the way" % [title, hit.get("collider")])
+			cutscene.call("_go_on")
+		check(seen > 15, "all the shots")
+	_teardown()
+
+
+## However a scene ends, the game goes on where its last shot was, and as before.
+func test_a_scene_leaves_the_place_as_it_was() -> void:
+	await _setup()
+	_jump(&"truth")
+	_campaign.box.skip()
+	check_eq((_session.arena as Level).stand(&"deck_black_hole").origin, _player.global_position,
+			"where the last shot leaves them")
+	check(_session.is_at(&"cargo_deck"), "in its place")
+	_jump(&"final_choice")
+	_campaign.call("_on_option_chosen", &"close")
+	var reactor: Reactor = _session.arena as Reactor
+	for i: int in 5:
+		_campaign.cutscene.call("_go_on")
+	check((reactor.get("_sleep") as float) > 0.0, "asleep")
+	_campaign.cutscene.stop()
+	check_eq(reactor.get("_sleep"), 0.0, "awake after it stops")
+	_jump(&"ending_close")
+	_campaign.box.skip()
+	check(_session.is_at(&"cargo_deck"), "skipped: in the place of its last shot")
+	_teardown()
+
+
+func test_a_new_place_is_ready_to_play() -> void:
+	await _setup()
+	var quality: SettingsData.Quality = Settings.data.quality
+	Settings.data.quality = SettingsData.Quality.LOW
+	var before: Place = _session.arena
+	_session.go_to(&"dock")
+	check(not (_session.arena as Level).look.key.shadow_enabled, "with the chosen quality")
+	check(Debris.active.size() > 5, "with debris")
+	for piece: Debris in Debris.active:
+		check(_session.arena.is_inside(piece.position), "%s is in the new place" % piece.position)
+	await tree.process_frame
+	await tree.process_frame
+	check(not is_instance_valid(before), "and the old one is gone")
+	Settings.data.quality = quality
+	_teardown()
+
+
+func test_the_training_starts_where_the_player_is_seen() -> void:
+	await _setup()
+	_jump(&"wake")
+	_campaign.box.skip()
+	check(_player.global_position.distance_to(Dock.BED) < 0.1, "at the bed after the scene")
+	while _step_type() != &"tutorial":
+		_campaign.call("_next")
+	check(_player.global_position.distance_to(_session.arena.player_start().origin) < 0.1, "and away from it to play")
 	_teardown()
 
 

@@ -234,6 +234,8 @@ func _enter() -> void:
 			_hold()
 			box.play(step["lines"])
 		&"tutorial":
+			# The scene leaves them where the camera of the game has no room.
+			session.place_player()
 			tutorial.play(step["goals"])
 		&"combat":
 			combat.play(step)
@@ -290,11 +292,16 @@ func _on_shot_started(shot: int) -> void:
 
 
 ## The guardian is there from the shot in which it rises until the end of its chapter:
-## standing at its post before its combat, and fallen on it afterwards. shot is empty out
-## of the cutscenes.
+## standing at its post before its combat, and fallen on it until the player has chosen an
+## ending. shot is empty out of the cutscenes.
 func _place_guardian(shot: StringName = &"", is_last: bool = false) -> void:
+	if not model.ending.is_empty():
+		# It lies where the endings look at the reactor from.
+		session.dismiss_guardian()
+		return
 	var fight: int = model.story.steps.find_custom(func(one: Dictionary) -> bool: return one.has("boss"))
-	if fight == -1 or model.story.steps[fight]["chapter"] != model.chapter:
+	if fight == -1 or model.story.steps[fight]["chapter"] != model.chapter \
+			or not session.is_at(model.story.chapter_level(model.chapter)):
 		return
 	if model.step <= fight:
 		if shot == &"guardian_rises":

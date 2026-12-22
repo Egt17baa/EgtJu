@@ -8,7 +8,7 @@ import numpy as np
 from . import mesh
 from .bake import Emitters
 from .gltf import Part, scaling, translation, turn
-from .pieces import FLOOR, add_glowing, block, box_around, kit, loose, panel, placed, sphere, standing
+from .pieces import BACKING, FLOOR, add_glowing, block, box_around, kit, loose, panel, placed, sheet, sphere, standing, wall_light
 
 CORE_Z = -19.0
 #: The arms and their sphere are bigger than in the demo, from this height.
@@ -27,6 +27,10 @@ WALL_RADIUS = 34.0
 FLOOR_HALF = 36.0
 #: Where the surroundings are seen from, for the reflections.
 PANORAMA_EYE = (0.0, 3.0, 6.0)
+#: Where lamps out of sight light the walls, in degrees from the south, and how much. Next to the
+#: core the machines are darker and have their back to it.
+WASHED = ((20, 1.0), (42, 1.0), (64, 1.0), (86, 1.3), (108, 2.0), (130, 2.2), (150, 2.0))
+WASH_LIGHT = np.array([0.55, 0.85, 1.0]) * 3.0
 CORE_LIGHT = np.array([1.0, 0.40, 0.08]) * 30.0
 
 ARM_PIECES = ("Reactor_emitter_", "reactor_smallemitter", "reactor_120_UpperEmitterCeilingHousing")
@@ -107,6 +111,19 @@ def _floor():
     return parts
 
 
+def _backing(parts):
+    """A plain drum around everything: nothing is seen through the joints of the walls."""
+    points = np.concatenate([part.p for part in parts])
+    radius = np.hypot(points[:, 0], points[:, 2]).max() / np.cos(np.radians(7.5)) + 0.5
+    bottom, top = points[:, 1].min() - 0.5, points[:, 1].max() + 0.5
+    material = "tile_painted_gun_metal" + BACKING
+    corners = [turn(15.0 * i)[:3, :3] @ (0, 0, radius) for i in range(25)]
+    return ([sheet(material, corner + (0, bottom, 0), after - corner, (0, top - bottom, 0), 5.0)
+             for corner, after in zip(corners[1:], corners)]
+            + [sheet(material, (-radius, bottom, radius), (2 * radius, 0, 0), (0, 0, -2 * radius), 5.0),
+               sheet(material, (-radius, top, -radius), (2 * radius, 0, 0), (0, 0, 2 * radius), 5.0)])
+
+
 def _pit_edge(core):
     """The border of the pit and, around it, the parapet that the demo had further away."""
     parts, center = [], turn(-73)
@@ -170,6 +187,7 @@ def compose(core, props, kit_root):
             if len(part.tris) == 0:
                 continue
             parts.append(part.transformed(place))
+    parts += _backing(parts)
     parts += _floor() + _pit_edge(core) + _pit_deck(core)
     for names, x, y, z, degrees in COVER:
         parts += [part.transformed(translation(x, y, z) @ turn(degrees)) for part in _cover(props, names)]
@@ -202,6 +220,11 @@ def emitters(parts, surfaces):
         result.add(panel((side * 22, 21, 12), 5, 6), np.array([0.40, 0.78, 1.0]) * 11.0, 16)
     # The far side, which only had the orange light of the core.
     result.add(panel((0, 21, 27), 13, 2.5), np.array([0.30, 0.72, 1.0]) * 14.0, 24)
+    # The walls of both sides, which only had what fell from above, and the machines before them.
+    for side in (-1, 1):
+        for degrees, strength in WASHED:
+            out = np.array([side * np.sin(np.radians(degrees)), 0.0, np.cos(np.radians(degrees))])
+            result.add(wall_light(out * 21.0 + np.array([0, 9.0, 0]), out, 7.0, 9.0), WASH_LIGHT * strength, 12)
     add_glowing(result, parts, surfaces)
     return result
 

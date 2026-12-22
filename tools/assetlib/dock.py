@@ -7,7 +7,7 @@ import numpy as np
 
 from .bake import Emitters
 from .gltf import scaling, translation, turn
-from .pieces import (DISC, DISC_LIGHT, FLOOR, add_glowing, beam, box_around, kit, lighter, loose, panel, placed,
+from .pieces import (DISC, DISC_LIGHT, FLOOR, add_glowing, backing, beam, box_around, kit, lighter, loose, panel, placed,
                      room_boxes, sheet, sky_light, standing, unbent, window_light)
 
 FLOOR_HALF = 12.0
@@ -77,6 +77,13 @@ def _walls(pieces):
         for z in (-1, 1):
             corner = translation(x * (HALF_X - 0.15), 0, z * (HALF_Z - 0.15)) @ turn(-45 * x * z + (0 if x < 0 else 180))
             parts += placed(pieces("Column_Simple"), corner @ scaling(SCALE, SCALE, SCALE))
+    # The pieces do not meet: a post on each joint, and something behind them.
+    for x in (-TILE, TILE):
+        for side in (-1, 1):
+            at = (x, 0.0, side * (HALF_Z - 0.25))
+            parts += beam("trim_misc_1", at, (x, WALL_TOP + 0.3, at[2]), 0.7, 0.8, 4.0, TRIM, up=(0, 0, 1))
+    parts += backing("tile_painted_gun_metal", (-HALF_X - 1.0, -0.3, -HALF_Z - 1.0), (HALF_X + 0.6, CEILING, HALF_Z + 1.0),
+                     ("west", "north", "south", "down"))
     # The window has no glass: the outside is right there.
     return [part for part in parts if not (part.material == "kit_glass" and part.p[:, 0].min() > HALF_X - 1.0)]
 

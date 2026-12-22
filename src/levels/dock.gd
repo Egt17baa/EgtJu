@@ -9,6 +9,8 @@ const HALF_Z: float = 7.5
 const CEILING: float = 6.25
 ## How far one can walk from the middle, away from the walls.
 const REACH: Vector2 = Vector2(8.4, 6.0)
+## Where the robot slept. The game starts further from the wall, so that the camera fits.
+const BED: Vector3 = Vector3(0.0, 0.0, 4.85)
 ## Lower than from the other places, so that it is seen through the window from all the room.
 const HOLE: Vector3 = Vector3(0.78, 0.03, -0.58)
 
@@ -36,13 +38,13 @@ func _add_lights() -> void:
 
 
 func _add_markers() -> void:
-	start = _add_marker(Vector3(0.0, 0.0, 4.85), Vector3(0.0, 0.0, -6.0), "PlayerStart")
+	start = _add_marker(Vector3(0.0, 0.0, 2.2), Vector3(0.0, 0.0, -6.0), "PlayerStart")
 	_add_spawns([Vector2(1.2, -3.8), Vector2(6, 0), Vector2(-1.8, -2.6)], [Vector2(2.6, 1.6), Vector2(-1.9, 1.2),
 			Vector2(6.6, 3.2), Vector2(4.6, -1.6), Vector2(-3.6, 3.8), Vector2(1.4, -2.0)])
 
 
 func _add_shots() -> void:
-	var bed: Vector3 = start.position
+	var bed: Vector3 = BED
 	_add_stand([&"dock_window", &"dock_alarm", &"vega_wakes", &"vega_glove"], bed, Vector3.ZERO)
 	_add_shot(&"dock_window", Vector3(-0.6, 2.0, 5.8), Vector3(9.0, 2.5, -0.9))
 	_add_shot(&"dock_alarm", Vector3(-3.6, 2.6, -2.8), Vector3(0.4, 1.3, 6.0))

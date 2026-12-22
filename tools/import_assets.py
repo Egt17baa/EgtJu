@@ -22,7 +22,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assetlib import audio, bake, cargo_deck, dock, gltf, mesh, outside, play, reactor, surfaces  # noqa: E402
-from assetlib.pieces import FLOOR, loose  # noqa: E402
+from assetlib.pieces import BACKING, FLOOR, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
 TPS_COMMIT = "a82f15448e9b015440d3bbdf5e10801b260c4e9f"
@@ -220,9 +220,14 @@ def build_level(name, layout, library, sources, draft):
     for part in parts:
         mask = seen[start:start + len(part.tris)]
         start += len(part.tris)
+        if part.material.endswith(BACKING):
+            # Seen only through the narrowest joints, which no sample may have found.
+            part.material = part.material.replace(BACKING, "")
+            kept.append(part)
+            continue
         if mask.any():
             kept.append(mesh.weld(mesh.split(part.keep(mask), layout.edge_limit)))
-    parts = [p for p in kept if len(p.tris)]
+    parts = mesh.merge([p for p in kept if len(p.tris)])
     log(f"{name}: {seen.sum()} can be seen, {sum(len(p.tris) for p in parts)} once split for the light")
 
     # Vertices in the same place and facing the same way share the light.

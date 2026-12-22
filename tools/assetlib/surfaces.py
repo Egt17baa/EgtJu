@@ -168,7 +168,7 @@ def save_shape(part, target):
     points = np.round(part.p[part.tris].reshape(-1), 2) + 0.0
     text = ", ".join(f"{value:g}" for value in points)
     target.write_text('[gd_resource type="ConcavePolygonShape3D" format=3]\n\n[resource]\n'
-                      f"data = PackedVector3Array({text})\n")
+                      f"data = PackedVector3Array({text})\nbackface_collision = true\n")
 
 
 def _resource(kind, external, sub, lines):

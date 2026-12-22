@@ -16,6 +16,10 @@ const SILL: float = 0.9
 const BEND: float = 8.7
 const TOP: Vector2 = Vector2(9.7, 12.9)
 
+## Where the two sentinels of a scene lie, and the side of what each one covers.
+const FALLEN: Array[Vector3] = [Vector3(5.2, 0.0, -21.2), Vector3(8.8, 0.0, -23.4)]
+const FALLEN_SIZE: float = 4.0
+
 
 func _ready() -> void:
 	bounds = AABB(Vector3(WEST, -1.0, -HALF_LENGTH), Vector3(EAST - WEST, 15.0, HALF_LENGTH * 2.0))
@@ -76,9 +80,29 @@ func _add_shots() -> void:
 	_add_shot(&"reactor_door", Vector3(-0.2, 1.8, -16.4), Vector3(0.3, 3.0, -27.5))
 	_add_shot(&"sentinels_down", Vector3(4.6, 2.4, -13.4), Vector3(3.2, 1.0, -21.5))
 	var fallen: Node3D = Node3D.new()
-	fallen.add_child(_broken_sentinel(Vector3(5.2, 0.0, -21.2), 0.7))
-	fallen.add_child(_broken_sentinel(Vector3(8.8, 0.0, -23.4), -1.9))
+	for i: int in FALLEN.size():
+		fallen.add_child(_broken_sentinel(FALLEN[i], [0.7, -1.9][i]))
+		var shadow: MeshInstance3D = Look.contact_shadow(Vector2.ONE * FALLEN_SIZE)
+		shadow.position += FALLEN[i]
+		fallen.add_child(shadow)
 	_add_extra(fallen, [&"sentinels_down"])
+
+
+## What was left where the fallen ones lie goes somewhere else.
+func begin_shot(id: StringName, ending: StringName) -> void:
+	super(id, ending)
+	if id != &"sentinels_down":
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	for piece: Debris in Debris.active:
+		while _is_under_the_fallen(piece):
+			piece.global_position = random_point(rng, 1.0) + Vector3.UP * piece.size.y
+
+
+func _is_under_the_fallen(piece: Debris) -> bool:
+	return FALLEN.any(func(at: Vector3) -> bool:
+		var way: Vector3 = piece.global_position - at
+		return Vector2(way.x, way.z).length() < FALLEN_SIZE / 2.0 + Debris.footprint_radius(piece.kind))
 
 
 ## One that has just been beaten, on its side and with its lights out.

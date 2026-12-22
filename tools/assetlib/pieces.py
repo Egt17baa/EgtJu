@@ -5,6 +5,8 @@ from . import gltf, mesh
 from .gltf import Part, scaling, translation, turn  # noqa: F401
 
 FLOOR = "@floor"
+#: Of the plain walls behind the ones that are seen.
+BACKING = "@backing"
 #: Where the disc of the black hole is, seen from the station (see src/levels/space_sky.gd), and its light.
 DISC = np.array([0.78, 0.24, -0.58]) / np.linalg.norm([0.78, 0.24, -0.58])
 DISC_LIGHT = np.array([1.0, 0.74, 0.42])
@@ -164,6 +166,26 @@ def window_light(corner, along, across):
     """A lamp on a window, which looks to the side where along x across points."""
     corner, along, across = (np.asarray(v, float) for v in (corner, along, across))
     return np.array([[corner, corner + along, corner + along + across], [corner, corner + along + across, corner + across]])
+
+
+def wall_light(center, out, width, height):
+    """An upright lamp out of sight that lights the wall in front of it, towards out."""
+    center, out = np.asarray(center, float), np.asarray(out, float)
+    along = np.cross((0, 1, 0), out)
+    along *= width / np.linalg.norm(along)
+    across = np.array([0.0, height, 0.0])
+    return window_light(center - along / 2 - across / 2, along, across)
+
+
+def backing(material, low, high, sides, metres=5.0):
+    """Plain walls behind the ones of a room, seen from inside, so that nothing is seen through
+    their joints. sides: of west, east, north, south and down."""
+    (x0, y0, z0), (x1, y1, z1) = low, high
+    x, y, z = x1 - x0, y1 - y0, z1 - z0
+    faces = {"west": ((x0, y0, z1), (0, 0, -z), (0, y, 0)), "east": ((x1, y0, z0), (0, 0, z), (0, y, 0)),
+             "north": ((x0, y0, z0), (x, 0, 0), (0, y, 0)), "south": ((x1, y0, z1), (-x, 0, 0), (0, y, 0)),
+             "down": ((x0, y0, z1), (x, 0, 0), (0, 0, -z))}
+    return [sheet(material + BACKING, *faces[side], metres) for side in sides]
 
 
 def sky_light(directions):
