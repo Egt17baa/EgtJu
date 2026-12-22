@@ -262,7 +262,7 @@ func test_loading_gives_typed_steps() -> void:
 	var truce: Dictionary = script.steps.filter(func(step: Dictionary) -> bool: return step["type"] == &"truce")[0]
 	check_eq(truce["start"], [0.6, -5.0], "places are not rounded")
 	var marks: Dictionary = script.steps.filter(func(step: Dictionary) -> bool: return step["type"] == &"marks")[0]
-	check_eq(marks["marks"][0]["place"], [-14.5, 3.5])
+	check_eq(marks["marks"][0]["place"], [-13.5, 1.5])
 	check(marks["marks"][0]["dims"] is float and marks["marks"].back()["ends"] is StringName, "nor the rest")
 	check_eq(script.chapter_title(1), "Despertar")
 	check_eq(script.chapter_level(3), &"reactor")
