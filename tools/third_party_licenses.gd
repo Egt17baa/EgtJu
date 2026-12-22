@@ -1,9 +1,10 @@
 extends SceneTree
-## Writes THIRD_PARTY_LICENSES.txt from the notices that the engine carries.
-## Run it again when the version of Godot changes:
+## Writes THIRD_PARTY_LICENSES.txt from the notices that the engine carries and from the
+## SOURCE.txt and LICENSE of each folder of assets. Run it again when any of them changes:
 ##   godot --headless --path . -s res://tools/third_party_licenses.gd
 
 const OUT: String = "res://THIRD_PARTY_LICENSES.txt"
+const ASSETS: String = "res://assets"
 const RULE: String = "\n\n================================================================================\n"
 ## Added by the Android export template, so the engine does not list them.
 const ANDROID_LIBRARIES: String = """The Android package also includes these libraries, under the Apache License 2.0
@@ -19,8 +20,13 @@ func _initialize() -> void:
 	var parts: PackedStringArray = []
 	parts.append("Third-party software in Vórtice\n\nVórtice itself is under the GNU AGPL-3.0, see LICENSE."
 			+ "\nIt runs on Godot Engine %s (https://godotengine.org)," % Engine.get_version_info()["string"]
-			+ "\nunder the license that follows. After it come the components of the engine and"
-			+ "\nthe full text of their licenses. Not every component is in every package.")
+			+ "\nunder its own license, and it uses models and textures by others. Their credits come"
+			+ "\nfirst, then the license of the engine, its components and the full text of their"
+			+ "\nlicenses. Not every component is in every package.")
+	for folder: String in DirAccess.get_directories_at(ASSETS):
+		var place: String = ASSETS.path_join(folder)
+		parts.append("%s\n\n%s\n\nLicense, as published by its authors:\n\n%s" % [place.trim_prefix("res://"),
+				_read(place.path_join("SOURCE.txt")), _read(place.path_join("LICENSE"))])
 	parts.append("Godot Engine\n\n" + Engine.get_license_text().strip_edges())
 	parts.append(ANDROID_LIBRARIES)
 	var components: PackedStringArray = ["Components of the engine"]
@@ -45,3 +51,10 @@ func _initialize() -> void:
 	file.store_string(RULE.join(parts) + "\n")
 	file.close()
 	quit()
+
+
+func _read(path: String) -> String:
+	var text: String = FileAccess.get_file_as_string(path).strip_edges()
+	if text.is_empty():
+		push_error("%s is missing or empty" % path)
+	return text

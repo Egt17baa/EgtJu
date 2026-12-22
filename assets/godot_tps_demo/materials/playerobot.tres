@@ -1,0 +1,24 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/godot_tps_demo/textures/player_robot_albedo.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/godot_tps_demo/textures/player_robot_emissive.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/godot_tps_demo/textures/player_robot_normal.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/godot_tps_demo/textures/player_robot_orm.png" id="4"]
+
+[resource]
+resource_name = "playerobot"
+albedo_texture = ExtResource("1")
+emission_texture = ExtResource("2")
+normal_texture = ExtResource("3")
+ao_texture = ExtResource("4")
+roughness_texture = ExtResource("4")
+roughness_texture_channel = 1
+metallic_texture = ExtResource("4")
+metallic_texture_channel = 2
+ao_enabled = true
+normal_enabled = true
+normal_scale = 1.0
+emission_enabled = true
+emission_energy_multiplier = 3.0
+metallic = 0.5
+roughness = 1.0

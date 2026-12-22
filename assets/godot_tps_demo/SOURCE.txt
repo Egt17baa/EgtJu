@@ -1,0 +1,9 @@
+Models, textures and animations of the Godot TPS demo, by Juan Linietsky and Fernando Miguel Calabró,
+under the Creative Commons Attribution 3.0 license (https://creativecommons.org/licenses/by/3.0/).
+From https://github.com/godotengine/tps-demo, commit a82f15448e9b015440d3bbdf5e10801b260c4e9f.
+Many original Substance Painter materials used to create them were kindly provided by GameTextures.com.
+
+They are not as the authors published them. For Vórtice, tools/import_assets.py picked some pieces, placed them
+in another way, simplified, cut and merged them, changed some colors, reduced the textures, left out the
+animations that are not used and computed a new light for the rooms, which is in their vertices and in
+floor_light.png, floor_flow.png and surroundings.hdr. No code or music of the demo is included.

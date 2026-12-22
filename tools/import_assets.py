@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""Rebuilds assets/ from its sources: takes only what the game uses, and makes it lighter.
+
+    python3 -m pip install numpy pillow scipy embreex fast-simplification
+    git clone https://github.com/godotengine/tps-demo       (at the commit in TPS_COMMIT)
+    # and https://quaternius.com/packs/modularscifimegakit.html, unzipped
+    python3 tools/import_assets.py --tps PATH --megakit PATH [--only props|characters|reactor] [--draft]
+
+It writes the models, the reduced textures, the materials, the light baked for each level
+and the .import files; Godot does the rest when it opens the project. --draft bakes a
+rough light in much less time."""
+import argparse
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from assetlib import bake, gltf, mesh, reactor, surfaces  # noqa: E402
+
+TPS_URL = "https://github.com/godotengine/tps-demo"
+TPS_COMMIT = "a82f15448e9b015440d3bbdf5e10801b260c4e9f"
+TPS_SOURCE = f"""Models, textures and animations of the Godot TPS demo, by Juan Linietsky and Fernando Miguel Calabró,
+under the Creative Commons Attribution 3.0 license (https://creativecommons.org/licenses/by/3.0/).
+From {TPS_URL}, commit {TPS_COMMIT}.
+Many original Substance Painter materials used to create them were kindly provided by GameTextures.com.
+
+They are not as the authors published them. For Vórtice, tools/import_assets.py picked some pieces, placed them
+in another way, simplified, cut and merged them, changed some colors, reduced the textures, left out the
+animations that are not used and computed a new light for the rooms, which is in their vertices and in
+floor_light.png, floor_flow.png and surroundings.hdr. No code or music of the demo is included.
+"""
+KIT_SOURCE = """Textures of the Modular SciFi MegaKit (standard version) by Quaternius, dedicated to the public domain under
+CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+From https://quaternius.com/packs/modularscifimegakit.html
+SHA-256 of the zip: 4ca9acbc7a13e7baa48e24c4853b779889b7ab21587004c36668826e705c8a10
+
+tools/import_assets.py reduced them for Vórtice.
+"""
+ROOT = Path(__file__).resolve().parent.parent
+TPS_OUT = ROOT / "assets/godot_tps_demo"
+KIT_OUT = ROOT / "assets/quaternius"
+
+PLAYER_ANIMATIONS = ("Idle-cycle", "Idlecombat-cycle", "running_nogun-cycle", "running_gun-cycle", "walking_nogun-cycle",
+                     "strafe_left-cycle", "strafe_right-cycle", "strafe_front-cycle", "strafe_back-cycle",
+                     "Cannon_Charge", "Cannon_Charge-cycle", "flinch1", "flinch2", "flinch_heavy",
+                     "jump_1_up", "jump_3_midair-cycle", "jump_4_falling-cycle", "jump_5_hardlanding",
+                     "AIM-Center", "AIM-Down", "AIM-Up", "lean_left-cycle", "lean_right-cycle")
+ROBOT_ANIMATIONS = ("Idle-cycle", "Idle-Eyes", "Walk-cycle", "TurnLeft-cycle", "TurnRight-cycle", "Damage_heavy",
+                    "Damage_take1", "Damage_take2", "Cannon_Fire_Recoil", "Cannon-D", "Cannon-L", "Cannon-N",
+                    "Cannon-R", "Cannon-U")
+#: What can be lifted: the name in props.glb and the pieces of the demo. All stand on y = 0.
+#: The red ones stay out: in the game, only what is dangerous is red.
+PROPS = {
+    "crate_blue": ("prop_cargobox5a.019",),
+    "crate_dark": ("prop_cargobox3.021",),
+    "crate_green": ("prop_cargobox4.019", "prop_cargobox3lid.020"),
+    "case_yellow": ("prop_smallbox1.002",), "case_white": ("prop_smallbox4.010",),
+    "barrel_blue": ("prop_barrel3.013",), "barrel_green": ("prop_barrel2.006",),
+    "tank_orange": ("prop_gastank3.020",), "tank_gray": ("prop_gastank1.018",),
+    "light_stick": ("prop_lightstick.008",),
+}
+PALETTE_SIZE = 32
+#: Textures whose red becomes teal.
+COOLER = (("tile_tech_panels_color", "albedo"),)
+
+
+def log(text):
+    print(f"[{time.process_time():6.1f}s] {text}", flush=True)
+
+
+def res(path):
+    return "res://" + str(path.relative_to(ROOT))
+
+
+class Library:
+    """The materials of all the sources, and which files each one needs."""
+
+    def __init__(self, tps, megakit):
+        self.tps, self.megakit = tps, megakit
+        self.all = surfaces.read_tps_surfaces(tps)
+        self.all.update(surfaces.read_megakit_surfaces(megakit))
+        light = surfaces.Surface("floor_light")
+        light.color, light.glow, light.energy, light.power = (0.3, 0.5, 0.55), (0.2, 0.85, 1.0), 1.7, 1.5
+        self.all["floor_light"] = light
+        self._adjust()
+
+    def _adjust(self):
+        """What changes from the demo, so that it reads well with this light."""
+        tune = {"flat_emitter_blue": dict(energy=3.0, power=16.0), "flat_emitter_orange": dict(energy=1.8, power=2.0),
+                "flat_emitter_white": dict(energy=2.4, power=2.0),
+                "flat_emitter_powerful_white": dict(energy=2.6, power=9.0),
+                "trim_emission_lights": dict(energy=1.8, power=4.0), "reactor_cylinder": dict(energy=2.6, power=2.5),
+                "tile_steel": dict(metallic=0.75, roughness=0.42, color=(0.62, 0.64, 0.68)),
+                "tile_anti_slip_metal": dict(metallic=0.6),
+                "flat_emitter_red": dict(glow=(1.0, 0.08, 0.03), energy=1.5),
+                "door_reactor": dict(energy=2.0), "MI_Trim_01": dict(energy=1.5),
+                # The walls of the demo are olive; less yellow, the orange of the core stands out.
+                "tile_painted_gun_metal": dict(tint=(0.84, 0.95, 1.0)), "trim_misc_1": dict(tint=(0.88, 0.96, 1.0)),
+                "trim_misc_2": dict(tint=(0.88, 0.96, 1.0)), "tile_tech_panels": dict(tint=(0.86, 0.95, 1.0)),
+                "tile_default_metal": dict(tint=(0.86, 0.95, 1.0)),
+                "tile_simple_floor": dict(tint=(0.60, 0.66, 0.74), metallic=0.55, roughness=0.8),
+                "tile_scifi_floor_panel": dict(tint=(0.75, 0.86, 1.0)),
+                "trim_pipes": dict(color=(0.16, 0.15, 0.17), metallic=0.4, roughness=0.45),
+                "tile_black_plastic": dict(color=(0.12, 0.125, 0.16), roughness=0.4),
+                "tile_glass": dict(energy=1.0, metallic=0.2, color=(0.35, 0.45, 0.5))}
+        for name, values in tune.items():
+            for field, value in values.items():
+                setattr(self.all[name], field, value)
+
+    def out(self, surface):
+        return KIT_OUT if surface.name.startswith("MI_") else TPS_OUT
+
+    def textures(self, surface, size=1024):
+        """Writes the textures of a material and returns their res:// paths."""
+        files = {}
+        for kind in ("albedo", "orm", "normal", "emission"):
+            source = getattr(surface, kind)
+            if source is None:
+                continue
+            target = self.out(surface) / "textures" / (source.stem.lower() + ".png")
+            if not target.exists():
+                surfaces.save_texture(source, target, size, normal=kind == "normal",
+                                      cooler=(surface.name, kind) in COOLER)
+            files[kind] = res(target)
+        return files
+
+
+def save_palette(names, library, folder):
+    rows = {"albedo": np.zeros((4, PALETTE_SIZE, 3)), "orm": np.ones((4, PALETTE_SIZE, 3)),
+            "emission": np.zeros((4, PALETTE_SIZE, 3))}
+    for index, name in enumerate(names):
+        surface = library.all[name.replace(reactor.FLOOR, "")]
+        rows["albedo"][:, index] = surface.color
+        rows["orm"][:, index] = (1.0, surface.roughness, surface.metallic)
+        # Up to an energy of 4, in the square root to keep the dim ones.
+        rows["emission"][:, index] = np.array(surface.glow) * min(surface.energy / 4.0, 1.0) ** (1 / 2.2)
+    files = {}
+    for kind, pixels in rows.items():
+        path = folder / f"palette_{kind}.png"
+        Image.fromarray(np.round(np.clip(pixels, 0, 1) * 255).astype(np.uint8)).save(path)
+        surfaces.texture_import(path, compressed=False, mipmaps=False)
+        files[kind] = res(path)
+    flat = surfaces.Surface("flat")
+    flat.metallic, flat.energy, flat.emission = 1.0, 4.0, True
+    return flat, files
+
+
+def build_level(name, layout, library, sources, draft):
+    folder = TPS_OUT / name
+    folder.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(11)
+    parts = mesh.merge(layout.compose(*sources))
+    log(f"{name}: {sum(len(p.tris) for p in parts)} triangles")
+    corners = np.concatenate([p.p[p.tris] for p in parts])
+    seen = bake.visible_triangles(corners, layout.eyes(), rng, samples=2 if draft else 5)
+    kept, start = [], 0
+    for part in parts:
+        mask = seen[start:start + len(part.tris)]
+        start += len(part.tris)
+        if mask.any():
+            kept.append(mesh.weld(mesh.split(part.keep(mask), layout.edge_limit)))
+    parts = [p for p in kept if len(p.tris)]
+    log(f"{name}: {seen.sum()} can be seen, {sum(len(p.tris) for p in parts)} once split for the light")
+
+    # Vertices in the same place and facing the same way share the light.
+    points = np.concatenate([p.p for p in parts])
+    normals = np.concatenate([p.n for p in parts])
+    tris = np.concatenate([p.tris + o for p, o in zip(parts, np.cumsum([0] + [len(p.p) for p in parts[:-1]]))])
+    _, first, where = np.unique(np.concatenate([np.round(points, 2), np.round(normals, 1)], 1) + 0.0, axis=0,
+                                return_index=True, return_inverse=True)
+    where = where.reshape(-1)
+    plain = lambda material: library.all[material.replace(reactor.FLOOR, "")]
+    albedo = np.concatenate([np.tile(np.clip(plain(p.material).mean_albedo() * 1.5 + 0.03, 0, 0.8), (len(p.tris), 1))
+                             for p in parts])
+    lamps = layout.emitters(parts, {p.material.replace(reactor.FLOOR, ""): plain(p.material) for p in parts})
+    light, flow, tracer, look_up = bake.bake(points[tris], points[first], normals[first], where[tris], albedo, lamps,
+                                             bounces=2 if draft else 4, samples=48 if draft else 144, log=log)
+    save_floor(folder, layout, tracer, look_up, lamps, draft)
+    save_panorama(folder, layout, parts, plain, tracer, look_up, draft)
+
+    light, flow = light[where], flow[where]
+    direction = flow / (np.linalg.norm(flow, axis=1, keepdims=True) + 1e-9)
+    color = bake.encode_light(light, np.linalg.norm(flow, axis=1))
+    uv2 = bake.encode_direction(direction)
+    extras, start = {}, 0
+    for part in parts:
+        extras[part.material] = part, color[start:start + len(part.p)], uv2[start:start + len(part.p)]
+        start += len(part.p)
+    save_room(name, folder, extras, library, layout.solids(*sources))
+
+
+def save_room(name, folder, extras, library, solids):
+    """The model, by material and by quarter of the room, so that what is behind is not drawn."""
+    names = sorted(m for m in extras if library.all[m.replace(reactor.FLOOR, "")].is_flat)
+    flat, flat_files = save_palette(names, library, folder)
+    writer, groups, materials = gltf.Writer(), {}, {}
+    for material, (part, color, uv2) in extras.items():
+        floor = reactor.FLOOR if material.endswith(reactor.FLOOR) else ""
+        if material in names:
+            part = gltf.Part("flat" + floor, part.p, part.n, np.tile([(names.index(material) + 0.5) / PALETTE_SIZE, 0.5],
+                                                                      (len(part.p), 1)), part.tris)
+        groups.setdefault(part.material, []).append((part, color, uv2))
+    for material, pieces in sorted(groups.items()):
+        whole = mesh.merge([p for p, _, _ in pieces])[0]
+        color, uv2 = np.concatenate([c for _, c, _ in pieces]), np.concatenate([u for _, _, u in pieces])
+        base = material.replace(reactor.FLOOR, "")
+        surface, files = (flat, flat_files) if base == "flat" else (library.all[base], None)
+        files = files or library.textures(surface)
+        clean = material.replace(reactor.FLOOR, "_floor").lower()
+        target = folder / "materials" / f"{clean}.tres"
+        surfaces.save_room_material(surface, files, target, floor=material.endswith(reactor.FLOOR))
+        materials[clean] = res(target)
+        centers = whole.centers()
+        quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
+        # Few triangles are not worth more draw calls.
+        if len(whole.tris) < 2500:
+            quarter[:] = 0
+        for index in np.unique(quarter):
+            used, tris = np.unique(whole.tris[quarter == index], return_inverse=True)
+            piece = gltf.Part(clean, whole.p[used], whole.n[used], whole.uv[used], tris.reshape(-1, 3))
+            writer.add_mesh(f"{clean}_{index}", [(piece, {"color": color[used], "uv2": uv2[used]})])
+    calls = len(writer.json["nodes"])
+    for index, (place, size) in enumerate(solids):
+        writer.add_box(f"solid_{index}", place, size)
+    path = folder / f"{name}.glb"
+    writer.save(path)
+    surfaces.model_import(path, materials, lods=False)
+    log(f"{name}: {path.stat().st_size / 1e6:.1f} MB, {calls} draw calls")
+
+
+def save_floor(folder, layout, tracer, look_up, lamps, draft):
+    """The light of the floor, seen from above, with more detail than its vertices allow."""
+    size, coarse = (512, 128) if draft else (1024, 256)
+
+    def grid(count):
+        steps = (np.arange(count) + 0.5) / count * 2 * layout.FLOOR_HALF - layout.FLOOR_HALF
+        x, z = np.meshgrid(steps, steps)
+        points = np.stack([x.ravel(), np.full(count * count, 0.02), z.ravel()], 1)
+        return points, np.tile([0.0, 1.0, 0.0], (count * count, 1))
+
+    points, up = grid(size)
+    direct, flow = bake.direct_light(tracer, points, up, lamps, np.random.default_rng(7))
+    points, up = grid(coarse)
+    bounced, bounced_flow, inside = bake.bounced_light(tracer, points, up, look_up, 64 if draft else 256)
+    bounced, bounced_flow = bake.fill_grid(bounced, bounced_flow, inside > 0.3, coarse)
+    grow = lambda values: np.stack([np.asarray(Image.fromarray(values[:, i].reshape(coarse, coarse).astype(np.float32))
+                                               .resize((size, size), Image.BICUBIC)).ravel() for i in range(3)], 1)
+    light = np.clip(direct + grow(bounced), 0, None)
+    flow = (flow + grow(bounced_flow)) / np.maximum(light.sum(1, keepdims=True), 1e-6)
+    pixels = bake.encode_light(light, np.linalg.norm(flow, axis=1))[:, :3].astype(np.uint8).reshape(size, size, 3)
+    Image.fromarray(pixels).save(folder / "floor_light.png", optimize=True)
+    # The floor looks up: x and z are enough, and their length says how one-sided the light is.
+    slope = np.round((flow * 0.5 + 0.5) * 255).clip(0, 255).astype(np.uint8).reshape(size, size, 3)
+    Image.fromarray(slope).resize((coarse, coarse), Image.BOX).save(folder / "floor_flow.png", optimize=True)
+    for name in ("floor_light", "floor_flow"):
+        surfaces.texture_import(folder / f"{name}.png", compressed=False)
+    log("light of the floor")
+
+
+def save_panorama(folder, layout, parts, plain, tracer, look_up, draft):
+    """What surrounds the center of the room: it lights what moves, and the metals reflect it."""
+    height, width = 256, 512
+    v, u = np.mgrid[0:height, 0:width]
+    pitch = np.pi / 2 - (v.ravel() + 0.5) / height * np.pi
+    yaw = (u.ravel() + 0.5) / width * 2 * np.pi
+    directions = np.stack([-np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch)], 1)
+    eye = np.array(layout.PANORAMA_EYE, float)
+    found = tracer.hit(np.tile(eye, (len(directions), 1)), directions)
+    triangle, hits = found["primID"], np.flatnonzero(found["primID"] >= 0)
+    colors = np.zeros((len(directions), 3))
+    colors[hits] = look_up(triangle[hits], found["u"][hits], found["v"][hits])
+    owner = np.repeat(np.arange(len(parts)), [len(p.tris) for p in parts])
+    uv = np.concatenate([p.uv[p.tris] for p in parts])[triangle[hits]]
+    bary = np.stack([1 - found["u"] - found["v"], found["u"], found["v"]], 1)[hits]
+    uv = (uv * bary[:, :, None]).sum(1)
+    for index, part in enumerate(parts):
+        mine, surface = owner[triangle[hits]] == index, plain(part.material)
+        if surface.emission:
+            colors[hits[mine]] += surface.sample("emission", uv[mine]) * surface.energy * 1.5
+        elif any(surface.glow):
+            colors[hits[mine]] += np.array(surface.glow) ** 2.2 * surface.energy * 1.5
+    colors += layout.core_seen_from(eye, directions, np.where(triangle >= 0, found["tfar"], 1e9))
+    bake.write_hdr(folder / "surroundings.hdr", colors.reshape(height, width, 3))
+    surfaces.texture_import(folder / "surroundings.hdr", compressed=False)
+    log("surroundings")
+
+
+def build_props(library):
+    source = gltf.Source(library.tps / "level/geometry/models/props.glb")
+    writer, used = gltf.Writer(), set()
+    for name, pieces in PROPS.items():
+        parts = mesh.merge(reactor.loose(source, pieces))
+        writer.add_mesh(name, [(mesh.weld(part), None) for part in parts])
+        used |= {part.material for part in parts}
+    path = TPS_OUT / "props.glb"
+    writer.save(path)
+    surfaces.model_import(path, {name: standard(library, name) for name in used})
+    log(f"props: {path.stat().st_size / 1e6:.1f} MB")
+
+
+def standard(library, name):
+    surface = library.all[name]
+    target = library.out(surface) / "materials" / f"{name.lower()}.tres"
+    surfaces.save_standard_material(surface, library.textures(surface), target)
+    return res(target)
+
+
+def build_characters(library):
+    tps = library.tps
+    for name, model, textures, prefix, material, animations in (
+            ("player", "player/model/player.glb", "player/textures", "player_robot", "playerobot", PLAYER_ANIMATIONS),
+            ("red_robot", "enemies/red_robot/model/red_robot.glb", "enemies/red_robot/textures", "red_robot",
+             "EvilRobo", ROBOT_ANIMATIONS)):
+        surface = surfaces.Surface(material)
+        surface.albedo = tps / textures / f"{prefix}_albedo.png"
+        surface.orm = tps / textures / f"{prefix}_orm.png"
+        surface.normal = tps / textures / f"{prefix}_normal.png"
+        surface.emission = next((tps / textures).glob(f"{prefix}_emissi*.png"))
+        surface.metallic, surface.energy = 0.5, 3.0
+        library.all[material] = surface
+        materials = {material: standard(library, material)}
+        plain = surfaces.Surface("robotemitter" if name == "player" else "ShadelessBlack")
+        plain.color, plain.roughness = ((0.2, 0.39, 0.64), 0.1) if name == "player" else ((0.0, 0.0, 0.0), 0.6)
+        if name == "player":
+            plain.glow, plain.energy = (0.1, 0.65, 1.0), 2.5
+        library.all[plain.name] = plain
+        materials[plain.name] = standard(library, plain.name)
+        path = TPS_OUT / f"{name}.glb"
+        gltf.filter_animations(tps / model, path, animations)
+        surfaces.model_import(path, materials)
+        log(f"{name}: {path.stat().st_size / 1e6:.1f} MB")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--tps", type=Path, required=True)
+    parser.add_argument("--megakit", type=Path, required=True, help="the folder with Textures and glTF")
+    parser.add_argument("--only", choices=("props", "characters", "reactor"))
+    parser.add_argument("--draft", action="store_true")
+    options = parser.parse_args()
+    commit = subprocess.run(["git", "-C", options.tps, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    if commit != TPS_COMMIT:
+        sys.exit(f"import_assets.py: {options.tps} is at '{commit}', not at {TPS_COMMIT}")
+    library = Library(options.tps, options.megakit)
+    for folder, license_file, source in ((TPS_OUT, options.tps / "LICENSE.md", TPS_SOURCE),
+                                         (KIT_OUT, options.megakit / "License_Standard.txt", KIT_SOURCE)):
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(license_file, folder / "LICENSE")
+        (folder / "SOURCE.txt").write_text(source)
+    if options.only in (None, "characters"):
+        build_characters(library)
+    if options.only in (None, "props"):
+        build_props(library)
+    if options.only in (None, "reactor"):
+        for name in ("core_inner_noise", "core_inner_noise2"):
+            surfaces.save_texture(options.tps / "level/textures/structure/Core" / f"{name}.png",
+                                  TPS_OUT / "textures" / f"{name}.png", size=512, gray=True)
+        models = options.tps / "level/geometry/models"
+        build_level("reactor", reactor, library,
+                    (gltf.Source(models / "core.glb"), gltf.Source(models / "props.glb")), options.draft)
+
+
+if __name__ == "__main__":
+    main()

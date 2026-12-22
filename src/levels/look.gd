@@ -1,0 +1,164 @@
+class_name Look
+extends Node3D
+## Light and air of a level: its environment, its few real lights and the materials of
+## its fixed parts, which already carry their own light (see tools/import_assets.py).
+## The real lights are for what moves; only the key light reaches the floor too, to cast
+## the shadows of the ones that walk on it.
+
+const CONTACT_SHADER: Shader = preload("res://src/levels/contact.gdshader")
+## Over the floor, so that they do not flicker together.
+const CONTACT_HEIGHT: float = 0.015
+const LOW: StringName = &"low"
+const MEDIUM: StringName = &"medium"
+const HIGH: StringName = &"high"
+## Render layers. What moves stays in the first one, the default.
+const LAYER_MOVING: int = 1
+const LAYER_FLOOR: int = 1 << 1
+const LAYER_ROOM: int = 1 << 2
+const FLOOR_MARK: String = "_floor"
+
+# What all the levels share, so that they look like the same station. It is played on
+# phones, often in daylight: the middle of any view has to be around 70-110 of 255, with
+# less than 15% of it under 20. tools/luminance.py measures it on screenshots.
+const EXPOSURE: float = 2.1
+## Forward+ and its fog come out brighter than Mobile with the same light.
+const EXPOSURE_FORWARD_PLUS: float = 1.65
+const CONTRAST: float = 1.32
+const SATURATION: float = 1.3
+## Added to the light of the fixed parts, and strength of the panorama on what moves.
+## The glowing parts were tuned with another exposure.
+const EMISSION: float = 0.6
+const FILL_COLOR: Color = Color(0.62, 0.8, 1.0)
+const FILL: float = 0.17
+const AMBIENT: float = 1.15
+const FOG_COLOR: Color = Color(0.2, 0.25, 0.32)
+const FOG_DENSITY: float = 0.005
+
+static var _contact_mesh: QuadMesh
+
+var environment: Environment = Environment.new()
+var key: DirectionalLight3D = DirectionalLight3D.new()
+
+var _lamps: Array[OmniLight3D] = []
+var _materials: Array[ShaderMaterial] = []
+
+
+## surroundings: a panorama of the level, which lights what moves and shines on the metals.
+func _init(surroundings: Texture2D) -> void:
+	name = "Look"
+	var panorama: PanoramaSkyMaterial = PanoramaSkyMaterial.new()
+	panorama.panorama = surroundings
+	var sky: Sky = Sky.new()
+	sky.sky_material = panorama
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	environment.sky = sky
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = FOG_COLOR * 0.35
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = AMBIENT
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	environment.tonemap_exposure = EXPOSURE_FORWARD_PLUS if _is_forward_plus() else EXPOSURE
+	environment.tonemap_agx_contrast = CONTRAST
+	environment.fog_enabled = true
+	environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	environment.fog_light_color = FOG_COLOR
+	environment.fog_density = FOG_DENSITY
+	environment.fog_sky_affect = 0.0
+	environment.ssao_radius = 0.7
+	environment.ssao_intensity = 2.6
+	environment.glow_enabled = true
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	environment.glow_hdr_threshold = 1.0
+	environment.glow_bloom = 0.04
+	environment.adjustment_enabled = true
+	environment.adjustment_saturation = SATURATION
+	var world: WorldEnvironment = WorldEnvironment.new()
+	world.environment = environment
+	add_child(world)
+
+	key.light_cull_mask = LAYER_MOVING | LAYER_FLOOR
+	key.shadow_enabled = true
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	key.directional_shadow_max_distance = 38.0
+	key.shadow_blur = 1.2
+	# The panorama already gives the floor its shine.
+	key.light_specular = 0.15
+	key.light_volumetric_fog_energy = 0.3
+	# The default ones leave the shadow of a foot away from it.
+	key.shadow_bias = 0.03
+	key.shadow_normal_bias = 0.6
+	add_child(key)
+
+
+## The dark spot under something of that size, to add as a child at its feet. It ties to
+## the floor what the shadow of the key light, thrown far away, leaves floating, and it
+## is the only shadow in low quality. Its owner hides it when it leaves the floor.
+static func contact_shadow(size: Vector2) -> MeshInstance3D:
+	if _contact_mesh == null:
+		var material: ShaderMaterial = ShaderMaterial.new()
+		material.shader = CONTACT_SHADER
+		_contact_mesh = QuadMesh.new()
+		_contact_mesh.orientation = PlaneMesh.FACE_Y
+		_contact_mesh.material = material
+	var spot: MeshInstance3D = MeshInstance3D.new()
+	spot.name = "ContactShadow"
+	spot.mesh = _contact_mesh
+	spot.position.y = CONTACT_HEIGHT
+	spot.scale = Vector3(size.x, 1.0, size.y)
+	spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return spot
+
+
+## Prepares the fixed parts. values: what their shaders need to know about this level.
+func dress(model: Node3D, values: Dictionary[StringName, Variant]) -> void:
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var part: MeshInstance3D = node as MeshInstance3D
+		# The baked light has their shadows.
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.layers = LAYER_ROOM
+		for surface: int in part.mesh.get_surface_count():
+			var material: ShaderMaterial = part.mesh.surface_get_material(surface) as ShaderMaterial
+			if material == null:
+				push_error("%s has no level material" % part.name)
+				continue
+			if material.resource_name.ends_with(FLOOR_MARK):
+				part.layers = LAYER_FLOOR
+			if material not in _materials:
+				_materials.append(material)
+				material.set_shader_parameter(&"fill_light", FILL_COLOR * FILL)
+				material.set_shader_parameter(&"lamp_energy", EMISSION)
+				for value: StringName in values:
+					material.set_shader_parameter(value, values[value])
+
+
+## A light without shadows, only for what moves.
+func add_lamp(at: Vector3, color: Color, energy: float, reach: float) -> OmniLight3D:
+	var lamp: OmniLight3D = OmniLight3D.new()
+	lamp.position = at
+	lamp.light_color = color
+	lamp.light_energy = energy
+	lamp.omni_range = reach
+	lamp.omni_attenuation = 0.7
+	lamp.light_cull_mask = LAYER_MOVING
+	add_child(lamp)
+	_lamps.append(lamp)
+	return lamp
+
+
+func apply_quality(quality: StringName) -> void:
+	var is_high: bool = quality == HIGH
+	key.shadow_enabled = quality != LOW
+	environment.glow_enabled = quality != LOW
+	environment.glow_intensity = 0.9 if is_high else 0.75
+	# The Mobile renderer has none of these.
+	var has_all: bool = is_high and _is_forward_plus()
+	environment.ssao_enabled = has_all
+	environment.volumetric_fog_enabled = has_all
+	for lamp: OmniLight3D in _lamps:
+		lamp.light_volumetric_fog_energy = 0.35 if has_all else 0.0
+
+
+func _is_forward_plus() -> bool:
+	return RenderingServer.get_current_rendering_method() == "forward_plus"

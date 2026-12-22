@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 
 readonly PAGE_SIZE=$((16 * 1024))
 # Everything the game needs. Any other packed file is a leak (tests, docs, tools...).
-readonly PACKED_FILES='^(LICENSE|THIRD_PARTY_LICENSES\.txt|build_info\.txt|src/.+\.(gdc|gd\.remap|gdshader)|scenes/.+\.remap|icon\.svg(\.import)?|project\.binary|\.godot/(global_script_class_cache\.cfg|uid_cache\.bin|(exported|imported)/.+))$'
+readonly PACKED_FILES='^(LICENSE|THIRD_PARTY_LICENSES\.txt|build_info\.txt|src/.+\.(gdc|gd\.remap|gdshader|gdshaderinc)|assets/.+\.(import|tres\.remap)|scenes/.+\.remap|icon\.svg(\.import)?|project\.binary|\.godot/(global_script_class_cache\.cfg|uid_cache\.bin|(exported|imported)/.+))$'
 # Added to the assets by the Android export and by Gradle.
 readonly ANDROID_FILES='^(_cl_|assets\.sparsepck|dexopt/baseline\.profm?)$'
 readonly KEY_FILES='(\.(keystore|jks|p12|pfx|pem|key|idsig)|export_credentials\.cfg)$'
