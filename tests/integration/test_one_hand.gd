@@ -844,6 +844,10 @@ func test_every_button_is_reached_by_keys() -> void:
 		await _reach(_campaign.choice_menu)
 		_campaign.choice_menu.buttons[2].pressed.emit()
 		await _reach(_campaign.choice_menu, "confirming")
+		for step: Dictionary in _campaign.model.story.steps:
+			if step["type"] == &"ask":
+				_campaign.choice_menu.present(step["prompt"], step["options"], false)
+				await _reach(_campaign.choice_menu, step["id"])
 		_teardown()
 
 
