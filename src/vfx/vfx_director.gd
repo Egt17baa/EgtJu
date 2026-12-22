@@ -9,7 +9,6 @@ extends Node3D
 
 const CYAN: Color = Color(0.15, 0.75, 1.0)
 const VIOLET: Color = Color(0.5, 0.15, 1.0)
-const MAGENTA: Color = Color(0.95, 0.2, 0.95)
 const ORCHID: Color = Color(0.85, 0.2, 1.0)
 const PALE: Color = Color(0.65, 0.8, 1.0)
 
@@ -26,8 +25,6 @@ const DEATH_SLOW_SECONDS: float = 0.7
 ## Moment of the player's end when the hole collapses, in real seconds.
 const COLLAPSE_SECONDS: float = 0.62
 const FLASH_FADE: float = 3.2
-const WARM_FRAMES: int = 4
-const COVER_FADE: float = 4.0
 ## From this load on, sparks jump between the hole and the pieces.
 const ARC_LOAD: float = 0.45
 const ARC_SECONDS: float = 0.14
@@ -49,8 +46,6 @@ var trails: EffectPool
 var lights: EffectPool
 
 var _flash: ColorRect
-var _cover: ColorRect
-var _warm_frames: int = 0
 var _dummies: Array[Node] = []
 var _arc_time: float = 0.0
 ## Real seconds since the player's end; negative while alive.
@@ -72,9 +67,7 @@ func _ready() -> void:
 	bolts = EffectPool.new(self, BOLTS, func() -> Effect: return Lightning.new())
 	trails = EffectPool.new(self, TRAILS, func() -> Effect: return Trail.new())
 	lights = EffectPool.new(self, LIGHTS, func() -> Effect: return BlastLight.new())
-	# One above the game and below the interface; the other, above it all.
-	_flash = _add_screen(0)
-	_cover = _add_screen(2)
+	_add_flash()
 
 	vortex.absorbed.connect(_on_absorbed)
 	vortex.launched.connect(_on_launched)
@@ -94,15 +87,19 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var real: float = delta / Engine.time_scale
 	if not is_warm:
-		_warm_frames += 1
-		if _warm_frames > WARM_FRAMES:
-			_end_warm_up()
 		return
-	_fade(_cover, COVER_FADE * real)
-	_fade(_flash, FLASH_FADE * real)
+	if _flash.visible:
+		_flash.color.a -= FLASH_FADE * real
+		_flash.visible = _flash.color.a > 0.0
 	_add_arcs(delta)
 	if _death_time >= 0.0:
 		_play_death(real)
+
+
+func _notification(what: int) -> void:
+	# It would stay there, whiter than the menu.
+	if what == NOTIFICATION_PAUSED and _flash != null:
+		_flash.hide()
 
 
 func _apply_settings() -> void:
@@ -110,7 +107,9 @@ func _apply_settings() -> void:
 	var is_low: bool = quality == SettingsData.Quality.LOW
 	var reduced: bool = Settings.data.reduce_flashes
 	black_hole.apply_quality(quality)
+	black_hole.is_soft = reduced
 	Shockwave.distorts = not is_low
+	Shockwave.soft = reduced
 	Explosion.few_particles = is_low
 	Explosion.soft_flash = reduced
 	BlastLight.soft = reduced
@@ -175,9 +174,9 @@ func _on_shielded(at: Vector3) -> void:
 
 
 func _on_overloaded(at: Vector3) -> void:
-	# Behind the player, who has to stay in view.
+	# Behind the player, who has to stay in view. One wave only: with a second ring,
+	# a third of the screen would flash more than three times in a second.
 	_blast(black_hole.center(), 1.3, 15.0, ORCHID, VIOLET, true)
-	_ring(at, Vector3.UP, 7.0, MAGENTA, 0.9)
 	_strike_around(at, 9, 9.0)
 	_flash_screen(0.55)
 	shake.add(1.0)
@@ -222,13 +221,12 @@ func _on_game_over(_score: int, _best: int) -> void:
 func _on_restarted() -> void:
 	warp.cancel()
 	shake.stop()
-	black_hole.reset()
 	_death_time = -1.0
 	player.show_swallowed(0.0, Vector3.ZERO)
 	_flash.hide()
+	# The first game starts during the warm-up, which has to be seen whole.
 	if is_warm:
-		for pool: EffectPool in _pools():
-			pool.stop()
+		_clear()
 
 
 ## The color of the piece. Magenta would turn red over the lights of the city.
@@ -299,28 +297,31 @@ func _nearness(at: Vector3) -> float:
 	return clampf(1.0 - at.distance_to(player.global_position) / 35.0, 0.15, 1.0)
 
 
-func _fade(screen: ColorRect, amount: float) -> void:
-	if screen.visible:
-		screen.color.a -= amount
-		screen.visible = screen.color.a > 0.0
+func _clear() -> void:
+	for pool: EffectPool in _pools():
+		pool.stop()
+	black_hole.reset()
 
 
-func _add_screen(layer: int) -> ColorRect:
+func _add_flash() -> void:
+	# Above the game and below the interface.
 	var canvas: CanvasLayer = CanvasLayer.new()
-	canvas.layer = layer
+	canvas.layer = 0
 	add_child(canvas)
-	var screen: ColorRect = ColorRect.new()
-	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	screen.hide()
-	canvas.add_child(screen)
-	return screen
+	_flash = ColorRect.new()
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_flash.hide()
+	canvas.add_child(_flash)
 
 
 ## Draws every kind of effect, a drone and a shot in front of the camera.
 func _start_warm_up() -> void:
-	_cover.color = Color(0.02, 0.015, 0.06)
-	_cover.show()
+	var cover: WarmUpCover = WarmUpCover.new()
+	# Above it all.
+	cover.layer = 2
+	cover.ended.connect(_end_warm_up)
+	add_child(cover)
 	var at: Vector3 = player.global_position + Vector3(0, 2, -6)
 	for bends: bool in [true, false] as Array[bool]:
 		(shockwaves.next() as Shockwave).play_blast(at, 1.0, CYAN, 9.0, bends)
@@ -344,6 +345,4 @@ func _end_warm_up() -> void:
 	for dummy: Node in _dummies:
 		dummy.queue_free()
 	_dummies.clear()
-	for pool: EffectPool in _pools():
-		pool.stop()
-	black_hole.reset()
+	_clear()

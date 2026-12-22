@@ -8,6 +8,8 @@ const VOICES: int = 12
 ## A sound does not start again before this, in milliseconds of real time: many at
 ## once are only louder.
 const LEAST_GAP: int = 45
+## Room for several at once. The limiter of Settings takes care of the rest.
+const LEVEL_DB: float = -3.0
 const PITCH_SPREAD: float = 0.09
 const AMBIENT_DB: float = -17.0
 const HUM_DB: float = -13.0
@@ -24,8 +26,8 @@ var session: GameSession
 var player: Player
 var vortex: Vortex
 
+## The one that started the longest ago comes first.
 var _voices: Array[AudioStreamPlayer3D] = []
-var _next_voice: int = 0
 var _last_played: Dictionary[StringName, int] = {}
 var _ambient: AudioStreamPlayer = AudioStreamPlayer.new()
 ## The same loop, higher: the voice of the vortex, which rises with the load.
@@ -41,7 +43,7 @@ func _ready() -> void:
 	for i: int in VOICES:
 		var voice: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
 		voice.unit_size = 14.0
-		voice.max_db = 0.0
+		voice.max_db = LEVEL_DB
 		voice.panning_strength = 0.6
 		voice.attenuation_filter_db = 0.0
 		add_child(voice)
@@ -88,6 +90,11 @@ func _process(delta: float) -> void:
 	_warn(delta)
 
 
+## Null while it is still being made.
+static func sound(kind: StringName) -> AudioStreamWAV:
+	return _bank.get(kind)
+
+
 ## Plays it somewhere, each time at a slightly different pitch. With no free voice
 ## it takes the one that has been playing the longest.
 func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> void:
@@ -95,11 +102,13 @@ func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 
 	if not _bank.has(kind) or now - _last_played.get(kind, -LEAST_GAP) < LEAST_GAP:
 		return
 	_last_played[kind] = now
-	var voice: AudioStreamPlayer3D = _voices[_next_voice]
-	_next_voice = (_next_voice + 1) % VOICES
+	var place: int = maxi(_voices.find_custom(
+			func(one: AudioStreamPlayer3D) -> bool: return not one.playing), 0)
+	var voice: AudioStreamPlayer3D = _voices.pop_at(place)
+	_voices.append(voice)
 	voice.stream = _bank[kind]
 	voice.global_position = at
-	voice.volume_db = volume_db
+	voice.volume_db = volume_db + LEVEL_DB
 	voice.pitch_scale = pitch * randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD) \
 			* lerpf(0.6, 1.0, Engine.time_scale)
 	voice.play()

@@ -12,8 +12,14 @@ const SAVE_SECONDS: float = 0.5
 ## By quality, from low to high.
 const RENDER_SCALES: Array[float] = [0.7, 0.85, 1.0]
 const SHADOW_SIZES: Array[int] = [1024, 2048, 4096]
-const ANTIALIASING: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X]
+## Not in medium, the one for phones: along with the effects that read the screen, it
+## is the worst case for their GPUs. FXAA smooths the edges there.
+const MULTISAMPLING: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X]
+const SCREEN_SPACE_AA: Array[Viewport.ScreenSpaceAA] = [Viewport.SCREEN_SPACE_AA_DISABLED,
+		Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_DISABLED]
 const DEBRIS_CAPS: Array[int] = [30, 40, 80]
+## Loudest that everything together can be.
+const CEILING_DB: float = -0.5
 
 var data: SettingsData = SettingsData.new()
 var path: String = PATH
@@ -26,6 +32,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
 	load_file()
+	# Many sounds at once add up to more than the output can take.
+	var limiter: AudioEffectHardLimiter = AudioEffectHardLimiter.new()
+	limiter.ceiling_db = CEILING_DB
+	AudioServer.add_bus_effect(0, limiter)
 	_apply_engine()
 
 
@@ -85,7 +95,8 @@ func save_file() -> void:
 func _apply_engine() -> void:
 	var root: Window = get_tree().root
 	root.scaling_3d_scale = RENDER_SCALES[data.quality]
-	root.msaa_3d = ANTIALIASING[data.quality]
+	root.msaa_3d = MULTISAMPLING[data.quality]
+	root.screen_space_aa = SCREEN_SPACE_AA[data.quality]
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[data.quality], true)
 	_apply_volume()
 

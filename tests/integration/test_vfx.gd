@@ -13,6 +13,70 @@ var _settings_path: String
 var _settings_data: SettingsData
 
 
+func test_a_pause_while_loading_does_not_leave_the_screen_black() -> void:
+	await _setup(false)
+	_session.set_paused(true)
+	check(not _vfx.is_warm, "still loading")
+	await _frames(40)
+	check(_vfx.is_warm, "it goes on during the pause")
+	for screen: Node in _vfx.find_children("*", "ColorRect", true, false):
+		check(not (screen as ColorRect).is_visible_in_tree(), "nothing covers the menu")
+	_teardown()
+
+
+func test_everything_is_drawn_while_loading() -> void:
+	await _setup(false)
+	for frame: int in 3:
+		check(not _vfx.is_warm, "still loading")
+		for part: String in ["_core", "_threads", "_swirl", "_light"] as Array[String]:
+			check((_vfx.black_hole.get(part) as Node3D).is_visible_in_tree(), "frame %d: %s" % [frame, part])
+		for pool: EffectPool in _vfx.call("_pools") as Array[EffectPool]:
+			check(pool.playing() > 0, "frame %d: every kind of effect" % frame)
+		await _frames(1)
+	_teardown()
+
+
+func test_a_flash_does_not_stay_during_a_pause() -> void:
+	await _setup()
+	_vortex.overloaded.emit(_player.vortex_center())
+	check((_vfx.get("_flash") as ColorRect).visible, "a flash")
+	_session.set_paused(true)
+	check(not (_vfx.get("_flash") as ColorRect).visible, "not over the menu")
+	_teardown()
+
+
+func test_the_sound_never_goes_over_the_top() -> void:
+	var limiters: int = 0
+	for i: int in AudioServer.get_bus_effect_count(0):
+		var limiter: AudioEffectHardLimiter = AudioServer.get_bus_effect(0, i) as AudioEffectHardLimiter
+		if limiter != null and AudioServer.is_bus_effect_enabled(0, i):
+			limiters += 1
+			check(limiter.ceiling_db < 0.0, "below full scale")
+	check_eq(limiters, 1, "one, however many games have started")
+
+
+func test_a_free_voice_comes_before_the_oldest() -> void:
+	await _setup()
+	var audio: AudioDirector = _main.get_node("World/Audio")
+	var bank: Dictionary[StringName, AudioStreamWAV] = audio.get("_bank")
+	var start: int = Time.get_ticks_msec()
+	while bank.size() < Synth.SECONDS.size() and Time.get_ticks_msec() - start < 5000:
+		await _frames(1)
+	var voices: Array[AudioStreamPlayer3D] = []
+	voices.assign(audio.get("_voices") as Array)
+	for i: int in AudioDirector.VOICES:
+		_play(audio, &"burst")
+	for i: int in range(1, AudioDirector.VOICES):
+		voices[i].stop()
+	_play(audio, &"absorb")
+	check_eq(voices[0].stream, bank[&"burst"], "the long one goes on")
+	for i: int in AudioDirector.VOICES - 2:
+		_play(audio, &"burst")
+	_play(audio, &"hurt")
+	check_eq(voices[0].stream, bank[&"hurt"], "then, the oldest one")
+	_teardown()
+
+
 func test_restarting_in_slow_motion() -> void:
 	await _setup()
 	_kill_last()
@@ -68,6 +132,7 @@ func test_reduced_flashes() -> void:
 	Settings.data.reduce_flashes = true
 	Settings.apply()
 	check(full > 0.0, "it shakes")
+	check(Shockwave.soft and _vfx.black_hole.is_soft, "dimmer waves and swirl")
 	check_near(_vfx.shake.offset().length(), full * 0.3, 0.0001)
 	_kill_last()
 	_vortex.overloaded.emit(_player.vortex_center())
@@ -77,6 +142,7 @@ func test_reduced_flashes() -> void:
 		await _frames(1)
 	Settings.data.reduce_flashes = false
 	Settings.apply()
+	check(not Shockwave.soft and not _vfx.black_hole.is_soft, "as bright as before")
 	_vortex.overloaded.emit(_player.vortex_center())
 	check(_vfx.bolts.playing() > 0, "with lightning")
 	check((_vfx.get("_flash") as ColorRect).visible, "with a flash")
@@ -126,8 +192,7 @@ func test_the_hole_grows_with_the_load_and_clears_the_crosshair() -> void:
 
 
 func test_red_orange_is_only_for_the_shots() -> void:
-	var colors: Array[Color] = [VfxDirector.CYAN, VfxDirector.VIOLET, VfxDirector.MAGENTA,
-			VfxDirector.ORCHID, VfxDirector.PALE]
+	var colors: Array[Color] = [VfxDirector.CYAN, VfxDirector.VIOLET, VfxDirector.ORCHID, VfxDirector.PALE]
 	for color: Color in colors:
 		check(color.h > 0.4 and color.h < 0.9, "%s is not red" % color)
 	check(Projectile.COLOR.h < 0.1, "but shots are")
@@ -161,6 +226,16 @@ func test_low_quality_is_lighter() -> void:
 	Settings.apply()
 	check_near(root.scaling_3d_scale, 1.0)
 	check(Shockwave.distorts, "and back")
+	_teardown()
+
+
+func test_medium_quality_does_not_mix_distortion_and_multisampling() -> void:
+	await _setup()
+	Settings.data.quality = SettingsData.Quality.MEDIUM
+	Settings.apply()
+	check(Shockwave.distorts, "the air bends")
+	check_eq(tree.root.msaa_3d, Viewport.MSAA_DISABLED)
+	check_eq(tree.root.screen_space_aa, Viewport.SCREEN_SPACE_AA_FXAA)
 	_teardown()
 
 
@@ -229,6 +304,7 @@ func test_settings_from_the_pause_menu() -> void:
 	_finger(1, Vector2(rect.position.x + 5.0, rect.get_center().y), false)
 	await _frames(1)
 	check_eq(Settings.data.volume, 0.0)
+	check((menu.get("_sample") as AudioStreamPlayer).playing, "it can be heard while paused")
 	check(AudioServer.is_bus_mute(0), "silence")
 	await _frames(40)
 	var file: ConfigFile = ConfigFile.new()
@@ -236,6 +312,7 @@ func test_settings_from_the_pause_menu() -> void:
 	check_eq(file.get_value("settings", "volume"), 0.0)
 	_main.call("_go_back")
 	check(not menu.visible and pause.column.visible and tree.paused, "back to the pause")
+	check_eq(tree.root.gui_get_focus_owner().get("text"), "Ajustes", "where it was")
 	_main.call("_go_back")
 	check(not tree.paused, "and to the game")
 	pause.call("_open_settings")
@@ -243,6 +320,30 @@ func test_settings_from_the_pause_menu() -> void:
 	pause.call("_open_settings")
 	_session.set_paused(false)
 	check(not menu.visible, "never left open")
+	_teardown()
+
+
+func test_settings_from_the_final_screen() -> void:
+	await _setup()
+	var end: GameOver = _main.get_node("UI/GameOver")
+	_session.call("_hurt", 200.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
+	await _frames(30)
+	_press_action(&"ui_down")
+	await _frames(2)
+	_press_action(&"ui_accept")
+	await _frames(2)
+	check(end.settings_menu.visible and not end.column.visible, "in place of the score")
+	await _frames(30)
+	_main.call("_go_back")
+	check(end.visible and end.column.visible and not end.settings_menu.visible, "back to the score")
+	check_eq(tree.root.gui_get_focus_owner().get("text"), "Ajustes", "where it was")
+	_main.call("_go_back")
+	check(end.visible and not tree.paused, "which stays")
+	end.call("_open_settings")
+	_session.restart()
+	check(not end.visible and not end.settings_menu.visible, "never left open")
+	_session.call("_hurt", 200.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
+	check(end.column.visible, "the score again")
 	_teardown()
 
 
@@ -255,7 +356,8 @@ func test_the_background_is_silent() -> void:
 	_teardown()
 
 
-func _setup() -> void:
+## By default, until everything has been drawn once.
+func _setup(until_warm: bool = true) -> void:
 	_settings_path = Settings.path
 	_settings_data = Settings.data
 	Settings.path = SETTINGS_PATH
@@ -275,6 +377,8 @@ func _setup() -> void:
 	_main.set_physics_process(false)
 	_vfx = _main.get_node("World/Vfx")
 	Settings.apply()
+	if not until_warm:
+		return
 	for i: int in 30:
 		if _vfx.is_warm:
 			break
@@ -295,6 +399,12 @@ func _teardown() -> void:
 
 func _kill_last() -> void:
 	_session.enemy_killed.emit(Vector3(0, 3, -8), 100, true)
+
+
+## However soon after the last one.
+func _play(audio: AudioDirector, kind: StringName) -> void:
+	(audio.get("_last_played") as Dictionary).clear()
+	audio.play(kind, Vector3.ZERO)
 
 
 func _body() -> Node3D:

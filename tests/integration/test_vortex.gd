@@ -1,6 +1,8 @@
 extends TestCase
 
 const CENTER_HEIGHT: Vector3 = Vector3(0, 1.4, 0)
+## Half the width of the body.
+const PLAYER_RADIUS: float = 0.3
 
 var _arena: Arena
 var _player: Player
@@ -367,6 +369,32 @@ func test_overload_releases_everything_once() -> void:
 	_teardown()
 
 
+func test_running_pushes_pieces_out_of_the_way() -> void:
+	await _setup()
+	for kind: int in Debris.Kind.values():
+		_player.teleport(Vector3.ZERO)
+		var piece: Debris = _add_debris(kind, Vector3(0.1, Debris.SIZES[kind].y / 2.0, -6))
+		_player.intent.move = Vector2(0, 1)
+		var least: float = await _nearest_while_running(piece)
+		check(least > Debris.footprint_radius(kind) + PLAYER_RADIUS,
+				"kind %d: %.2f m from its middle" % [kind, least])
+		piece.free()
+	_teardown()
+
+
+func test_a_full_vortex_still_pushes_pieces_away() -> void:
+	await _setup()
+	for i: int in VortexModel.MAX_ITEMS:
+		_vortex.call("_capture", _add_debris(Debris.Kind.CRATE, _player.vortex_center() + Vector3(0, 0, 1)))
+	var piece: Debris = _add_debris(Debris.Kind.CRATE, Vector3(0.1, 0.375, -3))
+	_player.intent.absorb = true
+	_player.intent.move = Vector2(0, 1)
+	var least: float = await _nearest_while_running(piece)
+	check_eq(piece.state, Debris.State.LOOSE, "there is no room for it")
+	check(least > Debris.footprint_radius(Debris.Kind.CRATE) + PLAYER_RADIUS, "%.2f m from its middle" % least)
+	_teardown()
+
+
 func test_shield_spends_the_lightest() -> void:
 	await _setup()
 	check(not _vortex.try_shield(), "nothing to spend")
@@ -466,6 +494,16 @@ func _capture(kind: Debris.Kind) -> Debris:
 	await _until(func() -> bool: return piece.state == Debris.State.ORBITING, 60)
 	_player.intent.absorb = false
 	return piece
+
+
+## Seen from above, over a second and a half.
+func _nearest_while_running(piece: Debris) -> float:
+	var least: float = INF
+	for i: int in 90:
+		await tree.physics_frame
+		var offset: Vector3 = piece.global_position - _player.global_position
+		least = minf(least, Vector2(offset.x, offset.z).length())
+	return least
 
 
 func _add_target(at: Vector3) -> CharacterBody3D:

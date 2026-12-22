@@ -15,7 +15,7 @@ const HEIGHT: float = 3.0
 const SHOULDER: float = 1.35
 const FOV: float = 72.0
 ## The camera keeps this far from solid objects. It covers the corners of the near
-## plane, even on very wide screens.
+## plane up to a screen of 3:1. On one of 32:9 they stick out 4 cm.
 const PROBE_RADIUS: float = 0.3
 const NEAR: float = 0.12
 ## Points closer than this would make the shots cross in front of the player.

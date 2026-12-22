@@ -18,6 +18,7 @@ var _input_source: InputSource
 @onready var _ui: CanvasLayer = $UI
 @onready var _hud: Hud = $UI/Hud
 @onready var _pause_menu: PauseMenu = $UI/PauseMenu
+@onready var _game_over: GameOver = $UI/GameOver
 
 
 func _ready() -> void:
@@ -58,6 +59,8 @@ func _input(event: InputEvent) -> void:
 func _go_back() -> void:
 	if get_tree().paused:
 		_pause_menu.go_back()
+	elif _session.is_over:
+		_game_over.go_back()
 	else:
 		_session.set_paused(true)
 

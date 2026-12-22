@@ -1,12 +1,14 @@
 class_name SettingsMenu
 extends Menu
-## The settings, opened from the pause menu. Everything takes effect at once, with
+## The settings, opened from another menu. Everything takes effect at once, with
 ## the game in view behind.
 
 signal closed
 
 const QUALITIES: Array[String] = ["Baja", "Media", "Alta"]
 const ROW_WIDTH: float = 520.0
+## While the volume moves, the sample starts again this often.
+const SAMPLE_SECONDS: float = 0.15
 
 var quality_button: NeonButton
 var flashes_button: NeonButton
@@ -15,6 +17,8 @@ var volume_slider: NeonSlider
 
 var _sensitivity_text: Label
 var _volume_text: Label
+## Lets the volume be heard, also when the game is paused.
+var _sample: AudioStreamPlayer = AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -30,12 +34,14 @@ func _ready() -> void:
 	_volume_text = add_text("", 26)
 	volume_slider = _add_slider(0.0, 1.0)
 	add_button("Volver", go_back)
+	_sample.volume_db = -8.0
+	add_child(_sample)
 	_show_values()
 	sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
 	volume_slider.value_changed.connect(_on_volume_changed)
 
 
-## The pause menu below has already darkened the game.
+## The menu below has already darkened the game.
 func _draw() -> void:
 	pass
 
@@ -92,6 +98,9 @@ func _on_sensitivity_changed(value: float) -> void:
 func _on_volume_changed(value: float) -> void:
 	Settings.data.volume = value
 	_apply()
+	if not _sample.playing or _sample.get_playback_position() > SAMPLE_SECONDS:
+		_sample.stream = AudioDirector.sound(&"absorb")
+		_sample.play()
 
 
 func _apply() -> void:

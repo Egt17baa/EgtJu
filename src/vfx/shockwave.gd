@@ -2,8 +2,13 @@ class_name Shockwave
 extends Effect
 ## A wave that grows: a sphere of pushed air, a ring, or both.
 
+const SOFT_SIZE: float = 0.6
+const SOFT_POWER: float = 0.35
+
 ## Set by the director for all of them, according to the quality.
 static var distorts: bool = true
+## Fewer flashes: smaller and dimmer.
+static var soft: bool = false
 
 var _sphere: MeshInstance3D = VfxKit.instance(VfxKit.sphere(), VfxKit.material("shockwave"))
 var _ring: MeshInstance3D = VfxKit.instance(VfxKit.plane(), VfxKit.material("ring"))
@@ -39,11 +44,12 @@ func play_ring(at: Vector3, facing: Vector3, radius: float, color: Color, durati
 
 
 func _play(radius: float, color: Color, duration: float) -> void:
-	_radius = radius
+	_radius = radius * (SOFT_SIZE if soft else 1.0)
 	seconds = duration
-	_ring.scale = Vector3.ONE * radius
+	_ring.scale = Vector3.ONE * _radius
 	for part: MeshInstance3D in [_sphere, _ring] as Array[MeshInstance3D]:
 		part.set_instance_shader_parameter(&"color", color)
+		part.set_instance_shader_parameter(&"power", SOFT_POWER if soft else 1.0)
 	_start()
 
 

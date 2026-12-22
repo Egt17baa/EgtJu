@@ -20,11 +20,17 @@ const LEAN: float = 0.34
 const TILT: float = 0.03
 const GROW_RATE: float = 7.0
 const SPARK_COUNT: int = 150
+## Turns of the floor swirl. It covers much of the screen, so it never spins fast
+## enough to flicker: the hole itself shows the overload.
+const SWIRL_SPIN: float = 0.9
+const REDUCED_SWIRL_SPIN: float = 0.6
 const DEATH_SECONDS: float = 0.75
 const DEATH_RADIUS: float = 0.42
 
 var player: Player
 var vortex: Vortex
+## Fewer flashes: a dim swirl that does not change with the overload.
+var is_soft: bool = false
 
 ## The hole itself: 0 when there is none.
 var _presence: float = 0.0
@@ -33,6 +39,7 @@ var _load: float = 0.0
 var _gulp: float = 0.0
 var _time: float = 0.0
 var _spin: float = 0.0
+var _swirl_spin: float = 0.0
 ## Counts up while it swallows the player; negative when it does not.
 var _death_time: float = -1.0
 
@@ -68,7 +75,7 @@ func _process(delta: float) -> void:
 	var real: float = delta / Engine.time_scale
 	var smoothing: float = 1.0 - exp(-GROW_RATE * delta)
 	var ratio: float = vortex.model.load_ratio()
-	var is_pulling: bool = player.intent.absorb and _death_time < 0.0
+	var is_pulling: bool = player.intent.absorb and vortex.can_absorb() and _death_time < 0.0
 	_pull = lerpf(_pull, 1.0 if is_pulling else 0.0, smoothing)
 	_load = lerpf(_load, minf(ratio, 1.3), smoothing)
 	_presence = lerpf(_presence, 1.0 if is_pulling or ratio > 0.0 else 0.0, smoothing)
@@ -139,6 +146,7 @@ func _update() -> void:
 	var heat: float = vortex.model.overload_progress()
 	var radius: float = _radius()
 	_spin += get_process_delta_time() * (1.0 + 1.2 * _pull + 3.0 * heat)
+	_swirl_spin += get_process_delta_time() * (REDUCED_SWIRL_SPIN if is_soft else SWIRL_SPIN + 0.3 * heat)
 
 	# The same turn as the camera on this frame.
 	var yaw: float = player.look_yaw - player.intent.pending_look.x
@@ -174,6 +182,7 @@ func _update() -> void:
 	_swirl.visible = _threads.visible
 	if _swirl.visible:
 		_swirl.global_position = Vector3(feet.x, 0.03, feet.z)
-		_swirl_material.set_shader_parameter(&"spin", _spin)
-		_swirl_material.set_shader_parameter(&"strength", _pull * (0.45 + 0.4 * minf(_load, 1.0)))
-		_swirl_material.set_shader_parameter(&"heat", heat)
+		var strength: float = _pull * (0.45 + 0.15 * minf(_load, 1.0))
+		_swirl_material.set_shader_parameter(&"spin", _swirl_spin)
+		_swirl_material.set_shader_parameter(&"strength", strength * (0.4 if is_soft else 1.0))
+		_swirl_material.set_shader_parameter(&"heat", 0.0 if is_soft else heat)

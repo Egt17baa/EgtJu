@@ -21,6 +21,8 @@ const PULL_RESPONSE: float = 9.0
 
 ## Loose pieces get out of the player's way with a push of limited strength.
 const SHOVE_MARGIN: float = 0.7
+## More room for each m/s of the player towards the piece, to have the time to move it.
+const SHOVE_LOOKAHEAD: float = 0.17
 const SHOVE_ACCELERATION: float = 100.0
 const SHOVE_HEIGHT: float = 2.0
 
@@ -86,14 +88,21 @@ func _physics_process(delta: float) -> void:
 	var has_burst: bool = model.tick(delta)
 	if player.intent.launch and not has_burst:
 		_launch()
-	if player.intent.absorb and _recovery <= 0.0 and not has_burst:
+	var is_pulling: bool = player.intent.absorb and can_absorb() and not has_burst
+	if is_pulling:
 		_pull(delta)
-	else:
+	# While there is room, what comes near is captured instead.
+	if not is_pulling or _orbiting.size() >= VortexModel.MAX_ITEMS:
 		_shove()
 	_move_orbits(delta)
 	if has_burst:
 		_burst()
 	player.speed_multiplier = model.speed_multiplier()
+
+
+## Not right after a burst.
+func can_absorb() -> bool:
+	return _recovery <= 0.0
 
 
 ## Spends the lightest piece to stop a hit. Returns false if there is none.
@@ -150,9 +159,11 @@ func _shove() -> void:
 		if absf(offset.y) > SHOVE_HEIGHT:
 			continue
 		offset.y = 0.0
-		var overlap: float = 1.0 - offset.length() / (Debris.footprint_radius(piece.kind) + SHOVE_MARGIN)
+		var away: Vector3 = offset.normalized()
+		var margin: float = SHOVE_MARGIN + SHOVE_LOOKAHEAD * maxf(player.velocity.dot(away), 0.0)
+		var overlap: float = 1.0 - offset.length() / (Debris.footprint_radius(piece.kind) + margin)
 		if overlap > 0.0:
-			piece.apply_central_force(offset.normalized() * SHOVE_ACCELERATION * overlap * piece.mass)
+			piece.apply_central_force(away * SHOVE_ACCELERATION * overlap * piece.mass)
 
 
 ## Steers the piece in a spiral towards the center. The heavy ones take longer.

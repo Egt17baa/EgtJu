@@ -35,6 +35,11 @@ var _dark_boxes: Array[Transform3D] = []
 var _dark_colors: PackedColorArray = []
 var _neon_boxes: Array[Transform3D] = []
 var _neon_colors: PackedColorArray = []
+## The posts of the barriers, apart: they can be between the camera and the player.
+var _post_boxes: Array[Transform3D] = []
+var _post_colors: PackedColorArray = []
+var _post_lights: Array[Transform3D] = []
+var _post_light_colors: PackedColorArray = []
 
 
 func _ready() -> void:
@@ -48,6 +53,8 @@ func _ready() -> void:
 	_add_city()
 	_add_boxes(_dark_boxes, _dark_colors, _metal_material())
 	_add_boxes(_neon_boxes, _neon_colors, _neon_material())
+	_add_boxes(_post_boxes, _post_colors, _see_through_when_near(_metal_material()))
+	_add_boxes(_post_lights, _post_light_colors, _see_through_when_near(_neon_material()))
 
 
 ## A point on the floor, at least clearance metres away from the obstacles and margin
@@ -206,8 +213,11 @@ func _add_barriers() -> void:
 		_neon(edge + Vector3.UP * BARRIER_HEIGHT, (turned * Vector3(length, 0.07, 0.07)).abs(), color * 1.6)
 		for post: int in 13:
 			var foot: Vector3 = edge + along * (post * 5.0 - HALF_SIZE)
-			_dark(foot + Vector3.UP * 1.3, Vector3(0.28, 2.6, 0.28), PALE_METAL)
-			_neon(foot + Vector3.UP * 1.3 - edge.normalized() * 0.15, Vector3(0.08, 1.5, 0.08), color * 1.3)
+			_post_boxes.append(Transform3D(Basis.from_scale(Vector3(0.28, 2.6, 0.28)), foot + Vector3.UP * 1.3))
+			_post_colors.append(PALE_METAL)
+			_post_lights.append(Transform3D(Basis.from_scale(Vector3(0.08, 1.5, 0.08)),
+					foot + Vector3.UP * 1.3 - edge.normalized() * 0.15))
+			_post_light_colors.append(color * 1.3)
 
 		var sheet: QuadMesh = QuadMesh.new()
 		sheet.size = Vector2(length, BARRIER_HEIGHT)
@@ -397,6 +407,15 @@ func _neon_material() -> StandardMaterial3D:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.vertex_color_use_as_albedo = true
+	return material
+
+
+## With the back to the edge, the camera is outside and the posts would hide the player,
+## CameraRig.DISTANCE away. Only for a few boxes: it costs more than being solid.
+func _see_through_when_near(material: StandardMaterial3D) -> StandardMaterial3D:
+	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	material.distance_fade_min_distance = 5.5
+	material.distance_fade_max_distance = 7.5
 	return material
 
 

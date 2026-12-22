@@ -1,5 +1,5 @@
 class_name GameOver
-extends Menu
+extends HubMenu
 ## The end of a game: what beat you, the score and another go.
 
 @export var session: GameSession
@@ -21,6 +21,7 @@ func _ready() -> void:
 	_score = add_text("0", 96)
 	_best = add_text("", 30, NeonTheme.DIM_TEXT)
 	add_button("Otra partida", session.restart)
+	add_settings_button()
 	add_button("Salir", get_tree().quit)
 	session.game_over.connect(_on_game_over)
 	session.restarted.connect(close)
