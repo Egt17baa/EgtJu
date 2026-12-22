@@ -5,7 +5,9 @@ extends Control
 const IDLE_COLOR: Color = Color(0.75, 0.9, 1.0)
 const ABSORB_COLOR: Color = NeonTheme.VIOLET
 const LAUNCH_COLOR: Color = NeonTheme.CYAN
-const FONT_SIZE: int = 24
+## Of the buttons as they come. It changes with them, down to what can be read.
+const FONT_SIZE: float = 24.0
+const LEAST_FONT_SIZE: int = 21
 ## Turning the phone around swaps the notch side without resizing anything,
 ## so the safe area is checked every so often.
 const AREA_CHECK_SECONDS: float = 0.5
@@ -54,9 +56,11 @@ func _draw() -> void:
 		draw_arc(origin, TouchInput.JOYSTICK_RADIUS, 0.0, TAU, 64, Color(IDLE_COLOR, 0.75), 4.0, true)
 		draw_circle(knob, 41.0, Color(NeonTheme.INK, 0.6))
 		draw_circle(knob, 38.0, Color(IDLE_COLOR, 0.8))
-	_draw_button(input.absorb_center, TouchInput.ABSORB_RADIUS, "ABSORBER", ABSORB_COLOR,
+	if input.is_one_handed:
+		return
+	_draw_button(input.absorb_center, input.absorb_radius, "ABSORBER", ABSORB_COLOR,
 			input.is_held(TouchInput.Role.ABSORB))
-	_draw_button(input.launch_center, TouchInput.LAUNCH_RADIUS, "LANZAR", LAUNCH_COLOR,
+	_draw_button(input.launch_center, input.launch_radius, "LANZAR", LAUNCH_COLOR,
 			input.is_held(TouchInput.Role.LAUNCH))
 
 
@@ -65,5 +69,6 @@ func _draw_button(center: Vector2, radius: float, text: String, color: Color, he
 	draw_circle(center, radius, Color(color, 0.45 if held else 0.12))
 	draw_arc(center, radius - 2.0, 0.0, TAU, 64, Color(color, 1.0 if held else 0.75), 4.0, true)
 	var font: Font = NeonTheme.button_font()
-	var baseline: Vector2 = center + Vector2(-radius, FONT_SIZE * 0.35)
-	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, FONT_SIZE, Color.WHITE)
+	var font_size: int = maxi(roundi(FONT_SIZE * input.launch_radius / TouchInput.LAUNCH_RADIUS), LEAST_FONT_SIZE)
+	var baseline: Vector2 = center + Vector2(-radius, font_size * 0.35)
+	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, font_size, Color.WHITE)

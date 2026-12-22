@@ -11,6 +11,8 @@ const STICK: float = 0.5
 const SYSTEM_KEYS: Array[Key] = [KEY_BACK, KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_VOLUMEMUTE]
 
 static var kind: Kind = Kind.KEYBOARD
+## The one that leaves a scene: it depends on the hand.
+static var skip_key: String = "Tab"
 
 
 ## True if it has changed with this event.

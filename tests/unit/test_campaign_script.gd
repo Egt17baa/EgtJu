@@ -69,7 +69,16 @@ func test_the_tutorial_teaches_everything_in_order() -> void:
 	var goals: Array[String] = []
 	for step: Dictionary in _steps("tutorial"):
 		for goal: Dictionary in step["goals"] as Array:
-			_check_fields(goal, ["id", "amount", "intro", "text", "touch", "desktop", "done"], [], "goal")
+			_check_fields(goal, ["id", "amount", "intro", "text", "touch", "desktop", "done"],
+					["touch_swapped", "one_hand", "one_finger", "keys_left", "keys_right"], "goal")
+			for controls: String in ["touch", "desktop", "touch_swapped", "one_finger", "keys_left", "keys_right"]:
+				if controls in ["one_finger", "keys_left", "keys_right"]:
+					check(goal.has(controls) or goal.has("one_hand"), "%s with %s" % [goal["id"], controls])
+				var hint: String = DialogueScript.hint(goal, controls)
+				check(not hint.is_empty(), "%s with %s" % [goal["id"], controls])
+				if controls in ["one_finger", "keys_left", "keys_right"]:
+					for word: String in ["ABSORBER", "LANZAR", "ratón", "clic", "stick", "pulgar", "Mantén"]:
+						check(not hint.contains(word), "%s with %s: %s" % [goal["id"], controls, hint])
 			check(float(goal["amount"]) > 0.0, "something to do")
 			goals.append(goal["id"])
 	check_eq(goals, GOALS)

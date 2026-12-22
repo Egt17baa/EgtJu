@@ -18,6 +18,9 @@ var _continue: NeonButton
 var _new: NeonButton
 var _endless: NeonButton
 var _confirm: ConfirmMenu = ConfirmMenu.new()
+var _hands: HandsMenu = HandsMenu.new()
+## What comes once they have said which hands they play with.
+var _wanted: Signal
 var _can_continue: bool = false
 
 
@@ -36,9 +39,9 @@ func _ready() -> void:
 	for label: Label in [title, tagline] as Array[Label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.add_theme_constant_override(&"line_spacing", 0)
-	_continue = add_button("", continue_pressed.emit, NeonButton.PRIMARY)
+	_continue = add_button("", _start.bind(continue_pressed), NeonButton.PRIMARY)
 	_new = add_button("", _on_new_pressed)
-	_endless = add_button("", endless_pressed.emit)
+	_endless = add_button("", _start.bind(endless_pressed))
 	for button: NeonButton in buttons:
 		button.size_flags_horizontal = Control.SIZE_FILL
 	var gap: Control = Control.new()
@@ -51,10 +54,12 @@ func _ready() -> void:
 	var settings_button: NeonButton = _add_small(row, "Ajustes", _open_settings)
 	var credits_button: NeonButton = _add_small(row, "Créditos", func() -> void: open_submenu(credits))
 	_add_small(row, "Salir", AppExit.quit.bind(get_tree()))
-	add_submenu(settings_menu, settings_button)
+	add_settings(settings_button)
 	add_submenu(credits, credits_button)
 	add_submenu(_confirm, _new)
-	_confirm.accepted.connect(new_pressed.emit)
+	add_submenu(_hands, _new)
+	_confirm.accepted.connect(_start.bind(new_pressed))
+	_hands.answered.connect(func() -> void: _wanted.emit())
 
 
 ## Dark on the side of the buttons, and clear where the character is.
@@ -97,7 +102,18 @@ func _on_new_pressed() -> void:
 	if _can_continue:
 		open_submenu(_confirm)
 	else:
-		new_pressed.emit()
+		_start(new_pressed)
+
+
+## Only the first time, also for who already played before there was a choice, it asks how
+## they play.
+func _start(wanted: Signal) -> void:
+	if Settings.data.hands_asked:
+		wanted.emit()
+		return
+	_wanted = wanted
+	_hands.set_meta(&"opener", _continue if wanted == continue_pressed else _endless if wanted == endless_pressed else _new)
+	open_submenu(_hands)
 
 
 func _add_small(row: HBoxContainer, text: String, action: Callable) -> NeonButton:

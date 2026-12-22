@@ -33,6 +33,13 @@ func update() -> void:
 	apply(TouchControls.to_canvas(DisplayServer.get_display_safe_area(), window, canvas))
 
 
+## Puts something in one of the upper corners, away from the edges.
+static func place_on_top(control: Control, is_left: bool, margin: float) -> void:
+	control.set_anchors_and_offsets_preset(PRESET_TOP_LEFT if is_left else PRESET_TOP_RIGHT,
+			PRESET_MODE_MINSIZE, roundi(margin))
+	control.grow_horizontal = GROW_DIRECTION_END if is_left else GROW_DIRECTION_BEGIN
+
+
 func apply(area: Rect2) -> void:
 	position = area.position
 	size = area.size

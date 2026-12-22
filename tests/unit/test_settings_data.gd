@@ -9,13 +9,20 @@ func test_defaults() -> void:
 	check_eq(data.reduce_flashes, false)
 	check_eq(data.sensitivity, 1.0)
 	check(data.volume > 0.0 and data.volume <= 1.0, "it sounds")
+	check_eq(data.hands, SettingsData.Hands.BOTH)
+	check(not data.is_one_handed() and not data.hands_asked and not data.auto_launch and not data.swap_sides,
+			"the controls of 0.2.0")
+	check_eq(data.button_scale, 1.0)
 
 
 func test_goes_through_a_dictionary() -> void:
 	var data: SettingsData = SettingsData.from_dict(
-			{"quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0})
+			{"quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0,
+			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true})
 	check_eq(data.to_dict(), {"quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
-			"music_volume": 0.5, "voice_volume": 0.0})
+			"music_volume": 0.5, "voice_volume": 0.0, "hands": 2, "hands_asked": true, "auto_launch": true,
+			"button_scale": 1.5, "swap_sides": true})
+	check(data.is_one_handed(), "the right one")
 	check_eq(SettingsData.from_dict(data.to_dict()).to_dict(), data.to_dict())
 
 
@@ -24,11 +31,12 @@ func test_nonsense_becomes_the_default() -> void:
 	for bad: Variant in ["x", null, NAN, INF, -INF, -5, 99, 1e30, [], {}, Vector2.ONE] as Array[Variant]:
 		var data: SettingsData = SettingsData.from_dict(
 				{"quality": bad, "reduce_flashes": bad, "sensitivity": bad, "volume": bad,
-				"music_volume": bad, "voice_volume": bad})
+				"music_volume": bad, "voice_volume": bad, "hands": bad, "hands_asked": bad, "auto_launch": bad,
+				"button_scale": bad, "swap_sides": bad})
 		check_eq(data.to_dict(), defaults, str(bad))
 	check_eq(SettingsData.from_dict({}).to_dict(), defaults)
 	check_eq(SettingsData.from_dict({"quality": 1.5}).to_dict(), defaults)
-	check_eq(SettingsData.from_dict({"reduce_flashes": 1}).to_dict(), defaults)
+	check_eq(SettingsData.from_dict({"reduce_flashes": 1, "hands": 3, "button_scale": 0.7}).to_dict(), defaults)
 
 
 func test_setting_values_keeps_them_in_range() -> void:
@@ -42,6 +50,12 @@ func test_setting_values_keeps_them_in_range() -> void:
 	data.music_volume = 3.0
 	data.voice_volume = -0.1
 	check_eq(Vector2(data.music_volume, data.voice_volume), Vector2(1, 0))
+	data.hands = 9
+	data.button_scale = 9.0
+	check_eq(data.hands, SettingsData.Hands.RIGHT)
+	check_eq(data.button_scale, 1.5)
+	data.button_scale = 0.0
+	check_eq(data.button_scale, 0.8)
 	data.volume = NAN
 	check_eq(data.volume, 0.0)
 

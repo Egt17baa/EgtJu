@@ -8,14 +8,33 @@ extends Node
 
 ## Multiplies every turn.
 var sensitivity: float = 1.0
+## Does what the player does not do. Null without a game to look at.
+var assist: Assist
+var is_one_handed: bool = false
 
 var _last_intent: PlayerIntent = PlayerIntent.new()
+
+
+## Subclasses with a _process of their own call this one.
+func _process(delta: float) -> void:
+	if is_one_handed and assist != null:
+		# On every frame, like any other turn, and not in steps.
+		_last_intent.pending_look += assist.turn(delta)
 
 
 func _notification(what: int) -> void:
 	# On resuming too: the click or key that closed the pause is not for the game.
 	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_UNPAUSED:
 		reset()
+
+
+## Takes the settings about the controls. It works at any moment.
+func configure(data: SettingsData) -> void:
+	sensitivity = data.sensitivity
+	is_one_handed = data.is_one_handed()
+	if assist != null:
+		assist.is_one_handed = is_one_handed
+		assist.auto_launch = data.auto_launch
 
 
 ## Returns a new intent. Call it exactly once per physics tick.
@@ -26,6 +45,8 @@ func poll(_delta: float) -> PlayerIntent:
 ## Forgets every held control and any pending look.
 func reset() -> void:
 	_last_intent.pending_look = Vector2.ZERO
+	if assist != null:
+		assist.reset()
 
 
 func _add_look(turn: Vector2) -> void:
@@ -38,4 +59,11 @@ func _next_intent() -> PlayerIntent:
 	intent.look = _last_intent.pending_look
 	_last_intent.pending_look = Vector2.ZERO
 	_last_intent = intent
+	return intent
+
+
+## The last thing to do with an intent: what the player does not do.
+func _helped(intent: PlayerIntent, delta: float) -> PlayerIntent:
+	if assist != null:
+		assist.help(intent, delta)
 	return intent

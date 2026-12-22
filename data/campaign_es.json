@@ -37,6 +37,10 @@
 							"text": "Muévete por el muelle",
 							"touch": "Desliza el pulgar izquierdo",
 							"desktop": "Teclas WASD o stick izquierdo",
+							"touch_swapped": "Desliza el pulgar derecho",
+							"one_finger": "Desliza un dedo por cualquier parte",
+							"keys_left": "Teclas WASD",
+							"keys_right": "Flechas",
 							"done": "Perfecto. Tanto tiempo quieto y ni un chirrido."
 						},
 						{
@@ -46,6 +50,8 @@
 							"text": "Mira a tu alrededor",
 							"touch": "Desliza el pulgar derecho",
 							"desktop": "Mueve el ratón o el stick derecho",
+							"touch_swapped": "Desliza el pulgar izquierdo",
+							"one_hand": "Camina hacia un lado: la vista gira sola",
 							"done": "¿La has visto? Esa mancha negra. Yo no me canso de mirarla."
 						},
 						{
@@ -55,6 +61,7 @@
 							"text": "Absorbe 5 piezas de chatarra",
 							"touch": "Mantén pulsado ABSORBER",
 							"desktop": "Mantén el clic derecho o LT",
+							"one_hand": "Acércate: el guante absorbe solo",
 							"done": "Eso es. Antes lo hacías sin mirar."
 						},
 						{
@@ -64,6 +71,7 @@
 							"text": "Frena un disparo con tu chatarra",
 							"touch": "Mantén ABSORBER hasta tener chatarra girando",
 							"desktop": "Mantén clic derecho o LT hasta tener chatarra girando",
+							"one_hand": "Ten chatarra girando: el guante la recoge solo",
 							"done": "¿Ves? Una pieza menos y un VEGA-7 entero. Puedes fiarte de mí."
 						},
 						{
@@ -73,6 +81,9 @@
 							"text": "Lanza 3 piezas",
 							"touch": "Apunta y pulsa LANZAR",
 							"desktop": "Apunta y haz clic izquierdo o RT",
+							"one_finger": "Da un toque corto en cualquier parte",
+							"keys_left": "Pulsa espacio",
+							"keys_right": "Pulsa Intro",
 							"done": "Qué gusto, ¿eh? Soltarse así, de golpe."
 						}
 					]

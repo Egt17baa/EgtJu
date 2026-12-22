@@ -563,14 +563,25 @@ func test_settings_from_the_pause_menu() -> void:
 	_press_action(&"ui_accept")
 	await _frames(2)
 	check_eq(Settings.data.quality, 0, "from high to low")
-	# Down to the first slider.
+	# Down to the controls, and to the only slider there.
 	for i: int in 2:
 		_press_action(&"ui_down")
 		await _frames(2)
-	check(menu.sensitivity_slider.has_focus(), "the keyboard gets there")
+	check(menu.controls_button.has_focus(), "the keyboard gets there")
+	_press_action(&"ui_accept")
+	await _frames(30)
+	check(menu.controls_menu.visible and not menu.panel.visible, "in place of the settings")
+	for i: int in 2:
+		_press_action(&"ui_down")
+		await _frames(2)
+	check(menu.controls_menu.sensitivity_slider.has_focus(), "and there too")
 	_press_action(&"ui_right")
 	await _frames(2)
 	check_near(Settings.data.sensitivity, 1.1)
+	_main.call("_go_back")
+	check(not menu.controls_menu.visible and menu.panel.visible, "back to the settings")
+	await _frames(30)
+	check(menu.controls_button.has_focus(), "where it was")
 	# The second finger, on the far left of the volume.
 	var rect: Rect2 = menu.volume_slider.get_global_rect()
 	_finger(1, Vector2(rect.position.x + 5.0, rect.get_center().y), true)

@@ -37,6 +37,7 @@ func _ready() -> void:
 	vortex.absorbed.connect(func(_piece: Debris) -> void: _count(&"absorb"))
 	vortex.launched.connect(func(_piece: Debris) -> void: _count(&"launch"))
 	vortex.shielded.connect(func(_at: Vector3) -> void: _count(&"shield"))
+	Settings.changed.connect(_on_settings_changed)
 
 
 func _physics_process(delta: float) -> void:
@@ -50,7 +51,12 @@ func _physics_process(delta: float) -> void:
 		&"move":
 			_add(Vector2(player.velocity.x, player.velocity.z).length() * delta)
 		&"look":
+			# With one hand the view turns by itself, as they walk.
 			_add(rad_to_deg(player.intent.look.length()))
+		&"absorb":
+			if Settings.data.is_one_handed() and Assist.is_full(vortex.model):
+				# A few heavy pieces are all that it takes by itself.
+				_add(_goals[_index]["amount"])
 		&"shield":
 			if _wait <= 0.0 and vortex.model.load_mass() > 0.0:
 				_wait = SHOT_SECONDS
@@ -86,6 +92,27 @@ func goal() -> StringName:
 	return _goals[_index]["id"] if is_active() and not _is_done else &""
 
 
+## With one hand the glove absorbs by itself, but not before its turn to be learned.
+func keeps_glove_closed() -> bool:
+	return is_active() and _index < _goals.find_custom(func(one: Dictionary) -> bool: return one["id"] == &"absorb")
+
+
+## How to do it with the controls that there are.
+func _hint() -> String:
+	var data: SettingsData = Settings.data
+	var controls: String = "touch" if is_touch else "desktop"
+	if data.is_one_handed():
+		controls = "one_finger" if is_touch else "keys_left" if data.hands == SettingsData.Hands.LEFT else "keys_right"
+	elif is_touch and data.swap_sides:
+		controls = "touch_swapped"
+	return DialogueScript.hint(_goals[_index], controls)
+
+
+func _on_settings_changed() -> void:
+	if is_active() and _index < _goals.size():
+		hud.objective.set_hint(_hint())
+
+
 func _start_goal() -> void:
 	if _index >= _goals.size():
 		_end()
@@ -95,7 +122,7 @@ func _start_goal() -> void:
 	_progress = 0.0
 	_wait = FIRST_SHOT_SECONDS
 	hud.barks.interrupt(&"eco", next["intro"])
-	hud.objective.present(next["text"], next["touch" if is_touch else "desktop"])
+	hud.objective.present(next["text"], _hint())
 
 
 func _count(id: StringName) -> void:

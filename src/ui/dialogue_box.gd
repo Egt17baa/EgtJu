@@ -96,8 +96,8 @@ func _ready() -> void:
 	_skip.focus_mode = Control.FOCUS_NONE
 	_skip.pressed.connect(_on_skip_asked)
 	_area.add_child(_skip)
-	_skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, roundi(MARGIN))
-	_skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	Settings.changed.connect(_place_skip)
+	_place_skip()
 
 
 func _process(delta: float) -> void:
@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 	var real: float = delta / Engine.time_scale
 	_time += real
 	_open_time += real
-	_skip.text = LastInput.with_key("SALTAR  »", "Tab", "Y")
+	_skip.text = LastInput.with_key("SALTAR  »", LastInput.skip_key, "Y")
 	if is_complete():
 		_complete_time += real
 	else:
@@ -213,6 +213,11 @@ func stop() -> void:
 	_is_playing = false
 	_text.text = ""
 	hide()
+
+
+## On the side of the hand that they have.
+func _place_skip() -> void:
+	SafeArea.place_on_top(_skip, Settings.data.hands == SettingsData.Hands.LEFT, MARGIN)
 
 
 func _on_skip_asked() -> void:

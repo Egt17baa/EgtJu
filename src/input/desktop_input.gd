@@ -2,6 +2,10 @@ class_name DesktopInput
 extends InputSource
 ## Keyboard and mouse, or gamepad. The mouse is captured while the player plays: not
 ## in a pause nor in a menu.
+##
+## With one hand it is only the keyboard, or half a gamepad: WASD and the space bar, or the
+## arrows and Enter, and the mouse is let go. Both sets work, whichever hand it is. The rest
+## is up to Assist.
 
 const RADIANS_PER_PIXEL: float = 0.0022
 ## Turn speed with the right stick fully pushed, in radians per second.
@@ -10,7 +14,11 @@ const ACTIONS: Array[StringName] = [
 	&"move_left", &"move_right", &"move_forward", &"move_back",
 	&"look_left", &"look_right", &"look_up", &"look_down",
 	&"absorb", &"launch",
+	&"one_hand_left", &"one_hand_right", &"one_hand_forward", &"one_hand_back", &"one_hand_launch",
 ]
+## Esc and the tabulator are far from a right hand on the arrows. These two are not, and
+## they only count for it. Physical keys, by action.
+const RIGHT_KEYS: Dictionary[StringName, Key] = {&"pause": KEY_BACKSPACE, &"skip": KEY_DELETE}
 const STICK_AXES: Array[JoyAxis] = [
 	JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y,
 ]
@@ -45,6 +53,9 @@ func _notification(what: int) -> void:
 
 ## The stick turns the camera on every frame, like the mouse, and not in steps.
 func _process(delta: float) -> void:
+	super(delta)
+	if is_one_handed:
+		return
 	var stick: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_down", &"look_up")
 	# Squared, for fine aiming near the center of the stick.
 	# In real time, as the mouse: slow motion must not slow down the aim.
@@ -53,17 +64,40 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
-	if motion != null:
+	if motion != null and not is_one_handed:
 		# screen_relative ignores the window scaling, so aiming feels the same at any size.
 		_add_look(Vector2(motion.screen_relative.x, -motion.screen_relative.y) * RADIANS_PER_PIXEL)
 
 
-func poll(_delta: float) -> PlayerIntent:
+## The keys that a right hand has close by, for everything that listens to those actions.
+static func map_keys(hands: SettingsData.Hands) -> void:
+	for action: StringName in RIGHT_KEYS:
+		var event: InputEventKey = InputEventKey.new()
+		# Any of them, as in the project settings.
+		event.device = -1
+		event.physical_keycode = RIGHT_KEYS[action]
+		InputMap.action_erase_event(action, event)
+		if hands == SettingsData.Hands.RIGHT:
+			InputMap.action_add_event(action, event)
+	LastInput.skip_key = "Supr" if hands == SettingsData.Hands.RIGHT else "Tab"
+
+
+func configure(data: SettingsData) -> void:
+	super(data)
+	if is_inside_tree() and not get_tree().paused:
+		_apply_mouse()
+
+
+func poll(delta: float) -> PlayerIntent:
 	var intent: PlayerIntent = _next_intent()
+	if is_one_handed:
+		intent.move = Input.get_vector(&"one_hand_left", &"one_hand_right", &"one_hand_back", &"one_hand_forward")
+		intent.launch = _is_held(&"one_hand_launch")
+		return _helped(intent, delta)
 	intent.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
 	intent.absorb = _is_held(&"absorb")
 	intent.launch = _is_held(&"launch")
-	return intent
+	return _helped(intent, delta)
 
 
 func reset() -> void:
@@ -77,7 +111,7 @@ func reset() -> void:
 
 
 func _apply_mouse() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captures_mouse else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captures_mouse and not is_one_handed else Input.MOUSE_MODE_VISIBLE
 
 
 ## A stick held still sends no events, so after a reset its actions would stay

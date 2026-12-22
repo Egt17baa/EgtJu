@@ -643,7 +643,8 @@ func test_every_screen_fits_and_can_be_touched() -> void:
 	await _setup()
 	var safe: Rect2 = Rect2(90, 20, 1100, 670)
 	tree.root.size = Vector2i(1280, 720)
-	var screens: Array[Control] = [_menu(), _menu().credits, _menu().settings_menu, _menu().get("_confirm")]
+	var screens: Array[Control] = [_menu(), _menu().credits, _menu().settings_menu, _menu().get("_confirm"),
+			_menu().get("_hands")]
 	_jump(&"upgrade_1")
 	screens.append(_campaign.upgrade_menu)
 	for screen: Control in screens:
@@ -699,8 +700,8 @@ func test_every_text_fits() -> void:
 			await tree.process_frame
 			check((_hud.barks.get("_text") as Label).get_line_count() <= 2, "two lines: %s" % bark["text"])
 		for goal: Dictionary in step.get("goals", []) as Array:
-			for key: String in ["touch", "desktop"]:
-				_hud.objective.present(goal["text"], goal[key])
+			for key: String in ["touch", "desktop", "one_finger", "keys_left", "keys_right"]:
+				_hud.objective.present(goal["text"], DialogueScript.hint(goal, key))
 				_hud.barks.interrupt(&"eco", goal["intro"])
 				await _frames(2)
 				check(not _hud.objective.get_global_rect().intersects(_hud.barks.get_global_rect()),
@@ -1384,6 +1385,8 @@ func _start_app() -> void:
 
 
 func _instantiate() -> void:
+	# What it asks the first time has tests of its own.
+	Settings.data.hands_asked = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", _save_path)
 	_campaign = _main.get("campaign")
@@ -1397,6 +1400,7 @@ func _instantiate() -> void:
 func _teardown() -> void:
 	tree.paused = false
 	_main.free()
+	Settings.data.hands_asked = false
 	# Whoever waits for something half loaded draws meanwhile, and the next game may not
 	# be ready for that.
 	for level: String in ["reactor", "dock", "cargo_deck", "outside"] as Array[String]:

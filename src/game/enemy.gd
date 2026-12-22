@@ -64,6 +64,9 @@ var health: float = max_health
 ## Multiplies the time that it warns before each attack.
 var warning: float = 1.0
 var sees_player: bool = true
+## If not, launching at it is up to the player: nothing does it for them. It can still be
+## looked at. See Assist.is_valid_target().
+var is_hostile: bool = true
 ## Where the last hit pushed it.
 var last_push: Vector3 = Vector3.ZERO
 

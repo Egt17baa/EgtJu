@@ -18,6 +18,7 @@ const HOME_LEVEL: StringName = &"reactor"
 
 ## Set it before the scene enters the tree.
 var campaign_path: String = CampaignData.PATH
+var uses_touch: bool = OS.has_feature("mobile") or OS.get_cmdline_user_args().has(TOUCH_ARG)
 var bot_plays_story: bool = OS.get_cmdline_user_args().has(STORY_ARG)
 var mode: Mode = Mode.MENU
 var campaign: CampaignDirector = CampaignDirector.new()
@@ -26,8 +27,12 @@ var menu: MainMenu = MainMenu.new()
 var is_loaded: bool = false
 
 var _input_source: InputSource
+## The one of the input source, whichever it is.
+var _assist: Assist = Assist.new()
 var _touch_controls: TouchControls
 var _is_playing: bool = false
+## The settings that change what a finger or a key does, as they were applied.
+var _controls: Array = []
 
 @onready var _world: Node3D = $World
 @onready var _player: Player = $World/Player
@@ -43,11 +48,17 @@ func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_input_source = _create_input_source(args)
 	_world.add_child(_input_source)
+	_assist.player = _player
+	_assist.vortex = _vortex
+	_assist.session = _session
+	if not _input_source is BotInput:
+		_input_source.assist = _assist
+	ControlsMenu.has_touch = _touch_controls != null
 	_add_campaign()
 	_ui.add_child(menu)
 	_add_spectacle()
 	Settings.changed.connect(_on_settings_changed)
-	_input_source.sensitivity = Settings.data.sensitivity
+	_on_settings_changed()
 	_session.game_over.connect(_on_game_over)
 	_session.restarted.connect(_refresh)
 	_session.pause_changed.connect(_on_pause_changed)
@@ -73,6 +84,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
+		_assist.keeps_glove_closed = campaign.tutorial.keeps_glove_closed()
 		_player.intent = _input_source.poll(delta) if _is_playing else PlayerIntent.new()
 
 
@@ -272,7 +284,14 @@ func _on_uncovered() -> void:
 
 
 func _on_settings_changed() -> void:
-	_input_source.sensitivity = Settings.data.sensitivity
+	var data: SettingsData = Settings.data
+	DesktopInput.map_keys(data.hands)
+	_input_source.configure(data)
+	var controls: Array = [data.hands, data.auto_launch, data.button_scale, data.swap_sides]
+	if controls != _controls:
+		_controls = controls
+		# A finger or a key may no longer be what it was when it went down.
+		_input_source.reset()
 
 
 func _create_input_source(args: PackedStringArray) -> InputSource:
@@ -282,7 +301,7 @@ func _create_input_source(args: PackedStringArray) -> InputSource:
 		bot.vortex = _vortex
 		bot.session = _session
 		return bot
-	if OS.has_feature("mobile") or args.has(TOUCH_ARG):
+	if uses_touch:
 		var touch: TouchInput = TouchInput.new()
 		_touch_controls = TouchControls.new()
 		_touch_controls.input = touch

@@ -50,6 +50,15 @@ func upgrade_text(id: StringName) -> String:
 	return _upgrades[String(id)]["text"]
 
 
+## How to do a goal of the training with some controls. "touch" and "desktop" are always
+## there. With one hand, "one_hand" is for any of them: "one_finger", "keys_left" and
+## "keys_right". "touch_swapped" only is where the sides matter.
+static func hint(goal: Dictionary, controls: String) -> String:
+	if goal.has(controls):
+		return goal[controls]
+	return goal["touch"] if controls == "touch_swapped" else goal["one_hand"]
+
+
 ## A copy with ids and numbers of their own types. `field` is the name of the value.
 static func _typed(value: Variant, field: String) -> Variant:
 	if value is Dictionary:

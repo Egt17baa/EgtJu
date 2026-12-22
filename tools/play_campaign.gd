@@ -1,7 +1,8 @@
 extends Node
 ## A bot plays the story as a player would, from the main menu: it presses the real keys in
 ## the menus and the conversations, reads and watches everything, and really fights. Nobody
-## is hurt but by the game. tools/play_campaign.sh runs it in parts and explains the options.
+## is hurt but by the game. With --hands it only has a finger, or the keys of one hand: see
+## HandPlayer. tools/play_campaign.sh runs it in parts and explains the options.
 
 const EXIT_FAILED: int = 1
 const EXIT_STUCK: int = 3
@@ -29,6 +30,9 @@ var _player: Player
 var _vortex: Vortex
 var _menu: MainMenu
 var _bot: PlayBot = PlayBot.new()
+## In place of the other, with one hand.
+var _hand: HandPlayer
+var _auto_launch: bool = false
 
 var _ending: StringName = &"close"
 var _is_careless: bool = false
@@ -59,6 +63,7 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	await get_tree().process_frame
 	_start_msec = Time.get_ticks_msec()
+	var is_clumsy: bool = false
 	for arg: String in OS.get_cmdline_user_args():
 		var value: String = arg.get_slice("=", 1)
 		match arg.get_slice("=", 0):
@@ -66,10 +71,18 @@ func _ready() -> void:
 				_ending = StringName(value)
 			"--clumsy":
 				_bot.is_clumsy = true
+				is_clumsy = true
+			"--hands":
+				_hand = HandPlayer.new()
+				_hand.is_left = value.ends_with("left")
+				_hand.is_touch = not value.begins_with("keys")
+			"--auto-launch":
+				_auto_launch = true
 			"--careless":
 				_is_careless = true
 			"--budget":
 				_budget = value.to_float()
+	Settings.data.auto_launch = _auto_launch
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_campaign = _main.get("campaign")
 	_menu = _main.get("menu")
@@ -82,9 +95,19 @@ func _ready() -> void:
 	_bot.player = _player
 	_bot.vortex = _vortex
 	_bot.session = _session
-	(_main.get("_input_source") as Node).free()
-	_main.set("_input_source", _bot)
-	_main.get_node("World").add_child(_bot)
+	if _hand != null:
+		_bot.free()
+		_hand.player = _player
+		_hand.vortex = _vortex
+		_hand.session = _session
+		_hand.is_clumsy = is_clumsy
+		_hand.never_launches = _auto_launch
+		add_child(_hand)
+		get_tree().physics_frame.connect(_play_hand)
+	else:
+		(_main.get("_input_source") as Node).free()
+		_main.set("_input_source", _bot)
+		_main.get_node("World").add_child(_bot)
 	_session.player_hurt.connect(func(amount: float) -> void:
 		_damage += amount
 		_hits += 1)
@@ -102,6 +125,7 @@ func _play() -> void:
 	if _main.get("mode") == 0:
 		_play_menu()
 		return
+	_left_menu = true
 	var step: Dictionary = _campaign.model.current()
 	if step.is_empty():
 		return
@@ -131,25 +155,33 @@ func _play() -> void:
 		return
 	if _session.is_over:
 		if _calm >= OVER_SECONDS:
-			_press(KEY_ENTER)
+			_accept()
 		return
 	match type:
 		&"dialogue":
 			if _campaign.box.is_complete() and _campaign.box.rest_time() >= READ_SECONDS:
-				_press(KEY_ENTER)
+				_accept()
 		&"upgrade":
 			if _calm >= PICK_SECONDS:
-				_pick(randi() % _campaign.upgrade_menu.buttons.size())
+				_pick(_campaign.upgrade_menu.buttons, randi() % _campaign.upgrade_menu.buttons.size())
 		&"choice":
 			if _calm >= CHOICE_SECONDS:
 				# The buttons to confirm go first in the list, and the good one is on the right.
-				_pick(1 if _campaign.choice_menu.is_confirming() else _option())
+				var cards: Array[NeonButton] = _campaign.choice_menu.buttons
+				if _campaign.choice_menu.is_confirming():
+					_pick(cards.slice(0, 2), 1)
+				else:
+					_pick(cards.slice(2), _option())
 		&"credits":
 			if _calm >= CREDITS_SECONDS:
-				_press(KEY_ENTER)
+				_accept()
 		&"combat", &"tutorial":
 			# The first time in each combat it only stands there.
-			_bot.is_idle = _is_careless and type == &"combat" and _deaths == 0
+			var is_idle: bool = _is_careless and type == &"combat" and _deaths == 0
+			if _hand != null:
+				_hand.is_idle = is_idle
+			else:
+				_bot.is_idle = is_idle
 			_watch_player()
 
 
@@ -162,13 +194,19 @@ func _play_menu() -> void:
 	if _clock > TITLE_LIMIT:
 		_fail_stuck("the main menu")
 		return
+	if not _keys.is_empty():
+		_press(_keys.pop_front())
+		return
+	var question: HandsMenu = _menu.get("_hands")
+	if question.visible:
+		_pick(question.buttons, 0 if _hand == null else 1 if _hand.is_left else 2, KEY_DOWN)
+		return
 	if not (_menu.get("_continue") as NeonButton).visible:
 		print("PART new game, for the ending %s" % _ending)
 	else:
 		print("PART goes on")
 	# The first button that can be used is the one to press.
-	_press(KEY_ENTER)
-	_left_menu = _main.get("mode") != 0
+	_accept()
 
 
 ## The game is over and the main menu is back.
@@ -234,12 +272,41 @@ func _option() -> int:
 		return card.get_meta(&"option") == _ending)
 
 
-## From the first one, which has the focus.
-func _pick(index: int) -> void:
+## With a finger, right there. With keys, from the first one, which has the focus.
+func _pick(buttons: Array[NeonButton], index: int, next: Key = KEY_RIGHT) -> void:
 	_calm = 0.0
+	if _hand != null and _hand.is_touch:
+		_tap(buttons[index].get_global_rect().get_center())
+		return
+	if _hand != null:
+		next = HandPlayer.KEYS[_hand.is_left][3 if next == KEY_DOWN else 1]
 	for i: int in index:
-		_keys.append(KEY_RIGHT)
-	_keys.append(KEY_ENTER)
+		_keys.append(next)
+	_keys.append(KEY_ENTER if _hand == null else _hand.accept_key())
+
+
+## What has the focus, or going on with what is being said.
+func _accept() -> void:
+	if _hand == null:
+		_press(KEY_ENTER)
+	elif not _hand.is_touch:
+		_press(_hand.accept_key())
+	else:
+		var button: Control = get_viewport().gui_get_focus_owner()
+		var is_there: bool = button != null and button.is_visible_in_tree()
+		_tap(button.get_global_rect().get_center() if is_there else get_viewport().get_visible_rect().get_center())
+
+
+func _tap(at: Vector2) -> void:
+	_calm = 0.0
+	_hand.touch_at(at, true)
+	_hand.touch_at(at, false)
+
+
+## Before the game takes what the controls say.
+func _play_hand() -> void:
+	if not _is_done:
+		_hand.play(1.0 / FPS, _campaign.has_control() and not _session.is_over and not get_tree().paused)
 
 
 func _press(key: Key) -> void:
@@ -255,7 +322,7 @@ func _press(key: Key) -> void:
 
 func _watch_player() -> void:
 	var at: Vector3 = _player.global_position
-	if not _session.arena.is_inside(at):
+	if not _session.arena.is_inside(at) and not _is_in_a_nook(at):
 		_fail_stuck("out of the room")
 		return
 	if at.distance_to(_still_at) > STILL_DISTANCE or _player.intent.move == Vector2.ZERO:
@@ -267,6 +334,13 @@ func _watch_player() -> void:
 		_still_time = 0.0
 		print("      no way out for the bot in %s at %s, wants to go %s" % [
 				_step, at.snappedf(0.1), _player.intent.move.snappedf(0.1)])
+
+
+## Between two obstacles, too close for a robot but not for the player.
+func _is_in_a_nook(at: Vector3) -> bool:
+	var level: Level = _session.arena as Level
+	var ground: Vector2 = Vector2(at.x, at.z)
+	return level != null and level.edge_distance(ground) > 0.0 and level.obstacle_distance(ground) > 0.0
 
 
 func _fail_stuck(what: String) -> void:

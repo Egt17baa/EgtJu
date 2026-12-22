@@ -3,7 +3,8 @@ extends Control
 ## What the player needs to know during the game. The numbers sit in the upper
 ## corners, away from the thumbs; what is urgent, around the crosshair. In the campaign,
 ## the voices and the health of the boss go on top, and the objective to the left.
-## Main shows and hides it.
+## Main shows and hides it. Who plays with the left hand only has the pause in the left
+## corner, and the health in the other one.
 
 const MARGIN: float = 26.0
 const BAR_SIZE: Vector2 = Vector2(300, 14)
@@ -20,6 +21,8 @@ const ARROW_REACH: float = 51.0
 const HURT_SECONDS: float = 1.2
 const BANNER_SECONDS: float = 2.2
 const GAIN_SECONDS: float = 0.9
+const FIRST_HINT: String = "Absorbe chatarra y lánzala contra los drones"
+const FIRST_HINT_ONE_HAND: String = "Acércate a la chatarra y lánzala contra los drones"
 
 @export var session: GameSession
 @export var player: Player
@@ -34,6 +37,7 @@ var _boss: Enemy
 var _boss_name: Label
 var _area: SafeArea
 var _touch: TouchInput
+var _is_mirrored: bool = false
 var _is_health_low: bool = false
 var _health: Label
 var _wave: Label
@@ -70,7 +74,6 @@ func _ready() -> void:
 	_boss_name.hide()
 	_area.add_child(objective)
 	# As high as their text needs, and no more.
-	objective.offset_left = MARGIN
 	objective.offset_top = 150.0
 	objective.offset_bottom = objective.offset_top
 	_area.add_child(barks)
@@ -95,8 +98,8 @@ func _ready() -> void:
 	pause_button.pressed.connect(session.toggle_pause)
 	pause_button.hide()
 	_area.add_child(pause_button)
-	pause_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT,
-			Control.PRESET_MODE_MINSIZE, roundi(MARGIN))
+	Settings.changed.connect(_arrange)
+	_arrange()
 
 	session.enemy_killed.connect(_on_enemy_killed)
 	session.multi_killed.connect(_on_multi_killed)
@@ -109,6 +112,22 @@ func _ready() -> void:
 func use_touch(touch: TouchInput) -> void:
 	_touch = touch
 	pause_button.show()
+	_arrange()
+
+
+## Everything in its place for the hands that they play with.
+func _arrange() -> void:
+	var data: SettingsData = Settings.data
+	_is_mirrored = data.hands == SettingsData.Hands.LEFT
+	SafeArea.place_on_top(pause_button, _is_mirrored, MARGIN)
+	for label: Label in [_health, _wave] as Array[Label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _is_mirrored else HORIZONTAL_ALIGNMENT_LEFT
+	# Large buttons on the left would reach it.
+	var is_right: bool = _touch != null and data.swap_sides and not data.is_one_handed()
+	objective.anchor_left = 1.0 if is_right else 0.0
+	objective.anchor_right = objective.anchor_left
+	objective.offset_left = -MARGIN - ObjectivePanel.WIDTH if is_right else MARGIN
+	objective.offset_right = objective.offset_left + ObjectivePanel.WIDTH
 
 
 ## The banner of a wave, or of whatever comes.
@@ -135,11 +154,11 @@ func set_status(text: String) -> void:
 
 ## Radius of the ring of arrows, smaller when a touch button would be in the way.
 func arrow_radius() -> float:
-	if _touch == null:
+	if _touch == null or _touch.is_one_handed:
 		return ENEMY_RADIUS
 	var center: Vector2 = size / 2.0
-	var room: float = minf(center.distance_to(_touch.launch_center) - TouchInput.LAUNCH_RADIUS,
-			center.distance_to(_touch.absorb_center) - TouchInput.ABSORB_RADIUS)
+	var room: float = minf(center.distance_to(_touch.launch_center) - _touch.launch_radius,
+			center.distance_to(_touch.absorb_center) - _touch.absorb_radius)
 	return clampf(room - ARROW_REACH, HURT_RADIUS + HURT_WIDTH, ENEMY_RADIUS)
 
 
@@ -190,11 +209,12 @@ func _draw_backing(rect: Rect2) -> void:
 
 
 func _draw_health_bar() -> void:
-	_draw_backing(Rect2(MARGIN - 12.0, MARGIN - 12.0, BAR_SIZE.x + 24.0, 72.0 if _wave.text.is_empty() else 102.0))
+	var x: float = _area.size.x - MARGIN - BAR_SIZE.x if _is_mirrored else MARGIN
+	_draw_backing(Rect2(x - 12.0, MARGIN - 12.0, BAR_SIZE.x + 24.0, 72.0 if _wave.text.is_empty() else 102.0))
 	if session.is_endless:
 		var width: float = _score.get_minimum_size().x + 48.0
 		_draw_backing(Rect2((_area.size.x - width) / 2.0, 8.0, width, 110.0 if _multiplier.visible else 72.0))
-	var bar: Rect2 = Rect2(_area.position + Vector2.ONE * MARGIN, BAR_SIZE)
+	var bar: Rect2 = Rect2(_area.position + Vector2(x, MARGIN), BAR_SIZE)
 	var ratio: float = session.health.current / HealthModel.MAX
 	var color: Color = NeonTheme.ALERT if _is_health_low else NeonTheme.CYAN
 	_draw_bar(bar, ratio, color)
@@ -340,7 +360,8 @@ func _on_player_hurt(_amount: float) -> void:
 
 
 func _on_wave_started(n: int) -> void:
-	announce("Oleada %d" % n, "Absorbe chatarra y lánzala contra los drones" if n == 1 else "",
+	var hint: String = FIRST_HINT_ONE_HAND if Settings.data.is_one_handed() else FIRST_HINT
+	announce("Oleada %d" % n, hint if n == 1 else "",
 			BANNER_SECONDS * (1.6 if n == 1 else 1.0))
 
 

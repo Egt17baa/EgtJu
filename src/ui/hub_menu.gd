@@ -3,7 +3,8 @@ extends Menu
 ## A menu that leads to others, such as the settings, which take its place until they
 ## are closed.
 
-var settings_menu: SettingsMenu = SettingsMenu.new()
+## Null in the menus that do not lead there.
+var settings_menu: SettingsMenu
 
 var _open_menu: Menu
 ## Goes back to it when the other menu is closed.
@@ -30,8 +31,13 @@ func has_submenu() -> bool:
 
 ## Call it once, when it is the turn of its button.
 func add_settings_button() -> void:
-	var button: NeonButton = add_button("Ajustes", _open_settings)
-	add_submenu(settings_menu, button)
+	add_settings(add_button("Ajustes", _open_settings))
+
+
+## The same, with a button of its own.
+func add_settings(opener: NeonButton) -> void:
+	settings_menu = SettingsMenu.new()
+	add_submenu(settings_menu, opener)
 
 
 ## The menu must have a signal "closed".

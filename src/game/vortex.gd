@@ -242,6 +242,13 @@ func _launch_piece(piece: Debris, damage: float, target: Node3D, aimed: Vector3)
 	launched.emit(piece)
 
 
+## What a launch would go to now, if nothing solid is in the way of the pieces either;
+## null if there is none.
+func clear_target() -> Node3D:
+	var target: Node3D = _find_target()
+	return target if target != null and _is_in_sight(global_position, target.global_position) else null
+
+
 ## The target closest to the crosshair, inside the cone and in sight; null if none.
 func _find_target() -> Node3D:
 	if not target_provider.is_valid():

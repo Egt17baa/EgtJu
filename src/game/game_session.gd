@@ -78,6 +78,9 @@ var is_waiting: bool = false
 var is_endless: bool = true
 ## Outside the combats of the campaign nothing hurts the player.
 var is_harmless: bool = false
+## Where the camera looks with one hand while there are no enemies, instead of where they
+## walk. Vector3.INF for nowhere, as after a restart or in another place.
+var point_of_interest: Vector3 = Vector3.INF
 ## Enemies of this wave of the campaign that have not appeared yet.
 var reserves: int = 0
 var best: int = 0
@@ -160,6 +163,7 @@ func go_to(level: StringName) -> void:
 	if Place.resolve(level) == _place:
 		return
 	_place = Place.resolve(level)
+	point_of_interest = Vector3.INF
 	clear_enemies()
 	dismiss_guardian()
 	vortex.release_all()
@@ -222,6 +226,7 @@ func place_player() -> void:
 
 ## Works at any moment, also during a pause or after the end.
 func restart() -> void:
+	point_of_interest = Vector3.INF
 	clear_enemies()
 	dismiss_guardian()
 	vortex.release_all()

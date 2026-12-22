@@ -7,11 +7,20 @@ signal retry_pressed
 signal menu_pressed
 signal skip_pressed
 
+## By SettingsData.Hands.
+const KEYS: Array[String] = [
+	"WASD mover  ·  Clic derecho absorber  ·  Clic izquierdo lanzar\nMando: sticks, LT absorber y RT lanzar",
+	"WASD mover  ·  Espacio lanzar  ·  Esc pausa",
+	"Flechas mover  ·  Intro lanzar  ·  Retroceso pausa",
+]
+
 @export var session: GameSession
 
 var _title: Label
 var _retry: NeonButton
 var _skip: NeonButton
+## Not on a phone.
+var _keys: Label
 
 
 func _ready() -> void:
@@ -25,8 +34,7 @@ func _ready() -> void:
 	for button: NeonButton in buttons:
 		button.custom_minimum_size.x = 520.0
 	if not OS.has_feature("mobile"):
-		add_text("WASD mover  ·  Clic derecho absorber  ·  Clic izquierdo lanzar\n"
-				+ "Mando: sticks, LT absorber y RT lanzar", 20, NeonTheme.DIM_TEXT)
+		_keys = add_text("", 20, NeonTheme.DIM_TEXT)
 	session.pause_changed.connect(_on_pause_changed)
 
 
@@ -36,6 +44,13 @@ func describe(place: String, can_retry: bool, can_skip: bool) -> void:
 	_retry.text = "Reiniciar" if session.is_endless else "Volver al último punto"
 	_retry.visible = can_retry
 	_skip.visible = can_skip
+
+
+## Also when it is back from the settings.
+func open() -> void:
+	if _keys != null:
+		_keys.text = KEYS[Settings.data.hands]
+	super()
 
 
 func go_back() -> void:

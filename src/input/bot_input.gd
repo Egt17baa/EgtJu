@@ -78,8 +78,7 @@ func _gather(intent: PlayerIntent, delta: float) -> void:
 
 ## The guardian is not worth a launch while nothing of it can be hurt.
 func _is_waiting() -> bool:
-	return session != null and session.guardian in session.enemies \
-			and not session.guardian.is_exposed()
+	return Assist.is_guarded(session)
 
 
 ## The orbit is a shield meanwhile.
@@ -125,8 +124,7 @@ func _weave() -> Vector2:
 
 
 func _look_at(intent: PlayerIntent, at: Vector3, pitch: float, delta: float) -> void:
-	var offset: Vector3 = at - player.global_position
-	var yaw: float = atan2(-offset.x, -offset.z)
+	var yaw: float = Assist.angles_to(player.global_position, at).x
 	var most: float = TURN_SPEED * delta
 	intent.look.x = clampf(-angle_difference(player.look_yaw, yaw), -most, most)
 	intent.look.y = clampf(pitch - player.look_pitch, -most, most)

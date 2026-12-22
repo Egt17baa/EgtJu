@@ -21,6 +21,9 @@ const HINT_HITS: int = 3
 const HINT_SECONDS: float = 20.0
 const HINT_TEXT: String = "Apunta a los cañones del Guardián"
 const HINT_HOW: String = "Tras cada ráfaga se recalientan y brillan en azul. ¡Lanza entonces!"
+## With one hand the view goes to them by itself.
+const HINT_TEXT_ONE_HAND: String = "Espera a que brillen sus cañones"
+const HINT_HOW_ONE_HAND: String = "Se recalientan tras cada ráfaga, y la vista va a ellos. ¡Lanza entonces!"
 ## It stays so long once it has been understood.
 const HINT_REST: float = 1.4
 const KINDS: Dictionary[StringName, StringName] = {&"walkers": &"walker", &"drones": &"drone"}
@@ -174,7 +177,10 @@ func _watch_hint(delta: float) -> void:
 	elif _hint == Hint.WAITING and (_armor_hits >= HINT_HITS or _hint_time >= HINT_SECONDS) \
 			and not hud.barks.is_busy():
 		_hint = Hint.SHOWN
-		hud.objective.present(HINT_TEXT, HINT_HOW)
+		if Settings.data.is_one_handed():
+			hud.objective.present(HINT_TEXT_ONE_HAND, HINT_HOW_ONE_HAND)
+		else:
+			hud.objective.present(HINT_TEXT, HINT_HOW)
 	elif _hint == Hint.DONE and _hint_time >= HINT_REST:
 		_end_hint()
 

@@ -1,23 +1,29 @@
 #!/usr/bin/env bash
 # A bot plays the whole story in the real rooms, fighting for real, faster than real time and
 # without a window. It is slow for the usual tests: run it before a delivery.
-# Usage: tools/play_campaign.sh DIR close|release [--clumsy] [--careless]
+# Usage: tools/play_campaign.sh DIR close|release [--clumsy] [--careless] [--hands=HAND] [--auto-launch]
 #   DIR         keeps the saved game and the log (campaign.log), so that it can go on later
 #   --clumsy    late, slow and shaky, closer to a person
 #   --careless  lets itself be defeated the first time in each combat, to try the retries
+#   --hands     left or right: only one finger on the screen. keys_left or keys_right: only
+#               the keys of that hand. It moves and launches, and the game does the rest
+#   --auto-launch  the setting: then the hand only moves
 # It plays for PART_SECONDS (default: 45), closes the game at the next checkpoint and starts
 # it again with "Continuar", PARTS times at most (default: 40). Run it again to go on.
 # Exits with 0 once the story is finished, 10 if there is more to play, and 3 if it is stuck.
 set -uo pipefail
 
 if [ $# -lt 2 ] || [[ "$2" != @(close|release) ]]; then
-	echo "Usage: tools/play_campaign.sh DIR close|release [--clumsy] [--careless]" >&2
+	echo "Usage: tools/play_campaign.sh DIR close|release [--clumsy] [--careless] [--hands=HAND] [--auto-launch]" >&2
 	exit 2
 fi
 mkdir -p "$1"
 out="$(realpath "$1")"
 ending="$2"
 shift 2
+for option in "$@"; do
+	[[ "$option" == --hands=@(left|right) ]] && set -- "$@" --touch && break
+done
 cd "$(dirname "$0")/.."
 
 for ((part = 0; part < ${PARTS:-40}; part++)); do
