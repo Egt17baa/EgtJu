@@ -1416,6 +1416,30 @@ func test_what_was_answered_comes_back() -> void:
 	_teardown()
 
 
+## A game of 0.2.0 has no answers. It goes on from any of its checkpoints, asks what is still
+## ahead and says nothing about the rest.
+func test_a_saved_game_of_before_goes_on_to_the_end() -> void:
+	await _setup()
+	_rng.seed = 11
+	for from: Array in [[&"cargo_2", &"close"], [&"cargo_3", &"release"], [&"guardian", &"close"]] as Array[Array]:
+		var model: CampaignModel = CampaignModel.new()
+		check(model.restore({"step": from[0]}), "%s is still there" % from[0])
+		_campaign.data.record(model, UpgradeModel.new())
+		_main.call("go_to_menu")
+		_menu().continue_pressed.emit()
+		await _pass_title()
+		check_eq(_step(), from[0])
+		check(_campaign.model.answers.is_empty(), "nothing was asked")
+		var seen: Array[StringName] = []
+		await _play_until(func() -> bool: return _step_type() == &"choice", seen)
+		check_eq(_campaign.model.answers.size(), {&"cargo_2": 2, &"cargo_3": 0, &"guardian": 0}[from[0]], "only what came after")
+		_campaign.call("_on_option_chosen", from[1])
+		await _play_until(func() -> bool: return _main.get("mode") == 0, seen)
+		_check_at_rest()
+		check_eq(_saved().ending, from[1], "to the end")
+	_teardown()
+
+
 ## Two texts over the same picture: the camera goes on as if it was one shot.
 func test_shots_in_a_row_with_the_same_picture_are_one() -> void:
 	await _setup()
