@@ -47,10 +47,18 @@ const HALO_STRENGTH: float = 0.55
 var _wedge: Vector2 = _between(WEDGE)
 var _wedge_way: Vector2 = _wedge.direction_to(_between(0.0))
 var core: MeshInstance3D
+## How much the core has lost while the player closes its cage, from 0 to 1. The shots of the
+## story start from there. Unlike _sleep, it does not say that anyone sleeps.
+var dim: float = 0.0:
+	set(value):
+		if value != dim:
+			dim = value
+			_shine()
 
 var _core_material: ShaderMaterial = ShaderMaterial.new()
 var _halo_material: ShaderMaterial = ShaderMaterial.new()
 var _sleep: float = 0.0
+var _shot: StringName = &""
 
 
 func _ready() -> void:
@@ -225,15 +233,22 @@ func begin_shot(id: StringName, ending: StringName) -> void:
 	for extra: Node3D in _extras:
 		# Until then, they are still wearing it.
 		extra.visible = extra.visible and not is_awake
+	_shot = id
 	var is_free: bool = id == &"reactor_free"
 	core.position = CORE_POSITION + (Vector3.UP * 2.0 if is_free else Vector3.ZERO)
 	core.scale = Vector3.ONE * (1.2 if is_free else 1.0)
-	var fire: float = 1.35 if is_free else 1.0 - 0.9 * _sleep
+	_shine()
+
+
+## The core and all the lights, as this shot and what the core has lost ask for.
+func _shine() -> void:
+	var lost: float = maxf(_sleep, dim)
+	var fire: float = 1.35 if _shot == &"reactor_free" else 1.0 - 0.9 * lost
 	_core_material.set_shader_parameter(&"energy", CORE_ENERGY * fire)
 	_halo_material.set_shader_parameter(&"strength", HALO_STRENGTH * fire)
-	var light: float = 1.0 if id.is_empty() else FACE_LIGHT if id == &"vega_face" else SHOT_LIGHT
-	look.dim(light * (1.0 - 0.2 * _sleep), 1.0 - 0.35 * _sleep)
-	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * _sleep)
+	var light: float = 1.0 if _shot.is_empty() else FACE_LIGHT if _shot == &"vega_face" else SHOT_LIGHT
+	look.dim(light * (1.0 - 0.2 * lost), 1.0 - 0.35 * lost)
+	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * lost)
 
 
 ## With the reactor asleep nobody is there any more: they are behind the camera.

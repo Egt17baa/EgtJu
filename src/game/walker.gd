@@ -85,6 +85,9 @@ const CALM_SPEED: float = 1.8
 const FALLEN_ANGLE: float = 1.75
 const FALLEN_HEIGHT: float = 1.0
 const TOPPLE_SECONDS: float = 0.9
+## Its cannon nods twice, as a greeting, and never as high as to aim.
+const NOD_SECONDS: float = 1.6
+const NOD: float = 0.4
 
 var state: State = State.FALLING
 ## The first one that the player ever meets: nothing stops it until it has shown how it
@@ -109,6 +112,7 @@ var power: float = 1.0:
 		_skin.set_instance_shader_parameter(&"power", power)
 
 var _state_time: float = 0.0
+var _nod_time: float = 0.0
 var _way: PackedVector3Array = []
 var _next: int = 0
 var _walk_time: float = 0.0
@@ -205,6 +209,11 @@ func _act(delta: float) -> void:
 		_turn_turret(delta)
 
 
+## Only while it is calm.
+func nod() -> void:
+	_nod_time = NOD_SECONDS
+
+
 func _calm_down() -> void:
 	state = State.CALM
 	_turret.pitch = CALM_PITCH
@@ -221,6 +230,8 @@ func _be_calm(delta: float) -> void:
 	elif _next < _way.size():
 		_stroll(delta)
 	else:
+		_nod_time = maxf(_nod_time - delta, 0.0)
+		_turret.pitch = CALM_PITCH + NOD * sin(_nod_time / NOD_SECONDS * TAU) ** 2.0
 		_turn_towards(player.global_position, TURN_SPEED, delta)
 		_stand(delta)
 		if _state_time >= STAGGER_SECONDS:

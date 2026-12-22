@@ -1,8 +1,11 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
-// A red circle on the floor that fills up: when it is full, that place bursts.
+// A red circle on the floor that fills up: when it is full, that place bursts. In cyan, a place to go to: see
+// GoalMark.
 
 instance uniform float progress = 0.0;
+// Linear.
+instance uniform vec3 color = vec3(1.0, 0.01, 0.0);
 
 void fragment() {
 	vec2 at = UV * 2.0 - 1.0;
@@ -16,6 +19,6 @@ void fragment() {
 	float marks = step(0.8, fract(atan(at.y, at.x) / TAU * 16.0)) * step(0.72, radius) * (1.0 - rim);
 	float light = max(max(rim, front), marks * 0.7);
 	// Dark where it does not shine: red light alone would turn salmon over a bright floor.
-	ALBEDO = mix(vec3(0.3, 0.0, 0.0), vec3(1.0, 0.01, 0.0) * 0.85, light);
+	ALBEDO = mix(color * 0.3, color * 0.85, light);
 	ALPHA = inside * clamp(0.62 + 0.15 * full + light, 0.0, 0.95);
 }

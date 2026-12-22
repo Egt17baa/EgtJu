@@ -100,6 +100,7 @@ func _ready() -> void:
 	session.shot_fired.connect(_on_shot_fired)
 	session.blasted.connect(func(at: Vector3, _radius: float) -> void: play(&"explosion", at, -7.0, 1.5))
 	session.struck.connect(_on_struck)
+	session.sounded.connect(play_flat)
 	session.game_over.connect(_on_game_over)
 	session.restarted.connect(stop_all)
 	session.place_changed.connect(_on_place_changed)
@@ -201,7 +202,7 @@ func _sound_loops(delta: float) -> void:
 	_keep_playing(_hum, &"glove")
 	var smoothing: float = 1.0 - exp(-6.0 * delta)
 	var ratio: float = minf(vortex.model.load_ratio(), 1.3)
-	_pull = lerpf(_pull, 1.0 if player.intent.absorb and not session.is_over else ratio * 0.3, smoothing)
+	_pull = lerpf(_pull, 1.0 if player.intent.absorb and vortex.can_take and not session.is_over else ratio * 0.3, smoothing)
 	_ambient_db = lerpf(_ambient_db, _air.x, smoothing * 0.5)
 	AudioMix.set_volume(_ambient, _ambient_db)
 	_ambient.pitch_scale = _air.y * tempo()
@@ -217,7 +218,10 @@ func _sound_loops(delta: float) -> void:
 		_core.volume_db = AudioMix.SILENCE_DB
 		_core.play()
 	_core.global_position = heart.global_position
-	_core_level = lerpf(_core_level, core_life, 1.0 - exp(-1.2 * delta))
+	var life: float = core_life
+	if session.arena is Reactor:
+		life = minf(life, 1.0 - (session.arena as Reactor).dim)
+	_core_level = lerpf(_core_level, life, 1.0 - exp(-1.2 * delta))
 	AudioMix.set_volume(_core, linear_to_db(maxf(_core_level * db_to_linear(CORE_DB), 0.001)))
 	# It slows down as it falls asleep.
 	_core.pitch_scale = lerpf(0.7, 1.0, _core_level) * tempo()

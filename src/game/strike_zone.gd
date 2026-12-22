@@ -21,14 +21,7 @@ var _visual: MeshInstance3D = MeshInstance3D.new()
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	if _mesh == null:
-		var material: ShaderMaterial = ShaderMaterial.new()
-		material.shader = SHADER
-		material.render_priority = Projectile.SHOT_PRIORITY - 1
-		_mesh = PlaneMesh.new()
-		_mesh.size = Vector2.ONE * 2.0
-		_mesh.material = material
-	_visual.mesh = _mesh
+	_visual.mesh = circle()
 	_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_visual)
 	stop()
@@ -40,6 +33,18 @@ func _physics_process(delta: float) -> void:
 	if _time >= _seconds:
 		stop()
 		struck.emit(self)
+
+
+## A circle of radius 1, for whoever draws one. Its color and progress belong to each instance.
+static func circle() -> Mesh:
+	if _mesh == null:
+		var material: ShaderMaterial = ShaderMaterial.new()
+		material.shader = SHADER
+		material.render_priority = Projectile.SHOT_PRIORITY - 1
+		_mesh = PlaneMesh.new()
+		_mesh.size = Vector2.ONE * 2.0
+		_mesh.material = material
+	return _mesh
 
 
 func aim(at: Vector3, new_radius: float, seconds: float, new_damage: float) -> void:

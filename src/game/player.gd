@@ -20,6 +20,9 @@ var intent: PlayerIntent = PlayerIntent.new()
 var speed_multiplier: float = 1.0
 ## Without any load. An upgrade raises it.
 var base_speed: float = BASE_SPEED
+## What drags them along the floor, in m/s. It never takes more than half of the speed they
+## walk with: any way that they go, they get there, and standing still they stay.
+var pull: Vector3 = Vector3.ZERO
 ## Where the player looks, in radians. Yaw 0 is -Z, and grows to the left.
 var look_yaw: float = 0.0
 var look_pitch: float = START_PITCH
@@ -29,6 +32,8 @@ var has_glove: bool = true:
 		has_glove = value
 		_body.has_glove = value
 
+## Only what they walk, without the pull.
+var _walk: Vector3 = Vector3.ZERO
 var _body: PlayerModel = PlayerModel.new()
 var _contact: MeshInstance3D = Look.contact_shadow(CONTACT_SIZE)
 
@@ -57,7 +62,10 @@ func _physics_process(delta: float) -> void:
 	var move: Vector2 = intent.move.limit_length()
 	var wanted: Vector3 = Basis(Vector3.UP, look_yaw) * Vector3(move.x, 0.0, -move.y)
 	wanted *= base_speed * speed_multiplier
-	var ground: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(wanted, ACCELERATION * delta)
+	# What the pull adds must not add up from one tick to the next.
+	var before: Vector3 = Vector3(velocity.x, 0.0, velocity.z) if pull == Vector3.ZERO else _walk
+	_walk = before.move_toward(wanted, ACCELERATION * delta)
+	var ground: Vector3 = _walk + pull.limit_length(_walk.length() / 2.0)
 	velocity = Vector3(ground.x, velocity.y + get_gravity().y * delta, ground.z)
 	move_and_slide()
 	_body.follow(velocity, look_yaw, look_pitch, intent.absorb, delta)
@@ -67,6 +75,7 @@ func _physics_process(delta: float) -> void:
 func teleport(to: Vector3) -> void:
 	global_position = to
 	velocity = Vector3.ZERO
+	_walk = Vector3.ZERO
 	_body.snap(look_yaw)
 	reset_physics_interpolation()
 	teleported.emit()

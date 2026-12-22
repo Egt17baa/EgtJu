@@ -43,16 +43,17 @@ func _process(delta: float) -> void:
 func present(text: String, hint: String) -> void:
 	_header.text = "OBJETIVO"
 	_text.text = text
-	_hint.text = hint
+	set_hint(hint)
 	_text.add_theme_color_override(&"font_color", NeonTheme.TEXT)
 	_ratio = 0.0
 	_shown_ratio = 0.0
 	show()
 
 
-## The controls have changed meanwhile.
-func set_hint(hint: String) -> void:
+## What to do has changed meanwhile, or the controls to do it with.
+func set_hint(hint: String, color: Color = NeonTheme.DIM_TEXT) -> void:
 	_hint.text = hint
+	_hint.add_theme_color_override(&"font_color", color)
 
 
 func set_progress(ratio: float) -> void:

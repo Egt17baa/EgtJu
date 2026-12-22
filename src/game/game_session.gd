@@ -22,6 +22,10 @@ signal blasted(position: Vector3, radius: float)
 signal struck(position: Vector3, radius: float)
 ## Several enemies fell almost at once: how many so far.
 signal multi_killed(count: int, position: Vector3)
+## Something of the story makes a noise, which comes from nowhere in particular.
+signal sounded(kind: StringName, volume_db: float, pitch: float)
+## A piece starts to slide along the floor, that way.
+signal scraped(position: Vector3, way: Vector3)
 ## The arena is another one.
 signal place_changed
 
@@ -81,6 +85,8 @@ var is_harmless: bool = false
 ## Where the camera looks with one hand while there are no enemies, instead of where they
 ## walk. Vector3.INF for nowhere, as after a restart or in another place.
 var point_of_interest: Vector3 = Vector3.INF
+## How much the whole place trembles, all the time, from 0 to 1. Only for show.
+var rumble: float = 0.0
 ## Enemies of this wave of the campaign that have not appeared yet.
 var reserves: int = 0
 var best: int = 0
@@ -228,6 +234,9 @@ func place_player() -> void:
 func restart() -> void:
 	point_of_interest = Vector3.INF
 	arena.forget()
+	rumble = 0.0
+	if arena is Reactor:
+		(arena as Reactor).dim = 0.0
 	clear_enemies()
 	dismiss_guardian()
 	vortex.release_all()
@@ -370,6 +379,17 @@ func _hurt(amount: float, cause: HurtCause, from: Vector3) -> void:
 	player_hurt.emit(amount)
 	if health.is_dead():
 		_end()
+
+
+## Hurts, but leaves the player at least that much health, even where nothing else hurts.
+func graze(amount: float, least: float, from: Vector3) -> void:
+	if is_over:
+		return
+	var taken: float = maxf(minf(amount, health.current - least), 0.0)
+	health.damage(taken)
+	hurt_cause = HurtCause.STRIKE
+	hurt_from = from
+	player_hurt.emit(taken)
 
 
 func _end() -> void:

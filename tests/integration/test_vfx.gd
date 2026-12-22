@@ -344,10 +344,11 @@ func test_what_hurts_is_red_with_a_dark_rim() -> void:
 		if material.cull_mode == BaseMaterial3D.CULL_FRONT:
 			has_rim = material.emission.get_luminance() < 0.1 and material.albedo_color.a > 0.7
 	check(has_rim, "dark around the shot")
-	var line: RegEx = RegEx.create_from_string("ALBEDO = .*")
+	# Its dark is a part of the same color.
+	var line: RegEx = RegEx.create_from_string("uniform vec3 color = .*")
 	var number: RegEx = RegEx.create_from_string("vec3\\(([\\d.]+), ([\\d.]+), ([\\d.]+)\\)")
 	var colors: Array[RegExMatch] = number.search_all(line.search(StrikeZone.SHADER.code).get_string())
-	check_eq(colors.size(), 2, "the dark and the light of the circle")
+	check_eq(colors.size(), 1, "the color of the circle, unless someone asks for another one")
 	for color: RegExMatch in colors:
 		check(color.get_string(1).to_float() > 0.25, "red: %s" % color.get_string())
 		check(color.get_string(2).to_float() + color.get_string(3).to_float() < 0.05, "and only red: %s" % color.get_string())

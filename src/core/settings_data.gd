@@ -59,6 +59,15 @@ func is_one_handed() -> bool:
 	return hands != Hands.BOTH
 
 
+## What the player plays with, as DialogueScript.hint() names it.
+func controls(is_touch: bool) -> String:
+	if is_one_handed():
+		return "one_finger" if is_touch else "keys_left" if hands == Hands.LEFT else "keys_right"
+	if is_touch:
+		return "touch_swapped" if swap_sides else "touch"
+	return "desktop"
+
+
 func to_dict() -> Dictionary:
 	return {
 		"quality": quality,

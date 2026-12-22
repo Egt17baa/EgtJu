@@ -32,6 +32,9 @@ const FIRST_HINT_ONE_HAND: String = "Acércate a la chatarra y lánzala contra l
 var pause_button: NeonButton
 var barks: BarkBox = BarkBox.new()
 var objective: ObjectivePanel = ObjectivePanel.new()
+## Where the player has to go: while it is out of sight, an arrow points there. Vector3.INF
+## for nowhere.
+var goal: Vector3 = Vector3.INF
 
 var _boss: Enemy
 var _boss_name: Label
@@ -162,6 +165,11 @@ func arrow_radius() -> float:
 	return clampf(room - ARROW_REACH, HURT_RADIUS + HURT_WIDTH, ENEMY_RADIUS)
 
 
+## The controls that there are, as DialogueScript.hint() names them.
+func controls() -> String:
+	return Settings.data.controls(_touch != null)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -254,27 +262,35 @@ func _draw_ring_part(center: Vector2, ratio: float, color: Color, width: float) 
 		draw_arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + TAU * ratio, 64, color, width, true)
 
 
-## An arrow for each enemy out of sight, as on a radar: up is ahead, down is behind.
+## An arrow for each enemy out of sight, and for the goal, as on a radar: up is ahead, down is behind.
 func _draw_enemies() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	var radius: float = arrow_radius()
-	var view: Rect2 = Rect2(Vector2.ZERO, size)
 	for enemy: Enemy in session.enemies:
-		var at: Vector3 = enemy.global_position
-		if not camera.is_position_behind(at) and view.has_point(camera.unproject_position(at)):
-			continue
-		var out: Vector2 = _radar_direction(at)
-		var tip: Vector2 = size / 2.0 + out * radius
-		var side: Vector2 = out.orthogonal()
-		var scale_up: float = 1.5 if enemy.is_charging() else 1.0
-		var arrow: PackedVector2Array = [tip + out * 34.0 * scale_up,
-				tip + (side * 17.0 - out * 8.0) * scale_up, tip - (side * 17.0 + out * 8.0) * scale_up]
-		# About to shoot.
-		draw_colored_polygon(arrow, NeonTheme.DANGER if enemy.is_charging() else NeonTheme.TEXT)
-		arrow.append(arrow[0])
-		draw_polyline(arrow, NeonTheme.INK, 4.0, true)
+		if not _is_seen(camera, enemy.global_position):
+			# About to shoot.
+			var is_charging: bool = enemy.is_charging()
+			_draw_arrow(enemy.global_position, radius, 1.5 if is_charging else 1.0,
+					NeonTheme.DANGER if is_charging else NeonTheme.TEXT)
+	if goal.is_finite() and not _is_seen(camera, goal):
+		_draw_arrow(goal, radius, 1.5, NeonTheme.CYAN)
+
+
+func _is_seen(camera: Camera3D, at: Vector3) -> bool:
+	return not camera.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(camera.unproject_position(at))
+
+
+func _draw_arrow(at: Vector3, radius: float, scale_up: float, color: Color) -> void:
+	var out: Vector2 = _radar_direction(at)
+	var tip: Vector2 = size / 2.0 + out * radius
+	var side: Vector2 = out.orthogonal()
+	var arrow: PackedVector2Array = [tip + out * 34.0 * scale_up,
+			tip + (side * 17.0 - out * 8.0) * scale_up, tip - (side * 17.0 + out * 8.0) * scale_up]
+	draw_colored_polygon(arrow, color)
+	arrow.append(arrow[0])
+	draw_polyline(arrow, NeonTheme.INK, 4.0, true)
 
 
 ## A thick arc on the side the shot came from.
@@ -369,6 +385,7 @@ func _on_restarted() -> void:
 	_gain_time = 0.0
 	_hurt_time = 0.0
 	_banner_time = 0.0
+	goal = Vector3.INF
 	barks.clear()
 	objective.hide()
 	show_boss(null)

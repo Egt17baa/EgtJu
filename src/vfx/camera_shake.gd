@@ -10,6 +10,8 @@ const FREQUENCY: float = 17.0
 var rig: CameraRig
 ## 0 with reduced flashes: whatever is bright would flicker as it moves.
 var strength: float = 1.0
+## It never dies out below this: a place that trembles all the time.
+var least: float = 0.0
 
 ## From 0 to 1. The shake is its square, so small blows stay small.
 var _trauma: float = 0.0
@@ -24,7 +26,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var real: float = delta / Engine.time_scale
 	_time += real * FREQUENCY
-	_trauma = maxf(_trauma - RECOVERY * real * maxf(_trauma, 0.3), 0.0)
+	_trauma = maxf(_trauma - RECOVERY * real * maxf(_trauma, 0.3), least)
 	rig.camera.rotation = offset()
 
 

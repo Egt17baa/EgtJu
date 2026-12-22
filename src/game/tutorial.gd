@@ -99,13 +99,7 @@ func keeps_glove_closed() -> bool:
 
 ## How to do it with the controls that there are.
 func _hint() -> String:
-	var data: SettingsData = Settings.data
-	var controls: String = "touch" if is_touch else "desktop"
-	if data.is_one_handed():
-		controls = "one_finger" if is_touch else "keys_left" if data.hands == SettingsData.Hands.LEFT else "keys_right"
-	elif is_touch and data.swap_sides:
-		controls = "touch_swapped"
-	return DialogueScript.hint(_goals[_index], controls)
+	return DialogueScript.hint(_goals[_index], Settings.data.controls(is_touch))
 
 
 func _on_settings_changed() -> void:

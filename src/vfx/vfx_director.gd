@@ -117,6 +117,7 @@ func _ready() -> void:
 	session.restarted.connect(_on_restarted)
 	session.blasted.connect(_on_blasted)
 	session.struck.connect(_on_struck)
+	session.scraped.connect(_on_scraped)
 	session.multi_killed.connect(_on_multi_killed)
 	session.place_changed.connect(_apply_settings)
 	Settings.changed.connect(_apply_settings)
@@ -126,6 +127,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var real: float = delta / Engine.time_scale
+	shake.least = session.rumble
 	if not is_warm:
 		return
 	if _flash.visible:
@@ -285,6 +287,11 @@ func _on_struck(at: Vector3, radius: float) -> void:
 	(shockwaves.next() as Shockwave).play_blast(at + Vector3.UP * 0.1, radius * 1.15, Projectile.COLOR, 0.4, false)
 	_light(at + Vector3.UP, Projectile.COLOR, 6.0, radius * 3.0, 0.35)
 	shake.add(0.5 * _nearness(at))
+
+
+## Few and yellow, as metal against metal.
+func _on_scraped(at: Vector3, way: Vector3) -> void:
+	_sparks(at, Vector3.UP * 0.4 - way * 0.6, 0.5, ARMOR_SPARKS)
 
 
 func _on_multi_killed(_count: int, at: Vector3) -> void:
@@ -540,7 +547,8 @@ func _start_warm_up() -> void:
 	_tether.position = at
 	_tether.show()
 	var zone: StrikeZone = StrikeZone.new()
-	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone]
+	var mark: GoalMark = GoalMark.new()
+	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone, mark]
 	for enemy: Enemy in [Drone.new(), Walker.new(), Guardian.new()] as Array[Enemy]:
 		enemy.player = player
 		enemy.position = at + Vector3.FORWARD * 6.0
@@ -550,7 +558,8 @@ func _start_warm_up() -> void:
 		add_child(dummy)
 		_dummies.append(dummy)
 	zone.aim(at, 1.0, 9.0, 0.0)
-	(dummies[2] as Enemy).show_warning(at)
+	mark.present(at + Vector3.FORWARD * 6.0, 1.0)
+	(dummies[3] as Enemy).show_warning(at)
 	wreckage.throw(&"tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
 
 

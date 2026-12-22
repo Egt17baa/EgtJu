@@ -84,3 +84,16 @@ func test_a_broken_file_loads_the_defaults() -> void:
 	settings.load_file()
 	check_eq(settings.data.to_dict(), SettingsData.new().to_dict(), "no file")
 	settings.free()
+
+
+func test_the_name_of_the_controls() -> void:
+	var data: SettingsData = SettingsData.new()
+	check_eq(data.controls(true), "touch")
+	check_eq(data.controls(false), "desktop")
+	data.swap_sides = true
+	check_eq(data.controls(true), "touch_swapped")
+	data.hands = SettingsData.Hands.LEFT
+	check_eq(data.controls(true), "one_finger")
+	check_eq(data.controls(false), "keys_left")
+	data.hands = SettingsData.Hands.RIGHT
+	check_eq(data.controls(false), "keys_right")
