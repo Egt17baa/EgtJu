@@ -26,6 +26,8 @@ const RING_SPEEDS: Array[float] = [2.6, 2.1, 1.7]
 var capacity: float = CAPACITY
 var overload_seconds: float = OVERLOAD_SECONDS
 var shield_hits: int = SHIELD_HITS
+## Pieces per volley.
+var launch_count: int = 1
 
 ## Mass by id, from oldest to newest.
 var _items: Dictionary[int, float] = {}
@@ -47,16 +49,21 @@ func try_absorb(id: int, mass: float) -> bool:
 func launch() -> Dictionary:
 	if _items.is_empty() or _launch_cooldown > TIME_EPSILON:
 		return {}
-	var heaviest: int = _items.keys()[0]
-	for id: int in _items:
-		if _items[id] > _items[heaviest]:
-			heaviest = id
-	var mass: float = _items[heaviest]
-	# By the original capacity: with more of it, the same load must not hit less.
-	var damage: float = mass * DAMAGE_PER_MASS * (1.0 + minf(load_mass() / CAPACITY, 1.0))
-	remove(heaviest)
 	_launch_cooldown = LAUNCH_INTERVAL
-	return {"id": heaviest, "mass": mass, "damage": damage}
+	return _take_heaviest()
+
+
+## Takes out up to `launch_count` items at once, from the heaviest, each as launch()
+## returns it. Empty if it cannot launch yet.
+func launch_volley() -> Array[Dictionary]:
+	var shots: Array[Dictionary] = []
+	var first: Dictionary = launch()
+	if first.is_empty():
+		return shots
+	shots.append(first)
+	while shots.size() < launch_count and not _items.is_empty():
+		shots.append(_take_heaviest())
+	return shots
 
 
 ## Stops a hit with the lightest item, which is spent after `shield_hits`. Returns its
@@ -137,6 +144,18 @@ func item_ids() -> Array[int]:
 	var ids: Array[int] = []
 	ids.assign(_items.keys())
 	return ids
+
+
+func _take_heaviest() -> Dictionary:
+	var heaviest: int = _items.keys()[0]
+	for id: int in _items:
+		if _items[id] > _items[heaviest]:
+			heaviest = id
+	var mass: float = _items[heaviest]
+	# By the original capacity: with more of it, the same load must not hit less.
+	var damage: float = mass * DAMAGE_PER_MASS * (1.0 + minf(load_mass() / CAPACITY, 1.0))
+	remove(heaviest)
+	return {"id": heaviest, "mass": mass, "damage": damage}
 
 
 ## Position of item `index` of `count` relative to the center of the vortex.

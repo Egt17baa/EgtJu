@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## The file has the look of a ConfigFile, but it is read here line by line: ConfigFile
 ## would build any object written in it, and the file cannot be trusted. Anything
-## unexpected in it counts as if there was no file.
+## unexpected in it counts as if there was no file, except for a step that is no longer
+## in the story: that only loses the progress.
 
 const PATH: String = "user://campaign.cfg"
 const VERSION: int = 1
@@ -34,6 +35,7 @@ func record(campaign: CampaignModel, upgrades: UpgradeModel) -> void:
 	if campaign.is_finished or campaign.current()["type"] == &"credits":
 		is_endless_unlocked = true
 		_checkpoint = {}
+		_levels = {}
 	elif campaign.is_at_checkpoint() and campaign.checkpoint() != _checkpoint:
 		_checkpoint = campaign.checkpoint()
 		_levels = upgrades.levels()
@@ -59,13 +61,21 @@ func load_file() -> void:
 	var levels: Dictionary = {}
 	for id: StringName in UpgradeModel.IDS:
 		levels[id] = values.get(UPGRADE_PREFIX + id)
-	var checkpoint: Dictionary = {} if values["step"] == "" else {"step": values["step"]}
-	if values.size() != 3 + levels.size() or not UpgradeModel.new().restore(levels) \
-			or not (checkpoint.is_empty() or CampaignModel.new().restore(checkpoint)):
+	if values.size() != 3 + levels.size() or not UpgradeModel.new().restore(levels):
+		return
+	# A StringName, like the checkpoints of the model: record() compares them.
+	var checkpoint: Dictionary = {"step": StringName(values["step"] as String)}
+	var campaign: CampaignModel = CampaignModel.new()
+	var is_known: bool = campaign.restore(checkpoint)
+	var taken: int = 0
+	for amount: int in levels.values():
+		taken += amount
+	if (is_known or values["step"] == "") and taken > campaign.upgrades_before():
 		return
 	is_endless_unlocked = values["endless_unlocked"]
-	_checkpoint = checkpoint
-	_levels = levels
+	if is_known:
+		_checkpoint = checkpoint
+		_levels = levels
 
 
 func save_file() -> void:
@@ -74,18 +84,29 @@ func save_file() -> void:
 			"step=\"%s\"" % _checkpoint.get("step", "")]
 	for id: StringName in UpgradeModel.IDS:
 		lines.append("%s%s=%d" % [UPGRADE_PREFIX, id, _levels.get(id, 0)])
+	var text: String = "\n".join(lines) + "\n"
 	# Android may close the app halfway, so the old file stays until the new one is whole.
 	var unfinished: String = path + ".tmp"
-	var file: FileAccess = FileAccess.open(unfinished, FileAccess.WRITE)
-	var error: Error = FileAccess.get_open_error()
-	if file != null:
-		file.store_string("\n".join(lines) + "\n")
-		error = file.get_error()
-		file.close()
+	var error: Error = _store(unfinished, text)
+	# On a full disk every call succeeds, and the file is cut short.
+	if error == OK and FileAccess.get_file_as_string(unfinished) != text:
+		error = ERR_FILE_CANT_WRITE
 	if error == OK:
 		error = DirAccess.rename_absolute(unfinished, path)
 	if error != OK:
+		if FileAccess.file_exists(unfinished):
+			DirAccess.remove_absolute(unfinished)
 		push_warning("Could not save the campaign: %s" % error_string(error))
+
+
+## Apart, so that the tests can make it fail.
+func _store(to: String, text: String) -> Error:
+	var file: FileAccess = FileAccess.open(to, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(text)
+	file.close()
+	return OK
 
 
 ## The values of the file, only numbers, booleans and plain names; {} if there is

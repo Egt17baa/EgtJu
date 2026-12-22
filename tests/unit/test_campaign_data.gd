@@ -3,6 +3,14 @@ extends TestCase
 const PATH: String = "user://test_campaign.cfg"
 
 
+## As on a full disk: the system reports success and the file ends up cut short.
+class FullDisk extends CampaignData:
+	var fits: int = 0
+
+	func _store(to: String, text: String) -> Error:
+		return super(to, text.left(fits))
+
+
 func test_without_a_file_there_is_nothing_to_continue() -> void:
 	_remove()
 	_check_empty(_loaded(), "no file")
@@ -53,7 +61,14 @@ func test_closing_on_an_upgrade_offers_it_again_and_grants_only_one() -> void:
 	campaign.advance()
 	data.record(campaign, upgrades)
 	_check_resumes_without_upgrades(at)
+	# The same with a game that was itself loaded.
+	data = _loaded()
+	check(data.resume(campaign, upgrades), "resumed")
+	upgrades.take(&"blast")
+	data.record(campaign, upgrades)
+	_check_resumes_without_upgrades(at)
 	# The next checkpoint is where it is kept.
+	campaign.advance()
 	while not campaign.is_at_checkpoint():
 		campaign.advance()
 	data.record(campaign, upgrades)
@@ -95,10 +110,12 @@ func test_a_broken_file_starts_again() -> void:
 	var step: String = "step=\"%s\"" % CampaignModel.new().current()["id"]
 	var bad: Array[String] = ["", "[campaign", "[campaign]", "\n\n", "version=1", good.left(good.length() / 2),
 			good + good, good + "extra=1\n", good + "[other]\n", good.replace("[campaign]", "[settings]"),
+			good.replace("upgrade_blast=0", "upgrade_blast=1"),
+			good.replace(step, "step=\"\"").replace("upgrade_blast=0", "upgrade_blast=1"),
 			good.replace("version=1", "version=2"), good.replace("version=1", "version=1.0"),
 			good.replace("version=1", "version=\"1\""), good.replace("version=1\n", ""),
 			good + "version=1\n", good.repeat(100)]
-	for value: String in ["\"nowhere\"", "\"\"\"", "\"a\\\"b\"", "0", "true", "null", "nan", "[]", "\"", "",
+	for value: String in ["\"\"\"", "\"a\\\"b\"", "0", "true", "null", "nan", "[]", "\"", "",
 			"Object(Node)", "Resource(\"res://src/game/main.gd\")", "\"" + "a".repeat(9000) + "\""] as Array[String]:
 		bad.append(good.replace(step, "step=" + value))
 	for value: String in ["-1", "3", "99999999999999999999999", "1.0", "nan", "inf", "\"1\"", "true", "null", "",
@@ -114,6 +131,57 @@ func test_a_broken_file_starts_again() -> void:
 	_check_empty(_loaded(), "binary")
 	_write(good.to_utf8_buffer() + PackedByteArray([0, 195]))
 	_check_empty(_loaded(), "binary tail")
+	_remove()
+
+
+func test_more_upgrades_than_the_story_gave_are_rejected() -> void:
+	var campaign: CampaignModel = CampaignModel.new()
+	var upgrades: UpgradeModel = UpgradeModel.new()
+	var data: CampaignData = CampaignData.new()
+	data.path = PATH
+	while campaign.current()["type"] != &"upgrade":
+		campaign.advance()
+	upgrades.take(&"blast")
+	while not campaign.is_at_checkpoint() or campaign.current()["type"] == &"upgrade":
+		campaign.advance()
+	data.record(campaign, upgrades)
+	check(_loaded().has_progress(), "one upgrade after one offer")
+	var content: String = FileAccess.get_file_as_string(PATH)
+	_write(content.replace("upgrade_repair=0", "upgrade_repair=1").to_utf8_buffer())
+	_check_empty(_loaded(), "two upgrades after one offer")
+	_remove()
+
+
+func test_an_unknown_step_only_loses_the_progress() -> void:
+	var good: String = _good_file()
+	var campaign: CampaignModel = CampaignModel.new()
+	var step: String = "\"%s\"" % campaign.current()["id"]
+	campaign.advance()
+	for other: String in ["nowhere", campaign.current()["id"]] as Array[String]:
+		_write(good.replace(step, "\"%s\"" % other).replace("upgrade_blast=0", "upgrade_blast=1").to_utf8_buffer())
+		var data: CampaignData = _loaded()
+		check(data.is_endless_unlocked, "still unlocked")
+		check(not data.has_progress(), "no progress")
+		check(not data.resume(CampaignModel.new(), UpgradeModel.new()), "nothing to resume")
+	_remove()
+
+
+func test_a_save_that_does_not_fit_keeps_the_previous_one() -> void:
+	var good: String = _good_file()
+	for fits: int in [0, 20, good.length() - 1] as Array[int]:
+		var data: FullDisk = FullDisk.new()
+		data.fits = fits
+		data.path = PATH
+		data.load_file()
+		var campaign: CampaignModel = CampaignModel.new()
+		while campaign.current()["type"] != &"combat":
+			campaign.advance()
+		# It warns, as it should.
+		Engine.print_error_messages = false
+		data.record(campaign, UpgradeModel.new())
+		Engine.print_error_messages = true
+		check_eq(FileAccess.get_file_as_string(PATH), good, "the old save after %d bytes" % fits)
+		check(not FileAccess.file_exists(PATH + ".tmp"), "nothing left behind")
 	_remove()
 
 

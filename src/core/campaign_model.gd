@@ -2,8 +2,8 @@ class_name CampaignModel
 extends RefCounted
 ## Where the player is in the story. It says what comes next; others make it happen.
 
-## Besides the start of each chapter, where a closed or lost game goes on from. Only a
-## combat can be lost, so losing always repeats that same combat.
+## Besides the start of each chapter, where a closed or lost game goes on from. Outside
+## the combats nothing may hurt the player, so dying always repeats a combat.
 const CHECKPOINT_TYPES: Array[StringName] = [&"combat", &"upgrade", &"choice"]
 
 var story: DialogueScript
@@ -54,6 +54,12 @@ func checkpoint() -> Dictionary:
 	while not _is_checkpoint(index):
 		index -= 1
 	return {"step": story.steps[index]["id"]}
+
+
+## How many upgrades have been offered before this step.
+func upgrades_before() -> int:
+	return story.steps.slice(0, step).filter(
+			func(past: Dictionary) -> bool: return past["type"] == &"upgrade").size()
 
 
 ## Goes to a checkpoint. If it is not valid, goes to the start and returns false.

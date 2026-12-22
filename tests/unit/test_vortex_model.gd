@@ -238,3 +238,27 @@ func test_a_tough_piece_stops_several_hits() -> void:
 	model.try_absorb(2, 9.0)
 	model.shield_hit()
 	check(model.has_item(2), "no old damage after letting go")
+
+
+func test_a_volley_launches_as_many_pieces_as_the_upgrade_says() -> void:
+	var model: VortexModel = _model([5.0, 20.0, 10.0])
+	check_eq(model.launch_volley().size(), 1, "one by default")
+	model.launch_count = 2
+	check_eq(model.launch_volley(), [], "not before the interval")
+	model.tick(VortexModel.LAUNCH_INTERVAL)
+	var volley: Array[Dictionary] = model.launch_volley()
+	check_eq(volley.size(), 2)
+	check_eq(volley[0]["id"], 3, "the heaviest first")
+	check_eq(volley[1]["id"], 1)
+	check_near(volley[0]["damage"], 10.0 * VortexModel.DAMAGE_PER_MASS * 1.15)
+	check_near(volley[1]["damage"], 5.0 * VortexModel.DAMAGE_PER_MASS * 1.05)
+	model.try_absorb(9, 5.0)
+	check_eq(model.launch_volley(), [], "one interval for both")
+	model.tick(VortexModel.LAUNCH_INTERVAL)
+	check_eq(model.launch_volley().size(), 1, "no more than there are")
+	model.tick(VortexModel.LAUNCH_INTERVAL)
+	check_eq(model.launch_volley(), [], "none left")
+	model.try_absorb(10, 5.0)
+	model.try_absorb(11, 5.0)
+	check_eq(model.launch()["id"], 10, "a single launch is still one piece")
+	check_eq(model.item_ids(), [11] as Array[int])
