@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 # In the repository, but not for the players.
-NOT_PACKED = re.compile(r"^src/levels/showcase\.gd$|^scenes/showcase\.tscn$")
+NOT_PACKED = re.compile(r"^src/levels/showcase\.gd$|^src/game/triangle_count\.gd$|^scenes/showcase\.tscn$")
 # What the engine imports has its original replaced by one or more files of its own.
 TARGET = re.compile(r'^path[.\w]*="res://(.+)"$', re.MULTILINE)
 

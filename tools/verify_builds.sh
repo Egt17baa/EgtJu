@@ -13,7 +13,7 @@ readonly PAGE_SIZE=$((16 * 1024))
 # Everything the game needs. Any other packed file is a leak (tests, docs, tools...).
 readonly PACKED_FILES='^(LICENSE|THIRD_PARTY_LICENSES\.txt|build_info\.txt|src/.+\.(gdc|gd\.remap|gdshader|gdshaderinc)|assets/.+\.(import|tres\.remap|res)|data/campaign_es\.json|scenes/.+\.remap|icon\.svg(\.import)?|project\.binary|\.godot/(global_script_class_cache\.cfg|uid_cache\.bin|(exported|imported)/.+))$'
 # Development aids that look like files of the game.
-readonly AIDS='(^|[/_-])(showcase|play_campaign)'
+readonly AIDS='(^|[/_-])(showcase|play_campaign|triangle_count)'
 # Added to the assets by the Android export and by Gradle.
 readonly ANDROID_FILES='^(_cl_|assets\.sparsepck|dexopt/baseline\.profm?)$'
 readonly KEY_FILES='(\.(keystore|jks|p12|pfx|pem|key|idsig)|export_credentials\.cfg)$'
