@@ -80,14 +80,15 @@ def weld(part):
     return joined.keep(np.ones(len(joined.tris), bool))
 
 
-def simplify(part, reduction):
-    """Fewer triangles, without touching texture seams: vertices keep their own normal and uv."""
+def simplify(part, reduction, force=3):
+    """Fewer triangles, without touching texture seams: vertices keep their own normal and uv.
+    force: from 0 to 10, how much it insists on reaching the reduction."""
     part = weld(part)
     _, where = np.unique(np.round(part.p, 3), axis=0, return_inverse=True)
     first = np.unique(where.reshape(-1), return_index=True)[1]
     points, tris = part.p[first], where.reshape(-1)[part.tris]
     new_points, new_tris = fast_simplification.simplify(points.astype(np.float32), tris.astype(np.int32),
-                                                        target_reduction=reduction, agg=3)
+                                                        target_reduction=reduction, agg=force)
     if len(new_tris) == 0:
         return part
     # Each new corner takes the attributes of the old corner that is nearest in place and in facing.

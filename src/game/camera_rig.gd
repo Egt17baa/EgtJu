@@ -9,10 +9,10 @@ extends Node3D
 ## follows the input on every rendered frame, ahead of the ticks, so that aiming
 ## answers at once. Place it after the player in the tree.
 
-const DISTANCE: float = 6.5
+const DISTANCE: float = 5.4
 ## High enough to see over the orbiting debris, and above the obstacles.
-const HEIGHT: float = 3.0
-const SHOULDER: float = 1.35
+const HEIGHT: float = 2.85
+const SHOULDER: float = 1.25
 const FOV: float = 72.0
 ## The camera keeps this far from solid objects. It covers the corners of the near
 ## plane up to a screen of 3:1. On one of 32:9 they stick out 4 cm.
@@ -23,7 +23,7 @@ const MIN_AIM_DISTANCE: float = 3.0
 
 ## Obstacles start to bring the camera closer when the player is this far from the
 ## place where they would block it, so that it zooms in instead of jumping.
-const ANTICIPATION: float = 2.4
+const ANTICIPATION: float = 3.0
 const ANTICIPATION_RINGS: int = 6
 const ANTICIPATION_DIRECTIONS: int = 8
 ## In metres per tick.

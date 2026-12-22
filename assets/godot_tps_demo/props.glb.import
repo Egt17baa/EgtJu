@@ -42,10 +42,20 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "materials": {
+"EvilRobo": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/materials/evilrobo.tres",
+"use_external/path": "res://assets/godot_tps_demo/materials/evilrobo.tres"
+},
 "flat_emitter_orange": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/materials/flat_emitter_orange.tres",
 "use_external/path": "res://assets/godot_tps_demo/materials/flat_emitter_orange.tres"
+},
+"flying_forklift": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/materials/flying_forklift.tres",
+"use_external/path": "res://assets/godot_tps_demo/materials/flying_forklift.tres"
 },
 "mid_cargo_box": {
 "use_external/enabled": true,

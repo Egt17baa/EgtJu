@@ -216,6 +216,7 @@ func _on_blasted(at: Vector3, radius: float) -> void:
 
 func _on_player_hurt(_amount: float) -> void:
 	shake.add(0.5)
+	player.show_hurt(session.hurt_from)
 
 
 func _on_game_over(_score: int, _best: int) -> void:
@@ -235,9 +236,8 @@ func _on_restarted() -> void:
 		_clear()
 
 
-## The color of the piece. Magenta would turn red over the lights of the city.
 func _tint(piece: Debris) -> Color:
-	return ORCHID if piece.kind == Debris.Kind.CAR else Debris.COLORS[piece.kind]
+	return Debris.COLORS[piece.kind]
 
 
 func _pools() -> Array[EffectPool]:

@@ -27,6 +27,8 @@ var _refill_time: float = 0.0
 
 func _ready() -> void:
 	_rng.randomize()
+	# Internal: all the other children are pieces.
+	add_child(DebrisView.new(), false, Node.INTERNAL_MODE_BACK)
 	_refill(0.0)
 
 
@@ -50,7 +52,8 @@ func spawn_scrap(at: Vector3) -> void:
 	if _count() >= max_count:
 		_remove_farthest_loose()
 	var spread: Vector3 = Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1))
-	var piece: Debris = _spawn(Debris.Kind.SCRAP, at + spread * 0.4)
+	var piece: Debris = Debris.create(Debris.Kind.SCRAP)
+	_place(piece, at + spread * 0.4)
 	piece.linear_velocity = spread * 4.0 + Vector3.UP * _rng.randf_range(3.0, 6.0)
 	piece.angular_velocity = Vector3(_rng.randf_range(-9, 9), _rng.randf_range(-9, 9), _rng.randf_range(-9, 9))
 
@@ -69,15 +72,14 @@ func _refill(height: float) -> void:
 		var kind: Debris.Kind = _rng.rand_weighted(WEIGHTS) as Debris.Kind
 		var at: Vector3 = _free_place(Debris.footprint_radius(kind))
 		if at != Vector3.INF:
-			_spawn(kind, at + Vector3.UP * (height + Debris.SIZES[kind].y / 2.0 + 0.02))
+			var piece: Debris = Debris.create(kind)
+			_place(piece, at + Vector3.UP * (height + piece.size.y / 2.0 + 0.02))
 
 
-func _spawn(kind: Debris.Kind, at: Vector3) -> Debris:
-	var piece: Debris = Debris.create(kind)
+func _place(piece: Debris, at: Vector3) -> void:
 	piece.position = at
 	piece.rotation.y = _rng.randf_range(-PI, PI)
 	add_child(piece)
-	return piece
 
 
 ## Vector3.INF if there was no luck: the next refill will try again.

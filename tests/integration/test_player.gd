@@ -592,9 +592,12 @@ func _shown_angles(rig: CameraRig) -> Vector3:
 	return rig.camera.get_global_transform_interpolated().basis.get_euler()
 
 
-## The game would shoot the player or push pieces around during the test.
+## The game would shoot the player or push pieces around during the test. What only is
+## seen, except the camera, is left out too: it takes most of the time.
 func _silence(main: Node) -> void:
-	main.get_node("World/GameSession").process_mode = Node.PROCESS_MODE_DISABLED
+	for path: String in ["World/GameSession", "World/DebrisSpawner", "World/Vortex", "World/Vfx"] as Array[String]:
+		main.get_node(path).process_mode = Node.PROCESS_MODE_DISABLED
+	(main.get_node("World/Player").get("_body") as Node).process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## From the player to the camera, as rendered.

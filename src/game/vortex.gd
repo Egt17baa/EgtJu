@@ -84,7 +84,8 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	global_position = player.vortex_center()
-	Debris.set_view_focus(global_position)
+	_clear_the_view()
+	player.show_load(model.load_ratio(), model.overload_progress())
 	_time += delta * (1.0 + OVERLOAD_SPIN_UP * model.overload_progress())
 	_recovery = maxf(_recovery - delta, 0.0)
 	var has_burst: bool = model.tick(delta)
@@ -117,6 +118,14 @@ func try_shield() -> bool:
 		piece.queue_free()
 	shielded.emit(piece.global_position)
 	return true
+
+
+## Pieces in orbit thin out where they would cover the character or an enemy.
+func _clear_the_view() -> void:
+	var targets: Array[Node3D] = []
+	if target_provider.is_valid() and not _orbiting.is_empty():
+		targets = target_provider.call()
+	DebrisView.keep_clear(global_position, targets)
 
 
 ## Lets go of everything, outwards.
@@ -177,6 +186,7 @@ func _attract(piece: Debris, offset: Vector3, distance: float, delta: float) -> 
 	var acceleration: Vector3 = (wanted * strength - piece.linear_velocity) * PULL_RESPONSE
 	acceleration = acceleration.limit_length(PULL_ACCELERATION * strength) - player.get_gravity()
 	piece.apply_central_force(acceleration * piece.mass)
+	piece.pulled_tick = Engine.get_physics_frames()
 	piece.angular_velocity = piece.angular_velocity.lerp(_spin_axis(piece) * SPIN_SPEED * 2.0, 6.0 * delta)
 
 
@@ -211,6 +221,7 @@ func _launch() -> void:
 	var shots: Array[Dictionary] = model.launch_volley()
 	if shots.is_empty():
 		return
+	player.show_launch()
 	var target: Node3D = _find_target()
 	var aimed: Vector3 = Vector3.ZERO
 	if target == null:
@@ -277,7 +288,7 @@ func _unblocked(piece: Debris, wanted: Transform3D) -> Transform3D:
 	var fraction: float = space.cast_motion(_path_query)[0]
 	var placed: Transform3D = Transform3D(wanted.basis, global_position + _path_query.motion * fraction)
 	_overlap_query.shape = piece.shape()
-	var reach: float = Debris.SIZES[piece.kind].length() / 2.0
+	var reach: float = piece.size.length() / 2.0
 	for step: int in PUSH_STEPS:
 		_overlap_query.transform = placed
 		# Pairs of points: the deepest of the piece and the surface it went through.

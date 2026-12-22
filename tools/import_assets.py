@@ -63,6 +63,19 @@ PROPS = {
     "barrel_blue": ("prop_barrel3.013",), "barrel_green": ("prop_barrel2.006",),
     "tank_orange": ("prop_gastank3.020",), "tank_gray": ("prop_gastank1.018",),
     "light_stick": ("prop_lightstick.008",),
+    "crate_small": ("prop_cargobox2.009", "prop_cargobox2door1.010", "prop_cargobox2door2.013"),
+    "lift": ("prop_cargolift.002",), "panel": ("prop_cargobox2door1.010",),
+}
+#: More of them, from other files of the demo.
+MORE_PROPS = {
+    "forklift": ("level/forklift/flying_forklift.glb", "BlueFlyingForklift"),
+    "robot_plate": ("enemies/red_robot/parts/part_shield.glb", "EvilRoboShield"),
+}
+#: Triangles left in the props that had more than needed. Up to 80 of them are seen at once.
+PROP_TRIANGLES = {
+    "crate_blue": 560, "crate_dark": 620, "crate_green": 560, "crate_small": 480, "case_yellow": 360,
+    "barrel_blue": 340, "barrel_green": 340, "tank_orange": 260, "tank_gray": 260, "lift": 900, "forklift": 1000,
+    "robot_plate": 380,
 }
 PALETTE_SIZE = 32
 #: Textures whose red becomes teal.
@@ -293,8 +306,20 @@ def save_panorama(folder, layout, parts, plain, tracer, look_up, draft):
 def build_props(library):
     source = gltf.Source(library.tps / "level/geometry/models/props.glb")
     writer, used = gltf.Writer(), set()
-    for name, pieces in PROPS.items():
-        parts = mesh.merge(reactor.loose(source, pieces))
+    props = {name: reactor.loose(source, pieces) for name, pieces in PROPS.items()}
+    props |= {name: reactor.loose(gltf.Source(library.tps / path), (node,)) for name, (path, node) in MORE_PROPS.items()}
+    library.all["EvilRobo"] = robot_surface(library.tps)
+    library.all["flying_forklift"] = forklift_surface(library.tps)
+    for name, pieces in props.items():
+        parts = mesh.merge(pieces)
+        total = sum(len(part.tris) for part in parts)
+        # It can stop early, so it insists a bit more each time.
+        for force in range(3, 10):
+            left = sum(len(part.tris) for part in parts)
+            if left <= PROP_TRIANGLES.get(name, left):
+                break
+            parts = [mesh.simplify(part, 1.0 - PROP_TRIANGLES[name] / left, force) for part in parts]
+        log(f"{name}: {total} triangles, now {sum(len(part.tris) for part in parts)}")
         writer.add_mesh(name, [(mesh.weld(part), None) for part in parts])
         used |= {part.material for part in parts}
     path = TPS_OUT / "props.glb"
@@ -303,10 +328,33 @@ def build_props(library):
     log(f"props: {path.stat().st_size / 1e6:.1f} MB")
 
 
+def forklift_surface(tps):
+    surface = surfaces.Surface("flying_forklift")
+    for kind in ("albedo", "orm", "normal"):
+        setattr(surface, kind, tps / "level/forklift" / f"flying_forklift_{kind}.png")
+    surface.metallic = 1.0
+    return surface
+
+
+def robot_surface(tps):
+    return character_surface("EvilRobo", tps / "enemies/red_robot/textures", "red_robot")
+
+
+def character_surface(material, textures, prefix):
+    surface = surfaces.Surface(material)
+    for kind in ("albedo", "orm", "normal"):
+        setattr(surface, kind, textures / f"{prefix}_{kind}.png")
+    surface.emission = next(textures.glob(f"{prefix}_emissi*.png"))
+    surface.metallic, surface.energy = 0.5, 3.0
+    return surface
+
+
 def standard(library, name):
     surface = library.all[name]
     target = library.out(surface) / "materials" / f"{name.lower()}.tres"
-    surfaces.save_standard_material(surface, library.textures(surface), target)
+    # Only seen on small things.
+    size = 512 if name == "flying_forklift" else 1024
+    surfaces.save_standard_material(surface, library.textures(surface, size), target)
     return res(target)
 
 
@@ -316,13 +364,7 @@ def build_characters(library):
             ("player", "player/model/player.glb", "player/textures", "player_robot", "playerobot", PLAYER_ANIMATIONS),
             ("red_robot", "enemies/red_robot/model/red_robot.glb", "enemies/red_robot/textures", "red_robot",
              "EvilRobo", ROBOT_ANIMATIONS)):
-        surface = surfaces.Surface(material)
-        surface.albedo = tps / textures / f"{prefix}_albedo.png"
-        surface.orm = tps / textures / f"{prefix}_orm.png"
-        surface.normal = tps / textures / f"{prefix}_normal.png"
-        surface.emission = next((tps / textures).glob(f"{prefix}_emissi*.png"))
-        surface.metallic, surface.energy = 0.5, 3.0
-        library.all[material] = surface
+        library.all[material] = character_surface(material, tps / textures, prefix)
         materials = {material: standard(library, material)}
         plain = surfaces.Surface("robotemitter" if name == "player" else "ShadelessBlack")
         plain.color, plain.roughness = ((0.2, 0.39, 0.64), 0.1) if name == "player" else ((0.0, 0.0, 0.0), 0.6)

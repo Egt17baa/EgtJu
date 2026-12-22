@@ -1,18 +1,31 @@
 shader_type spatial;
-// One material for every piece: vertex color, whose alpha says how much it glows.
-// Pieces in orbit thin out, dot by dot, where they would hide the crosshair or the
-// character. Their neon stays more visible, so they still read as a shield.
+// Every piece of debris, drawn by DebrisView. INSTANCE_CUSTOM: x, 1 while in orbit; y,
+// how much the vortex makes it shine.
+// Pieces in orbit thin out, dot by dot, where they would hide the crosshair, the
+// character or an enemy.
 
+uniform sampler2D albedo_map : source_color, filter_linear_mipmap;
+uniform sampler2D normal_map : hint_normal, filter_linear_mipmap;
+uniform sampler2D orm_map : hint_default_white, filter_linear_mipmap;
+uniform float metallic = 1.0;
+uniform vec3 glow_color : source_color = vec3(0.42, 0.3, 1.0);
 // The center of the vortex, in world space.
 uniform vec3 focus = vec3(0.0, -1000.0, 0.0);
-// 1 while in orbit.
-instance uniform float in_orbit = 0.0;
+// Center and radius of the enemies, in world space.
+const int MAX_TARGETS = 6;
+uniform vec4 targets[MAX_TARGETS];
+uniform int target_count = 0;
 
-const float METAL_LEFT = 0.12;
-const float NEON_LEFT = 0.5;
+varying flat vec2 state;
+
+const float LEAST = 0.14;
 // Half length and radius of the character, with some air around it.
-const float BODY_HALF = 0.75;
+const float BODY_HALF = 0.6;
 const float BODY_RADIUS = 0.42;
+
+void vertex() {
+	state = INSTANCE_CUSTOM.xy;
+}
 
 // Ordered 4x4 pattern, from 1/32 to 31/32.
 float dither(vec2 pixel) {
@@ -33,23 +46,36 @@ float clearance(vec3 at, vec2 screen_uv, vec2 screen_size, mat4 view) {
 		vec3 offset = at * (player.z / at.z) - player;
 		vec3 up = view[1].xyz;
 		// The center of the vortex is above the middle of the body.
-		offset -= up * clamp(dot(offset, up), -0.5 - BODY_HALF, -0.5 + BODY_HALF);
+		offset -= up * clamp(dot(offset, up), -0.65 - BODY_HALF, -0.65 + BODY_HALF);
 		result = min(result, smoothstep(BODY_RADIUS, BODY_RADIUS + 0.4, length(offset)));
+	}
+	for (int i = 0; i < target_count; i++) {
+		vec3 enemy = (view * vec4(targets[i].xyz, 1.0)).xyz;
+		if (at.z > enemy.z && enemy.z < -0.5) {
+			vec3 offset = at * (enemy.z / at.z) - enemy;
+			result = min(result, smoothstep(targets[i].w, targets[i].w * 1.5, length(offset)));
+		}
 	}
 	return result;
 }
 
 void fragment() {
-	if (in_orbit > 0.5 && !IN_SHADOW_PASS) {
-		float least = mix(METAL_LEFT, NEON_LEFT, step(0.5, COLOR.a));
-		float seen = mix(least, 1.0, clearance(VERTEX, SCREEN_UV, VIEWPORT_SIZE, VIEW_MATRIX));
+	if (state.x > 0.5) {
+		float seen = mix(LEAST, 1.0, clearance(VERTEX, SCREEN_UV, VIEWPORT_SIZE, VIEW_MATRIX));
 		if (dither(FRAGCOORD.xy) > seen) {
 			discard;
 		}
 	}
-	// Squared, the neon keeps its hue instead of burning to white.
-	EMISSION = COLOR.rgb * COLOR.rgb * COLOR.a * 1.5;
-	ALBEDO = COLOR.rgb * (1.0 - COLOR.a);
-	METALLIC = 0.3 * (1.0 - COLOR.a);
-	ROUGHNESS = 0.42;
+	vec3 color = texture(albedo_map, UV).rgb;
+	// Red is only for danger: here it becomes a dark steel.
+	float red = clamp((color.r - max(color.g * 2.6, color.b)) * 6.0, 0.0, 1.0);
+	color = mix(color, vec3(0.55, 0.62, 0.72) * (0.1 + color.r * 0.7), red);
+	ALBEDO = color;
+	NORMAL_MAP = texture(normal_map, UV).rgb;
+	vec3 orm = texture(orm_map, UV).rgb;
+	AO = orm.r;
+	ROUGHNESS = orm.g;
+	METALLIC = orm.b * metallic;
+	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	EMISSION = glow_color * state.y * (0.03 + 1.1 * edge * edge * edge);
 }
