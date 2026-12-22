@@ -1,7 +1,9 @@
 class_name Walker
 extends Enemy
 ## The robot that walks: it lands, goes around the obstacles to somewhere with a view,
-## stops, turns red and shoots a burst. A hard hit while it aims stops it. The model and
+## stops, turns red and shoots a burst, or lobs a shot that bursts on the floor: what
+## turns around the player stops the first, and only moving saves from the second. A hard
+## hit while it aims stops it. The model and
 ## its animations are those of the red robot of the Godot TPS demo; the code is not.
 
 ## A shield came off: which one, and where the robot was.
@@ -29,7 +31,7 @@ const LANDING_SECONDS: float = 0.55
 const WARNING_SECONDS: float = 0.95
 ## The end of the warning, when it no longer follows the player: moving then dodges it.
 const LOCK_SECONDS: float = 0.22
-const BURST: int = 3
+const BURST: int = 4
 const BURST_INTERVAL: float = 0.17
 ## How fast the burst follows the player, in radians per second.
 const BURST_TURN: float = 0.35
@@ -39,8 +41,11 @@ const MIN_DISTANCE: float = 8.0
 const MAX_DISTANCE: float = 16.0
 const TOO_FAR: float = 21.0
 const SEPARATION: float = 5.0
-const WALK_SECONDS: float = 3.2
+const WALK_SECONDS: float = 2.4
 const PERSONAL_SPACE: float = 2.7
+## It does not come down on the player: it lands at least this far from them.
+const LANDING_SPACE: float = 3.2
+const LANDING_DODGE: float = 10.0
 ## How many of them can be aiming at the same time.
 const MAX_AIMING: int = 2
 const STAGGER_DAMAGE: float = 18.0
@@ -50,6 +55,19 @@ const SHIELD_LOSSES: Array[float] = [0.67, 0.34]
 const SHIELD_BONES: Array[StringName] = [&"L-Shield", &"R-Shield"]
 ## A hit on its back, where the fuel is, counts for this much.
 const BACK_FACTOR: float = 1.6
+## Of its health, what it keeps until its first shot if it is alone in its combat.
+const FIRST_SHOT_HEALTH: float = 0.3
+## Which part of the way ahead of the player each shot of the burst guesses.
+const LEADS: Array[float] = [0.0, 0.5, 1.0, 0.7]
+## The lobbed shot: the red circle on the floor, and the time to leave it.
+const LOB_RADIUS: float = 2.3
+const LOB_SECONDS: float = 1.1
+const LOB_DAMAGE: float = 10.0
+const LOB_PITCH: float = 1.1
+## With a warning shorter than this it lobs two: the other goes this many seconds ahead
+## of a player who runs.
+const DOUBLE_LOB_WARNING: float = 1.4
+const LOB_LEAD: float = 0.55
 ## Its end hurts the ones around it.
 const BLAST_RADIUS: float = 5.0
 const BLAST_DAMAGE: float = 22.0
@@ -57,12 +75,19 @@ const TURRET: Vector3 = Vector3(0, 1.79, 0.17)
 const MUZZLE: Vector3 = Vector3(0, 0.17, -1.62)
 
 var state: State = State.FALLING
+## The first one that the player ever meets: nothing stops it until it has shown how it
+## warns and shoots.
+var is_lesson: bool = false
 
 var _state_time: float = 0.0
 var _way: PackedVector3Array = []
 var _next: int = 0
 var _walk_time: float = 0.0
 var _shots: int = 0
+## It shoots from where it lands, if it can. From then on it moves before each burst.
+var _has_shot: bool = false
+## The next attack goes over the orbit. It takes turns with the bursts.
+var _is_lob: bool = false
 var _aim: Vector3 = Vector3.ZERO
 var _shields_lost: int = 0
 var _rig: Node3D
@@ -72,6 +97,7 @@ var _turret: TurretAim = TurretAim.new()
 var _animation: StringName = &""
 var _step_time: float = 0.0
 var _shadow: MeshInstance3D
+var _hit_body: AnimatableBody3D
 
 
 func _init() -> void:
@@ -85,13 +111,15 @@ func _ready() -> void:
 	var body: SphereShape3D = SphereShape3D.new()
 	body.radius = RADIUS
 	_add_shape(self, body, Transform3D(Basis.IDENTITY, Vector3.UP * (RADIUS - CENTER)))
-	var hit_body: AnimatableBody3D = _add_hit_body(true)
+	_hit_body = _add_hit_body(false)
 	var torso: BoxShape3D = BoxShape3D.new()
 	torso.size = Vector3(3.3, 2.2, 1.9)
-	_add_shape(hit_body, torso, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1)))
+	_add_shape(_hit_body, torso, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1)))
 	_build_rig()
 	_turn_towards(player.global_position, INF, 1.0)
 	_play(&"Idle-cycle")
+	# Not while the player still learns the other one.
+	_is_lob = warning < GENTLE_WARNING and randf() < 0.5
 
 
 func wreck_parts() -> Array[StringName]:
@@ -109,6 +137,7 @@ func wreck_transform() -> Transform3D:
 
 func _act(delta: float) -> void:
 	_state_time += delta
+	_become_solid()
 	_turret.recoil = move_toward(_turret.recoil, 0.0, 2.4 * delta)
 	match state:
 		State.FALLING:
@@ -157,16 +186,33 @@ func _enter(next: State) -> void:
 			_start_charging(WARNING_SECONDS * warning)
 		State.SHOOTING:
 			_shots = 0
+			_has_shot = true
 		State.STAGGERED:
 			_play(&"Damage_take1" if rng.randf() < 0.5 else &"Damage_take2", 1.1)
 
 
 func _fall(delta: float) -> void:
-	velocity = Vector3(0, maxf(velocity.y - GRAVITY * delta, -FALL_SPEED), 0)
+	var away: Vector3 = global_position - player.global_position
+	away.y = 0.0
+	var dodge: Vector3 = Vector3.ZERO
+	if away.length() < LANDING_SPACE:
+		dodge = (away.normalized() if away.length() > 0.01 else global_basis.z) * LANDING_DODGE
+	velocity = Vector3(dodge.x, maxf(velocity.y - GRAVITY * delta, -FALL_SPEED), dodge.z)
 	move_and_slide()
 	if is_on_floor():
 		stepped.emit(global_position + Vector3.DOWN * CENTER, 1.0)
 		_enter(State.LANDING)
+
+
+## The player cannot walk through it, once it has landed and they are out of it: what
+## closes on someone pushes them through the floor.
+func _become_solid() -> void:
+	if state == State.FALLING:
+		_hit_body.collision_layer = Debris.LAYER_TARGET
+	elif _hit_body.collision_layer & LAYER_BULK == 0:
+		var gap: Vector3 = player.global_position - global_position
+		if Vector2(gap.x, gap.z).length() > PERSONAL_SPACE:
+			_hit_body.collision_layer |= LAYER_BULK
 
 
 ## Still, but on the floor.
@@ -208,8 +254,8 @@ func _walk(delta: float) -> void:
 	var distance: float = global_position.distance_to(player.global_position)
 	var has_view: bool = sees_player and distance < TOO_FAR
 	var has_arrived: bool = _next >= _way.size()
-	if can_fire and has_view and _walk_time > REST_SECONDS and (has_arrived or _walk_time > WALK_SECONDS) \
-			and _count_aiming() < MAX_AIMING:
+	if can_fire and has_view and _walk_time > REST_SECONDS and (has_arrived or not _has_shot or is_bare() or _walk_time > WALK_SECONDS) \
+			and _count_aiming() < MAX_AIMING and _has_turn(WARNING_SECONDS * warning):
 		_enter(State.AIMING)
 		return
 	if has_arrived or _walk_time > WALK_SECONDS * 2.0:
@@ -260,12 +306,15 @@ func _take_aim(delta: float) -> void:
 	if _state_time >= seconds:
 		_enter(State.SHOOTING)
 	else:
-		_show_charge(_muzzle(), _aim, _state_time / seconds)
+		_show_charge(_muzzle(), Vector3.INF if _is_lob else _aim, _state_time / seconds)
 
 
 ## What it aims at follows the player, but slowly.
 func _shoot(delta: float) -> void:
 	_stand(delta)
+	if _is_lob and can_fire:
+		_lob()
+		return
 	var muzzle: Vector3 = _muzzle()
 	var way: Vector3 = muzzle.direction_to(_aim)
 	var wanted: Vector3 = muzzle.direction_to(player.vortex_center())
@@ -276,20 +325,37 @@ func _shoot(delta: float) -> void:
 		_enter(State.WALKING)
 	elif _state_time >= _shots * BURST_INTERVAL:
 		if _shots == BURST:
+			is_lesson = false
+			_is_lob = warning < GENTLE_WARNING
 			_stop_charging()
 			_enter(State.WALKING)
 			return
 		_shots += 1
 		_turret.recoil = 0.32
-		fired.emit(muzzle, way)
+		var part: float = LEADS[_shots - 1] * _skill()
+		fired.emit(muzzle, muzzle.direction_to(_ahead(muzzle, _aim, part)))
 	if _is_charging:
 		_show_charge(muzzle, Vector3.INF, 0.7)
+
+
+## Up it goes, and the floor tells where it will come down.
+func _lob() -> void:
+	_is_lob = false
+	_turret.recoil = 0.32
+	fired.emit(_muzzle(), (Vector3.UP * 3.0 - global_basis.z).normalized())
+	strike_aimed.emit(player.global_position, LOB_RADIUS, LOB_SECONDS * warning, LOB_DAMAGE)
+	var ahead: Vector3 = Vector3(player.velocity.x, 0.0, player.velocity.z) * LOB_LEAD
+	# Two in the same place would only be one.
+	if warning < DOUBLE_LOB_WARNING and ahead.length() > LOB_RADIUS:
+		strike_aimed.emit(player.global_position + ahead, LOB_RADIUS, LOB_SECONDS * warning, LOB_DAMAGE)
+	_stop_charging()
+	_enter(State.WALKING)
 
 
 func _react(damage: float, _from: Vector3) -> void:
 	while _shields_lost < SHIELD_LOSSES.size() and health <= max_health * SHIELD_LOSSES[_shields_lost]:
 		_lose_shield()
-	if damage >= STAGGER_DAMAGE and state != State.FALLING:
+	if damage >= STAGGER_DAMAGE and state != State.FALLING and not is_lesson:
 		_stop_charging()
 		var push: Vector3 = last_push
 		push.y = 0.0
@@ -304,8 +370,12 @@ func _weigh(damage: float, from: Vector3, _at: Vector3) -> float:
 	way.y = 0.0
 	if way.normalized().dot(-global_basis.z) > 0.5:
 		weak_hit.emit(self, to_global(Vector3(0, -0.3, 1.0)))
-		return damage * BACK_FACTOR
-	return damage
+		damage *= BACK_FACTOR
+	if not is_lesson:
+		return damage
+	var left: float = maxf(health - max_health * FIRST_SHOT_HEALTH, 0.0)
+	_is_deflected = left < damage
+	return minf(damage, left)
 
 
 func _lose_shield() -> void:
@@ -335,7 +405,8 @@ func _turn_turret(delta: float) -> void:
 	var most: float = TURRET_SPEED * delta
 	_turret.yaw += clampf(angle_difference(_turret.yaw, atan2(-local.x, -local.z)), -most, most)
 	var up: float = atan2(local.y - MUZZLE.y, Vector2(local.x, local.z).length())
-	_turret.pitch = move_toward(_turret.pitch, clampf(up, -0.5, 0.6), most)
+	up = LOB_PITCH if _is_charging and _is_lob else clampf(up, -0.5, 0.6)
+	_turret.pitch = move_toward(_turret.pitch, up, most)
 
 
 func _play(title: StringName, speed: float = 1.0) -> void:

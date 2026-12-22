@@ -73,6 +73,17 @@ func test_last_enemy_of_the_wave() -> void:
 	_teardown()
 
 
+func test_walkers_come_to_the_endless_mode() -> void:
+	await _setup()
+	_session.set_physics_process(true)
+	_session.director.wave = WaveDirector.WALKER_WAVE
+	_session.director.set("_to_spawn", WaveDirector.enemies_in_wave(WaveDirector.WALKER_WAVE))
+	await _ticks(400)
+	var walkers: int = _session.enemies.filter(func(enemy: Enemy) -> bool: return enemy is Walker).size()
+	check(walkers >= 2 and walkers < _session.enemies.size(), "%d of %d" % [walkers, _session.enemies.size()])
+	_teardown()
+
+
 func test_the_combo_waits_for_the_next_wave() -> void:
 	await _setup()
 	_session.set_physics_process(true)
@@ -238,9 +249,23 @@ func test_a_drone_keeps_its_distance_and_warns_before_firing() -> void:
 		check(drone.velocity.length() <= Drone.SPEED + 0.1, "speed %.1f" % drone.velocity.length())
 	check(fired.size() >= 3, "it shoots: %d times" % fired.size())
 	if fired.size() >= 2 and charged.size() >= 2:
-		check_eq(fired[1] - fired[0], roundi(Drone.FIRE_INTERVAL * 60.0), "always at the same pace")
+		check_eq(fired[1] - fired[0], roundi((Drone.FIRE_INTERVAL - Drone.HASTE_SECONDS) * 60.0),
+				"sooner when nothing protects the player")
 		check_eq(fired[1] - charged[1], roundi(Drone.WARNING_SECONDS * 60.0), "it warns")
+	# As if they had something in orbit.
+	drone.vortex = null
+	await _until_shot(fired)
+	await _until_shot(fired)
+	check_eq(fired[-1] - fired[-2], roundi(Drone.FIRE_INTERVAL * 60.0), "at its own pace otherwise")
 	_teardown()
+
+
+func _until_shot(fired: Array[int]) -> void:
+	var before: int = fired.size()
+	for i: int in 400:
+		if fired.size() > before:
+			return
+		await tree.physics_frame
 
 
 func test_dying_ends_the_game_once() -> void:

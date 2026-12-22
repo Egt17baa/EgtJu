@@ -207,7 +207,7 @@ func test_the_guardian_goes_through_its_phases() -> void:
 	await _ticks(5)
 	check(not boss.is_open, "closed at first")
 	boss.hit(100.0, _player.global_position, boss.aim_node().global_position)
-	check_near(boss.health, Guardian.HEALTH - 100.0 * Guardian.ARMOR, 0.01, "the armor takes most of it")
+	check_near(boss.health, Guardian.HEALTH - 100.0 * Guardian.ARMOR[0], 0.01, "the armor takes most of it")
 	boss.hit(9999.0, _player.global_position)
 	check_near(boss.health, Guardian.HEALTH * Guardian.PHASES[0], 0.01, "no hit skips a phase")
 	check(boss.is_open, "its heart is in sight")
@@ -363,6 +363,484 @@ func test_the_guardian_rises_stands_and_falls_for_the_story() -> void:
 	_session.stage_guardian(&"down")
 	check(_session.guardian.has_fallen(), "resumed after its fall")
 	_teardown()
+
+
+## What is seen, and not only what is meant: the body, the ball at the muzzle and the
+## circle on the floor.
+func test_every_warning_is_really_red() -> void:
+	await _setup()
+	_session.is_harmless = true
+	for kind: StringName in [&"walker", &"drone", &"guardian"] as Array[StringName]:
+		var enemy: Enemy = _session.spawn_enemy(kind, Vector3(0, 3, 6))
+		await _until(func() -> bool: return enemy.is_charging(), 900)
+		await _ticks(20)
+		check(enemy.is_charging(), "%s warns" % kind)
+		check_near(_shown(enemy.get("_skin"), &"alert"), 1.0, 0.001, "%s is red" % kind)
+		var glares: Array[MeshInstance3D] = enemy.get("_glares")
+		if enemy is Guardian:
+			# Not every one of its attacks comes from the cannons.
+			enemy.call("_stop_charging")
+			enemy.sees_player = true
+			enemy.call("_begin", Guardian.Attack.VOLLEY)
+			await _ticks(3)
+		check(not glares.is_empty() and glares[0].is_visible_in_tree(), "%s: a light at its muzzle" % kind)
+		var light: Color = ((glares[0].mesh as SphereMesh).material as StandardMaterial3D).emission
+		check(light.r > 0.9 and light.g < 0.1 and light.b < 0.1, "a red one: %s" % light)
+		_session.clear_enemies()
+		await _ticks(2)
+	_session.aim_strike(Vector3(2, 0, 0), 2.0, 1.0, 5.0)
+	await _ticks(30)
+	if _circles().is_empty():
+		check(false, "the circle is gone too soon")
+		_teardown()
+		return
+	var circle: MeshInstance3D = _circles()[0].get("_visual")
+	check(circle.is_visible_in_tree(), "the circle too")
+	check_near(_shown(circle, &"progress"), 0.5, 0.05, "and it fills up")
+	_teardown()
+
+
+func test_nobody_shoots_blind() -> void:
+	await _setup()
+	_session.is_harmless = true
+	var enemies: Array[Enemy] = [_session.spawn_enemy(&"walker", Vector3(0, 1.2, 8)),
+			_session.spawn_enemy(&"drone", Vector3(3, 3, 8))]
+	var shots: Array[Enemy] = []
+	for enemy: Enemy in enemies:
+		enemy.charging_started.connect(func(who: Enemy, _seconds: float) -> void: shots.append(who))
+	for i: int in 400:
+		for enemy: Enemy in enemies:
+			enemy.sees_player = false
+			enemy.set("_sight_time", 1.0)
+		await tree.physics_frame
+	check(shots.is_empty(), "not without seeing the player")
+	for enemy: Enemy in enemies:
+		enemy.set("_sight_time", 0.0)
+	await _ticks(400)
+	check(enemies[0] in shots and enemies[1] in shots, "as soon as they do, they aim")
+	_teardown()
+
+
+func test_moving_at_the_end_of_the_warning_dodges_the_first_shot() -> void:
+	await _setup()
+	_session.is_harmless = true
+	# It does not guess: this is only about what it aims at.
+	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 1.2, 10), Enemy.GENTLE_WARNING)
+	await _until(func() -> bool: return walker.is_charging(), 900)
+	await _ticks(roundi((Walker.WARNING_SECONDS * walker.warning - Walker.LOCK_SECONDS) * 60.0) + 3)
+	check(walker.is_charging() and _session.projectiles.is_empty(), "about to shoot")
+	var before: Vector3 = _player.vortex_center()
+	_player.global_position += Vector3(4, 0, 0)
+	await _until(func() -> bool: return not _session.projectiles.is_empty(), 60)
+	var shot: Projectile = _session.projectiles[0]
+	check(shot.direction.angle_to(shot.origin.direction_to(before)) < 0.08, "at where they were")
+	_teardown()
+
+
+func test_two_at_most_aim_and_their_shots_come_apart() -> void:
+	await _setup()
+	_session.is_harmless = true
+	for i: int in 5:
+		_session.spawn_enemy(&"walker", Vector3(i * 4 - 8, 1.2, 9))
+	var due: Array[float] = []
+	for walker: Enemy in _session.enemies:
+		walker.charging_started.connect(func(_who: Enemy, seconds: float) -> void:
+			due.append(Engine.get_physics_frames() / 60.0 + seconds))
+	var most: int = 0
+	for i: int in 1500:
+		await tree.physics_frame
+		most = maxi(most, _session.enemies.filter(func(one: Enemy) -> bool: return one.is_charging()).size())
+	check_eq(most, Walker.MAX_AIMING)
+	due.sort()
+	check(due.size() > 8, "they shoot: %d" % due.size())
+	for i: int in range(1, due.size()):
+		check(due[i] - due[i - 1] >= Enemy.SHOT_GAP - 0.05, "%.2f s apart" % (due[i] - due[i - 1]))
+	_teardown()
+
+
+func test_a_lobbed_shot_goes_over_the_orbit() -> void:
+	await _setup()
+	var hurts: Array[float] = []
+	_session.player_hurt.connect(func(amount: float) -> void: hurts.append(amount))
+	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 1.2, 9), 1.0)
+	walker.set("_is_lob", true)
+	var circles: Array[float] = []
+	walker.strike_aimed.connect(func(at: Vector3, _radius: float, seconds: float, _damage: float) -> void:
+		check(at.distance_to(_player.global_position) < 0.1, "under the player")
+		circles.append(seconds))
+	await _until(func() -> bool: return not circles.is_empty(), 900)
+	check_eq(circles, [Walker.LOB_SECONDS] as Array[float], "one, if they stand still")
+	walker.can_fire = false
+	await _ticks(roundi(Walker.LOB_SECONDS * 60.0) + 5)
+	check_eq(hurts, [Walker.LOB_DAMAGE] as Array[float])
+	check(not walker.get("_is_lob"), "a burst comes next")
+	for i: int in 8:
+		var gentle: Walker = _session.spawn_enemy(&"walker", Vector3(5, 1.2, 9), Enemy.GENTLE_WARNING)
+		check(not gentle.get("_is_lob"), "never in the first combat")
+	_teardown()
+
+
+func test_the_first_robot_shows_what_it_does_before_it_falls() -> void:
+	await _setup()
+	_session.is_harmless = true
+	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 1.2, 8), 2.5)
+	walker.is_lesson = true
+	var stopped: Array[Vector3] = []
+	walker.deflected.connect(func(_who: Enemy, at: Vector3) -> void: stopped.append(at))
+	var shots: Array[Vector3] = []
+	walker.fired.connect(func(from: Vector3, _way: Vector3) -> void: shots.append(from))
+	for i: int in 900:
+		if i % 20 == 0:
+			walker.hit(60.0, Vector3.ZERO)
+		if shots.size() == Walker.BURST or walker.health <= 0.0:
+			break
+		await tree.physics_frame
+	check_eq(shots.size(), Walker.BURST, "a whole burst")
+	check(not stopped.is_empty(), "and it is seen that it holds on")
+	if walker.health <= 0.0:
+		_teardown()
+		return
+	await _ticks(20)
+	walker.hit(60.0, Vector3.ZERO)
+	check(walker.health <= 0.0, "then it falls like any other")
+	_teardown()
+
+
+func test_a_walker_does_not_come_down_on_the_player() -> void:
+	for level: StringName in [&"", &"dock", &"reactor"] as Array[StringName]:
+		await _setup(level)
+		_session.is_harmless = true
+		var walker: Walker = _session.spawn_enemy(&"walker", _player.global_position + Vector3(0.1, 8, 0.1))
+		walker.can_fire = false
+		var body: CollisionObject3D = walker.get("_hit_body")
+		await _ticks(5)
+		check_eq(body.collision_layer & Enemy.LAYER_BULK, 0, "nothing solid in the air")
+		var lowest: float = INF
+		for i: int in 240:
+			var was_falling: bool = walker.state == Walker.State.FALLING
+			await tree.physics_frame
+			lowest = minf(lowest, _player.global_position.y)
+			if was_falling and walker.state == Walker.State.LANDING:
+				var gap: Vector3 = walker.global_position - _player.global_position
+				check(Vector2(gap.x, gap.z).length() > 1.5, "%s: on top of them: %s" % [level, gap])
+		check(lowest > -0.05, "%s: pushed under the floor: %.2f" % [level, lowest])
+		check(body.collision_layer & Enemy.LAYER_BULK != 0, "%s: solid once it is on its feet" % level)
+		walker.call("_appear", walker.global_position)
+		await _ticks(3)
+		check_eq(body.collision_layer & Enemy.LAYER_BULK, 0, "nor when it comes back")
+		_teardown()
+
+
+func test_the_player_does_not_go_through_a_walker() -> void:
+	await _setup()
+	_session.is_harmless = true
+	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 1.2, 8))
+	await _until(func() -> bool: return walker.state == Walker.State.WALKING, 200)
+	await _ticks(3)
+	walker.set_physics_process(false)
+	_main.set_physics_process(false)
+	_player.teleport(walker.global_position + Vector3(6, -Walker.CENTER + 0.05, 0))
+	var closest: float = INF
+	for i: int in 120:
+		_player.look_yaw = PI / 2.0
+		_player.intent.move = Vector2(0, 1)
+		await tree.physics_frame
+		closest = minf(closest, _player.global_position.x - walker.global_position.x)
+	check(closest > 0.9 and closest < 2.6, "it stops them: %.2f" % closest)
+	_teardown()
+
+
+func test_out_of_sight_for_long_it_comes_back() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var walker: Walker = _session.spawn_enemy(&"walker")
+	await _until(func() -> bool: return walker.state == Walker.State.WALKING, 300)
+	walker.set("_lost_time", Enemy.LOST_SECONDS - 0.6)
+	var before: Vector3 = Vector3.INF
+	# Behind something, wherever that is in this room.
+	for place: Vector3 in _session.ground().free_places:
+		if not _session.ground().sees(place + Vector3.UP * Walker.CENTER, _player.vortex_center()):
+			before = place + Vector3.UP * Walker.CENTER
+			break
+	walker.global_position = before
+	await _until(func() -> bool: return walker.state == Walker.State.FALLING, 120)
+	check_eq(walker.state, Walker.State.FALLING, "from above, as when it came")
+	check(walker.global_position.distance_to(before) > 3.0, "somewhere else")
+	_teardown()
+
+
+func test_a_hard_hit_stops_a_drone() -> void:
+	await _setup()
+	_session.is_harmless = true
+	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(0, 3, 10))
+	await _until(func() -> bool: return drone.is_charging(), 600)
+	drone.hit(Drone.STAGGER_DAMAGE - 1.0, Vector3.ZERO)
+	check(drone.is_charging(), "not a light one")
+	drone.hit(Drone.STAGGER_DAMAGE, Vector3.ZERO)
+	check(not drone.is_charging(), "stopped")
+	await _ticks(30)
+	check(_session.projectiles.is_empty(), "no shot")
+	_teardown()
+
+
+func test_enemies_come_from_afar_where_there_is_room() -> void:
+	await _setup()
+	for i: int in 40:
+		var enemy: Enemy = _session.spawn_enemy(&"drone")
+		var gap: Vector3 = enemy.position - _player.global_position
+		check(Vector2(gap.x, gap.z).length() >= 12.9, "%s m" % gap)
+		_session.clear_enemies()
+	_teardown()
+
+
+## The trick was to stand next to it: it only stomped, and what bounced off it came back.
+func test_the_guardian_goes_on_with_a_player_at_its_feet() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var boss: Guardian = await _boss_in_phase(3)
+	var attacks: Array[int] = []
+	boss.charging_started.connect(func(_who: Enemy, _seconds: float) -> void: attacks.append(boss.get("_attack")))
+	for i: int in 2400:
+		_player.global_position = boss.global_position - boss.global_basis.z * 5.0 + Vector3.DOWN * (Guardian.CENTER - 0.05)
+		await tree.physics_frame
+		if boss.is_open:
+			break
+	check(boss.is_open, "it opens all the same: %s" % [attacks])
+	check(attacks.has(Guardian.Attack.STOMP) and attacks.has(Guardian.Attack.STORM), "%s" % [attacks])
+	for i: int in range(1, attacks.size()):
+		check(attacks[i] != Guardian.Attack.STOMP or attacks[i - 1] != Guardian.Attack.STOMP, "never twice in a row")
+	_teardown()
+
+
+func test_what_hits_the_guardian_does_not_bounce_back() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var boss: Guardian = _session.spawn_enemy(&"guardian")
+	boss.can_fire = false
+	await _ticks(3)
+	var piece: Debris = Debris.create(Debris.Kind.CAR)
+	_session.spawner.add_child(piece)
+	piece.impacted.connect(_session._on_impacted)
+	var target: Vector3 = boss.aim_node().global_position
+	var from: Vector3 = target - boss.global_basis.z * 6.0
+	piece.launch(Transform3D(Basis.IDENTITY, from), from.direction_to(target), 40.0)
+	await _ticks(40)
+	check(boss.health < Guardian.HEALTH, "it did hit")
+	check(not is_instance_valid(piece), "and that was the end of it")
+	_teardown()
+
+
+## In a line at 14 m, with nothing in orbit: each burst has to cost them.
+func test_running_around_the_guardian_needs_a_shield() -> void:
+	await _setup(&"reactor")
+	var hurts: Array[float] = []
+	_session.player_hurt.connect(func(amount: float) -> void:
+		hurts.append(amount)
+		_session.health.current = 100.0)
+	var boss: Guardian = _session.spawn_enemy(&"guardian")
+	_main.set_physics_process(false)
+	var side: float = 1.0
+	for burst: int in 4:
+		_session.vortex.release_all()
+		_player.teleport(_session.ground().nearest(boss.global_position + Vector3(-7.0 * side, 0, 12)) + Vector3.UP * 0.05)
+		boss.sees_player = true
+		boss.call("_begin", Guardian.Attack.VOLLEY)
+		for i: int in 190:
+			var way: Vector3 = _player.global_position.direction_to(boss.global_position)
+			_player.look_yaw = atan2(-way.x, -way.z)
+			_player.intent.move = Vector2(side, 0.0)
+			await tree.physics_frame
+		side = -side
+	check(hurts.size() >= 4, "%d hits in 4 bursts" % hurts.size())
+	_teardown()
+
+
+func test_the_guardian_vents_after_a_burst() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var boss: Guardian = _session.spawn_enemy(&"guardian")
+	var stopped: Array[Vector3] = []
+	boss.deflected.connect(func(_who: Enemy, at: Vector3) -> void: stopped.append(at))
+	await _ticks(3)
+	var heart: Node3D = boss.aim_node()
+	check(not boss.is_exposed(), "nothing to hurt yet")
+	boss.hit(100.0, _player.global_position, heart.global_position)
+	check_near(boss.health, Guardian.HEALTH - 100.0 * Guardian.ARMOR[0], 0.01)
+	check(Guardian.ARMOR.max() <= 0.15, "it is armor")
+	check_eq(stopped.size(), 1, "and it is noticed")
+	boss.sees_player = true
+	boss.call("_begin", Guardian.Attack.VOLLEY)
+	await _until(func() -> bool: return boss.state == Guardian.State.VENTING, 400)
+	await _ticks(20)
+	check(boss.is_exposed() and not boss.is_open, "its cannons, not its heart")
+	var vent: Node3D = boss.aim_node()
+	check(vent != heart and vent.is_visible_in_tree(), "it shines, and debris goes there")
+	var before: float = boss.health
+	boss.hit(50.0, _player.global_position, vent.global_position)
+	check_near(before - boss.health, 50.0 * Guardian.VENT, 0.01)
+	before = boss.health
+	boss.hit(50.0, _player.global_position, boss.global_position + Vector3.DOWN * 2.0)
+	check_near(before - boss.health, 50.0 * Guardian.ARMOR[0], 0.01, "not anywhere else")
+	await _until(func() -> bool: return boss.state != Guardian.State.VENTING, 400)
+	await _ticks(2)
+	check(not vent.visible and boss.aim_node() == heart, "and it is over")
+	_teardown()
+
+
+## In the last phase the heart is worth the most, but not for long.
+func test_the_heart_closes_again() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var boss: Guardian = await _boss_in_phase(3)
+	boss.call("_set_open", true)
+	boss.call("_enter", Guardian.State.COOLING)
+	await _ticks(20)
+	var before: float = boss.health
+	boss.hit(10.0, _player.global_position, boss.aim_node().global_position)
+	check_near(before - boss.health, 10.0 * Guardian.COOLING_HEART, 0.01)
+	check(Guardian.COOLING_HEART > Guardian.HEART, "worth more than ever")
+	await _ticks(roundi(Guardian.COOLING_SECONDS * 60.0))
+	check(not boss.is_open, "closed")
+	before = boss.health
+	boss.hit(10.0, _player.global_position, boss.aim_node().global_position)
+	check_near(before - boss.health, 10.0 * Guardian.ARMOR[2], 0.01)
+	_teardown()
+
+
+func test_a_salvo_starts_again_after_a_pause() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var boss: Guardian = await _boss_in_phase(2)
+	var hit: Callable = func() -> float:
+		var before: float = boss.health
+		boss.hit(5.0, _player.global_position, boss.aim_node().global_position)
+		return before - boss.health
+	check_near(hit.call(), 5.0, 0.01)
+	check_near(hit.call(), 5.0 * (1.0 + Guardian.SALVO_BONUS), 0.01)
+	await _ticks(roundi(Guardian.SALVO_SECONDS * 60.0) + 5)
+	check_near(hit.call(), 5.0, 0.01, "the first of another one")
+	_teardown()
+
+
+func test_a_stopped_guardian_takes_its_circles_with_it() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var boss: Guardian = await _boss_in_phase(2)
+	var stops: Array[Vector3] = []
+	boss.staggered.connect(func(at: Vector3) -> void: stops.append(at))
+	var salvo: Callable = func() -> void:
+		for i: int in 8:
+			boss.hit(16.0, _player.global_position, boss.aim_node().global_position)
+	_session.call("_stop_strikes")
+	boss.call("_begin", Guardian.Attack.STOMP)
+	check_eq(_circles().size(), 1)
+	check_near(_circles()[0].radius, Guardian.STOMP_RADIUS, 0.01, "as large as what it hurts")
+	check(_circles()[0].covers(boss.global_position), "around it")
+	salvo.call()
+	check_eq(stops.size(), 1, "stopped")
+	check(_circles().is_empty(), "nothing bursts")
+	await _until(func() -> bool: return boss.state != Guardian.State.STAGGERED, 300)
+	await _ticks(100)
+	salvo.call()
+	check_eq(stops.size(), 1, "not again so soon")
+	_session.aim_strike(Vector3.ZERO, 2.0, 5.0, 5.0)
+	boss.hit(9999.0, _player.global_position)
+	check(_circles().is_empty(), "nor when it changes")
+	_teardown()
+
+
+func test_the_circles_look_for_the_player_and_end_with_the_fight() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var boss: Guardian = await _boss_in_phase(2)
+	_session.call("_stop_strikes")
+	boss.call("_begin", Guardian.Attack.STRIKES)
+	await _until(func() -> bool: return not _circles().is_empty(), 200)
+	check(_circles()[0].covers(_player.global_position), "under the player")
+	_session.clear_enemies()
+	check(_circles().is_empty(), "gone with the enemies")
+	_session.aim_strike(Vector3.ZERO, 2.0, 5.0, 5.0)
+	_session.call("_end")
+	check(_circles().is_empty(), "and at the end")
+	_teardown()
+
+
+func test_the_guardian_shoots_neither_at_walls_nor_after_the_end() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var boss: Guardian = _session.spawn_enemy(&"guardian")
+	boss.sees_player = false
+	boss.call("_begin", Guardian.Attack.VOLLEY)
+	check_eq(boss.get("_attack"), Guardian.Attack.STRIKES, "what comes from the floor reaches everywhere")
+	boss.sees_player = true
+	boss.call("_begin", Guardian.Attack.VOLLEY)
+	await _until(func() -> bool: return boss.state == Guardian.State.ATTACKING, 200)
+	await _ticks(10)
+	var shots: Array[Vector3] = []
+	boss.fired.connect(func(from: Vector3, _way: Vector3) -> void: shots.append(from))
+	_session.call("_end")
+	await _ticks(240)
+	check(shots.is_empty(), "%d shots after the end" % shots.size())
+	check(not boss.is_charging(), "calm")
+	_teardown()
+
+
+func test_who_lies_there_for_the_story_cannot_be_hurt() -> void:
+	await _setup(&"reactor")
+	_session.stage_guardian(&"down")
+	var boss: Guardian = _session.guardian
+	await _ticks(3)
+	boss.hit(100.0, _player.global_position)
+	check_eq(boss.health, Guardian.HEALTH)
+	_teardown()
+
+
+func test_a_new_phase_brings_something_to_launch() -> void:
+	await _setup(&"reactor")
+	_session.is_harmless = true
+	var boss: Guardian = _session.spawn_enemy(&"guardian")
+	await _ticks(3)
+	_session.set_physics_process(false)
+	var before: Array[Debris] = Debris.active.duplicate()
+	boss.hit(9999.0, _player.global_position)
+	var fresh: Array[Debris] = Debris.active.filter(func(piece: Debris) -> bool: return piece not in before)
+	check(fresh.size() >= 4, "%d pieces" % fresh.size())
+	_teardown()
+
+
+func test_a_guardian_that_came_too_soon_finds_its_ground() -> void:
+	await _setup(&"reactor")
+	_session.stage_guardian(&"standing")
+	var boss: Guardian = _session.guardian
+	# As if the physics had not known the place yet.
+	(_session.get("_guardian_ground") as WalkGrid).free_places = PackedVector3Array()
+	boss.post = Vector3(0, 0, 500)
+	_session.spawn_enemy(&"guardian")
+	check(not boss.ground.is_empty(), "it asked again")
+	check(boss.post.length() < 60.0, "and has a post: %s" % boss.post)
+	_teardown()
+
+
+func _boss_in_phase(phase: int) -> Guardian:
+	var boss: Guardian = _session.spawn_enemy(&"guardian")
+	for i: int in phase - 1:
+		boss.hit(9999.0, _player.global_position)
+		await _until(func() -> bool: return boss.state != Guardian.State.CHANGING, 400)
+	check_eq(boss.phase, phase)
+	return boss
+
+
+func _shown(what: GeometryInstance3D, parameter: StringName) -> float:
+	var value: Variant = what.get_instance_shader_parameter(parameter)
+	return value if value != null else -1.0
+
+
+func _circles() -> Array[StrikeZone]:
+	var circles: Array[StrikeZone] = []
+	for zone: StrikeZone in _session.get("_zones") as Array[StrikeZone]:
+		if zone.is_active():
+			circles.append(zone)
+	return circles
 
 
 ## level: without any, a flat room that is always the same.

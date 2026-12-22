@@ -12,7 +12,11 @@ const HOVER_HEIGHT: float = 3.0
 const MIN_DISTANCE: float = 10.0
 const MAX_DISTANCE: float = 16.0
 const FIRE_INTERVAL: float = 2.6
+## How much faster it circles while another one aims: the player has two to follow.
+const FLANKING: float = 1.5
 const WARNING_SECONDS: float = 0.7
+## It gets ready sooner if nothing protects the player.
+const HASTE_SECONDS: float = 0.8
 ## The end of the warning, when it no longer follows the player.
 const LOCK_SECONDS: float = 0.2
 ## Room that they leave between each other.
@@ -100,11 +104,13 @@ func _move(delta: float) -> void:
 	# stops to aim.
 	var pull: float = clampf((flat.length() - middle) / (MAX_DISTANCE - middle), -1.0, 1.0)
 	var circling: float = (1.0 - absf(pull)) * (0.25 if _is_charging else 1.0)
+	var is_flanking: bool = not _is_charging and _is_other_aiming()
 	var wanted: Vector3 = towards * pull + towards.cross(Vector3.UP) * _side * circling
 	wanted += _separation(SEPARATION) * 1.5
 	wanted = wanted.limit_length()
 	wanted.y = clampf((HOVER_HEIGHT - global_position.y) * 1.5, -1.0, 1.0)
-	velocity = velocity.move_toward(wanted.limit_length() * SPEED, ACCELERATION * delta)
+	var speed: float = SPEED * (FLANKING if is_flanking else 1.0)
+	velocity = velocity.move_toward(wanted.limit_length() * speed, ACCELERATION * delta)
 	move_and_slide()
 	# Blocked: turns around, unless it is already leaving.
 	if is_on_wall() and get_wall_normal().dot(towards.cross(Vector3.UP) * _side) < -0.3:
@@ -118,7 +124,8 @@ func _update_gun(delta: float) -> void:
 	_reload += delta
 	if not _is_charging:
 		# It is not fair to shoot from where it cannot be seen.
-		if _reload >= FIRE_INTERVAL - WARNING_SECONDS - 0.001 and sees_player:
+		var wait: float = FIRE_INTERVAL - WARNING_SECONDS - (HASTE_SECONDS if is_bare() else 0.0)
+		if _reload >= wait - 0.001 and sees_player and _has_turn(warning_seconds):
 			_reload = 0.0
 			_start_charging(warning_seconds)
 		return
@@ -137,8 +144,7 @@ func _update_gun(delta: float) -> void:
 ## everything.
 func _shoot() -> void:
 	var from: Vector3 = to_global(MUZZLE)
-	var seconds: float = from.distance_to(_target) / Projectile.SPEED
-	var target: Vector3 = _target + Vector3(player.velocity.x, 0.0, player.velocity.z) * seconds * randf() * 0.7
+	var target: Vector3 = _ahead(from, _target, _skill() * randf_range(0.2, 1.0))
 	_shaken = maxf(_shaken, 0.35)
 	fired.emit(from, from.direction_to(target))
 

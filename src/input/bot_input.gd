@@ -13,6 +13,9 @@ const GATHER_PITCH: float = deg_to_rad(-9.0)
 const STOP_DISTANCE: float = 5.0
 const STUCK_SECONDS: float = 0.5
 const DODGE_SECONDS: float = 0.8
+## A piece that does not come in this long is caught somewhere: it forgets it for a while.
+const PATIENCE: float = 3.0
+const FORGET_SECONDS: float = 12.0
 ## Where it goes when it is stuck, and how much that turns each time: some way is free.
 const DODGE_WAY: Vector2 = Vector2(-0.95, -0.3)
 const DODGE_TURN: float = 2.4
@@ -29,6 +32,10 @@ var _stuck_time: float = 0.0
 var _dodge_time: float = 0.0
 var _dodges: int = 0
 var _time: float = 0.0
+var _wanted: Debris
+var _wanted_time: float = 0.0
+## Until when it leaves each piece alone, by its id.
+var _ignored: Dictionary[int, float] = {}
 
 
 func poll(delta: float) -> PlayerIntent:
@@ -45,8 +52,8 @@ func poll(delta: float) -> PlayerIntent:
 		_attack(intent, delta)
 	else:
 		_gather(intent, delta)
-	_avoid_obstacles(intent, delta)
 	_leave_circles(intent)
+	_avoid_obstacles(intent, delta)
 	return intent
 
 
@@ -55,19 +62,24 @@ func _gather(intent: PlayerIntent, delta: float) -> void:
 	intent.move = _weave()
 	var piece: Debris = null
 	for candidate: Debris in Debris.active:
-		if candidate.state == Debris.State.LOOSE and (piece == null or _distance(candidate) < _distance(piece)):
+		if candidate.state == Debris.State.LOOSE and _ignored.get(candidate.get_instance_id(), 0.0) < _time \
+				and (piece == null or _distance(candidate) < _distance(piece)):
 			piece = candidate
 	if piece == null:
 		return
+	_wanted_time = _wanted_time + delta if piece == _wanted else 0.0
+	_wanted = piece
+	if _wanted_time > PATIENCE:
+		_ignored[piece.get_instance_id()] = _time + FORGET_SECONDS
 	_look_at(intent, piece.global_position, GATHER_PITCH, delta)
 	if _distance(piece) > STOP_DISTANCE:
 		intent.move = Vector2(0, 1)
 
 
-## In its last phase the guardian is not worth a launch while it is closed.
+## The guardian is not worth a launch while nothing of it can be hurt.
 func _is_waiting() -> bool:
-	return session != null and session.guardian in session.enemies and session.guardian.phase == 3 \
-			and not session.guardian.is_open
+	return session != null and session.guardian in session.enemies \
+			and not session.guardian.is_exposed()
 
 
 ## The orbit is a shield meanwhile.

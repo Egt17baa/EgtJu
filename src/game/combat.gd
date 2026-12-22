@@ -31,10 +31,13 @@ var _wait: float = 0.0
 var _boss: Enemy
 var _said: Array[StringName] = []
 var _is_cleared: bool = false
+## A single robot in the whole combat is there to be learned from.
+var _is_lesson: bool = false
 
 
 func _ready() -> void:
 	spawn = session.spawn_enemy
+	session.enemy_killed.connect(_on_enemy_killed)
 	set_physics_process(false)
 
 
@@ -67,6 +70,7 @@ func play(step: Dictionary) -> void:
 	_is_cleared = false
 	for wave: Dictionary in step["waves"] as Array:
 		_waves.append(_mixed(wave))
+	_is_lesson = _waves.size() == 1 and _waves[0].size() == 1
 	if step.has("boss"):
 		_waves.append([step["boss"]])
 	session.is_harmless = false
@@ -116,6 +120,8 @@ func _spawn() -> void:
 	_wait = SPAWN_INTERVAL
 	session.reserves = _queue.size()
 	var enemy: Enemy = spawn.call(kind, Vector3.INF, _step["warning"])
+	if _is_lesson and enemy is Walker:
+		(enemy as Walker).is_lesson = true
 	if kind == _step.get("boss"):
 		_boss = enemy
 		hud.show_boss(enemy, story.speaker_name(kind))
@@ -131,6 +137,12 @@ func _watch_boss() -> void:
 	for phase: StringName in PHASES:
 		if _boss.health <= _boss.max_health * PHASES[phase]:
 			_say(phase)
+
+
+## Whatever comes in the same instant as the last blow is late: the player has won.
+func _on_enemy_killed(_at: Vector3, _gained: int, last_of_wave: bool) -> void:
+	if is_physics_processing() and last_of_wave and _wave == _waves.size():
+		session.is_harmless = true
 
 
 func _clear() -> void:

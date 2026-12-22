@@ -29,6 +29,7 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"launch": 0.45,
 	&"impact": 0.55,
 	&"shield": 0.5,
+	&"clang": 0.5,
 	&"explosion": 1.5,
 	&"hurt": 0.45,
 	&"burst": 2.2,
@@ -74,6 +75,8 @@ static func render(kind: StringName) -> AudioStreamWAV:
 			_impact(samples)
 		&"shield":
 			_shield(samples)
+		&"clang":
+			_clang(samples)
 		&"explosion":
 			_explosion(samples, 78.0, 3.4, 11)
 		&"hurt":
@@ -177,6 +180,19 @@ static func _impact(samples: PackedFloat32Array) -> void:
 				+ 0.4 * sin(TAU * 1907.0 * t) * exp(-t * 27.0)
 		samples[i] = (tanh(sin(TAU * thump) * 2.2 * exp(-t * 12.0)) + ring * 0.6
 				+ air * 1.6 * exp(-t * 32.0)) * minf(t * 1500.0, 1.0)
+
+
+## Something thrown at a plate too thick for it: short, dull and with no low end, so that
+## it tells at once that it did nothing.
+static func _clang(samples: PackedFloat32Array) -> void:
+	var air: float = 0.0
+	var rng: RandomNumberGenerator = _random(61)
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		air += (rng.randf_range(-1.0, 1.0) - air) * 0.3
+		var ring: float = sin(TAU * 311.0 * t) * exp(-t * 16.0) + 0.7 * sin(TAU * 438.0 * t) * exp(-t * 21.0) \
+				+ 0.35 * sin(TAU * 827.0 * t) * exp(-t * 34.0)
+		samples[i] = (tanh(ring * 1.6) + air * 1.2 * exp(-t * 60.0)) * minf(t * 900.0, 1.0)
 
 
 ## A roar that gets darker, over a very low blow.

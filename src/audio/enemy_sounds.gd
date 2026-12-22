@@ -105,8 +105,10 @@ func _on_spawned(enemy: Enemy) -> void:
 		return
 	enemy.charging_started.connect(_on_charging_started)
 	enemy.stepped.connect(_on_stepped)
+	enemy.strike_aimed.connect(_on_strike_aimed)
 	enemy.weak_hit.connect(_on_weak_hit)
 	enemy.damaged.connect(_on_damaged)
+	enemy.deflected.connect(_on_deflected)
 	# The rest of the burst has its own sound.
 	enemy.fired.connect(_on_fired.bind(enemy))
 	if enemy is Drone:
@@ -118,7 +120,6 @@ func _on_spawned(enemy: Enemy) -> void:
 		guardian.phase_changed.connect(_on_phase_changed)
 		guardian.opened.connect(_on_opened)
 		guardian.staggered.connect(_on_staggered)
-		guardian.strike_aimed.connect(_on_strike_aimed)
 
 
 ## The warning is over.
@@ -153,6 +154,11 @@ func _on_damaged(_enemy: Enemy, at: Vector3) -> void:
 	audio.play(&"robot_hit", at, -8.0, 0.9)
 
 
+## Its armor: that is not the way.
+func _on_deflected(_enemy: Enemy, at: Vector3) -> void:
+	audio.play(&"clang", at, -3.0, 0.95)
+
+
 func _on_shield_lost(_part: StringName, from: Transform3D) -> void:
 	audio.play(&"servo", from.origin, -6.0, 1.5)
 
@@ -161,6 +167,7 @@ func _on_phase_changed(phase: int) -> void:
 	var at: Vector3 = _boss_place()
 	audio.play(&"roar", at, 1.0, 1.1 - 0.12 * phase)
 	audio.play(&"burst", at, -4.0, 0.6)
+	_stop_floor_alarms()
 	phase_changed.emit(phase)
 
 
@@ -168,7 +175,15 @@ func _on_opened(is_open: bool) -> void:
 	audio.play(&"servo", _boss_place(), 1.0, 0.85 if is_open else 0.6)
 
 
+## Its circles go away with it.
+func _stop_floor_alarms() -> void:
+	for alarm: Alarm in _alarms:
+		if alarm.player.playing and not alarm.player.get_meta(&"has_enemy"):
+			alarm.player.stop()
+
+
 func _on_staggered(at: Vector3) -> void:
+	_stop_floor_alarms()
 	audio.play(&"burst", at, 0.0, 1.2)
 	audio.play(&"roar", at, -5.0, 1.5)
 

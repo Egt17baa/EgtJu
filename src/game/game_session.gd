@@ -143,10 +143,10 @@ func _physics_process(delta: float) -> void:
 	if not enemies.is_empty():
 		score.tick(delta)
 	var wave: int = director.wave
-	if director.tick(delta, enemies.size()) > 0:
+	if director.tick(delta, enemies.size(), _count_walkers()) > 0:
 		if director.wave != wave:
 			wave_started.emit(director.wave)
-		spawn_enemy(&"drone")
+		spawn_enemy(&"walker" if director.next_is_walker else &"drone")
 
 
 func _notification(what: int) -> void:
@@ -204,8 +204,7 @@ func clear_enemies() -> void:
 	for shot: Projectile in projectiles:
 		shot.stop()
 	projectiles.clear()
-	for zone: StrikeZone in _zones:
-		zone.stop()
+	_stop_strikes()
 	reserves = 0
 
 
@@ -352,8 +351,7 @@ func _end() -> void:
 	is_over = true
 	for enemy: Enemy in enemies:
 		enemy.can_fire = false
-	for zone: StrikeZone in _zones:
-		zone.stop()
+	_stop_strikes()
 	vortex.release_all()
 	_save_record()
 	game_over.emit(score.score, best)
@@ -389,27 +387,43 @@ func _survey(from: Vector3, clearance: float) -> WalkGrid:
 ## What every enemy needs to know.
 func _introduce(enemy: Enemy, floor_plan: WalkGrid) -> void:
 	enemy.player = player
+	enemy.vortex = vortex
 	enemy.flock = enemies
 	enemy.ground = floor_plan
 	enemy.rng = _rng
 	enemy.died.connect(_on_enemy_died)
 	enemy.fired.connect(fire)
+	enemy.strike_aimed.connect(aim_strike)
 
 
 func _call_guardian() -> Guardian:
 	if guardian != null and not guardian.is_queued_for_deletion():
+		if _guardian_ground.is_empty():
+			# It came before the physics knew the place.
+			_survey_guardian()
 		return guardian
 	guardian = Guardian.new()
-	_guardian_ground = _survey(_post(), Guardian.CLEARANCE)
-	_introduce(guardian, _guardian_ground)
-	guardian.strike_aimed.connect(aim_strike)
+	_introduce(guardian, null)
+	guardian.staggered.connect(func(_at: Vector3) -> void: _stop_strikes())
 	guardian.phase_changed.connect(_on_phase_changed)
 	guardian.scene_post = Vector3(_post().x, 0.0, _post().z)
 	guardian.scene_eye = arena.shot(&"guardian_down").origin
-	guardian.post = _guardian_ground.nearest(guardian.scene_post)
+	_survey_guardian()
 	add_child(guardian)
 	guardian.stage(&"standing")
 	return guardian
+
+
+func _survey_guardian() -> void:
+	_guardian_ground = _survey(_post(), Guardian.CLEARANCE)
+	guardian.ground = _guardian_ground
+	guardian.post = _guardian_ground.nearest(guardian.scene_post)
+
+
+## The floor calms down: nothing bursts any more.
+func _stop_strikes() -> void:
+	for zone: StrikeZone in _zones:
+		zone.stop()
 
 
 func _dismiss_guardian() -> void:
@@ -452,6 +466,14 @@ func _drop_scrap() -> void:
 		spawner.spawn_scrap(Place.below_ceiling(arena, place, SUPPLY_HEIGHT))
 
 
+func _count_walkers() -> int:
+	var count: int = 0
+	for enemy: Enemy in enemies:
+		if enemy is Walker:
+			count += 1
+	return count
+
+
 func _targets() -> Array[Node3D]:
 	var targets: Array[Node3D] = []
 	for enemy: Enemy in enemies:
@@ -472,6 +494,10 @@ func _on_impacted(piece: Debris, target: Node3D, position: Vector3) -> void:
 	# Before the hit: afterwards it may be gone.
 	var is_real: bool = enemy in enemies
 	enemy.hit(piece.damage, piece.global_position, position)
+	if enemy is Guardian and is_real:
+		# It crushes whatever is thrown at it: otherwise it would bounce back to the
+		# glove of who stands next to it, again and again.
+		piece.queue_free()
 	if _blast_radius > 0.0 and is_real:
 		_blast(enemy, position, _blast_radius, piece.damage * _blast_ratio)
 
@@ -504,6 +530,7 @@ func _on_enemy_died(enemy: Enemy, position: Vector3) -> void:
 
 ## It sheds some of its scrap, right when it is needed.
 func _on_phase_changed(_phase: int) -> void:
+	_stop_strikes()
 	for i: int in 4:
 		_drop_scrap()
 

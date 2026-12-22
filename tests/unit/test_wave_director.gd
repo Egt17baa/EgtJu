@@ -76,3 +76,30 @@ func test_is_last_enemy() -> void:
 	check(director.is_last_enemy(1), "none to spawn and one alive")
 	check(not director.is_last_enemy(2), "two alive")
 	check(not director.is_last_enemy(0), "none alive")
+
+
+func test_walkers_join_from_the_third_wave() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	var drones: int = 0
+	var walkers: int = 0
+	var most_walkers: int = 0
+	var fullest: int = 0
+	var seen: Dictionary[int, int] = {}
+	for i: int in 60000:
+		if director.tick(STEP, drones + walkers, walkers) > 0:
+			if director.next_is_walker:
+				walkers += 1
+				seen[director.wave] = seen.get(director.wave, 0) + 1
+			else:
+				drones += 1
+		most_walkers = maxi(most_walkers, walkers)
+		fullest = maxi(fullest, drones + walkers * WaveDirector.WALKER_ROOM)
+		# One falls every two seconds, the drones first.
+		if i % 120 == 0 and drones > 0:
+			drones -= 1
+		elif i % 120 == 0 and walkers > 0:
+			walkers -= 1
+	check(not seen.has(1) and not seen.has(2), "not in the first two: %s" % seen)
+	check(seen.get(3, 0) >= 2, "in the third: %s" % seen)
+	check(most_walkers <= 4 and most_walkers >= 2, "%d at once" % most_walkers)
+	check_eq(fullest, WaveDirector.MAX_ALIVE, "each one takes the room of two")

@@ -14,6 +14,8 @@ const CYAN: Color = Color(0.15, 0.75, 1.0)
 const VIOLET: Color = Color(0.5, 0.15, 1.0)
 const ORCHID: Color = Color(0.85, 0.2, 1.0)
 const PALE: Color = Color(0.65, 0.8, 1.0)
+## Of a hit that armor stops.
+const ARMOR_SPARKS: Color = Color(0.85, 0.72, 0.35)
 
 const EXPLOSIONS: int = 10
 const SHOCKWAVES: int = 10
@@ -230,6 +232,7 @@ func _on_shot_expired(at: Vector3) -> void:
 
 func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.damaged.connect(_on_enemy_damaged)
+	enemy.deflected.connect(_on_deflected)
 	enemy.weak_hit.connect(_on_weak_hit)
 	enemy.stepped.connect(_on_stepped)
 	if enemy is Guardian:
@@ -299,6 +302,12 @@ func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
 
 func _on_enemy_damaged(_enemy: Enemy, at: Vector3) -> void:
 	_sparks(at, Vector3.ZERO, 0.8, PALE)
+
+
+## Few and yellow, as of a grinder, and thrown back at who launched: nothing of the pale
+## burst of a hit that counts.
+func _on_deflected(_enemy: Enemy, at: Vector3) -> void:
+	_sparks(at, at.direction_to(vortex.global_position) + Vector3.UP * 0.6, 0.45, ARMOR_SPARKS)
 
 
 func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:

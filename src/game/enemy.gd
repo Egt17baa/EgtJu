@@ -8,12 +8,16 @@ extends CharacterBody3D
 signal died(enemy: Enemy, position: Vector3)
 ## It took a hit that did not destroy it.
 signal damaged(enemy: Enemy, position: Vector3)
+## The hit met armor, which took nearly all of it. In place of the one before.
+signal deflected(enemy: Enemy, position: Vector3)
 ## The hit was where it hurts the most. It comes before the other two.
 signal weak_hit(enemy: Enemy, position: Vector3)
 ## It turns red: an attack will follow in so many seconds, unless it is hit hard or dies
 ## first.
 signal charging_started(enemy: Enemy, seconds: float)
 signal fired(origin: Vector3, direction: Vector3)
+## The floor will burst there, in so many seconds.
+signal strike_aimed(position: Vector3, radius: float, seconds: float, damage: float)
 ## Something heavy hit the floor, from 0 to 1.
 signal stepped(position: Vector3, weight: float)
 
@@ -27,6 +31,13 @@ const FLASH_SECONDS: float = 0.14
 const ALERT_RATE: float = 5.0
 const CALM_RATE: float = 4.0
 const GRAVITY: float = 30.0
+## Two shots do not arrive closer than this: the second one would be lost, as the player
+## cannot be hurt again so soon, and nobody could answer both.
+const SHOT_GAP: float = 0.55
+## With a warning this long, or longer, it shoots at where the player is. With a shorter
+## one it guesses where they will be, up to this part of the way.
+const GENTLE_WARNING: float = 2.5
+const MOST_GUESSED: float = 0.85
 ## The simpler versions come sooner than the engine would choose: beyond a few metres
 ## nobody tells them apart.
 const LOD_BIAS: float = 0.06
@@ -37,6 +48,8 @@ static var _glare_mesh: Mesh
 static var _beam_mesh: Mesh
 
 var player: Player
+## The one that protects the player.
+var vortex: Vortex
 ## Every live enemy, this one included.
 var flock: Array[Enemy] = []
 var ground: WalkGrid
@@ -59,6 +72,10 @@ var _reach: int = 1
 ## What the shader paints red or white.
 var _skin: GeometryInstance3D
 var _is_charging: bool = false
+## Seconds until the shot that it warns of.
+var _shot_in: float = 0.0
+## The last hit met armor.
+var _is_deflected: bool = false
 var _alert: float = 0.0
 var _flash: float = 0.0
 var _sight_time: float = 0.0
@@ -73,6 +90,7 @@ func _physics_process(delta: float) -> void:
 	if is_queued_for_deletion():
 		return
 	_look_out(delta)
+	_shot_in -= delta
 	_act(delta)
 	_glow(delta)
 
@@ -94,14 +112,15 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 		return
 	var place: Vector3 = at if at.is_finite() else global_position
 	last_push = from.direction_to(global_position) * damage
+	_is_deflected = false
 	var taken: float = _weigh(damage, from, place)
-	if taken <= 0.0:
+	if taken <= 0.0 and not _is_deflected:
 		return
 	health -= taken
-	_flash = 1.0
+	_flash = 0.0 if _is_deflected else 1.0
 	_react(taken, from)
 	if health > 0.0:
-		damaged.emit(self, place)
+		(deflected if _is_deflected else damaged).emit(self, place)
 	else:
 		_die()
 
@@ -159,9 +178,44 @@ func _look_out(delta: float) -> void:
 			_appear(place)
 
 
+## The player has nothing in orbit to stop a shot: that is when to attack.
+func is_bare() -> bool:
+	return vortex != null and vortex.model.load_mass() <= 0.0
+
+
+func _is_other_aiming() -> bool:
+	for other: Enemy in flock:
+		if other != self and other.is_charging():
+			return true
+	return false
+
+
+## If its shot would not come together with that of another.
+func _has_turn(seconds: float) -> bool:
+	for other: Enemy in flock:
+		if other != self and other.is_charging() and absf(other._shot_in - seconds) < SHOT_GAP:
+			return false
+	return true
+
+
+## How well it guesses, from 0 to MOST_GUESSED.
+func _skill() -> float:
+	return clampf(GENTLE_WARNING - warning, 0.0, MOST_GUESSED)
+
+
+## Where a shot meets a player who goes on as now. part: how much of that it guesses.
+func _ahead(from: Vector3, at: Vector3, part: float) -> Vector3:
+	var speed: Vector3 = Vector3(player.velocity.x, 0.0, player.velocity.z)
+	var met: Vector3 = at
+	for step: int in 3:
+		met = at + speed * from.distance_to(met) / Projectile.SPEED
+	return at.lerp(met, part)
+
+
 func _start_charging(seconds: float) -> void:
 	if not _is_charging:
 		_is_charging = true
+		_shot_in = seconds
 		charging_started.emit(self, seconds)
 
 

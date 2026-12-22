@@ -68,6 +68,34 @@ func test_nothing_hurts_once_it_is_cleared() -> void:
 	_teardown()
 
 
+func test_dying_in_the_instant_of_the_last_blow_is_winning() -> void:
+	await _setup()
+	_combat.play({"waves": [{"walkers": 1, "drones": 0}, {"walkers": 1, "drones": 1}], "warning": 1.0, "barks": []})
+	await _until(func() -> bool: return _asked.size() == 1, 200)
+	_kill_all()
+	check(not _session.is_harmless, "that was only the first wave")
+	await _until(func() -> bool: return _asked.size() == 3, 600)
+	_session.health.current = 1.0
+	_kill_all()
+	_session.vortex.overloaded.emit(Vector3.ZERO)
+	check(not _session.is_over, "won")
+	await _until(func() -> bool: return _ends == 1, 600)
+	check_eq(_ends, 1)
+	_teardown()
+
+
+func test_only_a_robot_that_comes_alone_is_a_lesson() -> void:
+	await _setup()
+	_combat.play({"waves": [{"walkers": 1, "drones": 0}], "warning": 2.5, "barks": []})
+	await _until(func() -> bool: return _asked.size() == 1, 200)
+	check((_session.enemies[0] as Walker).is_lesson, "alone")
+	_combat.stop()
+	_combat.play(STEP)
+	await _until(func() -> bool: return _asked.size() == 2, 200)
+	check(not (_session.enemies[0] as Walker).is_lesson, "with others")
+	_teardown()
+
+
 func test_each_moment_has_its_words() -> void:
 	await _setup()
 	_combat.play(STEP)

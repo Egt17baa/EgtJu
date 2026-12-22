@@ -3,10 +3,14 @@ extends Enemy
 ## The boss: a colossus that holds its post in front of the cage. Its heart, behind plates
 ## that open like a flower, is the only thing that hurts it for real.
 ##
-## Phase 1: closed. Long bursts, more than anyone can dodge: they ask for a shield.
+## Phase 1: closed. Long bursts, more than anyone can dodge: they ask for a shield. After
+## each one its cannons, too hot, have to vent: they are what can be hurt then.
 ## Phase 2: open. The floor turns red under the player again and again: keep moving.
 ## Phase 3: closed again. After its greatest attack it has to open to cool down, and that
 ## is the moment to launch all at once.
+##
+## Everywhere else its armor takes nearly all of a hit. Standing next to it is no way
+## around any of this: it stomps, but never twice in a row, and goes on with the rest.
 ##
 ## It never leaves the surroundings of its post, so it cannot get lost. The session keeps
 ## it before the fight and after its fall, for the story: see stage().
@@ -15,12 +19,10 @@ extends Enemy
 signal phase_changed(phase: int)
 ## The heart can be reached, or not any more.
 signal opened(is_open: bool)
-## The floor will burst there, in so many seconds.
-signal strike_aimed(position: Vector3, radius: float, seconds: float, damage: float)
 ## Enough hits in a row on the heart have stopped it.
 signal staggered(position: Vector3)
 
-enum State { STAGED, RISING, RESTING, CHARGING, ATTACKING, CHANGING, COOLING, STAGGERED, FALLEN }
+enum State { STAGED, RISING, RESTING, CHARGING, ATTACKING, CHANGING, VENTING, COOLING, STAGGERED, FALLEN }
 enum Attack { VOLLEY, STRIKES, STORM, STOMP }
 ## What the pose is made of. The angles are in radians.
 enum Joint { HIPS_Y, HIPS_PITCH, HIPS_ROLL, CHEST_PITCH, CHEST_ROLL, CHEST_YAW, HEAD_PITCH, HEAD_YAW,
@@ -49,9 +51,9 @@ const PETAL_RADIUS: float = 1.0
 ## Turn of a plate from open to closed.
 const PETAL_FOLD: float = PI / 2.0 + 0.42
 
-const HEALTH: float = 1400.0
+const HEALTH: float = 1650.0
 ## Of its health, in which the second and the third phase start.
-const PHASES: Array[float] = [0.8, 0.32]
+const PHASES: Array[float] = [0.8, 0.3]
 ## Height of its center.
 const CENTER: float = 3.4
 const CLEARANCE: float = 2.7
@@ -63,10 +65,11 @@ const TURN_SPEED: float = 1.1
 
 const MUZZLE: Vector3 = Vector3(0, 0.2, 2.15)
 const HEART_RADIUS: float = 1.95
-## What each kind of hit counts for.
-const ARMOR: float = 0.4
+## What each kind of hit counts for. The armor, by phase.
+const ARMOR: Array[float] = [0.12, 0.12, 0.04]
+const VENT: float = 1.0
 const HEART: float = 1.0
-const COOLING_HEART: float = 1.5
+const COOLING_HEART: float = 1.8
 ## Each hit on the heart soon after another counts for this much more.
 const SALVO_BONUS: float = 0.08
 const SALVO_MOST: int = 8
@@ -77,6 +80,11 @@ const STAGGER_SECONDS: float = 2.2
 const STAGGER_REST: float = 11.0
 const CHANGE_SECONDS: float = 2.6
 const COOLING_SECONDS: float = 5.5
+const VENTING_SECONDS: float = 3.6
+## Of the cannons that vent: where, from their pivot, and how close a hit has to be.
+const VENT_PLACE: Vector3 = Vector3(0, 0.25, 1.3)
+const VENT_RADIUS: float = 2.0
+const VENT_COLOR: Color = Color(0.35, 0.9, 1.0)
 const RISE_SECONDS: float = 2.7
 const FALL_SECONDS: float = 1.5
 ## Of its eyes once it has fallen, and how long they take to go out.
@@ -91,6 +99,11 @@ const RISE_SUNK: float = 0.9
 
 const VOLLEY_WARNING: float = 1.0
 const VOLLEY_INTERVAL: float = 0.15
+## Which part of the way ahead of the player each shot of a burst guesses, in turn: who
+## runs around it meets the ones of a turn, who runs in a line, the others, and who
+## stops, the one that does not guess.
+const VOLLEY_LEADS: Array[float] = [1.0, 0.9, 0.0, 1.0, 0.6]
+const VOLLEY_TURNS: Array[bool] = [true, false, false, true, true]
 const STRIKES_WARNING: float = 0.7
 const STRIKE_INTERVAL: float = 0.6
 ## Time to get out of a red circle.
@@ -115,7 +128,7 @@ const ROUTINES: Array[Array] = [
 ]
 const RESTS: Array[float] = [2.0, 1.7, 1.2]
 const VOLLEY_SHOTS: Array[int] = [8, 5, 8]
-const STRIKES: Array[int] = [2, 5, 4]
+const STRIKES: Array[int] = [2, 5, 3]
 
 ## Stiffness of each joint, and how much it swings back.
 const STIFFNESS: float = 9.0
@@ -140,6 +153,8 @@ var _goal: Vector3 = Vector3.ZERO
 var _way: PackedVector3Array = []
 var _next: int = 0
 var _near_time: float = 0.0
+## The last thing that it did.
+var _has_stomped: bool = false
 var _salvo: int = 0
 var _salvo_time: float = 0.0
 var _salvo_damage: float = 0.0
@@ -160,6 +175,7 @@ var _skeleton: Skeleton3D
 var _hit_body: AnimatableBody3D
 var _heart: Marker3D = Marker3D.new()
 var _shadow: MeshInstance3D
+var _vents: Array[MeshInstance3D] = []
 
 
 func _init() -> void:
@@ -193,7 +209,18 @@ static func petal_root(i: int) -> Transform3D:
 
 
 func aim_node() -> Node3D:
-	return _heart
+	if state != State.VENTING:
+		return _heart
+	# The one that the player looks at.
+	var eye: Vector3 = player.vortex_center()
+	var look: Vector3 = player.aim_direction()
+	var is_first: bool = look.angle_to(_vents[0].global_position - eye) < look.angle_to(_vents[1].global_position - eye)
+	return _vents[0 if is_first else 1]
+
+
+## If it is worth launching at it now: something that hurts it is in sight.
+func is_exposed() -> bool:
+	return is_open or state == State.VENTING
 
 
 ## For the story, out of the fight: &"rising" comes out of the pit; &"standing" waits at
@@ -226,6 +253,7 @@ func fight() -> void:
 		_stand_at(post)
 	_life = 1.0
 	_turn = 0
+	_has_stomped = false
 	_enter(State.RESTING)
 
 
@@ -251,6 +279,10 @@ func _act(delta: float) -> void:
 		State.CHANGING:
 			if _state_time >= CHANGE_SECONDS:
 				_enter(State.RESTING)
+		State.VENTING:
+			if _state_time >= VENTING_SECONDS:
+				_enter(State.RESTING)
+				_choose_way()
 		State.COOLING:
 			if _state_time >= COOLING_SECONDS:
 				_set_open(false)
@@ -283,12 +315,14 @@ func _appear(at: Vector3) -> void:
 func _weigh(damage: float, _from: Vector3, at: Vector3) -> float:
 	if state in [State.STAGED, State.RISING, State.CHANGING, State.FALLEN]:
 		return 0.0
-	var taken: float = damage * ARMOR
-	if is_open and at.distance_to(_heart.global_position) <= HEART_RADIUS:
-		taken = damage * (HEART if phase < 3 else COOLING_HEART) * (1.0 + SALVO_BONUS * mini(_salvo, SALVO_MOST))
+	var taken: float = damage * ARMOR[phase - 1]
+	var worth: float = _worth(at)
+	_is_deflected = worth == 0.0
+	if worth > 0.0:
 		if _salvo_time <= 0.0:
 			_salvo = 0
 			_salvo_damage = 0.0
+		taken = damage * worth * (1.0 + SALVO_BONUS * mini(_salvo, SALVO_MOST))
 		_salvo += 1
 		_salvo_time = SALVO_SECONDS
 		_salvo_damage += taken
@@ -298,13 +332,24 @@ func _weigh(damage: float, _from: Vector3, at: Vector3) -> float:
 	return minf(taken, health - floor_health)
 
 
+## What a hit there counts for; 0 on its armor.
+func _worth(at: Vector3) -> float:
+	if is_open and at.distance_to(_heart.global_position) <= HEART_RADIUS:
+		return HEART if phase < 3 else COOLING_HEART
+	if state == State.VENTING:
+		for vent: Node3D in _vents:
+			if at.distance_to(vent.global_position) <= VENT_RADIUS:
+				return VENT
+	return 0.0
+
+
 func _react(_damage: float, _from: Vector3) -> void:
-	_pose_speed[Joint.CHEST_PITCH] -= 0.35 if is_open else 0.12
-	_pose_speed[Joint.HEAD_PITCH] -= 0.6
+	_pose_speed[Joint.CHEST_PITCH] -= 0.05 if _is_deflected else 0.35
+	_pose_speed[Joint.HEAD_PITCH] -= 0.1 if _is_deflected else 0.6
 	if phase <= PHASES.size() and health <= max_health * PHASES[phase - 1] + 0.01:
 		phase += 1
 		_change_phase()
-	elif _salvo_damage >= STAGGER_DAMAGE and _stagger_rest <= 0.0 and state != State.COOLING and health > 0.0:
+	elif _salvo_damage >= STAGGER_DAMAGE and _stagger_rest <= 0.0 and phase == 2 and health > 0.0:
 		_stagger_rest = STAGGER_REST
 		_salvo_damage = 0.0
 		_stop_charging()
@@ -364,7 +409,7 @@ func _rest(delta: float) -> void:
 	if not can_fire:
 		return
 	var is_near: bool = _flat_distance(player.global_position) < STOMP_RADIUS - 1.0
-	_near_time = _near_time + delta if is_near else 0.0
+	_near_time = _near_time + delta if is_near and not _has_stomped else 0.0
 	if _state_time > 0.5 and _near_time > STOMP_PATIENCE:
 		_begin(Attack.STOMP)
 		return
@@ -379,6 +424,7 @@ func _begin(attack: Attack) -> void:
 	# A burst against a wall is no attack: what comes from the floor reaches everywhere.
 	_attack = Attack.STRIKES if attack == Attack.VOLLEY and not sees_player else attack
 	_near_time = 0.0
+	_has_stomped = _attack == Attack.STOMP
 	_way.clear()
 	_enter(State.CHARGING)
 	_start_charging(_warning_seconds())
@@ -435,21 +481,37 @@ func _keep_attacking(delta: float) -> void:
 ## A burst from both cannons in turn, which follows the player.
 func _fire_volley(delta: float) -> void:
 	_turn_towards(player.global_position, TURN_SPEED, delta)
-	_aim = _aim.move_toward(player.vortex_center(), 7.0 * delta)
+	_aim = player.vortex_center()
 	for cannon: int in 2:
 		_show_charge(_muzzle(cannon), Vector3.INF, 0.8, 1.2, cannon)
 	if _state_time < _done * VOLLEY_INTERVAL:
 		return
 	if _done == VOLLEY_SHOTS[phase - 1]:
-		_finish()
+		if phase == 1:
+			_stop_charging()
+			_enter(State.VENTING)
+			stepped.emit(_floor(), 0.4)
+		else:
+			_finish()
 		return
 	var from: Vector3 = _muzzle(_done % 2)
-	# One of every two goes to where the player will be.
-	var seconds: float = from.distance_to(_aim) / Projectile.SPEED
-	var lead: float = 0.8 if _done % 4 < 2 else 0.0
-	var target: Vector3 = _aim + Vector3(player.velocity.x, 0.0, player.velocity.z) * seconds * lead
+	var guess: int = _done % VOLLEY_LEADS.size()
+	var target: Vector3 = _around(from, _aim, VOLLEY_LEADS[guess]) if VOLLEY_TURNS[guess] \
+			else _ahead(from, _aim, VOLLEY_LEADS[guess])
 	_done += 1
 	fired.emit(from, from.direction_to(target))
+
+
+## As _ahead(), for a player who goes around it, as anyone does who runs sideways while
+## they look at it.
+func _around(from: Vector3, at: Vector3, part: float) -> Vector3:
+	var out: Vector3 = Vector3(at.x - global_position.x, 0.0, at.z - global_position.z)
+	var speed: float = player.velocity.dot(out.normalized().cross(Vector3.DOWN))
+	var turning: float = speed / maxf(out.length(), 1.0)
+	var met: Vector3 = at
+	for step: int in 3:
+		met = at - out + out.rotated(Vector3.UP, turning * part * from.distance_to(met) / Projectile.SPEED)
+	return met
 
 
 ## One red circle after another under the player, or just ahead of them.
@@ -576,6 +638,11 @@ func _set_goals() -> void:
 			_pose_goal[Joint.CHEST_PITCH] = -0.32 * roar
 			_pose_goal[Joint.HEAD_PITCH] = -0.35 * roar
 			_pose_goal[Joint.HIPS_Y] = 0.35 * roar
+		State.VENTING:
+			_pose_goal[Joint.HIPS_Y] = -0.75 + breath * 0.06
+			_pose_goal[Joint.CHEST_PITCH] = 0.16 + sin(_time * 6.0) * 0.015
+			_pose_goal[Joint.HEAD_PITCH] = 0.4
+			_pose_arms(0.1, 0.12)
 		State.COOLING:
 			_pose_goal[Joint.HIPS_Y] = -0.55 + breath * 0.08
 			_pose_goal[Joint.CHEST_PITCH] = -0.1 + sin(_time * 5.0) * 0.02
@@ -668,6 +735,10 @@ func _apply_pose() -> void:
 		_skeleton.set_bone_pose_rotation(bone, (rest * Basis(Vector3.RIGHT, PETAL_FOLD * fold)).get_rotation_quaternion())
 	_heart.position = _in_body(_skeleton.get_bone_global_pose(1) * (CORE - _pivot(1)))
 	(_hit_body.get_child(0) as Node3D).position = _heart.position
+	for cannon: int in 2:
+		var hot: Transform3D = _skeleton.get_bone_global_pose(7 + cannon)
+		_vents[cannon].position = _in_body(hot * VENT_PLACE)
+		(_hit_body.get_child(1 + cannon) as Node3D).position = _vents[cannon].position
 
 
 ## A raised arm does not touch the floor.
@@ -682,6 +753,9 @@ func _set_bone(bone: int, turned: Basis, offset: Vector3) -> void:
 
 ## Towards what it aims at while it fires, and straight ahead the rest of the time.
 func _cannon_turn(cannon: int) -> Basis:
+	if state == State.VENTING:
+		# Up, as the barrel of a gun that smokes.
+		return Basis(Vector3.RIGHT, -0.35)
 	if not _is_charging or _attack != Attack.VOLLEY:
 		return Basis(Vector3.RIGHT, 0.3 if state == State.FALLEN or state == State.COOLING else 0.0)
 	var chest: Transform3D = _skeleton.global_transform * _skeleton.get_bone_global_pose(1)
@@ -705,6 +779,12 @@ func _shine() -> void:
 		heart = 1.7 + 0.6 * sin(_time * 9.0) if state == State.COOLING else 1.0 + 0.35 * sin(_time * 5.0)
 	if state == State.FALLEN:
 		heart = 0.25 * power
+	var is_venting: bool = state == State.VENTING
+	for vent: MeshInstance3D in _vents:
+		vent.visible = is_venting
+		if is_venting:
+			# It cools down as the chance goes by.
+			vent.scale = Vector3.ONE * (lerpf(1.0, 0.55, _state_time / VENTING_SECONDS) + 0.08 * sin(_time * 14.0))
 	if absf(power - _power) > 0.01:
 		_power = power
 		_skin.set_instance_shader_parameter(&"power", power)
@@ -759,17 +839,39 @@ func _build_rig() -> void:
 	model.extra_cull_margin = 3.0
 	model.set_instance_shader_parameter(&"painted", 1.0)
 	add_child(_heart)
+	for cannon: int in 2:
+		var vent: MeshInstance3D = MeshInstance3D.new()
+		vent.mesh = _vent_mesh()
+		vent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vent.hide()
+		_vents.append(vent)
+		add_child(vent)
 	_shadow = Look.contact_shadow(Vector2(10.5, 9.0))
 	_shadow.position.y = Look.CONTACT_HEIGHT - CENTER
 	add_child(_shadow)
 
 
+## What glows on a cannon while it can be hurt, in the color of its heart.
+static func _vent_mesh() -> Mesh:
+	var ball: SphereMesh = SphereMesh.new()
+	ball.radius = 0.75
+	ball.height = 1.5
+	ball.radial_segments = 16
+	ball.rings = 8
+	ball.material = _light(VENT_COLOR, 1.5, 0.75)
+	return ball
+
+
 func _add_body() -> void:
 	_hit_body = _add_hit_body(true)
-	# The first one follows the heart.
+	# The first one follows the heart, and the next two the cannons.
 	var heart: SphereShape3D = SphereShape3D.new()
 	heart.radius = 1.35
 	_add_shape(_hit_body, heart, Transform3D.IDENTITY)
+	var cannon: SphereShape3D = SphereShape3D.new()
+	cannon.radius = 1.0
+	for i: int in 2:
+		_add_shape(_hit_body, cannon, Transform3D.IDENTITY)
 	var torso: CylinderShape3D = CylinderShape3D.new()
 	torso.radius = 2.1
 	torso.height = 6.4
