@@ -527,6 +527,17 @@ func _add_flash() -> void:
 
 
 ## Draws every kind of effect, of enemy and of shot in front of the camera.
+## The one of the last circles of the story: here, only so that it is ready.
+static func _light_outside() -> MeshInstance3D:
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = Marks.LIGHT_OUTSIDE
+	var quad: QuadMesh = QuadMesh.new()
+	quad.material = material
+	var light: MeshInstance3D = MeshInstance3D.new()
+	light.mesh = quad
+	return light
+
+
 func _start_warm_up() -> void:
 	var cover: WarmUpCover = WarmUpCover.new()
 	# Above it all.
@@ -548,8 +559,10 @@ func _start_warm_up() -> void:
 	_tether.show()
 	var zone: StrikeZone = StrikeZone.new()
 	var mark: GoalMark = GoalMark.new()
-	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone, mark]
-	for enemy: Enemy in [Drone.new(), Walker.new(), Guardian.new()] as Array[Enemy]:
+	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone, mark,
+			_light_outside()]
+	var enemies: Array[Enemy] = [Drone.new(), Walker.new(), Guardian.new()]
+	for enemy: Enemy in enemies:
 		enemy.player = player
 		enemy.position = at + Vector3.FORWARD * 6.0
 		dummies.append(enemy)
@@ -559,7 +572,7 @@ func _start_warm_up() -> void:
 		_dummies.append(dummy)
 	zone.aim(at, 1.0, 9.0, 0.0)
 	mark.present(at + Vector3.FORWARD * 6.0, 1.0)
-	(dummies[3] as Enemy).show_warning(at)
+	enemies[0].show_warning(at)
 	wreckage.throw(&"tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
 
 

@@ -388,6 +388,12 @@ func test_eco_shines_outside_the_window() -> void:
 	await _go_to_mark(2, Vector3(9.8, 0, 7))
 	await _ticks(90)
 	check((_marks.get("_window") as Node) != null, "from the third one on")
+	# The sky is painted on the glass, and hides whatever is really behind it.
+	var eye: Vector3 = _player.global_position + Vector3.UP * 2.0
+	var light: Vector3 = _crossing(_marks.get("_window"), eye)
+	var sky: Vector3 = _crossing(_session.arena.find_child("Outside", true, false), eye)
+	check(sky.is_finite() and light.is_finite(), "both on the way to it")
+	check(eye.distance_to(light) < eye.distance_to(sky), "in front of the sky")
 	check((_marks.get("_window_strength") as float) > Marks.WINDOW_STRENGTH, "more while ECO speaks")
 	await _until(func() -> bool: return _index() == 3, 900)
 	await _ticks(120)
@@ -670,6 +676,17 @@ func _until(condition: Callable, most: int) -> void:
 			return
 		await _ticks(1)
 	check(false, "it never happened")
+
+
+## Where the way from here to the light outside crosses this mesh.
+func _crossing(of: MeshInstance3D, from: Vector3) -> Vector3:
+	var faces: PackedVector3Array = of.mesh.get_faces()
+	for i: int in range(0, faces.size(), 3):
+		var at: Variant = Geometry3D.segment_intersects_triangle(from, Marks.WINDOW_PLACE,
+				of.global_transform * faces[i], of.global_transform * faces[i + 1], of.global_transform * faces[i + 2])
+		if at != null:
+			return at
+	return Vector3.INF
 
 
 func _frames(count: int) -> void:

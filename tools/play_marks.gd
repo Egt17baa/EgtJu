@@ -12,7 +12,7 @@ const TICK: float = 1.0 / 60.0
 const MOST_SECONDS: float = 120.0
 const TURN_SPEED: float = 1.6
 const TURN_DELAY: float = 0.5
-const BURST: int = 3
+const BURST: int = 2
 
 var _args: Dictionary[String, String] = {}
 var _marks: Marks = Marks.new()
@@ -55,12 +55,12 @@ func _ready() -> void:
 	_marks.play(step)
 	if _args.has("--shots"):
 		DirAccess.make_dir_recursive_absolute(_args["--shots"])
-		RenderingServer.render_loop_enabled = false
+		_draw_frames(false)
 	await _play(step)
 	print("FINISHED %s in %.1f s, health %d" % [step["id"], _seconds, roundi(_session.health.current)] if _is_over
 			else "NOT FINISHED after %.1f s" % _seconds)
 	_bot.let_go()
-	RenderingServer.render_loop_enabled = true
+	_draw_frames(true)
 	for path: String in DirAccess.get_files_at("user://"):
 		if path.begins_with("play_marks_"):
 			DirAccess.remove_absolute("user://" + path)
@@ -133,8 +133,14 @@ func _press_launch() -> void:
 	Input.flush_buffered_events()
 
 
+func _draw_frames(draws: bool) -> void:
+	RenderingServer.render_loop_enabled = draws
+	RenderingServer.viewport_set_update_mode(get_tree().root.get_viewport_rid(),
+			RenderingServer.VIEWPORT_UPDATE_ALWAYS if draws else RenderingServer.VIEWPORT_UPDATE_DISABLED)
+
+
 func _save(path: String) -> void:
-	RenderingServer.render_loop_enabled = true
+	_draw_frames(true)
 	for i: int in BURST:
 		await RenderingServer.frame_post_draw
 	var image: Image = get_viewport().get_texture().get_image()
@@ -143,4 +149,4 @@ func _save(path: String) -> void:
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576])
-	RenderingServer.render_loop_enabled = false
+	_draw_frames(false)

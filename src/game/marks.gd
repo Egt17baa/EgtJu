@@ -47,7 +47,10 @@ const RUMBLE: float = 0.32
 ## ECO, already free, on the other side of the window of VEGA-7.
 const WINDOW_MARK: int = 2
 const WINDOW_PLACE: Vector3 = Vector3(30.0, 6.0, 2.0)
-const WINDOW_RADIUS: float = 2.0
+const WINDOW_REACH: float = 9.0
+## In front of the glass, where the sky is painted.
+const WINDOW_GAP: float = 0.03
+const LIGHT_OUTSIDE: Shader = preload("res://src/levels/light_outside.gdshader")
 const WINDOW_STRENGTH: float = 0.6
 const WINDOW_TALKING: float = 1.5
 const WINDOW_SECONDS: float = 2.0
@@ -407,17 +410,12 @@ func _open_window() -> void:
 	_window_time = 0.0
 	_window_strength = 0.0
 	_window_material = ShaderMaterial.new()
-	_window_material.shader = Reactor.HALO_SHADER
-	_window_material.set_shader_parameter(&"core_radius", WINDOW_RADIUS)
+	_window_material.shader = LIGHT_OUTSIDE
+	_window_material.set_shader_parameter(&"center", WINDOW_PLACE)
+	_window_material.set_shader_parameter(&"reach", WINDOW_REACH)
 	_window_material.set_shader_parameter(&"color", Reactor.AMBER)
 	_window_material.set_shader_parameter(&"strength", 0.0)
-	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2.ONE * WINDOW_RADIUS * Reactor.HALO_SIZE
-	quad.material = _window_material
-	_window = MeshInstance3D.new()
-	_window.mesh = quad
-	_window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_window.position = WINDOW_PLACE
+	_window = CargoDeck.create_glass(WINDOW_GAP, _window_material)
 	add_child(_window)
 
 

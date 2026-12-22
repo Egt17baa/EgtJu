@@ -40,12 +40,18 @@ func _add_lights() -> void:
 
 
 func _add_outside() -> void:
+	add_child(create_glass(0.0, SpaceSky.create_material()))
+
+
+## The glass of all the windows, this much closer than where the sky is painted.
+static func create_glass(closer: float, material: ShaderMaterial) -> MeshInstance3D:
 	var length: Vector3 = Vector3(0.0, 0.0, 58.0)
 	var south: float = -29.0
-	add_child(SpaceSky.create_panes([
-		PackedVector3Array([Vector3(GLASS, SILL, south), length, Vector3(0.0, BEND - SILL, 0.0)]),
-		PackedVector3Array([Vector3(GLASS, BEND, south), length, Vector3(TOP.x - GLASS, TOP.y - BEND, 0.0)]),
-	], SpaceSky.create_material()))
+	var x: float = GLASS - closer
+	return SpaceSky.create_panes([
+		PackedVector3Array([Vector3(x, SILL, south), length, Vector3(0.0, BEND - SILL, 0.0)]),
+		PackedVector3Array([Vector3(x, BEND, south), length, Vector3(TOP.x - GLASS, TOP.y - BEND, 0.0)]),
+	], material)
 
 
 func _add_markers() -> void:
