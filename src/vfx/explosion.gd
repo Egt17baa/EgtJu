@@ -32,16 +32,27 @@ func play_sparks(at: Vector3, aim: Vector3, size: float, color: Color) -> void:
 	_play(at, aim, size, color, 0.55)
 
 
+## Something solid that breaks: sparks and splinters, without the ball.
+func play_shatter(at: Vector3, aim: Vector3, size: float, color: Color) -> void:
+	_plasma.hide()
+	_throw_shards(size, color)
+	_play(at, aim, size, color, 0.8)
+
+
 ## The whole thing.
 func play_blast(at: Vector3, size: float, color: Color, late_color: Color) -> void:
 	_plasma.show()
-	_shards.show()
+	_throw_shards(size, color)
 	_plasma.set_instance_shader_parameter(&"color", color)
 	_plasma.set_instance_shader_parameter(&"late_color", late_color)
 	_plasma.set_instance_shader_parameter(&"seed", randf())
+	_play(at, Vector3.ZERO, size, color, 1.15)
+
+
+func _throw_shards(size: float, color: Color) -> void:
+	_shards.show()
 	_shards.set_instance_shader_parameter(&"color", color)
 	_shards.set_instance_shader_parameter(&"speed", 8.0 * sqrt(size))
-	_play(at, Vector3.ZERO, size, color, 1.15)
 
 
 func _play(at: Vector3, aim: Vector3, size: float, color: Color, duration: float) -> void:
@@ -69,4 +80,5 @@ func _show_age(progress: float) -> void:
 	if _plasma.visible:
 		_plasma.scale = Vector3.ONE * _size * (0.35 + 0.9 * (1.0 - pow(1.0 - progress, 4.0)))
 		_plasma.set_instance_shader_parameter(&"progress", progress)
+	if _shards.visible:
 		_shards.set_instance_shader_parameter(&"age", age)

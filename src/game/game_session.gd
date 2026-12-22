@@ -333,10 +333,12 @@ func ground() -> WalkGrid:
 	return _ground
 
 
-func fire(from: Vector3, direction: Vector3) -> Projectile:
+## weight: how large it is seen.
+func fire(from: Vector3, direction: Vector3, weight: float = 1.0) -> Projectile:
 	var free: int = _shots.find_custom(func(one: Projectile) -> bool: return not one.is_flying())
 	# With all of them in the air, the oldest one starts again.
 	var shot: Projectile = _shots[free] if free >= 0 else projectiles.pop_front()
+	shot.weight = weight
 	shot.launch(from, direction)
 	projectiles.append(shot)
 	shot_fired.emit(shot)
@@ -375,6 +377,8 @@ func _hurt(amount: float, cause: HurtCause, from: Vector3) -> void:
 		return
 	hurt_cause = cause
 	hurt_from = from
+	if cause != HurtCause.OVERLOAD:
+		player.shove(from)
 	score.break_combo()
 	player_hurt.emit(amount)
 	if health.is_dead():
@@ -437,7 +441,7 @@ func _introduce(enemy: Enemy, floor_plan: WalkGrid) -> void:
 	enemy.ground = floor_plan
 	enemy.rng = _rng
 	enemy.died.connect(_on_enemy_died)
-	enemy.fired.connect(fire)
+	enemy.fired.connect(fire.bind(enemy.shot_weight))
 	enemy.strike_aimed.connect(aim_strike)
 
 

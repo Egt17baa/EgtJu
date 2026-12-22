@@ -22,6 +22,18 @@ const SHOCKWAVES: int = 10
 const BOLTS: int = 16
 const TRAILS: int = 8
 const LIGHTS: int = 4
+## Of the enemy shots, apart: a volley must not put out what the player does.
+const SHOT_BURSTS: int = 12
+const SCORCHES: int = 14
+## Shots that leave from the same place at once light it up only once.
+const SAME_MUZZLE: float = 0.6
+## Of the floor under a strike, for each metre of its radius.
+const STRIKE_SCORCH: float = 0.75
+## A shot that ends further than this from the player does not shake the view.
+const SHOT_REACH: float = 12.0
+## The instant that a blow lasts for whoever takes it. The stick and the view go on.
+const HIT_SLOW_SCALE: float = 0.12
+const HIT_SLOW_SECONDS: float = 0.05
 ## Louder than this, a step raises a wave of dust.
 const HEAVY_STEP: float = 0.3
 
@@ -70,10 +82,15 @@ var shockwaves: EffectPool
 var bolts: EffectPool
 var trails: EffectPool
 var lights: EffectPool
+var shot_bursts: EffectPool
+var scorches: EffectPool
 var wreckage: Wreckage = Wreckage.new()
 
 ## Until the next big burst can shine as much.
 var _burst_rest: float = 0.0
+## Where and when the last shot came out.
+var _muzzle: Vector3 = Vector3.INF
+var _muzzle_tick: int = -1
 var _flash: ColorRect
 var _hurt_edge: ColorRect
 ## Ties the hole to the glove that makes it.
@@ -101,6 +118,8 @@ func _ready() -> void:
 	bolts = EffectPool.new(self, BOLTS, func() -> Effect: return Lightning.new())
 	trails = EffectPool.new(self, TRAILS, func() -> Effect: return Trail.new())
 	lights = EffectPool.new(self, LIGHTS, func() -> Effect: return BlastLight.new())
+	shot_bursts = EffectPool.new(self, SHOT_BURSTS, func() -> Effect: return Explosion.new())
+	scorches = EffectPool.new(self, SCORCHES, func() -> Effect: return Scorch.new())
 	add_child(wreckage)
 	_add_flash()
 	_add_tether()
@@ -218,10 +237,13 @@ func _on_impacted(piece: Debris, target: Node3D, at: Vector3) -> void:
 
 
 func _on_shielded(at: Vector3) -> void:
-	_sparks(at, Vector3.ZERO, 0.8, PALE)
-	_ring(at, at - vortex.global_position, 1.8, PALE, 0.35)
+	# The piece bursts in its place.
+	var out: Vector3 = vortex.global_position.direction_to(at)
+	(explosions.next() as Explosion).play_shatter(at, out + Vector3.UP * 0.3, 0.9, PALE)
+	_ring(at, out, 2.0, PALE, 0.3)
 	_light(at, CYAN, 4.0, 6.0, 0.2)
-	shake.add(0.25)
+	shake.add(0.35)
+	shake.kick(out, 0.45)
 
 
 func _on_overloaded(at: Vector3) -> void:
@@ -235,11 +257,32 @@ func _on_overloaded(at: Vector3) -> void:
 func _on_shot_fired(projectile: Projectile) -> void:
 	# The same shot flies many times.
 	if not projectile.expired.is_connected(_on_shot_expired):
-		projectile.expired.connect(_on_shot_expired)
+		projectile.expired.connect(_on_shot_expired.bind(projectile))
+		projectile.passed.connect(_on_shot_passed)
+	var from: Vector3 = projectile.origin
+	var tick: int = Engine.get_physics_frames()
+	if tick == _muzzle_tick and from.distance_to(_muzzle) < SAME_MUZZLE:
+		return
+	_muzzle_tick = tick
+	_muzzle = from
+	var weight: float = projectile.weight
+	(shot_bursts.next() as Explosion).play_sparks(from, projectile.direction * 1.8, 0.75 * weight, Projectile.COLOR)
+	_ring(from, projectile.direction, 1.1 * weight, Projectile.COLOR, 0.2)
+	shake.add(0.12 * weight * _nearness(from))
 
 
-func _on_shot_expired(at: Vector3) -> void:
-	_sparks(at, Vector3.UP * 0.5, 0.35, Projectile.COLOR)
+func _on_shot_expired(at: Vector3, shot: Projectile) -> void:
+	if shot.normal == Vector3.ZERO:
+		# It went out in the air.
+		return
+	(shot_bursts.next() as Explosion).play_sparks(at + shot.normal * 0.1, shot.normal * 0.9 + Vector3.UP * 0.3,
+			0.7 * shot.weight, Projectile.COLOR)
+	(scorches.next() as Scorch).play(at, shot.normal, 0.7 * shot.weight)
+	shake.add(0.3 * maxf(1.0 - at.distance_to(player.global_position) / SHOT_REACH, 0.0))
+
+
+func _on_shot_passed(_at: Vector3) -> void:
+	shake.add(0.24)
 
 
 func _on_enemy_spawned(enemy: Enemy) -> void:
@@ -285,6 +328,7 @@ func _on_stepped(at: Vector3, weight: float) -> void:
 func _on_struck(at: Vector3, radius: float) -> void:
 	_sparks(at + Vector3.UP * 0.3, Vector3.UP, 1.0 + radius * 0.25, Projectile.COLOR)
 	(shockwaves.next() as Shockwave).play_blast(at + Vector3.UP * 0.1, radius * 1.15, Projectile.COLOR, 0.4, false)
+	(scorches.next() as Scorch).play(at, Vector3.UP, radius * STRIKE_SCORCH)
 	_light(at + Vector3.UP, Projectile.COLOR, 6.0, radius * 3.0, 0.35)
 	shake.add(0.5 * _nearness(at))
 
@@ -346,8 +390,13 @@ func _on_blasted(at: Vector3, radius: float) -> void:
 
 
 func _on_player_hurt(_amount: float) -> void:
-	shake.add(0.5)
+	shake.add(0.6)
+	shake.kick(session.hurt_from - player.vortex_center())
 	player.show_hurt(session.hurt_from)
+	# The burst of the vortex is slow enough by itself.
+	if session.hurt_cause != GameSession.HurtCause.OVERLOAD and not Settings.data.reduce_flashes \
+			and not session.is_over and not warp.is_active():
+		warp.slow(HIT_SLOW_SCALE, HIT_SLOW_SECONDS)
 	# It never starts again before it ends, so there are not more than two a second.
 	if _hurt_time >= PlayerModel.BURN_SECONDS:
 		_hurt_time = 0.0
@@ -378,7 +427,7 @@ func _tint(piece: Debris) -> Color:
 
 
 func _pools() -> Array[EffectPool]:
-	return [explosions, shockwaves, bolts, trails, lights]
+	return [explosions, shockwaves, bolts, trails, lights, shot_bursts, scorches]
 
 
 ## Everything that a destroyed thing gives off, layer by layer.
@@ -549,6 +598,8 @@ func _start_warm_up() -> void:
 	for bends: bool in [true, false] as Array[bool]:
 		(shockwaves.next() as Shockwave).play_blast(at, 1.0, CYAN, 9.0, bends)
 	(explosions.next() as Explosion).play_blast(at, 1.0, CYAN, VIOLET)
+	(shot_bursts.next() as Explosion).play_shatter(at, Vector3.UP, 1.0, CYAN)
+	(scorches.next() as Scorch).play(at, Vector3.BACK, 1.0)
 	(bolts.next() as Lightning).play(at, at + Vector3.RIGHT, CYAN)
 	(trails.next() as Trail).show()
 	_light(at, CYAN, 1.0, 5.0, 9.0)

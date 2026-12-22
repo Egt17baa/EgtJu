@@ -8,6 +8,8 @@ extends Node3D
 signal reached_player(projectile: Projectile)
 ## It hit the scenery, or its time ran out.
 signal expired(position: Vector3)
+## It went by the player, close, without touching anything.
+signal passed(position: Vector3)
 
 const SPEED: float = 14.0
 const SECONDS: float = 4.0
@@ -17,14 +19,25 @@ const SHIELD_RADIUS: float = 1.9
 const COLOR: Color = Color(1.0, 0.2, 0.02)
 
 const SHOT_PRIORITY: int = 10
+## Closer than this to the center of the player, it is felt to go by.
+const NEAR_MISS: float = 2.6
+## Of its wake, in metres. It comes out of the cannon with it.
+const WAKE: float = 3.0
 
 static var _mesh: Mesh
 
 var origin: Vector3 = Vector3.ZERO
 var direction: Vector3 = Vector3.FORWARD
 var vortex: Vortex
+## How large it is seen: 1 is that of a walker. It touches the same, and flies as fast.
+var weight: float = 1.0
+## Of what stopped it, or zero if it went out in the air.
+var normal: Vector3 = Vector3.ZERO
 
 var _time_left: float = 0.0
+var _facing: Basis = Basis.IDENTITY
+## In the last tick; negative once it has gone by.
+var _distance: float = INF
 var _visual: MeshInstance3D = MeshInstance3D.new()
 var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
@@ -57,7 +70,9 @@ func _physics_process(delta: float) -> void:
 	_query.to = position + direction * SPEED * delta
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(_query)
 	position = hit["position"] if not hit.is_empty() else _query.to
+	_grow()
 	if not hit.is_empty() and not hit["collider"] is Player:
+		normal = hit["normal"]
 		_expire()
 		return
 	var is_shielded: bool = vortex.model.load_mass() > 0.0 \
@@ -65,6 +80,8 @@ func _physics_process(delta: float) -> void:
 	if is_shielded or not hit.is_empty():
 		stop()
 		reached_player.emit(self)
+	elif _distance >= 0.0:
+		_watch_the_player()
 
 
 func launch(from: Vector3, towards: Vector3) -> void:
@@ -74,7 +91,10 @@ func launch(from: Vector3, towards: Vector3) -> void:
 	_time_left = SECONDS
 	# Any axis but the direction itself is good as up.
 	var up: Vector3 = Vector3.UP if absf(direction.y) < 0.9 else Vector3.RIGHT
-	_visual.basis = Basis.looking_at(direction, up)
+	_facing = Basis.looking_at(direction, up)
+	normal = Vector3.ZERO
+	_distance = INF
+	_grow()
 	show()
 	set_physics_process(true)
 	if is_inside_tree():
@@ -92,12 +112,30 @@ func is_flying() -> bool:
 	return visible and _time_left > 0.0
 
 
+## Its wake gets as long as the way that it has flown.
+func _grow() -> void:
+	var length: float = clampf(origin.distance_to(position) / (WAKE * weight), 0.3, 1.0)
+	_visual.basis = _facing.scaled_local(Vector3(weight, weight, weight * length))
+
+
+func _watch_the_player() -> void:
+	var distance: float = position.distance_to(vortex.global_position)
+	if distance <= _distance:
+		_distance = distance
+		return
+	var is_near: bool = _distance < NEAR_MISS
+	_distance = -1.0
+	if is_near:
+		passed.emit(position)
+
+
 func _expire() -> void:
 	stop()
 	expired.emit(position)
 
 
-## A white-hot point in red, with a pointed tail, long enough to read where it goes.
+## A white-hot point in red, with a long wake in a dark one, that tells where it goes over a
+## bright wall as over a dark one.
 static func _build_mesh() -> Mesh:
 	var core: StandardMaterial3D = _glow(Color(1.0, 0.72, 0.62), 2.2)
 	# A light any stronger would turn orange, as the heart of the reactor behind it.
@@ -112,45 +150,45 @@ static func _build_mesh() -> Mesh:
 	var layers: Array[StandardMaterial3D] = [rim, shell, core]
 	for i: int in layers.size():
 		layers[i].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		layers[i].vertex_color_use_as_albedo = true
 		layers[i].render_priority = SHOT_PRIORITY + i
-	var ball: SphereMesh = SphereMesh.new()
-	ball.radius = 0.14
-	ball.height = 0.28
-	ball.radial_segments = 14
-	ball.rings = 7
-	var tail: CylinderMesh = CylinderMesh.new()
-	tail.top_radius = 0.0
-	tail.bottom_radius = 0.25
-	tail.height = 1.5
-	tail.radial_segments = 14
-	tail.rings = 0
-	var halo: SphereMesh = SphereMesh.new()
-	halo.radius = 0.25
-	halo.height = 0.5
-	halo.radial_segments = 14
-	halo.rings = 7
-	halo.is_hemisphere = true
 	var mesh: ArrayMesh = ArrayMesh.new()
-	var tool: SurfaceTool = SurfaceTool.new()
-	tool.append_from(ball, 0, Transform3D.IDENTITY)
-	tool.set_material(core)
-	tool.commit(mesh)
-	tool = SurfaceTool.new()
-	# It flies towards -Z.
-	tool.append_from(tail, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0, 0.75)))
-	tool.append_from(halo, 0, Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO))
-	tool.set_material(shell)
-	tool.commit(mesh)
-	var outside: SphereMesh = SphereMesh.new()
-	outside.radius = 0.33
-	outside.height = 0.66
-	outside.radial_segments = 14
-	outside.rings = 7
-	tool = SurfaceTool.new()
-	tool.append_from(outside, 0, Transform3D.IDENTITY)
-	tool.set_material(rim)
-	tool.commit(mesh)
+	_add_drop(mesh, 0.2, 0.0, core)
+	_add_drop(mesh, 0.34, WAKE, shell)
+	_add_drop(mesh, 0.45, WAKE * 1.15, rim)
 	return mesh
+
+
+## A ball that flies towards -Z, and behind it a cone that thins out until it is not there.
+static func _add_drop(mesh: ArrayMesh, radius: float, wake: float, material: Material) -> void:
+	const SIDES: int = 14
+	const RINGS: int = 7
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# From the nose to the tail. Without a wake it is a whole ball.
+	var turn: float = PI if wake <= 0.0 else PI / 2.0
+	var profile: PackedVector2Array = []
+	for ring: int in RINGS + 1:
+		var angle: float = turn * ring / RINGS
+		profile.append(Vector2(sin(angle), -cos(angle)) * radius)
+	if wake > 0.0:
+		profile.append(Vector2(radius * 0.55, wake * 0.4))
+		profile.append(Vector2(0.0, wake))
+	for point: Vector2 in profile:
+		var left: float = 1.0 if wake <= 0.0 else clampf(1.0 - maxf(point.y, 0.0) / wake, 0.0, 1.0)
+		for side: int in SIDES + 1:
+			var around: Vector2 = Vector2.from_angle(TAU * side / SIDES) * point.x
+			tool.set_color(Color(1.0, 1.0, 1.0, left))
+			tool.set_normal(Vector3(around.x, around.y, 0.0).normalized() if point.x > 0.001 else Vector3.FORWARD)
+			tool.add_vertex(Vector3(around.x, around.y, point.y))
+	for ring: int in profile.size() - 1:
+		for side: int in SIDES:
+			var a: int = ring * (SIDES + 1) + side
+			var b: int = a + SIDES + 1
+			for index: int in [a, a + 1, b, a + 1, b + 1, b] as Array[int]:
+				tool.add_index(index)
+	tool.set_material(material)
+	tool.commit(mesh)
 
 
 static func _glow(color: Color, energy: float) -> StandardMaterial3D:

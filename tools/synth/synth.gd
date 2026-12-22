@@ -28,10 +28,10 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"glove": 4.0,
 	&"launch": 0.45,
 	&"impact": 0.55,
-	&"shield": 0.5,
+	&"shield": 0.6,
 	&"clang": 0.5,
 	&"explosion": 1.5,
-	&"hurt": 0.45,
+	&"hurt": 0.75,
 	&"burst": 2.2,
 	&"overload": 0.34,
 	&"alert": 0.5,
@@ -41,7 +41,10 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"voice_vega_4": 0.05,
 	&"voice_guardian": 0.22,
 	&"hover": 1.0,
-	&"drone_shot": 0.3,
+	&"drone_shot": 0.42,
+	&"cannon": 0.7,
+	&"thud": 0.6,
+	&"whizz": 0.45,
 	&"cleared": 2.2,
 	&"upgrade": 1.7,
 	&"core": 4.0,
@@ -96,6 +99,12 @@ static func render(kind: StringName) -> AudioStreamWAV:
 			_hover(samples)
 		&"drone_shot":
 			_drone_shot(samples)
+		&"cannon":
+			_cannon(samples)
+		&"thud":
+			_thud(samples)
+		&"whizz":
+			_whizz(samples)
 		&"heavy_step":
 			_heavy_step(samples)
 		&"roar":
@@ -222,18 +231,21 @@ static func _add_dive(samples: PackedFloat32Array) -> void:
 		samples[i] += (sin(TAU * phase) + 0.5 * sin(TAU * phase * 1.503)) * 0.4 * exp(-t * 2.1)
 
 
-## Short, harsh and going down.
+## A blow that is felt in the chest: a fall to the very bottom, a crunch, and plates that
+## go on shaking. The crunch and the plates are what a phone can play of it.
 static func _hurt(samples: PackedFloat32Array) -> void:
-	var phase: float = 0.0
-	var held: float = 0.0
+	var low: float = 0.0
+	var air: float = 0.0
 	var rng: RandomNumberGenerator = _random(17)
 	for i: int in samples.size():
 		var t: float = float(i) / RATE
-		phase += (70.0 + 210.0 * exp(-t * 9.0)) / RATE
-		if i % 9 == 0:
-			held = rng.randf_range(-1.0, 1.0)
-		samples[i] = tanh((sin(TAU * phase) + 0.6 * sin(TAU * phase * 1.414)) * 3.0) * 0.7 * exp(-t * 8.0) \
-				+ held * 0.5 * exp(-t * 16.0)
+		low += (50.0 + 210.0 * exp(-t * 13.0)) / RATE
+		air += (rng.randf_range(-1.0, 1.0) - air) * (0.05 + 0.4 * exp(-t * 22.0))
+		var plates: float = sin(TAU * 233.0 * t) * exp(-t * 9.0) + 0.7 * sin(TAU * 349.0 * t) * exp(-t * 12.0) \
+				+ 0.4 * sin(TAU * 611.0 * t) * exp(-t * 19.0)
+		var body: float = sin(TAU * low) + 0.55 * sin(TAU * low * 2.0) * exp(-t * 3.0)
+		samples[i] = (tanh(body * 3.0) * exp(-t * 5.5) + tanh(air * 7.0) * 1.1 * exp(-t * 9.0)
+				+ plates * 0.75) * minf(t * 1200.0, 1.0)
 
 
 ## Two round knocks on wood and glass, the second one higher: it is noticed, it does not hurt.
@@ -301,26 +313,79 @@ static func _alert(samples: PackedFloat32Array) -> void:
 		samples[i] = wave * minf(own * 14.0, 1.0) * minf((1.0 - own) * 7.0, 1.0)
 
 
-## Glass over a blow: something else took the hit.
+## Scrap that takes the shot: a solid clang, and its bits that fall around.
 static func _shield(samples: PackedFloat32Array) -> void:
-	var thump: float = 0.0
+	var low: float = 0.0
+	var bits: float = 0.0
 	var rng: RandomNumberGenerator = _random(29)
 	for i: int in samples.size():
 		var t: float = float(i) / RATE
-		thump += (90.0 + 240.0 * exp(-t * 40.0)) / RATE
-		samples[i] = tanh(sin(TAU * thump) * 2.0) * exp(-t * 18.0) * 0.8 + rng.randf_range(-1.0, 1.0) * 0.35 * exp(-t * 45.0)
-	for note: Vector2 in [Vector2(1318.5, 0.5), Vector2(1975.5, 0.35), Vector2(2793.8, 0.22)] as Array[Vector2]:
-		chime(samples, 0.0, note.x, note.y, 11.0)
+		low += (70.0 + 210.0 * exp(-t * 28.0)) / RATE
+		var ring: float = sin(TAU * 392.0 * t) * exp(-t * 11.0) + 0.75 * sin(TAU * 587.0 * t) * exp(-t * 13.0) \
+				+ 0.5 * sin(TAU * 1013.0 * t) * exp(-t * 17.0) + 0.25 * sin(TAU * 1570.0 * t) * exp(-t * 24.0)
+		if t > 0.05 and rng.randf() < 0.0022:
+			bits = rng.randf_range(0.4, 1.0)
+		bits *= 0.992
+		samples[i] = (tanh(sin(TAU * low) * 2.6) * exp(-t * 13.0) + tanh(ring * 1.3) * 0.75
+				+ bits * sin(TAU * 1240.0 * t) * 0.22 * exp(-t * 4.0)
+				+ rng.randf_range(-1.0, 1.0) * 0.4 * exp(-t * 70.0)) * minf(t * 1500.0, 1.0)
 
 
+## Small, but it kicks: it falls from a spit to a thump.
 static func _drone_shot(samples: PackedFloat32Array) -> void:
 	var phase: float = 0.0
+	var air: float = 0.0
 	var rng: RandomNumberGenerator = _random(31)
 	for i: int in samples.size():
 		var t: float = float(i) / RATE
-		phase += (260.0 + 1500.0 * exp(-t * 17.0)) / RATE
-		samples[i] = (tanh(sin(TAU * phase) * 2.5) * 0.7 + 0.4 * sin(TAU * phase * 0.5)) * exp(-t * 13.0) * minf(t * 900.0, 1.0) \
-				+ rng.randf_range(-1.0, 1.0) * 0.3 * exp(-t * 60.0)
+		phase += (78.0 + 620.0 * exp(-t * 24.0)) / RATE
+		air += (rng.randf_range(-1.0, 1.0) - air) * (0.08 + 0.4 * exp(-t * 30.0))
+		samples[i] = (tanh(sin(TAU * phase) * 2.0 + sin(TAU * phase * 2.0)) * exp(-t * 9.0)
+				+ 0.6 * sin(TAU * phase * 2.51) * exp(-t * 13.0)
+				+ air * 1.5 * exp(-t * 18.0)) * minf(t * 1200.0, 1.0)
+
+
+## A heavy gun: the punch, the air that it pushes and the tail of a large room.
+static func _cannon(samples: PackedFloat32Array) -> void:
+	var low: float = 0.0
+	var air: float = 0.0
+	var rng: RandomNumberGenerator = _random(67)
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		low += (56.0 + 300.0 * exp(-t * 20.0)) / RATE
+		air += (rng.randf_range(-1.0, 1.0) - air) * (0.05 + 0.5 * exp(-t * 20.0))
+		var body: float = sin(TAU * low) + 0.6 * sin(TAU * low * 2.0)
+		samples[i] = (tanh(body * 3.0) * exp(-t * 7.0) + tanh(air * 5.0) * exp(-t * 8.0)
+				+ 0.6 * sin(TAU * 247.0 * t) * exp(-t * 10.0)) * minf(t * 1500.0, 1.0)
+
+
+## A shot that ends against the scenery: dull, with some grit that falls.
+static func _thud(samples: PackedFloat32Array) -> void:
+	var low: float = 0.0
+	var air: float = 0.0
+	var rng: RandomNumberGenerator = _random(71)
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		low += (62.0 + 190.0 * exp(-t * 24.0)) / RATE
+		air += (rng.randf_range(-1.0, 1.0) - air) * (0.1 + 0.3 * exp(-t * 28.0))
+		var grit: float = rng.randf_range(-1.0, 1.0) if rng.randf() < 0.02 else 0.0
+		samples[i] = (tanh(sin(TAU * low) * 2.4 + sin(TAU * low * 2.0) * 1.2) * exp(-t * 10.0) + air * 2.2 * exp(-t * 11.0)
+				+ grit * 0.5 * exp(-t * 7.0)) * minf(t * 1200.0, 1.0)
+
+
+## A shot that goes by: air that comes, and leaves lower than it came.
+static func _whizz(samples: PackedFloat32Array) -> void:
+	var phase: float = 0.0
+	var air: float = 0.0
+	var rng: RandomNumberGenerator = _random(73)
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		var pitch: float = lerpf(820.0, 300.0, smoothstep(0.08, 0.26, t))
+		phase += pitch / RATE
+		air += (rng.randf_range(-1.0, 1.0) - air) * 0.12
+		var near: float = exp(-pow((t - 0.15) / 0.075, 2.0))
+		samples[i] = (air * 2.4 * (0.6 + 0.4 * sin(TAU * phase)) + 0.35 * sin(TAU * phase)
+				+ 0.3 * sin(TAU * phase * 0.5)) * near
 
 
 ## Tons of metal on a metal floor.

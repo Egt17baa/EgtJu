@@ -97,6 +97,14 @@ const RISE_BACK: float = 7.5
 const RISE_STAY: float = 4.6
 const RISE_SUNK: float = 0.9
 
+## How far a shot throws a cannon back, in metres, how fast it returns, and how much it
+## turns the chest and bends it.
+const RECOIL: float = 0.8
+const RECOIL_RATE: float = 6.0
+const RECOIL_TURN: float = 0.9
+const RECOIL_BEND: float = 0.6
+const SHOT_WEIGHT: float = 1.6
+
 const VOLLEY_WARNING: float = 1.0
 const VOLLEY_INTERVAL: float = 0.15
 ## Which part of the way ahead of the player each shot of a burst guesses, in turn: who
@@ -176,11 +184,14 @@ var _hit_body: AnimatableBody3D
 var _heart: Marker3D = Marker3D.new()
 var _shadow: MeshInstance3D
 var _vents: Array[MeshInstance3D] = []
+## Of each cannon.
+var _recoil: Array[float] = [0.0, 0.0]
 
 
 func _init() -> void:
 	max_health = HEALTH
 	health = HEALTH
+	shot_weight = SHOT_WEIGHT
 	for joints: PackedFloat32Array in [_pose, _pose_speed, _pose_goal]:
 		joints.resize(Joint.size())
 
@@ -498,6 +509,9 @@ func _fire_volley(delta: float) -> void:
 	var guess: int = _done % VOLLEY_LEADS.size()
 	var target: Vector3 = _around(from, _aim, VOLLEY_LEADS[guess]) if VOLLEY_TURNS[guess] \
 			else _ahead(from, _aim, VOLLEY_LEADS[guess])
+	_recoil[_done % 2] = RECOIL
+	_pose_speed[Joint.CHEST_YAW] += RECOIL_TURN * (1.0 if _done % 2 == 0 else -1.0)
+	_pose_speed[Joint.CHEST_PITCH] -= RECOIL_BEND
 	_done += 1
 	fired.emit(from, from.direction_to(target))
 
@@ -543,6 +557,7 @@ func _fire_storm() -> void:
 		var angle: float = STORM_ARC * ((i + 0.5 * (_done % 2)) / STORM_SHOTS - 0.5)
 		fired.emit(from, ahead.rotated(Vector3.UP, angle))
 	_done += 1
+	_pose_speed[Joint.CHEST_PITCH] -= RECOIL_BEND * 3.0
 	stepped.emit(_floor(), 0.4)
 
 
@@ -701,6 +716,8 @@ func _move_joints(delta: float) -> void:
 		var pull: float = (_pose_goal[i] - _pose[i]) * STIFFNESS * STIFFNESS
 		_pose_speed[i] += (pull - _pose_speed[i] * 2.0 * DAMPING * STIFFNESS) * step
 		_pose[i] += _pose_speed[i] * step
+	for cannon: int in 2:
+		_recoil[cannon] *= exp(-RECOIL_RATE * delta)
 
 
 ## Goes to the goal at once.
@@ -724,7 +741,8 @@ func _apply_pose() -> void:
 	_set_bone(5, Basis(Vector3.RIGHT, p[Joint.STEP] * 0.25), settle)
 	_set_bone(6, Basis(Vector3.RIGHT, -p[Joint.STEP] * 0.25), settle)
 	for cannon: int in 2:
-		_set_bone(7 + cannon, _cannon_turn(cannon), Vector3.ZERO)
+		var turned: Basis = _cannon_turn(cannon)
+		_set_bone(7 + cannon, turned, turned * Vector3.FORWARD * _recoil[cannon])
 	for i: int in PETALS:
 		# One after another, from the top.
 		var late: float = absf(i - (PETALS - 1) / 2.0) / PETALS
@@ -764,8 +782,10 @@ func _cannon_turn(cannon: int) -> Basis:
 			clampf(atan2(way.x, way.z), -0.9, 0.9), 0.0))
 
 
+## Where its mouth is without the recoil: that is only seen.
 func _muzzle(cannon: int) -> Vector3:
-	return _skeleton.global_transform * _skeleton.get_bone_global_pose(7 + cannon) * MUZZLE
+	return _skeleton.global_transform * _skeleton.get_bone_global_pose(7 + cannon) \
+			* (MUZZLE + Vector3.BACK * _recoil[cannon])
 
 
 func _shine() -> void:

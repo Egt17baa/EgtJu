@@ -4,7 +4,7 @@ extends Node3D
 ## here; those of the enemies, the story, the voices, the music and the menus, in the nodes
 ## that it carries. All of it pauses along with the world, except for the menus.
 
-const VOICES: int = 14
+const VOICES: int = 18
 const FLAT_VOICES: int = 4
 ## A sound does not start again before this, in seconds of real time: many at once are
 ## only louder.
@@ -69,6 +69,10 @@ var _hum: AudioStreamPlayer = AudioStreamPlayer.new()
 var _core: AudioStreamPlayer3D = create_voice()
 ## Of the overload: no other sound can take it.
 var _beep: AudioStreamPlayer3D = create_voice()
+## What the player takes, and what the scrap takes for them: on a bus of its own, that makes
+## the rest step aside.
+var _blow: AudioStreamPlayer3D = create_voice()
+var _clang: AudioStreamPlayer3D = create_voice()
 ## How many pieces have come in lately.
 var _crowd: float = 0.0
 var _air: Vector3 = ANY_PLACE
@@ -89,6 +93,9 @@ func _ready() -> void:
 	_core.unit_size = 20.0
 	add_child(_core)
 	add_child(_beep)
+	for voice: AudioStreamPlayer3D in [_blow, _clang] as Array[AudioStreamPlayer3D]:
+		voice.bus = AudioMix.BLOWS
+		add_child(voice)
 	for loop: AudioStreamPlayer in [_ambient, _hum] as Array[AudioStreamPlayer]:
 		loop.volume_db = AudioMix.SILENCE_DB
 		loop.bus = AudioMix.EFFECTS
@@ -106,7 +113,7 @@ func _ready() -> void:
 		add_child(part)
 	vortex.absorbed.connect(_on_absorbed)
 	vortex.launched.connect(_on_launched)
-	vortex.shielded.connect(func(at: Vector3) -> void: play(&"shield", at, -4.0))
+	vortex.shielded.connect(func(at: Vector3) -> void: _strike(_clang, &"shield", at, -5.0))
 	vortex.overloaded.connect(func(at: Vector3) -> void: play(&"burst", at, 3.0))
 	session.enemy_killed.connect(_on_enemy_killed)
 	session.player_hurt.connect(_on_player_hurt)
@@ -203,6 +210,8 @@ func stop_all() -> void:
 	for voice: AudioStreamPlayer in _flats:
 		voice.stop()
 	_beep.stop()
+	_blow.stop()
+	_clang.stop()
 	_crowd = 0.0
 	enemies.stop_all()
 	_pull = 0.0
@@ -310,7 +319,7 @@ func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
 
 
 func _on_player_hurt(_amount: float) -> void:
-	play(&"hurt", player.vortex_center(), 0.0)
+	_strike(_blow, &"hurt", player.vortex_center(), 0.0)
 
 
 func _on_game_over(_score: int, _best: int) -> void:
@@ -322,21 +331,45 @@ func _on_game_over(_score: int, _best: int) -> void:
 ## The shot does not say who made it.
 func _on_shot_fired(shot: Projectile) -> void:
 	if not shot.expired.is_connected(_on_shot_expired):
-		shot.expired.connect(_on_shot_expired)
+		shot.expired.connect(_on_shot_expired.bind(shot))
+		shot.passed.connect(_on_shot_passed)
 	var from: Vector3 = shot.global_position
 	match enemies.kind_near(from, SHOOTER_REACH):
 		&"Walker":
-			play(&"robot_shot", from, -5.0, 1.15)
+			play(&"cannon", from, -3.0, 1.1)
+			play(&"robot_shot", from, -11.0, 1.0)
 		&"Guardian":
-			play(&"robot_shot", from, -3.0, 0.8)
+			play(&"cannon", from, 0.0, 0.8)
+			play(&"robot_shot", from, -9.0, 0.7)
 		_:
-			play(&"drone_shot", from, -6.0)
+			play(&"drone_shot", from, -4.0)
 
 
-func _on_shot_expired(at: Vector3) -> void:
-	play(&"shot_end", at, -13.0, 1.5)
+func _on_shot_expired(at: Vector3, shot: Projectile) -> void:
+	if shot.normal == Vector3.ZERO:
+		# It went out in the air.
+		return
+	play(&"thud", at, -6.0 + 3.0 * (shot.weight - 1.0), 1.25 / shot.weight)
+	play(&"shot_end", at, -13.0, 1.2)
+
+
+func _on_shot_passed(at: Vector3) -> void:
+	play(&"whizz", at, -5.0)
+
+
+## A blow that the player takes, or stops. Slow motion does not make it any deeper: it comes
+## from that same blow.
+func _strike(voice: AudioStreamPlayer3D, kind: StringName, at: Vector3, volume_db: float) -> void:
+	voice.stream = SoundBank.sound(kind)
+	if voice.stream == null:
+		return
+	voice.global_position = at
+	voice.volume_db = volume_db + LEVEL_DB
+	voice.pitch_scale = randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD) * 0.97
+	voice.play()
 
 
 func _on_struck(at: Vector3, radius: float) -> void:
 	play(&"explosion", at, -1.0, 1.35 - radius * 0.06)
-	play(&"shot_end", at, -4.0, 0.7)
+	play(&"thud", at, 0.0, 0.85 - radius * 0.04)
+	play(&"shot_end", at, -6.0, 0.7)

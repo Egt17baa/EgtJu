@@ -33,6 +33,8 @@ const MUZZLE: Vector3 = Vector3(0, -0.4, -0.75)
 const REACH: int = 5
 const BANK: float = 0.09
 const WRECK_SCALE: float = 0.5
+const RECOIL: float = 0.55
+const RECOIL_RATE: float = 7.0
 
 var _reload: float = 0.0
 ## 1 or -1: which way it circles.
@@ -42,12 +44,15 @@ var _model: MeshInstance3D
 var _time: float = 0.0
 ## Spins it for a moment after a hit.
 var _shaken: float = 0.0
+## How far its own shot has thrown its body back, in metres. Only what is seen.
+var _recoil: float = 0.0
 
 
 func _init() -> void:
 	max_health = HEALTH
 	health = HEALTH
 	_reach = REACH
+	shot_weight = 0.85
 
 
 func _ready() -> void:
@@ -146,6 +151,7 @@ func _shoot() -> void:
 	var from: Vector3 = to_global(MUZZLE)
 	var target: Vector3 = _ahead(from, _target, _skill() * randf_range(0.2, 1.0))
 	_shaken = maxf(_shaken, 0.35)
+	_recoil = RECOIL
 	fired.emit(from, from.direction_to(target))
 
 
@@ -156,4 +162,6 @@ func _pose(delta: float) -> void:
 	var smoothing: float = 1.0 - exp(-7.0 * delta)
 	_model.rotation.x = lerpf(_model.rotation.x, local.z * BANK * 0.6 + _shaken * 0.5, smoothing)
 	_model.rotation.z = lerpf(_model.rotation.z, -local.x * BANK, smoothing) + sin(_time * 34.0) * _shaken * _shaken * 0.12
+	_recoil *= exp(-RECOIL_RATE * delta)
+	_model.position.z = _recoil
 	_model.position.y = sin(_time * 2.1) * 0.12

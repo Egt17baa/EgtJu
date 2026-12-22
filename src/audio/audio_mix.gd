@@ -6,14 +6,17 @@ extends RefCounted
 ## - Effects, what happens in the place, held by a compressor and with a bit of its echo.
 ## - Voice, the syllables of the characters.
 ## - Interface, the menus.
+## - Blows, what the player takes. The music and the effects step aside for as long as it
+##   lasts: the audio thread does it, as the ear would notice the steps of a frame.
 
 const MUSIC: StringName = &"Music"
 const EFFECTS: StringName = &"Effects"
 const VOICE: StringName = &"Voice"
 const INTERFACE: StringName = &"Interface"
+const BLOWS: StringName = &"Blows"
 ## Of each one with the settings at their most: a crowded fight comes to about -16 LUFS,
 ## and the limiter only touches its worst blows.
-const LEVELS: Dictionary[StringName, float] = {MUSIC: 6.0, EFFECTS: 5.0, VOICE: 5.0, INTERFACE: 5.0}
+const LEVELS: Dictionary[StringName, float] = {MUSIC: 6.0, EFFECTS: 5.0, VOICE: 5.0, INTERFACE: 5.0, BLOWS: 4.0}
 ## With nothing to cut.
 const OPEN_HZ: float = 18000.0
 ## Quieter than everything: this is off.
@@ -32,7 +35,7 @@ static var _duck_db: float = 0.0
 static func build() -> void:
 	if AudioServer.get_bus_index(MUSIC) != -1:
 		return
-	for bus: StringName in [MUSIC, EFFECTS, VOICE, INTERFACE] as Array[StringName]:
+	for bus: StringName in [MUSIC, EFFECTS, VOICE, INTERFACE, BLOWS] as Array[StringName]:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 		AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
@@ -52,6 +55,8 @@ static func build() -> void:
 	_reverb.dry = 1.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(EFFECTS), _reverb)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(EFFECTS), compressor)
+	for bus: StringName in [MUSIC, EFFECTS] as Array[StringName]:
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(bus), _step_aside())
 	Settings.changed.connect(apply_settings)
 	apply_settings()
 
@@ -60,6 +65,7 @@ static func apply_settings() -> void:
 	_set_bus(MUSIC, linear_to_db(maxf(Settings.data.music_volume, 0.001)) + _duck_db)
 	_set_bus(EFFECTS, 0.0)
 	_set_bus(INTERFACE, 0.0)
+	_set_bus(BLOWS, 0.0)
 	_set_bus(VOICE, linear_to_db(maxf(Settings.data.voice_volume, 0.001)))
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(MUSIC), Settings.data.music_volume <= 0.0)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(VOICE), Settings.data.voice_volume <= 0.0)
@@ -87,6 +93,17 @@ static func set_volume(player: Node, volume_db: float) -> void:
 	var before: float = player.get(&"volume_db")
 	if absf(volume_db - before) > STEP_DB:
 		player.set(&"volume_db", volume_db)
+
+
+## Turns a bus down while there is something in the one of the blows.
+static func _step_aside() -> AudioEffectCompressor:
+	var made: AudioEffectCompressor = AudioEffectCompressor.new()
+	made.sidechain = BLOWS
+	made.threshold = -26.0
+	made.ratio = 2.5
+	made.attack_us = 1500.0
+	made.release_ms = 220.0
+	return made
 
 
 static func _set_bus(bus: StringName, volume_db: float) -> void:

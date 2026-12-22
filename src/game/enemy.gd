@@ -67,6 +67,8 @@ var sees_player: bool = true
 ## If not, launching at it is up to the player: nothing does it for them. It can still be
 ## looked at. See Assist.is_valid_target().
 var is_hostile: bool = true
+## How large its shots are seen.
+var shot_weight: float = 1.0
 ## Where the last hit pushed it.
 var last_push: Vector3 = Vector3.ZERO
 

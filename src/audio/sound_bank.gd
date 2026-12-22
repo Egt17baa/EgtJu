@@ -16,7 +16,7 @@ const TRACKS: Array[StringName] = [&"menu_music", &"level_low", &"level_high", &
 const BAKED: Array[StringName] = [&"press", &"focus", &"absorb", &"pad_echo", &"pad_home", &"bells", &"voice_eco",
 		&"voice_log", &"motif", &"motif_home", &"title", &"ambient", &"klaxon", &"servo", &"goal", &"glove", &"launch",
 		&"impact", &"shield", &"clang", &"explosion", &"hurt", &"burst", &"overload", &"alert", &"voice_sentinel",
-		&"voice_ibarra", &"voice_vega", &"voice_vega_4", &"voice_guardian", &"hover", &"drone_shot", &"cleared",
+		&"voice_ibarra", &"voice_vega", &"voice_vega_4", &"voice_guardian", &"hover", &"drone_shot", &"cannon", &"thud", &"whizz", &"cleared",
 		&"upgrade", &"core", &"pulse_level", &"pulse_menu", &"heavy_step", &"roar", &"cage_close", &"cage_open",
 		&"choice"]
 

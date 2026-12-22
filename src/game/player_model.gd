@@ -14,7 +14,7 @@ const BURN_SECONDS: float = 0.5
 const BURN_HOLD: float = 0.16
 const HURT_SHINE: float = 0.8
 ## How far a blow moves the robot, in metres.
-const HURT_PUSH: float = 0.28
+const HURT_PUSH: float = 0.4
 ## It takes a few frames to bend all the way, also from one side to the other.
 const FLINCH_RATE: float = 14.0
 ## Half the triangles at the distance of the camera of the game, where nobody can tell.

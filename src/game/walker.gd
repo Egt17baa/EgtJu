@@ -88,6 +88,10 @@ const TOPPLE_SECONDS: float = 0.9
 ## Its cannon nods twice, as a greeting, and never as high as to aim.
 const NOD_SECONDS: float = 1.6
 const NOD: float = 0.4
+## How far a shot throws the cannon back, in metres, and how much the body leans with it.
+const RECOIL: float = 0.5
+const RECOIL_LEAN: float = 0.13
+const RECOIL_SECONDS: float = 0.22
 
 var state: State = State.FALLING
 ## The first one that the player ever meets: nothing stops it until it has shown how it
@@ -113,6 +117,7 @@ var power: float = 1.0:
 
 var _state_time: float = 0.0
 var _nod_time: float = 0.0
+var _lean: float = 0.0
 var _way: PackedVector3Array = []
 var _next: int = 0
 var _walk_time: float = 0.0
@@ -185,7 +190,7 @@ func wreck_transform() -> Transform3D:
 func _act(delta: float) -> void:
 	_state_time += delta
 	_become_solid()
-	_turret.recoil = move_toward(_turret.recoil, 0.0, 2.4 * delta)
+	_recover(delta)
 	match state:
 		State.FALLING:
 			_fall(delta)
@@ -473,7 +478,7 @@ func _shoot(delta: float) -> void:
 			_enter(State.WALKING)
 			return
 		_shots += 1
-		_turret.recoil = 0.32
+		_kick_back()
 		var part: float = LEADS[_shots - 1] * _skill()
 		fired.emit(muzzle, muzzle.direction_to(_ahead(muzzle, _aim, part)))
 	if _is_charging:
@@ -483,7 +488,7 @@ func _shoot(delta: float) -> void:
 ## Up it goes, and the floor tells where it will come down.
 func _lob() -> void:
 	_is_lob = false
-	_turret.recoil = 0.32
+	_kick_back()
 	fired.emit(_muzzle(), (Vector3.UP * 3.0 - global_basis.z).normalized())
 	strike_aimed.emit(player.global_position, LOB_RADIUS, LOB_SECONDS * warning, LOB_DAMAGE)
 	var ahead: Vector3 = Vector3(player.velocity.x, 0.0, player.velocity.z) * LOB_LEAD
@@ -492,6 +497,19 @@ func _lob() -> void:
 		strike_aimed.emit(player.global_position + ahead, LOB_RADIUS, LOB_SECONDS * warning, LOB_DAMAGE)
 	_stop_charging()
 	_enter(State.WALKING)
+
+
+## The shot throws the cannon back, and the whole body leans with it. Only what is seen.
+func _kick_back() -> void:
+	_turret.recoil = RECOIL
+	_lean = RECOIL_LEAN
+
+
+func _recover(delta: float) -> void:
+	_turret.recoil = move_toward(_turret.recoil, 0.0, 2.4 * delta)
+	if _lean > 0.0:
+		_lean = move_toward(_lean, 0.0, RECOIL_LEAN / RECOIL_SECONDS * delta)
+		_rig.rotation.x = -_lean
 
 
 func _react(damage: float, _from: Vector3) -> void:

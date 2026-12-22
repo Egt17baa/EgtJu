@@ -247,6 +247,8 @@ func test_the_burst_hurts_thirty() -> void:
 
 func test_a_drone_keeps_its_distance_and_warns_before_firing() -> void:
 	await _setup()
+	# A blow slows time down for an instant, and here the ticks are counted.
+	_session.is_harmless = true
 	var drone: Drone = _session.spawn_drone(Vector3(3, 12, -24))
 	var charged: Array[int] = []
 	var fired: Array[int] = []

@@ -228,6 +228,8 @@ func test_the_red_edges_neither_flicker_nor_stay() -> void:
 	var material: ShaderMaterial = edge.material
 	var rises: int = 0
 	var last: float = 0.0
+	# The one that does not slow time down.
+	_session.hurt_cause = GameSession.HurtCause.OVERLOAD
 	for frame: int in 120:
 		_vfx.call("_on_player_hurt", 5.0)
 		await _frames(1)
