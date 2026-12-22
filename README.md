@@ -33,7 +33,30 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 
 En Android el mando solo sirve para los menús y los textos: se juega con la pantalla táctil.
 
-El entrenamiento se salta desde la pausa. En los ajustes puedes cambiar la calidad, la sensibilidad y los volúmenes, y reducir los destellos.
+### Con una sola mano
+
+Antes de la primera partida el juego pregunta si vas a jugar con las dos manos, solo con la izquierda o solo con la derecha. Con una sola, la vista gira y el guante absorbe por sí solos, y tú te mueves y lanzas:
+
+| Acción | Android, un dedo | Windows, mano izquierda | Windows, mano derecha |
+|---|---|---|---|
+| Moverte | Arrastra el dedo por cualquier parte | W A S D | Flechas |
+| Lanzar | Toque corto en cualquier parte | Espacio | Intro |
+| Seguir leyendo | Toca la pantalla | Espacio | Intro |
+| Saltar una escena o conversación | Botón SALTAR | Tab | Supr |
+| Pausa y ajustes | Botón, en el lado de tu mano | Esc | Retroceso |
+
+### Ajustes
+
+En **Ajustes** cambias la calidad y los volúmenes, y reduces los destellos. En **Ajustes > Controles**, según con qué juegues:
+
+- **Manos**: las dos, solo la izquierda o solo la derecha.
+- **Lanzamiento automático**: el guante lanza por sí solo cuando tienes un enemigo a tiro. También con las dos manos.
+- **Botones**: su tamaño en la pantalla, del 80 al 150 %.
+- **Cambiar lados**: los botones a la izquierda y el movimiento a la derecha.
+- **Vibración** del móvil. Está apagada hasta que digas que sí.
+- **Sensibilidad** al mirar.
+
+Todo se puede cambiar también desde la pausa. El entrenamiento se salta desde ahí.
 
 ## Instalación
 

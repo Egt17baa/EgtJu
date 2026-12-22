@@ -34,8 +34,10 @@ const TAP_SECONDS: float = 0.7
 ## In such an instant nobody walks anywhere, so a finger that slips is still a tap.
 const QUICK_SECONDS: float = 0.2
 const QUICK_SLOP: float = 80.0
-## While a finger moves the player, another one only takes its place if it goes this far: a
-## palm that rests on the screen does not.
+## After resting that long, less is enough to walk: slowly, then.
+const REST_SLOP: float = 20.0
+## While a finger that drags moves the player, another one only takes its place if it goes
+## this far. From one that has only slid a little, as a palm does, it takes it at once.
 const TAKEOVER: float = 70.0
 ## In a fight, the player goes on walking this long after the finger is lifted, and while it
 ## taps: the same finger does both, and standing still to launch would be a sentence.
@@ -188,14 +190,21 @@ func _slide(index: int, position: Vector2) -> void:
 	finger.position = position
 	var far: float = finger.start.distance_to(position)
 	finger.farthest = maxf(finger.farthest, far)
+	finger.has_pushed = finger.has_pushed or far > TAP_SLOP
 	# A rest long enough is no longer a tap: from then on, a small push is for walking slowly.
-	if far > (TAP_SLOP if finger.seconds <= TAP_SECONDS else JOYSTICK_RADIUS * JOYSTICK_DEAD_ZONE):
+	if finger.has_pushed or (finger.seconds > TAP_SECONDS and far > REST_SLOP and not finger.was_replaced):
 		finger.is_dragging = true
-	if finger.is_dragging and (_mover == -1 or (index != _mover and far > TAKEOVER and not finger.was_mover)):
+	if finger.is_dragging and index != _mover and _can_take_over(finger, far):
 		_mover = index
 	if index == _mover:
 		finger.was_mover = true
 		_point_joystick()
+
+
+func _can_take_over(finger: Finger, far: float) -> bool:
+	if _mover == -1:
+		return true
+	return not finger.was_mover and (far > TAKEOVER or (finger.has_pushed and not _fingers[_mover].has_pushed))
 
 
 ## is_canceled: the system says that it was no finger, but a palm or a gesture.
@@ -211,17 +220,19 @@ func _lift(index: int, position: Vector2, is_canceled: bool) -> void:
 	if index != _mover:
 		return
 	_mover = -1
-	if assist != null and assist.is_in_a_fight() and joystick_offset.length() > JOYSTICK_DEAD_ZONE:
+	if not is_canceled and assist != null and assist.is_in_a_fight() and joystick_offset.length() > JOYSTICK_DEAD_ZONE:
 		_coast = joystick_offset
 		_coast_seconds = COAST_SECONDS
 	joystick_offset = Vector2.ZERO
-	# Another one that was dragging goes on.
-	for other: int in _fingers:
-		if _fingers[other].is_dragging:
-			_mover = other
-	if _mover != -1:
-		_fingers[_mover].was_mover = true
-		_point_joystick()
+	# Another one that was dragging has to do it again, from where it is: it may be a palm, or
+	# one whose release never arrived.
+	for other: Finger in _fingers.values() as Array[Finger]:
+		if other.is_dragging:
+			other.start = other.position
+			other.is_dragging = false
+			other.has_pushed = false
+			other.was_mover = false
+			other.was_replaced = true
 
 
 ## A finger that may still be a tap keeps them walking.
@@ -259,7 +270,11 @@ class Finger extends RefCounted:
 	var farthest: float = 0.0
 	var seconds: float = 0.0
 	var is_dragging: bool = false
+	## It has gone further than a tap or a palm would.
+	var has_pushed: bool = false
 	var was_mover: bool = false
+	## Another one was in charge while it dragged.
+	var was_replaced: bool = false
 
 	func _init(at: Vector2) -> void:
 		start = at

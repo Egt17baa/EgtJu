@@ -128,6 +128,118 @@ func test_a_short_step_does_not_turn_the_view() -> void:
 	_teardown()
 
 
+## So close, no way of turning shows them, and it would go round for ever.
+func test_the_view_rests_under_what_is_overhead() -> void:
+	for at: Vector3 in [Vector3(0, 3, 0), Vector3(0.5, 3, 0.5), Vector3(0, 3, -1), Vector3(1, 5, 1), Vector3(-1.3, 3, 1.3)] as Array[Vector3]:
+		await _setup(SettingsData.Hands.LEFT, true)
+		_dummy(at)
+		check(_sum(await _turns(300)) < deg_to_rad(5.0), "%s, still" % at)
+		_session.clear_enemies()
+		_session.point_of_interest = at
+		check(_sum(await _turns(120)) < deg_to_rad(5.0), "%s, a point of interest" % at)
+		_teardown()
+
+
+func test_the_view_does_not_whip_round_when_they_leave_the_guardian() -> void:
+	for phase: int in [1, 2, 3] as Array[int]:
+		await _setup(SettingsData.Hands.LEFT, true)
+		var guardian: Guardian = _session.spawn_enemy(&"guardian") as Guardian
+		guardian.can_fire = false
+		await _ticks(200)
+		guardian.phase = phase
+		guardian.is_open = phase == 2
+		guardian.set_physics_process(false)
+		# Against it, pushing, as someone who gets cornered.
+		_finger(0, CENTER, true)
+		var turns: Array[float] = []
+		for i: int in 60 * 8:
+			var way: Vector3 = guardian.global_position - _player.global_position
+			_drag(0, CENTER, CENTER + Vector2(way.x, way.z).rotated(_player.look_yaw).normalized() * 95.0)
+			var turn: float = (await _turns(1))[0]
+			if _is_beside(guardian.aim_node(), Assist.CLOSE):
+				turns.append(turn)
+		if phase == 1:
+			check(turns.size() > 60, "it gets there: %d ticks" % turns.size())
+		check(turns.is_empty() or turns.slice(20).max() * 60.0 < 0.2, "%d: at rest beside it" % phase)
+		# And away, to one side.
+		_drag(0, CENTER, CENTER + Vector2(95, 0))
+		var last: float = 0.0
+		for i: int in 120:
+			var turn: float = (await _turns(1))[0]
+			if _is_beside(guardian.aim_node(), 3.0):
+				check(turn * 60.0 < Assist.MOST_TURN * 0.6, "%d: slowly at first: %.2f" % [phase, turn * 60.0])
+			check(absf(turn - last) * 60.0 < Assist.TURN_ACCELERATION * TICK * 2.0 + 0.01, "%d: no jerk" % phase)
+			last = turn
+		_teardown()
+
+
+## Straight on under one that hovers, which is then right behind.
+func test_the_view_does_not_whip_round_when_they_pass_under_one() -> void:
+	await _setup(SettingsData.Hands.LEFT, true)
+	var enemy: Enemy = _dummy(Vector3(0.2, 4, -9))
+	_finger(0, CENTER, true)
+	_drag(0, CENTER, CENTER + Vector2(0, -95))
+	var is_past: bool = false
+	var ticks: int = 0
+	for i: int in 200:
+		var turn: float = (await _turns(1))[0]
+		is_past = is_past or _player.global_position.z < enemy.global_position.z
+		if is_past and _is_beside(enemy, 3.0):
+			ticks += 1
+			check(turn * 60.0 < Assist.MOST_TURN * 0.6, "slowly at first: %.2f" % (turn * 60.0))
+	check(ticks > 5, "they pass under it: %d ticks" % ticks)
+	_finger(0, CENTER, false)
+	await _ticks(180)
+	check(_is_beside(enemy, Assist.CLOSE) or _angle_to(enemy) < deg_to_rad(5.0), "and it is found again")
+	_teardown()
+
+
+func test_the_view_keeps_up_with_one_that_goes_round() -> void:
+	await _setup(SettingsData.Hands.LEFT, true)
+	var enemy: Enemy = _dummy(Vector3(0, 3, -12))
+	var worst: float = 0.0
+	for i: int in 240:
+		enemy.position = Vector3(0, 3, -12).rotated(Vector3.UP, i * TICK * 1.2)
+		await _ticks(1)
+		if i > 120:
+			worst = maxf(worst, _angle_to(enemy))
+	check(worst < deg_to_rad(5.0), "it is always in sight: %.1f degrees" % rad_to_deg(worst))
+	_teardown()
+
+
+func test_the_view_prefers_who_can_see_them() -> void:
+	await _setup(SettingsData.Hands.LEFT, true)
+	_dummy(Vector3(-3, 3, -5)).sees_player = false
+	var far: Enemy = _dummy(Vector3(5, 3, -20))
+	await _ticks(120)
+	check(_angle_to(far) < deg_to_rad(3.0), "and not the near one, behind something")
+	_teardown()
+
+
+func test_a_pause_stops_the_view() -> void:
+	await _setup(SettingsData.Hands.LEFT, true)
+	_dummy(Vector3(3, 3, 14))
+	check((await _turns(20)).max() * 60.0 > 2.0, "turning")
+	_session.set_paused(true)
+	_session.set_paused(false)
+	check((await _turns(2)).max() * 60.0 < 0.6, "from rest again")
+	_teardown()
+
+
+## The way of walking that the turn left behind fades in a fight: up is ahead again.
+func test_in_a_fight_the_thumb_goes_back_to_what_is_seen() -> void:
+	await _setup(SettingsData.Hands.LEFT, true)
+	_finger(0, CENTER, true)
+	_drag(0, CENTER, CENTER + Vector2(95, 0))
+	await _ticks(90)
+	check(absf(_player.intent.move.angle()) > 1.0, "another way by now")
+	var ahead: Vector3 = _player.global_position + _player.aim_direction() * Vector3(1, 0, 1) * 25.0
+	_dummy(ahead + Vector3.UP * 3.0)
+	await _ticks(150)
+	check(absf(_player.intent.move.angle()) < 0.1, "to their right: %.2f" % _player.intent.move.angle())
+	_teardown()
+
+
 ## For the stretches of the story without enemies.
 func test_the_view_can_look_at_a_point_of_interest() -> void:
 	await _setup(SettingsData.Hands.LEFT, true)
@@ -179,9 +291,15 @@ func test_the_glove_never_overloads_by_itself() -> void:
 
 func test_a_tap_launches_and_the_glove_gives_way() -> void:
 	await _setup(SettingsData.Hands.RIGHT, true)
-	for i: int in 4:
-		_give(Debris.Kind.CARGO)
+	_give(Debris.Kind.BARREL)
 	await _ticks(5)
+	# Something to absorb, but too far to come at once.
+	var loose: Debris = Debris.create(Debris.Kind.CRATE)
+	loose.position = Vector3(0, 0.6, 7)
+	loose.freeze = true
+	_main.get_node("World/DebrisSpawner").add_child(loose)
+	await _ticks(30)
+	check(_player.intent.absorb, "absorbing")
 	var launched: Array[int] = [0]
 	_vortex.launched.connect(func(_piece: Debris) -> void: launched[0] += 1)
 	_finger(0, CENTER, true)
@@ -191,6 +309,8 @@ func test_a_tap_launches_and_the_glove_gives_way() -> void:
 		await _ticks(1)
 		check(not _player.intent.absorb, "not while launching")
 	check(launched[0] >= 1, "launched")
+	await _ticks(30)
+	check(_player.intent.absorb, "and it goes on")
 	_teardown()
 
 
@@ -248,6 +368,47 @@ func test_in_a_fight_they_go_on_walking_while_they_tap() -> void:
 	_teardown()
 
 
+func test_what_the_system_cancels_does_not_go_on() -> void:
+	await _setup(SettingsData.Hands.LEFT, true)
+	_dummy(Vector3(0, 3, -14))
+	_finger(0, CENTER, true)
+	_drag(0, CENTER, CENTER + Vector2(95, 0))
+	await _ticks(10)
+	var event: InputEventScreenTouch = InputEventScreenTouch.new()
+	event.position = tree.root.get_final_transform() * CENTER
+	event.canceled = true
+	_send(event)
+	await _ticks(1)
+	check_eq(_player.intent.move, Vector2.ZERO, "still")
+	_teardown()
+
+
+## One that rests and slides a little, for real.
+func test_a_palm_that_slides_does_not_spoil_a_fight() -> void:
+	for slide: float in [14.0, 25.0, 38.0] as Array[float]:
+		await _setup(SettingsData.Hands.LEFT, true)
+		_dummy(Vector3(0, 3, -14)).health = 1000000.0
+		var palm: Vector2 = Vector2(1000, 600)
+		_finger(1, palm, true)
+		for i: int in 90:
+			_drag(1, palm, palm + Vector2(0, slide * i / 89.0))
+			await _ticks(1)
+		_finger(0, CENTER, true)
+		_drag(0, CENTER, CENTER + Vector2(50, 0))
+		await _ticks(2)
+		check_near(_player.intent.move.x, 50.0 / 95.0, 0.02, "%s: the thumb is in charge" % slide)
+		_drag(0, CENTER, CENTER + Vector2(95, 0))
+		await _ticks(5)
+		_finger(0, CENTER, false)
+		for i: int in 20:
+			_drag(1, palm, palm + Vector2(0, slide + i % 3))
+			await _ticks(1)
+		check(_player.intent.move.length() > 0.9, "%s: they go on" % slide)
+		await _ticks(40)
+		check_eq(_player.intent.move, Vector2.ZERO, "%s: and stop" % slide)
+		_teardown()
+
+
 # ---- Launching by itself
 
 func test_it_launches_by_itself_at_what_is_in_sight() -> void:
@@ -271,6 +432,28 @@ func test_it_launches_by_itself_at_what_is_in_sight() -> void:
 		for i: int in range(1, ticks.size()):
 			check(ticks[i] - ticks[i - 1] >= 12, "at the pace of a person: %d" % (ticks[i] - ticks[i - 1]))
 		_teardown()
+
+
+## It is what stops a shot. Launching it is up to the player.
+func test_it_keeps_the_last_piece() -> void:
+	for volley: int in [1, 2] as Array[int]:
+		for pieces: int in [1, 2, 3, 6] as Array[int]:
+			await _setup(SettingsData.Hands.LEFT, true, true)
+			_vortex.model.launch_count = volley
+			_dummy(Vector3(0, 3, -14)).health = 1000000.0
+			for i: int in pieces:
+				_give(Debris.Kind.CARGO if pieces > 3 else Debris.Kind.CRATE)
+			await _ticks(400)
+			var left: int = _vortex.model.item_ids().size()
+			var least: int = pieces
+			while least > volley:
+				least -= volley
+			check_eq(left, least, "%d pieces, %d at a time" % [pieces, volley])
+			_finger(0, CENTER, true)
+			_finger(0, CENTER, false)
+			await _ticks(2)
+			check_eq(_vortex.model.item_ids().size(), 0, "the player does launch it")
+			_teardown()
 
 
 func test_it_does_not_launch_when_it_makes_no_sense() -> void:
@@ -405,6 +588,21 @@ func test_the_keys_of_the_right_hand_are_only_for_it() -> void:
 	_teardown()
 
 
+func test_the_other_stick_does_nothing_with_one_hand() -> void:
+	for hands: int in [SettingsData.Hands.BOTH, SettingsData.Hands.RIGHT] as Array[int]:
+		await _setup(hands, false)
+		var stick: InputEventJoypadMotion = InputEventJoypadMotion.new()
+		stick.axis = JOY_AXIS_RIGHT_X
+		stick.axis_value = 1.0
+		_send(stick)
+		await _ticks(20)
+		check_eq(absf(_player.look_yaw) > 0.1, hands == SettingsData.Hands.BOTH, "%d: %.2f" % [hands, _player.look_yaw])
+		stick = stick.duplicate()
+		stick.axis_value = 0.0
+		_send(stick)
+		_teardown()
+
+
 # ---- With both hands nothing changes
 
 func test_with_the_default_settings_the_game_does_nothing_by_itself() -> void:
@@ -428,6 +626,30 @@ func test_with_the_default_settings_the_game_does_nothing_by_itself() -> void:
 
 
 # ---- Changing it in the middle
+
+## Without a pause in between, which lets go of everything by itself.
+func test_a_change_of_controls_lets_go_of_everything() -> void:
+	await _setup(SettingsData.Hands.LEFT, true)
+	for change: Array in [[&"auto_launch", true], [&"swap_sides", true], [&"button_scale", 1.2], [&"hands", 2]]:
+		_finger(0, CENTER, true)
+		_drag(0, CENTER, CENTER + Vector2(95, 0))
+		await _ticks(3)
+		check(_player.intent.move != Vector2.ZERO, "walking")
+		Settings.data.set(change[0], change[1])
+		Settings.apply()
+		await _ticks(1)
+		check_eq(_player.intent.move, Vector2.ZERO, "%s" % change[0])
+		_finger(0, CENTER, false)
+	# But the volume has nothing to do with it.
+	_finger(0, CENTER, true)
+	_drag(0, CENTER, CENTER + Vector2(95, 0))
+	await _ticks(3)
+	Settings.data.volume = 0.5
+	Settings.apply()
+	await _ticks(1)
+	check(_player.intent.move != Vector2.ZERO, "still walking")
+	_teardown()
+
 
 func test_it_changes_in_the_pause_at_once() -> void:
 	await _setup(SettingsData.Hands.BOTH, true)
@@ -546,6 +768,82 @@ func test_it_asks_about_the_vibration_in_the_same_screen() -> void:
 	ControlsMenu.vibrate = real
 
 
+## With the arrows and with WASD, from whatever has the focus when it opens.
+func test_every_button_is_reached_by_keys() -> void:
+	for hands: int in SettingsData.Hands.values() as Array[int]:
+		await _setup(hands, false)
+		var menu: MainMenu = _main.get("menu")
+		var pause: PauseMenu = _main.get_node("UI/PauseMenu")
+		var settings: SettingsMenu = menu.settings_menu
+		_session.set_physics_process(false)
+		_main.call("go_to_menu")
+		for is_open: bool in [false, true] as Array[bool]:
+			for progress: String in ["", "Capítulo 1"] as Array[String]:
+				menu.describe(progress, is_open, 0)
+				menu.open()
+				await _reach(menu, "infinito %s, continuar '%s'" % [is_open, progress])
+		for opener: Array in [[menu.get("_hands"), menu], [menu.get("_confirm"), menu], [menu.credits, menu], [settings, menu],
+				[settings.controls_menu, settings]]:
+			(opener[1] as HubMenu).open_submenu(opener[0])
+			for is_touch: bool in [false, true] as Array[bool]:
+				ControlsMenu.has_touch = is_touch
+				(opener[0] as Menu).open()
+				await _reach(opener[0], "touch %s" % is_touch)
+			ControlsMenu.has_touch = false
+			if opener[0] != settings:
+				(opener[0] as Menu).go_back()
+		menu.close()
+		pause.describe("", true, true)
+		pause.open()
+		await _reach(pause)
+		pause.close()
+		var over: Menu = _main.get_node("UI/GameOver")
+		over.open()
+		await _reach(over)
+		over.close()
+		_campaign.upgrade_menu.present([&"capacity", &"blast", &"repair"] as Array[StringName], UpgradeModel.new(), [])
+		await _reach(_campaign.upgrade_menu)
+		_campaign.upgrade_menu.close()
+		var choice: Dictionary = {}
+		for step: Dictionary in _campaign.model.story.steps:
+			if step["type"] == &"choice":
+				choice = step
+		_campaign.choice_menu.present(choice["prompt"], choice["options"])
+		await _reach(_campaign.choice_menu)
+		_campaign.choice_menu.buttons[2].pressed.emit()
+		await _reach(_campaign.choice_menu, "confirming")
+		_teardown()
+
+
+## Follows the focus with real keys, from one to the next, until there is nothing new.
+func _reach(menu: Menu, note: String = "") -> void:
+	await _ticks(30)
+	var wanted: Array[Control] = []
+	for node: Node in menu.find_children("*", "Control", true, false):
+		var control: Control = node as Control
+		if control.is_visible_in_tree() and control.focus_mode == Control.FOCUS_ALL and (control is NeonSlider or control is NeonButton):
+			wanted.append(control)
+	check(not wanted.is_empty(), "%s has buttons" % menu.name)
+	for keys: Array in [[KEY_W, KEY_A, KEY_S, KEY_D], [KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]]:
+		var first: Control = tree.root.gui_get_focus_owner()
+		var pending: Array[Control] = [first]
+		var seen: Array[Control] = [first]
+		while not pending.is_empty():
+			var from: Control = pending.pop_back()
+			for key: Key in keys:
+				from.grab_focus()
+				_key(key, true)
+				_key(key, false)
+				var next: Control = tree.root.gui_get_focus_owner()
+				if next not in seen:
+					seen.append(next)
+					pending.append(next)
+		for control: Control in wanted:
+			check(control in seen, "%s %s: %s cannot be reached" % [(menu.get_script() as Script).get_global_name(), note,
+					(control as NeonButton).text if control is NeonButton else "slider"])
+		first.grab_focus()
+
+
 func test_the_new_screens_fit() -> void:
 	for is_touch: bool in [true, false] as Array[bool]:
 		for hands: int in SettingsData.Hands.values() as Array[int]:
@@ -640,6 +938,21 @@ func test_the_training_with_one_finger() -> void:
 	_teardown()
 
 
+func test_a_full_glove_is_enough_for_the_training() -> void:
+	await _setup(SettingsData.Hands.LEFT, true)
+	var tutorial: Tutorial = _campaign.tutorial
+	tutorial.play([{"id": &"absorb", "amount": 50, "intro": "", "text": "", "touch": "", "desktop": "", "one_hand": "", "done": ""}])
+	_give(Debris.Kind.CARGO)
+	await _ticks(2)
+	check_eq(tutorial.goal(), &"absorb", "not yet")
+	while not Assist.is_full(_vortex.model):
+		_give(Debris.Kind.CARGO)
+	await _ticks(2)
+	check_eq(tutorial.goal(), &"", "done")
+	tutorial.stop()
+	_teardown()
+
+
 func test_the_training_with_the_keys_of_one_hand() -> void:
 	for hands: int in [SettingsData.Hands.LEFT, SettingsData.Hands.RIGHT] as Array[int]:
 		await _setup(hands, false)
@@ -700,6 +1013,25 @@ func _train(hands: int, is_touch: bool) -> void:
 	check(not _campaign.tutorial.is_active(), "to the end")
 	for key: Key in ways:
 		_key(key, false)
+
+
+## How much the view turned in each of so many ticks.
+func _turns(ticks: int) -> Array[float]:
+	var turns: Array[float] = []
+	for i: int in ticks:
+		var before: float = _player.look_yaw
+		await _ticks(1)
+		turns.append(absf(angle_difference(before, _player.look_yaw)))
+	return turns
+
+
+func _sum(turns: Array[float]) -> float:
+	return turns.reduce(func(sum: float, turn: float) -> float: return sum + turn, 0.0)
+
+
+func _is_beside(node: Node3D, distance: float) -> bool:
+	var way: Vector3 = node.global_position - _player.global_position
+	return Vector2(way.x, way.z).length() < distance
 
 
 func _input() -> InputSource:

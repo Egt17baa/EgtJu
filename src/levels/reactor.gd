@@ -20,6 +20,8 @@ const PIT_RADIUS: float = 18.4
 ## The floor ends in a wedge at each side, between the wall and the pit, where scrap would get
 ## stuck. It is closed where it is twice this wide.
 const WEDGE: float = 1.2
+## Between the bottles, a crate and the wall only the player fitted, and got lost. In x and z.
+const CLOSED_GAP: Rect2 = Rect2(-17.0, 16.1, 3.4, 1.9)
 const HEIGHT: float = 20.0
 const LIMIT_SIDES: int = 24
 ## Side of the halo, in radiuses of the core.
@@ -65,6 +67,12 @@ func _ready() -> void:
 
 ## The room is round, and so is the pit.
 func edge_distance(ground: Vector2) -> float:
+	var out: Vector2 = (ground - CLOSED_GAP.get_center()).abs() - CLOSED_GAP.size / 2.0
+	var gap: float = out.max(Vector2.ZERO).length() + minf(maxf(out.x, out.y), 0.0)
+	return minf(gap, _wall_distance(ground))
+
+
+func _wall_distance(ground: Vector2) -> float:
 	return minf(minf(ROOM_RADIUS - ground.length(), ground.distance_to(Vector2(0.0, CORE_POSITION.z)) - PIT_RADIUS),
 			(_wedge - Vector2(absf(ground.x), ground.y)).dot(_wedge_way))
 
@@ -160,6 +168,8 @@ func _add_colliders() -> void:
 		var way: Vector3 = Vector3(_wedge_way.x * side, 0.0, _wedge_way.y)
 		_add_limit(Transform3D(Basis.looking_at(way), Vector3(_wedge.x * side, HEIGHT / 2.0, _wedge.y) + way * 2.0),
 				Vector3(6.0, HEIGHT, 4.0))
+	var gap: Vector2 = CLOSED_GAP.get_center()
+	_add_limit(Transform3D(Basis.IDENTITY, Vector3(gap.x, HEIGHT / 2.0, gap.y)), Vector3(CLOSED_GAP.size.x, HEIGHT, CLOSED_GAP.size.y))
 	# A lid: what is thrown up would go over the walls.
 	_add_limit(Transform3D(Basis.IDENTITY, Vector3(0.0, HEIGHT + 1.5, 0.0)), Vector3(80.0, 3.0, 80.0))
 	_add_solids_of_model()

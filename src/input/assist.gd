@@ -25,6 +25,13 @@ const TURN_GAIN: float = 5.0
 const TURN_SLACK: float = deg_to_rad(1.2)
 ## How soon it learns how fast a target goes around the player.
 const LEAD_RATE: float = 6.0
+## Of the player to the target, over the floor. Closer than the first, the camera is beside it
+## and no way of turning shows it, so it stays as it is. It only turns at full speed from the
+## second one on, and so it does not whip round when they come out.
+const CLOSE: float = 2.0
+const CLEAR: float = 5.0
+## Of the full speed, right after coming out.
+const LEAST_TURN: float = 0.15
 ## Nobody wants the view to follow a single step.
 const WALK_SECONDS: float = 0.3
 
@@ -54,7 +61,7 @@ const THUMB_SLACK: float = deg_to_rad(12.0)
 const REACTION_SECONDS: float = 0.3
 const LAUNCH_SECONDS: float = 0.22
 ## Of the capacity. It does not start with less, unless there is no more to be had for this
-## long, and it keeps the last piece, which stops a shot.
+## long, and it never throws the last piece, which stops a shot.
 const LAUNCH_LOAD: float = 0.3
 const LAUNCH_PATIENCE: float = 2.0
 
@@ -209,17 +216,19 @@ func _plan_turn(intent: PlayerIntent, delta: float) -> void:
 	# What this tick will do with the turn so far.
 	var now: Vector2 = Vector2(player.look_yaw - intent.look.x, player.look_pitch + intent.look.y)
 	var wanted: Vector2 = now
-	var most: float = MOST_TURN
-	if _target != null:
-		wanted = angles_to(CameraRig.aim_origin(player), _target.aim_node().global_position)
+	var most: float = MOST_TURN if _target != null else MOST_WALK_TURN
+	var is_close: bool = false
+	if _target != null or session.point_of_interest.is_finite():
+		var at: Vector3 = _target.aim_node().global_position if _target != null else session.point_of_interest
+		wanted = angles_to(CameraRig.aim_origin(player), at)
 		wanted.y = clampf(wanted.y, Player.MIN_PITCH, Player.MAX_PITCH)
-	elif session.point_of_interest.is_finite():
-		wanted = angles_to(CameraRig.aim_origin(player), session.point_of_interest)
-		wanted.y = clampf(wanted.y, Player.MIN_PITCH, Player.MAX_PITCH)
-		most = MOST_WALK_TURN
+		var distance: float = Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length()
+		is_close = distance < CLOSE
+		most *= clampf(inverse_lerp(CLOSE, CLEAR, distance), LEAST_TURN, 1.0)
+		if is_close:
+			wanted.x = now.x
 	elif _walk_time >= WALK_SECONDS:
 		wanted = Vector2(now.x + intent.move.angle() - PI / 2.0, Player.START_PITCH)
-		most = MOST_WALK_TURN
 	var error: Vector2 = Vector2(angle_difference(now.x, wanted.x), wanted.y - now.y)
 	_is_swinging = absf(error.x) > SWING_ANGLE
 	if _target == null or not _is_followed:
@@ -227,7 +236,7 @@ func _plan_turn(intent: PlayerIntent, delta: float) -> void:
 	else:
 		var speed: Vector2 = Vector2(angle_difference(_last_wanted.x, wanted.x), wanted.y - _last_wanted.y) / delta
 		_lead = _lead.lerp(speed.limit_length(most), 1.0 - exp(-LEAD_RATE * delta))
-	_is_followed = _target != null
+	_is_followed = _target != null and not is_close
 	_last_wanted = wanted
 	var goal: Vector2 = Vector2.ZERO
 	for axis: int in 2:
@@ -311,10 +320,10 @@ func _is_time_to_launch(delta: float) -> bool:
 	var has_target: bool = held > 0.0 and is_valid_target(_aimed_enemy())
 	_sight_time = _sight_time + delta if has_target else 0.0
 	var pieces: int = vortex.model.item_ids().size()
-	if held >= vortex.model.capacity * LAUNCH_LOAD or (pieces > 0 and _load_time >= LAUNCH_PATIENCE):
-		_is_launching = true
-	elif pieces <= 1:
+	if pieces <= vortex.model.launch_count:
 		_is_launching = false
+	elif held >= vortex.model.capacity * LAUNCH_LOAD or _load_time >= LAUNCH_PATIENCE:
+		_is_launching = true
 	if not _is_launching or _sight_time < REACTION_SECONDS or _launch_wait > 0.0:
 		return false
 	_launch_wait = LAUNCH_SECONDS

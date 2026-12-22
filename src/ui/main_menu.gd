@@ -53,7 +53,12 @@ func _ready() -> void:
 	column.add_child(row)
 	var settings_button: NeonButton = _add_small(row, "Ajustes", _open_settings)
 	var credits_button: NeonButton = _add_small(row, "Créditos", func() -> void: open_submenu(credits))
-	_add_small(row, "Salir", AppExit.quit.bind(get_tree()))
+	var exit_button: NeonButton = _add_small(row, "Salir", AppExit.quit.bind(get_tree()))
+	# By itself, the focus would jump from Créditos to the wide buttons above.
+	var small: Array[NeonButton] = [settings_button, credits_button, exit_button]
+	for i: int in small.size():
+		small[i].focus_neighbor_left = small[i].get_path_to(small[maxi(i - 1, 0)])
+		small[i].focus_neighbor_right = small[i].get_path_to(small[mini(i + 1, small.size() - 1)])
 	add_settings(settings_button)
 	add_submenu(credits, credits_button)
 	add_submenu(_confirm, _new)

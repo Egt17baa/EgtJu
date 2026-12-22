@@ -322,6 +322,52 @@ func test_a_palm_breaks_nothing() -> void:
 	touch.free()
 
 
+## Its release was lost, or it is a palm: it does not come back by itself.
+func test_an_older_finger_does_not_take_over() -> void:
+	var touch: TouchInput = _add_one_handed()
+	_press(0, LEFT)
+	_drag(0, LEFT, LEFT + Vector2(95, 0))
+	_wait(touch, 1.0)
+	_press(1, RIGHT)
+	_drag(1, RIGHT, RIGHT + Vector2(-95, 0))
+	check_near(touch.poll(TICK).move.x, -1.0, 0.001, "the new one")
+	_drag(0, LEFT, LEFT + Vector2(99, 0))
+	check_near(touch.poll(TICK).move.x, -1.0, 0.001, "it is not taken back")
+	_release(1, RIGHT + Vector2(-95, 0))
+	check_eq(touch.poll(TICK).move, Vector2.ZERO, "lifted: nobody")
+	_drag(0, LEFT, LEFT + Vector2(125, 0))
+	check_eq(touch.poll(TICK).move, Vector2.ZERO, "nor for a tremor")
+	# Unless it was a finger after all, and it moves: from where it is.
+	_drag(0, LEFT, LEFT + Vector2(99, 60))
+	var move: Vector2 = touch.poll(TICK).move
+	check(move.y < -0.5 and absf(move.x) < 0.1, "again: %s" % move)
+	_release(0, LEFT)
+	check(not touch.poll(TICK).launch, "and it was no tap")
+	touch.free()
+
+
+func test_a_new_finger_wins_over_a_palm_that_slides() -> void:
+	var touch: TouchInput = _add_one_handed()
+	_press(4, RIGHT)
+	_wait(touch, 1.0)
+	_drag(4, RIGHT, RIGHT + Vector2(0, 30))
+	_press(0, LEFT)
+	_drag(0, LEFT, LEFT + Vector2(45, 0))
+	check_near(touch.poll(TICK).move.x, 45.0 / 95.0, 0.001, "as soon as it drags")
+	touch.free()
+
+
+func test_slow_motion_does_not_make_a_finger_slower() -> void:
+	var touch: TouchInput = _add_one_handed()
+	Engine.time_scale = 0.25
+	_press(0, LEFT)
+	_wait(touch, 0.2)
+	Engine.time_scale = 1.0
+	_release(0, LEFT)
+	check(not touch.poll(TICK).launch, "0.8 s are a rest")
+	touch.free()
+
+
 func test_changing_hands_leaves_nothing_held() -> void:
 	var touch: TouchInput = _add()
 	var one: SettingsData = SettingsData.new()

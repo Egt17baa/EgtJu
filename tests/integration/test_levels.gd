@@ -263,6 +263,17 @@ func test_inside_is_only_where_the_glove_gets() -> void:
 		_teardown()
 
 
+## It was too narrow for anything else that walks: the player got lost in there.
+func test_the_gap_behind_the_bottles_is_closed() -> void:
+	await _setup(&"reactor")
+	for at: Vector3 in [Vector3(-15.5, 0, 16.5), Vector3(-16.2, 0, 17.2), Vector3(-14.3, 0, 17.1), Vector3(-16.1, 0, 17.9)] as Array[Vector3]:
+		check(_hits_solid(at, 0.4), "nobody fits at %s" % at)
+		check(not _level.is_inside(at + Vector3.UP * 0.4), "nor scrap: %s" % at)
+	for at: Vector3 in [Vector3(-15.0, 0, 19.0), Vector3(-12.0, 0, 16.0), Vector3(-15.0, 0, 21.0)] as Array[Vector3]:
+		check(not _hits_solid(at, 0.4) and _level.is_inside(at), "in front of it nothing changes: %s" % at)
+	_teardown()
+
+
 ## Where the obstacles close a corner, nobody gets, whatever fits in it.
 func test_a_closed_corner_is_not_inside() -> void:
 	await _setup(&"reactor")
