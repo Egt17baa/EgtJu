@@ -1,13 +1,71 @@
 extends Node3D
-## Entry point of the game.
+## Entry point of the game: puts the pieces together, feeds the player and pauses.
+## It keeps processing during a pause; everything under World stops.
 
+const BOT_ARG: String = "--bot"
+## Development aid: uses the touch controls on a computer.
+const TOUCH_ARG: String = "--touch"
 const SHOT_ARG: String = "--shot="
 const SHOT_AFTER_ARG: String = "--shot-after="
 const SHOT_DEFAULT_DELAY: float = 3.0
 
 
+var _input_source: InputSource
+
+@onready var _world: Node3D = $World
+@onready var _player: Player = $World/Player
+@onready var _ui: CanvasLayer = $UI
+@onready var _pause_label: Label = $UI/PauseLabel
+
+
 func _ready() -> void:
-	_handle_shot_args(OS.get_cmdline_user_args())
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	_input_source = _create_input_source(args)
+	_world.add_child(_input_source)
+	_handle_shot_args(args)
+
+
+func _physics_process(delta: float) -> void:
+	if not get_tree().paused:
+		_player.intent = _input_source.poll(delta)
+
+
+func _notification(what: int) -> void:
+	# On Android the back button also comes through here: it pauses, never quits.
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED,
+			NOTIFICATION_WM_GO_BACK_REQUEST] and is_node_ready():
+		_set_paused(true)
+
+
+func _input(event: InputEvent) -> void:
+	# Each touch comes after a mouse click emulated from it. Resuming with the
+	# click would let the touch through to the game.
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	var is_paused: bool = get_tree().paused
+	var click: bool = event is InputEventMouseButton or event is InputEventScreenTouch
+	if event.is_action_pressed(&"pause") or (is_paused and click and event.is_pressed()):
+		_set_paused(not is_paused)
+		get_viewport().set_input_as_handled()
+
+
+## Pausing also resets the input source, which listens to the pause itself.
+func _set_paused(paused: bool) -> void:
+	get_tree().paused = paused
+	_pause_label.visible = paused
+
+
+func _create_input_source(args: PackedStringArray) -> InputSource:
+	if args.has(BOT_ARG):
+		return BotInput.new()
+	if OS.has_feature("mobile") or args.has(TOUCH_ARG):
+		var touch: TouchInput = TouchInput.new()
+		var controls: TouchControls = TouchControls.new()
+		controls.input = touch
+		_ui.add_child(controls)
+		_ui.move_child(controls, 0)
+		return touch
+	return DesktopInput.new()
 
 
 ## Development aid for tools/shot.sh: saves a screenshot and quits.
