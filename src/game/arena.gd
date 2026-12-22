@@ -1,5 +1,5 @@
 class_name Arena
-extends Node3D
+extends Place
 ## The rooftop: floor, obstacles, energy barriers, lights and the city around it.
 ## Everything is built here from code. The floor is at y = 0, centered on the origin.
 ## Repeated boxes go into two MultiMeshes, so the whole roof takes few draw calls.
@@ -8,8 +8,6 @@ const HALF_SIZE: float = 30.0
 const LAYER_WORLD: int = 1
 ## The barriers have their own layer, because the camera may cross them.
 const LAYER_BARRIER: int = 2
-## Free space that random_point() leaves around the obstacles, unless told otherwise.
-const OBSTACLE_CLEARANCE: float = 1.0
 const BARRIER_HEIGHT: float = 2.4
 ## The invisible wall goes much higher than what is seen.
 const WALL_HEIGHT: float = 30.0
@@ -26,8 +24,6 @@ const CITY_SEED: int = 2026
 const CITY_CELLS: int = 8
 const CITY_SPACING: float = 36.0
 const CITY_BASE: float = -140.0
-
-var environment: Environment
 
 ## Top view of each obstacle, with x and z.
 var _footprints: Array[Rect2] = []

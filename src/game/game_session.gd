@@ -9,11 +9,16 @@ signal enemy_killed(position: Vector3, gained: int, last_of_wave: bool)
 signal player_hurt(amount: float)
 signal wave_started(n: int)
 signal game_over(score: int, best: int)
-## Everything is back at the start. The first wave_started comes next, or with begin().
+## Everything is back at the start. In the endless mode, the first
+## wave_started comes next.
 signal restarted
 signal pause_changed(paused: bool)
 signal drone_spawned(drone: Drone)
 signal shot_fired(projectile: Projectile)
+## An impact hurt everything around it.
+signal blasted(position: Vector3, radius: float)
+## The arena is another one.
+signal place_changed
 
 enum HurtCause { NONE, SHOT, OVERLOAD }
 
@@ -28,8 +33,10 @@ const SPAWN_MIN_DISTANCE: float = 13.0
 const SPAWN_MAX_DISTANCE: float = 26.0
 const SPAWN_MARGIN: float = 3.0
 const SPAWN_ATTEMPTS: int = 24
+## Health of the guardian, for as long as a drone stands in for it.
+const GUARDIAN_HEALTH: float = 400.0
 
-@export var arena: Arena
+@export var arena: Place
 @export var player: Player
 @export var vortex: Vortex
 @export var spawner: DebrisSpawner
@@ -41,8 +48,15 @@ var director: WaveDirector = WaveDirector.new()
 var drones: Array[Drone] = []
 var projectiles: Array[Projectile] = []
 var is_over: bool = false
-## Nothing happens while the loading screen hides the game, until begin().
+## Nothing happens while the loading screen hides the game, nor
+## behind the main menu.
 var is_waiting: bool = false
+## With its own waves, and a record. In the campaign, others ask for the enemies.
+var is_endless: bool = true
+## Outside the combats of the campaign nothing hurts the player.
+var is_harmless: bool = false
+## Enemies of this wave of the campaign that have not appeared yet.
+var reserves: int = 0
 var best: int = 0
 var is_new_record: bool = false
 ## About the last player_hurt.
@@ -52,6 +66,10 @@ var hurt_from: Vector3 = Vector3.ZERO
 var record_path: String = "user://record.cfg"
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _place: StringName = Place.resolve(&"")
+## What an impact does around it: how far, and which part of its damage.
+var _blast_radius: float = 0.0
+var _blast_ratio: float = 0.0
 
 
 func _ready() -> void:
@@ -66,6 +84,8 @@ func _physics_process(delta: float) -> void:
 	if is_over or is_waiting:
 		return
 	health.tick(delta)
+	if not is_endless:
+		return
 	# With nobody to hit, the combo waits: the break is as long as its window.
 	if not drones.is_empty():
 		score.tick(delta)
@@ -81,12 +101,61 @@ func _notification(what: int) -> void:
 		_save_record()
 
 
-## Works at any moment, also during a pause or after the end.
-func restart() -> void:
+## Goes to a level of the story. Does nothing if it is the place where the game is.
+## Restart after it, or place the player.
+func go_to(level: StringName) -> void:
+	if Place.resolve(level) == _place:
+		return
+	_place = Place.resolve(level)
+	clear_enemies()
+	vortex.release_all()
+	var next: Place = Place.create(level)
+	next.name = arena.name
+	var world: Node = arena.get_parent()
+	var index: int = arena.get_index()
+	# Out at once: two places must not share the physics nor the light of a frame.
+	world.remove_child(arena)
+	arena.queue_free()
+	world.add_child(next)
+	world.move_child(next, index)
+	arena = next
+	spawner.arena = next
+	spawner.restock()
+	place_changed.emit()
+
+
+## Gives the player what the upgrades are worth. Without any, the usual.
+func equip(upgrades: UpgradeModel) -> void:
+	vortex.model.capacity = upgrades.value(&"capacity")
+	vortex.model.overload_seconds = upgrades.value(&"overload_seconds")
+	vortex.model.shield_hits = int(upgrades.value(&"shield_hits"))
+	vortex.model.launch_count = int(upgrades.value(&"launch_count"))
+	vortex.pull_radius = upgrades.value(&"pull_radius")
+	player.base_speed = upgrades.value(&"move_speed")
+	_blast_radius = upgrades.value(&"blast_radius")
+	_blast_ratio = upgrades.value(&"blast_ratio")
+
+
+## Takes away every enemy and every shot.
+func clear_enemies() -> void:
 	for node: Node in get_children():
 		node.queue_free()
 	drones.clear()
 	projectiles.clear()
+	reserves = 0
+
+
+func place_player() -> void:
+	var start: Transform3D = arena.player_start()
+	player.intent = PlayerIntent.new()
+	player.look_yaw = start.basis.get_euler().y
+	player.look_pitch = Player.START_PITCH
+	player.teleport(start.origin)
+
+
+## Works at any moment, also during a pause or after the end.
+func restart() -> void:
+	clear_enemies()
 	vortex.release_all()
 	# What was in the air belongs to the last game.
 	for piece: Debris in Debris.active:
@@ -97,21 +166,12 @@ func restart() -> void:
 	is_over = false
 	is_new_record = false
 	hurt_cause = HurtCause.NONE
-	player.intent = PlayerIntent.new()
-	player.look_yaw = 0.0
-	player.look_pitch = Player.START_PITCH
-	player.teleport(Vector3.ZERO)
+	place_player()
 	Engine.time_scale = 1.0
 	set_paused(false)
 	restarted.emit()
-	if not is_waiting:
+	if is_endless and not is_waiting:
 		wave_started.emit(director.wave)
-
-
-## Ends the wait: now the player can see the game.
-func begin() -> void:
-	is_waiting = false
-	wave_started.emit(director.wave)
 
 
 func toggle_pause() -> void:
@@ -130,11 +190,22 @@ func set_paused(paused: bool) -> void:
 
 
 func spawn_drone(at: Vector3) -> Drone:
+	return spawn_enemy(&"drone", at)
+
+
+## kind: &"drone", &"walker" or &"guardian". The only function that knows what each one
+## is: for now, drones stand in for the others. warning multiplies the time that they
+## warn before each shot. Without a position, it chooses one.
+func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1.0) -> Drone:
 	var drone: Drone = Drone.new()
+	if kind == &"guardian":
+		drone.max_health = GUARDIAN_HEALTH
+		drone.health = GUARDIAN_HEALTH
+	drone.warning = warning
 	drone.player = player
 	drone.flock = drones
 	drone.can_fire = not is_over
-	drone.position = at
+	drone.position = at if at.is_finite() else _spawn_place()
 	drone.died.connect(_on_drone_died)
 	drone.fired.connect(fire)
 	add_child(drone)
@@ -165,7 +236,7 @@ func load_record() -> void:
 
 
 func _save_record() -> void:
-	if score.score <= best:
+	if not is_endless or score.score <= best:
 		return
 	best = score.score
 	is_new_record = true
@@ -178,7 +249,7 @@ func _save_record() -> void:
 
 func _hurt(amount: float, cause: HurtCause, from: Vector3) -> void:
 	# The burst is the price of the overload: a shot just before does not avoid it.
-	if is_over or not health.damage(amount, cause == HurtCause.OVERLOAD):
+	if is_over or is_harmless or not health.damage(amount, cause == HurtCause.OVERLOAD):
 		return
 	hurt_cause = cause
 	hurt_from = from
@@ -219,14 +290,26 @@ func _on_launched(piece: Debris) -> void:
 		piece.impacted.connect(_on_impacted)
 
 
-func _on_impacted(piece: Debris, target: Node3D, _position: Vector3) -> void:
+func _on_impacted(piece: Debris, target: Node3D, position: Vector3) -> void:
 	var drone: Drone = target as Drone
-	if drone != null and not is_over:
-		drone.hit(piece.damage, piece.global_position)
+	if drone == null or is_over:
+		return
+	drone.hit(piece.damage, piece.global_position)
+	if _blast_radius > 0.0:
+		_blast(drone, position, piece.damage * _blast_ratio)
+
+
+## Hurts those around a hit. A blast never causes another.
+func _blast(hit: Drone, at: Vector3, damage: float) -> void:
+	for other: Drone in drones.duplicate() as Array[Drone]:
+		if other != hit and other.global_position.distance_to(at) <= _blast_radius:
+			other.hit(damage, at)
+	blasted.emit(at, _blast_radius)
 
 
 func _on_drone_died(drone: Drone, position: Vector3) -> void:
-	var is_last: bool = director.is_last_enemy(drones.size())
+	var is_last: bool = director.is_last_enemy(drones.size()) if is_endless \
+			else reserves == 0 and drones.size() == 1
 	drones.erase(drone)
 	for i: int in SCRAP_PER_DRONE:
 		# Later: on a full roof it frees a piece, maybe the one now calling us.

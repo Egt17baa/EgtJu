@@ -16,7 +16,7 @@ const LOST_HEIGHT: float = -4.0
 ## In the order of Debris.Kind. Scrap only comes from destroyed drones.
 const WEIGHTS: PackedFloat32Array = [45.0, 30.0, 18.0, 7.0]
 
-@export var arena: Arena
+@export var arena: Place
 @export var player: Player
 ## Most pieces alive at the same time, in any state.
 var max_count: int = Settings.debris_cap()
@@ -53,6 +53,15 @@ func spawn_scrap(at: Vector3) -> void:
 	var piece: Debris = _spawn(Debris.Kind.SCRAP, at + spread * 0.4)
 	piece.linear_velocity = spread * 4.0 + Vector3.UP * _rng.randf_range(3.0, 6.0)
 	piece.angular_velocity = Vector3(_rng.randf_range(-9, 9), _rng.randf_range(-9, 9), _rng.randf_range(-9, 9))
+
+
+## All new, for a new place. The vortex must have let go of its pieces.
+func restock() -> void:
+	for piece: Node in get_children():
+		# Out at once: a piece takes up its place for as long as it is in the tree.
+		remove_child(piece)
+		piece.queue_free()
+	_refill(0.0)
 
 
 func _refill(height: float) -> void:

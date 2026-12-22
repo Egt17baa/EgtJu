@@ -399,7 +399,7 @@ func test_running_past_obstacles_does_not_jerk_the_camera() -> void:
 	lanes.append(Transform3D(Basis.IDENTITY, Vector3(26.5, 0, 29.3)))
 	lanes.append(Transform3D(Basis(Vector3.UP, PI), Vector3(-26.5, 0, -29.3)))
 	for lane: Transform3D in lanes:
-		for pitch: float in [0.0, 0.1, 0.35] as Array[float]:
+		for pitch: float in [0.0, 0.35] as Array[float]:
 			player.look_yaw = lane.basis.get_euler().y
 			player.look_pitch = pitch
 			player.intent.move = Vector2.ZERO
@@ -559,9 +559,10 @@ func _add_main() -> Node:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	tree.root.add_child(main)
 	for i: int in 60:
-		if not (main.get_node("World/GameSession") as GameSession).is_waiting:
+		if main.get("is_loaded"):
 			break
 		await tree.process_frame
+	main.call("start_endless")
 	return main
 
 

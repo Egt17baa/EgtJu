@@ -36,7 +36,6 @@ var session: GameSession
 var player: Player
 var vortex: Vortex
 var rig: CameraRig
-var arena: Arena
 ## Everything has been drawn once.
 var is_warm: bool = false
 var black_hole: BlackHole = BlackHole.new()
@@ -82,6 +81,8 @@ func _ready() -> void:
 	session.player_hurt.connect(_on_player_hurt)
 	session.game_over.connect(_on_game_over)
 	session.restarted.connect(_on_restarted)
+	session.blasted.connect(_on_blasted)
+	session.place_changed.connect(_apply_settings)
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
 	_start_warm_up()
@@ -120,10 +121,7 @@ func _apply_settings() -> void:
 	if reduced:
 		bolts.stop()
 		_flash.hide()
-	var environment: Environment = arena.environment
-	environment.glow_enabled = not is_low
-	environment.fog_enabled = not is_low
-	environment.glow_intensity = 1.0 if quality == SettingsData.Quality.HIGH else 0.85
+	session.arena.apply_quality(quality)
 
 
 func _play_death(real: float) -> void:
@@ -209,6 +207,11 @@ func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
 		_blast(at, 1.7, 6.0, CYAN, VIOLET, false)
 		_strike_around(at, 3, 5.0)
 		shake.add(0.5 * _nearness(at) + 0.1)
+
+
+## The upgrade that hurts whoever is near a hit.
+func _on_blasted(at: Vector3, radius: float) -> void:
+	_ring(at, Vector3.UP, radius, ORCHID, 0.35)
 
 
 func _on_player_hurt(_amount: float) -> void:

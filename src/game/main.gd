@@ -1,6 +1,9 @@
 extends Node3D
-## Entry point of the game: puts the pieces together, feeds the player and starts.
+## Entry point of the game: puts the pieces together, shows the menu, starts what is
+## asked for and feeds the player.
 ## It keeps processing during a pause; everything under World stops.
+
+enum Mode { MENU, ENDLESS, CAMPAIGN }
 
 const BOT_ARG: String = "--bot"
 ## Development aid: uses the touch controls on a computer.
@@ -8,8 +11,20 @@ const TOUCH_ARG: String = "--touch"
 const SHOT_ARG: String = "--shot="
 const SHOT_AFTER_ARG: String = "--shot-after="
 const SHOT_DEFAULT_DELAY: float = 3.0
+## Where the endless mode happens, and what is seen behind the menu.
+const HOME_LEVEL: StringName = &"reactor"
+
+## Set it before the scene enters the tree.
+var campaign_path: String = CampaignData.PATH
+var mode: Mode = Mode.MENU
+var campaign: CampaignDirector = CampaignDirector.new()
+var menu: MainMenu = MainMenu.new()
+## The loading screen is gone.
+var is_loaded: bool = false
 
 var _input_source: InputSource
+var _touch_controls: TouchControls
+var _is_playing: bool = false
 
 @onready var _world: Node3D = $World
 @onready var _player: Player = $World/Player
@@ -25,28 +40,44 @@ func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_input_source = _create_input_source(args)
 	_world.add_child(_input_source)
+	_add_campaign()
+	_ui.add_child(menu)
 	_add_spectacle()
 	Settings.changed.connect(_on_settings_changed)
 	_input_source.sensitivity = Settings.data.sensitivity
-	_session.game_over.connect(_on_game_over)
-	_session.restarted.connect(_on_restarted)
+	_session.game_over.connect(func(_score: int, _best: int) -> void: _refresh())
+	_session.restarted.connect(_refresh)
+	_session.pause_changed.connect(_on_pause_changed)
+	campaign.changed.connect(_refresh)
+	campaign.finished.connect(go_to_menu)
+	menu.continue_pressed.connect(continue_campaign)
+	menu.new_pressed.connect(start_campaign)
+	menu.endless_pressed.connect(start_endless)
+	_pause_menu.retry_pressed.connect(retry)
+	_pause_menu.menu_pressed.connect(go_to_menu)
+	_pause_menu.skip_pressed.connect(_skip_tutorial)
+	_game_over.retry_pressed.connect(retry)
+	_game_over.menu_pressed.connect(go_to_menu)
 	get_tree().auto_accept_quit = false
 	get_window().close_requested.connect(_on_close_requested)
-	_session.is_waiting = true
-	_session.restart()
+	_prepare_menu()
+	# Seen as the loading screen fades, but it takes nothing yet.
+	menu.show()
+	for button: NeonButton in menu.buttons:
+		button.disabled = true
 	_handle_shot_args(args)
 
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
-		_player.intent = PlayerIntent.new() if _session.is_over or _session.is_waiting else _input_source.poll(delta)
+		_player.intent = _input_source.poll(delta) if _is_playing else PlayerIntent.new()
 
 
 func _notification(what: int) -> void:
 	if not is_node_ready():
 		return
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
-		_session.set_paused(true)
+		_pause()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_go_back()
 
@@ -57,15 +88,128 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func start_campaign() -> void:
+	_start(Mode.CAMPAIGN)
+	campaign.start_new()
+
+
+func continue_campaign() -> void:
+	_start(Mode.CAMPAIGN)
+	campaign.resume()
+
+
+func start_endless() -> void:
+	_start(Mode.ENDLESS)
+	campaign.leave()
+	_session.is_endless = true
+	_session.is_harmless = false
+	_session.equip(UpgradeModel.new())
+	_session.go_to(HOME_LEVEL)
+	_session.restart()
+
+
+## Another go, after losing or from the pause.
+func retry() -> void:
+	if mode == Mode.CAMPAIGN:
+		campaign.retry()
+	else:
+		_session.restart()
+
+
+func go_to_menu() -> void:
+	_prepare_menu()
+	menu.open()
+
+
+## Everything calm behind the menu, whatever was going on.
+func _prepare_menu() -> void:
+	mode = Mode.MENU
+	campaign.leave()
+	_session.is_waiting = true
+	_session.is_endless = true
+	_session.equip(UpgradeModel.new())
+	_session.go_to(HOME_LEVEL)
+	_session.restart()
+	campaign.show_backdrop()
+	menu.describe(campaign.progress_text(), campaign.data.is_endless_unlocked, _session.best)
+
+
+func _start(next: Mode) -> void:
+	mode = next
+	_session.is_waiting = false
+	menu.close()
+
+
 ## The back button of Android, which never quits, Esc or Start: pauses, or leaves
 ## the menu that is open.
 func _go_back() -> void:
-	if get_tree().paused:
+	if mode == Mode.MENU:
+		menu.go_back()
+	elif get_tree().paused:
 		_pause_menu.go_back()
 	elif _session.is_over:
 		_game_over.go_back()
+	elif campaign.is_in_credits():
+		campaign.credits.go_back()
+	elif campaign.choice_menu.is_confirming():
+		campaign.choice_menu.go_back()
 	else:
-		_session.set_paused(true)
+		_pause()
+
+
+## There is nothing to stop in the menu nor in the credits.
+func _pause() -> void:
+	if mode == Mode.MENU or campaign.is_in_credits() or get_tree().paused:
+		return
+	if mode == Mode.ENDLESS:
+		_pause_menu.describe("Pausa", true, false)
+	else:
+		_pause_menu.describe(campaign.place_text(), campaign.can_retry(), campaign.tutorial.is_active())
+	_session.set_paused(true)
+
+
+func _skip_tutorial() -> void:
+	_session.set_paused(false)
+	campaign.tutorial.skip()
+
+
+func _on_pause_changed(paused: bool) -> void:
+	campaign.ui.visible = not paused
+	_refresh()
+
+
+## The only place that decides who has the control and what goes with it: the HUD, the
+## touch buttons and the mouse.
+func _refresh() -> void:
+	var can_play: bool = mode != Mode.MENU and not _session.is_over \
+			and (mode == Mode.ENDLESS or campaign.has_control())
+	var is_shown: bool = can_play and not get_tree().paused
+	_hud.visible = is_shown
+	if _touch_controls != null:
+		_touch_controls.visible = is_shown
+	if _input_source is DesktopInput:
+		(_input_source as DesktopInput).captures_mouse = can_play
+	# What was held or pressed until now is not for what comes.
+	_input_source.reset()
+	if can_play != _is_playing:
+		_is_playing = can_play
+		_player.intent = PlayerIntent.new()
+
+
+func _add_campaign() -> void:
+	campaign.name = "Campaign"
+	campaign.session = _session
+	campaign.player = _player
+	campaign.vortex = _vortex
+	campaign.rig = $World/CameraRig
+	campaign.hud = _hud
+	campaign.is_touch = _touch_controls != null
+	NeonTheme.is_touch = campaign.is_touch
+	campaign.data.path = campaign_path
+	campaign.data.load_file()
+	_world.add_child(campaign)
+	_ui.add_child(campaign.ui)
+	_ui.move_child(campaign.ui, _hud.get_index() + 1)
 
 
 ## They only listen, but not all is for show: the slow motion of Vfx, through
@@ -77,7 +221,6 @@ func _add_spectacle() -> void:
 	vfx.player = _player
 	vfx.vortex = _vortex
 	vfx.rig = $World/CameraRig
-	vfx.arena = $World/Arena
 	vfx.uncovered.connect(_on_uncovered)
 	_world.add_child(vfx)
 	var audio: AudioDirector = AudioDirector.new()
@@ -94,26 +237,17 @@ func _on_close_requested() -> void:
 
 ## What was pressed or moved over the loading screen is not for the game.
 func _on_uncovered() -> void:
+	is_loaded = true
 	_input_source.reset()
-	_session.begin()
+	if mode == Mode.MENU:
+		menu.open()
+	if _input_source is BotInput:
+		start_endless()
 
 
 func _on_settings_changed() -> void:
 	_input_source.sensitivity = Settings.data.sensitivity
 	($World/DebrisSpawner as DebrisSpawner).max_count = Settings.debris_cap()
-
-
-## The world goes on behind the final screen, so the pause does not free the mouse.
-func _on_game_over(_score: int, _best: int) -> void:
-	if _input_source is DesktopInput:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-
-
-func _on_restarted() -> void:
-	# The click or key that restarted is not for the game.
-	_input_source.reset()
-	if _input_source is DesktopInput:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _create_input_source(args: PackedStringArray) -> InputSource:
@@ -124,10 +258,10 @@ func _create_input_source(args: PackedStringArray) -> InputSource:
 		return bot
 	if OS.has_feature("mobile") or args.has(TOUCH_ARG):
 		var touch: TouchInput = TouchInput.new()
-		var controls: TouchControls = TouchControls.new()
-		controls.input = touch
-		_ui.add_child(controls)
-		_ui.move_child(controls, 0)
+		_touch_controls = TouchControls.new()
+		_touch_controls.input = touch
+		_ui.add_child(_touch_controls)
+		_ui.move_child(_touch_controls, 0)
 		_hud.use_touch(touch)
 		return touch
 	return DesktopInput.new()

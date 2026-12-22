@@ -1,0 +1,292 @@
+class_name CampaignDirector
+extends Node
+## Plays the story: takes each step of the CampaignModel, makes it happen and goes on
+## to the next when it ends. There is one player for each type of step, and only the
+## one of the current step is at work. All of them can be stopped at any moment, and
+## then the camera and the control are back where they were.
+
+## The control has changed hands, or something else that the screens depend on.
+signal changed
+## The credits are over.
+signal finished
+
+## Where the player stands in a conversation, and how far.
+const TALK_SIDE: float = 0.0
+const TALK_DISTANCE: float = 3.4
+const MENU_SIDE: float = 0.62
+const MENU_DISTANCE: float = 4.4
+
+var session: GameSession
+var player: Player
+var vortex: Vortex
+var rig: CameraRig
+var hud: Hud
+var is_touch: bool = false:
+	set(value):
+		is_touch = value
+		tutorial.is_touch = value
+
+var data: CampaignData = CampaignData.new()
+var model: CampaignModel = CampaignModel.new()
+var upgrades: UpgradeModel = UpgradeModel.new()
+
+## Everything of the story on the screen, over the HUD and under the menus.
+var ui: Control = Control.new()
+var cutscene: Cutscene = Cutscene.new()
+var combat: Combat = Combat.new()
+var tutorial: Tutorial = Tutorial.new()
+var box: DialogueBox = DialogueBox.new()
+var title: ChapterTitle = ChapterTitle.new()
+var upgrade_menu: UpgradeMenu = UpgradeMenu.new()
+var choice_menu: ChoiceMenu = ChoiceMenu.new()
+var credits: Credits = Credits.new()
+
+var _is_active: bool = false
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	ui.name = "Story"
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# A pause stops the texts too.
+	ui.process_mode = Node.PROCESS_MODE_PAUSABLE
+	combat.session = session
+	combat.hud = hud
+	combat.story = model.story
+	tutorial.session = session
+	tutorial.player = player
+	tutorial.vortex = vortex
+	tutorial.hud = hud
+	cutscene.session = session
+	cutscene.player = player
+	hud.barks.story = model.story
+	cutscene.rig = rig
+	cutscene.box = box
+	box.story = model.story
+	upgrade_menu.story = model.story
+	for screen: Control in [cutscene.screen, box, upgrade_menu, choice_menu, credits, title] as Array[Control]:
+		ui.add_child(screen)
+	for part: Node in [cutscene, combat, tutorial] as Array[Node]:
+		add_child(part)
+	cutscene.ended.connect(_next)
+	cutscene.shot_started.connect(_update_glove)
+	box.ended.connect(_next)
+	tutorial.ended.connect(_next)
+	combat.ended.connect(_on_combat_ended)
+	upgrade_menu.chosen.connect(_on_upgrade_chosen)
+	choice_menu.chosen.connect(_on_option_chosen)
+	credits.closed.connect(_next)
+	title.covered.connect(_on_title_covered)
+	title.ended.connect(_enter)
+
+
+## Leaves the saved game behind.
+func start_new() -> void:
+	model = CampaignModel.new(model.story)
+	upgrades = UpgradeModel.new()
+	data.record(model, upgrades)
+	_begin(true)
+
+
+## Goes on from the latest checkpoint.
+func resume() -> void:
+	data.resume(model, upgrades)
+	_begin(true)
+
+
+## Back to the latest checkpoint, after dying or by choice.
+func retry() -> void:
+	data.resume(model, upgrades)
+	_begin(false)
+
+
+## Back to the menu. What was saved stays.
+func leave() -> void:
+	_is_active = false
+	_stop_all()
+	title.stop()
+	player.has_glove = true
+	changed.emit()
+
+
+func is_active() -> bool:
+	return _is_active
+
+
+## If the player can move now. The rest of the time only the story goes on.
+func has_control() -> bool:
+	return _is_active and not title.is_blocking() \
+			and (tutorial.is_active() or combat.is_physics_processing())
+
+
+func is_in_credits() -> bool:
+	return _is_active and credits.visible
+
+
+## For the menu: where Continuar goes. Empty if there is nothing to go on with.
+func progress_text() -> String:
+	var saved: CampaignModel = CampaignModel.new(model.story)
+	if not data.resume(saved, UpgradeModel.new()):
+		return ""
+	return _chapter_text(saved)
+
+
+## For the pause: what is going on now.
+func place_text() -> String:
+	return _chapter_text(model)
+
+
+## If there is a checkpoint to go back to. After the credits there is none.
+func can_retry() -> bool:
+	return data.has_progress()
+
+
+## The live scene behind the main menu.
+func show_backdrop() -> void:
+	cutscene.hold(MENU_SIDE, MENU_DISTANCE, false)
+
+
+func _chapter_text(at: CampaignModel) -> String:
+	return "Capítulo %d · %s" % [at.chapter, at.story.chapter_title(at.chapter)]
+
+
+## If something comes after this step in this ending.
+func _has_more() -> bool:
+	return model.story.steps.slice(model.step + 1).any(func(step: Dictionary) -> bool:
+		return step.get("ending", model.ending) == model.ending)
+
+
+## With a title, the place gets ready behind it. Without one, right now.
+func _begin(with_title: bool) -> void:
+	_is_active = true
+	# With a title, the picture stays as it is until it is black.
+	_stop_all(with_title)
+	# The game is as after being closed: whole, and with nobody around.
+	session.is_endless = false
+	session.is_harmless = true
+	session.equip(upgrades)
+	if with_title:
+		session.restart()
+		_show_title()
+	else:
+		title.stop()
+		session.go_to(model.story.chapter_level(model.chapter))
+		session.restart()
+		_enter()
+
+
+func _show_title() -> void:
+	# Without the camera of the story there is nothing to fade from.
+	title.play(model.chapter, model.story.chapter_title(model.chapter), not cutscene.is_active())
+	changed.emit()
+
+
+func _on_title_covered() -> void:
+	_stop_all()
+	session.go_to(model.story.chapter_level(model.chapter))
+	vortex.release_all()
+	session.place_player()
+
+
+func _next() -> void:
+	if not _is_active:
+		return
+	var before: int = model.chapter
+	model.advance()
+	_go_on(before)
+
+
+## After the model has moved on from a step of this chapter.
+func _go_on(before: int) -> void:
+	data.record(model, upgrades)
+	if model.is_finished:
+		leave()
+		finished.emit()
+	elif model.chapter != before:
+		_show_title()
+	else:
+		_enter()
+
+
+func _enter() -> void:
+	if not _is_active:
+		return
+	var step: Dictionary = model.current()
+	var type: StringName = step["type"]
+	_update_glove(0)
+	_stop_all(type in [&"dialogue", &"upgrade", &"choice", &"credits"])
+	match type:
+		&"cutscene":
+			# Some shots may belong to only one of the endings.
+			cutscene.play((step["shots"] as Array).filter(func(shot: Dictionary) -> bool:
+				return shot.get("ending", model.ending) == model.ending))
+		&"dialogue":
+			_hold()
+			box.play(step["lines"])
+		&"tutorial":
+			tutorial.play(step["goals"])
+		&"combat":
+			combat.play(step)
+		&"upgrade":
+			var offer: Array[StringName] = upgrades.offer(_rng)
+			if offer.is_empty():
+				_next()
+				return
+			_hold()
+			upgrade_menu.present(offer, upgrades, step["lines"])
+		&"choice":
+			_hold()
+			choice_menu.present(step["prompt"], step["options"])
+		&"credits":
+			_hold()
+			var lines: PackedStringArray = []
+			for line: Dictionary in step["lines"] as Array:
+				lines.append(line["text"])
+			credits.present(step["title"], "\n".join(lines),
+					"Continuar" if _has_more() else "Menú principal")
+	changed.emit()
+
+
+## Leaves only the game. keeps_camera: the next step uses the same one.
+func _stop_all(keeps_camera: bool = false) -> void:
+	tutorial.stop()
+	combat.stop()
+	hud.barks.clear()
+	box.stop()
+	upgrade_menu.close()
+	choice_menu.close()
+	credits.close()
+	if not keeps_camera or not cutscene.is_active():
+		cutscene.stop()
+
+
+## To close the cage they leave the glove inside, in the first shot of that ending.
+func _update_glove(shot: int) -> void:
+	player.has_glove = model.ending != &"close" or (shot == 0 and model.current().has("ending"))
+
+
+func _hold() -> void:
+	cutscene.hold(TALK_SIDE, TALK_DISTANCE, true)
+
+
+func _on_combat_ended() -> void:
+	session.health.heal(upgrades.value(&"repair"))
+	_next()
+
+
+func _on_upgrade_chosen(id: StringName) -> void:
+	upgrades.take(id)
+	session.equip(upgrades)
+	if id == &"repair":
+		session.health.heal(upgrades.value(&"repair"))
+	_next()
+
+
+func _on_option_chosen(id: StringName) -> void:
+	if not _is_active:
+		return
+	var before: int = model.chapter
+	model.choose(id)
+	_go_on(before)

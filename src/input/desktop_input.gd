@@ -1,6 +1,7 @@
 class_name DesktopInput
 extends InputSource
-## Keyboard and mouse, or gamepad. The mouse is captured except while paused.
+## Keyboard and mouse, or gamepad. The mouse is captured while the player plays: not
+## in a pause nor in a menu.
 
 const RADIANS_PER_PIXEL: float = 0.0022
 ## Turn speed with the right stick fully pushed, in radians per second.
@@ -15,13 +16,20 @@ const STICK_AXES: Array[JoyAxis] = [
 ]
 const MAX_GAMEPADS: int = 8
 
+## If the mouse is for aiming, when there is no pause.
+var captures_mouse: bool = true:
+	set(value):
+		captures_mouse = value
+		if is_inside_tree() and not get_tree().paused:
+			_apply_mouse()
+
 ## Last physics tick in which a press from before the reset still counts as "just
 ## pressed": the engine assigns each press to the tick after it.
 var _reset_tick: int = -1
 
 
 func _ready() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_apply_mouse()
 
 
 func _exit_tree() -> void:
@@ -32,7 +40,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif what == NOTIFICATION_UNPAUSED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_apply_mouse()
 
 
 ## The stick turns the camera on every frame, like the mouse, and not in steps.
@@ -66,6 +74,10 @@ func reset() -> void:
 	# Not now: an event with a newer position may be waiting in the queue, and this
 	# one would go after it. If this node is freed first, the call is dropped.
 	_restore_sticks.call_deferred()
+
+
+func _apply_mouse() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captures_mouse else Input.MOUSE_MODE_VISIBLE
 
 
 ## A stick held still sends no events, so after a reset its actions would stay

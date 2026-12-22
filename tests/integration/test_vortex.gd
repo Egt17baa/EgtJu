@@ -450,6 +450,7 @@ func test_the_bot_absorbs_and_launches() -> void:
 	# Replaces the desktop input that main creates.
 	main.set("_input_source", bot)
 	main.add_child(bot)
+	main.call("start_endless")
 	await _ticks(900)
 	check(counts[0] >= 8, "absorbed %d pieces in 15 s" % counts[0])
 	check(counts[1] >= 5, "launched %d pieces in 15 s" % counts[1])

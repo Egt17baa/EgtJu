@@ -1,10 +1,13 @@
 class_name Hud
 extends Control
 ## What the player needs to know during the game. The numbers sit in the upper
-## corners, away from the thumbs; what is urgent, around the crosshair.
+## corners, away from the thumbs; what is urgent, around the crosshair. In the campaign,
+## the voices and the health of the boss go on top, and the objective to the left.
+## Main shows and hides it.
 
 const MARGIN: float = 26.0
-const BAR_SIZE: Vector2 = Vector2(330, 24)
+const BAR_SIZE: Vector2 = Vector2(300, 14)
+const BOSS_BAR_SIZE: Vector2 = Vector2(480, 12)
 const LOW_HEALTH: float = 30.0
 
 const LOAD_RADIUS: float = 46.0
@@ -24,7 +27,11 @@ const GAIN_SECONDS: float = 0.9
 
 ## Only for touch: with a mouse there is no pointer to press it with.
 var pause_button: NeonButton
+var barks: BarkBox = BarkBox.new()
+var objective: ObjectivePanel = ObjectivePanel.new()
 
+var _boss: Drone
+var _boss_name: Label
 var _area: SafeArea
 var _touch: TouchInput
 var _is_health_low: bool = false
@@ -39,23 +46,40 @@ var _overload: Label
 var _banner_time: float = 0.0
 var _gain_time: float = 0.0
 var _hurt_time: float = 0.0
+var _backing: StyleBoxFlat = NeonTheme.panel(NeonTheme.CYAN, Color(NeonTheme.INK, 0.62))
 
 
 func _ready() -> void:
 	theme = NeonTheme.get_theme()
+	_backing.set_border_width_all(0)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hide()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_area = SafeArea.new()
 	add_child(_area)
-	_health = _add_label(30, HORIZONTAL_ALIGNMENT_LEFT, MARGIN + BAR_SIZE.y + 2.0)
-	_wave = _add_label(30, HORIZONTAL_ALIGNMENT_LEFT, MARGIN + BAR_SIZE.y + 42.0, NeonTheme.DIM_TEXT)
-	_score = _add_label(60, HORIZONTAL_ALIGNMENT_CENTER, 6.0)
-	_multiplier = _add_label(40, HORIZONTAL_ALIGNMENT_CENTER, 78.0, NeonTheme.GOLD)
-	_banner = _add_label(50, HORIZONTAL_ALIGNMENT_CENTER, 120.0, NeonTheme.CYAN)
-	_hint = _add_label(26, HORIZONTAL_ALIGNMENT_CENTER, 182.0)
+	_health = _add_label(26, HORIZONTAL_ALIGNMENT_LEFT, MARGIN + BAR_SIZE.y + 6.0)
+	_wave = _add_label(24, HORIZONTAL_ALIGNMENT_LEFT, MARGIN + BAR_SIZE.y + 42.0, NeonTheme.DIM_TEXT)
+	_score = _add_label(56, HORIZONTAL_ALIGNMENT_CENTER, 6.0)
+	_multiplier = _add_label(34, HORIZONTAL_ALIGNMENT_CENTER, 74.0, NeonTheme.GOLD)
+	_banner = _add_label(46, HORIZONTAL_ALIGNMENT_CENTER, 116.0, NeonTheme.CYAN)
+	_hint = _add_label(25, HORIZONTAL_ALIGNMENT_CENTER, 176.0)
+	_hint.add_theme_font_override(&"font", NeonTheme.button_font())
+	_boss_name = _add_label(22, HORIZONTAL_ALIGNMENT_CENTER, MARGIN + BOSS_BAR_SIZE.y + 2.0,
+			NeonTheme.speaker_color(&"guardian"))
+	_boss_name.hide()
+	_area.add_child(objective)
+	# As high as their text needs, and no more.
+	objective.offset_left = MARGIN
+	objective.offset_top = 150.0
+	objective.offset_bottom = objective.offset_top
+	_area.add_child(barks)
+	barks.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	barks.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	barks.offset_top = MARGIN
+	barks.offset_bottom = MARGIN
 	# These two follow the crosshair, in the middle of the canvas.
-	_overload = NeonTheme.label("¡SOBRECARGA! LANZA", 32, NeonTheme.ALERT)
-	_gain = NeonTheme.label("", 36, NeonTheme.GOLD)
+	_overload = NeonTheme.title("¡Sobrecarga! Lanza", 30, NeonTheme.ALERT)
+	_gain = NeonTheme.title("", 32, NeonTheme.GOLD)
 	for label: Label in [_overload, _gain] as Array[Label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
@@ -63,8 +87,8 @@ func _ready() -> void:
 	_place_around_center(_overload, LOAD_RADIUS + 14.0)
 	_place_around_center(_gain, -LOAD_RADIUS - 58.0)
 
-	pause_button = NeonButton.new("II")
-	pause_button.custom_minimum_size = Vector2(84, 84)
+	pause_button = NeonButton.new("II", NeonButton.QUIET)
+	pause_button.custom_minimum_size = Vector2.ONE * NeonTheme.TOUCH_SIZE
 	pause_button.focus_mode = Control.FOCUS_NONE
 	pause_button.pressed.connect(session.toggle_pause)
 	pause_button.hide()
@@ -76,14 +100,33 @@ func _ready() -> void:
 	session.player_hurt.connect(_on_player_hurt)
 	session.wave_started.connect(_on_wave_started)
 	session.restarted.connect(_on_restarted)
-	session.pause_changed.connect(func(paused: bool) -> void: visible = not paused)
-	session.game_over.connect(func(_points: int, _best: int) -> void: hide())
 
 
 ## On a phone: there is a button to pause, and others to keep clear of.
 func use_touch(touch: TouchInput) -> void:
 	_touch = touch
 	pause_button.show()
+
+
+## The banner of a wave, or of whatever comes.
+func announce(text: String, hint: String = "", seconds: float = BANNER_SECONDS) -> void:
+	_banner.text = text.to_upper()
+	_hint.text = hint
+	_banner_time = seconds
+
+
+## With the health of the boss on top. null when there is none.
+func show_boss(boss: Drone, title: String = "") -> void:
+	_boss = boss
+	_boss_name.text = title
+	_boss_name.visible = boss != null
+	barks.offset_top = MARGIN + (64.0 if boss != null else 0.0)
+	barks.offset_bottom = barks.offset_top
+
+
+## Under the health, in the campaign.
+func set_status(text: String) -> void:
+	_wave.text = text
 
 
 ## Radius of the ring of arrows, smaller when a touch button would be in the way.
@@ -103,17 +146,21 @@ func _process(delta: float) -> void:
 	_gain_time = maxf(_gain_time - delta, 0.0)
 	_hurt_time = maxf(_hurt_time - delta, 0.0)
 	var health: float = session.health.current
-	_health.text = "VIDA %d" % ceili(health)
+	_health.text = str(ceili(health))
 	var is_low: bool = health <= LOW_HEALTH
 	if is_low != _is_health_low:
 		# Only then: it makes the label shape its text again.
 		_is_health_low = is_low
 		_health.add_theme_color_override(&"font_color", NeonTheme.ALERT if is_low else NeonTheme.TEXT)
-	_wave.text = "OLEADA %d" % session.director.wave
-	_score.text = str(session.score.score)
+	_score.visible = session.is_endless
 	var multiplier: int = session.score.multiplier()
-	_multiplier.text = "×%d" % multiplier
-	_multiplier.visible = multiplier > 1
+	_multiplier.visible = session.is_endless and multiplier > 1
+	if session.is_endless:
+		_wave.text = "OLEADA %d" % session.director.wave
+		_score.text = str(session.score.score)
+		_multiplier.text = "×%d" % multiplier
+	if _boss_name.visible and not is_instance_valid(_boss):
+		show_boss(null)
 	_overload.visible = vortex.model.load_ratio() > 1.0
 	_fade(_banner, _banner_time)
 	_fade(_hint, _banner_time)
@@ -123,23 +170,44 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	_draw_health_bar()
+	if _boss_name.visible and is_instance_valid(_boss):
+		var at: Vector2 = Vector2((_area.size.x - BOSS_BAR_SIZE.x) / 2.0, MARGIN)
+		_draw_backing(Rect2(at - Vector2(12, 12), BOSS_BAR_SIZE + Vector2(24, 48)))
+		_draw_bar(Rect2(_area.position + at, BOSS_BAR_SIZE), _boss.health / _boss.max_health,
+				NeonTheme.speaker_color(&"guardian"))
 	_draw_crosshair()
 	_draw_drones()
 	if _hurt_time > 0.0 and session.hurt_cause == GameSession.HurtCause.SHOT:
 		_draw_hurt()
 
 
+## The places are bright: white numbers need something dark behind them.
+func _draw_backing(rect: Rect2) -> void:
+	draw_style_box(_backing, Rect2(_area.position + rect.position, rect.size))
+
+
 func _draw_health_bar() -> void:
+	_draw_backing(Rect2(MARGIN - 12.0, MARGIN - 12.0, BAR_SIZE.x + 24.0, 72.0 if _wave.text.is_empty() else 102.0))
+	if session.is_endless:
+		var width: float = _score.get_minimum_size().x + 48.0
+		_draw_backing(Rect2((_area.size.x - width) / 2.0, 8.0, width, 110.0 if _multiplier.visible else 72.0))
 	var bar: Rect2 = Rect2(_area.position + Vector2.ONE * MARGIN, BAR_SIZE)
 	var ratio: float = session.health.current / HealthModel.MAX
 	var color: Color = NeonTheme.ALERT if _is_health_low else NeonTheme.CYAN
-	draw_rect(bar.grow(4.0), Color(NeonTheme.INK, 0.75))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), color)
+	_draw_bar(bar, ratio, color)
 	# What the last hit took away stays white for a moment.
 	if _hurt_time > 0.0:
-		draw_rect(bar.grow(4.0), Color(1, 1, 1, _hurt_time / HURT_SECONDS), false, 4.0)
-	else:
-		draw_rect(bar.grow(4.0), Color(color, 0.6), false, 2.0)
+		draw_rect(bar.grow(4.0), Color(1, 1, 1, _hurt_time / HURT_SECONDS), false, 3.0)
+
+
+## In ten parts, so that it can be read at a glance.
+func _draw_bar(bar: Rect2, ratio: float, color: Color) -> void:
+	draw_rect(bar.grow(4.0), Color(NeonTheme.INK, 0.72))
+	draw_rect(bar, Color(color, 0.16))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(ratio, 0.0, 1.0), bar.size.y)), color)
+	for i: int in range(1, 10):
+		var x: float = bar.position.x + bar.size.x * i / 10.0
+		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(NeonTheme.INK, 0.8), 2.0)
 
 
 ## The ring fills up with the load. Overloaded, it turns red and shows the time left.
@@ -201,7 +269,7 @@ func _radar_direction(at: Vector3) -> Vector2:
 
 func _add_label(font_size: int, alignment: HorizontalAlignment, y: float,
 		color: Color = NeonTheme.TEXT) -> Label:
-	var label: Label = NeonTheme.label("", font_size, color)
+	var label: Label = NeonTheme.title("", font_size, color)
 	label.horizontal_alignment = alignment
 	_area.add_child(label)
 	label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -222,8 +290,9 @@ func _fade(label: Label, time_left: float) -> void:
 
 
 func _on_enemy_killed(_position: Vector3, gained: int, _last_of_wave: bool) -> void:
-	_gain.text = "+%d" % gained
-	_gain_time = GAIN_SECONDS
+	if session.is_endless:
+		_gain.text = "+%d" % gained
+		_gain_time = GAIN_SECONDS
 
 
 func _on_player_hurt(_amount: float) -> void:
@@ -231,12 +300,15 @@ func _on_player_hurt(_amount: float) -> void:
 
 
 func _on_wave_started(n: int) -> void:
-	_banner.text = "OLEADA %d" % n
-	_hint.text = "Absorbe chatarra y lánzala contra los drones" if n == 1 else ""
-	_banner_time = BANNER_SECONDS * (1.6 if n == 1 else 1.0)
+	announce("Oleada %d" % n, "Absorbe chatarra y lánzala contra los drones" if n == 1 else "",
+			BANNER_SECONDS * (1.6 if n == 1 else 1.0))
 
 
 func _on_restarted() -> void:
 	_gain_time = 0.0
 	_hurt_time = 0.0
-	show()
+	_banner_time = 0.0
+	barks.clear()
+	objective.hide()
+	show_boss(null)
+	set_status("")

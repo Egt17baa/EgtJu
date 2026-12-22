@@ -62,7 +62,6 @@ func _ready() -> void:
 	_threads.custom_aabb = AABB(Vector3.ONE * -10.0, Vector3.ONE * 20.0)
 	add_child(_threads)
 	_swirl = VfxKit.instance(VfxKit.plane(), _swirl_material)
-	_swirl.scale = Vector3.ONE * Vortex.PULL_RADIUS
 	add_child(_swirl)
 	_light.light_color = Color(0.62, 0.35, 1.0)
 	_light.omni_range = 9.0
@@ -181,6 +180,7 @@ func _update() -> void:
 		_thread_material.set_shader_parameter(&"strength", _pull)
 	_swirl.visible = _threads.visible
 	if _swirl.visible:
+		_swirl.scale = Vector3.ONE * vortex.pull_radius
 		_swirl.global_position = Vector3(feet.x, 0.03, feet.z)
 		var strength: float = _pull * (0.45 + 0.15 * minf(_load, 1.0))
 		_swirl_material.set_shader_parameter(&"spin", _swirl_spin)

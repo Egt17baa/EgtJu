@@ -2,37 +2,49 @@ class_name GameOver
 extends HubMenu
 ## The end of a game: what beat you, the score and another go.
 
+signal retry_pressed
+signal menu_pressed
+
 @export var session: GameSession
 
 ## The screen lets the player's end be seen first. The buttons work long before.
 const CURTAIN_DELAY: float = 0.45
 const CURTAIN_SECONDS: float = 0.5
 
+var _title: Label
 var _cause: Label
 var _score: Label
 var _best: Label
+var _retry: NeonButton
 var _curtain: Tween
 
 
 func _ready() -> void:
 	super()
-	add_text("FIN DE LA PARTIDA", 54, NeonTheme.VIOLET)
-	_cause = add_text("", 26, NeonTheme.DANGER)
-	_score = add_text("0", 96)
-	_best = add_text("", 30, NeonTheme.DIM_TEXT)
-	add_button("Otra partida", session.restart)
+	_title = add_title("", 44)
+	_cause = add_text("", 26, NeonTheme.DIM_TEXT)
+	_score = add_title("0", 92)
+	_best = add_text("", 28, NeonTheme.DIM_TEXT)
+	_retry = add_button("", retry_pressed.emit, NeonButton.PRIMARY)
 	add_settings_button()
-	add_button("Salir", AppExit.quit.bind(get_tree()))
+	add_button("Menú principal", menu_pressed.emit)
 	session.game_over.connect(_on_game_over)
 	session.restarted.connect(close)
 
 
 func _on_game_over(score: int, best: int) -> void:
+	var is_endless: bool = session.is_endless
+	_title.text = "FIN DE LA PARTIDA" if is_endless else "UNIDAD CAÍDA"
+	_retry.text = "Otra partida" if is_endless else "Repetir el combate"
 	_cause.text = "Tu vórtice estalló por sobrecarga" \
-			if session.hurt_cause == GameSession.HurtCause.OVERLOAD else "Te alcanzó el disparo de un dron"
+			if session.hurt_cause == GameSession.HurtCause.OVERLOAD else "Te alcanzó un disparo"
+	# The campaign does not count points.
+	_score.visible = is_endless
 	_score.text = str(score)
-	var is_record: bool = session.is_new_record
-	_best.text = "¡NUEVO RÉCORD!" if is_record else "Récord: %d" % best
+	var is_record: bool = is_endless and session.is_new_record
+	_best.text = "¡Nuevo récord!" if is_record else "Récord: %d" % best
+	if not is_endless:
+		_best.text = "ECO te vuelve a encender justo antes."
 	_best.add_theme_color_override(&"font_color", NeonTheme.GOLD if is_record else NeonTheme.DIM_TEXT)
 	open()
 	_raise_curtain()

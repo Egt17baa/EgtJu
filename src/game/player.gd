@@ -22,9 +22,18 @@ const GLOVE_COLOR: Color = Color(0.75, 0.3, 1.0)
 
 var intent: PlayerIntent = PlayerIntent.new()
 var speed_multiplier: float = 1.0
+## Without any load. An upgrade raises it.
+var base_speed: float = BASE_SPEED
 ## Where the player looks, in radians. Yaw 0 is -Z, and grows to the left.
 var look_yaw: float = 0.0
 var look_pitch: float = START_PITCH
+## Only what is seen. In one of the endings they leave it behind.
+var has_glove: bool = true:
+	set(value):
+		has_glove = value
+		for part: Node3D in _glove_parts:
+			part.visible = has_glove
+		_bare_hand.visible = not has_glove
 
 var _body: Node3D
 var _left_leg: Node3D
@@ -32,6 +41,8 @@ var _right_leg: Node3D
 var _left_arm: Node3D
 var _right_arm: Node3D
 var _suit: StandardMaterial3D
+var _glove_parts: Array[Node3D] = []
+var _bare_hand: Node3D
 var _stride: float = 0.0
 
 
@@ -54,7 +65,7 @@ func _physics_process(delta: float) -> void:
 
 	var move: Vector2 = intent.move.limit_length()
 	var wanted: Vector3 = Basis(Vector3.UP, look_yaw) * Vector3(move.x, 0.0, -move.y)
-	wanted *= BASE_SPEED * speed_multiplier
+	wanted *= base_speed * speed_multiplier
 	var ground: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(wanted, ACCELERATION * delta)
 	velocity = Vector3(ground.x, velocity.y + get_gravity().y * delta, ground.z)
 	move_and_slide()
@@ -145,7 +156,13 @@ func _build_body() -> void:
 	_left_arm = _limb(Vector3(-0.3, SHOULDER_HEIGHT, 0), 0.07, 0.6, line)
 	_right_arm = _limb(Vector3(0.3, SHOULDER_HEIGHT, 0), 0.07, 0.6, glove)
 	_sphere(_left_arm, Vector3(0, -0.6, 0), 0.08, _suit)
+	# The line of the arm and the hand.
+	_glove_parts.append(_right_arm.get_child(-1))
 	_sphere(_right_arm, Vector3(0, -0.62, 0), 0.115, glove)
+	_glove_parts.append(_right_arm.get_child(-1))
+	_sphere(_right_arm, Vector3(0, -0.6, 0), 0.08, _suit)
+	_bare_hand = _right_arm.get_child(-1)
+	_bare_hand.hide()
 
 
 ## A limb that hangs from its joint and swings around it.

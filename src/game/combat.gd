@@ -1,0 +1,141 @@
+class_name Combat
+extends Node
+## A combat of the campaign: its waves, or its boss, and what is said meanwhile. A wave
+## starts when the previous one is dead. Losing is not its business.
+
+signal ended
+
+const SPAWN_INTERVAL: float = 0.8
+const FIRST_SECONDS: float = 1.2
+const BREAK_SECONDS: float = 1.8
+## After the last enemy: least time, and most if someone is still talking.
+const LEAST_REST: float = 2.0
+const MOST_REST: float = 6.0
+const KINDS: Dictionary[StringName, StringName] = {&"walkers": &"walker", &"drones": &"drone"}
+## Part of its health under which the boss changes, if it does not say so itself.
+const PHASES: Dictionary[StringName, float] = {&"phase_2": 2.0 / 3.0, &"phase_3": 1.0 / 3.0}
+
+var session: GameSession
+var hud: Hud
+var story: DialogueScript
+
+var _step: Dictionary = {}
+var _waves: Array[Array] = []
+## From 1.
+var _wave: int = 0
+var _queue: Array[StringName] = []
+var _wait: float = 0.0
+var _boss: Drone
+var _said: Array[StringName] = []
+var _is_cleared: bool = false
+
+
+func _ready() -> void:
+	set_physics_process(false)
+
+
+func _physics_process(delta: float) -> void:
+	if session.is_over:
+		return
+	_wait -= delta
+	if _is_cleared:
+		if _wait <= LEAST_REST - MOST_REST or (_wait <= 0.0 and not hud.barks.is_busy()):
+			stop()
+			ended.emit()
+		return
+	_watch_boss()
+	if not _queue.is_empty():
+		if _wait <= 0.0:
+			_spawn()
+	elif session.drones.is_empty():
+		if _wave == _waves.size():
+			_clear()
+		else:
+			_start_wave()
+
+
+func play(step: Dictionary) -> void:
+	_step = step
+	_waves.clear()
+	_said.clear()
+	_wave = 0
+	_boss = null
+	_is_cleared = false
+	for wave: Dictionary in step["waves"] as Array:
+		_waves.append(_mixed(wave))
+	if step.has("boss"):
+		_waves.append([step["boss"]])
+	session.is_harmless = false
+	session.health.enter_combat()
+	set_physics_process(true)
+	_start_wave()
+	_say(&"start")
+
+
+## Leaves nobody behind.
+func stop() -> void:
+	set_physics_process(false)
+	session.is_harmless = true
+	session.clear_enemies()
+	hud.set_status("")
+	hud.show_boss(null)
+
+
+## Those of each kind take turns to appear.
+func _mixed(wave: Dictionary) -> Array:
+	var left: Dictionary = wave.duplicate()
+	var kinds: Array[StringName] = []
+	while left.values().max() > 0:
+		for kind: String in left:
+			if left[kind] > 0:
+				left[kind] -= 1
+				kinds.append(KINDS[StringName(kind)])
+	return kinds
+
+
+func _start_wave() -> void:
+	_wave += 1
+	_queue.assign(_waves[_wave - 1])
+	session.reserves = _queue.size()
+	_wait = FIRST_SECONDS if _wave == 1 else BREAK_SECONDS
+	if _waves.size() > 1:
+		hud.set_status("OLEADA %d DE %d" % [_wave, _waves.size()])
+		if _wave > 1:
+			_say(StringName("wave_%d" % _wave))
+
+
+func _spawn() -> void:
+	var kind: StringName = _queue.pop_front()
+	_wait = SPAWN_INTERVAL
+	session.reserves = _queue.size()
+	var enemy: Drone = session.spawn_enemy(kind, Vector3.INF, _step["warning"])
+	if kind == _step.get("boss"):
+		_boss = enemy
+		hud.show_boss(enemy, story.speaker_name(kind))
+
+
+func _watch_boss() -> void:
+	if not is_instance_valid(_boss):
+		return
+	for phase: StringName in PHASES:
+		if _boss.health <= _boss.max_health * PHASES[phase]:
+			_say(phase)
+
+
+func _clear() -> void:
+	_is_cleared = true
+	_wait = LEAST_REST
+	# What was already in the air must not spoil it.
+	session.is_harmless = true
+	hud.set_status("")
+	_say(&"cleared")
+
+
+## Each moment, only once.
+func _say(moment: StringName) -> void:
+	if moment in _said:
+		return
+	_said.append(moment)
+	for bark: Dictionary in _step["barks"] as Array:
+		if bark["at"] == moment:
+			hud.barks.say(bark["speaker"], bark["text"])

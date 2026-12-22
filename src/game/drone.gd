@@ -6,7 +6,7 @@ extends CharacterBody3D
 signal died(drone: Drone, position: Vector3)
 ## It took a hit that did not destroy it.
 signal damaged(drone: Drone, position: Vector3)
-## A shot will follow in WARNING_SECONDS, unless it dies first.
+## A shot will follow in WARNING_SECONDS, times its warning, unless it dies first.
 signal charging_started(drone: Drone)
 signal fired(origin: Vector3, direction: Vector3)
 
@@ -39,6 +39,9 @@ var player: Player
 var flock: Array[Drone] = []
 var can_fire: bool = true
 var health: float = HEALTH
+var max_health: float = HEALTH
+## Multiplies the time that it warns before each shot.
+var warning: float = 1.0
 
 var _is_charging: bool = false
 var _reload: float = 0.0
@@ -133,6 +136,7 @@ func _face_player() -> void:
 
 
 func _update_gun(delta: float) -> void:
+	var warning_seconds: float = minf(WARNING_SECONDS * warning, FIRE_INTERVAL)
 	if not can_fire:
 		_set_charging(false)
 		return
@@ -141,11 +145,11 @@ func _update_gun(delta: float) -> void:
 		_reload = 0.0
 		_set_charging(false)
 		_shoot()
-	elif _reload >= FIRE_INTERVAL - WARNING_SECONDS - 0.001 and not _is_charging:
+	elif _reload >= FIRE_INTERVAL - warning_seconds - 0.001 and not _is_charging:
 		_set_charging(true)
 		charging_started.emit(self)
 	if _is_charging:
-		var progress: float = 1.0 - (FIRE_INTERVAL - _reload) / WARNING_SECONDS
+		var progress: float = 1.0 - (FIRE_INTERVAL - _reload) / warning_seconds
 		_eye.scale = Vector3.ONE * lerpf(1.5, 2.6, progress)
 
 

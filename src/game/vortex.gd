@@ -6,7 +6,7 @@ extends Node3D
 
 signal absorbed(debris: Debris)
 signal launched(debris: Debris)
-## A piece was spent to stop a hit, at that position.
+## A piece stopped a hit, at that position.
 signal shielded(position: Vector3)
 ## It burst. The pieces are already loose.
 signal overloaded(position: Vector3)
@@ -53,6 +53,8 @@ const BURST_RECOVERY: float = 0.8
 
 @export var player: Player
 var model: VortexModel = VortexModel.new()
+## An upgrade raises it.
+var pull_radius: float = PULL_RADIUS
 ## Returns the Array[Node3D] of live targets for the aim assist.
 var target_provider: Callable
 
@@ -105,13 +107,14 @@ func can_absorb() -> bool:
 	return _recovery <= 0.0
 
 
-## Spends the lightest piece to stop a hit. Returns false if there is none.
+## Stops a hit with the lightest piece, which may be spent. Returns false if there is none.
 func try_shield() -> bool:
 	var piece: Debris = _find(model.shield_hit())
 	if piece == null:
 		return false
-	_forget(piece)
-	piece.queue_free()
+	if not model.has_item(piece.get_instance_id()):
+		_forget(piece)
+		piece.queue_free()
 	shielded.emit(piece.global_position)
 	return true
 
@@ -145,7 +148,7 @@ func _pull(delta: float) -> void:
 		var distance: float = offset.length()
 		if distance <= CAPTURE_RADIUS:
 			_capture(piece)
-		elif distance <= PULL_RADIUS:
+		elif distance <= pull_radius:
 			_attract(piece, offset, distance, delta)
 
 
@@ -169,7 +172,7 @@ func _shove() -> void:
 ## Steers the piece in a spiral towards the center. The heavy ones take longer.
 func _attract(piece: Debris, offset: Vector3, distance: float, delta: float) -> void:
 	var lightness: float = 1.0 - 0.4 * piece.mass_value / Debris.MASSES[Debris.Kind.CAR]
-	var strength: float = lerpf(1.0, 0.45, distance / PULL_RADIUS) * lightness
+	var strength: float = lerpf(1.0, 0.45, distance / pull_radius) * lightness
 	var wanted: Vector3 = offset / -distance * PULL_SPEED + _tangent(offset) * SWIRL_SPEED
 	var acceleration: Vector3 = (wanted * strength - piece.linear_velocity) * PULL_RESPONSE
 	acceleration = acceleration.limit_length(PULL_ACCELERATION * strength) - player.get_gravity()
@@ -205,21 +208,25 @@ func _move_orbits(delta: float) -> void:
 
 
 func _launch() -> void:
-	var shot: Dictionary = model.launch()
-	if shot.is_empty():
+	var shots: Array[Dictionary] = model.launch_volley()
+	if shots.is_empty():
 		return
-	var piece: Debris = _find(shot["id"])
-	_forget(piece)
 	var target: Node3D = _find_target()
 	var aimed: Vector3 = Vector3.ZERO
 	if target == null:
 		aimed = CameraRig.aim_point(player, AIM_DISTANCE, Debris.LAUNCHED_MASK)
+	for shot: Dictionary in shots:
+		_launch_piece(_find(shot["id"]), shot["damage"], target, aimed)
+
+
+func _launch_piece(piece: Debris, damage: float, target: Node3D, aimed: Vector3) -> void:
+	_forget(piece)
 	var direction: Vector3 = _shot_direction(piece.global_position, target, aimed)
 	var from: Transform3D = _unblocked(piece,
 			Transform3D(Basis.looking_at(direction), piece.global_position))
 	# From where it really starts.
 	direction = _shot_direction(from.origin, target, aimed)
-	piece.launch(from, direction, shot["damage"])
+	piece.launch(from, direction, damage)
 	launched.emit(piece)
 
 
