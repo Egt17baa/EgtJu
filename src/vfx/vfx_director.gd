@@ -499,6 +499,8 @@ func _start_warm_up() -> void:
 	black_hole.warm_up()
 	player.show_hurt(at)
 	_hurt_edge.show()
+	_tether.position = at
+	_tether.show()
 	var zone: StrikeZone = StrikeZone.new()
 	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone]
 	for enemy: Enemy in [Drone.new(), Walker.new(), Guardian.new()] as Array[Enemy]:
