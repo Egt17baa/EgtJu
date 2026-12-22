@@ -63,7 +63,7 @@ func test_it_starts_at_its_place_and_looks_at_the_first_circle() -> void:
 	await _setup(&"close_shift")
 	check(_player.global_position.distance_to(Vector3(0, 0, 22)) < 0.5, "at the start")
 	check(_player.look_yaw > 0.3, "towards the first one, on the left: %.2f" % _player.look_yaw)
-	check_eq(_hud.goal, Vector3(-14.5, 1.4, 3.5))
+	check_eq(_hud.goal, Vector3(-13.5, 1.4, 1.5))
 	check_eq(_session.point_of_interest, _hud.goal, "and so does the camera of one hand")
 	check(_session.is_harmless, "nothing hurts")
 	_teardown()
@@ -401,6 +401,68 @@ func test_eco_shines_outside_the_window() -> void:
 	_teardown()
 
 
+## With a wall or a pillar behind, the camera comes closer, until the player is below the
+## screen, and with them a strike under their feet. So each circle has room behind it, both
+## for who comes from the one before and for the camera of one hand, that turns to its look.
+func test_the_player_is_seen_in_each_circle() -> void:
+	for id: StringName in [&"close_shift", &"release_run"] as Array[StringName]:
+		await _setup(id)
+		_marks.stop()
+		var from: Vector3 = _point(_step(id)["start"])
+		for i: int in (_step(id)["marks"] as Array).size():
+			var mark: Dictionary = _step(id)["marks"][i]
+			var place: Vector3 = _point(mark["place"])
+			for spot: Vector3 in _spots(place, mark["radius"]):
+				_player.global_position = spot
+				var yaw: float = Assist.angles_to(from, place).x
+				check(_is_seen_in_play(yaw, Player.START_PITCH), "%s, circle %d, at %s, as they arrive" % [id, i + 1, spot])
+				var look: Vector3 = _point(mark["look"]) + Vector3.UP * Marks.EYE_HEIGHT
+				# The shoulder moves as it turns.
+				for turn: int in 5:
+					_player.look_yaw = Assist.angles_to(CameraRig.aim_origin(_player), look).x
+				var pitch: float = Assist.angles_to(CameraRig.aim_origin(_player), look).y
+				check(_is_seen_in_play(_player.look_yaw, pitch), "%s, circle %d, at %s, with one hand" % [id, i + 1, spot])
+			from = place
+		_teardown()
+
+
+## The middle and eight more, where a person fits.
+func _spots(place: Vector3, radius: float) -> Array[Vector3]:
+	var spots: Array[Vector3] = [place]
+	for i: int in 8:
+		spots.append(place + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * radius * 0.6)
+	var shape: SphereShape3D = SphereShape3D.new()
+	shape.radius = 0.35
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = Level.LAYER_WORLD
+	return spots.filter(func(spot: Vector3) -> bool:
+		query.transform.origin = spot + Vector3.UP * 0.8
+		return _player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty())
+
+
+## Most of the body, and half of a strike right under it, on a screen of 20:9.
+func _is_seen_in_play(yaw: float, pitch: float) -> bool:
+	var rig: CameraRig = _main.find_children("*", "CameraRig", true, false)[0]
+	_player.look_yaw = yaw
+	_player.look_pitch = clampf(pitch, Player.MIN_PITCH, Player.MAX_PITCH)
+	rig.call("_snap")
+	var body: int = 0
+	for height: float in [0.1, 0.45, 0.8, 1.15, 1.5] as Array[float]:
+		body += 1 if _is_on_screen(rig.camera, _player.global_position + Vector3.UP * height) else 0
+	var strike: int = 0
+	for i: int in 16:
+		var edge: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0) * Marks.STRIKE_RADIUS
+		strike += 1 if _is_on_screen(rig.camera, _player.global_position + edge) else 0
+	return body >= 4 and strike >= 8
+
+
+func _is_on_screen(camera: Camera3D, point: Vector3) -> bool:
+	var at: Vector3 = camera.global_transform.affine_inverse() * point
+	var slope: float = -at.z * tan(deg_to_rad(camera.fov / 2.0))
+	return at.z < -camera.near and absf(at.y) < slope and absf(at.x) < slope * 20.0 / 9.0
+
+
 func test_the_place_trembles() -> void:
 	await _setup(&"release_run")
 	var shake: CameraShake = (_main.get_node("World/Vfx") as VfxDirector).shake
@@ -482,6 +544,34 @@ func test_it_can_stop_at_any_tick() -> void:
 			_check_clean()
 		check_eq(_ends, 0, "nobody said that it was over")
 		_teardown()
+
+
+## The random ticks of the one before hardly ever fall while the core pulls.
+func test_it_can_stop_while_the_core_pulls() -> void:
+	await _setup(&"close_shift")
+	await _go_to_mark(2, Vector3(0, 0, 8))
+	await _until(func() -> bool: return _player.pull.length() > 3.0, 180)
+	check(_player.pull.length() > 3.0, "it pulls")
+	_marks.stop()
+	_check_clean()
+	_teardown()
+
+
+func test_it_can_stop_while_the_floor_is_about_to_burst() -> void:
+	await _setup(&"release_run")
+	# Around the first one there is hardly any floor for a strike.
+	await _go_to_mark(1, _point(_step(&"release_run")["marks"][1]["place"]))
+	var is_aimed: Callable = func() -> bool:
+		return (_session.get("_zones") as Array[StrikeZone]).any(func(zone: StrikeZone) -> bool: return zone.is_active())
+	await _until(is_aimed, 180)
+	check(is_aimed.call() as bool, "the floor is red")
+	var bursts: Array[Vector3] = []
+	_session.struck.connect(func(at: Vector3, _radius: float) -> void: bursts.append(at))
+	_marks.stop()
+	_check_clean()
+	await _ticks(120)
+	check(bursts.is_empty(), "and it never bursts")
+	_teardown()
 
 
 func test_a_pause_stops_everything() -> void:
