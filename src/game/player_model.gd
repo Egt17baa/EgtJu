@@ -8,6 +8,9 @@ extends Node3D
 const SCENE: PackedScene = preload("res://assets/godot_tps_demo/player.glb")
 const SCALE: float = 0.8
 const SKELETON: String = "Robot_Skeleton/Skeleton3D"
+const HURT_COLOR: Color = Color(1.0, 0.4, 0.25)
+## How far a blow moves the robot, in metres.
+const HURT_PUSH: float = 0.28
 ## Half the triangles at the distance of the camera of the game, where nobody can tell.
 const LOD_BIAS: float = 0.5
 
@@ -51,6 +54,7 @@ var has_glove: bool = true:
 var load_ratio: float = 0.0
 var overload: float = 0.0
 
+var _robot: Node3D
 var _tree: AnimationTree = AnimationTree.new()
 var _pose: Pose = Pose.new()
 var _cuff: MeshInstance3D = MeshInstance3D.new()
@@ -58,6 +62,7 @@ var _cuff_material: StandardMaterial3D = StandardMaterial3D.new()
 var _light: OmniLight3D = OmniLight3D.new()
 var _lamps: Array[StandardMaterial3D] = []
 var _lamp_energies: Array[float] = []
+var _lamp_colors: Array[Color] = []
 
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
@@ -83,6 +88,7 @@ var _dying: float = 0.0
 
 func _init() -> void:
 	var robot: Node3D = SCENE.instantiate()
+	_robot = robot
 	robot.name = "Robot"
 	robot.scale = Vector3.ONE * SCALE
 	# The model looks at +Z.
@@ -167,8 +173,16 @@ func _process(delta: float) -> void:
 	_pose.tremble = _charge * 0.012 + overload * 0.035
 	_pose.recoil = lerpf(_pose.recoil, 0.0, 1.0 - exp(-11.0 * delta))
 	_pose.hurt = _hurt
-	_hurt = move_toward(_hurt, 0.0, delta * 2.6)
+	_show_blow(delta)
 	_shine(smoothing, delta)
+
+
+## It is thrown back and burns for an instant.
+func _show_blow(delta: float) -> void:
+	var force: float = _hurt * _hurt
+	# The push is in the space of the robot, which looks the other way.
+	_robot.position = Vector3(-_pose.push.x, 0.0, -_pose.push.z) * HURT_PUSH * force
+	_hurt = move_toward(_hurt, 0.0, delta * 2.2)
 
 
 ## The cycle advances with the metres that the robot moves, so that the feet hold on to
@@ -240,8 +254,12 @@ func _shine(smoothing: float, delta: float) -> void:
 	var fault: float = maxf(_hurt * (0.55 + 0.45 * sin(_hurt * 40.0)), smoothstep(0.1, 0.5, _dying))
 	if Settings.data.reduce_flashes:
 		fault = maxf(_hurt * 0.6, _dying)
+	var burn: float = 0.0 if Settings.data.reduce_flashes else clampf((_hurt - 0.45) * 1.3, 0.0, 1.0)
 	for i: int in _lamps.size():
-		_lamps[i].emission_energy_multiplier = _lamp_energies[i] * (1.0 - fault * 0.92)
+		var power: float = _lamp_energies[i] * (1.0 - fault * 0.92)
+		_lamps[i].emission_energy_multiplier = power
+		# The whole surface burns, at the same strength whatever its lamps do.
+		_lamps[i].emission = _lamp_colors[i] + HURT_COLOR * (burn / power)
 
 
 ## Materials of its own, because its lamps change.
@@ -256,6 +274,7 @@ func _own_the_lamps(robot: Node3D) -> void:
 				copies[shared] = shared.duplicate()
 				_lamps.append(copies[shared])
 				_lamp_energies.append(copies[shared].emission_energy_multiplier)
+				_lamp_colors.append(copies[shared].emission)
 			part.set_surface_override_material(surface, copies[shared])
 
 
@@ -395,7 +414,7 @@ class Pose extends SkeletonModifier3D:
 		if hurt > 0.0:
 			var axis: Vector3 = Vector3.UP.cross(push)
 			if axis.is_normalized():
-				_turn("spine1", Basis(axis, 0.55 * hurt * hurt))
+				_turn("spine1", Basis(axis, 0.95 * hurt * hurt))
 		if recoil > 0.01:
 			_turn("chest", Basis(Vector3.UP, -0.3 * recoil))
 		_aim_arm()

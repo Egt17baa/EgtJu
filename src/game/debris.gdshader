@@ -77,5 +77,5 @@ void fragment() {
 	ROUGHNESS = orm.g;
 	METALLIC = orm.b * metallic;
 	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION = glow_color * state.y * (0.03 + 1.1 * edge * edge * edge);
+	EMISSION = glow_color * state.y * (0.02 + 0.6 * edge * edge * edge);
 }

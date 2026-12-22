@@ -337,6 +337,7 @@ func _start_warm_up() -> void:
 	(trails.next() as Trail).show()
 	_light(at, CYAN, 1.0, 5.0, 9.0)
 	black_hole.warm_up()
+	player.show_hurt(at)
 	var drone: Drone = Drone.new()
 	drone.player = player
 	drone.position = at

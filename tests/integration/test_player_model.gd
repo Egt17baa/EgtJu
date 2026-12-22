@@ -210,3 +210,29 @@ func _frames(count: int) -> void:
 	for i: int in count:
 		await tree.physics_frame
 		await tree.process_frame
+
+
+func test_a_blow_burns_and_goes_and_death_does_not_stay() -> void:
+	await _setup()
+	var reduced: bool = Settings.data.reduce_flashes
+	var lamp: StandardMaterial3D = (_model.get("_lamps") as Array[StandardMaterial3D])[0]
+	var calm: Color = lamp.emission
+	Settings.data.reduce_flashes = true
+	_player.show_hurt(Vector3(0, 0, -3))
+	await _frames(2)
+	check(lamp.emission.is_equal_approx(calm), "no flash with reduced flashes")
+	await _frames(60)
+	Settings.data.reduce_flashes = false
+	_player.show_hurt(Vector3(0, 0, -3))
+	await _frames(2)
+	check(lamp.emission.r > calm.r + 0.1, "burns, got %s" % lamp.emission)
+	await _frames(60)
+	check(lamp.emission.is_equal_approx(calm), "and goes, got %s" % lamp.emission)
+	_player.show_swallowed(0.8, Vector3(0, 2, -1))
+	await _frames(10)
+	_player.show_swallowed(0.0, Vector3.ZERO)
+	await _frames(60)
+	check_near(_model.global_position.distance_to(_player.global_position), 0.0, 0.01, "back on its feet")
+	check(_model.scale.is_equal_approx(Vector3.ONE), "and whole, got %s" % _model.scale)
+	Settings.data.reduce_flashes = reduced
+	_teardown()

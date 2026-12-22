@@ -26,7 +26,7 @@ const FADE_GAME: float = 0.3
 const SWAY: float = 0.11
 const SWAY_SECONDS: float = 14.0
 ## Where the camera points in a conversation: low, to leave them above the texts.
-const HOLD_HEIGHT: float = 0.95
+const HOLD_HEIGHT: float = 0.8
 const PROBE_GAP: float = 0.35
 ## A text is there at least this long after its last letter.
 const TEXT_REST: float = 1.2
@@ -186,7 +186,7 @@ func _show_shot(progress: float) -> void:
 
 func _show_hold() -> void:
 	var angle: float = 0.62 + SWAY * sin(_time * TAU / SWAY_SECONDS)
-	camera.global_transform = _in_front(angle, _hold_distance, 1.4, HOLD_HEIGHT if _has_bars else 1.25, _hold_side)
+	camera.global_transform = _in_front(angle, _hold_distance, 1.2, HOLD_HEIGHT if _has_bars else 1.05, _hold_side)
 
 
 ## The view that the place has for this shot, or one made up from its name.
@@ -198,13 +198,13 @@ func _framing(id: StringName) -> Transform3D:
 	# Always the same for the same name.
 	var turn: float = float(text.hash() % 1000) / 1000.0
 	if text.contains("glove") and player.has_glove:
-		return _in_front(-0.5, 1.7, 1.25, 1.05, 0.0)
+		return _in_front(-0.5, 1.6, 1.0, 0.8, 0.0)
 	if text.contains("face"):
-		return _in_front(0.2, 1.3, 1.72, 1.66, 0.0)
+		return _in_front(0.2, 1.4, 1.38, 1.3, 0.0)
 	if text.contains("back"):
-		return _in_front(PI - 0.45, 2.6, 1.95, 1.35, 0.0)
+		return _in_front(PI - 0.45, 2.4, 1.65, 1.1, 0.0)
 	if text.contains("vega") or text.begins_with("capsule"):
-		return _in_front(lerpf(-0.9, 0.9, turn), 3.0, lerpf(0.6, 1.7, turn), 1.25, 0.0)
+		return _in_front(lerpf(-0.9, 0.9, turn), 3.0, lerpf(0.5, 1.45, turn), 1.0, 0.0)
 	for outside: String in ["window", "black_hole", "station", "ship", "exit"] as Array[String]:
 		if text.contains(outside):
 			return _outwards(turn * TAU)
