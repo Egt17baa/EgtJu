@@ -4,6 +4,7 @@ extends Enemy
 ## shoots. Before each shot it stops circling and turns red.
 
 const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/drone.res")
+const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/drone_shadow.res")
 const HEALTH: float = 40.0
 const SPEED: float = 6.0
 const ACCELERATION: float = 16.0
@@ -56,10 +57,7 @@ func _ready() -> void:
 	_time = randf() * 10.0
 	# So that those that come together do not shoot together.
 	_reload = randf() * 0.8
-	_model = MeshInstance3D.new()
-	_model.mesh = MESH
-	_skin = _model
-	add_child(_model)
+	_model = _add_model(self, MESH, SHADOW)
 	_turn_towards(player.global_position, INF, 1.0)
 
 

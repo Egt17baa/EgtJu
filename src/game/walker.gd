@@ -11,6 +11,7 @@ enum State { FALLING, LANDING, WALKING, AIMING, SHOOTING, STAGGERED }
 
 const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
 const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/walker.res")
+const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/walker_shadow.res")
 const HEALTH: float = 75.0
 ## Height of its center.
 const CENTER: float = 1.15
@@ -356,11 +357,7 @@ func _build_rig() -> void:
 		if part is MeshInstance3D:
 			# The same, in a single surface.
 			part.free()
-	var model: MeshInstance3D = MeshInstance3D.new()
-	model.mesh = MESH
-	_skeleton.add_child(model)
-	model.skeleton = ^".."
-	_skin = model
+	_add_model(_skeleton, MESH, SHADOW)
 	_skeleton.add_child(_turret)
 	_animator = _rig.get_node(^"AnimationPlayer")
 	# The game moves it, not its animation.

@@ -27,6 +27,7 @@ enum Joint { HIPS_Y, HIPS_PITCH, HIPS_ROLL, CHEST_PITCH, CHEST_ROLL, CHEST_YAW, 
 		ARM_L_PITCH, ARM_L_SPREAD, ARM_L_LIFT, ARM_R_PITCH, ARM_R_SPREAD, ARM_R_LIFT, STEP, OPEN, DROOP }
 
 const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/guardian.res")
+const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/guardian_shadow.res")
 # Its skeleton, which tools/build_enemies.gd follows too. It looks at +Z, with the floor
 # at y = 0. Each bone: name, parent and pivot.
 const BONES: Array[Array] = [
@@ -742,14 +743,10 @@ func _build_rig() -> void:
 	_skeleton.rotation.y = PI
 	_skeleton.position.y = -CENTER
 	add_child(_skeleton)
-	var model: MeshInstance3D = MeshInstance3D.new()
-	model.mesh = MESH
+	var model: MeshInstance3D = _add_model(_skeleton, MESH, SHADOW)
 	# It moves out of the box of its first pose.
 	model.extra_cull_margin = 3.0
-	_skeleton.add_child(model)
-	model.skeleton = ^".."
 	model.set_instance_shader_parameter(&"painted", 1.0)
-	_skin = model
 	add_child(_heart)
 	_shadow = Look.contact_shadow(Vector2(10.5, 9.0))
 	_shadow.position.y = Look.CONTACT_HEIGHT - CENTER

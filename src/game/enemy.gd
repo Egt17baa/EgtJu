@@ -26,6 +26,9 @@ const FLASH_SECONDS: float = 0.14
 const ALERT_RATE: float = 5.0
 const CALM_RATE: float = 4.0
 const GRAVITY: float = 30.0
+## The simpler versions come sooner than the engine would choose: beyond a few metres
+## nobody tells them apart.
+const LOD_BIAS: float = 0.06
 const LOWEST: float = -3.0
 const HIGHEST: float = 40.0
 
@@ -232,6 +235,26 @@ func _turn_towards(at: Vector3, speed: float, delta: float) -> float:
 	var difference: float = angle_difference(rotation.y, atan2(-offset.x, -offset.z))
 	rotation.y += clampf(difference, -speed * delta, speed * delta)
 	return absf(difference)
+
+
+## The mesh of a robot as it is seen, and another one, much simpler, for its shadow.
+func _add_model(parent: Node3D, mesh: Mesh, shadow: Mesh) -> MeshInstance3D:
+	var model: MeshInstance3D = MeshInstance3D.new()
+	model.mesh = mesh
+	model.lod_bias = LOD_BIAS
+	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var caster: MeshInstance3D = MeshInstance3D.new()
+	caster.mesh = shadow
+	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	parent.add_child(model)
+	if parent is Skeleton3D:
+		parent.add_child(caster)
+		model.skeleton = ^".."
+		caster.skeleton = ^".."
+	else:
+		model.add_child(caster)
+	_skin = model
+	return model
 
 
 ## Something that debris hits, apart from what moves the enemy among the obstacles.

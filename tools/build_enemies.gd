@@ -124,7 +124,7 @@ func _build_walker() -> void:
 			tool.set_bones(part.bones.slice(i * 4, i * 4 + 4))
 			tool.set_weights(part.weights.slice(i * 4, i * 4 + 4))
 			_add_vertex(tool, part, i, Transform3D.IDENTITY, PLAIN)
-	_save(_finish(tool), "walker")
+	_save_robot(tool, "walker", 1.0, 0.1)
 
 
 ## Its head with the shields for wings and the cannon underneath. It looks to -Z, unlike
@@ -143,7 +143,7 @@ func _build_drone() -> void:
 		var engine: Vector3 = Vector3(side * 0.62, -0.02, 0.22)
 		_add(tool, &"tank", Transform3D(Basis(Vector3.BACK, PI / 2.0) * 0.72, engine))
 		_add_disc(tool, Transform3D(Basis(Vector3.RIGHT, PI), engine + Vector3.DOWN * 0.215), 0.12, GLOWING, PLAIN)
-	_save(_finish(tool), "drone")
+	_save_robot(tool, "drone", 0.5, 0.1)
 
 
 ## A colossus with the parts of the robot, much larger, around a core of light. The plates
@@ -183,7 +183,7 @@ func _build_guardian() -> void:
 		# Open, with the painted side to the back: only that one is pale.
 		_add(tool, &"shield_l", root * Transform3D(Basis(Vector3.UP, PI) * size, Vector3(0, size * 1.04, 0)),
 				PLATE, true)
-	_save(_finish(tool), "guardian")
+	_save_robot(tool, "guardian", 1.0, 0.13)
 
 
 ## Turns a shield so that it stretches to one side with the painted face up.
@@ -204,7 +204,10 @@ func _build_pieces() -> void:
 		var id: int = pieces.get_item_count()
 		pieces.create_item(id)
 		pieces.set_item_name(id, name)
-		pieces.set_item_mesh(id, _finish(tool, PIECE_DETAIL))
+		var piece: ArrayMesh = ArrayMesh.new()
+		piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _reduce(_arrays(tool), PIECE_DETAIL))
+		piece.surface_set_material(0, _material)
+		pieces.set_item_mesh(id, piece)
 		# Where it was in the robot.
 		pieces.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, _parts[name].center()))
 	_save(pieces, "pieces")
@@ -284,36 +287,48 @@ func _add_mesh(tool: SurfaceTool, mesh: PrimitiveMesh, at: Transform3D, uv: Vect
 		tool.add_vertex(at * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
 
 
-## With its versions for the distance. detail: keeps only the one with about that part of
-## the triangles.
-func _finish(tool: SurfaceTool, detail: float = 1.0) -> ArrayMesh:
+## A robot, with its versions for the distance, and another mesh that only throws its
+## shadow: the shadow pass costs as many triangles as the picture. The details are the
+## parts of the triangles to keep.
+func _save_robot(tool: SurfaceTool, title: String, detail: float, shadow_detail: float) -> void:
+	var arrays: Array = _arrays(tool)
+	_save(_importer(_reduce(arrays, detail) if detail < 1.0 else arrays).get_mesh(), title)
+	var shadow: ArrayMesh = ArrayMesh.new()
+	shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _reduce(arrays, shadow_detail))
+	_save(shadow, title + "_shadow")
+
+
+func _arrays(tool: SurfaceTool) -> Array:
 	tool.index()
 	tool.generate_tangents()
-	var arrays: Array = tool.commit_to_arrays()
+	return tool.commit_to_arrays()
+
+
+func _importer(arrays: Array) -> ImporterMesh:
 	var importer: ImporterMesh = ImporterMesh.new()
 	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, _material)
 	importer.generate_lods(25.0, 60.0, [])
-	if detail < 1.0:
-		var most: float = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * detail
-		for lod: int in importer.get_surface_lod_count(0):
-			var indices: PackedInt32Array = importer.get_surface_lod_indices(0, lod)
-			if indices.size() <= most or lod == importer.get_surface_lod_count(0) - 1:
-				return _only(arrays, indices)
-	return importer.get_mesh()
+	return importer
 
 
-## The mesh with other indices, without the vertices that are left over.
-func _only(arrays: Array, indices: PackedInt32Array) -> ArrayMesh:
+## With about that part of its triangles, and without the vertices that are left over.
+func _reduce(arrays: Array, detail: float) -> Array:
+	var importer: ImporterMesh = _importer(arrays)
+	var most: float = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * detail
+	var lod: int = 0
+	while lod < importer.get_surface_lod_count(0) - 1 and importer.get_surface_lod_indices(0, lod).size() > most:
+		lod += 1
 	var tool: SurfaceTool = _start()
-	for i: int in indices:
+	var is_rigged: bool = arrays[Mesh.ARRAY_BONES] != null
+	for i: int in importer.get_surface_lod_indices(0, lod):
+		if is_rigged:
+			tool.set_bones((arrays[Mesh.ARRAY_BONES] as PackedInt32Array).slice(i * 4, i * 4 + 4))
+			tool.set_weights((arrays[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array).slice(i * 4, i * 4 + 4))
 		tool.set_color((arrays[Mesh.ARRAY_COLOR] as PackedColorArray)[i])
 		tool.set_uv((arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[i])
 		tool.set_normal((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i])
 		tool.add_vertex((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
-	tool.index()
-	tool.generate_tangents()
-	tool.set_material(_material)
-	return tool.commit()
+	return _arrays(tool)
 
 
 func _save(resource: Resource, title: String) -> void:
