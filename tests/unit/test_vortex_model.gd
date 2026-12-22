@@ -186,3 +186,55 @@ func test_orbit_offsets_are_separated() -> void:
 func test_orbit_moves() -> void:
 	check(VortexModel.orbit_offset(0, 3, 0.0).distance_to(
 			VortexModel.orbit_offset(0, 3, 0.5)) > 0.1, "the orbit turns with time")
+
+
+func test_more_capacity_allows_more_load_without_hitting_less() -> void:
+	var model: VortexModel = VortexModel.new()
+	model.capacity = 150.0
+	model.try_absorb(1, 60.0)
+	model.try_absorb(2, 60.0)
+	check_near(model.load_ratio(), 0.8)
+	check_near(model.speed_multiplier(), 1.0 - VortexModel.FULL_LOAD_SLOWDOWN * 0.8)
+	check(not model.tick(10.0), "120 is not an overload")
+	check_near(model.launch()["damage"], 60.0 * VortexModel.DAMAGE_PER_MASS * 2.0)
+	model.try_absorb(3, 91.0)
+	check(model.tick(VortexModel.OVERLOAD_SECONDS), "151 is")
+
+
+func test_capacity_gained_while_overloaded_ends_the_overload() -> void:
+	var model: VortexModel = VortexModel.new()
+	model.try_absorb(1, 120.0)
+	model.tick(1.0)
+	model.capacity = 125.0
+	model.tick(0.1)
+	check_eq(model.overload_progress(), 0.0)
+
+
+func test_a_late_overload_waits_longer() -> void:
+	var model: VortexModel = VortexModel.new()
+	model.overload_seconds = 4.0
+	model.try_absorb(1, 101.0)
+	check(not model.tick(3.0), "not yet")
+	check_near(model.overload_progress(), 0.75)
+	check(model.tick(1.0), "now")
+
+
+func test_a_tough_piece_stops_several_hits() -> void:
+	var model: VortexModel = VortexModel.new()
+	model.shield_hits = 2
+	model.try_absorb(1, 5.0)
+	model.try_absorb(2, 9.0)
+	check_eq(model.shield_hit(), 1)
+	check(model.has_item(1), "it holds")
+	check_eq(model.shield_hit(), 1)
+	check(not model.has_item(1), "it breaks")
+	check_eq(model.shield_hit(), 2)
+	# A piece that comes back is as good as new.
+	model.remove(2)
+	model.try_absorb(2, 9.0)
+	model.shield_hit()
+	check(model.has_item(2), "no old damage")
+	model.release_all()
+	model.try_absorb(2, 9.0)
+	model.shield_hit()
+	check(model.has_item(2), "no old damage after letting go")

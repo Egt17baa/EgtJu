@@ -66,14 +66,15 @@ func test_each_ending_shows_only_its_own_scene() -> void:
 		check(model.is_finished, "still finished")
 
 
-func test_checkpoints_are_the_start_of_each_chapter_and_combat() -> void:
+func test_checkpoints_are_where_closing_the_app_would_hurt() -> void:
 	var model: CampaignModel = CampaignModel.new()
 	var chapter: int = 0
 	var latest: StringName = &""
 	var count: int = 0
 	while not model.is_finished:
 		var step: Dictionary = model.current()
-		var expected: bool = model.chapter != chapter or step["type"] == &"combat"
+		var expected: bool = model.chapter != chapter \
+				or step["type"] in ([&"combat", &"upgrade", &"choice"] as Array[StringName])
 		chapter = model.chapter
 		check_eq(model.is_at_checkpoint(), expected, step["id"])
 		if expected:
@@ -85,7 +86,7 @@ func test_checkpoints_are_the_start_of_each_chapter_and_combat() -> void:
 		check_eq(other.current()["id"], latest)
 		check_eq(other.chapter, model.chapter)
 		_advance(model)
-	check_eq(count, 8, "three chapters and five fights")
+	check_eq(count, 12, "three chapters, five fights, three upgrades and the choice")
 
 
 func test_restoring_goes_back_from_a_finished_campaign() -> void:

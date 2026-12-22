@@ -28,12 +28,13 @@ func has_progress() -> bool:
 
 
 ## Call it after every step, and at the start of a new game. It saves at the
-## checkpoints and on reaching the credits, which finish the campaign.
+## checkpoints and on reaching the credits, which finish the campaign. Only the first
+## time at each checkpoint: an upgrade taken there must not count if it is offered again.
 func record(campaign: CampaignModel, upgrades: UpgradeModel) -> void:
 	if campaign.is_finished or campaign.current()["type"] == &"credits":
 		is_endless_unlocked = true
 		_checkpoint = {}
-	elif campaign.is_at_checkpoint():
+	elif campaign.is_at_checkpoint() and campaign.checkpoint() != _checkpoint:
 		_checkpoint = campaign.checkpoint()
 		_levels = upgrades.levels()
 	else:

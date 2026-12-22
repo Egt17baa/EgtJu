@@ -2,8 +2,9 @@ class_name CampaignModel
 extends RefCounted
 ## Where the player is in the story. It says what comes next; others make it happen.
 
-## Besides the start of each chapter, where a closed or lost game goes on from.
-const CHECKPOINT_TYPES: Array[StringName] = [&"combat"]
+## Besides the start of each chapter, where a closed or lost game goes on from. Only a
+## combat can be lost, so losing always repeats that same combat.
+const CHECKPOINT_TYPES: Array[StringName] = [&"combat", &"upgrade", &"choice"]
 
 var story: DialogueScript
 var chapter: int = 1

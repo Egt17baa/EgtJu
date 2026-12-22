@@ -7,6 +7,8 @@ const MAX_ITEMS: int = 24
 const OVERLOAD_SECONDS: float = 2.0
 const OVERLOAD_DAMAGE: float = 30.0
 const LAUNCH_INTERVAL: float = 0.12
+## Hits that a piece stops.
+const SHIELD_HITS: int = 1
 
 const DAMAGE_PER_MASS: float = 2.0
 const FULL_LOAD_SLOWDOWN: float = 0.45
@@ -20,8 +22,15 @@ const RING_RADII: Array[float] = [1.9, 2.5, 3.1]
 const RING_TILTS: Array[float] = [0.45, -0.35, 0.2]
 const RING_SPEEDS: Array[float] = [2.6, 2.1, 1.7]
 
+## The upgrades of the campaign raise these.
+var capacity: float = CAPACITY
+var overload_seconds: float = OVERLOAD_SECONDS
+var shield_hits: int = SHIELD_HITS
+
 ## Mass by id, from oldest to newest.
 var _items: Dictionary[int, float] = {}
+## Hits that each piece has already stopped, by id.
+var _hits: Dictionary[int, int] = {}
 var _launch_cooldown: float = 0.0
 var _overload_time: float = 0.0
 var _has_burst: bool = false
@@ -43,13 +52,15 @@ func launch() -> Dictionary:
 		if _items[id] > _items[heaviest]:
 			heaviest = id
 	var mass: float = _items[heaviest]
-	var damage: float = mass * DAMAGE_PER_MASS * (1.0 + minf(load_ratio(), 1.0))
+	# By the original capacity: with more of it, the same load must not hit less.
+	var damage: float = mass * DAMAGE_PER_MASS * (1.0 + minf(load_mass() / CAPACITY, 1.0))
 	remove(heaviest)
 	_launch_cooldown = LAUNCH_INTERVAL
 	return {"id": heaviest, "mass": mass, "damage": damage}
 
 
-## Spends the lightest item to stop a hit. Returns its id, or -1 if there is none.
+## Stops a hit with the lightest item, which is spent after `shield_hits`. Returns its
+## id, or -1 if there is none; has_item() tells whether it is still there.
 func shield_hit() -> int:
 	if _items.is_empty():
 		return -1
@@ -57,13 +68,21 @@ func shield_hit() -> int:
 	for id: int in _items:
 		if _items[id] < _items[lightest]:
 			lightest = id
-	remove(lightest)
+	var hits: int = _hits.get(lightest, 0) + 1
+	_hits[lightest] = hits
+	if hits >= shield_hits:
+		remove(lightest)
 	return lightest
+
+
+func has_item(id: int) -> bool:
+	return _items.has(id)
 
 
 func remove(id: int) -> void:
 	_items.erase(id)
-	if load_mass() <= CAPACITY:
+	_hits.erase(id)
+	if load_mass() <= capacity:
 		_overload_time = 0.0
 		_has_burst = false
 
@@ -71,6 +90,7 @@ func remove(id: int) -> void:
 func release_all() -> Array[int]:
 	var ids: Array[int] = item_ids()
 	_items.clear()
+	_hits.clear()
 	_overload_time = 0.0
 	_has_burst = false
 	return ids
@@ -80,10 +100,15 @@ func release_all() -> Array[int]:
 ## the caller decides what happens to the items.
 func tick(delta: float) -> bool:
 	_launch_cooldown = maxf(_launch_cooldown - delta, 0.0)
-	if _has_burst or load_mass() <= CAPACITY:
+	if load_mass() <= capacity:
+		# The capacity may have grown during an overload.
+		_overload_time = 0.0
+		_has_burst = false
+		return false
+	if _has_burst:
 		return false
 	_overload_time += delta
-	_has_burst = _overload_time >= OVERLOAD_SECONDS - TIME_EPSILON
+	_has_burst = _overload_time >= overload_seconds - TIME_EPSILON
 	return _has_burst
 
 
@@ -96,7 +121,7 @@ func load_mass() -> float:
 
 ## 1.0 is full capacity; it goes above that when overloaded.
 func load_ratio() -> float:
-	return load_mass() / CAPACITY
+	return load_mass() / capacity
 
 
 func speed_multiplier() -> float:
@@ -104,7 +129,7 @@ func speed_multiplier() -> float:
 
 
 func overload_progress() -> float:
-	return clampf(_overload_time / OVERLOAD_SECONDS, 0.0, 1.0)
+	return clampf(_overload_time / overload_seconds, 0.0, 1.0)
 
 
 ## From oldest to newest.

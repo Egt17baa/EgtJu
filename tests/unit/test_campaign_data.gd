@@ -23,10 +23,6 @@ func test_continues_from_the_checkpoint_with_the_upgrades_it_had() -> void:
 			fights += 1
 		data.record(campaign, upgrades)
 	var at: StringName = campaign.current()["id"]
-	# Taken after the checkpoint: winning the fight again will offer it again.
-	campaign.advance()
-	upgrades.take(&"capacity")
-	data.record(campaign, upgrades)
 
 	var saved: CampaignData = _loaded()
 	check(saved.has_progress(), "something to continue")
@@ -34,11 +30,35 @@ func test_continues_from_the_checkpoint_with_the_upgrades_it_had() -> void:
 	check(saved.resume(campaign, upgrades), "resumed")
 	check_eq(campaign.current()["id"], at)
 	check_eq(upgrades.level(&"blast"), 1)
-	check_eq(upgrades.level(&"capacity"), 0)
 	# The same without going through the file, for when the player dies.
 	upgrades.take(&"capacity")
 	check(data.resume(campaign, upgrades), "resumed after dying")
 	check_eq(upgrades.level(&"capacity"), 0)
+	_remove()
+
+
+func test_closing_on_an_upgrade_offers_it_again_and_grants_only_one() -> void:
+	_remove()
+	var campaign: CampaignModel = CampaignModel.new()
+	var upgrades: UpgradeModel = UpgradeModel.new()
+	var data: CampaignData = _loaded()
+	while campaign.current()["type"] != &"upgrade":
+		campaign.advance()
+		data.record(campaign, upgrades)
+	var at: StringName = campaign.current()["id"]
+	# Closed right after taking it, even if that is recorded, or on the next step.
+	upgrades.take(&"blast")
+	data.record(campaign, upgrades)
+	_check_resumes_without_upgrades(at)
+	campaign.advance()
+	data.record(campaign, upgrades)
+	_check_resumes_without_upgrades(at)
+	# The next checkpoint is where it is kept.
+	while not campaign.is_at_checkpoint():
+		campaign.advance()
+	data.record(campaign, upgrades)
+	check(_loaded().resume(campaign, upgrades), "resumed")
+	check_eq(upgrades.level(&"blast"), 1)
 	_remove()
 
 
@@ -115,6 +135,14 @@ func test_a_broken_file_does_not_stop_a_new_game_from_being_saved() -> void:
 	data.record(CampaignModel.new(), UpgradeModel.new())
 	check(_loaded().has_progress(), "saved over it")
 	_remove()
+
+
+func _check_resumes_without_upgrades(at: StringName) -> void:
+	var campaign: CampaignModel = CampaignModel.new()
+	var upgrades: UpgradeModel = UpgradeModel.new()
+	check(_loaded().resume(campaign, upgrades), "resumed")
+	check_eq(campaign.current()["id"], at)
+	check_eq(upgrades.levels(), UpgradeModel.new().levels())
 
 
 func _check_empty(data: CampaignData, msg: String) -> void:
