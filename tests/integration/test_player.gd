@@ -265,6 +265,101 @@ func test_pending_look_is_shown_and_reset_clears_it() -> void:
 	main.free()
 
 
+func test_the_character_leaves_the_crosshair_clear() -> void:
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	var camera: Camera3D = (main.get_node("World/CameraRig") as CameraRig).camera
+	var screen: Vector2 = tree.root.get_visible_rect().size
+	for pitch: float in [0.0, Player.MIN_PITCH, Player.MAX_PITCH] as Array[float]:
+		var note: String = "at pitch %d: " % roundi(rad_to_deg(pitch))
+		player.look_pitch = pitch
+		await _ticks(3)
+		var body: Rect2 = Rect2(_on_screen(camera, player.position) / screen, Vector2.ZERO)
+		for x: float in [-0.45, 0.45] as Array[float]:
+			for y: float in [0.0, 1.85] as Array[float]:
+				body = body.expand(_on_screen(camera, player.position + Vector3(x, y, 0)) / screen)
+		check(body.end.x < 0.47, "%sclear of the center, got %s" % [note, body])
+		check(body.get_center().x > 0.3, "%snot too far to the left, got %s" % [note, body])
+		check(body.end.y < 0.98, "%sthe feet are in view, got %s" % [note, body])
+		check(body.get_center().y > 0.55, "%sbelow the center, got %s" % [note, body])
+		if pitch == 0.0:
+			check(body.get_center().y > 0.66, "in the lower third, got %s" % body)
+	main.free()
+
+
+func test_aim_origin_is_on_the_line_of_the_crosshair() -> void:
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	var camera: Camera3D = (main.get_node("World/CameraRig") as CameraRig).camera
+	# In the open, and with a wall right next to the shoulder.
+	for place: Vector3 in [Vector3.ZERO, Vector3(-19, 0, -15.0)] as Array[Vector3]:
+		player.teleport(place)
+		for yaw: float in [0.0, PI / 2.0, 2.0] as Array[float]:
+			player.look_yaw = yaw
+			player.look_pitch = -0.3
+			await _ticks(3)
+			var forward: Vector3 = -camera.global_basis.z
+			check(forward.is_equal_approx(player.aim_direction()), "the camera looks along the aim")
+			var offset: Vector3 = CameraRig.aim_origin(player) - camera.global_position
+			check(offset.cross(forward).length() < 0.02, "on the line at %s, yaw %s" % [place, yaw])
+			check(offset.dot(forward) >= -0.01, "in front of the camera")
+	main.free()
+
+
+func test_aim_point_is_what_the_crosshair_covers() -> void:
+	await _setup()
+	_player.look_pitch = deg_to_rad(-20.0)
+	var floor_point: Vector3 = CameraRig.aim_point(_player, 40.0, Arena.LAYER_WORLD)
+	check_near(floor_point.y, 0.0, 0.01, "the floor")
+	var ray: Vector3 = floor_point - CameraRig.aim_origin(_player)
+	check(ray.normalized().is_equal_approx(_player.aim_direction()), "along the aim")
+	_player.look_pitch = deg_to_rad(20.0)
+	check_near(CameraRig.aim_point(_player, 40.0, Arena.LAYER_WORLD).distance_to(
+			CameraRig.aim_origin(_player)), 40.0, 0.01, "nothing there: the full distance")
+	_player.teleport(Vector3(-19, 0, -15.0))
+	_player.look_pitch = 0.0
+	check_near(CameraRig.aim_point(_player, 40.0, Arena.LAYER_WORLD).distance_to(
+			CameraRig.aim_origin(_player)), CameraRig.MIN_AIM_DISTANCE, 0.01, "never too close")
+	_teardown()
+
+
+func test_the_camera_never_enters_the_obstacles() -> void:
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	var rig: CameraRig = main.get_node("World/CameraRig")
+	await _ticks(2)
+	var space: PhysicsDirectSpaceState3D = rig.get_world_3d().direct_space_state
+	var probe: SphereShape3D = SphereShape3D.new()
+	probe.radius = 0.24
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = probe
+	query.collision_mask = Arena.LAYER_WORLD
+	# Touching the stairwell on each side, a generator, a floodlight and a corner of the roof.
+	var places: Array[Vector3] = [
+		Vector3(-19, 0, -15.08), Vector3(-15.08, 0, -18), Vector3(-19, 0, -20.92),
+		Vector3(-22.92, 0, -18), Vector3(16, 0, 16.58), Vector3(27, 0, 27), Vector3(29.5, 0, -29.5),
+	]
+	for place: Vector3 in places:
+		for turn: int in 12:
+			for pitch: float in [Player.MIN_PITCH, 0.0, Player.MAX_PITCH] as Array[float]:
+				player.look_yaw = turn * TAU / 12.0
+				player.look_pitch = pitch
+				player.teleport(place)
+				await _ticks(1)
+				var note: String = "at %s, turn %d, pitch %.1f" % [place, turn, pitch]
+				var camera_at: Vector3 = rig.camera.global_position
+				query.transform.origin = camera_at
+				check(space.intersect_shape(query, 1).is_empty(), "the camera is inside something " + note)
+				var sight: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+						player.global_position + Vector3.UP * CameraRig.HEIGHT,
+						CameraRig.aim_origin(player), Arena.LAYER_WORLD)
+				check(space.intersect_ray(sight).is_empty(), "the shoulder is through a wall " + note)
+				sight.from = sight.to
+				sight.to = camera_at
+				check(space.intersect_ray(sight).is_empty(), "the arm is through a wall " + note)
+	main.free()
+
+
 func test_the_camera_position_is_still_interpolated() -> void:
 	var main: Node = _add_main()
 	var rig: CameraRig = main.get_node("World/CameraRig")
@@ -329,6 +424,10 @@ func _use_touch(main: Node) -> TouchInput:
 ## Pitch and yaw of the camera as rendered.
 func _shown_angles(rig: CameraRig) -> Vector3:
 	return rig.camera.get_global_transform_interpolated().basis.get_euler()
+
+
+func _on_screen(camera: Camera3D, point: Vector3) -> Vector2:
+	return camera.unproject_position(point)
 
 
 func _setup() -> void:
