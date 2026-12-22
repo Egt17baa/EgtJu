@@ -280,11 +280,11 @@ static func _build_lights() -> void:
 	ball.height = 0.84
 	ball.radial_segments = 16
 	ball.rings = 8
-	ball.material = _light(Color(1.0, 0.16, 0.02), 3.0, 0.9)
+	ball.material = _light(Color(1.0, 0.03, 0.01), 1.7, 0.9)
 	_glare_mesh = ball
 	var line: BoxMesh = BoxMesh.new()
 	line.size = Vector3.ONE
-	line.material = _light(Color(1.0, 0.1, 0.02), 2.2, 0.55)
+	line.material = _light(Color(1.0, 0.03, 0.01), 1.7, 0.55)
 	# From the origin to -Z.
 	var tool: SurfaceTool = SurfaceTool.new()
 	tool.append_from(line, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.5)))

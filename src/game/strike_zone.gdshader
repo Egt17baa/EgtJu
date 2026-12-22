@@ -15,6 +15,6 @@ void fragment() {
 	// Arrows that point inwards would be lost from the side: short marks do not.
 	float marks = step(0.8, fract(atan(at.y, at.x) / TAU * 16.0)) * step(0.72, radius) * (1.0 - rim);
 	float light = max(max(rim, front), marks * 0.7);
-	ALBEDO = mix(vec3(0.75, 0.02, 0.0), vec3(1.0, 0.09, 0.02), light) * (1.0 + light * 0.5);
+	ALBEDO = mix(vec3(0.75, 0.02, 0.0), vec3(1.0, 0.02, 0.01), light) * (1.0 + light * 0.25);
 	ALPHA = inside * clamp(0.16 + 0.34 * full + light, 0.0, 0.95);
 }

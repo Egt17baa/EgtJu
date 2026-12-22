@@ -56,7 +56,7 @@ void fragment() {
 	ALBEDO *= 1.0 - is_core * 0.8;
 	// Before it shoots all of it burns red, most of all its outline.
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION += rim_color * 0.42 * rim * rim * rim * rim * power * (1.0 - alert);
+	EMISSION += rim_color * 0.55 * rim * rim * rim * power * (1.0 - alert);
 	EMISSION += alert_color * alert * alert * (0.1 + 1.4 * rim * rim) * (1.0 - is_core);
 	EMISSION += vec3(0.75, 0.9, 1.0) * flash * (0.25 + 0.9 * rim);
 }
