@@ -25,13 +25,9 @@ const TURN_GAIN: float = 5.0
 const TURN_SLACK: float = deg_to_rad(1.2)
 ## How soon it learns how fast a target goes around the player.
 const LEAD_RATE: float = 6.0
-## Of the player to the target, over the floor. Closer than the first, the camera is beside it
-## and no way of turning shows it, so it stays as it is. It only turns at full speed from the
-## second one on, and so it does not whip round when they come out.
+## Of the player to the target, over the floor. Closer than this, the camera is beside it and
+## no way of turning shows it, so it stays as it is. Coming out, it starts from rest.
 const CLOSE: float = 2.0
-const CLEAR: float = 5.0
-## Of the full speed, right after coming out.
-const LEAST_TURN: float = 0.15
 ## Nobody wants the view to follow a single step.
 const WALK_SECONDS: float = 0.3
 
@@ -224,7 +220,6 @@ func _plan_turn(intent: PlayerIntent, delta: float) -> void:
 		wanted.y = clampf(wanted.y, Player.MIN_PITCH, Player.MAX_PITCH)
 		var distance: float = Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length()
 		is_close = distance < CLOSE
-		most *= clampf(inverse_lerp(CLOSE, CLEAR, distance), LEAST_TURN, 1.0)
 		if is_close:
 			wanted.x = now.x
 	elif _walk_time >= WALK_SECONDS:
@@ -320,11 +315,11 @@ func _is_time_to_launch(delta: float) -> bool:
 	var has_target: bool = held > 0.0 and is_valid_target(_aimed_enemy())
 	_sight_time = _sight_time + delta if has_target else 0.0
 	var pieces: int = vortex.model.item_ids().size()
-	if pieces <= vortex.model.launch_count:
+	if pieces <= 1:
 		_is_launching = false
 	elif held >= vortex.model.capacity * LAUNCH_LOAD or _load_time >= LAUNCH_PATIENCE:
 		_is_launching = true
-	if not _is_launching or _sight_time < REACTION_SECONDS or _launch_wait > 0.0:
+	if not _is_launching or pieces <= vortex.model.launch_count or _sight_time < REACTION_SECONDS or _launch_wait > 0.0:
 		return false
 	_launch_wait = LAUNCH_SECONDS
 	return true

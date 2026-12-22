@@ -456,6 +456,21 @@ func test_it_keeps_the_last_piece() -> void:
 			_teardown()
 
 
+## In the middle of a series, what comes in goes out, without filling up again first.
+func test_it_goes_on_as_soon_as_there_is_enough() -> void:
+	await _setup(SettingsData.Hands.LEFT, true, true)
+	_vortex.model.launch_count = 2
+	_dummy(Vector3(0, 3, -14)).health = 1000000.0
+	for kind: Debris.Kind in [Debris.Kind.CRATE, Debris.Kind.CRATE, Debris.Kind.CARGO, Debris.Kind.CARGO] as Array[Debris.Kind]:
+		_give(kind)
+	await _ticks(60)
+	check_eq(_vortex.model.item_ids().size(), 2, "the heavy ones, and it waits")
+	_give(Debris.Kind.CRATE)
+	await _ticks(30)
+	check_eq(_vortex.model.item_ids().size(), 1, "at once")
+	_teardown()
+
+
 func test_it_does_not_launch_when_it_makes_no_sense() -> void:
 	await _setup(SettingsData.Hands.LEFT, true, true)
 	var launched: Array[int] = [0]
