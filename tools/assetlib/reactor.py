@@ -8,8 +8,8 @@ import numpy as np
 from . import mesh
 from .bake import Emitters
 from .gltf import Part, scaling, translation, turn
+from .pieces import FLOOR, add_glowing, block, box_around, kit, loose, panel, placed, sphere, standing
 
-FLOOR = "@floor"
 CORE_Z = -19.0
 #: The arms and their sphere are bigger than in the demo, from this height.
 CORE_SCALE = 1.4
@@ -74,17 +74,12 @@ COVER = (
 )
 
 
-def loose(props, names):
-    """Pieces of the props file as if the first one stood at the origin, looking at +Z."""
-    _, world = props.nodes[names[0]]
-    frame = world.copy()
-    frame[:3, :3] /= np.linalg.norm(frame[:3, :3], axis=0)
-    back = np.linalg.inv(frame)
-    parts = [part.transformed(back) for name in names for part in props.parts(name)]
-    low = np.min([p.p.min(0) for p in parts], 0)
-    high = np.max([p.p.max(0) for p in parts], 0)
-    move = translation(-(low[0] + high[0]) / 2, -low[1], -(low[2] + high[2]) / 2)
-    return [part.transformed(move) for part in parts]
+#: Where the glove fits, at the edge of the pit (src/levels/reactor.gd knows it too).
+PEDESTAL = translation(0, 0.7, 0.9)
+#: The two entrances, with their machines: how far from the center they start, half of their
+#: width and the angle of their middle. They are taller than the camera, so they are solid.
+ENTRANCES = ((19.0, 6.6), (24.0, 9.6))
+ENTRANCE_ANGLE, ENTRANCE_END, ENTRANCE_HEIGHT = 64.5, 34.0, 6.0
 
 
 def _floor():
@@ -141,7 +136,14 @@ def _pit_deck(core):
             for part in core.parts(first)]
 
 
-def compose(core, props):
+def _cover(props, names):
+    """The big ones are smaller than they were: the camera sees over them."""
+    parts = loose(props, names)
+    scale = {"prop_container": 0.8, "prop_reactorcy": 0.86}.get(names[0][:14], 1.0)
+    return placed(parts, scaling(scale))
+
+
+def compose(core, props, kit_root):
     parts, lighter = [], {}
     for name in core.nodes:
         if name.startswith(LEFT_OUT):
@@ -170,76 +172,50 @@ def compose(core, props):
             parts.append(part.transformed(place))
     parts += _floor() + _pit_edge(core) + _pit_deck(core)
     for names, x, y, z, degrees in COVER:
-        parts += [part.transformed(translation(x, y, z) @ turn(degrees)) for part in loose(props, names)]
-    return parts
+        parts += [part.transformed(translation(x, y, z) @ turn(degrees)) for part in _cover(props, names)]
+    return (parts + placed(standing(kit(kit_root, "Prop_ItemHolder")), PEDESTAL)
+            + block("tile_painted_gun_metal", (-0.32, 0, 0.58), (0.32, 0.7, 1.22), 2.0))
 
 
-def solids(_core, props):
+def solids(_core, props, _kit_root):
     """A box around each piece of cover: its place and its size."""
     boxes = []
     for names, x, y, z, degrees in COVER:
-        points = np.concatenate([part.p for part in loose(props, names)])
-        low, high = points.min(0), points.max(0)
-        boxes.append((translation(x, y, z) @ turn(degrees) @ translation(*(low + high) / 2), high - low))
+        boxes.append(box_around(_cover(props, names), translation(x, y, z) @ turn(degrees)))
+    for side in (-1, 1):
+        for start, half in ENTRANCES:
+            place = turn(side * ENTRANCE_ANGLE) @ translation(0, ENTRANCE_HEIGHT / 2, (start + ENTRANCE_END) / 2)
+            boxes.append((place, np.array([half * 2, ENTRANCE_HEIGHT, ENTRANCE_END - start])))
+    boxes.append((translation(0, 0.57, 0.9), np.array([0.8, 1.14, 0.7])))
     return boxes
-
-
-def _sphere(center, radius, rings=10):
-    lat = np.linspace(0, np.pi, rings + 1)
-    lon = np.linspace(0, 2 * np.pi, rings * 2 + 1)
-    p = np.stack([np.outer(np.sin(lat), np.cos(lon)), np.outer(np.cos(lat), np.ones_like(lon)),
-                  np.outer(np.sin(lat), np.sin(lon))], 2) * radius + center
-    a, b, c, d = p[:-1, :-1], p[1:, :-1], p[1:, 1:], p[:-1, 1:]
-    quads = np.concatenate([np.stack([a, c, b], 2).reshape(-1, 3, 3), np.stack([a, d, c], 2).reshape(-1, 3, 3)])
-    normal = np.cross(quads[:, 1] - quads[:, 0], quads[:, 2] - quads[:, 0])
-    flip = (normal * (quads.mean(1) - center)).sum(1) < 0
-    quads[flip] = quads[flip][:, ::-1]
-    return quads
-
-
-def _panel(center, half_x, half_z):
-    """A lamp that looks down."""
-    x, y, z = center
-    a, b, c, d = ((x - half_x, y, z - half_z), (x + half_x, y, z - half_z), (x + half_x, y, z + half_z),
-                  (x - half_x, y, z + half_z))
-    return np.array([[a, b, c], [a, c, d]], float)
 
 
 def emitters(parts, surfaces):
     """What lights the bake: the core, lamps out of sight and everything that glows."""
     result = Emitters()
-    result.add(_sphere(np.array([0, CORE_HEIGHT, CORE_Z]), CORE_RADIUS), CORE_LIGHT, 40)
+    result.add(sphere(np.array([0, CORE_HEIGHT, CORE_Z]), CORE_RADIUS), CORE_LIGHT, 40)
     # Work lamps over the floor: neutral light, so that the fight can be read.
-    result.add(_panel((0, 24, 12), 10, 8), np.array([0.86, 0.95, 1.0]) * 7.5, 24)
+    result.add(panel((0, 24, 12), 10, 8), np.array([0.86, 0.95, 1.0]) * 7.5, 24)
     # Each side of the room has the blue of its column, against the orange of the core.
     for side in (-1, 1):
-        result.add(_panel((side * 24, 19, -9), 4, 4), np.array([0.12, 0.72, 1.0]) * 26.0, 24)
-        result.add(_panel((side * 22, 21, 12), 5, 6), np.array([0.40, 0.78, 1.0]) * 11.0, 16)
+        result.add(panel((side * 24, 19, -9), 4, 4), np.array([0.12, 0.72, 1.0]) * 26.0, 24)
+        result.add(panel((side * 22, 21, 12), 5, 6), np.array([0.40, 0.78, 1.0]) * 11.0, 16)
     # The far side, which only had the orange light of the core.
-    result.add(_panel((0, 21, 27), 13, 2.5), np.array([0.30, 0.72, 1.0]) * 14.0, 24)
-    corners, radiance = [], []
-    for part in parts:
-        surface = surfaces[part.material.replace(FLOOR, "")]
-        if surface.emission:
-            uv = part.uv[part.tris]
-            light = np.mean([surface.sample("emission", uv.mean(1) + (uv[:, i] - uv.mean(1)) * 0.6)
-                             for i in range(3)], 0) * surface.energy
-        elif any(surface.glow):
-            light = np.broadcast_to(np.array(surface.glow) ** 2.2 * surface.energy, (len(part.tris), 3))
-        else:
-            continue
-        lit = light.sum(1) > 0.05
-        corners.append(part.p[part.tris[lit]] + part.n[part.tris[lit]] * 0.03)
-        radiance.append(light[lit] * surface.power)
-    result.add(np.concatenate(corners), np.concatenate(radiance), 96)
+    result.add(panel((0, 21, 27), 13, 2.5), np.array([0.30, 0.72, 1.0]) * 14.0, 24)
+    add_glowing(result, parts, surfaces)
     return result
 
 
+def can_walk(x, z):
+    """src/levels/reactor.gd has the same limits."""
+    return (np.hypot(x, z) < 27.3) & (np.hypot(x, z - CORE_Z) > 18.8)
+
+
 def eyes():
-    """Places from where the room can be seen: the camera of the game and the ones of the scenes."""
+    """Places from where the scenes of the story see the room."""
     rng = np.random.default_rng(3)
     result = []
-    while len(result) < 110:
+    while len(result) < 50:
         x, z = rng.uniform(-30, 30, 2)
         if np.hypot(x, z) < 30 and np.hypot(x, z - CORE_Z) > 17.5:
             result.append((x, rng.choice([0.6, 1.8, 3.0, 3.6]), z))
@@ -254,9 +230,8 @@ def edge_limit(points):
     return np.where(near, 1.1, 2.4)
 
 
-
-def core_seen_from(eye, directions, distances):
-    """The sphere of the core, which is not in the model of the room."""
+def seen_outside(eye, directions, distances):
+    """What is not in the model of the room and the reflections show: the sphere of the core."""
     path = np.array([0, CORE_HEIGHT, CORE_Z]) - eye
     along = directions @ path
     miss = np.sqrt(np.maximum(path @ path - along ** 2, 0.0))

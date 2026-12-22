@@ -12,7 +12,7 @@ from PIL import Image
 
 MEDIAN = (70, 110)
 DARK, MAX_DARK = 20, 15.0
-#: The core takes up to 3% of the screen in the views of the showcase.
+#: What may be: the core, the lamps and the ring of light of the black hole. No view needs more.
 BURNT, MAX_BURNT = 250, 2.0
 
 

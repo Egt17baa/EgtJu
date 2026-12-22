@@ -8,14 +8,17 @@ extends Node3D
 const CONTACT_SHADER: Shader = preload("res://src/levels/contact.gdshader")
 ## Over the floor, so that they do not flicker together.
 const CONTACT_HEIGHT: float = 0.015
-const LOW: StringName = &"low"
-const MEDIUM: StringName = &"medium"
-const HIGH: StringName = &"high"
 ## Render layers. What moves stays in the first one, the default.
 const LAYER_MOVING: int = 1
 const LAYER_FLOOR: int = 1 << 1
 const LAYER_ROOM: int = 1 << 2
 const FLOOR_MARK: String = "_floor"
+## Of the parts that the low quality leaves out: small things that leave no hole.
+const DETAIL_MARK: String = "_detail"
+const ROOM_SHADER: Shader = preload("res://src/levels/room.gdshader")
+const FLOOR_SHADER: Shader = preload("res://src/levels/room_floor.gdshader")
+const ROOM_SHADER_LOW: Shader = preload("res://src/levels/room_low.gdshader")
+const FLOOR_SHADER_LOW: Shader = preload("res://src/levels/room_floor_low.gdshader")
 
 # What all the levels share, so that they look like the same station. It is played on
 # phones, often in daylight: the middle of any view has to be around 70-110 of 255, with
@@ -33,6 +36,7 @@ const FILL: float = 0.17
 const AMBIENT: float = 1.15
 const FOG_COLOR: Color = Color(0.2, 0.25, 0.32)
 const FOG_DENSITY: float = 0.005
+const VOLUMETRIC_DENSITY: float = 0.0008
 
 static var _contact_mesh: QuadMesh
 
@@ -41,6 +45,7 @@ var key: DirectionalLight3D = DirectionalLight3D.new()
 
 var _lamps: Array[OmniLight3D] = []
 var _materials: Array[ShaderMaterial] = []
+var _details: Array[MeshInstance3D] = []
 
 
 ## surroundings: a panorama of the level, which lights what moves and shines on the metals.
@@ -66,6 +71,8 @@ func _init(surroundings: Texture2D) -> void:
 	environment.fog_light_color = FOG_COLOR
 	environment.fog_density = FOG_DENSITY
 	environment.fog_sky_affect = 0.0
+	# Only to see the beams of the lamps: the default would fill the room with smoke.
+	environment.volumetric_fog_density = VOLUMETRIC_DENSITY
 	environment.ssao_radius = 0.7
 	environment.ssao_intensity = 2.6
 	environment.glow_enabled = true
@@ -118,12 +125,14 @@ func dress(model: Node3D, values: Dictionary[StringName, Variant]) -> void:
 		# The baked light has their shadows.
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.layers = LAYER_ROOM
+		if part.name.contains(DETAIL_MARK):
+			_details.append(part)
 		for surface: int in part.mesh.get_surface_count():
 			var material: ShaderMaterial = part.mesh.surface_get_material(surface) as ShaderMaterial
 			if material == null:
 				push_error("%s has no level material" % part.name)
 				continue
-			if material.resource_name.ends_with(FLOOR_MARK):
+			if _is_floor(material):
 				part.layers = LAYER_FLOOR
 			if material not in _materials:
 				_materials.append(material)
@@ -147,17 +156,37 @@ func add_lamp(at: Vector3, color: Color, energy: float, reach: float) -> OmniLig
 	return lamp
 
 
-func apply_quality(quality: StringName) -> void:
-	var is_high: bool = quality == HIGH
-	key.shadow_enabled = quality != LOW
-	environment.glow_enabled = quality != LOW
+func apply_quality(quality: SettingsData.Quality) -> void:
+	var is_high: bool = quality == SettingsData.Quality.HIGH
+	key.shadow_enabled = quality != SettingsData.Quality.LOW
+	environment.glow_enabled = quality != SettingsData.Quality.LOW
 	environment.glow_intensity = 0.9 if is_high else 0.75
 	# The Mobile renderer has none of these.
 	var has_all: bool = is_high and _is_forward_plus()
 	environment.ssao_enabled = has_all
 	environment.volumetric_fog_enabled = has_all
+	var is_low: bool = quality == SettingsData.Quality.LOW
+	for detail: MeshInstance3D in _details:
+		detail.visible = not is_low
+	for material: ShaderMaterial in _materials:
+		if _is_floor(material):
+			material.shader = FLOOR_SHADER_LOW if is_low else FLOOR_SHADER
+		else:
+			material.shader = ROOM_SHADER_LOW if is_low else ROOM_SHADER
 	for lamp: OmniLight3D in _lamps:
 		lamp.light_volumetric_fog_energy = 0.35 if has_all else 0.0
+
+
+## Turns the fixed parts and their lamps down, from 1, as usual, to 0.
+func dim(light: float, lamps: float) -> void:
+	for material: ShaderMaterial in _materials:
+		material.set_shader_parameter(&"light_energy", light)
+		material.set_shader_parameter(&"reflection_energy", light)
+		material.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
+
+
+func _is_floor(material: ShaderMaterial) -> bool:
+	return material.resource_name.ends_with(FLOOR_MARK)
 
 
 func _is_forward_plus() -> bool:

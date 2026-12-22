@@ -71,7 +71,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ================================================================================
 assets/quaternius
 
-Textures of the Modular SciFi MegaKit (standard version) by Quaternius, dedicated to the public domain under
+Pieces and textures of the Modular SciFi MegaKit (standard version) by Quaternius, dedicated to the public domain under
 CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 From https://quaternius.com/packs/modularscifimegakit.html
 SHA-256 of the zip: 4ca9acbc7a13e7baa48e24c4853b779889b7ab21587004c36668826e705c8a10

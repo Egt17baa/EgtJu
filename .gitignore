@@ -14,3 +14,6 @@
 *.jks
 *.p12
 export_credentials.cfg
+
+# Python
+__pycache__/

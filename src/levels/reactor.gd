@@ -3,10 +3,6 @@ extends Level
 ## The reactor room: a round hall with the captive fragment to the north, over its pit.
 ## tools/assetlib/reactor.py places and lights what is seen; the measures here follow it.
 
-const MODEL: PackedScene = preload("res://assets/godot_tps_demo/reactor/reactor.glb")
-const SURROUNDINGS: Texture2D = preload("res://assets/godot_tps_demo/reactor/surroundings.hdr")
-const FLOOR_LIGHT: Texture2D = preload("res://assets/godot_tps_demo/reactor/floor_light.png")
-const FLOOR_FLOW: Texture2D = preload("res://assets/godot_tps_demo/reactor/floor_flow.png")
 const CORE_SHADER: Shader = preload("res://src/levels/core.gdshader")
 const HALO_SHADER: Shader = preload("res://src/levels/halo.gdshader")
 const DUST_SHADER: Shader = preload("res://src/levels/dust.gdshader")
@@ -19,7 +15,7 @@ const AMBER: Color = Color(1.0, 0.55, 0.22)
 const CYAN: Color = Color(0.3, 0.85, 1.0)
 
 ## How far one can walk from the center of the room, and how close to the core.
-const ROOM_RADIUS: float = 28.5
+const ROOM_RADIUS: float = 27.7
 const PIT_RADIUS: float = 18.4
 const HEIGHT: float = 20.0
 const LIMIT_SIDES: int = 24
@@ -29,48 +25,50 @@ const DUST_COUNT: int = 160
 ## The same as in its shader.
 const DUST_HEIGHT: float = 14.0
 
+## Where the glove fits, and how high it stays.
+const PEDESTAL: Vector3 = Vector3(0.0, 0.0, 0.9)
+const GLOVE_HEIGHT: float = 1.32
+## How asleep the reactor is from each shot on.
+const SLEEP_IN_SHOTS: Dictionary[StringName, float] = {&"reactor_dims": 0.5, &"reactor_dark": 1.0}
+## The shots of the story look up, where it is darker, except the ones of a face.
+const SHOT_LIGHT: float = 1.6
+const FACE_LIGHT: float = 1.1
+const KEY_ENERGY: float = 1.35
+const CORE_ENERGY: float = 1.7
+const HALO_STRENGTH: float = 0.55
+
 var core: MeshInstance3D
 
-var _model: Node3D
+var _core_material: ShaderMaterial = ShaderMaterial.new()
+var _halo_material: ShaderMaterial = ShaderMaterial.new()
+var _sleep: float = 0.0
 
 
 func _ready() -> void:
 	bounds = AABB(Vector3(-ROOM_RADIUS, -1.0, -ROOM_RADIUS), Vector3(ROOM_RADIUS * 2.0, HEIGHT, ROOM_RADIUS * 2.0))
-	_add_look()
+	_add_model("reactor", 36.0, Vector3(0.0, 3.0, 6.0), Vector2(33.0, 28.0))
+	_add_lights()
 	_add_core()
 	_add_dust()
 	_add_colliders()
 	_add_markers()
 	_add_shots()
-	apply_quality(Look.MEDIUM)
+	apply_quality(SettingsData.Quality.MEDIUM)
 
 
-func is_inside(point: Vector3) -> bool:
-	var ground: Vector2 = Vector2(point.x, point.z)
-	return ground.length() < ROOM_RADIUS and ground.distance_to(Vector2(0.0, CORE_POSITION.z)) > PIT_RADIUS \
-			and super(point)
+## The room is round, and so is the pit.
+func edge_distance(ground: Vector2) -> float:
+	return minf(ROOM_RADIUS - ground.length(), ground.distance_to(Vector2(0.0, CORE_POSITION.z)) - PIT_RADIUS)
 
 
-func _add_look() -> void:
-	look = Look.new(SURROUNDINGS)
-	add_child(look)
-	_model = MODEL.instantiate()
-	add_child(_model)
-	look.dress(_model, {
-		&"surroundings": SURROUNDINGS,
-		&"surroundings_eye": Vector3(0.0, 3.0, 6.0),
-		&"room_size": Vector2(33.0, 28.0),
-		&"floor_light": FLOOR_LIGHT,
-		&"floor_flow": FLOOR_FLOW,
-		&"floor_half": 36.0,
-	})
-	look.environment.volumetric_fog_density = 0.0018
+func _add_lights() -> void:
+	look.environment.volumetric_fog_density = 0.0012
 	look.environment.volumetric_fog_albedo = Color(1.0, 0.85, 0.7)
 	look.environment.volumetric_fog_length = 60.0
 	# From the core, a little higher than it really is, so that shadows are not endless.
 	look.key.look_at_from_position(Vector3(0.0, 19.0, -19.0), Vector3(0.0, 0.0, 6.0))
 	look.key.light_color = AMBER.lerp(Color.WHITE, 0.9)
-	look.key.light_energy = 1.35
+	look.key.light_energy = KEY_ENERGY
 	look.add_lamp(CORE_POSITION + Vector3(0.0, 0.0, 3.0), AMBER.lerp(Color.WHITE, 0.25), 3.0, 48.0)
 	for side: float in [-1.0, 1.0] as Array[float]:
 		look.add_lamp(Vector3(side * 21.0, 9.0, -9.0), CYAN, 3.0, 30.0)
@@ -79,16 +77,15 @@ func _add_look() -> void:
 
 
 func _add_core() -> void:
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = CORE_SHADER
-	material.set_shader_parameter(&"noise_a", CORE_NOISE_A)
-	material.set_shader_parameter(&"noise_b", CORE_NOISE_B)
+	_core_material.shader = CORE_SHADER
+	_core_material.set_shader_parameter(&"noise_a", CORE_NOISE_A)
+	_core_material.set_shader_parameter(&"noise_b", CORE_NOISE_B)
 	var sphere: SphereMesh = SphereMesh.new()
 	sphere.radius = CORE_RADIUS
 	sphere.height = CORE_RADIUS * 2.0
 	sphere.radial_segments = 48
 	sphere.rings = 24
-	sphere.material = material
+	sphere.material = _core_material
 	core = MeshInstance3D.new()
 	core.name = "Core"
 	core.mesh = sphere
@@ -97,12 +94,11 @@ func _add_core() -> void:
 	core.layers = Look.LAYER_ROOM
 	add_child(core)
 
-	var halo_material: ShaderMaterial = ShaderMaterial.new()
-	halo_material.shader = HALO_SHADER
-	halo_material.set_shader_parameter(&"core_radius", CORE_RADIUS)
+	_halo_material.shader = HALO_SHADER
+	_halo_material.set_shader_parameter(&"core_radius", CORE_RADIUS)
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2.ONE * CORE_RADIUS * HALO_SIZE
-	quad.material = halo_material
+	quad.material = _halo_material
 	var halo: MeshInstance3D = MeshInstance3D.new()
 	halo.name = "Halo"
 	halo.mesh = quad
@@ -145,32 +141,91 @@ func _add_colliders() -> void:
 				Vector3(TAU * (ROOM_RADIUS + 2.0) / LIMIT_SIDES, HEIGHT, 2.0))
 		_add_limit(Transform3D(turned, Vector3(0.0, HEIGHT / 2.0, CORE_POSITION.z) + out * (PIT_RADIUS - 1.0)),
 				Vector3(TAU * PIT_RADIUS / LIMIT_SIDES, HEIGHT, 2.0))
-	_add_solids_of(_model)
+	# A lid: what is thrown up would go over the walls.
+	_add_limit(Transform3D(Basis.IDENTITY, Vector3(0.0, HEIGHT + 1.5, 0.0)), Vector3(80.0, 3.0, 80.0))
+	_add_solids_of_model()
 
 
 func _add_markers() -> void:
-	player_start = _add_marker(Vector3(0.0, 0.0, 22.0), CORE_POSITION, "PlayerStart")
-	for at: Vector2 in [Vector2(-7, 2), Vector2(7, 1), Vector2(-15, 9), Vector2(16, 8), Vector2(-20, 1),
-			Vector2(20, 2), Vector2(0, 8)] as Array[Vector2]:
-		enemy_spawns.append(_add_marker(Vector3(at.x, 0.0, at.y), player_start.position, "EnemySpawn"))
-	for at: Vector2 in [Vector2(-5, 19), Vector2(5, 18.5), Vector2(-8, 11), Vector2(6, 11), Vector2(-17, 13),
-			Vector2(16, 17), Vector2(1, 3), Vector2(-3, 6), Vector2(13, 8), Vector2(-12, 1), Vector2(10, 22),
-			Vector2(-9, 22)] as Array[Vector2]:
-		debris_spawns.append(_add_marker(Vector3(at.x, 0.0, at.y), Vector3.ZERO, "DebrisSpawn"))
+	start = _add_marker(Vector3(0.0, 0.0, 22.0), CORE_POSITION, "PlayerStart")
+	_add_spawns([Vector2(-7, 2), Vector2(4.5, 2.5), Vector2(-14.5, 3.5), Vector2(15.5, 2), Vector2(-14, -1), Vector2(16, -1.5),
+			Vector2(0, 8)], [Vector2(-5, 19), Vector2(5, 18.5), Vector2(-8, 11), Vector2(6.5, 12), Vector2(-9.5, 14.5),
+			Vector2(12, 19), Vector2(1, 3), Vector2(-3, 6), Vector2(13, 8), Vector2(-12, 1), Vector2(10, 22),
+			Vector2(-9, 22)])
 
 
-## Those of the core show it alone; those of VEGA-7 expect the player at player_start.
 func _add_shots() -> void:
-	var start: Vector3 = player_start.position
-	var chest: Vector3 = start + Vector3.UP * 1.3
+	_add_view_of(start.position, "")
 	_add_shot(&"reactor_wide", Vector3(-9.0, 2.2, 25.0), Vector3(0.0, 8.0, -19.0))
+	_add_shot(&"reactor_glimpse", Vector3(3.0, 2.0, 25.5), Vector3(0.0, 9.5, -19.0))
 	_add_shot(&"reactor_cage", Vector3(6.5, 3.0, 1.0), CORE_POSITION + Vector3.DOWN * 1.5)
 	_add_shot(&"guardian_rises", Vector3(-5.5, 0.9, 8.0), Vector3(0.0, 4.5, -6.0))
 	_add_shot(&"guardian_down", Vector3(5.0, 4.0, 9.0), Vector3(-0.5, 1.0, 0.0))
 	_add_shot(&"reactor_heart", Vector3(0.0, 8.5, 0.5), CORE_POSITION)
-	_add_shot(&"glove_in_cage", start + Vector3(1.9, 2.1, 3.0), CORE_POSITION + Vector3.DOWN * 3.0)
-	_add_shot(&"vega_face", start + Vector3(0.7, 1.5, -2.1), chest)
 	_add_shot(&"reactor_dims", Vector3(12.0, 5.0, 6.0), CORE_POSITION)
 	_add_shot(&"reactor_dark", Vector3(0.0, 5.5, 26.0), Vector3(0.0, 8.0, -19.0))
 	_add_shot(&"cage_opens", Vector3(-8.0, 2.0, 1.5), CORE_POSITION)
 	_add_shot(&"reactor_free", Vector3(0.0, 1.6, 6.0), CORE_POSITION + Vector3.UP)
+	# To close it, they put the glove in its place, at the edge of the pit.
+	_add_view_of(PEDESTAL + Vector3(0.0, 0.0, 3.0), "/close")
+	_add_stand([&"glove_in_cage", &"reactor_dims"], PEDESTAL + Vector3(0.0, 0.0, 1.5), CORE_POSITION)
+	_add_shot(&"glove_in_cage", PEDESTAL + Vector3(2.1, 1.9, 3.4), CORE_POSITION + Vector3.DOWN * 4.5)
+	_add_extra(_create_glove(), [&"glove_in_cage", &"reactor_dims", &"reactor_dark"])
+
+
+func _add_view_of(feet: Vector3, ending: String) -> void:
+	_add_stand([StringName("vega_face" + ending)], feet, CORE_POSITION)
+	_add_shot(StringName("vega_face" + ending), feet + Vector3(0.9, 1.5, -1.7), feet + Vector3.UP * 1.3)
+
+
+## The cuff of VEGA-7, on its own and lit.
+func _create_glove() -> Node3D:
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = Color(0.1, 0.12, 0.15)
+	material.emission_enabled = true
+	material.emission = CYAN
+	material.emission_energy_multiplier = 2.2
+	var ring: TorusMesh = TorusMesh.new()
+	ring.inner_radius = 0.1
+	ring.outer_radius = 0.17
+	ring.material = material
+	var glove: Node3D = Node3D.new()
+	glove.name = "Glove"
+	glove.position = PEDESTAL + Vector3.UP * GLOVE_HEIGHT
+	for height: float in [-0.08, 0.08] as Array[float]:
+		var cuff: MeshInstance3D = MeshInstance3D.new()
+		cuff.mesh = ring
+		cuff.position.y = height
+		glove.add_child(cuff)
+	return glove
+
+
+func begin_shot(id: StringName, ending: StringName) -> void:
+	# Once it goes out, it stays like that for the rest of the story.
+	var is_awake: bool = id.is_empty() or (id == &"glove_in_cage" and _sleep == 0.0)
+	_sleep = 0.0 if id.is_empty() else maxf(_sleep, SLEEP_IN_SHOTS.get(id, 0.0))
+	super(id, ending)
+	for extra: Node3D in _extras:
+		# Until then, they are still wearing it.
+		extra.visible = extra.visible and not is_awake
+	var is_free: bool = id == &"reactor_free"
+	core.position = CORE_POSITION + (Vector3.UP * 2.0 if is_free else Vector3.ZERO)
+	core.scale = Vector3.ONE * (1.2 if is_free else 1.0)
+	var fire: float = 1.35 if is_free else 1.0 - 0.9 * _sleep
+	_core_material.set_shader_parameter(&"energy", CORE_ENERGY * fire)
+	_halo_material.set_shader_parameter(&"strength", HALO_STRENGTH * fire)
+	var light: float = 1.0 if id.is_empty() else FACE_LIGHT if id == &"vega_face" else SHOT_LIGHT
+	look.dim(light * (1.0 - 0.2 * _sleep), 1.0 - 0.35 * _sleep)
+	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * _sleep)
+
+
+## With the reactor asleep nobody is there any more: they are behind the camera.
+func stand(id: StringName) -> Transform3D:
+	return start.transform if id == &"glove_in_cage" and _sleep > 0.0 else super(id)
+
+
+func shot(id: StringName) -> Transform3D:
+	if id == &"glove_in_cage" and _sleep > 0.0:
+		var from: Vector3 = PEDESTAL + Vector3(0.5, GLOVE_HEIGHT + 0.35, 1.9)
+		return Transform3D(Basis.looking_at(PEDESTAL + Vector3(0.0, GLOVE_HEIGHT + 0.1, 0.0) - from), from)
+	return super(id)

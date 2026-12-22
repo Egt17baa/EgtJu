@@ -1,6 +1,10 @@
 // What the fixed parts of a level look like. Their light comes baked, from
 // tools/import_assets.py, so it costs nothing to compute; the lights of the scene only
 // add to it. The reflections come from a panorama of the room, seen from its center.
+//
+// Shaders that include it can define, before: FLOOR, for the floor, whose light is in a
+// texture seen from above, with sharp shadows; and CHEAP, for the low quality: no relief,
+// and reflections that do not depend on the place.
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -10,6 +14,7 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform float metallic = 0.5;
 uniform float roughness = 1.0;
 uniform float normal_scale = 1.0;
+/// 0 if nothing glows in it: then its texture is not even read.
 uniform float emission_energy = 0.0;
 
 /// Set for the whole level by Look.
@@ -27,7 +32,12 @@ const float LIGHT_RANGE = 6.0;
 const float LIGHT_GAMMA = 2.2;
 /// Under 1, the metals keep some of their own color: they reflect only a panorama.
 const float METAL_DARKNESS = 0.75;
+#ifdef CHEAP
+// Without relief, they would shine all at once.
+const float MAX_REFLECTION = 0.8;
+#else
 const float MAX_REFLECTION = 4.0;
+#endif
 const float SURROUNDINGS_LODS = 6.0;
 
 vec3 decode_light(vec3 stored) {
@@ -52,12 +62,16 @@ vec3 safe_normalize(vec3 v, vec3 otherwise) {
 
 /// What a ray from a point of the room sees, blurred.
 vec3 reflection(vec3 from, vec3 ray, float blur) {
+#ifdef CHEAP
+	vec3 seen = ray;
+#else
 	// Where it leaves the cylinder of the room.
 	float a = max(dot(ray.xz, ray.xz), 1e-4);
 	float b = dot(from.xz, ray.xz);
 	float side = (-b + sqrt(max(b * b - a * (dot(from.xz, from.xz) - room_size.x * room_size.x), 0.0))) / a;
 	float flat_end = ((ray.y > 0.0 ? room_size.y : 0.0) - from.y) / (abs(ray.y) < 1e-3 ? 1e-3 : ray.y);
 	vec3 seen = normalize(from + ray * min(side, max(flat_end, 0.5)) - surroundings_eye);
+#endif
 	vec2 uv = vec2(atan(seen.x, -seen.z) / TAU + 0.5, acos(clamp(seen.y, -1.0, 1.0)) / PI);
 	vec3 found = textureLod(surroundings, uv, blur * SURROUNDINGS_LODS).rgb;
 	// Never so bright that it burns the floor, but with its color.
@@ -79,4 +93,59 @@ vec3 baked(vec3 light, vec3 direction, float one_sided, vec3 plain_normal, vec3 
 	float open = clamp(dot(arriving, vec3(0.4)) * 2.5, 0.0, 1.0);
 	vec3 mirrored = reflection(from, reflect(-view, normal), sqrt(orm.g)) * open * reflection_energy;
 	return arriving * albedo * (1.0 - orm.b * METAL_DARKNESS) * orm.r + mirrored * fresnel * orm.r;
+}
+
+#ifdef FLOOR
+uniform sampler2D floor_light : filter_linear, repeat_disable;
+uniform sampler2D floor_flow : filter_linear, repeat_disable;
+/// Half of the side of the square that the textures cover.
+uniform float floor_half = 36.0;
+#else
+varying vec3 light_direction;
+#endif
+
+varying vec3 world_position;
+
+void vertex() {
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifndef FLOOR
+	light_direction = decode_direction(UV2);
+#endif
+}
+
+void fragment() {
+	vec3 albedo = texture(albedo_map, UV).rgb * tint;
+	vec3 orm = texture(orm_map, UV).rgb * vec3(1.0, roughness, metallic);
+	vec3 normal = NORMAL;
+#ifndef CHEAP
+	vec3 bump = texture(normal_map, UV).rgb * 2.0 - 1.0;
+	bump.xy *= normal_scale;
+	bump.z = sqrt(max(1.0 - dot(bump.xy, bump.xy), 0.0));
+	normal = safe_normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z, VIEW);
+#endif
+	mat3 to_world = mat3(INV_VIEW_MATRIX);
+#ifdef FLOOR
+	vec2 place = world_position.xz / (floor_half * 2.0) + 0.5;
+	vec3 light = texture(floor_light, place).rgb;
+	vec3 flow = texture(floor_flow, place).rgb * 2.0 - 1.0;
+	float one_sided = length(flow);
+	flow /= max(one_sided, 0.01);
+	vec3 plain = vec3(0.0, 1.0, 0.0);
+#else
+	vec3 light = COLOR.rgb;
+	vec3 flow = safe_normalize(light_direction, vec3(0.0, 1.0, 0.0));
+	float one_sided = COLOR.a;
+	vec3 plain = to_world * NORMAL;
+#endif
+	vec3 glow = vec3(0.0);
+	if (emission_energy > 0.0) {
+		glow = texture(emission_map, UV).rgb * emission_energy * lamp_energy;
+	}
+	ALBEDO = albedo;
+	METALLIC = orm.b;
+	ROUGHNESS = orm.g;
+	AO = orm.r;
+	EMISSION = glow + baked(decode_light(light), flow, one_sided, plain, to_world * normal, to_world * VIEW,
+			world_position, albedo, orm);
+	NORMAL = normal;
 }

@@ -83,17 +83,28 @@ def read_tps_surfaces(root):
 def read_megakit_surfaces(root):
     """The trim sheets of Quaternius' Modular SciFi MegaKit, with the names of its materials."""
     textures, result = Path(root) / "Textures", {}
-    for name, sheet, color in (("MI_Trim_01", "T_Trim_01", ""), ("MI_Trim_02", "T_Trim_02", ""),
-                               ("MI_Trim_03", "T_Trim_03", ""), ("MI_Trim_02_Blue", "T_Trim_02", "_Blue"),
-                               ("MI_Trim_02_Red", "T_Trim_02", "_Red"), ("MI_Trim_01_Red", "T_Trim_01", "_Red")):
+    for name, sheet, color in (("MI_Trim_01", "Trim_01", ""), ("MI_Trim_02", "Trim_02", ""),
+                               ("MI_Trim_03", "Trim_03", ""), ("MI_PaddedWall", "PaddedWall", "")):
         surface = Surface(name)
-        surface.albedo = textures / f"{sheet}_BaseColor{color}.png"
-        surface.orm = textures / f"{sheet}_ORM.png"
-        surface.normal = textures / f"{sheet}_Normal.png"
-        if sheet == "T_Trim_01":
-            surface.emission = textures / "T_Trim_01_Emissive.png"
+        surface.albedo = textures / f"T_{sheet}_BaseColor{color}.png"
+        surface.orm = textures / f"T_{sheet}_ORM.png"
+        surface.normal = textures / f"T_{sheet}_Normal.png"
         surface.metallic = 0.6
         result[name] = surface
+    result["MI_Trim_01"].emission = textures / "T_Trim_01_Emissive.png"
+    result["MI_PaddedWall"].emission = textures / "T_PaddingWall_Emissive.png"
+    cables = Surface("MI_Trim_03_Cables")
+    cables.albedo, cables.orm, cables.normal = (textures / f"T_Trim_03_{kind}.png" for kind in ("Cables", "ORM", "Normal"))
+    result[cables.name] = cables
+    for name, color, glow, energy, power in (("kit_black", (0.03, 0.03, 0.035), None, 1.0, 1.0),
+                                             ("kit_light", (0.8, 0.8, 0.8), (1.0, 0.97, 0.9), 2.2, 4.0),
+                                             ("kit_glass", (0.5, 0.6, 0.65), None, 1.0, 1.0),
+                                             ("kit_screen", (0.02, 0.1, 0.12), (0.25, 0.85, 1.0), 1.6, 1.5)):
+        flat = Surface(name)
+        flat.color, flat.energy, flat.power, flat.roughness = color, energy, power, 0.4
+        if glow:
+            flat.glow = glow
+        result[name] = flat
     return result
 
 
@@ -150,6 +161,14 @@ def model_import(path, materials, lods=True, animation_fps=30):
                         f"meshes/generate_lods={'true' if lods else 'false'}",
                         f"meshes/create_shadow_meshes={'true' if lods else 'false'}", "meshes/light_baking=0",
                         f"animation/fps={animation_fps}", '_subresources={\n"materials": {\n' + table + "\n}\n}"])
+
+
+def save_shape(part, target):
+    """The triangles as something solid."""
+    points = np.round(part.p[part.tris].reshape(-1), 2) + 0.0
+    text = ", ".join(f"{value:g}" for value in points)
+    target.write_text('[gd_resource type="ConcavePolygonShape3D" format=3]\n\n[resource]\n'
+                      f"data = PackedVector3Array({text})\n")
 
 
 def _resource(kind, external, sub, lines):

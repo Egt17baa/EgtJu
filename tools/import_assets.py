@@ -4,7 +4,7 @@
     python3 -m pip install numpy pillow scipy embreex fast-simplification
     git clone https://github.com/godotengine/tps-demo       (at the commit in TPS_COMMIT)
     # and https://quaternius.com/packs/modularscifimegakit.html, unzipped
-    python3 tools/import_assets.py --tps PATH --megakit PATH [--only props|characters|reactor|audio] [--draft]
+    python3 tools/import_assets.py --tps PATH --megakit PATH [--only props|characters|audio|LEVEL] [--draft]
 
 It needs ffmpeg too, for the audio.
 It writes the models, the reduced textures, the materials, the light baked for each level
@@ -21,7 +21,8 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import audio, bake, gltf, mesh, reactor, surfaces  # noqa: E402
+from assetlib import audio, bake, gltf, mesh, play, reactor, surfaces  # noqa: E402
+from assetlib.pieces import FLOOR, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
 TPS_COMMIT = "a82f15448e9b015440d3bbdf5e10801b260c4e9f"
@@ -42,7 +43,7 @@ and of level/level_music.ogg (level_*), cut on the bar so that they can be repea
 again. The .wav files are sounds of the door, the red robot and the player: cut, in mono, without what is under
 45 Hz and with another volume. The game plays some of them at other speeds and through filters.
 """
-KIT_SOURCE = """Textures of the Modular SciFi MegaKit (standard version) by Quaternius, dedicated to the public domain under
+KIT_SOURCE = """Pieces and textures of the Modular SciFi MegaKit (standard version) by Quaternius, dedicated to the public domain under
 CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 From https://quaternius.com/packs/modularscifimegakit.html
 SHA-256 of the zip: 4ca9acbc7a13e7baa48e24c4853b779889b7ab21587004c36668826e705c8a10
@@ -93,8 +94,16 @@ FAR_TRIANGLES_OF = {
 }
 NOT_DEBRIS = ("light_stick",)
 PALETTE_SIZE = 32
+#: Places of the camera of the game from where what can be seen is decided.
+EYES = 500
 #: Textures whose red becomes teal.
-COOLER = (("tile_tech_panels_color", "albedo"),)
+COOLER = (("tile_tech_panels_color", "albedo"), ("container2", "albedo"), ("MI_Trim_01", "emission"))
+#: Of things that are small, plain or seen from afar: half of the size is enough for how they shine.
+PLAIN = ("scificar", "container2", "container3", "container4", "mid_cargo_box", "door", "door_reactor", "column",
+         "train_texture", "trim_misc_2", "trim_emission_lights", "reactor_emitter", "reactor_cylinder", "tile_rivet_panels",
+         "tile_tech_panels_color", "set_asphalt")
+#: The levels, and the models of the demo that each one is made of.
+LEVELS = {"reactor": (reactor, ("core", "props", "megakit"))}
 
 
 def log(text):
@@ -115,6 +124,11 @@ class Library:
         light = surfaces.Surface("floor_light")
         light.color, light.glow, light.energy, light.power = (0.3, 0.5, 0.55), (0.2, 0.85, 1.0), 1.7, 1.5
         self.all["floor_light"] = light
+        solar = surfaces.Surface("solar_panel")
+        for kind in ("albedo", "orm", "normal"):
+            setattr(solar, kind, getattr(self.all["tile_tech_panels"], kind))
+        solar.tint, solar.metallic, solar.roughness = (0.22, 0.5, 1.25), 0.3, 0.45
+        self.all["solar_panel"] = solar
         self._adjust()
 
     def _adjust(self):
@@ -133,6 +147,8 @@ class Library:
                 "tile_default_metal": dict(tint=(0.86, 0.95, 1.0)),
                 "tile_simple_floor": dict(tint=(0.57, 0.63, 0.71), metallic=0.55, roughness=0.8),
                 "tile_scifi_floor_panel": dict(tint=(0.75, 0.86, 1.0)),
+                "MI_Trim_02": dict(tint=(0.72, 0.93, 0.95)),
+                "set_asphalt": dict(tint=(1.6, 1.68, 1.95)),
                 "trim_pipes": dict(color=(0.16, 0.15, 0.17), metallic=0.4, roughness=0.45),
                 "tile_black_plastic": dict(color=(0.12, 0.125, 0.16), roughness=0.4),
                 "tile_glass": dict(energy=1.0, metallic=0.2, color=(0.35, 0.45, 0.5))}
@@ -152,7 +168,7 @@ class Library:
                 continue
             target = self.out(surface) / "textures" / (source.stem.lower() + ".png")
             if not target.exists():
-                surfaces.save_texture(source, target, size, normal=kind == "normal",
+                surfaces.save_texture(source, target, size // 2 if kind == "orm" and surface.name in PLAIN else size, normal=kind == "normal",
                                       cooler=(surface.name, kind) in COOLER)
             files[kind] = res(target)
         return files
@@ -162,7 +178,7 @@ def save_palette(names, library, folder):
     rows = {"albedo": np.zeros((4, PALETTE_SIZE, 3)), "orm": np.ones((4, PALETTE_SIZE, 3)),
             "emission": np.zeros((4, PALETTE_SIZE, 3))}
     for index, name in enumerate(names):
-        surface = library.all[name.replace(reactor.FLOOR, "")]
+        surface = library.all[name.replace(FLOOR, "")]
         rows["albedo"][:, index] = surface.color
         rows["orm"][:, index] = (1.0, surface.roughness, surface.metallic)
         # Up to an energy of 4, in the square root to keep the dim ones.
@@ -185,7 +201,16 @@ def build_level(name, layout, library, sources, draft):
     parts = mesh.merge(layout.compose(*sources))
     log(f"{name}: {sum(len(p.tris) for p in parts)} triangles")
     corners = np.concatenate([p.p[p.tris] for p in parts])
-    seen = bake.visible_triangles(corners, layout.eyes(), rng, samples=2 if draft else 5)
+    solids, eyes = layout.solids(*sources), layout.eyes()
+    feet = play.places(layout, solids, 6000, rng)
+    if len(feet):
+        shoulder, back = play.views(feet, rng)
+        blocker = play.camera_blockers(parts, solids, shoulder, back)
+        surfaces.save_shape(blocker, folder / "blocker.tres")
+        log(f"{name}: {len(blocker.tris)} triangles stop the camera")
+        cameras = play.camera_eyes(bake.Tracer(np.concatenate([blocker.p[blocker.tris], play.box_triangles(solids)])), shoulder, back)
+        eyes = np.concatenate([eyes, cameras[:EYES]])
+    seen = bake.visible_triangles(corners, eyes, rng, samples=2 if draft else 5)
     kept, start = [], 0
     for part in parts:
         mask = seen[start:start + len(part.tris)]
@@ -202,10 +227,10 @@ def build_level(name, layout, library, sources, draft):
     _, first, where = np.unique(np.concatenate([np.round(points, 2), np.round(normals, 1)], 1) + 0.0, axis=0,
                                 return_index=True, return_inverse=True)
     where = where.reshape(-1)
-    plain = lambda material: library.all[material.replace(reactor.FLOOR, "")]
+    plain = lambda material: library.all[material.replace(FLOOR, "")]
     albedo = np.concatenate([np.tile(np.clip(plain(p.material).mean_albedo() * 1.5 + 0.03, 0, 0.8), (len(p.tris), 1))
                              for p in parts])
-    lamps = layout.emitters(parts, {p.material.replace(reactor.FLOOR, ""): plain(p.material) for p in parts})
+    lamps = layout.emitters(parts, {p.material.replace(FLOOR, ""): plain(p.material) for p in parts})
     light, flow, tracer, look_up = bake.bake(points[tris], points[first], normals[first], where[tris], albedo, lamps,
                                              bounces=2 if draft else 4, samples=48 if draft else 144, log=log)
     save_floor(folder, layout, tracer, look_up, lamps, draft)
@@ -219,16 +244,16 @@ def build_level(name, layout, library, sources, draft):
     for part in parts:
         extras[part.material] = part, color[start:start + len(part.p)], uv2[start:start + len(part.p)]
         start += len(part.p)
-    save_room(name, folder, extras, library, layout.solids(*sources))
+    save_room(name, folder, extras, library, solids)
 
 
 def save_room(name, folder, extras, library, solids):
     """The model, by material and by quarter of the room, so that what is behind is not drawn."""
-    names = sorted(m for m in extras if library.all[m.replace(reactor.FLOOR, "")].is_flat)
+    names = sorted(m for m in extras if library.all[m.replace(FLOOR, "")].is_flat)
     flat, flat_files = save_palette(names, library, folder)
     writer, groups, materials = gltf.Writer(), {}, {}
     for material, (part, color, uv2) in extras.items():
-        floor = reactor.FLOOR if material.endswith(reactor.FLOOR) else ""
+        floor = FLOOR if material.endswith(FLOOR) else ""
         if material in names:
             part = gltf.Part("flat" + floor, part.p, part.n, np.tile([(names.index(material) + 0.5) / PALETTE_SIZE, 0.5],
                                                                       (len(part.p), 1)), part.tris)
@@ -236,22 +261,24 @@ def save_room(name, folder, extras, library, solids):
     for material, pieces in sorted(groups.items()):
         whole = mesh.merge([p for p, _, _ in pieces])[0]
         color, uv2 = np.concatenate([c for _, c, _ in pieces]), np.concatenate([u for _, _, u in pieces])
-        base = material.replace(reactor.FLOOR, "")
+        base = material.replace(FLOOR, "")
         surface, files = (flat, flat_files) if base == "flat" else (library.all[base], None)
         files = files or library.textures(surface)
-        clean = material.replace(reactor.FLOOR, "_floor").lower()
+        clean = material.replace(FLOOR, "_floor").lower()
         target = folder / "materials" / f"{clean}.tres"
-        surfaces.save_room_material(surface, files, target, floor=material.endswith(reactor.FLOOR))
+        surfaces.save_room_material(surface, files, target, floor=material.endswith(FLOOR))
         materials[clean] = res(target)
         centers = whole.centers()
+        small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat"))
         quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
         # Few triangles are not worth more draw calls.
         if len(whole.tris) < 2500:
             quarter[:] = 0
+        quarter[small if small.sum() > 300 else small & False] = 9
         for index in np.unique(quarter):
             used, tris = np.unique(whole.tris[quarter == index], return_inverse=True)
             piece = gltf.Part(clean, whole.p[used], whole.n[used], whole.uv[used], tris.reshape(-1, 3))
-            writer.add_mesh(f"{clean}_{index}", [(piece, {"color": color[used], "uv2": uv2[used]})])
+            writer.add_mesh(f"{clean}_detail" if index == 9 else f"{clean}_{index}", [(piece, {"color": color[used], "uv2": uv2[used]})])
     calls = len(writer.json["nodes"])
     for index, (place, size) in enumerate(solids):
         writer.add_box(f"solid_{index}", place, size)
@@ -312,7 +339,7 @@ def save_panorama(folder, layout, parts, plain, tracer, look_up, draft):
             colors[hits[mine]] += surface.sample("emission", uv[mine]) * surface.energy * 1.5
         elif any(surface.glow):
             colors[hits[mine]] += np.array(surface.glow) ** 2.2 * surface.energy * 1.5
-    colors += layout.core_seen_from(eye, directions, np.where(triangle >= 0, found["tfar"], 1e9))
+    colors += layout.seen_outside(eye, directions, np.where(triangle >= 0, found["tfar"], 1e9))
     bake.write_hdr(folder / "surroundings.hdr", colors.reshape(height, width, 3))
     surfaces.texture_import(folder / "surroundings.hdr", compressed=False)
     log("surroundings")
@@ -320,25 +347,32 @@ def save_panorama(folder, layout, parts, plain, tracer, look_up, draft):
 
 def build_props(library):
     source = gltf.Source(library.tps / "level/geometry/models/props.glb")
-    writer, used = gltf.Writer(), set()
-    props = {name: reactor.loose(source, pieces) for name, pieces in PROPS.items()}
-    props |= {name: reactor.loose(gltf.Source(library.tps / path), (node,)) for name, (path, node) in MORE_PROPS.items()}
+    props = {name: loose(source, pieces) for name, pieces in PROPS.items()}
+    props |= {name: loose(gltf.Source(library.tps / path), (node,)) for name, (path, node) in MORE_PROPS.items()}
     library.all["EvilRobo"] = robot_surface(library.tps)
     library.all["flying_forklift"] = forklift_surface(library.tps)
+    models, wanted = {}, dict(PROP_TRIANGLES)
     for name, pieces in props.items():
+        models[name] = pieces
+        if name not in NOT_DEBRIS:
+            models[f"{name}_far"] = pieces
+            wanted[f"{name}_far"] = FAR_TRIANGLES_OF.get(name, FAR_TRIANGLES)
+    save_loose("props", models, library, wanted)
+
+
+def save_loose(title, models, library, wanted):
+    """A model with a mesh for each thing that the game moves. wanted: the most triangles of each one."""
+    writer, used = gltf.Writer(), set()
+    for name, pieces in models.items():
         whole = mesh.merge(pieces)
-        parts = reduced(whole, PROP_TRIANGLES.get(name))
+        parts = reduced(whole, wanted.get(name))
         log(f"{name}: {triangles(whole)} triangles, now {triangles(parts)}")
         writer.add_mesh(name, [(mesh.weld(part), None) for part in parts])
-        if name not in NOT_DEBRIS:
-            far = reduced(whole, FAR_TRIANGLES_OF.get(name, FAR_TRIANGLES))
-            log(f"{name}_far: {triangles(far)}")
-            writer.add_mesh(f"{name}_far", [(mesh.weld(part), None) for part in far])
         used |= {part.material for part in parts}
-    path = TPS_OUT / "props.glb"
+    path = TPS_OUT / f"{title}.glb"
     writer.save(path)
     surfaces.model_import(path, {name: standard(library, name) for name in used})
-    log(f"props: {path.stat().st_size / 1e6:.1f} MB")
+    log(f"{title}: {path.stat().st_size / 1e6:.1f} MB")
 
 
 def triangles(parts):
@@ -404,11 +438,16 @@ def build_characters(library):
         log(f"{name}: {path.stat().st_size / 1e6:.1f} MB")
 
 
+def sources_of(name, tps, megakit):
+    return [megakit if model == "megakit" else gltf.Source(tps / "level/geometry/models" / f"{model}.glb")
+            for model in LEVELS[name][1]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tps", type=Path, required=True)
     parser.add_argument("--megakit", type=Path, required=True, help="the folder with Textures and glTF")
-    parser.add_argument("--only", choices=("props", "characters", "reactor", "audio"))
+    parser.add_argument("--only", choices=("props", "characters", "audio", *LEVELS))
     parser.add_argument("--draft", action="store_true")
     options = parser.parse_args()
     commit = subprocess.run(["git", "-C", options.tps, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
@@ -430,9 +469,10 @@ def main():
         for name in ("core_inner_noise", "core_inner_noise2"):
             surfaces.save_texture(options.tps / "level/textures/structure/Core" / f"{name}.png",
                                   TPS_OUT / "textures" / f"{name}.png", size=512, gray=True)
-        models = options.tps / "level/geometry/models"
-        build_level("reactor", reactor, library,
-                    (gltf.Source(models / "core.glb"), gltf.Source(models / "props.glb")), options.draft)
+    for name, (layout, _) in LEVELS.items():
+        if options.only in (None, name):
+            sources = sources_of(name, options.tps, options.megakit)
+            build_level(name, layout, library, sources, options.draft)
 
 
 if __name__ == "__main__":
