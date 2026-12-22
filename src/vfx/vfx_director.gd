@@ -34,6 +34,11 @@ const DEATH_SLOW_SECONDS: float = 0.7
 ## Moment of the player's end when the hole collapses, in real seconds.
 const COLLAPSE_SECONDS: float = 0.62
 const FLASH_FADE: float = 3.2
+## The red of the edges when the player is hurt: its opacity, also with reduced flashes,
+## and the seconds that it takes to appear in that case.
+const HURT_EDGE: float = 0.6
+const HURT_EDGE_REDUCED: float = 0.3
+const HURT_EDGE_RISE: float = 0.15
 ## From this load on, sparks jump between the hole and the pieces.
 const ARC_LOAD: float = 0.45
 const ARC_SECONDS: float = 0.14
@@ -55,6 +60,9 @@ var lights: EffectPool
 var wreckage: Wreckage = Wreckage.new()
 
 var _flash: ColorRect
+var _hurt_edge: ColorRect
+## Seconds since the red of the edges started.
+var _hurt_time: float = PlayerModel.BURN_SECONDS
 var _dummies: Array[Node] = []
 var _arc_time: float = 0.0
 ## Real seconds since the player's end; negative while alive.
@@ -105,6 +113,7 @@ func _process(delta: float) -> void:
 	if _flash.visible:
 		_flash.color.a -= FLASH_FADE * real
 		_flash.visible = _flash.color.a > 0.0
+	_fade_hurt_edge(delta)
 	_add_arcs(delta)
 	if _death_time >= 0.0:
 		_play_death(real)
@@ -299,6 +308,9 @@ func _on_blasted(at: Vector3, radius: float) -> void:
 func _on_player_hurt(_amount: float) -> void:
 	shake.add(0.5)
 	player.show_hurt(session.hurt_from)
+	# It never starts again before it ends, so there are not more than two a second.
+	if _hurt_time >= PlayerModel.BURN_SECONDS:
+		_hurt_time = 0.0
 
 
 func _on_game_over(_score: int, _best: int) -> void:
@@ -313,6 +325,8 @@ func _on_restarted() -> void:
 	_death_time = -1.0
 	player.show_swallowed(0.0, Vector3.ZERO)
 	_flash.hide()
+	_hurt_time = PlayerModel.BURN_SECONDS
+	_hurt_edge.hide()
 	# The first game starts during the warm-up, which has to be seen whole.
 	if is_warm:
 		_clear()
@@ -380,6 +394,15 @@ func _flash_screen(amount: float) -> void:
 	_flash.show()
 
 
+func _fade_hurt_edge(delta: float) -> void:
+	_hurt_time = minf(_hurt_time + delta, PlayerModel.BURN_SECONDS)
+	var strength: float = PlayerModel.burn_at(_hurt_time) * HURT_EDGE
+	if Settings.data.reduce_flashes:
+		strength = PlayerModel.burn_at(_hurt_time) * HURT_EDGE_REDUCED * minf(_hurt_time / HURT_EDGE_RISE, 1.0)
+	_hurt_edge.visible = strength > 0.0
+	(_hurt_edge.material as ShaderMaterial).set_shader_parameter(&"strength", strength)
+
+
 ## 1 next to the player, and almost nothing across the roof.
 func _nearness(at: Vector3) -> float:
 	return clampf(1.0 - at.distance_to(player.global_position) / 35.0, 0.15, 1.0)
@@ -402,6 +425,14 @@ func _add_flash() -> void:
 	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_flash.hide()
 	canvas.add_child(_flash)
+	_hurt_edge = ColorRect.new()
+	_hurt_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hurt_edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var red: ShaderMaterial = ShaderMaterial.new()
+	red.shader = preload("res://src/vfx/hurt_edge.gdshader")
+	_hurt_edge.material = red
+	_hurt_edge.hide()
+	canvas.add_child(_hurt_edge)
 
 
 ## Draws every kind of effect, of enemy and of shot in front of the camera.
@@ -421,6 +452,7 @@ func _start_warm_up() -> void:
 	_light(at, CYAN, 1.0, 5.0, 9.0)
 	black_hole.warm_up()
 	player.show_hurt(at)
+	_hurt_edge.show()
 	var zone: StrikeZone = StrikeZone.new()
 	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone]
 	for enemy: Enemy in [Drone.new(), Walker.new(), Guardian.new()] as Array[Enemy]:

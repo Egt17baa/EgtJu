@@ -199,6 +199,27 @@ func test_reduced_flashes() -> void:
 	_teardown()
 
 
+func test_a_blow_turns_the_edges_of_the_screen_red() -> void:
+	await _setup()
+	var edge: ColorRect = _vfx.get("_hurt_edge")
+	var reduced: bool = Settings.data.reduce_flashes
+	var peaks: Array[float] = []
+	for soft: bool in [false, true] as Array[bool]:
+		Settings.data.reduce_flashes = soft
+		_vfx.call("_on_player_hurt", 20.0)
+		var peak: float = 0.0
+		for i: int in 40:
+			await _frames(1)
+			if edge.visible:
+				peak = maxf(peak, (edge.material as ShaderMaterial).get_shader_parameter(&"strength") as float)
+		peaks.append(peak)
+		check(not edge.visible, "it goes")
+	check(peaks[0] > 0.5, "it is seen, got %.2f" % peaks[0])
+	check(peaks[1] > 0.2 and peaks[1] < peaks[0] * 0.6, "softer with reduced flashes, got %.2f" % peaks[1])
+	Settings.data.reduce_flashes = reduced
+	_teardown()
+
+
 func test_effects_are_recycled() -> void:
 	await _setup()
 	for i: int in 5:

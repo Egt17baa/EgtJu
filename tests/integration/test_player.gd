@@ -295,7 +295,12 @@ func test_pending_look_is_shown_and_reset_clears_it() -> void:
 	main.free()
 
 
+## On a 16:9 screen, whatever size other tests leave: the narrower the screen, the further
+## to the left the character is. The box is as wide as the robot running. The arm with the
+## glove goes further, up to 0.74 m, and still does not reach the center.
 func test_the_character_leaves_the_crosshair_clear() -> void:
+	var window: Vector2i = tree.root.size
+	tree.root.size = Vector2i(1280, 720)
 	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var camera: Camera3D = (main.get_node("World/CameraRig") as CameraRig).camera
@@ -315,6 +320,7 @@ func test_the_character_leaves_the_crosshair_clear() -> void:
 		if pitch == 0.0:
 			check(body.get_center().y > 0.66, "in the lower third, got %s" % body)
 	main.free()
+	tree.root.size = window
 
 
 func test_aim_origin_is_on_the_line_of_the_crosshair() -> void:

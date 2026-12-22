@@ -217,17 +217,24 @@ func test_a_blow_burns_and_goes_and_death_does_not_stay() -> void:
 	var reduced: bool = Settings.data.reduce_flashes
 	var lamp: StandardMaterial3D = (_model.get("_lamps") as Array[StandardMaterial3D])[0]
 	var calm: Color = lamp.emission
-	Settings.data.reduce_flashes = true
-	_player.show_hurt(Vector3(0, 0, -3))
-	await _frames(2)
-	check(lamp.emission.is_equal_approx(calm), "no flash with reduced flashes")
-	await _frames(60)
-	Settings.data.reduce_flashes = false
-	_player.show_hurt(Vector3(0, 0, -3))
-	await _frames(2)
-	check(lamp.emission.r > calm.r + 0.1, "burns, got %s" % lamp.emission)
-	await _frames(60)
-	check(lamp.emission.is_equal_approx(calm), "and goes, got %s" % lamp.emission)
+	var white: Color = lamp.albedo_color
+	for reduced_flashes: bool in [true, false] as Array[bool]:
+		Settings.data.reduce_flashes = reduced_flashes
+		_player.show_hurt(Vector3(0, 0, -3))
+		await _frames(3)
+		check(lamp.albedo_color.r > lamp.albedo_color.g * 3.0, "turns red, got %s" % lamp.albedo_color)
+		check_eq(lamp.emission.r > calm.r + 0.05, not reduced_flashes, "shines unless reduced, got %s" % lamp.emission)
+		await _frames(60)
+		check(lamp.emission.is_equal_approx(calm) and lamp.albedo_color.is_equal_approx(white), "and it goes")
+	# Hit on every frame, which the game never does.
+	var rises: int = 0
+	var last: Color = lamp.albedo_color
+	for frame: int in 120:
+		_player.show_hurt(Vector3(0, 0, -3))
+		await _frames(1)
+		rises += int(last.g - lamp.albedo_color.g > 0.1)
+		last = lamp.albedo_color
+	check(rises >= 3 and rises <= 5, "two flashes a second at most, got %d in 2 s" % rises)
 	_player.show_swallowed(0.8, Vector3(0, 2, -1))
 	await _frames(10)
 	_player.show_swallowed(0.0, Vector3.ZERO)

@@ -12,7 +12,7 @@ extends Node3D
 const DISTANCE: float = 5.4
 ## High enough to see over the orbiting debris, and above the obstacles.
 const HEIGHT: float = 2.85
-const SHOULDER: float = 1.0
+const SHOULDER: float = 1.1
 const FOV: float = 72.0
 ## The camera keeps this far from solid objects. It covers the corners of the near
 ## plane up to a screen of 3:1. On one of 32:9 they stick out 4 cm.

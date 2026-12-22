@@ -8,7 +8,11 @@ extends Node3D
 const SCENE: PackedScene = preload("res://assets/godot_tps_demo/player.glb")
 const SCALE: float = 0.8
 const SKELETON: String = "Robot_Skeleton/Skeleton3D"
-const HURT_COLOR: Color = Color(1.0, 0.4, 0.25)
+const HURT_COLOR: Color = Color(1.0, 0.1, 0.06)
+## A blow turns it red for this long, the first part of it whole.
+const BURN_SECONDS: float = 0.5
+const BURN_HOLD: float = 0.16
+const HURT_SHINE: float = 0.8
 ## How far a blow moves the robot, in metres.
 const HURT_PUSH: float = 0.28
 ## Half the triangles at the distance of the camera of the game, where nobody can tell.
@@ -63,6 +67,7 @@ var _light: OmniLight3D = OmniLight3D.new()
 var _lamps: Array[StandardMaterial3D] = []
 var _lamp_energies: Array[float] = []
 var _lamp_colors: Array[Color] = []
+var _lamp_albedos: Array[Color] = []
 
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
@@ -83,6 +88,8 @@ var _cycle: float = 0.0
 var _shown_load: float = 0.0
 var _pulse: float = 0.0
 var _hurt: float = 0.0
+## Seconds since it started to burn.
+var _burn_time: float = BURN_SECONDS
 var _dying: float = 0.0
 
 
@@ -141,6 +148,9 @@ func show_launch() -> void:
 ## from: where it came from, in world space.
 func show_hurt(from: Vector3) -> void:
 	_hurt = 1.0
+	# It never starts again before it ends, so there are not more than two flashes a second.
+	if _burn_time >= BURN_SECONDS:
+		_burn_time = 0.0
 	var push: Vector3 = (global_position - from) * Vector3(1, 0, 1)
 	# In the space of the skeleton, that looks at +Z.
 	_pose.push = (push * Basis(Vector3.UP, rotation.y + PI)).normalized()
@@ -152,6 +162,12 @@ func show_dying(amount: float) -> void:
 	_dying = amount
 	if amount <= 0.0:
 		_hurt = 0.0
+		_burn_time = BURN_SECONDS
+
+
+## How red it is, from 0 to 1, this long after a blow.
+static func burn_at(time: float) -> float:
+	return 1.0 - smoothstep(BURN_HOLD, BURN_SECONDS, time)
 
 
 func _process(delta: float) -> void:
@@ -251,15 +267,18 @@ func _shine(smoothing: float, delta: float) -> void:
 	_light.light_color = color
 	_light.light_energy = (energy - 1.0) * 0.5
 	# A hit makes its lamps fail for a moment, and they go out with it.
-	var fault: float = maxf(_hurt * (0.55 + 0.45 * sin(_hurt * 40.0)), smoothstep(0.1, 0.5, _dying))
-	if Settings.data.reduce_flashes:
-		fault = maxf(_hurt * 0.6, _dying)
-	var burn: float = 0.0 if Settings.data.reduce_flashes else clampf((_hurt - 0.45) * 1.3, 0.0, 1.0)
+	var fault: float = maxf(_hurt * 0.8, smoothstep(0.1, 0.5, _dying))
+	_burn_time = minf(_burn_time + delta, BURN_SECONDS)
+	var burn: float = burn_at(_burn_time)
+	# With reduced flashes the surface turns red, but it does not shine.
+	var shine: float = 0.0 if Settings.data.reduce_flashes else burn * HURT_SHINE
 	for i: int in _lamps.size():
 		var power: float = _lamp_energies[i] * (1.0 - fault * 0.92)
 		_lamps[i].emission_energy_multiplier = power
 		# The whole surface burns, at the same strength whatever its lamps do.
-		_lamps[i].emission = _lamp_colors[i] + HURT_COLOR * (burn / power)
+		_lamps[i].emission = _lamp_colors[i] + HURT_COLOR * (shine / power)
+		# Over its white, more light would only look pink.
+		_lamps[i].albedo_color = _lamp_albedos[i].lerp(HURT_COLOR, burn * 0.9)
 
 
 ## Materials of its own, because its lamps change.
@@ -275,6 +294,7 @@ func _own_the_lamps(robot: Node3D) -> void:
 				_lamps.append(copies[shared])
 				_lamp_energies.append(copies[shared].emission_energy_multiplier)
 				_lamp_colors.append(copies[shared].emission)
+				_lamp_albedos.append(copies[shared].albedo_color)
 			part.set_surface_override_material(surface, copies[shared])
 
 
