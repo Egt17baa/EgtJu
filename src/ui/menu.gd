@@ -11,6 +11,8 @@ const GAP: int = 12
 const VEIL: Color = Color(NeonTheme.INK, 0.7)
 
 var buttons: Array[NeonButton] = []
+## If the B button of a gamepad goes back from it.
+var closes_with_b: bool = false
 var area: SafeArea = SafeArea.new()
 var panel: PanelContainer = PanelContainer.new()
 var column: VBoxContainer = VBoxContainer.new()
@@ -45,6 +47,14 @@ func _ready() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), VEIL)
+
+
+func _input(event: InputEvent) -> void:
+	# Esc and the back button of Android come from Main.
+	if closes_with_b and is_visible_in_tree() and event.is_action_pressed(&"ui_cancel") \
+			and not event.is_action(&"pause"):
+		get_viewport().set_input_as_handled()
+		go_back()
 
 
 func _notification(what: int) -> void:
@@ -104,7 +114,7 @@ func _enable() -> void:
 
 
 func _focus(control: Control) -> void:
-	control.grab_focus(NeonTheme.hides_focus())
+	control.grab_focus(LastInput.hides_focus())
 
 
 func _add_label(label: Label) -> Label:

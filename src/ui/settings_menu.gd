@@ -27,6 +27,7 @@ var _sample: AudioStreamPlayer = AudioStreamPlayer.new()
 
 func _ready() -> void:
 	super()
+	closes_with_b = true
 	column.add_theme_constant_override(&"separation", 8)
 	add_title("Ajustes", 40)
 	quality_button = add_button("", _next_quality)
@@ -48,13 +49,6 @@ func _ready() -> void:
 ## The menu below has already darkened the game.
 func _draw() -> void:
 	pass
-
-
-func _input(event: InputEvent) -> void:
-	# The B button of a gamepad. Esc and the back button of Android come from Main.
-	if is_visible_in_tree() and event.is_action_pressed(&"ui_cancel") and not event.is_action(&"pause"):
-		get_viewport().set_input_as_handled()
-		go_back()
 
 
 func open() -> void:

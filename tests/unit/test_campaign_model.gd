@@ -74,22 +74,28 @@ func test_checkpoints_are_where_closing_the_app_would_hurt() -> void:
 	var chapter: int = 0
 	var latest: StringName = &""
 	var count: int = 0
+	var was_credits: bool = false
 	while not model.is_finished:
 		var step: Dictionary = model.current()
 		var expected: bool = model.chapter != chapter \
-				or step["type"] in ([&"combat", &"upgrade", &"choice"] as Array[StringName])
+				or step["type"] in ([&"combat", &"upgrade", &"choice"] as Array[StringName]) or was_credits
 		chapter = model.chapter
+		was_credits = step["type"] == &"credits"
 		check_eq(model.is_at_checkpoint(), expected, step["id"])
 		if expected:
 			latest = step["id"]
 			count += 1
+		if was_credits:
+			# What was to be seen is still to come.
+			latest = &"epilogue"
 		check_eq(model.checkpoint(), {"step": latest})
 		var other: CampaignModel = CampaignModel.new()
-		check(other.restore(model.checkpoint()), "restores %s" % latest)
+		check(other.restore(model.checkpoint(), &"close"), "restores %s" % latest)
 		check_eq(other.current()["id"], latest)
 		check_eq(other.chapter, model.chapter)
+		check_eq(other.ending, &"close" if latest == &"epilogue" else &"", "only once chosen")
 		_advance(model)
-	check_eq(count, 12, "three chapters, five fights, three upgrades and the choice")
+	check_eq(count, 13, "three chapters, five fights, three upgrades, the choice and the epilogue")
 
 
 func test_restoring_goes_back_from_a_finished_campaign() -> void:

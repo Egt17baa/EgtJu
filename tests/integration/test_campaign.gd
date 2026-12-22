@@ -13,12 +13,17 @@ var _hud: Hud
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-## From the first scene to both endings: the bot trains and gathers, everything that can
-## be skipped is skipped, tapped or watched at random, and the enemies fall by themselves.
-func test_the_whole_story_with_both_endings() -> void:
+## From the first scene to the choice: the bot trains and gathers, everything that can be
+## skipped is skipped, tapped or watched at random, and the enemies fall by themselves.
+func test_the_whole_story_up_to_the_choice() -> void:
 	await _setup()
 	_rng.seed = 7
 	_use_bot()
+	var asked: Array[Array] = []
+	var real: Callable = _campaign.combat.spawn
+	_campaign.combat.spawn = func(kind: StringName, at: Vector3, warning: float) -> Node3D:
+		asked.append([_step(), kind, warning])
+		return real.call(kind, at, warning)
 	_menu().new_pressed.emit()
 	var seen: Array[StringName] = []
 	await _play_until(func() -> bool: return _step_type() == &"choice", seen)
@@ -28,13 +33,28 @@ func test_the_whole_story_with_both_endings() -> void:
 		if step["type"] == &"choice":
 			break
 	check_eq(seen, expected, "every step, in order")
+	for step: Dictionary in _campaign.model.story.steps:
+		if step["type"] != &"combat":
+			continue
+		var wanted: Dictionary[StringName, int] = {}
+		for wave: Dictionary in step["waves"] as Array:
+			for kinds: String in wave:
+				wanted[StringName(kinds.trim_suffix("s"))] = wanted.get(StringName(kinds.trim_suffix("s")), 0) + int(wave[kinds])
+		if step.has("boss"):
+			wanted[step["boss"]] = 1
+		for kind: StringName in wanted:
+			check_eq(asked.count([step["id"], kind, step["warning"]]), wanted[kind], "%s: %s" % [step["id"], kind])
 	check_eq(_taken(), _campaign.model.upgrades_before(), "every upgrade")
+	_teardown()
+
+
+func test_both_endings_to_the_very_end() -> void:
+	await _setup()
+	_rng.seed = 7
+	var seen: Array[StringName] = []
+	var expected: Array[StringName] = []
 	for ending: StringName in [&"close", &"release"] as Array[StringName]:
-		if _main.get("mode") == 0:
-			# The second time, from a save at the choice.
-			_campaign.data.set("_checkpoint", {"step": &"final_choice"})
-			_menu().continue_pressed.emit()
-			await _play_until(func() -> bool: return _step_type() == &"choice", seen)
+		await _continue_at(&"final_choice", 3)
 		seen.clear()
 		_choose(ending)
 		await _play_until(func() -> bool: return _main.get("mode") == 0, seen)
@@ -90,20 +110,16 @@ func test_closing_at_each_step_goes_back_to_its_checkpoint() -> void:
 		if step.get("ending", &"close") != &"close":
 			continue
 		check_eq(_step(), step["id"])
-		var expected: StringName = model.checkpoint()["step"]
-		var is_end: bool = index >= _index_of(&"credits")
+		# From the credits, to what comes after them.
+		var expected: StringName = model.checkpoint()["step"] if step["type"] != &"credits" \
+				else StringName(model.story.steps[index + 1]["id"])
+		var is_end: bool = index > _index_of(&"credits")
 		await _ticks(3)
 		_campaign.data = _saved()
 		_main.call("go_to_menu")
 		_check_at_rest()
 		var button: NeonButton = _menu().get("_continue")
-		check_eq(button.visible, not is_end, "%s: something to continue" % step["id"])
-		if is_end:
-			# Finished: what is left is only seen on the way.
-			check(_campaign.data.is_endless_unlocked, "finished")
-			_jump(step["id"])
-			_campaign.call("_next")
-			continue
+		check(button.visible, "%s: something to continue" % step["id"])
 		_menu().continue_pressed.emit()
 		await _pass_title()
 		check_eq(_step(), expected, "after closing at %s" % step["id"])
@@ -176,11 +192,12 @@ func test_a_tap_completes_the_line_and_another_goes_on() -> void:
 	check(text.text != first, "the next one")
 	_press(&"ui_accept")
 	check(box.is_complete(), "also with a key")
+	await _ticks(30)
 	await _tap(2, (box.get("_skip") as Control).get_global_rect().get_center())
 	check_eq(_step(), &"training", "SALTAR leaves it all")
 	await _frames(2)
 	_jump(&"wake")
-	await _frames(2)
+	await _ticks(32)
 	_press(&"skip")
 	check_eq(_step(), &"hello", "also with a key, in a scene")
 	_teardown()
@@ -481,6 +498,55 @@ func test_every_screen_fits_and_can_be_touched() -> void:
 		await _check_fits(_campaign.choice_menu, safe)
 	_jump(&"hello")
 	await _check_fits(_campaign.box, safe)
+	_jump(&"training")
+	_main.call("_pause")
+	await _check_fits(_main.get_node("UI/PauseMenu") as Control, safe)
+	_main.call("_go_back")
+	for is_endless: bool in [false, true] as Array[bool]:
+		_session.is_endless = is_endless
+		_session.restart()
+		_session.is_harmless = false
+		_session.call("_hurt", 200.0, GameSession.HurtCause.OVERLOAD, Vector3.ZERO)
+		await _check_fits(_main.get_node("UI/GameOver") as Control, safe)
+	_teardown()
+
+
+## Every line of the story, in the narrowest screen.
+func test_every_text_fits() -> void:
+	await _setup()
+	var safe: Rect2 = Rect2(90, 20, 1100, 670)
+	tree.root.size = Vector2i(1280, 720)
+	_jump(&"hello")
+	var box: DialogueBox = _campaign.box
+	(box.find_children("*", "SafeArea", true, false)[0] as SafeArea).apply(safe)
+	var panel: Control = box.get("_panel")
+	var text: Label = box.get("_text")
+	for step: Dictionary in _campaign.model.story.steps:
+		for key: String in ["lines", "shots"]:
+			if step["type"] in [&"upgrade", &"credits"]:
+				continue
+			for line: Dictionary in step.get(key, []) as Array:
+				if not line.has("text"):
+					continue
+				box.show_line(line, key == "shots")
+				await tree.process_frame
+				check(text.get_line_count() <= 2, "two lines: %s" % line["text"])
+				check(safe.grow(0.5).encloses(panel.get_global_rect()) \
+						and panel.get_combined_minimum_size().y <= panel.size.y + 0.5, "inside: %s" % line["text"])
+	_jump(&"cargo_1")
+	(_hud.get("_area") as SafeArea).apply(safe)
+	for step: Dictionary in _campaign.model.story.steps:
+		for bark: Dictionary in step.get("barks", []) as Array:
+			_hud.barks.interrupt(bark["speaker"], bark["text"])
+			await tree.process_frame
+			check((_hud.barks.get("_text") as Label).get_line_count() <= 2, "two lines: %s" % bark["text"])
+		for goal: Dictionary in step.get("goals", []) as Array:
+			for key: String in ["touch", "desktop"]:
+				_hud.objective.present(goal["text"], goal[key])
+				_hud.barks.interrupt(&"eco", goal["intro"])
+				await _frames(2)
+				check(not _hud.objective.get_global_rect().intersects(_hud.barks.get_global_rect()),
+						"apart: %s" % goal["text"])
 	_teardown()
 
 
@@ -575,7 +641,7 @@ func _check_at_rest() -> void:
 
 func test_the_choice_takes_its_time() -> void:
 	await _setup()
-	NeonTheme.is_touch = true
+	LastInput.kind = LastInput.Kind.TOUCH
 	_jump(&"final_choice")
 	var menu: ChoiceMenu = _campaign.choice_menu
 	var card: NeonButton = _card(&"option", &"release")
@@ -584,7 +650,8 @@ func test_the_choice_takes_its_time() -> void:
 	await _tap(0, card.get_global_rect().get_center())
 	check(not menu.is_confirming(), "locked at first")
 	await _ticks(60)
-	check(not card.has_focus(true), "nothing highlighted on a phone")
+	var focused: Control = tree.root.gui_get_focus_owner()
+	check(focused == null or not focused.has_focus(true), "nothing highlighted on a phone")
 	await _tap(0, card.get_global_rect().get_center())
 	check(menu.is_confirming() and _step_type() == &"choice", "a tap only asks")
 	await _tap(0, (menu.get("_accept") as Control).get_global_rect().get_center())
@@ -598,7 +665,6 @@ func test_the_choice_takes_its_time() -> void:
 	check_eq(_step_type(), &"choice", "without any hurry")
 	_choose(&"release")
 	check_eq(_step(), &"ending_release")
-	NeonTheme.is_touch = false
 	_teardown()
 
 
@@ -620,36 +686,300 @@ func test_silences_are_heard_and_can_be_skipped() -> void:
 	_teardown()
 
 
-## The story may go on after the credits, with shots of only one ending. Nothing is saved
-## there any more, and at the end it is the menu again.
-func test_an_epilogue_after_the_credits() -> void:
+## Nothing is lost by closing the app in the credits: the epilogue waits until it has been
+## seen or skipped, with the shots of its ending. After it, there is nothing to go on with.
+func test_the_epilogue_waits_until_it_has_been_seen() -> void:
 	await _setup()
 	for ending: StringName in [&"close", &"release"] as Array[StringName]:
-		_jump(&"credits")
-		var steps: Array[Dictionary] = _campaign.model.story.steps
-		var at: int = _index_of(&"credits") + 1
-		while steps.size() > at:
-			steps.pop_back()
-		var shot: Dictionary = {"id": &"a", "seconds": 1.0}
-		steps.append({"id": &"epilogue", "type": &"cutscene", "chapter": steps.back()["chapter"], "shots": [
-				shot, shot.merged({"id": &"b", "ending": &"close"}, true), shot.merged({"id": &"c", "ending": &"release"}, true)]})
-		_campaign.model.ending = ending
-		_campaign.data.record(_campaign.model, _campaign.upgrades)
-		_campaign.call("_enter")
+		_jump(&"final_choice")
+		_campaign.call("_on_option_chosen", ending)
+		_campaign.box.skip()
+		check_eq(_step(), &"credits")
 		check_eq((_campaign.credits.get("_button") as Button).text, "Continuar")
-		_campaign.credits.go_back()
+		# Closed right here.
+		_campaign.data = _saved()
+		check(_campaign.data.is_endless_unlocked and _campaign.data.ending == ending, "finished")
+		_main.call("go_to_menu")
+		check((_menu().get("_continue") as Control).visible, "with something to see")
+		_menu().continue_pressed.emit()
+		await _pass_title()
 		check_eq(_step(), &"epilogue")
+		check_eq(_campaign.model.ending, ending)
+		check_eq(_player.has_glove, ending == &"release", "their hand")
 		var shots: Array = _campaign.cutscene.get("_shots")
-		check_eq(shots.map(func(one: Dictionary) -> StringName: return one["id"]),
-				[&"a", &"b" if ending == &"close" else &"c"])
+		check(shots.size() > 3 and shots.all(func(shot: Dictionary) -> bool:
+				return shot.get("ending", ending) == ending), "only its shots")
 		_main.call("_go_back")
 		check(tree.paused, "it can be paused")
-		check(not ((_main.get_node("UI/PauseMenu") as PauseMenu).get("_retry") as Control).visible,
-				"with nowhere to go back to")
-		_main.call("_go_back")
-		check(_saved().is_endless_unlocked and not _saved().has_progress(), "already finished")
+		check(((_main.get_node("UI/PauseMenu") as PauseMenu).get("_retry") as Control).visible, "and repeated")
+		_main.call("retry")
+		check_eq(_step(), &"epilogue")
 		_campaign.box.skip()
 		_check_at_rest()
+		check(_saved().is_endless_unlocked and not _saved().has_progress(), "nothing left")
+	_teardown()
+
+
+## In a scene there is nothing turning around them, and nothing bursts.
+func test_the_vortex_lets_go_when_the_control_is_lost() -> void:
+	await _setup()
+	var bursts: Array[StringName] = []
+	_vortex.overloaded.connect(func(_at: Vector3) -> void: bursts.append(_step()))
+	for id: StringName in [&"contact", &"leave_dock", &"upgrade_1", &"final_choice", &"ending_close", &"credits",
+			&"epilogue"] as Array[StringName]:
+		_jump(&"dock_first")
+		var pieces: Array[Debris] = []
+		# Overloaded, and about to burst.
+		for i: int in 6:
+			pieces.append(_give(Debris.Kind.CAR))
+		await _ticks(110)
+		check(_vortex.model.load_ratio() > 1.0, "still up")
+		_walk_to(id)
+		_campaign.call("_enter")
+		check_eq(_vortex.model.load_mass(), 0.0, "%s: let go" % id)
+		for piece: Debris in pieces:
+			check(piece.linear_velocity.length() < 4.0, "%s: gently" % id)
+		await _ticks(40)
+		check_eq(_vortex.model.load_mass(), 0.0, "%s: and it stays so" % id)
+		check(not ((_main.get_node("World/Vfx") as VfxDirector).black_hole.get("_core") as Node3D).visible,
+				"%s: no black hole" % id)
+	# Also behind the title of a chapter.
+	_jump(&"cargo_3")
+	_give(Debris.Kind.CRATE)
+	_walk_to(&"leave_dock")
+	_campaign.call("_show_title")
+	check_eq(_vortex.model.load_mass(), 0.0, "title")
+	check_eq(bursts, [] as Array[StringName], "no burst in a scene")
+	_teardown()
+
+
+func test_a_double_tap_on_skip_leaves_only_one_step() -> void:
+	await _setup()
+	for ids: Array in [[&"truth", &"confession"], [&"guardian_falls", &"last_talk"], [&"core_arrival", &"guardian_talk"]] as Array[Array]:
+		for with_key: bool in [false, true] as Array[bool]:
+			_jump(ids[0])
+			await _ticks(40)
+			var at: Vector2 = (_campaign.box.get("_skip") as Control).get_global_rect().get_center()
+			for i: int in 3:
+				if with_key:
+					_press(&"skip")
+				else:
+					await _tap(0, at)
+				await _frames(4)
+				check_eq(_step(), ids[1], "tap %d" % i)
+			await _ticks(40)
+			_press(&"skip")
+			check(_step() != ids[1], "later it works")
+	_teardown()
+
+
+## The click that closes a conversation is not a shot, not even if it is held.
+func test_the_click_that_ends_a_talk_does_not_launch() -> void:
+	await _setup()
+	tree.root.size = Vector2i(1280, 720)
+	var launches: Array[int] = [0]
+	_vortex.launched.connect(func(_piece: Debris) -> void: launches[0] += 1)
+	_jump(&"contact")
+	await _frames(2)
+	while (_campaign.box.get("_next") as int) < (_campaign.box.get("_lines") as Array).size():
+		_campaign.box.tap()
+	_campaign.box.tap()
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = tree.root.get_final_transform() * Vector2(600, 300)
+	Input.parse_input_event(click)
+	Input.flush_buffered_events()
+	check_eq(_step(), &"dock_first")
+	check(_is_playing(), "in control")
+	_give(Debris.Kind.CRATE)
+	await _ticks(30)
+	check_eq(launches[0], 0)
+	check(not _player.intent.launch, "nothing pressed")
+	click.pressed = false
+	Input.parse_input_event(click)
+	Input.flush_buffered_events()
+	_teardown()
+
+
+func test_a_text_is_not_cut_before_it_can_be_read() -> void:
+	await _setup()
+	_jump(&"wake")
+	var text: String = "Un texto demasiado largo para el poco tiempo que tiene este plano."
+	_campaign.cutscene.play([{"id": &"a", "seconds": 0.5, "speaker": &"eco", "text": text}, {"id": &"b", "seconds": 5.0}])
+	var box: DialogueBox = _campaign.box
+	var readable: int = 0
+	for i: int in 600:
+		await tree.process_frame
+		if _campaign.cutscene.get("_index") == 1:
+			break
+		readable += int(box.is_complete())
+	check_eq(_campaign.cutscene.get("_index"), 1, "it goes on in the end")
+	check(readable >= 60, "a second at least: %d frames" % readable)
+	_teardown()
+
+
+func test_the_mouse_is_only_taken_to_play() -> void:
+	await _setup()
+	var input: DesktopInput = _main.get("_input_source")
+	check(not input.captures_mouse, "the menu")
+	for id: StringName in [&"wake", &"hello", &"training", &"dock_first", &"upgrade_1", &"final_choice", &"credits"] as Array[StringName]:
+		_jump(id)
+		check_eq(input.captures_mouse, _step_type() in [&"tutorial", &"combat"], id)
+	_main.call("start_endless")
+	check(input.captures_mouse, "endless")
+	_session.call("_hurt", 200.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
+	check(not input.captures_mouse, "the final screen")
+	_teardown()
+
+
+func test_nothing_works_under_the_loading_screen() -> void:
+	_remove_files()
+	tree.root.size = Vector2i(1280, 720)
+	_instantiate()
+	tree.root.add_child(_main)
+	await tree.process_frame
+	check(not _main.get("is_loaded"), "loading")
+	for button: NeonButton in _menu().buttons:
+		check(button.disabled, "off: %s" % button)
+	await _tap(0, (_menu().get("_new") as Control).get_global_rect().get_center())
+	_press(&"ui_accept")
+	check_eq(_main.get("mode"), 0, "still in the menu")
+	await _until(func() -> bool: return _main.get("is_loaded"), 60)
+	check_eq(_main.get("mode"), 0)
+	_teardown()
+
+
+func test_the_training_can_be_skipped_from_the_pause() -> void:
+	await _setup()
+	_jump(&"training")
+	_main.call("_pause")
+	var pause: PauseMenu = _main.get_node("UI/PauseMenu")
+	check((pause.get("_skip") as Control).visible, "offered")
+	pause.skip_pressed.emit()
+	check(not tree.paused, "it goes on")
+	check_eq(_step(), &"contact")
+	_jump(&"dock_first")
+	_main.call("_pause")
+	check(not (pause.get("_skip") as Control).visible, "only there")
+	_teardown()
+
+
+func test_each_chapter_starts_where_its_place_says() -> void:
+	await _setup()
+	for id: StringName in [&"leave_dock", &"cargo_3"] as Array[StringName]:
+		_jump(id)
+		_player.teleport(Vector3(9, 0, 9))
+		_player.look_yaw = 2.0
+		while not _campaign.title.is_blocking():
+			_campaign.call("_next")
+		await _pass_title()
+		var start: Transform3D = _session.arena.player_start()
+		check(_player.global_position.distance_to(start.origin) < 0.5, "after %s: %s" % [id, _player.global_position])
+		check_near(angle_difference(_player.look_yaw, start.basis.get_euler().y), 0.0)
+	_teardown()
+
+
+## Keys while the card fades out are for what is already going on under it.
+func test_the_title_does_not_keep_the_keys_of_what_comes_next() -> void:
+	await _setup()
+	_jump(&"leave_dock")
+	while not _campaign.title.is_blocking():
+		_campaign.call("_next")
+	await _pass_title()
+	check(_campaign.title.visible, "fading")
+	await _frames(12)
+	check(_campaign.title.visible, "still")
+	check(not _campaign.box.is_complete(), "a text")
+	_press(&"ui_accept")
+	check(_campaign.box.is_complete(), "it got the key")
+	_teardown()
+
+
+func test_what_is_said_waits_in_a_pause() -> void:
+	await _setup()
+	_jump(&"cargo_2")
+	await _ticks(5)
+	check(_hud.barks.is_busy(), "talking")
+	var left: float = _hud.barks.get("_time_left")
+	_main.call("_pause")
+	await _frames(120)
+	check_eq(_hud.barks.get("_time_left"), left, "it waits")
+	_main.call("_go_back")
+	await _frames(10)
+	check((_hud.barks.get("_time_left") as float) < left, "it goes on")
+	_teardown()
+
+
+## On any device, whoever uses keys or a gamepad sees what they press.
+func test_the_focus_and_the_keys_show_with_what_is_used() -> void:
+	await _setup()
+	LastInput.kind = LastInput.Kind.TOUCH
+	_main.call("go_to_menu")
+	var button: Control = _menu().get("_new")
+	check(button.has_focus() and not button.has_focus(true), "hidden with fingers")
+	_send_pad(JOY_BUTTON_DPAD_DOWN)
+	var owner: Control = tree.root.gui_get_focus_owner()
+	check(owner.has_focus(true), "shown with a gamepad")
+	await _tap(0, Vector2(1200, 20))
+	check(not tree.root.gui_get_focus_owner().has_focus(true), "hidden again")
+	_jump(&"hello")
+	var skip: Button = _campaign.box.get("_skip")
+	await _frames(2)
+	check(not skip.text.contains("Tab") and not skip.text.contains("[Y]"), "no key for a finger")
+	_send_pad(JOY_BUTTON_DPAD_DOWN)
+	await _frames(2)
+	check(skip.text.contains("[Y]"), "gamepad")
+	var key: InputEventKey = InputEventKey.new()
+	key.keycode = KEY_SHIFT
+	key.pressed = true
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	await _frames(2)
+	check(skip.text.contains("[Tab]"), "keyboard")
+	check(skip.get_global_rect().end.x <= tree.root.get_visible_rect().end.x, "inside")
+	_teardown()
+
+
+func test_the_b_button_goes_back_in_a_confirmation() -> void:
+	await _setup()
+	await _continue_at(&"cargo_2", 1)
+	_main.call("go_to_menu")
+	_menu().call("_on_new_pressed")
+	_send_pad(JOY_BUTTON_B)
+	check(not _menu().has_submenu() and _main.get("mode") == 0, "no new game")
+	_jump(&"final_choice")
+	_card(&"option", &"close").pressed.emit()
+	_send_pad(JOY_BUTTON_B)
+	check(not _campaign.choice_menu.is_confirming() and _step_type() == &"choice", "back to both")
+	_send_pad(JOY_BUTTON_B)
+	check_eq(_step_type(), &"choice", "and there it does nothing")
+	_main.call("go_to_menu")
+	_menu().call("_open_settings")
+	_send_pad(JOY_BUTTON_B)
+	check(not _menu().has_submenu(), "out of the settings")
+	_menu().open_submenu(_menu().credits)
+	_send_pad(JOY_BUTTON_B)
+	check(not _menu().has_submenu(), "out of the credits")
+	_jump(&"credits")
+	_send_pad(JOY_BUTTON_B)
+	check_eq(_step(), &"epilogue", "also at the end")
+	_teardown()
+
+
+## Two texts over the same picture: the camera goes on as if it was one shot.
+func test_shots_in_a_row_with_the_same_picture_are_one() -> void:
+	await _setup()
+	_jump(&"wake")
+	var cutscene: Cutscene = _campaign.cutscene
+	cutscene.play([{"id": &"a", "seconds": 1.0}, {"id": &"a", "seconds": 1.0}, {"id": &"b", "seconds": 1.0}])
+	await _until(func() -> bool: return cutscene.get("_index") == 1, 100)
+	check_eq(cutscene.get("_black"), 0.0, "no cut")
+	var before: Vector3 = cutscene.camera.global_position
+	await _frames(2)
+	check(before.distance_to(cutscene.camera.global_position) < 0.05, "no jump")
+	await _until(func() -> bool: return cutscene.get("_index") == 2, 100)
+	check((cutscene.get("_black") as float) > 0.0, "another picture")
 	_teardown()
 
 
@@ -768,12 +1098,27 @@ func _use_bot() -> void:
 	_main.get_node("World").add_child(bot)
 
 
+func _send_pad(button: JoyButton) -> void:
+	for pressed: bool in [true, false] as Array[bool]:
+		var event: InputEventJoypadButton = InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+
+
 func _setup() -> void:
 	_remove_files()
 	await _start_app()
 
 
 func _start_app() -> void:
+	_instantiate()
+	tree.root.add_child(_main)
+	await _until(func() -> bool: return _main.get("is_loaded"), 60)
+
+
+func _instantiate() -> void:
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", _save_path)
 	_campaign = _main.get("campaign")
@@ -782,8 +1127,6 @@ func _start_app() -> void:
 	_vortex = _main.get_node("World/Vortex")
 	_hud = _main.get_node("UI/Hud")
 	_session.record_path = _record_path
-	tree.root.add_child(_main)
-	await _until(func() -> bool: return _main.get("is_loaded"), 60)
 
 
 func _teardown() -> void:

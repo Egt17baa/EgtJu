@@ -25,6 +25,8 @@ const MARGIN: float = 26.0
 ## Smaller, for the texts of a cutscene, which is what has to be seen.
 const CAPTION_HEIGHT: float = 128.0
 const GLYPH_SIZE: float = 92.0
+## A new step does not listen to SALTAR this long: a double tap must not leave it too.
+const SKIP_WAIT: float = 0.5
 const HINT_SECONDS: float = 0.9
 
 var story: DialogueScript
@@ -37,6 +39,8 @@ var _pause: float = 0.0
 ## Since the whole line can be read.
 var _complete_time: float = 0.0
 var _time: float = 0.0
+## Since the step began.
+var _open_time: float = 0.0
 var _area: SafeArea = SafeArea.new()
 var _panel: PanelContainer = PanelContainer.new()
 var _glyph: SpeakerGlyph = SpeakerGlyph.new()
@@ -83,12 +87,13 @@ func _ready() -> void:
 	_more.draw.connect(func() -> void: _more.draw_colored_polygon(
 			[Vector2.ZERO, Vector2(26, 0), Vector2(13, 16)], Color.WHITE))
 	row.add_child(_more)
-	_skip = NeonButton.new("SALTAR  »", NeonButton.QUIET)
+	_skip = NeonButton.new("", NeonButton.QUIET)
 	_skip.custom_minimum_size = Vector2(180, NeonTheme.TOUCH_SIZE)
 	_skip.focus_mode = Control.FOCUS_NONE
-	_skip.pressed.connect(skip)
+	_skip.pressed.connect(_on_skip_asked)
 	_area.add_child(_skip)
 	_skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, roundi(MARGIN))
+	_skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 
 
 func _process(delta: float) -> void:
@@ -96,6 +101,8 @@ func _process(delta: float) -> void:
 		return
 	var real: float = delta / Engine.time_scale
 	_time += real
+	_open_time += real
+	_skip.text = LastInput.with_key("SALTAR  »", "Tab", "Y")
 	if is_complete():
 		_complete_time += real
 	else:
@@ -120,7 +127,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(SKIP_ACTION):
 		get_viewport().set_input_as_handled()
-		skip()
+		_on_skip_asked()
 	elif event.is_action_pressed(&"ui_accept"):
 		get_viewport().set_input_as_handled()
 		tap()
@@ -136,6 +143,8 @@ func play(lines: Array) -> void:
 
 ## One line on its own; {} for a silent moment, with only the button to skip.
 func show_line(line: Dictionary, is_caption: bool = false) -> void:
+	if not visible:
+		_open_time = 0.0
 	show()
 	_panel.visible = line.has("text")
 	_text.text = ""
@@ -194,6 +203,11 @@ func stop() -> void:
 	_is_playing = false
 	_text.text = ""
 	hide()
+
+
+func _on_skip_asked() -> void:
+	if _open_time >= SKIP_WAIT:
+		skip()
 
 
 ## One letter at a time, stopping where the voice would.

@@ -23,9 +23,6 @@ const TOUCH_SIZE: float = 84.0
 ## Cut off two opposite corners of every panel.
 const CUT: int = 16
 
-## With fingers and no keys. Main knows.
-static var is_touch: bool = false
-
 static var _theme: Theme
 static var _text_font: Font
 static var _title_font: Font
@@ -84,11 +81,6 @@ static func speaker_color(speaker: StringName) -> Color:
 static func speaker_font(speaker: StringName) -> Font:
 	get_theme()
 	return _mono_font if speaker in [&"log", &"sentinel", &"guardian", &"vega", &"vega_4"] else _text_font
-
-
-## A finger does not need to see which button a key would press.
-static func hides_focus() -> bool:
-	return is_touch
 
 
 static func panel(accent: Color = CYAN, fill: Color = PANEL) -> StyleBoxFlat:

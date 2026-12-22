@@ -32,14 +32,15 @@ func has_progress() -> bool:
 
 
 ## Call it after every step, and at the start of a new game. It saves at the
-## checkpoints and on reaching the credits, which finish the campaign. Only the first
-## time at each checkpoint: an upgrade taken there must not count if it is offered again.
+## checkpoints and on reaching the credits, which finish the campaign, although what comes
+## after them is still there to continue until it has been seen. Only the first time at
+## each checkpoint: an upgrade taken there must not count if it is offered again.
 func record(campaign: CampaignModel, upgrades: UpgradeModel) -> void:
 	if campaign.is_finished or campaign.current()["type"] == &"credits":
 		is_endless_unlocked = true
 		ending = campaign.ending
-		_checkpoint = {}
-		_levels = {}
+		_checkpoint = campaign.checkpoint()
+		_levels = upgrades.levels() if has_progress() else {}
 	elif campaign.is_at_checkpoint() and campaign.checkpoint() != _checkpoint:
 		_checkpoint = campaign.checkpoint()
 		_levels = upgrades.levels()
@@ -50,7 +51,7 @@ func record(campaign: CampaignModel, upgrades: UpgradeModel) -> void:
 
 ## Puts both back at the latest checkpoint, or at the start if there is none (false).
 func resume(campaign: CampaignModel, upgrades: UpgradeModel) -> bool:
-	var is_valid: bool = campaign.restore(_checkpoint)
+	var is_valid: bool = campaign.restore(_checkpoint, ending)
 	return upgrades.restore(_levels if is_valid else {}) and is_valid
 
 
@@ -78,7 +79,7 @@ func load_file() -> void:
 	var taken: int = 0
 	for amount: int in levels.values():
 		taken += amount
-	if campaign.restore(checkpoint) and taken <= campaign.upgrades_before():
+	if campaign.restore(checkpoint, ending) and taken <= campaign.upgrades_before():
 		_checkpoint = checkpoint
 		_levels = levels
 

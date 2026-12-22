@@ -50,6 +50,7 @@ var _position: float = 0.0
 
 func _ready() -> void:
 	super()
+	closes_with_b = true
 	_scroll.custom_minimum_size = Vector2(WIDTH, 500)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(_scroll)
@@ -91,13 +92,6 @@ func _process(delta: float) -> void:
 ## The menu below has already darkened the game, but this is a lot to read.
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(NeonTheme.INK, 0.45))
-
-
-func _input(event: InputEvent) -> void:
-	# The B button of a gamepad. Esc and the back button of Android come from Main.
-	if is_visible_in_tree() and event.is_action_pressed(&"ui_cancel") and not event.is_action(&"pause"):
-		get_viewport().set_input_as_handled()
-		go_back()
 
 
 ## From the menu. At the end of the story it says something else.

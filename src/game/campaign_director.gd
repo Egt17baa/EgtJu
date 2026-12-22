@@ -10,11 +10,15 @@ signal changed
 ## The credits are over.
 signal finished
 
+## The steps in which the player moves. In the rest nothing turns around them.
+const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat"]
 ## Where the player stands in a conversation, and how far.
 const TALK_SIDE: float = 0.0
 const TALK_DISTANCE: float = 3.4
 const MENU_SIDE: float = 0.62
 const MENU_DISTANCE: float = 4.4
+## Of the speed that a burst gives to each piece, what is left when it is only let go.
+const LET_GO: float = 0.15
 
 var session: GameSession
 var player: Player
@@ -138,7 +142,7 @@ func place_text() -> String:
 	return _chapter_text(model)
 
 
-## If there is a checkpoint to go back to. After the credits there is none.
+## If there is a checkpoint to go back to.
 func can_retry() -> bool:
 	return data.has_progress()
 
@@ -178,6 +182,7 @@ func _begin(with_title: bool) -> void:
 
 
 func _show_title() -> void:
+	_let_go()
 	# Without the camera of the story there is nothing to fade from.
 	title.play(model.chapter, model.story.chapter_title(model.chapter), not cutscene.is_active())
 	changed.emit()
@@ -186,7 +191,6 @@ func _show_title() -> void:
 func _on_title_covered() -> void:
 	_stop_all()
 	session.go_to(model.story.chapter_level(model.chapter))
-	vortex.release_all()
 	session.place_player()
 
 
@@ -215,6 +219,8 @@ func _enter() -> void:
 		return
 	var step: Dictionary = model.current()
 	var type: StringName = step["type"]
+	if type not in CONTROL_TYPES:
+		_let_go()
 	_update_glove(0)
 	_stop_all(type in [&"dialogue", &"upgrade", &"choice", &"credits"])
 	match type:
@@ -265,6 +271,17 @@ func _stop_all(keeps_camera: bool = false) -> void:
 ## To close the cage they leave the glove inside, in the first shot of that ending.
 func _update_glove(shot: int) -> void:
 	player.has_glove = model.ending != &"close" or (shot == 0 and model.current().has("ending"))
+	if not player.has_glove:
+		_let_go()
+
+
+## The pieces fall where they are, and what was about to burst no longer does.
+func _let_go() -> void:
+	var held: Array[Debris] = Debris.active.filter(func(piece: Debris) -> bool:
+		return piece.state == Debris.State.ORBITING)
+	vortex.release_all()
+	for piece: Debris in held:
+		piece.linear_velocity *= LET_GO
 
 
 func _hold() -> void:

@@ -8,6 +8,7 @@ signal closed
 
 func _ready() -> void:
 	super()
+	closes_with_b = true
 	add_title("¿Empezar de nuevo?", 38)
 	add_text("Perderás el avance de la partida guardada.\nEl modo infinito, si lo tienes, sigue abierto.",
 			25, NeonTheme.DIM_TEXT)

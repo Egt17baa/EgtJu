@@ -25,6 +25,7 @@ func _ready() -> void:
 	super()
 	# Nobody decides this by accident.
 	opening_seconds = 0.8
+	closes_with_b = true
 	panel.add_theme_stylebox_override(&"panel", StyleBoxEmpty.new())
 	column.add_theme_constant_override(&"separation", 40)
 	_prompt = add_title("", 42)

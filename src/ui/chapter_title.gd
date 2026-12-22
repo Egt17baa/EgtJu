@@ -81,7 +81,8 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_visible_in_tree() and not event.is_echo() \
+	# Once it is fading, the keys are for what comes next.
+	if is_blocking() and is_visible_in_tree() and not event.is_echo() \
 			and (event.is_action_pressed(&"ui_accept") or event.is_action_pressed(DialogueBox.SKIP_ACTION)):
 		get_viewport().set_input_as_handled()
 		skip()

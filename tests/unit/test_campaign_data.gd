@@ -92,9 +92,16 @@ func test_reaching_the_credits_unlocks_the_endless_mode_for_good() -> void:
 			campaign.advance()
 	data.record(campaign, upgrades)
 	check_eq(_loaded().ending, &"release")
-	# The epilogue changes nothing.
-	campaign.advance()
-	data.record(campaign, upgrades)
+	# What comes after the credits waits until it has been seen.
+	for i: int in 2:
+		var later: CampaignModel = CampaignModel.new()
+		check(_loaded().resume(later, UpgradeModel.new()), "the epilogue is left")
+		check_eq(later.current()["id"], &"epilogue")
+		check_eq(later.ending, &"release", "of its ending")
+		check(_loaded().is_endless_unlocked, "already unlocked")
+		if i == 0:
+			campaign.advance()
+			data.record(campaign, upgrades)
 	campaign.advance()
 	check(campaign.is_finished, "finished")
 	data.record(campaign, upgrades)
@@ -110,6 +117,18 @@ func test_reaching_the_credits_unlocks_the_endless_mode_for_good() -> void:
 	check(data.has_progress(), "the new game")
 	check(data.is_endless_unlocked, "still unlocked")
 	check_eq(data.ending, &"release", "kept until another is reached")
+	_remove()
+
+
+func test_an_epilogue_without_its_ending_is_lost() -> void:
+	var good: String = _good_file()
+	var step: String = "step=\"%s\"" % CampaignModel.new().current()["id"]
+	for ending: String in ["", "both"] as Array[String]:
+		_write(good.replace(step, "step=\"epilogue\"").replace("ending=\"\"", "ending=\"%s\"" % ending).to_utf8_buffer())
+		check(not _loaded().has_progress(), "no progress")
+		check(_loaded().is_endless_unlocked, "still unlocked")
+	_write(good.replace(step, "step=\"epilogue\"").replace("ending=\"\"", "ending=\"close\"").to_utf8_buffer())
+	check(_loaded().has_progress(), "with it, it is there")
 	_remove()
 
 

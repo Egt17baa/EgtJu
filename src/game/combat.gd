@@ -18,6 +18,8 @@ const PHASES: Dictionary[StringName, float] = {&"phase_2": 2.0 / 3.0, &"phase_3"
 var session: GameSession
 var hud: Hud
 var story: DialogueScript
+## Makes an enemy appear, from its kind, its place and its warning in seconds.
+var spawn: Callable
 
 var _step: Dictionary = {}
 var _waves: Array[Array] = []
@@ -31,6 +33,7 @@ var _is_cleared: bool = false
 
 
 func _ready() -> void:
+	spawn = session.spawn_enemy
 	set_physics_process(false)
 
 
@@ -108,7 +111,7 @@ func _spawn() -> void:
 	var kind: StringName = _queue.pop_front()
 	_wait = SPAWN_INTERVAL
 	session.reserves = _queue.size()
-	var enemy: Drone = session.spawn_enemy(kind, Vector3.INF, _step["warning"])
+	var enemy: Drone = spawn.call(kind, Vector3.INF, _step["warning"])
 	if kind == _step.get("boss"):
 		_boss = enemy
 		hud.show_boss(enemy, story.speaker_name(kind))

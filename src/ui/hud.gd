@@ -54,6 +54,8 @@ func _ready() -> void:
 	_backing.set_border_width_all(0)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hide()
+	# What is being said waits in a pause.
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_area = SafeArea.new()
 	add_child(_area)

@@ -83,6 +83,10 @@ func _notification(what: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if LastInput.note(event):
+		var focused: Control = get_viewport().gui_get_focus_owner()
+		if focused != null:
+			focused.grab_focus(LastInput.hides_focus())
 	if event.is_action_pressed(&"pause"):
 		_go_back()
 		get_viewport().set_input_as_handled()
@@ -204,7 +208,7 @@ func _add_campaign() -> void:
 	campaign.rig = $World/CameraRig
 	campaign.hud = _hud
 	campaign.is_touch = _touch_controls != null
-	NeonTheme.is_touch = campaign.is_touch
+	LastInput.kind = LastInput.Kind.TOUCH if campaign.is_touch else LastInput.Kind.KEYBOARD
 	campaign.data.path = campaign_path
 	campaign.data.load_file()
 	_world.add_child(campaign)
