@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Imports the project and runs the tests. Usage: tools/test.sh [filter]
+# Imports the project, checks that all of src compiles and runs the tests.
+# Usage: tools/test.sh [filter | --compile-only]
 set -uo pipefail
 cd "$(dirname "$0")/.."
 

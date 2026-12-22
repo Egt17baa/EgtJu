@@ -1,7 +1,10 @@
 extends SceneTree
 ## Runs every test_* method of tests/unit/test_*.gd and tests/integration/test_*.gd.
-## Usage: tools/test.sh [filter]. The filter matches "path::method".
+## First checks that every script in src compiles, even if nothing loads it yet.
+## Usage: tools/test.sh [filter | --compile-only]. The filter matches "path::method".
 
+const SOURCE_DIR: String = "res://src"
+const COMPILE_ONLY_ARG: String = "--compile-only"
 const TEST_DIRS: Array[String] = ["res://tests/unit", "res://tests/integration"]
 ## Wall-clock limit per test, so that awaiting something that never happens
 ## fails that test instead of hanging the run.
@@ -20,6 +23,11 @@ func _run_all() -> void:
 	await process_frame
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var filter: String = args[0] if args.size() > 0 else ""
+	_check_sources_compile(SOURCE_DIR)
+	if filter == COMPILE_ONLY_ARG:
+		print("RESULT: %s (compile check, %d failed)" % ["OK" if _failed == 0 else "FAILED", _failed])
+		quit(0 if _failed == 0 else 1)
+		return
 	for path: String in _find_scripts():
 		await _run_script(path, filter)
 	if _passed + _failed == 0:
@@ -27,6 +35,19 @@ func _run_all() -> void:
 	var ok: bool = _failed == 0 and _passed > 0
 	print("RESULT: %s (%d passed, %d failed)" % ["OK" if ok else "FAILED", _passed, _failed])
 	quit(0 if ok else 1)
+
+
+func _check_sources_compile(dir: String) -> void:
+	for file: String in DirAccess.get_files_at(dir):
+		if not file.ends_with(".gd"):
+			continue
+		var path: String = dir.path_join(file)
+		var script: GDScript = load(path) as GDScript
+		# A valid abstract class cannot be instantiated either.
+		if script == null or not (script.can_instantiate() or script.is_abstract()):
+			_report(path, ["script does not compile"])
+	for subdir: String in DirAccess.get_directories_at(dir):
+		_check_sources_compile(dir.path_join(subdir))
 
 
 func _find_scripts() -> PackedStringArray:
@@ -73,6 +94,9 @@ func _run_test(script: GDScript, method_name: String, id: String) -> void:
 	var deadline: int = Time.get_ticks_msec() + TEST_TIMEOUT_MSEC
 	while not state["done"] and Time.get_ticks_msec() < deadline:
 		await process_frame
+	# Do not let one test's pause or slow motion leak into the next.
+	paused = false
+	Engine.time_scale = 1.0
 	var problems: PackedStringArray = test.failures.duplicate()
 	if not state["done"]:
 		problems.append("did not finish within %d s" % (TEST_TIMEOUT_MSEC / 1000))

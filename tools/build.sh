@@ -27,10 +27,22 @@ prepare_android_template() {
 	fi
 }
 
+# Never leaves a rejected or half-finished build behind.
+cleanup() {
+	rm -f "$log"
+	[ "$finished" = true ] || rm -f "$out" "$out.sha256"
+}
+
+find_aapt2() {
+	local build_tools="${ANDROID_HOME:-/opt/android-sdk}/build-tools"
+	if [ -d "$build_tools" ]; then
+		aapt2="$(find "$build_tools" -name aapt2 | sort -V | tail -1)"
+	fi
+	[ -n "$aapt2" ] || fail "aapt2 not found in $build_tools, cannot verify the APK; set ANDROID_HOME"
+}
+
 verify_apk() {
-	local aapt2 badging line
-	aapt2="$(find "${ANDROID_HOME:-/opt/android-sdk}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -1)"
-	[ -n "$aapt2" ] || fail "aapt2 not found, cannot verify the APK; set ANDROID_HOME"
+	local badging line
 	badging="$("$aapt2" dump badging "$1")"
 	grep -E "^(package|minSdkVersion|targetSdkVersion|uses-permission|native-code)" <<<"$badging" || true
 	for line in "minSdkVersion:'35'" "targetSdkVersion:'36'" "native-code: 'arm64-v8a'"; do
@@ -43,6 +55,7 @@ verify_apk() {
 
 mode="--export-release"
 template_args=()
+aapt2=""
 case "${1:-}" in
 	android)
 		preset="Android"
@@ -60,7 +73,7 @@ case "${1:-}" in
 			signing="release build signed with the release key"
 		fi
 		echo "build.sh: $signing"
-		prepare_android_template
+		find_aapt2
 		;;
 	windows)
 		preset="Windows"
@@ -75,13 +88,23 @@ esac
 mkdir -p build
 touch build/.gdignore
 rm -f "$out" "$out.sha256"
+finished=false
+log="$(mktemp)"
+trap cleanup EXIT
 
-godot --headless --path . "${template_args[@]}" "$mode" "$preset" "$out" \
+# Godot exports scripts that do not compile and still exits with 0.
+tools/test.sh --compile-only || fail "the project does not compile"
+
+[ "$1" != android ] || prepare_android_template
+godot --headless --path . "${template_args[@]}" "$mode" "$preset" "$out" 2>&1 | tee "$log" \
 	|| fail "the export failed"
+# Plain ERROR: lines also appear in good Android exports, so only look for this.
+! grep -q 'SCRIPT ERROR' "$log" || fail "the export output contains SCRIPT ERROR"
 [ -s "$out" ] || fail "the export produced no file"
 [ "$1" != android ] || verify_apk "$out"
 
 (cd build && sha256sum "$(basename "$out")" >"$(basename "$out").sha256")
+finished=true
 echo "build.sh: created $out"
 cat "$out.sha256"
 [ "$1" != android ] || echo "build.sh: $signing"
