@@ -32,6 +32,8 @@ var is_idle: bool = false
 ## Leaves it to the game while there are enemies.
 var never_launches: bool = false
 var taps: int = 0
+## Where it goes back to when it has nobody in sight: nobody will come to who does not move.
+var post: Vector3 = Vector3.INF
 
 var _facing: float = 0.0
 var _late: Array[PlayerIntent] = []
@@ -202,4 +204,7 @@ func _gather(intent: PlayerIntent, delta: float) -> void:
 ## It taps when it sees something in the crosshair.
 func _attack(intent: PlayerIntent, _delta: float) -> void:
 	intent.move = _weave()
+	if post.is_finite() and vortex.clear_target() == null:
+		var yaw: float = Assist.angles_to(player.global_position, post).x
+		intent.move = Vector2.UP.rotated(PI + angle_difference(player.look_yaw, yaw))
 	intent.launch = vortex.clear_target() != null or (vortex.target_provider.call() as Array).is_empty()

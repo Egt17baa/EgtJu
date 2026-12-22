@@ -197,6 +197,8 @@ func _play() -> void:
 			_set_idle(_answer() != 1)
 			if _hand != null:
 				_hand.never_launches = false
+				_hand.post = Vector3(step["start"][0], 0.0, step["start"][1])
+			_watch_player()
 		&"credits":
 			if _calm >= CREDITS_SECONDS:
 				_accept()
@@ -205,6 +207,7 @@ func _play() -> void:
 			_set_idle(_is_careless and type == &"combat" and _deaths == 0)
 			if _hand != null:
 				_hand.never_launches = _auto_launch
+				_hand.post = Vector3.INF
 			_watch_player()
 		&"marks":
 			_set_idle(false)
