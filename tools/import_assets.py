@@ -4,8 +4,9 @@
     python3 -m pip install numpy pillow scipy embreex fast-simplification
     git clone https://github.com/godotengine/tps-demo       (at the commit in TPS_COMMIT)
     # and https://quaternius.com/packs/modularscifimegakit.html, unzipped
-    python3 tools/import_assets.py --tps PATH --megakit PATH [--only props|characters|reactor] [--draft]
+    python3 tools/import_assets.py --tps PATH --megakit PATH [--only props|characters|reactor|audio] [--draft]
 
+It needs ffmpeg too, for the audio.
 It writes the models, the reduced textures, the materials, the light baked for each level
 and the .import files; Godot does the rest when it opens the project. --draft bakes a
 rough light in much less time."""
@@ -20,19 +21,25 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import bake, gltf, mesh, reactor, surfaces  # noqa: E402
+from assetlib import audio, bake, gltf, mesh, reactor, surfaces  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
 TPS_COMMIT = "a82f15448e9b015440d3bbdf5e10801b260c4e9f"
-TPS_SOURCE = f"""Models, textures and animations of the Godot TPS demo, by Juan Linietsky and Fernando Miguel Calabró,
-under the Creative Commons Attribution 3.0 license (https://creativecommons.org/licenses/by/3.0/).
+TPS_SOURCE = f"""Models, textures, animations and sounds of the Godot TPS demo, by Juan Linietsky and Fernando Miguel
+Calabró, and its music, by Christian Fernando Perucchi. All of them are under the Creative Commons Attribution
+3.0 license (https://creativecommons.org/licenses/by/3.0/).
 From {TPS_URL}, commit {TPS_COMMIT}.
 Many original Substance Painter materials used to create them were kindly provided by GameTextures.com.
 
 They are not as the authors published them. For Vórtice, tools/import_assets.py picked some pieces, placed them
 in another way, simplified, cut and merged them, changed some colors, reduced the textures, left out the
 animations that are not used and computed a new light for the rooms, which is in their vertices and in
-floor_light.png, floor_flow.png and surroundings.hdr. No code or music of the demo is included.
+floor_light.png, floor_flow.png and surroundings.hdr. No code of the demo is included.
+
+audio/menu_music.ogg is menu/menu_intro_music.ogg as it was published. The other .ogg files are parts of it (menu_*)
+and of level/level_music.ogg (level_*), cut on the bar so that they can be repeated, a little quieter and encoded
+again. The .wav files are sounds of the door, the red robot and the player: cut, in mono, without what is under
+45 Hz and with another volume. The game plays some of them at other speeds and through filters.
 """
 KIT_SOURCE = """Textures of the Modular SciFi MegaKit (standard version) by Quaternius, dedicated to the public domain under
 CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
@@ -382,7 +389,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tps", type=Path, required=True)
     parser.add_argument("--megakit", type=Path, required=True, help="the folder with Textures and glTF")
-    parser.add_argument("--only", choices=("props", "characters", "reactor"))
+    parser.add_argument("--only", choices=("props", "characters", "reactor", "audio"))
     parser.add_argument("--draft", action="store_true")
     options = parser.parse_args()
     commit = subprocess.run(["git", "-C", options.tps, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
@@ -398,6 +405,8 @@ def main():
         build_characters(library)
     if options.only in (None, "props"):
         build_props(library)
+    if options.only in (None, "audio"):
+        audio.build(options.tps, TPS_OUT / "audio", log)
     if options.only in (None, "reactor"):
         for name in ("core_inner_noise", "core_inner_noise2"):
             surfaces.save_texture(options.tps / "level/textures/structure/Core" / f"{name}.png",

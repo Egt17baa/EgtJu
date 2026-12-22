@@ -120,7 +120,7 @@ tools/build.sh android
 
 Vórtice es software libre bajo la [GNU AGPL-3.0](LICENSE). Puedes usarlo, estudiarlo, modificarlo y compartirlo. Si distribuyes una versión modificada, o la ofreces a través de una red, tienes que dar también su código con la misma licencia.
 
-Los modelos, los shaders y los sonidos se generan con código de este repositorio. Los paquetes incluyen el motor [Godot](https://godotengine.org/license), con licencia MIT, y componentes de terceros con las suyas. Todos los avisos están en [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), que también va dentro de cada paquete. Si cambia la versión de Godot, se regenera con:
+Los shaders, parte de los modelos y la mayoría de los sonidos se generan con código de este repositorio. El resto de modelos, texturas, sonidos y la música son de otros autores, con licencias CC-BY 3.0 y CC0: sus créditos están en la carpeta de cada uno, dentro de `assets/`, y en los créditos del juego. Los paquetes incluyen el motor [Godot](https://godotengine.org/license), con licencia MIT, y componentes de terceros con las suyas. Todos los avisos están en [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), que también va dentro de cada paquete. Si cambia la versión de Godot, se regenera con:
 
 ```sh
 godot --headless --path . -s res://tools/third_party_licenses.gd

@@ -97,12 +97,15 @@ def read_megakit_surfaces(root):
     return result
 
 
+IMPORTERS = {".glb": ("scene", "PackedScene"), ".ogg": ("oggvorbisstr", "AudioStreamOggVorbis"),
+             ".wav": ("wav", "AudioStreamWAV")}
+
+
 def _import_file(path, lines):
     """Godot completes the rest of the file, with its uid, the first time that it imports it."""
     target = Path(str(path) + ".import")
     kept = re.search(r'^uid="[^"]+"$', target.read_text(), re.M) if target.exists() else None
-    importer = "scene" if path.suffix == ".glb" else "texture"
-    kind = "PackedScene" if importer == "scene" else "CompressedTexture2D"
+    importer, kind = IMPORTERS.get(path.suffix, ("texture", "CompressedTexture2D"))
     head = ["[remap]", "", f'importer="{importer}"', f'type="{kind}"'] + ([kept[0]] if kept else [])
     target.write_text("\n".join(head + ["", "[params]", ""] + lines) + "\n")
 
@@ -126,6 +129,17 @@ def texture_import(path, compressed, normal=False, mipmaps=True):
     _import_file(path, [f"compress/mode={2 if compressed else 0}", f"compress/normal_map={1 if normal else 2}",
                         "compress/high_quality=false", f"mipmaps/generate={'true' if mipmaps else 'false'}",
                         "process/size_limit=1024", "detect_3d/compress_to=0"])
+
+
+def music_import(path):
+    """It goes round and round."""
+    _import_file(path, ["loop=true", "loop_offset=0", "bpm=0", "beat_count=0", "bar_beats=4"])
+
+
+def sound_import(path):
+    """Compressed (QOA), and as it is."""
+    _import_file(path, ["compress/mode=2", "edit/loop_mode=1", "edit/trim=false", "edit/normalize=false",
+                        "force/mono=false"])
 
 
 def model_import(path, materials, lods=True, animation_fps=30):

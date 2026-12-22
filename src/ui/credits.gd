@@ -15,16 +15,18 @@ const REST_SECONDS: float = 3.0
 ## Titles, and what goes under them.
 const SECTIONS: Array[Array] = [
 	["Vórtice", "Un juego libre bajo la licencia GNU AGPL-3.0.\nPuedes usarlo, estudiarlo, cambiarlo y compartirlo."],
-	["Personaje, robots, reactor y objetos", "«Third Person Shooter Demo» de Godot Engine\n"
+	["Personaje, robots, reactor, objetos y sonidos", "«Third Person Shooter Demo» de Godot Engine\n"
 			+ "© 2018 Juan Linietsky y Fernando Miguel Calabró\n"
 			+ "Licencia Creative Commons Atribución 3.0 (CC-BY 3.0)\n"
 			+ "https://creativecommons.org/licenses/by/3.0/legalcode\n"
 			+ "Origen: https://github.com/godotengine/tps-demo\n"
-			+ "Modificado: piezas sueltas, texturas reducidas e iluminación nueva."],
+			+ "Modificado: piezas sueltas, texturas reducidas, iluminación nueva y sonidos recortados.\n"
+			+ "Los demás sonidos se han hecho para Vórtice, con código."],
 	["Música", "Christian Fernando Perucchi, © 2018\n"
 			+ "De la misma demostración, con licencia CC-BY 3.0\n"
 			+ "https://creativecommons.org/licenses/by/3.0/legalcode\n"
-			+ "Origen: https://github.com/godotengine/tps-demo"],
+			+ "Origen: https://github.com/godotengine/tps-demo\n"
+			+ "Modificada: fragmentos repetidos, filtros y capas añadidas."],
 	["Materiales", "Obra derivada: muchos de los materiales originales de Substance Painter "
 			+ "de esa demostración fueron cedidos amablemente por GameTextures.com\n"
 			+ "https://gametextures.com"],

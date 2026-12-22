@@ -20,9 +20,9 @@ func _initialize() -> void:
 	var parts: PackedStringArray = []
 	parts.append("Third-party software in Vórtice\n\nVórtice itself is under the GNU AGPL-3.0, see LICENSE."
 			+ "\nIt runs on Godot Engine %s (https://godotengine.org)," % Engine.get_version_info()["string"]
-			+ "\nunder its own license, and it uses models and textures by others. Their credits come"
-			+ "\nfirst, then the license of the engine, its components and the full text of their"
-			+ "\nlicenses. Not every component is in every package.")
+			+ "\nunder its own license, and it uses models, textures, sounds and music by others. Their"
+			+ "\ncredits come first, then the license of the engine, its components and the full text"
+			+ "\nof their licenses. Not every component is in every package.")
 	for folder: String in DirAccess.get_directories_at(ASSETS):
 		var place: String = ASSETS.path_join(folder)
 		parts.append("%s\n\n%s\n\nLicense, as published by its authors:\n\n%s" % [place.trim_prefix("res://"),
