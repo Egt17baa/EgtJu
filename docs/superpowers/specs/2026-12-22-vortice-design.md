@@ -43,6 +43,6 @@ La lógica (carga, daño, combo, oleadas, vida) vive en clases sin escena. El ju
 Una azotea, un tipo de dron, el vórtice, oleadas sin fin, puntuación con récord local, efectos principales, sonido y ajustes. Sin mejoras ni jefe.
 
 ## Restricciones
-- Todo generado por código o propio: sin recursos de terceros. Licencia AGPL-3.0, la del repositorio.
+- Todo generado por código o propio: sin recursos de terceros. Licencia AGPL-3.0, la del repositorio.  *(Sustituido en la 0.2: ver 2026-12-22-vortice-campana-design.md.)*
 - Objetivo de 60 FPS. Aquí no se puede medir: hay que comprobarlo en el móvil.
 - Las claves de firma nunca entran en el repositorio.
