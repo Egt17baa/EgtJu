@@ -1,0 +1,69 @@
+extends TestCase
+
+const STEP: float = 1.0 / 60.0
+
+
+## Ticks with a fixed number of enemies alive and returns the 1-based ticks that spawned.
+func _spawn_ticks(director: WaveDirector, ticks: int, alive: int) -> Array[int]:
+	var spawns: Array[int] = []
+	for i: int in ticks:
+		if director.tick(STEP, alive) > 0:
+			spawns.append(i + 1)
+	return spawns
+
+
+func test_enemies_in_wave() -> void:
+	var expected: Dictionary[int, int] = {1: 3, 2: 5, 3: 7, 9: 19, 10: 20, 500: 20}
+	for n: int in expected:
+		check_eq(WaveDirector.enemies_in_wave(n), expected[n], "wave %d" % n)
+
+
+func test_first_wave_spawns_at_interval() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	check_eq(director.wave, 1)
+	# 0.8 s are 48 ticks.
+	check_eq(_spawn_ticks(director, 600, 1), [1, 49, 97] as Array[int])
+	check_eq(director.wave, 1, "the wave does not end while enemies live")
+
+
+func test_never_more_than_max_alive() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	var alive: int = 0
+	var most: int = 0
+	# Until wave 4 (9 enemies), kill everything as soon as each wave is out.
+	for i: int in 6000:
+		alive += director.tick(STEP, alive)
+		most = maxi(most, alive)
+		if director.wave < 4 and director.is_last_enemy(1):
+			alive = 0
+	check_eq(director.wave, 4)
+	check_eq(most, 8)
+	check(not director.is_last_enemy(1), "one enemy is still waiting for room")
+	check_eq(director.tick(STEP, 7), 1, "spawns as soon as there is room")
+
+
+func test_next_wave_starts_after_break() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	_spawn_ticks(director, 300, 1)
+	check_eq(_spawn_ticks(director, 179, 0), [] as Array[int])
+	check_eq(director.wave, 1, "during the break")
+	check_eq(director.tick(STEP, 0), 1, "first enemy 3.0 s after the last death")
+	check_eq(director.wave, 2)
+	check_eq(_spawn_ticks(director, 600, 1).size(), 4, "rest of the wave")
+
+
+func test_no_break_between_spawns_of_a_wave() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	check_eq(_spawn_ticks(director, 97, 0), [1, 49, 97] as Array[int],
+			"killing each one quickly does not end the wave")
+	check_eq(director.wave, 1)
+
+
+func test_is_last_enemy() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	director.tick(STEP, 0)
+	check(not director.is_last_enemy(1), "two still to spawn")
+	_spawn_ticks(director, 120, 1)
+	check(director.is_last_enemy(1), "none to spawn and one alive")
+	check(not director.is_last_enemy(2), "two alive")
+	check(not director.is_last_enemy(0), "none alive")
