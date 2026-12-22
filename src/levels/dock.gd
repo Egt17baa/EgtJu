@@ -18,6 +18,9 @@ const HOLE: Vector3 = Vector3(0.78, 0.03, -0.58)
 ## The sentinel of the first fight, once it is beaten, and the last light that it has left.
 const FALLEN: Vector3 = Vector3(-1.8, 0.0, -3.2)
 const FALLEN_TURN: float = 0.75
+## Between it and the camera, where nothing can be in the way.
+const IN_SIGHT: Vector3 = Vector3(0.9, 0.0, -1.2)
+const IN_SIGHT_RADIUS: float = 2.2
 const FALLEN_LIGHT: Vector3 = Vector3(0.0, 1.35, 1.35)
 const FALLEN_LIGHT_RADIUS: float = 0.12
 ## The light goes out: it stays until the first of these seconds. Then it is off, on, off, on
@@ -63,6 +66,10 @@ func begin_shot(id: StringName, ending: StringName) -> void:
 	# In a game that never got to know it, it is not there.
 	_fallen.visible = _fallen.visible and _fallen_state != Fallen.ABSENT
 	if _fallen.visible:
+		clear_floor(FALLEN, FALLEN_SIZE / 2.0)
+	if id == &"sentinel_down":
+		clear_floor(IN_SIGHT, IN_SIGHT_RADIUS)
+		# In case something has gone from one to the other.
 		clear_floor(FALLEN, FALLEN_SIZE / 2.0)
 
 

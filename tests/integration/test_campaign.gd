@@ -32,9 +32,13 @@ func test_the_whole_story_up_to_the_choice() -> void:
 	_campaign.combat.spawn = func(kind: StringName, at: Vector3, warning: float) -> Node3D:
 		asked.append([_step(), kind, warning])
 		return real.call(kind, at, warning)
+	_is_violent = true
 	_menu().new_pressed.emit()
 	var seen: Array[StringName] = []
 	await _play_until(func() -> bool: return _step_type() == &"choice", seen)
+	_is_violent = false
+	check_eq(_campaign.model.answers.size(), 3, "every question")
+	check_eq(_campaign.model.answers.get(&"truce"), &"fire", "someone violent")
 	var expected: Array[StringName] = []
 	for step: Dictionary in _campaign.model.story.steps:
 		expected.append(step["id"])
@@ -801,8 +805,9 @@ func _play_until(condition: Callable, seen: Array[StringName]) -> void:
 				if _rng.randf() < 0.1:
 					_campaign.credits.go_back()
 			&"ask":
-				if _rng.randf() < 0.1 and not _campaign.choice_menu.buttons.is_empty():
-					_campaign.choice_menu.buttons.pick_random().pressed.emit()
+				# The first two are the ones to confirm, which it does not use.
+				if _rng.randf() < 0.1 and _campaign.choice_menu.visible:
+					_campaign.choice_menu.buttons.slice(2).pick_random().pressed.emit()
 			&"truce":
 				# Whoever has patience waits, and the other hits it as soon as they can.
 				if _is_violent and _rng.randf() < 0.1 and _campaign.truce.sentinel != null:
@@ -1314,6 +1319,9 @@ func test_the_last_light() -> void:
 	var dock: Dock = _session.arena as Dock
 	var light: CalmLight = dock.get("_fallen_light")
 	check(light.is_visible_in_tree() and light.power == 1.0, "one light left")
+	for piece: Debris in Debris.active:
+		check(piece.state != Debris.State.LOOSE or piece.global_position.distance_to(Dock.FALLEN) > Dock.FALLEN_SIZE / 2.0,
+				"nothing under it")
 	await _ticks(130)
 	var at: Vector3 = cutscene.camera.global_position
 	_campaign.call("_on_answered", &"stay")
