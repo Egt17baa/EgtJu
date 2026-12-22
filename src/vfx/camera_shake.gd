@@ -6,10 +6,9 @@ extends Node
 const MOST: Vector3 = Vector3(0.022, 0.026, 0.035)
 const RECOVERY: float = 1.9
 const FREQUENCY: float = 17.0
-const REDUCED: float = 0.3
 
 var rig: CameraRig
-## 1, or REDUCED.
+## 0 with reduced flashes: whatever is bright would flicker as it moves.
 var strength: float = 1.0
 
 ## From 0 to 1. The shake is its square, so small blows stay small.

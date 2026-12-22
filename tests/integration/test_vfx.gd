@@ -183,7 +183,7 @@ func test_reduced_flashes() -> void:
 	Settings.apply()
 	check(full > 0.0, "it shakes")
 	check(Shockwave.soft and _vfx.black_hole.is_soft, "dimmer waves and swirl")
-	check_near(_vfx.shake.offset().length(), full * 0.3, 0.0001)
+	check_eq(_vfx.shake.offset(), Vector3.ZERO, "it does not shake")
 	_kill_last()
 	_vortex.overloaded.emit(_player.vortex_center())
 	for i: int in 3:
@@ -193,6 +193,7 @@ func test_reduced_flashes() -> void:
 	Settings.data.reduce_flashes = false
 	Settings.apply()
 	check(not Shockwave.soft and not _vfx.black_hole.is_soft, "as bright as before")
+	_vfx.set("_burst_rest", 0.0)
 	_vortex.overloaded.emit(_player.vortex_center())
 	check(_vfx.bolts.playing() > 0, "with lightning")
 	check((_vfx.get("_flash") as ColorRect).visible, "with a flash")
@@ -214,8 +215,8 @@ func test_a_blow_turns_the_edges_of_the_screen_red() -> void:
 				peak = maxf(peak, (edge.material as ShaderMaterial).get_shader_parameter(&"strength") as float)
 		peaks.append(peak)
 		check(not edge.visible, "it goes")
-	check(peaks[0] > 0.5, "it is seen, got %.2f" % peaks[0])
-	check(peaks[1] > 0.2 and peaks[1] < peaks[0] * 0.6, "softer with reduced flashes, got %.2f" % peaks[1])
+	check(peaks[0] > 0.3 and peaks[0] < 0.55, "it is seen, got %.2f" % peaks[0])
+	check(peaks[1] > 0.03 and peaks[1] < peaks[0] * 0.3, "softer with reduced flashes, got %.2f" % peaks[1])
 	Settings.data.reduce_flashes = reduced
 	_teardown()
 
@@ -231,7 +232,7 @@ func test_the_red_edges_neither_flicker_nor_stay() -> void:
 		_vfx.call("_on_player_hurt", 5.0)
 		await _frames(1)
 		var now: float = material.get_shader_parameter(&"strength") if edge.visible else 0.0
-		rises += int(now > last + 0.1)
+		rises += int(now > last + 0.05)
 		last = now
 	check(rises >= 3 and rises <= 5, "two a second at most, got %d in 2 s" % rises)
 	await _frames(40)
@@ -254,20 +255,54 @@ func test_the_red_edges_are_a_small_part_of_the_screen() -> void:
 		Settings.data.reduce_flashes = soft
 		_vfx.call("_on_player_hurt", 5.0)
 		await _frames(2)
-		var start: float = material.get_shader_parameter(&"start")
-		var touched: int = 0
+		var reach: float = material.get_shader_parameter(&"reach")
+		var most: float = VfxDirector.HURT_EDGE_REDUCED if soft else VfxDirector.HURT_EDGE
+		var changed: int = 0
 		for x: int in 200:
-			for y: int in 200:
-				var at: Vector2 = Vector2(x + 0.5, y + 0.5) / 200.0
-				touched += int(Vector2(at.x * at.x, at.y * at.y).length() > start)
-		var part: float = touched / 40000.0
-		check(part > 0.05 and part < (0.09 if soft else 0.18), "%.3f of the screen, soft %s" % [part, soft])
+			for y: int in 100:
+				# In heights, on a phone of 20:9, over white.
+				var to_edge: Vector2 = Vector2((0.5 - absf((x + 0.5) / 200.0 - 0.5)) * 20.0 / 9.0,
+						0.5 - absf((y + 0.5) / 100.0 - 0.5))
+				var near: float = minf((Vector2.ONE * reach - to_edge).max(Vector2.ZERO).length() / reach, 1.0)
+				var seen: Color = Color.WHITE.lerp(Color(1.0, 0.07, 0.05), near ** 3 * most)
+				changed += int(seen.srgb_to_linear().get_luminance() < 0.9)
+		var part: float = changed / 20000.0
+		check(part < (0.1 if soft else 0.2), "%.3f of the screen, soft %s" % [part, soft])
 		await _frames(40)
 	Settings.data.reduce_flashes = reduced
 	_teardown()
 
 
 ## Three flashes a second are the most that anyone should see, and never all white.
+## Two great bursts in the same second: only the first one lights the room and whitens it.
+func test_one_great_burst_a_second() -> void:
+	await _setup()
+	var veil: ColorRect = _vfx.get("_flash")
+	var powers: Array[float] = []
+	for pause: int in [0, 20, 60] as Array[int]:
+		await _frames(pause)
+		for item: Effect in _vfx.lights.items:
+			item.stop()
+		veil.hide()
+		_vortex.overloaded.emit(_player.vortex_center())
+		var power: float = 0.0
+		for item: Effect in _vfx.lights.items:
+			power = maxf(power, item.get("_energy") as float if item.is_playing() else 0.0)
+		powers.append(power)
+		check_eq(veil.visible, powers.size() != 2, "veil %d" % powers.size())
+	check(powers[1] < powers[0] * 0.2, "dimmer, got %s" % [powers])
+	check_near(powers[2], powers[0], 0.01, "a second later, whole again")
+	_teardown()
+
+
+## What the limits for those who need fewer flashes rest on. The film that measured them
+## is in the report of task 7.
+func test_reduced_flashes_hardly_light_the_room() -> void:
+	check(BlastLight.SOFT_POWER <= 0.06, "the light of a blast")
+	check(Shockwave.SOFT_POWER <= 0.25, "its wave")
+	check(VfxDirector.HURT_EDGE_REDUCED <= 0.1, "the red of a blow")
+
+
 func test_flashes_are_slow_and_thin() -> void:
 	check(BlackHole.HEARTBEAT <= 3.0, "the hole about to burst")
 	await _setup()

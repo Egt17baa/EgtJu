@@ -487,7 +487,10 @@ func test_the_game_tells_the_robot_what_happens() -> void:
 	piece.position = player.vortex_center() + Vector3(0, 0, -1.5)
 	main.get_node("World/DebrisSpawner").add_child(piece)
 	input.absorb = true
-	await _frames(20)
+	for i: int in 20:
+		await _frames(1)
+		if not is_equal_approx(model.load_ratio, vortex.model.load_ratio()):
+			check(false, "late in frame %d, also when it captures" % i)
 	check(model.get("_is_absorbing") as bool, "absorbs")
 	check_near(model.load_ratio, vortex.model.load_ratio(), 0.001, "the load")
 	check(model.load_ratio > 0.0, "something in it")

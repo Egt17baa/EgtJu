@@ -3,7 +3,7 @@ extends Effect
 ## A wave that grows: a sphere of pushed air, a ring, or both.
 
 const SOFT_SIZE: float = 0.6
-const SOFT_POWER: float = 0.35
+const SOFT_POWER: float = 0.25
 
 ## Set by the director for all of them, according to the quality.
 static var distorts: bool = true

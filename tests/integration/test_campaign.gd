@@ -13,6 +13,7 @@ var _session: GameSession
 var _player: Player
 var _vortex: Vortex
 var _hud: Hud
+var _touch_controls: TouchControls
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -770,6 +771,7 @@ func _check_alive() -> void:
 	var is_game: bool = _step_type() in [&"tutorial", &"combat"]
 	check_eq(_campaign.has_control(), is_game, "%s: control" % step)
 	check_eq(_hud.visible, is_game, "%s: HUD" % step)
+	check_eq(_touch_controls.visible, is_game, "%s: touch buttons" % step)
 	if is_game:
 		_check_in_game()
 	else:
@@ -1316,6 +1318,12 @@ func _start_app() -> void:
 	_instantiate()
 	tree.root.add_child(_main)
 	await _until(func() -> bool: return _main.get("is_loaded"), 60)
+	# As on a phone.
+	_touch_controls = TouchControls.new()
+	_touch_controls.input = TouchInput.new()
+	_main.get_node("UI").add_child(_touch_controls)
+	_touch_controls.add_child(_touch_controls.input)
+	_main.set("_touch_controls", _touch_controls)
 
 
 func _instantiate() -> void:

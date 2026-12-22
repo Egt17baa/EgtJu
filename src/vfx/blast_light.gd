@@ -2,6 +2,9 @@ class_name BlastLight
 extends Effect
 ## The light that an explosion throws on whatever is around it.
 
+## With fewer flashes. The rooms are pale: any more would turn half the screen brighter.
+const SOFT_POWER: float = 0.06
+
 ## Set by the director for all of them.
 static var soft: bool = false
 
@@ -19,7 +22,7 @@ func _ready() -> void:
 func play(at: Vector3, color: Color, energy: float, reach: float, duration: float) -> void:
 	global_position = at
 	seconds = duration
-	_energy = energy * (0.35 if soft else 1.0)
+	_energy = energy * (SOFT_POWER if soft else 1.0)
 	_light.light_color = color
 	_light.omni_range = reach
 	_start()

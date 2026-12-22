@@ -1,14 +1,17 @@
 shader_type canvas_item;
 render_mode unshaded;
-// Red from the edges of the screen when the player is hurt. The center stays clear.
+// Red that grows softly towards the edges of the screen when the player is hurt.
 
+// Of the very edge.
 uniform float strength = 0.0;
-// Nothing inside is touched. The part of the screen outside is 1 - 0.927 * start, up to 1.
-uniform float start = 0.896;
+// How far it comes in, as a part of the height.
+uniform float reach = 0.14;
 uniform vec3 color : source_color = vec3(1.0, 0.07, 0.05);
 
 void fragment() {
-	vec2 from_center = abs(UV * 2.0 - 1.0);
-	float edge = length(pow(from_center, vec2(2.0)));
-	COLOR = vec4(color, smoothstep(start, start + 0.32, edge) * strength);
+	// All in heights, so that the band is as wide on every side. Its corners are round.
+	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+	vec2 to_edge = (0.5 - abs(UV - 0.5)) * vec2(aspect, 1.0);
+	float near = min(length(max(reach - to_edge, 0.0)) / reach, 1.0);
+	COLOR = vec4(color, near * near * near * strength);
 }

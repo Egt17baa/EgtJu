@@ -86,7 +86,6 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	global_position = player.vortex_center()
 	_clear_the_view()
-	player.show_load(model.load_ratio(), model.overload_progress())
 	_time += delta * (1.0 + OVERLOAD_SPIN_UP * model.overload_progress())
 	_recovery = maxf(_recovery - delta, 0.0)
 	var has_burst: bool = model.tick(delta)
@@ -102,6 +101,8 @@ func _physics_process(delta: float) -> void:
 	if has_burst:
 		_burst()
 	player.speed_multiplier = model.speed_multiplier()
+	# Last, or what was just captured or launched would show a tick late.
+	player.show_load(model.load_ratio(), model.overload_progress())
 
 
 ## Not right after a burst.

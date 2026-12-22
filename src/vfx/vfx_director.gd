@@ -40,14 +40,17 @@ const FLASH_FADE: float = 3.2
 ## the blast, which only takes a part of it.
 const FLASH_LARGE: float = 0.22
 const FLASH_SMALL: float = 0.1
-## The red of the edges when the player is hurt: where it starts, as in hurt_edge.gdshader,
-## so that it touches 17% of the screen, and 8% with reduced flashes. Whatever is behind,
-## it never flashes over more than that. Then its opacity, also with reduced flashes,
-## and the seconds that it takes to appear in that case.
-const HURT_EDGE_START: float = 0.896
-const HURT_EDGE_START_REDUCED: float = 0.993
-const HURT_EDGE: float = 0.95
-const HURT_EDGE_REDUCED: float = 0.5
+## After a big burst, the next one is dimmer for this many real seconds.
+const BURST_REST: float = 1.0
+const REPEATED_LIGHT: float = 0.15
+## The red of the edges when the player is hurt: its opacity at the very edge, how far it
+## comes in, and the same with reduced flashes. Even over white, the part of the screen
+## that it changes stays under a fifth, and under a tenth. Then the seconds that it takes to
+## appear in that case.
+const HURT_EDGE: float = 0.45
+const HURT_EDGE_REACH: float = 0.14
+const HURT_EDGE_REDUCED: float = 0.1
+const HURT_EDGE_REACH_REDUCED: float = 0.12
 const HURT_EDGE_RISE: float = 0.15
 ## From this load on, sparks jump between the hole and the pieces.
 const ARC_LOAD: float = 0.45
@@ -69,6 +72,8 @@ var trails: EffectPool
 var lights: EffectPool
 var wreckage: Wreckage = Wreckage.new()
 
+## Until the next big burst can shine as much.
+var _burst_rest: float = 0.0
 var _flash: ColorRect
 var _hurt_edge: ColorRect
 ## Ties the hole to the glove that makes it.
@@ -126,6 +131,7 @@ func _process(delta: float) -> void:
 	if _flash.visible:
 		_flash.color.a -= FLASH_FADE * real
 		_flash.visible = _flash.color.a > 0.0
+	_burst_rest = maxf(_burst_rest - real, 0.0)
 	_fade_hurt_edge(delta)
 	_stretch_tether()
 	_add_arcs(delta)
@@ -153,7 +159,7 @@ func _apply_settings() -> void:
 	Explosion.soft_flash = reduced
 	BlastLight.soft = reduced
 	Wreckage.few_pieces = is_low
-	shake.strength = CameraShake.REDUCED if reduced else 1.0
+	shake.strength = 0.0 if reduced else 1.0
 	if reduced:
 		bolts.stop()
 		_flash.hide()
@@ -166,10 +172,9 @@ func _play_death(real: float) -> void:
 	player.show_swallowed(_death_time / COLLAPSE_SECONDS, black_hole.center())
 	if before < COLLAPSE_SECONDS and _death_time >= COLLAPSE_SECONDS:
 		_death_place = black_hole.center()
-		_blast(_death_place, 1.7, 9.0, CYAN, VIOLET, true)
+		_burst(_death_place, 1.7, 9.0, CYAN, VIOLET, FLASH_LARGE)
 		_strike_around(_death_place, 7, 6.0)
 		shake.add(0.9)
-		_flash_screen(FLASH_LARGE)
 
 
 func _on_absorbed(piece: Debris) -> void:
@@ -218,9 +223,8 @@ func _on_shielded(at: Vector3) -> void:
 func _on_overloaded(at: Vector3) -> void:
 	# Behind the player, who has to stay in view. One wave only: with a second ring,
 	# a third of the screen would flash more than three times in a second.
-	_blast(black_hole.center(), 1.3, 15.0, ORCHID, VIOLET, true)
+	_burst(black_hole.center(), 1.3, 15.0, ORCHID, VIOLET, FLASH_LARGE)
 	_strike_around(at, 9, 9.0)
-	_flash_screen(FLASH_LARGE)
 	shake.add(1.0)
 
 
@@ -289,7 +293,7 @@ func _on_multi_killed(_count: int, at: Vector3) -> void:
 
 
 func _on_guardian_staggered(at: Vector3) -> void:
-	_blast(at, 1.6, 9.0, CYAN, PALE, true)
+	_burst(at, 1.6, 9.0, CYAN, PALE, 0.0)
 	_strike_around(at, 6, 7.0)
 	shake.add(0.8)
 	warp.slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
@@ -297,9 +301,8 @@ func _on_guardian_staggered(at: Vector3) -> void:
 
 func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
 	var at: Vector3 = guardian.aim_node().global_position
-	_blast(at, 2.0, 14.0, CYAN, PALE, true)
+	_burst(at, 2.0, 14.0, CYAN, PALE, FLASH_SMALL)
 	_strike_around(at, 8, 9.0)
-	_flash_screen(FLASH_SMALL)
 	shake.add(1.0)
 	warp.slow(SLOW_SCALE, SLOW_SECONDS)
 
@@ -316,14 +319,14 @@ func _on_deflected(_enemy: Enemy, at: Vector3) -> void:
 
 func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
 	if last_of_wave:
-		_blast(at, 2.6, 13.0, CYAN, VIOLET, true)
+		_burst(at, 2.6, 13.0, CYAN, VIOLET, FLASH_SMALL)
 		_strike_around(at, 6, 8.0)
-		_flash_screen(FLASH_SMALL)
 		shake.add(0.75)
 		if not session.is_over:
 			warp.slow(SLOW_SCALE, SLOW_SECONDS)
 	else:
 		_blast(at, 1.7, 6.0, CYAN, VIOLET, false)
+		_light(at, CYAN, 4.0, 9.0, 0.4)
 		_strike_around(at, 3, 5.0)
 		shake.add(0.5 * _nearness(at) + 0.1)
 
@@ -353,6 +356,7 @@ func _on_restarted() -> void:
 	_death_time = -1.0
 	player.show_swallowed(0.0, Vector3.ZERO)
 	_flash.hide()
+	_burst_rest = 0.0
 	_hurt_time = PlayerModel.BURN_SECONDS
 	_hurt_edge.hide()
 	# The first game starts during the warm-up, which has to be seen whole.
@@ -372,7 +376,18 @@ func _pools() -> Array[EffectPool]:
 func _blast(at: Vector3, size: float, wave: float, color: Color, late_color: Color, bends: bool) -> void:
 	(explosions.next() as Explosion).play_blast(at, size, color, late_color)
 	(shockwaves.next() as Shockwave).play_blast(at, wave, color, 0.5 + wave * 0.03, bends)
-	_light(at, color, 9.0, 8.0 + size * 5.0, 0.5)
+
+
+## One of the great moments: it lights the whole room up, and whitens the view. Never
+## twice in a second.
+func _burst(at: Vector3, size: float, wave: float, color: Color, late_color: Color, veil: float) -> void:
+	_blast(at, size, wave, color, late_color, true)
+	var is_first: bool = _burst_rest <= 0.0
+	_light(at, color, 9.0 * (1.0 if is_first else REPEATED_LIGHT), 8.0 + size * 5.0, 0.5)
+	if is_first:
+		_burst_rest = BURST_REST
+		if veil > 0.0:
+			_flash_screen(veil)
 
 
 func _sparks(at: Vector3, aim: Vector3, size: float, color: Color) -> void:
@@ -467,8 +482,8 @@ func _fade_hurt_edge(delta: float) -> void:
 	_hurt_edge.visible = strength > 0.0
 	var material: ShaderMaterial = _hurt_edge.material
 	material.set_shader_parameter(&"strength", strength)
-	material.set_shader_parameter(&"start",
-			HURT_EDGE_START_REDUCED if Settings.data.reduce_flashes else HURT_EDGE_START)
+	material.set_shader_parameter(&"reach",
+			HURT_EDGE_REACH_REDUCED if Settings.data.reduce_flashes else HURT_EDGE_REACH)
 
 
 ## 1 next to the player, and almost nothing across the roof.
