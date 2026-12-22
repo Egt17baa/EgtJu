@@ -24,7 +24,6 @@ var joystick_offset: Vector2 = Vector2.ZERO
 
 var _middle_x: float = 640.0
 var _roles: Dictionary[int, Role] = {}
-var _look: Vector2 = Vector2.ZERO
 ## Buttons pressed since the last poll, even if already released.
 var _tapped: Dictionary[Role, bool] = {}
 
@@ -41,21 +40,19 @@ func is_held(role: Role) -> bool:
 
 
 func poll(_delta: float) -> PlayerIntent:
-	var intent: PlayerIntent = PlayerIntent.new()
+	var intent: PlayerIntent = _next_intent()
 	if joystick_offset.length() > JOYSTICK_DEAD_ZONE:
 		intent.move = Vector2(joystick_offset.x, -joystick_offset.y)
-	intent.look = _look
 	intent.absorb = is_held(Role.ABSORB) or _tapped.has(Role.ABSORB)
 	intent.launch = is_held(Role.LAUNCH) or _tapped.has(Role.LAUNCH)
-	_look = Vector2.ZERO
 	_tapped.clear()
 	return intent
 
 
 func reset() -> void:
+	super()
 	_roles.clear()
 	_tapped.clear()
-	_look = Vector2.ZERO
 	joystick_offset = Vector2.ZERO
 
 
@@ -105,4 +102,4 @@ func _drag(event: InputEventScreenDrag) -> void:
 	if _roles[event.index] == Role.MOVE:
 		joystick_offset = ((event.position - joystick_origin) / JOYSTICK_RADIUS).limit_length()
 	else:
-		_look += Vector2(event.relative.x, -event.relative.y) * LOOK_RADIANS_PER_PIXEL
+		_add_look(Vector2(event.relative.x, -event.relative.y) * LOOK_RADIANS_PER_PIXEL)

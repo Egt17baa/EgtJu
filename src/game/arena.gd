@@ -123,6 +123,7 @@ func _star_texture() -> ImageTexture:
 		var color: Color = Color(0.8, 0.85, 1.0) * brightness
 		# Only the upper half is sky.
 		image.set_pixel(rng.randi_range(0, 2047), rng.randi_range(0, 440), color)
+	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
 

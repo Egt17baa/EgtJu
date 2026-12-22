@@ -119,8 +119,7 @@ func test_desktop_controls() -> void:
 func test_losing_focus_pauses_and_releases_everything() -> void:
 	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED,
 			Node.NOTIFICATION_WM_GO_BACK_REQUEST] as Array[int]:
-		var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-		tree.root.add_child(main)
+		var main: Node = _add_main()
 		var player: Player = main.get_node("World/Player")
 		_key(KEY_W, true)
 		await _ticks(10)
@@ -140,29 +139,160 @@ func test_losing_focus_pauses_and_releases_everything() -> void:
 		main.free()
 
 
-func test_the_click_that_resumes_does_not_launch() -> void:
-	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	tree.root.add_child(main)
+func test_the_click_that_resumes_does_nothing_else() -> void:
+	for button: MouseButton in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] as Array[MouseButton]:
+		var main: Node = _add_main()
+		var player: Player = main.get_node("World/Player")
+		_key(KEY_ESCAPE, true)
+		_key(KEY_ESCAPE, false)
+		check(tree.paused, "Esc pauses")
+		await _ticks(3)
+		_mouse_button(button, true)
+		check(not tree.paused, "a click resumes")
+		for tick: int in 5:
+			await _ticks(1)
+			check(not player.intent.launch, "button %d launches on tick %d" % [button, tick])
+			check(not player.intent.absorb, "button %d absorbs on tick %d" % [button, tick])
+		_mouse_button(button, false)
+		_mouse_button(button, true)
+		await _ticks(1)
+		check(player.intent.launch or player.intent.absorb, "the next click does work")
+		_mouse_button(button, false)
+		tree.paused = false
+		main.free()
+
+
+func test_a_stick_held_still_keeps_moving_after_a_pause() -> void:
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	_stick(JOY_AXIS_LEFT_Y, -1.0)
+	await _ticks(2)
+	check_near(player.intent.move.y, 1.0, 0.001, "the stick moves")
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _ticks(2)
 	_key(KEY_ESCAPE, true)
 	_key(KEY_ESCAPE, false)
-	check(tree.paused, "Esc pauses")
-	_mouse_button(MOUSE_BUTTON_LEFT, true)
-	check(not tree.paused, "a click resumes")
-	await _ticks(2)
-	var player: Player = main.get_node("World/Player")
-	check(not player.intent.launch, "without launching")
-	_mouse_button(MOUSE_BUTTON_LEFT, false)
+	await _ticks(1)
+	check_near(player.intent.move.y, 1.0, 0.001, "and still does after resuming")
+	_stick(JOY_AXIS_LEFT_Y, 0.0)
+	await _ticks(1)
+	check_eq(player.intent.move, Vector2.ZERO, "centered")
 	tree.paused = false
+	main.free()
+
+
+func test_held_fingers_are_forgotten_after_losing_focus() -> void:
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	var touch: TouchInput = _use_touch(main)
+	_finger(0, Vector2(200, 500), true)
+	_finger(1, touch.absorb_center, true)
+	_finger_drag(0, Vector2(200, 300), Vector2(0, -200))
+	await _ticks(2)
+	check(player.intent.move.y > 0.9 and player.intent.absorb, "running and absorbing")
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _ticks(2)
+	_key(KEY_ESCAPE, true)
+	_key(KEY_ESCAPE, false)
+	check(not tree.paused, "resumed")
+	for tick: int in 3:
+		# The fingers never left the screen.
+		_finger_drag(0, Vector2(200, 300), Vector2(0, -5))
+		_finger_drag(1, touch.absorb_center, Vector2(5, 0))
+		await _ticks(1)
+		check_eq(player.intent.move, Vector2.ZERO, "move")
+		check_eq(player.intent.look, Vector2.ZERO, "look")
+		check(not player.intent.absorb and not player.intent.launch, "buttons")
+	for role: TouchInput.Role in TouchInput.Role.values() as Array[TouchInput.Role]:
+		check(not touch.is_held(role), "role %d is free" % role)
+	_finger(0, Vector2(200, 300), false)
+	_finger(1, touch.absorb_center, false)
+	tree.paused = false
+	main.free()
+
+
+## With three rendered frames per tick, the camera must turn on every one of them.
+func test_the_view_turns_every_frame_without_counting_twice() -> void:
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	var rig: CameraRig = main.get_node("World/CameraRig")
+	await _ticks(2)
+	var ticks_per_second: int = Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 20
+	var turned: float = 0.0
+	var frames_ahead: int = 0
+	for frame: int in 30:
+		_mouse_motion(Vector2(10, 0))
+		turned += 10.0 * DesktopInput.RADIANS_PER_PIXEL
+		await tree.process_frame
+		await tree.process_frame
+		check_near(_shown_angles(rig).y, -turned, 0.0001, "shown yaw on frame %d" % frame)
+		if absf(player.look_yaw + turned) > 0.001:
+			frames_ahead += 1
+	check(frames_ahead >= 5, "the view runs ahead of the ticks, on %d frames" % frames_ahead)
+	await _ticks(2)
+	check_near(player.look_yaw, -turned, 0.0001, "the ticks add up to the same turn")
+	check_near(_shown_angles(rig).y, -turned, 0.0001, "and the view does not move back")
+
+	# Far beyond the limit.
+	for frame: int in 8:
+		_mouse_motion(Vector2(0, 2000))
+		await tree.process_frame
+		await tree.process_frame
+		check_near(_shown_angles(rig).x, Player.MIN_PITCH, 0.0001, "the shown pitch is clamped")
+	await _ticks(1)
+	Engine.physics_ticks_per_second = ticks_per_second
+	main.free()
+
+
+func test_pending_look_is_shown_and_reset_clears_it() -> void:
+	var main: Node = _add_main()
+	var rig: CameraRig = main.get_node("World/CameraRig")
+	var player: Player = main.get_node("World/Player")
+	await _ticks(2)
+	_mouse_motion(Vector2(100, 0))
+	var expected: float = 100.0 * DesktopInput.RADIANS_PER_PIXEL
+	check_near(player.intent.pending_look.x, expected, 0.0001, "pending")
+	rig.propagate_notification(Node.NOTIFICATION_PROCESS)
+	check_near(rig.camera.global_rotation.y, -expected, 0.0001, "shown before any tick")
+	check_near(player.look_yaw, 0.0, 0.0001, "the aim waits for the tick")
+	tree.paused = true
+	tree.paused = false
+	check_eq(player.intent.pending_look, Vector2.ZERO, "reset clears it")
+	await _ticks(2)
+	check_near(player.look_yaw, 0.0, 0.0001, "and it is never applied")
+	check_near(_shown_angles(rig).y, 0.0, 0.0001, "nor shown")
+	main.free()
+
+
+func test_the_camera_position_is_still_interpolated() -> void:
+	var main: Node = _add_main()
+	var rig: CameraRig = main.get_node("World/CameraRig")
+	var player: Player = main.get_node("World/Player")
+	_key(KEY_W, true)
+	await _ticks(20)
+	var ticks_per_second: int = Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 20
+	await _ticks(4)
+	var moves: int = 0
+	var last: float = rig.camera.get_global_transform_interpolated().origin.z
+	for frame: int in 12:
+		await tree.process_frame
+		var now: float = rig.camera.get_global_transform_interpolated().origin.z
+		if now < last - 0.05:
+			moves += 1
+		last = now
+	check(moves >= 11, "the camera moves on every frame, not on every tick: %d of 12" % moves)
+	check(player.velocity.length() > 5.0, "while running")
+	Engine.physics_ticks_per_second = ticks_per_second
+	_key(KEY_W, false)
 	main.free()
 
 
 ## Godot sends an emulated mouse click before each touch, and it must not resume first.
 func test_the_tap_that_resumes_does_not_launch() -> void:
-	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	tree.root.add_child(main)
-	var touch: TouchInput = TouchInput.new()
-	main.get_node("World").add_child(touch)
-	touch.set_area(Vector2(1280, 720), Rect2(0, 0, 1280, 720))
+	var main: Node = _add_main()
+	var touch: TouchInput = _use_touch(main)
 	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	var tap: InputEventScreenTouch = InputEventScreenTouch.new()
 	tap.position = tree.root.get_final_transform() * touch.launch_center
@@ -178,6 +308,27 @@ func test_the_tap_that_resumes_does_not_launch() -> void:
 	_send(release)
 	tree.paused = false
 	main.free()
+
+
+func _add_main() -> Node:
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	tree.root.add_child(main)
+	return main
+
+
+## Swaps the input source of the main scene for the one it uses on a phone.
+func _use_touch(main: Node) -> TouchInput:
+	(main.get("_input_source") as Node).free()
+	var touch: TouchInput = TouchInput.new()
+	main.get_node("World").add_child(touch)
+	touch.set_area(Vector2(1280, 720), Rect2(0, 0, 1280, 720))
+	main.set("_input_source", touch)
+	return touch
+
+
+## Pitch and yaw of the camera as rendered.
+func _shown_angles(rig: CameraRig) -> Vector3:
+	return rig.camera.get_global_transform_interpolated().basis.get_euler()
 
 
 func _setup() -> void:
@@ -214,6 +365,35 @@ func _mouse_button(button: MouseButton, pressed: bool) -> void:
 	event.button_index = button
 	event.pressed = pressed
 	_send(event)
+
+
+func _mouse_motion(relative: Vector2) -> void:
+	var event: InputEventMouseMotion = InputEventMouseMotion.new()
+	event.screen_relative = relative
+	tree.root.push_input(event)
+
+
+func _stick(axis: JoyAxis, value: float) -> void:
+	var event: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	_send(event)
+
+
+func _finger(index: int, position: Vector2, pressed: bool) -> void:
+	var event: InputEventScreenTouch = InputEventScreenTouch.new()
+	event.index = index
+	event.position = position
+	event.pressed = pressed
+	tree.root.push_input(event, true)
+
+
+func _finger_drag(index: int, position: Vector2, relative: Vector2) -> void:
+	var event: InputEventScreenDrag = InputEventScreenDrag.new()
+	event.index = index
+	event.position = position
+	event.relative = relative
+	tree.root.push_input(event, true)
 
 
 func _send(event: InputEvent) -> void:

@@ -10,9 +10,13 @@ const ACTIONS: Array[StringName] = [
 	&"look_left", &"look_right", &"look_up", &"look_down",
 	&"absorb", &"launch",
 ]
+const STICK_AXES: Array[JoyAxis] = [
+	JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y,
+]
+const MAX_GAMEPADS: int = 8
 
-var _mouse_look: Vector2 = Vector2.ZERO
-## Physics tick of the last reset.
+## Last physics tick in which a press from before the reset still counts as "just
+## pressed": the engine assigns each press to the tick after it.
 var _reset_tick: int = -1
 
 
@@ -31,34 +35,52 @@ func _notification(what: int) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## The stick turns the camera on every frame, like the mouse, and not in steps.
+func _process(delta: float) -> void:
+	var stick: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_down", &"look_up")
+	# Squared, for fine aiming near the center of the stick.
+	_add_look(stick * stick.length() * STICK_LOOK_SPEED * delta)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion != null:
 		# screen_relative ignores the window scaling, so aiming feels the same at any size.
-		_mouse_look += Vector2(motion.screen_relative.x, -motion.screen_relative.y) * RADIANS_PER_PIXEL
+		_add_look(Vector2(motion.screen_relative.x, -motion.screen_relative.y) * RADIANS_PER_PIXEL)
 
 
-func poll(delta: float) -> PlayerIntent:
-	var intent: PlayerIntent = PlayerIntent.new()
+func poll(_delta: float) -> PlayerIntent:
+	var intent: PlayerIntent = _next_intent()
 	intent.move = Input.get_vector(&"move_left", &"move_right", &"move_back", &"move_forward")
-	var stick: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_down", &"look_up")
-	# Squared, for fine aiming near the center of the stick.
-	intent.look = _mouse_look + stick * stick.length() * STICK_LOOK_SPEED * delta
 	intent.absorb = _is_held(&"absorb")
 	intent.launch = _is_held(&"launch")
-	_mouse_look = Vector2.ZERO
 	return intent
 
 
 func reset() -> void:
-	_mouse_look = Vector2.ZERO
-	_reset_tick = Engine.get_physics_frames()
+	super()
+	_reset_tick = Engine.get_physics_frames() + 1
 	for action: StringName in ACTIONS:
 		Input.action_release(action)
+	_restore_sticks()
+
+
+## A stick held still sends no events, so after a reset its actions would stay
+## released until it moved. Its real position is known: announce it again.
+func _restore_sticks() -> void:
+	for device: int in MAX_GAMEPADS:
+		for axis: JoyAxis in STICK_AXES:
+			var value: float = Input.get_joy_axis(device, axis)
+			if not is_zero_approx(value):
+				var event: InputEventJoypadMotion = InputEventJoypadMotion.new()
+				event.device = device
+				event.axis = axis
+				event.axis_value = value
+				Input.parse_input_event(event)
 
 
 ## Also true for a press that began and ended since the last tick, unless a reset
 ## came with it: "just pressed" outlives the release.
 func _is_held(action: StringName) -> bool:
 	return Input.is_action_pressed(action) or (Input.is_action_just_pressed(action)
-			and Engine.get_physics_frames() != _reset_tick)
+			and Engine.get_physics_frames() > _reset_tick)

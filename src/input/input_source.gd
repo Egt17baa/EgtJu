@@ -3,6 +3,10 @@ extends Node
 ## Turns some kind of control into a PlayerIntent. Whatever happens between two
 ## physics ticks adds up and is handed over once, so aiming does not depend on
 ## the frame rate. In look, positive x turns right and positive y looks up.
+## Meanwhile the last intent shows the turn to come in pending_look, so that the
+## camera can answer on the next rendered frame.
+
+var _last_intent: PlayerIntent = PlayerIntent.new()
 
 
 func _notification(what: int) -> void:
@@ -18,4 +22,17 @@ func poll(_delta: float) -> PlayerIntent:
 
 ## Forgets every held control and any pending look.
 func reset() -> void:
-	pass
+	_last_intent.pending_look = Vector2.ZERO
+
+
+func _add_look(turn: Vector2) -> void:
+	_last_intent.pending_look += turn
+
+
+## A new intent that takes the pending look with it.
+func _next_intent() -> PlayerIntent:
+	var intent: PlayerIntent = PlayerIntent.new()
+	intent.look = _last_intent.pending_look
+	_last_intent.pending_look = Vector2.ZERO
+	_last_intent = intent
+	return intent
