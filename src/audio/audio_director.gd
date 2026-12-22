@@ -12,8 +12,19 @@ const LEAST_GAP: float = 0.045
 ## Room for several at once. The compressor of the bus takes care of the rest.
 const LEVEL_DB: float = -3.0
 const PITCH_SPREAD: float = 0.09
-const HUM_DB: float = -16.0
-const BEEP_DB: float = -7.0
+const HUM_DB: float = -29.0
+## How fast it comes and goes, per second, and how much its pitch rises until it bursts: a
+## little is enough to know, and it can be heard for a long time.
+const HUM_RATE: Vector2 = Vector2(2.4, 1.7)
+const HUM_PITCH: Vector2 = Vector2(0.95, 1.1)
+const BEEP_DB: float = -11.0
+const BEEP_RISE: float = 0.12
+## Of a piece that comes in. Each one that came just before takes some away, and they are
+## forgotten at so many per second.
+const PIECE_DB: float = -18.0
+const PIECE_LESS_DB: float = 2.5
+const PIECE_LEAST_DB: float = -30.0
+const PIECE_REST: float = 2.5
 const CORE_DB: float = -9.0
 ## The air of each place, by the name of its class: volume in dB, speed and echo. Outside
 ## there is none.
@@ -23,7 +34,7 @@ const PLACES: Dictionary[StringName, Vector3] = {
 }
 const ANY_PLACE: Vector3 = Vector3(-26.0, 0.8, 0.08)
 ## Interval between warnings when overloaded: at the beginning and at the end.
-const WARNING_SECONDS: Vector2 = Vector2(0.42, 0.16)
+const WARNING_SECONDS: Vector2 = Vector2(0.55, 0.24)
 ## Metres of each step, walking and at full speed, and how loud it is.
 const STRIDE: Vector2 = Vector2(1.1, 2.3)
 const STEP_DB: Vector2 = Vector2(-24.0, -15.0)
@@ -58,6 +69,8 @@ var _hum: AudioStreamPlayer = AudioStreamPlayer.new()
 var _core: AudioStreamPlayer3D = create_voice()
 ## Of the overload: no other sound can take it.
 var _beep: AudioStreamPlayer3D = create_voice()
+## How many pieces have come in lately.
+var _crowd: float = 0.0
 var _air: Vector3 = ANY_PLACE
 var _ambient_db: float = AudioMix.SILENCE_DB
 var _pull: float = 0.0
@@ -190,6 +203,7 @@ func stop_all() -> void:
 	for voice: AudioStreamPlayer in _flats:
 		voice.stop()
 	_beep.stop()
+	_crowd = 0.0
 	enemies.stop_all()
 	_pull = 0.0
 	_warning_time = 0.0
@@ -202,12 +216,14 @@ func _sound_loops(delta: float) -> void:
 	_keep_playing(_hum, &"glove")
 	var smoothing: float = 1.0 - exp(-6.0 * delta)
 	var ratio: float = minf(vortex.model.load_ratio(), 1.3)
-	_pull = lerpf(_pull, 1.0 if player.intent.absorb and vortex.can_take and not session.is_over else ratio * 0.3, smoothing)
+	_crowd = maxf(_crowd - PIECE_REST * delta, 0.0)
+	var wanted: float = 1.0 if player.intent.absorb and vortex.can_take and not session.is_over else ratio * 0.3
+	_pull = lerpf(_pull, wanted, 1.0 - exp(-(HUM_RATE.x if wanted > _pull else HUM_RATE.y) * delta))
 	_ambient_db = lerpf(_ambient_db, _air.x, smoothing * 0.5)
 	AudioMix.set_volume(_ambient, _ambient_db)
 	_ambient.pitch_scale = _air.y * tempo()
 	AudioMix.set_volume(_hum, linear_to_db(maxf(_pull * db_to_linear(HUM_DB), 0.001)))
-	_hum.pitch_scale = (0.9 + ratio * 0.9) * tempo()
+	_hum.pitch_scale = lerpf(HUM_PITCH.x, HUM_PITCH.y, ratio / 1.3) * tempo()
 	var heart: Node3D = session.arena.get(&"core") as Node3D
 	if heart == null:
 		_core.stop()
@@ -244,7 +260,7 @@ func _warn(delta: float) -> void:
 		_beep.stream = SoundBank.sound(&"overload")
 		_beep.global_position = vortex.global_position
 		_beep.volume_db = BEEP_DB
-		_beep.pitch_scale = (1.0 + progress * 0.35) * tempo()
+		_beep.pitch_scale = (1.0 + progress * BEEP_RISE) * tempo()
 		if _beep.stream != null:
 			_beep.play()
 
@@ -271,8 +287,10 @@ func _on_place_changed() -> void:
 
 
 func _on_absorbed(_piece: Debris) -> void:
-	# The fuller, the higher: the ear knows how close the overload is.
-	play(&"absorb", vortex.global_position, -7.0, 0.75 + 0.7 * minf(vortex.model.load_ratio(), 1.2))
+	# The fuller, the higher, but only a little.
+	play(&"absorb", vortex.global_position, maxf(PIECE_DB - PIECE_LESS_DB * _crowd, PIECE_LEAST_DB),
+			0.9 + 0.2 * minf(vortex.model.load_ratio(), 1.2))
+	_crowd += 1.0
 
 
 func _on_launched(piece: Debris) -> void:

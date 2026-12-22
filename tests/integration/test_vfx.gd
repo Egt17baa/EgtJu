@@ -99,7 +99,7 @@ func test_the_loops_leave_their_volume_alone_once_settled() -> void:
 	await _frames(30)
 	check_eq(Vector2(ambient.volume_db, hum.volume_db), before, "too little to write it")
 	_player.intent.absorb = true
-	await _frames(120)
+	await _frames(180)
 	check_near(hum.volume_db, AudioDirector.HUM_DB, 0.11, "and the hum rises")
 	_teardown()
 

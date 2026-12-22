@@ -12,7 +12,7 @@ const PEAK: float = 0.88
 const SECONDS: Dictionary[StringName, float] = {
 	&"press": 0.12,
 	&"focus": 0.06,
-	&"absorb": 0.3,
+	&"absorb": 0.2,
 	&"pad_echo": 12.0,
 	&"pad_home": 12.0,
 	&"bells": 15.0,
@@ -25,7 +25,7 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"klaxon": 1.6,
 	&"servo": 0.8,
 	&"goal": 0.6,
-	&"glove": 2.0,
+	&"glove": 4.0,
 	&"launch": 0.45,
 	&"impact": 0.55,
 	&"shield": 0.5,
@@ -57,7 +57,7 @@ const SECONDS: Dictionary[StringName, float] = {
 const LOOPS: Array[StringName] = [&"ambient", &"glove", &"alert", &"hover", &"core", &"pad_echo", &"pad_home",
 		&"bells", &"pulse_level", &"pulse_menu"]
 ## The ones with nothing high in them need fewer samples.
-const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000,
+const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000, &"glove": 8000,
 		&"bells": 11025, &"motif": 11025, &"motif_home": 11025, &"cleared": 11025, &"choice": 11025, &"goal": 11025,
 		&"upgrade": 11025}
 
@@ -139,17 +139,14 @@ static func chime(samples: PackedFloat32Array, at: float, pitch: float, level: f
 				+ 0.12 * sin(turn * 3.0) * exp(-t * decay * 2.0)) * level * exp(-t * decay) * minf(t * 400.0, 1.0)
 
 
-## A drop that goes up: something small gets sucked in.
+## A soft tap, as of something that lands on a cushion: round, with nothing high in it.
 static func _absorb(samples: PackedFloat32Array) -> void:
 	var phase: float = 0.0
-	var air: float = 0.0
-	var rng: RandomNumberGenerator = _random(3)
 	for i: int in samples.size():
-		var t: float = float(i) / samples.size()
-		phase += (170.0 + 620.0 * t * t) / RATE
-		air += (rng.randf_range(-1.0, 1.0) - air) * (0.05 + 0.35 * t)
-		var body: float = sin(TAU * phase) + 0.35 * sin(TAU * phase * 2.01)
-		samples[i] = (body * 0.7 + air * 1.1) * minf(t * 14.0, 1.0) * (1.0 - t) * (1.0 - t)
+		var t: float = float(i) / RATE
+		phase += (205.0 + 70.0 * exp(-t * 40.0)) / RATE
+		var rise: float = 1.0 - exp(-t * 260.0)
+		samples[i] = (sin(TAU * phase) + 0.3 * sin(TAU * phase * 1.5) * exp(-t * 30.0)) * rise * exp(-t * 26.0)
 
 
 ## A punch and a tail that whistles away.
@@ -239,15 +236,15 @@ static func _hurt(samples: PackedFloat32Array) -> void:
 				+ held * 0.5 * exp(-t * 16.0)
 
 
-## Two quick beeps, the second one higher.
+## Two round knocks on wood and glass, the second one higher: it is noticed, it does not hurt.
 static func _overload(samples: PackedFloat32Array) -> void:
 	for i: int in samples.size():
 		var t: float = float(i) / RATE
-		var second: bool = t >= 0.12
-		var pitch: float = 988.0 if second else 740.0
-		var own: float = t - 0.12 if second else t
-		var wave: float = sin(TAU * pitch * t) + 0.3 * sin(TAU * pitch * 3.0 * t) + 0.12 * sin(TAU * pitch * 5.0 * t)
-		samples[i] = wave * minf(own * 300.0, 1.0) * exp(-own * 15.0)
+		for note: Vector2 in [Vector2(0.0, 523.3), Vector2(0.13, 698.5)] as Array[Vector2]:
+			var own: float = t - note.x
+			if own > 0.0:
+				samples[i] += (sin(TAU * note.y * own) + 0.22 * sin(TAU * note.y * 2.0 * own) * exp(-own * 25.0)) \
+						* (1.0 - exp(-own * 160.0)) * exp(-own * 15.0)
 
 
 ## The air of a large metal place, and the hum of its wires. The hum fits a whole number
@@ -263,13 +260,21 @@ static func _ambient(samples: PackedFloat32Array) -> void:
 			samples[i] += (sin(t * turns) + 0.3 * sin(t * turns * 2.0)) * note.y * (0.8 + 0.2 * sin(t + note.x))
 
 
-## The pull of the glove: air that turns around, over a fifth.
+## The pull of the glove: a low chord that breathes, with a little warm air. It may last a
+## minute, so nothing in it whistles, hisses nor beats fast.
 static func _glove(samples: PackedFloat32Array) -> void:
-	_noise_loop(samples, 0.22, 43)
+	_noise_loop(samples, 0.06, 43)
+	# Turns in the whole loop, and how loud. Two of each, a quarter of a turn a second apart:
+	# they swell and fade by themselves.
+	const NOTES: Array[Vector2] = [Vector2(440, 0.55), Vector2(660, 0.4), Vector2(661, 0.3), Vector2(880, 0.65),
+			Vector2(881, 0.45), Vector2(1320, 0.26), Vector2(1322, 0.16)]
 	for i: int in samples.size():
 		var t: float = TAU * i / samples.size()
-		samples[i] = samples[i] * (0.45 + 0.35 * sin(t * 6.0)) \
-				+ (sin(t * 220.0) + 0.6 * sin(t * 330.0) + 0.4 * sin(t * 441.0)) * (0.3 + 0.1 * sin(t * 12.0))
+		var breath: float = 0.78 + 0.22 * sin(t)
+		var chord: float = 0.0
+		for note: Vector2 in NOTES:
+			chord += sin(t * note.x) * note.y
+		samples[i] = (chord * 0.4 + samples[i] * 0.09) * breath
 
 
 ## Two rotors that do not turn quite the same.

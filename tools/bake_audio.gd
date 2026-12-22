@@ -23,8 +23,9 @@ compress/mode=2
 ## In bytes.
 const EXTRA: int = 64
 ## The compression starts from nothing, and gets the first samples of a pure sound wrong:
-## the pads begin with a bit of their end, which is not repeated. In samples.
+## these begin with a bit of their end, which is not repeated. In samples.
 const LEAD: int = 100
+const PURE: Array[StringName] = [&"pad_echo", &"pad_home", &"glove"]
 const NO_LOOP: int = 1
 const FORWARD: int = 2
 
@@ -37,7 +38,7 @@ func _initialize() -> void:
 	for kind: StringName in Synth.SECONDS:
 		var path: String = OUT.path_join(kind + ".wav")
 		var wav: AudioStreamWAV = Synth.render(kind)
-		var lead: int = LEAD if kind.begins_with("pad_") else 0
+		var lead: int = LEAD if kind in PURE else 0
 		if kind in Synth.LOOPS:
 			wav.data = wav.data.slice(wav.data.size() - lead * 2) + wav.data + wav.data.slice(0, EXTRA)
 		var error: Error = wav.save_to_wav(path)
