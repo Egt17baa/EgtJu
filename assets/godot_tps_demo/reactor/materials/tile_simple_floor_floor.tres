@@ -14,5 +14,5 @@ shader_parameter/orm_map = ExtResource("3")
 shader_parameter/metallic = 0.55
 shader_parameter/roughness = 0.8
 shader_parameter/normal_scale = 2.0
-shader_parameter/tint = Color(0.6, 0.66, 0.74, 1)
+shader_parameter/tint = Color(0.57, 0.63, 0.71, 1)
 shader_parameter/emission_energy = 0.0

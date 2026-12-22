@@ -103,7 +103,7 @@ class Library:
                 "tile_painted_gun_metal": dict(tint=(0.84, 0.95, 1.0)), "trim_misc_1": dict(tint=(0.88, 0.96, 1.0)),
                 "trim_misc_2": dict(tint=(0.88, 0.96, 1.0)), "tile_tech_panels": dict(tint=(0.86, 0.95, 1.0)),
                 "tile_default_metal": dict(tint=(0.86, 0.95, 1.0)),
-                "tile_simple_floor": dict(tint=(0.60, 0.66, 0.74), metallic=0.55, roughness=0.8),
+                "tile_simple_floor": dict(tint=(0.57, 0.63, 0.71), metallic=0.55, roughness=0.8),
                 "tile_scifi_floor_panel": dict(tint=(0.75, 0.86, 1.0)),
                 "trim_pipes": dict(color=(0.16, 0.15, 0.17), metallic=0.4, roughness=0.45),
                 "tile_black_plastic": dict(color=(0.12, 0.125, 0.16), roughness=0.4),
