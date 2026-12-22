@@ -152,7 +152,7 @@ func _radius() -> float:
 func _update() -> void:
 	var heat: float = vortex.model.overload_progress()
 	var radius: float = _radius()
-	_spin += get_process_delta_time() * (1.0 + 1.2 * _pull + 3.0 * heat)
+	_spin += get_process_delta_time() * (1.0 + 1.2 * _pull + 1.2 * heat)
 	_swirl_spin += get_process_delta_time() * (REDUCED_SWIRL_SPIN if is_soft else SWIRL_SPIN + 0.3 * heat)
 
 	# The same turn as the camera on this frame.

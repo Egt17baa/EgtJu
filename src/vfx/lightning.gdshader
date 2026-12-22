@@ -41,7 +41,7 @@ vec3 place(float t, vec2 branch, float key) {
 }
 
 void vertex() {
-	float key = seed + floor(age * 16.0) * 7.31;
+	float key = seed + floor(age * 8.0) * 7.31;
 	float t = UV.y;
 	vec3 at = (MODELVIEW_MATRIX * vec4(place(t, UV2, key), 1.0)).xyz;
 	vec3 next = (MODELVIEW_MATRIX * vec4(place(t + 0.02, UV2, key), 1.0)).xyz;

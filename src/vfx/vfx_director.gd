@@ -406,7 +406,7 @@ func _add_arcs(delta: float) -> void:
 	_arc_time -= delta
 	if _arc_time > 0.0:
 		return
-	_arc_time = ARC_SECONDS * randf_range(0.5, 1.5) * (1.0 - 0.6 * vortex.model.overload_progress())
+	_arc_time = ARC_SECONDS * randf_range(0.5, 1.5) * (1.0 - 0.3 * vortex.model.overload_progress())
 	var orbiting: Array[Debris] = Debris.active.filter(
 			func(piece: Debris) -> bool: return piece.state == Debris.State.ORBITING)
 	if not orbiting.is_empty():
