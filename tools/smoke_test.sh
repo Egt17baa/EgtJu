@@ -2,8 +2,8 @@
 # Starts the exported game, played by the bot, in a fight of each of the three rooms, and
 # saves a screenshot of each one: OUT_DIR/PLATFORM_ROOM.png.
 # Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor]
-# Without a platform or a room, all of them. It takes a minute and a half for each one;
-# SECONDS_TO_SHOT changes the wait (default: 80).
+# Without a platform or a room, all of them. It takes some two minutes for each one;
+# SECONDS_TO_SHOT changes the wait (default: 120).
 #
 # It takes the game data out of the APK and the .exe in build/ and runs them with
 # the official release template for Linux and the renderer of each platform. The
@@ -27,7 +27,7 @@ mkdir -p "$1"
 out="$(realpath "$1")"
 only="${2:-}"
 rooms="${3:-dock cargo_deck reactor}"
-wait="${SECONDS_TO_SHOT:-80}"
+wait="${SECONDS_TO_SHOT:-120}"
 cd "$(dirname "$0")/.."
 
 godot_version="$(godot --version | sed 's/\.official.*//')"
