@@ -10,7 +10,7 @@ const LETTERS_PER_SECOND: float = 60.0
 ## To read it once it is complete: a base, and more for each letter.
 const LEAST_SECONDS: float = 1.5
 const SECONDS_PER_LETTER: float = 0.028
-const WIDTH: float = 640.0
+const WIDTH: float = 600.0
 
 var story: DialogueScript
 
@@ -28,9 +28,9 @@ func _ready() -> void:
 	hide()
 	var row: HBoxContainer = HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override(&"separation", 16)
+	row.add_theme_constant_override(&"separation", 10)
 	add_child(row)
-	_glyph.custom_minimum_size = Vector2.ONE * 56.0
+	_glyph.custom_minimum_size = Vector2.ONE * 44.0
 	_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_glyph)
 	var column: VBoxContainer = VBoxContainer.new()
