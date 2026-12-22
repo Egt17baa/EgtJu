@@ -9,7 +9,7 @@ signal enemy_killed(position: Vector3, gained: int, last_of_wave: bool)
 signal player_hurt(amount: float)
 signal wave_started(n: int)
 signal game_over(score: int, best: int)
-## Everything is back at the start, just before the first wave_started.
+## Everything is back at the start. The first wave_started comes next, or with begin().
 signal restarted
 signal pause_changed(paused: bool)
 signal drone_spawned(drone: Drone)
@@ -41,6 +41,8 @@ var director: WaveDirector = WaveDirector.new()
 var drones: Array[Drone] = []
 var projectiles: Array[Projectile] = []
 var is_over: bool = false
+## Nothing happens while the loading screen hides the game, until begin().
+var is_waiting: bool = false
 var best: int = 0
 var is_new_record: bool = false
 ## About the last player_hurt.
@@ -61,7 +63,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if is_over:
+	if is_over or is_waiting:
 		return
 	health.tick(delta)
 	# With nobody to hit, the combo waits: the break is as long as its window.
@@ -102,6 +104,13 @@ func restart() -> void:
 	Engine.time_scale = 1.0
 	set_paused(false)
 	restarted.emit()
+	if not is_waiting:
+		wave_started.emit(director.wave)
+
+
+## Ends the wait: now the player can see the game.
+func begin() -> void:
+	is_waiting = false
 	wave_started.emit(director.wave)
 
 

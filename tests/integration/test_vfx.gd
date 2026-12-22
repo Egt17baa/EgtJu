@@ -36,6 +36,31 @@ func test_everything_is_drawn_while_loading() -> void:
 	_teardown()
 
 
+func test_the_game_waits_for_the_loading_screen() -> void:
+	await _setup(false)
+	var waves: Array[int] = []
+	_session.wave_started.connect(func(n: int) -> void: waves.append(n))
+	_session.set_physics_process(true)
+	_main.set_physics_process(true)
+	var cover: WarmUpCover = _vfx.find_children("*", "WarmUpCover", true, false)[0]
+	check(tree.root.disable_3d, "only the text at first")
+	_action(&"move_forward", true)
+	for i: int in 60:
+		if not cover.visible:
+			break
+		check_eq(_session.drones.size() + waves.size(), 0, "no enemies yet")
+		check_eq(_player.velocity, Vector3.ZERO, "nor moves")
+		await _frames(1)
+	check(not cover.visible and not _session.is_waiting and not tree.root.disable_3d, "it ends")
+	check_eq(waves, [1] as Array[int], "announced when it can be seen")
+	await _ticks(10)
+	check_eq(_player.velocity, Vector3.ZERO, "what was held before does not count")
+	_action(&"move_forward", false)
+	await _until_drone()
+	check_eq(_session.drones.size(), 1, "and the game starts")
+	_teardown()
+
+
 func test_a_flash_does_not_stay_during_a_pause() -> void:
 	await _setup()
 	_vortex.overloaded.emit(_player.vortex_center())
@@ -399,8 +424,8 @@ func _setup(until_warm: bool = true) -> void:
 	Settings.apply()
 	if not until_warm:
 		return
-	for i: int in 30:
-		if _vfx.is_warm:
+	for i: int in 60:
+		if not _session.is_waiting:
 			break
 		await tree.process_frame
 	check(_vfx.is_warm, "the warm-up ends")
@@ -425,6 +450,13 @@ func _kill_last() -> void:
 func _play(audio: AudioDirector, kind: StringName) -> void:
 	(audio.get("_last_played") as Dictionary).clear()
 	audio.play(kind, Vector3.ZERO)
+
+
+func _until_drone() -> void:
+	for i: int in 300:
+		if not _session.drones.is_empty():
+			return
+		await tree.physics_frame
 
 
 func _body() -> Node3D:

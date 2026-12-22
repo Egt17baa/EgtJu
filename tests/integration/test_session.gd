@@ -492,6 +492,7 @@ func _setup(debris: int = 0) -> void:
 	if debris >= 0:
 		_spawner.set_physics_process(false)
 		_spawner.max_count = 80
+	await _until(func() -> bool: return not _session.is_waiting, 60)
 	await _ticks(3)
 
 

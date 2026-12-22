@@ -123,7 +123,7 @@ func test_desktop_controls() -> void:
 func test_losing_focus_pauses_and_releases_everything() -> void:
 	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED,
 			Node.NOTIFICATION_WM_GO_BACK_REQUEST] as Array[int]:
-		var main: Node = _add_main()
+		var main: Node = await _add_main()
 		var player: Player = main.get_node("World/Player")
 		_key(KEY_W, true)
 		await _ticks(10)
@@ -144,7 +144,7 @@ func test_losing_focus_pauses_and_releases_everything() -> void:
 
 
 func test_the_click_that_resumes_does_nothing_else() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var menu: Menu = main.get_node("UI/PauseMenu")
 	_key(KEY_ESCAPE, true)
@@ -168,7 +168,7 @@ func test_the_click_that_resumes_does_nothing_else() -> void:
 
 
 func test_a_stick_held_still_keeps_moving_after_a_pause() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	_stick(JOY_AXIS_LEFT_Y, -1.0)
 	await _ticks(2)
@@ -191,7 +191,7 @@ func test_a_stick_held_still_keeps_moving_after_a_pause() -> void:
 func test_a_stick_released_along_with_the_pause_key_stays_centered() -> void:
 	for released_on_pause: bool in [true, false] as Array[bool]:
 		var note: String = "released when %s" % ("pausing" if released_on_pause else "resuming")
-		var main: Node = _add_main()
+		var main: Node = await _add_main()
 		var player: Player = main.get_node("World/Player")
 		_stick(JOY_AXIS_LEFT_Y, -1.0)
 		await _ticks(2)
@@ -212,7 +212,7 @@ func test_a_stick_released_along_with_the_pause_key_stays_centered() -> void:
 
 
 func test_held_fingers_are_forgotten_after_losing_focus() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var touch: TouchInput = _use_touch(main)
 	_finger(0, Vector2(200, 500), true)
@@ -243,7 +243,7 @@ func test_held_fingers_are_forgotten_after_losing_focus() -> void:
 
 ## With three rendered frames per tick, the camera must turn on every one of them.
 func test_the_view_turns_every_frame_without_counting_twice() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var rig: CameraRig = main.get_node("World/CameraRig")
 	await _ticks(2)
@@ -276,7 +276,7 @@ func test_the_view_turns_every_frame_without_counting_twice() -> void:
 
 
 func test_pending_look_is_shown_and_reset_clears_it() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var rig: CameraRig = main.get_node("World/CameraRig")
 	var player: Player = main.get_node("World/Player")
 	await _ticks(2)
@@ -296,7 +296,7 @@ func test_pending_look_is_shown_and_reset_clears_it() -> void:
 
 
 func test_the_character_leaves_the_crosshair_clear() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var camera: Camera3D = (main.get_node("World/CameraRig") as CameraRig).camera
 	var screen: Vector2 = tree.root.get_visible_rect().size
@@ -318,7 +318,7 @@ func test_the_character_leaves_the_crosshair_clear() -> void:
 
 
 func test_aim_origin_is_on_the_line_of_the_crosshair() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var camera: Camera3D = (main.get_node("World/CameraRig") as CameraRig).camera
 	# In the open, and with a wall right next to the shoulder.
@@ -354,7 +354,7 @@ func test_aim_point_is_what_the_crosshair_covers() -> void:
 
 
 func test_the_camera_never_enters_the_obstacles() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var rig: CameraRig = main.get_node("World/CameraRig")
 	await _ticks(2)
@@ -379,7 +379,7 @@ func test_the_camera_never_enters_the_obstacles() -> void:
 ## Runs along the right and the left of every obstacle, and past the corners of the
 ## roof. The bound is CAMERA_STEP: see there.
 func test_running_past_obstacles_does_not_jerk_the_camera() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var rig: CameraRig = main.get_node("World/CameraRig")
 	var arena: Arena = main.get_node("World/Arena")
@@ -422,7 +422,7 @@ func test_running_past_obstacles_does_not_jerk_the_camera() -> void:
 
 
 func test_turning_slowly_beside_obstacles_does_not_jerk_the_camera() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var rig: CameraRig = main.get_node("World/CameraRig")
 	main.set_physics_process(false)
@@ -454,7 +454,7 @@ func test_turning_slowly_beside_obstacles_does_not_jerk_the_camera() -> void:
 
 ## Turns at 10 rad/s with four frames per tick: the frames in between count too.
 func test_fast_turns_do_not_clip_between_ticks() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var rig: CameraRig = main.get_node("World/CameraRig")
 	var ticks_per_second: int = Engine.physics_ticks_per_second
@@ -508,7 +508,7 @@ func test_the_shoulder_and_the_camera_have_room() -> void:
 
 
 func test_the_camera_position_is_still_interpolated() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var rig: CameraRig = main.get_node("World/CameraRig")
 	var player: Player = main.get_node("World/Player")
 	_key(KEY_W, true)
@@ -533,7 +533,7 @@ func test_the_camera_position_is_still_interpolated() -> void:
 
 ## The menu swallows the touches, wherever they land.
 func test_touches_on_the_menu_do_not_reach_the_game() -> void:
-	var main: Node = _add_main()
+	var main: Node = await _add_main()
 	var touch: TouchInput = _use_touch(main)
 	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await _ticks(30)
@@ -554,9 +554,14 @@ func test_touches_on_the_menu_do_not_reach_the_game() -> void:
 	main.free()
 
 
+## With the loading screen already gone.
 func _add_main() -> Node:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	tree.root.add_child(main)
+	for i: int in 60:
+		if not (main.get_node("World/GameSession") as GameSession).is_waiting:
+			break
+		await tree.process_frame
 	return main
 
 

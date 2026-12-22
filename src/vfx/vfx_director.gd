@@ -7,6 +7,9 @@ extends Node3D
 ## Red-orange is only for the enemy shots, so nothing here uses it, except for the
 ## marks that those same shots leave.
 
+## The loading screen is gone.
+signal uncovered
+
 const CYAN: Color = Color(0.15, 0.75, 1.0)
 const VIOLET: Color = Color(0.5, 0.15, 1.0)
 const ORCHID: Color = Color(0.85, 0.2, 1.0)
@@ -321,6 +324,7 @@ func _start_warm_up() -> void:
 	# Above it all.
 	cover.layer = 2
 	cover.ended.connect(_end_warm_up)
+	cover.gone.connect(uncovered.emit)
 	add_child(cover)
 	var at: Vector3 = player.global_position + Vector3(0, 2, -6)
 	for bends: bool in [true, false] as Array[bool]:

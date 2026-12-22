@@ -22,7 +22,7 @@ func _ready() -> void:
 	_best = add_text("", 30, NeonTheme.DIM_TEXT)
 	add_button("Otra partida", session.restart)
 	add_settings_button()
-	add_button("Salir", get_tree().quit)
+	add_button("Salir", AppExit.quit.bind(get_tree()))
 	session.game_over.connect(_on_game_over)
 	session.restarted.connect(close)
 

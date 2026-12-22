@@ -30,13 +30,16 @@ func _ready() -> void:
 	_input_source.sensitivity = Settings.data.sensitivity
 	_session.game_over.connect(_on_game_over)
 	_session.restarted.connect(_on_restarted)
+	get_tree().auto_accept_quit = false
+	get_window().close_requested.connect(_on_close_requested)
+	_session.is_waiting = true
 	_session.restart()
 	_handle_shot_args(args)
 
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
-		_player.intent = PlayerIntent.new() if _session.is_over else _input_source.poll(delta)
+		_player.intent = PlayerIntent.new() if _session.is_over or _session.is_waiting else _input_source.poll(delta)
 
 
 func _notification(what: int) -> void:
@@ -75,6 +78,7 @@ func _add_spectacle() -> void:
 	vfx.vortex = _vortex
 	vfx.rig = $World/CameraRig
 	vfx.arena = $World/Arena
+	vfx.uncovered.connect(_on_uncovered)
 	_world.add_child(vfx)
 	var audio: AudioDirector = AudioDirector.new()
 	audio.name = "Audio"
@@ -82,6 +86,16 @@ func _add_spectacle() -> void:
 	audio.player = _player
 	audio.vortex = _vortex
 	_world.add_child(audio)
+
+
+func _on_close_requested() -> void:
+	AppExit.quit(get_tree())
+
+
+## What was pressed or moved over the loading screen is not for the game.
+func _on_uncovered() -> void:
+	_input_source.reset()
+	_session.begin()
 
 
 func _on_settings_changed() -> void:
@@ -136,4 +150,4 @@ func _handle_shot_args(args: PackedStringArray) -> void:
 	var error: Error = get_viewport().get_texture().get_image().save_png(path)
 	if error != OK:
 		push_error("Could not save the screenshot to %s: %s" % [path, error_string(error)])
-	get_tree().quit(0 if error == OK else 1)
+	AppExit.quit(get_tree(), 0 if error == OK else 1)

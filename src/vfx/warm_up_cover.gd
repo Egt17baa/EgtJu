@@ -1,13 +1,21 @@
 class_name WarmUpCover
 extends CanvasLayer
-## Hides the first frames, in which every effect is drawn once, and then fades. It
-## goes on during a pause: losing the focus must not leave the menus behind it.
+## The loading screen. It is shown alone at first, because the next frame may take many
+## seconds: the first time that the game runs, every shader is compiled there. Then it
+## hides the frames in which every effect is drawn once, and fades. It goes on during
+## a pause: losing the focus must not leave the menus behind it.
 
 ## Everything has been drawn.
 signal ended
+## It covers nothing any more.
+signal gone
 
+## Frames with only the text, so that one of them reaches the screen for sure.
+const TEXT_FRAMES: int = 3
 const FRAMES: int = 4
 const FADE_RATE: float = 4.0
+## The same as the splash of the engine, in the project settings.
+const BACKGROUND: Color = Color(0.02, 0.015, 0.06)
 
 var _screen: ColorRect = ColorRect.new()
 var _frames: int = 0
@@ -15,20 +23,41 @@ var _frames: int = 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_screen.color = Color(0.02, 0.015, 0.06)
+	_screen.color = BACKGROUND
+	_screen.theme = NeonTheme.get_theme()
 	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_screen)
+	var center: CenterContainer = CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.add_child(center)
+	var column: VBoxContainer = VBoxContainer.new()
+	center.add_child(column)
+	for label: Label in [NeonTheme.label("VÓRTICE", 120, NeonTheme.CYAN),
+			NeonTheme.label("Cargando…", 36),
+			NeonTheme.label("La primera vez puede tardar un poco", 22, NeonTheme.DIM_TEXT)] as Array[Label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(label)
+	get_viewport().disable_3d = true
+
+
+func _exit_tree() -> void:
+	get_viewport().disable_3d = false
 
 
 func _process(delta: float) -> void:
+	# Closing during the loading must not start the slow part.
+	if AppExit.is_leaving:
+		return
 	_frames += 1
-	if _frames <= FRAMES:
-		return
-	if _frames == FRAMES + 1:
+	if _frames == TEXT_FRAMES + 1:
+		get_viewport().disable_3d = false
+	elif _frames == TEXT_FRAMES + FRAMES + 1:
 		ended.emit()
-		return
-	_screen.color.a -= FADE_RATE * delta / Engine.time_scale
-	if _screen.color.a <= 0.0:
-		hide()
-		set_process(false)
+	elif _frames > TEXT_FRAMES + FRAMES + 1:
+		_screen.modulate.a -= FADE_RATE * delta / Engine.time_scale
+		if _screen.modulate.a <= 0.0:
+			hide()
+			set_process(false)
+			gone.emit()

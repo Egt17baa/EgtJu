@@ -11,7 +11,7 @@ func _ready() -> void:
 	add_button("Continuar", session.set_paused.bind(false))
 	add_button("Reiniciar", session.restart)
 	add_settings_button()
-	add_button("Salir", get_tree().quit)
+	add_button("Salir", AppExit.quit.bind(get_tree()))
 	if not OS.has_feature("mobile"):
 		add_text("WASD: moverte   ·   Clic derecho: absorber   ·   Clic izquierdo: lanzar\n"
 				+ "Mando: sticks, LT absorbe y RT lanza", 20, NeonTheme.DIM_TEXT)
