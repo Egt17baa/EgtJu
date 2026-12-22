@@ -432,6 +432,98 @@ func _check_running_past_obstacles(pitch: float) -> void:
 	main.free()
 
 
+## In a room, 1.6 m is as close as the player gets to a wall. The shoulder fits there, and
+## what is on the other side of the wall must not bring the camera to it.
+func test_a_wall_only_brings_the_camera_closer_from_behind() -> void:
+	for hollow: bool in [false, true] as Array[bool]:
+		await _check_beside_a_wall(hollow)
+
+
+func _check_beside_a_wall(hollow: bool) -> void:
+	var room: Node3D = await _add_walls([Rect2(-20, 0, 40, 1)] as Array[Rect2], hollow)
+	var player: Player = room.get_node("Player")
+	var rig: CameraRig = room.get_node("CameraRig")
+	for away: float in [1.6, 2.0, 3.0] as Array[float]:
+		for pitch: float in [0.0, 0.2] as Array[float]:
+			for yaw: float in [PI, PI / 2.0, -PI / 2.0, 0.0] as Array[float]:
+				player.look_yaw = yaw
+				player.look_pitch = pitch
+				player.teleport(Vector3(0, 0, -away))
+				await _ticks(2)
+				var length: float = rig.camera.position.z
+				var note: String = "%.1f m from the wall, hollow %s, yaw %.1f, pitch %.1f: %.2f m" % [
+						away, hollow, yaw, pitch, length]
+				if yaw == 0.0:
+					# The camera is between the player and the wall.
+					check(length > 0.5 and length < away, "close, but not on the shoulder, " + note)
+				else:
+					check_near(length, CameraRig.DISTANCE, 0.01, "nothing behind, " + note)
+				check(not _is_clipping(rig), "outside the wall, " + note)
+	room.free()
+
+
+## Along a wall on each side, and around the corners of a block, outwards and inwards,
+## looking ahead or always the same way. Next to a wall, the turn itself may put the wall
+## between the player and the camera, which then has to come at once: those ticks only
+## have to stay out of the wall and off the shoulder.
+func test_running_along_walls_does_not_jerk_the_camera() -> void:
+	await _check_along_walls(false)
+
+
+func test_running_along_hollow_walls_does_not_jerk_the_camera() -> void:
+	await _check_along_walls(true)
+
+
+func _check_along_walls(hollow: bool) -> void:
+	var room: Node3D = await _add_walls([Rect2(-6, -6, 12, 12), Rect2(-20, 14, 40, 1),
+			Rect2(14, -20, 1, 35)] as Array[Rect2], hollow)
+	var player: Player = room.get_node("Player")
+	var rig: CameraRig = room.get_node("CameraRig")
+	var worst: float = 0.0
+	var clipped: int = 0
+	var closest: float = CameraRig.DISTANCE
+	# Around the block, then along the outer walls and into their corner.
+	var around: Array[Vector3] = [Vector3(-7.6, 0, 0), Vector3(-7.6, 0, 7.6), Vector3(7.6, 0, 7.6), Vector3(7.6, 0, -7.6),
+			Vector3(-7.6, 0, -7.6), Vector3(-7.6, 0, 0)]
+	var inside: Array[Vector3] = [Vector3(-8, 0, 12.4), Vector3(12.4, 0, 12.4), Vector3(12.4, 0, -8)]
+	var paths: Array[Array] = [around, inside]
+	for path: Array[Vector3] in [around, inside] as Array[Array]:
+		var back: Array[Vector3] = path.duplicate()
+		back.reverse()
+		paths.append(back)
+	for stops: Array[Vector3] in paths:
+		for gaze: float in [INF, 0.0, PI / 2.0] as Array[float]:
+			for pitch: float in [0.0, 0.35] as Array[float]:
+				player.intent.move = Vector2.ZERO
+				player.look_pitch = pitch
+				player.look_yaw = _yaw_to(stops[1] - stops[0]) if gaze == INF else gaze
+				player.teleport(stops[0])
+				await _ticks(1)
+				var last: Vector3 = _camera_in_view(rig, player)
+				for next: Vector3 in stops.slice(1) as Array[Vector3]:
+					var wanted: float = _yaw_to(next - player.position) if gaze == INF else gaze
+					for tick: int in 300:
+						if player.position.distance_to(next) < 0.2:
+							break
+						# Runs to the corner whatever it looks at, turning at 6 rad/s.
+						var turns: bool = absf(angle_difference(player.look_yaw, wanted)) > 0.01
+						player.look_yaw = rotate_toward(player.look_yaw, wanted, 0.1)
+						var way: Vector3 = (next - player.position).normalized().rotated(Vector3.UP, -player.look_yaw)
+						player.intent.move = Vector2(way.x, -way.z)
+						await _ticks(1)
+						var now: Vector3 = _camera_in_view(rig, player)
+						if not turns:
+							worst = maxf(worst, now.distance_to(last))
+						closest = minf(closest, rig.camera.position.z)
+						last = now
+						clipped += int(_is_clipping(rig))
+					check(player.position.distance_to(next) < 0.4, "gets to %s, is at %s" % [next, player.position])
+	check(worst <= CAMERA_STEP, "worst step: %.2f m, hollow %s" % [worst, hollow])
+	check(closest > 0.5, "never on the shoulder: %.2f m, hollow %s" % [closest, hollow])
+	check_eq(clipped, 0, "never inside anything")
+	room.free()
+
+
 func test_turning_slowly_beside_obstacles_does_not_jerk_the_camera() -> void:
 	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
@@ -566,6 +658,51 @@ func test_touches_on_the_menu_do_not_reach_the_game() -> void:
 
 
 ## With the loading screen already gone.
+## The floor, the player and the camera, with walls of 6 m on these rectangles: boxes, or
+## only their surface. As in the rooms, the player is kept 1.2 m away from them.
+func _add_walls(walls: Array[Rect2], hollow: bool) -> Node3D:
+	var room: Node3D = Node3D.new()
+	var body: StaticBody3D = StaticBody3D.new()
+	body.collision_layer = Arena.LAYER_WORLD
+	room.add_child(body)
+	var limits: StaticBody3D = StaticBody3D.new()
+	limits.collision_layer = Arena.LAYER_BARRIER
+	room.add_child(limits)
+	var ground: CollisionShape3D = CollisionShape3D.new()
+	ground.shape = WorldBoundaryShape3D.new()
+	body.add_child(ground)
+	for wall: Rect2 in walls:
+		var place: Vector3 = Vector3(wall.get_center().x, 3.0, wall.get_center().y)
+		var mesh: BoxMesh = BoxMesh.new()
+		mesh.size = Vector3(wall.size.x, 6.0, wall.size.y)
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = mesh.size
+		var collider: CollisionShape3D = CollisionShape3D.new()
+		collider.shape = mesh.create_trimesh_shape() if hollow else box
+		collider.position = place
+		body.add_child(collider)
+		var limit: BoxShape3D = BoxShape3D.new()
+		limit.size = mesh.size + Vector3(2.4, 0, 2.4)
+		var barrier: CollisionShape3D = CollisionShape3D.new()
+		barrier.shape = limit
+		barrier.position = place
+		limits.add_child(barrier)
+	var player: Player = Player.new()
+	player.name = "Player"
+	room.add_child(player)
+	var rig: CameraRig = CameraRig.new()
+	rig.name = "CameraRig"
+	rig.target = player
+	room.add_child(rig)
+	tree.root.add_child(room)
+	await _ticks(2)
+	return room
+
+
+func _yaw_to(way: Vector3) -> float:
+	return atan2(-way.x, -way.z)
+
+
 func _add_main() -> Node:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	tree.root.add_child(main)

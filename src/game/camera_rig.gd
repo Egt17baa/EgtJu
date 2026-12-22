@@ -12,7 +12,7 @@ extends Node3D
 const DISTANCE: float = 5.4
 ## High enough to see over the orbiting debris, and above the obstacles.
 const HEIGHT: float = 2.85
-const SHOULDER: float = 1.25
+const SHOULDER: float = 1.0
 const FOV: float = 72.0
 ## The camera keeps this far from solid objects. It covers the corners of the near
 ## plane up to a screen of 3:1. On one of 32:9 they stick out 4 cm.
@@ -26,6 +26,9 @@ const MIN_AIM_DISTANCE: float = 3.0
 const ANTICIPATION: float = 3.0
 const ANTICIPATION_RINGS: int = 6
 const ANTICIPATION_DIRECTIONS: int = 8
+## From so close to a wall, the least angle puts it in front of the camera. In the rooms
+## the player never gets there.
+const WALL_MARGIN: float = 0.25
 ## In metres per tick.
 const SHORTEN_STEP: float = 0.4
 const LENGTHEN_STEP: float = 0.2
@@ -109,25 +112,36 @@ static func _above(player: Player) -> Vector3:
 
 ## How close the camera should be, given what blocks it here and what would block it
 ## if the player were a bit further in any direction. The further, the less it counts.
+## Where a wall is in the way does not count, nor what is behind it: the player cannot
+## get there.
 func _anticipated_length() -> float:
 	var origin: Vector3 = aim_origin(target)
 	var aim: Vector3 = target.aim_direction()
 	var shortest: float = _free_length(origin, aim)
-	for ring: int in range(1, ANTICIPATION_RINGS + 1):
-		var away: float = ANTICIPATION * ring / ANTICIPATION_RINGS
-		# Counted from the ring before, as the obstacle may already be anywhere up to there.
-		var weight: float = float(ring - 1) / ANTICIPATION_RINGS
-		for direction: int in ANTICIPATION_DIRECTIONS:
-			var angle: float = target.look_yaw + direction * TAU / ANTICIPATION_DIRECTIONS
-			var shifted: Vector3 = origin + Vector3(sin(angle), 0.0, cos(angle)) * away
-			shortest = minf(shortest, lerpf(_free_length(shifted, aim), DISTANCE, weight))
+	for direction: int in ANTICIPATION_DIRECTIONS:
+		var angle: float = target.look_yaw + direction * TAU / ANTICIPATION_DIRECTIONS
+		var way: Vector3 = Vector3(sin(angle), 0.0, cos(angle))
+		var free: float = _free_part(origin, way * ANTICIPATION)
+		var reach: float = ANTICIPATION if free == 1.0 else ANTICIPATION * free - WALL_MARGIN
+		for ring: int in range(1, ANTICIPATION_RINGS + 1):
+			var away: float = ANTICIPATION * ring / ANTICIPATION_RINGS
+			if away > reach:
+				break
+			# Counted from the ring before, as the obstacle may already be anywhere up to there.
+			var weight: float = float(ring - 1) / ANTICIPATION_RINGS
+			shortest = minf(shortest, lerpf(_free_length(origin + way * away, aim), DISTANCE, weight))
 	return shortest
 
 
 func _free_length(origin: Vector3, aim: Vector3) -> float:
+	return DISTANCE * _free_part(origin, aim * -DISTANCE)
+
+
+## How much of this motion the probe can do, from 0 to 1.
+func _free_part(origin: Vector3, motion: Vector3) -> float:
 	_query.transform.origin = origin
-	_query.motion = aim * -DISTANCE
-	return DISTANCE * get_world_3d().direct_space_state.cast_motion(_query)[0]
+	_query.motion = motion
+	return get_world_3d().direct_space_state.cast_motion(_query)[0]
 
 
 ## Places the camera for this frame. The next tick will apply the pending look in
