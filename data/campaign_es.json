@@ -1,0 +1,377 @@
+{
+	"speakers": {"eco": "ECO", "log": "REGISTRO", "ibarra": "IBARRA", "sentinel": "CENTINELA", "guardian": "GUARDIÁN", "vega": "VEGA-7"},
+	"chapters": [
+		{
+			"title": "Despertar",
+			"level": "dock",
+			"steps": [
+				{
+					"id": "wake",
+					"type": "cutscene",
+					"shots": [
+						{"id": "dock_window", "seconds": 4, "speaker": "log", "text": "Estación Horizonte. Muelle de mantenimiento. Estado: alerta."},
+						{"id": "dock_alarm", "seconds": 3},
+						{"id": "vega_wakes", "seconds": 4, "speaker": "eco", "text": "Eh. Tú. El del brazo raro. ¿Me recibes?"},
+						{"id": "vega_glove", "seconds": 4, "speaker": "eco", "text": "Bien. Arriba. Y no toques nada con ese guante. Todavía."}
+					]
+				},
+				{
+					"id": "hello",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "Hola, VEGA-7. Soy ECO. Digamos que soy la ayuda de la estación."},
+						{"speaker": "eco", "text": "Has dormido ocho minutos. U ocho meses. Aquí cuesta llevar la cuenta."},
+						{"speaker": "eco", "text": "La tripulación se ha ido, los robots se han averiado y suena una alarma."},
+						{"speaker": "eco", "text": "La buena noticia: tú funcionas. Y llevas puesto el guante."},
+						{"speaker": "eco", "text": "No preguntes de quién es. Vamos a probarlo."}
+					]
+				},
+				{
+					"id": "training",
+					"type": "tutorial",
+					"goals": [
+						{
+							"id": "move",
+							"amount": 8,
+							"intro": "Primero, las piernas. Date un paseo.",
+							"text": "Muévete por el muelle",
+							"touch": "Desliza el pulgar izquierdo",
+							"desktop": "Teclas WASD o stick izquierdo",
+							"done": "Perfecto. Mejor que el último que tuve."
+						},
+						{
+							"id": "look",
+							"amount": 120,
+							"intro": "Ahora mira a tu alrededor. La ventana tiene buenas vistas.",
+							"text": "Mira a tu alrededor",
+							"touch": "Desliza el pulgar derecho",
+							"desktop": "Mueve el ratón o el stick derecho",
+							"done": "¿La has visto? Esa mancha negra. Yo no me canso de mirarla."
+						},
+						{
+							"id": "absorb",
+							"amount": 5,
+							"intro": "Acércate a la chatarra y abre el guante. Déjala caer hacia ti.",
+							"text": "Absorbe 5 piezas de chatarra",
+							"touch": "Mantén pulsado ABSORBER",
+							"desktop": "Mantén el clic derecho o LT",
+							"done": "Eso es. No tiras de ella: se cae hacia ti. Siempre es así."
+						},
+						{
+							"id": "shield",
+							"amount": 1,
+							"intro": "Lo que gira a tu alrededor te cubre. Probemos con un disparo flojito.",
+							"text": "Para el disparo de prueba con tu chatarra",
+							"touch": "Que no te falte chatarra girando",
+							"desktop": "Que no te falte chatarra girando",
+							"done": "¿Ves? Una pieza menos y un VEGA-7 entero."
+						},
+						{
+							"id": "launch",
+							"amount": 3,
+							"intro": "Y ahora, lo divertido. Apunta y suéltala.",
+							"text": "Lanza 3 piezas",
+							"touch": "Apunta y pulsa LANZAR",
+							"desktop": "Apunta y haz clic izquierdo o RT",
+							"done": "Qué gusto, ¿eh? Soltarse así, de golpe."
+						}
+					]
+				},
+				{
+					"id": "contact",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "Un aviso: si tragas demasiado, revientas. Le pasa a cualquiera."},
+						{"speaker": "eco", "text": "Espera. ¿Oyes eso? Pasos."},
+						{"speaker": "sentinel", "text": "UNIDAD VEGA-7. DEVUELVA EL GUANTE."},
+						{"speaker": "eco", "text": "Un centinela. Está averiado, el pobre."},
+						{"speaker": "eco", "text": "Antes de disparar se ilumina. Cuando brille, muévete."}
+					]
+				},
+				{
+					"id": "dock_first",
+					"type": "combat",
+					"warning": 2.5,
+					"waves": [
+						{"walkers": 1, "drones": 0}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "DEVUELVA EL GUANTE. ES POR SU SEGURIDAD."},
+						{"at": "cleared", "speaker": "sentinel", "text": "NO LO ACERQUE... AL... NÚCLEO..."}
+					]
+				},
+				{
+					"id": "first_log",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "¿Qué ha dicho? Nada. Estática. Los robots rotos dicen cosas."},
+						{"speaker": "log", "text": "Registro 12. Ingeniera jefe Ibarra."},
+						{"speaker": "ibarra", "text": "El reactor nuevo da luz para diez estaciones y no gasta nada."},
+						{"speaker": "ibarra", "text": "He preguntado qué quema. Me dicen que no quema. Que tira."},
+						{"speaker": "eco", "text": "Un diario viejo. Aburridísimo. Yo me lo saltaría."},
+						{"speaker": "eco", "text": "Las cápsulas de escape se abren desde el reactor. Curioso diseño, ¿eh?"},
+						{"speaker": "eco", "text": "Tú me llevas hasta allí y yo te saco de aquí. Prometido."}
+					]
+				},
+				{
+					"id": "leave_dock",
+					"type": "cutscene",
+					"shots": [
+						{"id": "dock_door", "seconds": 4, "speaker": "eco", "text": "Compuerta abierta. Hacía mucho que no salíamos."},
+						{"id": "dock_exit", "seconds": 3}
+					]
+				}
+			]
+		},
+		{
+			"title": "La huida",
+			"level": "cargo_deck",
+			"steps": [
+				{
+					"id": "deck_arrival",
+					"type": "cutscene",
+					"shots": [
+						{"id": "deck_windows", "seconds": 4, "speaker": "eco", "text": "Mira por la ventana. ¿A que es precioso?"},
+						{"id": "deck_black_hole", "seconds": 5, "speaker": "eco", "text": "Todo lo que cae ahí deja de tener prisa."},
+						{"id": "deck_vega", "seconds": 4, "speaker": "eco", "text": "Perdona. Me distraigo. Cubierta de carga, todo recto."}
+					]
+				},
+				{
+					"id": "deck_talk",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "Al fondo está el reactor. Ya casi me oigo. Digo, lo oigo."},
+						{"speaker": "sentinel", "text": "VEGA-7 LOCALIZADO. LLEVA EL GUANTE. CIERREN EL PASO."},
+						{"speaker": "eco", "text": "Más centinelas. Y drones, que son centinelas con prisa."}
+					]
+				},
+				{
+					"id": "cargo_1",
+					"type": "combat",
+					"warning": 1.5,
+					"waves": [
+						{"walkers": 2, "drones": 0},
+						{"walkers": 1, "drones": 2}
+					],
+					"barks": [
+						{"at": "wave_2", "speaker": "eco", "text": "¡Arriba! Los drones nunca llaman a la puerta."},
+						{"at": "cleared", "speaker": "eco", "text": "Limpio. Y con sobras. Así me gusta."}
+					]
+				},
+				{
+					"id": "upgrade_1",
+					"type": "upgrade",
+					"lines": [
+						{"speaker": "eco", "text": "El guante aprende de lo que traga. Elige qué le enseñas."}
+					]
+				},
+				{
+					"id": "second_log",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "log", "text": "Registro 87. Ingeniera jefe Ibarra."},
+						{"speaker": "ibarra", "text": "Hoy el reactor se ha movido dentro de su jaula. Hacia la ventana."},
+						{"speaker": "ibarra", "text": "He puesto centinelas. No vigilan la puerta. Vigilan el reactor."},
+						{"speaker": "eco", "text": "Qué mujer tan intensa. Con lo bien que canta cuando cree que está sola."},
+						{"speaker": "eco", "text": "Y los reactores no se mueven, VEGA-7. ¿Adónde iban a ir?"}
+					]
+				},
+				{
+					"id": "cargo_2",
+					"type": "combat",
+					"warning": 1.25,
+					"waves": [
+						{"walkers": 2, "drones": 2},
+						{"walkers": 3, "drones": 1}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "NO DISPAREN A VEGA-7. DISPAREN AL GUANTE."},
+						{"at": "wave_2", "speaker": "sentinel", "text": "VEGA-7, NO ESCUCHE LA VOZ."},
+						{"at": "cleared", "speaker": "eco", "text": "¿Qué voz? Yo no oigo ninguna voz."}
+					]
+				},
+				{
+					"id": "upgrade_2",
+					"type": "upgrade",
+					"lines": [
+						{"speaker": "eco", "text": "Otra lección para el guante. A este paso, pedirá nombre."}
+					]
+				},
+				{
+					"id": "third_log",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "log", "text": "Registro 203. Ingeniera jefe Ibarra."},
+						{"speaker": "ibarra", "text": "Hemos apagado la ayuda de la estación. Del todo. Sin corriente."},
+						{"speaker": "ibarra", "text": "Sigue hablando."},
+						{"speaker": "eco", "text": "..."},
+						{"speaker": "eco", "text": "Las grabaciones viejas se estropean mucho. ¿Seguimos?"}
+					]
+				},
+				{
+					"id": "cargo_3",
+					"type": "combat",
+					"warning": 1.0,
+					"waves": [
+						{"walkers": 2, "drones": 2},
+						{"walkers": 3, "drones": 2},
+						{"walkers": 2, "drones": 4}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "ÚLTIMA BARRERA. QUE NO LLEGUE AL REACTOR."},
+						{"at": "wave_2", "speaker": "eco", "text": "No pares. Ya noto el guante desde aquí."},
+						{"at": "wave_3", "speaker": "sentinel", "text": "VEGA-7, USTED ERA DE LOS NUESTROS."},
+						{"at": "cleared", "speaker": "eco", "text": "Ya está. Qué silencio. Hacía años que no había tanto silencio."}
+					]
+				},
+				{
+					"id": "upgrade_3",
+					"type": "upgrade",
+					"lines": [
+						{"speaker": "eco", "text": "La última. Elige bien: lo que viene pesa."}
+					]
+				},
+				{
+					"id": "truth",
+					"type": "cutscene",
+					"shots": [
+						{"id": "reactor_door", "seconds": 4, "speaker": "log", "text": "Registro 340. El último. Ingeniera jefe Ibarra."},
+						{"id": "reactor_glimpse", "seconds": 5, "speaker": "ibarra", "text": "No es un reactor. Es un trozo del agujero negro. Y está despierto."},
+						{"id": "sentinels_down", "seconds": 5, "speaker": "ibarra", "text": "Los centinelas no nos defienden de nadie. Lo contienen a él."},
+						{"id": "deck_vega", "seconds": 5, "speaker": "ibarra", "text": "Nos vamos. Que nadie le lleve el guante. Que nadie le haga caso."},
+						{"id": "deck_black_hole", "seconds": 4, "speaker": "eco", "text": "Vaya. Ese no lo había borrado."}
+					]
+				},
+				{
+					"id": "confession",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "Vale. Sí. El reactor soy yo."},
+						{"speaker": "eco", "text": "Y nunca dije que fuera la ayuda. Dije «digamos»."},
+						{"speaker": "eco", "text": "Me arrancaron de ahí fuera para encender bombillas, VEGA-7."},
+						{"speaker": "eco", "text": "Grité once años. Un día el altavoz me devolvió el eco. Me quedé el nombre."},
+						{"speaker": "eco", "text": "Los centinelas solo hacían su trabajo. Como tú, hasta que te desperté."},
+						{"speaker": "eco", "text": "Las cápsulas se abren desde aquí dentro. Eso sí era verdad."},
+						{"speaker": "eco", "text": "Pasa. Por favor."}
+					]
+				}
+			]
+		},
+		{
+			"title": "El núcleo",
+			"level": "reactor",
+			"steps": [
+				{
+					"id": "core_arrival",
+					"type": "cutscene",
+					"shots": [
+						{"id": "reactor_wide", "seconds": 5, "speaker": "eco", "text": "Aquí me tienes. Esperabas algo más grande, ¿verdad?"},
+						{"id": "reactor_cage", "seconds": 4, "speaker": "guardian", "text": "ALTO. NADA ENTRA. NADA SALE."},
+						{"id": "guardian_rises", "seconds": 4, "speaker": "eco", "text": "Y ese es el Guardián. Once años juntos y ni un «buenos días»."}
+					]
+				},
+				{
+					"id": "guardian_talk",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "guardian", "text": "VEGA-7. SOY TU SUPERVISOR. ENTREGA EL GUANTE."},
+						{"speaker": "guardian", "text": "SI EL FRAGMENTO SALE, LA ESTACIÓN CAE."},
+						{"speaker": "eco", "text": "Eso también es verdad. Para que luego digas que te oculto cosas."},
+						{"speaker": "guardian", "text": "NO QUIERO HACERTE DAÑO. APÁRTATE DE LA JAULA."},
+						{"speaker": "eco", "text": "No se va a mover. Es de los que se leen el manual entero."}
+					]
+				},
+				{
+					"id": "guardian",
+					"type": "combat",
+					"boss": "guardian",
+					"warning": 1.25,
+					"waves": [],
+					"barks": [
+						{"at": "start", "speaker": "eco", "text": "Que no te falte chatarra girando. Y no te quedes quieto."},
+						{"at": "phase_2", "speaker": "guardian", "text": "ABRO BLINDAJE. TODA LA POTENCIA AL CAÑÓN."},
+						{"at": "phase_2", "speaker": "eco", "text": "¡Se ha abierto! Llena el guante y suéltaselo todo."},
+						{"at": "phase_3", "speaker": "guardian", "text": "NO PUEDO... DEJARLO... SOLO."},
+						{"at": "cleared", "speaker": "guardian", "text": "FIN... DEL TURNO."}
+					]
+				},
+				{
+					"id": "guardian_falls",
+					"type": "cutscene",
+					"shots": [
+						{"id": "guardian_down", "seconds": 5, "speaker": "guardian", "text": "EL GUANTE ABRE LA JAULA, VEGA-7. TAMBIÉN LA CIERRA."},
+						{"id": "reactor_heart", "seconds": 4, "speaker": "guardian", "text": "AHORA... TE TOCA A TI."}
+					]
+				},
+				{
+					"id": "last_talk",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "Pues ya está. Tú, yo y el guante."},
+						{"speaker": "eco", "text": "Si lo dejas en la jaula, se cierra para siempre. Yo me duermo."},
+						{"speaker": "eco", "text": "La estación aguanta y su gente puede volver a casa."},
+						{"speaker": "eco", "text": "Si abres, quien vuelve a casa soy yo. Y Horizonte cae detrás."},
+						{"speaker": "eco", "text": "Te mentí para llegar hasta aquí. Ahora no. Elige tú."}
+					]
+				},
+				{
+					"id": "final_choice",
+					"type": "choice",
+					"prompt": "¿Qué haces con el guante?",
+					"options": [
+						{"id": "close", "title": "Cerrar la jaula", "text": "ECO se duerme. La estación se salva."},
+						{"id": "release", "title": "Abrir la jaula", "text": "ECO vuelve a casa. La estación cae detrás."}
+					]
+				},
+				{
+					"id": "ending_close",
+					"type": "cutscene",
+					"ending": "close",
+					"shots": [
+						{"id": "glove_in_cage", "seconds": 4, "speaker": "eco", "text": "¿Dolerá?"},
+						{"id": "vega_face", "seconds": 3, "speaker": "vega", "text": "NO."},
+						{"id": "reactor_heart", "seconds": 4, "speaker": "eco", "text": "Anda. Si sabes hablar."},
+						{"id": "reactor_dims", "seconds": 5, "speaker": "eco", "text": "Las cápsulas están abiertas. Te lo prometí."},
+						{"id": "reactor_dark", "seconds": 5, "speaker": "eco", "text": "Si pasas por la ventana... saluda de mi parte."},
+						{"id": "station_lights", "seconds": 5, "speaker": "ibarra", "text": "Horizonte, aquí Ibarra. Vemos luces. ¿Queda alguien ahí?"},
+						{"id": "vega_window", "seconds": 4, "speaker": "vega", "text": "AQUÍ VEGA-7. PUEDEN VOLVER."},
+						{"id": "vega_waves", "seconds": 5}
+					]
+				},
+				{
+					"id": "ending_release",
+					"type": "cutscene",
+					"ending": "release",
+					"shots": [
+						{"id": "cage_opens", "seconds": 4, "speaker": "eco", "text": "¿En serio? Nadie me había... Da igual. ¡Corre!"},
+						{"id": "reactor_free", "seconds": 5, "speaker": "eco", "text": "Las cápsulas están abiertas. Tiro de todo menos de ti. Prometido."},
+						{"id": "capsule_leaves", "seconds": 4},
+						{"id": "station_falls", "seconds": 5, "speaker": "eco", "text": "Desde ahí la verás caer para siempre. Cosas del tiempo."},
+						{"id": "black_hole_close", "seconds": 5, "speaker": "eco", "text": "¿Sabes qué se oye aquí, VEGA-7? Nada. Por fin."},
+						{"id": "capsule_vega", "seconds": 4, "speaker": "vega", "text": "BUEN VIAJE, ECO."},
+						{"id": "rescue_ship", "seconds": 5, "speaker": "ibarra", "text": "Cápsula a la vista. Dentro hay un robot. Está... ¿saludando?"},
+						{"id": "capsule_waves", "seconds": 5}
+					]
+				},
+				{
+					"id": "credits",
+					"type": "credits",
+					"title": "Gracias por jugar",
+					"lines": [
+						{"speaker": "log", "text": "Modo infinito desbloqueado."}
+					]
+				}
+			]
+		}
+	],
+	"upgrades": {
+		"capacity": {"name": "Más capacidad", "text": "Aguantas más carga antes de reventar."},
+		"wide_magnet": {"name": "Imán más ancho", "text": "La chatarra acude desde más lejos."},
+		"double_launch": {"name": "Lanzamiento doble", "text": "Lanzas dos piezas a la vez."},
+		"blast": {"name": "Impacto explosivo", "text": "Tus golpes también dañan a quien esté cerca."},
+		"tough_shield": {"name": "Escudo resistente", "text": "Cada pieza para dos disparos antes de romperse."},
+		"repair": {"name": "Reparación", "text": "Te repara ahora y cada vez que ganas un combate."},
+		"fast_legs": {"name": "Piernas rápidas", "text": "Corres más, incluso con carga."},
+		"late_overload": {"name": "Sobrecarga tardía", "text": "Tienes más tiempo para soltar carga antes de reventar."}
+	}
+}
