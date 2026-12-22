@@ -18,6 +18,10 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0.02, 0.015, 0.06, 1)
 config/icon="res://icon.svg"
 
+[autoload]
+
+Settings="*res://src/game/settings.gd"
+
 [debug]
 
 gdscript/warnings/untyped_declaration=2

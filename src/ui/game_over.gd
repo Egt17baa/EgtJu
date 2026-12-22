@@ -4,9 +4,14 @@ extends Menu
 
 @export var session: GameSession
 
+## The screen lets the player's end be seen first. The buttons work long before.
+const CURTAIN_DELAY: float = 0.45
+const CURTAIN_SECONDS: float = 0.5
+
 var _cause: Label
 var _score: Label
 var _best: Label
+var _curtain: Tween
 
 
 func _ready() -> void:
@@ -29,3 +34,13 @@ func _on_game_over(score: int, best: int) -> void:
 	_best.text = "¡NUEVO RÉCORD!" if is_record else "Récord: %d" % best
 	_best.add_theme_color_override(&"font_color", NeonTheme.GOLD if is_record else NeonTheme.DIM_TEXT)
 	open()
+	_raise_curtain()
+
+
+func _raise_curtain() -> void:
+	modulate.a = 0.0
+	if _curtain != null:
+		_curtain.kill()
+	# In real time: the end is in slow motion.
+	_curtain = create_tween().set_ignore_time_scale(true)
+	_curtain.tween_property(self, ^"modulate:a", 1.0, CURTAIN_SECONDS).set_delay(CURTAIN_DELAY)

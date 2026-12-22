@@ -57,7 +57,32 @@ static func _build() -> Theme:
 	focus.shadow_color = Color(CYAN, 0.28)
 	focus.shadow_size = 12
 	theme.set_stylebox(&"focus", &"Button", focus)
+
+	var rail: StyleBoxFlat = _box(Color(0.08, 0.06, 0.18, 0.92), Color(CYAN, 0.45), 2)
+	rail.set_content_margin_all(8)
+	theme.set_stylebox(&"slider", &"HSlider", rail)
+	var filled: StyleBoxFlat = _box(Color(CYAN, 0.7), Color(CYAN, 0.0), 2)
+	filled.set_content_margin_all(8)
+	theme.set_stylebox(&"grabber_area", &"HSlider", filled)
+	theme.set_stylebox(&"grabber_area_highlight", &"HSlider", filled)
+	theme.set_icon(&"grabber", &"HSlider", _knob(TEXT))
+	theme.set_icon(&"grabber_highlight", &"HSlider", _knob(CYAN))
+	theme.set_stylebox(&"focus", &"HSlider", focus)
 	return theme
+
+
+static func _knob(color: Color) -> GradientTexture2D:
+	var gradient: Gradient = Gradient.new()
+	gradient.offsets = [0.0, 0.86, 1.0]
+	gradient.colors = [color, color, Color(color, 0.0)]
+	var texture: GradientTexture2D = GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 44
+	texture.height = 44
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	return texture
 
 
 static func _box(fill: Color, border: Color, width: int) -> StyleBoxFlat:

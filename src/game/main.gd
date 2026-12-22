@@ -24,6 +24,9 @@ func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_input_source = _create_input_source(args)
 	_world.add_child(_input_source)
+	_add_spectacle()
+	Settings.changed.connect(_on_settings_changed)
+	_input_source.sensitivity = Settings.data.sensitivity
 	_session.game_over.connect(_on_game_over)
 	_session.restarted.connect(_on_restarted)
 	_session.restart()
@@ -57,6 +60,29 @@ func _go_back() -> void:
 		_pause_menu.go_back()
 	else:
 		_session.set_paused(true)
+
+
+## They only listen, so the game is the same without them.
+func _add_spectacle() -> void:
+	var vfx: VfxDirector = VfxDirector.new()
+	vfx.name = "Vfx"
+	vfx.session = _session
+	vfx.player = _player
+	vfx.vortex = _vortex
+	vfx.rig = $World/CameraRig
+	vfx.arena = $World/Arena
+	_world.add_child(vfx)
+	var audio: AudioDirector = AudioDirector.new()
+	audio.name = "Audio"
+	audio.session = _session
+	audio.player = _player
+	audio.vortex = _vortex
+	_world.add_child(audio)
+
+
+func _on_settings_changed() -> void:
+	_input_source.sensitivity = Settings.data.sensitivity
+	($World/DebrisSpawner as DebrisSpawner).max_count = Settings.debris_cap()
 
 
 ## The world goes on behind the final screen, so the pause does not free the mouse.

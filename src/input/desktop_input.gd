@@ -39,7 +39,8 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	var stick: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_down", &"look_up")
 	# Squared, for fine aiming near the center of the stick.
-	_add_look(stick * stick.length() * STICK_LOOK_SPEED * delta)
+	# In real time, as the mouse: slow motion must not slow down the aim.
+	_add_look(stick * stick.length() * STICK_LOOK_SPEED * delta / Engine.time_scale)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -69,6 +69,16 @@ func teleport(to: Vector3) -> void:
 	teleported.emit()
 
 
+## Only what is seen: from 0, whole, to 1, swallowed by something at that point.
+func show_swallowed(amount: float, by: Vector3) -> void:
+	var left: float = 1.0 - clampf(amount, 0.0, 1.0)
+	_body.visible = left > 0.0
+	# At first it resists. It stretches as it goes in.
+	var pulled: float = pow(1.0 - left, 3.0)
+	_body.position = to_local(by) * pulled
+	_body.scale = Vector3(left * left, sqrt(left), left * left).max(Vector3.ONE * 0.01)
+
+
 func vortex_center() -> Vector3:
 	return global_position + Vector3.UP * VORTEX_HEIGHT
 

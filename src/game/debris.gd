@@ -178,6 +178,14 @@ func release(from: Transform3D, velocity: Vector3) -> void:
 	angular_velocity = orbit_spin
 
 
+## Ends its flight, if it is in one, without hitting anything.
+func cancel_launch() -> void:
+	if state == State.LAUNCHED:
+		_become_loose()
+		linear_velocity *= 0.2
+		damage = 0.0
+
+
 func _leave_orbit(from: Transform3D) -> void:
 	# In this order: while frozen, a new transform waits for the next step.
 	freeze = false

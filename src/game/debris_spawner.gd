@@ -19,7 +19,7 @@ const WEIGHTS: PackedFloat32Array = [45.0, 30.0, 18.0, 7.0]
 @export var arena: Arena
 @export var player: Player
 ## Most pieces alive at the same time, in any state.
-var max_count: int = 40 if OS.has_feature("mobile") else 80
+var max_count: int = Settings.debris_cap()
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _refill_time: float = 0.0

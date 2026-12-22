@@ -1,0 +1,349 @@
+class_name VfxDirector
+extends Node3D
+## Turns what happens in the game into light. It only listens: nothing in the game
+## depends on it. Every effect exists from the start and is used again and again,
+## and the first frames draw each of them once, behind a cover, so that no shader
+## has to be compiled in the middle of a fight.
+## Red-orange is only for the enemy shots, so nothing here uses it, except for the
+## marks that those same shots leave.
+
+const CYAN: Color = Color(0.15, 0.75, 1.0)
+const VIOLET: Color = Color(0.5, 0.15, 1.0)
+const MAGENTA: Color = Color(0.95, 0.2, 0.95)
+const ORCHID: Color = Color(0.85, 0.2, 1.0)
+const PALE: Color = Color(0.65, 0.8, 1.0)
+
+const EXPLOSIONS: int = 10
+const SHOCKWAVES: int = 10
+const BOLTS: int = 16
+const TRAILS: int = 8
+const LIGHTS: int = 4
+
+const SLOW_SCALE: float = 0.25
+const SLOW_SECONDS: float = 0.6
+const DEATH_SLOW_SCALE: float = 0.35
+const DEATH_SLOW_SECONDS: float = 0.7
+## Moment of the player's end when the hole collapses, in real seconds.
+const COLLAPSE_SECONDS: float = 0.62
+const FLASH_FADE: float = 3.2
+const WARM_FRAMES: int = 4
+const COVER_FADE: float = 4.0
+## From this load on, sparks jump between the hole and the pieces.
+const ARC_LOAD: float = 0.45
+const ARC_SECONDS: float = 0.14
+
+var session: GameSession
+var player: Player
+var vortex: Vortex
+var rig: CameraRig
+var arena: Arena
+## Everything has been drawn once.
+var is_warm: bool = false
+var black_hole: BlackHole = BlackHole.new()
+var shake: CameraShake = CameraShake.new()
+var warp: TimeWarp = TimeWarp.new()
+var explosions: EffectPool
+var shockwaves: EffectPool
+var bolts: EffectPool
+var trails: EffectPool
+var lights: EffectPool
+
+var _flash: ColorRect
+var _cover: ColorRect
+var _warm_frames: int = 0
+var _dummies: Array[Node] = []
+var _arc_time: float = 0.0
+## Real seconds since the player's end; negative while alive.
+var _death_time: float = -1.0
+var _death_place: Vector3 = Vector3.ZERO
+
+
+func _ready() -> void:
+	# The effects move on every frame, on their own.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	black_hole.player = player
+	black_hole.vortex = vortex
+	add_child(black_hole)
+	shake.rig = rig
+	add_child(shake)
+	add_child(warp)
+	explosions = EffectPool.new(self, EXPLOSIONS, func() -> Effect: return Explosion.new())
+	shockwaves = EffectPool.new(self, SHOCKWAVES, func() -> Effect: return Shockwave.new())
+	bolts = EffectPool.new(self, BOLTS, func() -> Effect: return Lightning.new())
+	trails = EffectPool.new(self, TRAILS, func() -> Effect: return Trail.new())
+	lights = EffectPool.new(self, LIGHTS, func() -> Effect: return BlastLight.new())
+	# One above the game and below the interface; the other, above it all.
+	_flash = _add_screen(0)
+	_cover = _add_screen(2)
+
+	vortex.absorbed.connect(_on_absorbed)
+	vortex.launched.connect(_on_launched)
+	vortex.shielded.connect(_on_shielded)
+	vortex.overloaded.connect(_on_overloaded)
+	session.shot_fired.connect(_on_shot_fired)
+	session.drone_spawned.connect(_on_drone_spawned)
+	session.enemy_killed.connect(_on_enemy_killed)
+	session.player_hurt.connect(_on_player_hurt)
+	session.game_over.connect(_on_game_over)
+	session.restarted.connect(_on_restarted)
+	Settings.changed.connect(_apply_settings)
+	_apply_settings()
+	_start_warm_up()
+
+
+func _process(delta: float) -> void:
+	var real: float = delta / Engine.time_scale
+	if not is_warm:
+		_warm_frames += 1
+		if _warm_frames > WARM_FRAMES:
+			_end_warm_up()
+		return
+	_fade(_cover, COVER_FADE * real)
+	_fade(_flash, FLASH_FADE * real)
+	_add_arcs(delta)
+	if _death_time >= 0.0:
+		_play_death(real)
+
+
+func _apply_settings() -> void:
+	var quality: SettingsData.Quality = Settings.data.quality as SettingsData.Quality
+	var is_low: bool = quality == SettingsData.Quality.LOW
+	var reduced: bool = Settings.data.reduce_flashes
+	black_hole.apply_quality(quality)
+	Shockwave.distorts = not is_low
+	Explosion.few_particles = is_low
+	Explosion.soft_flash = reduced
+	BlastLight.soft = reduced
+	shake.strength = CameraShake.REDUCED if reduced else 1.0
+	if reduced:
+		bolts.stop()
+		_flash.hide()
+	var environment: Environment = arena.environment
+	environment.glow_enabled = not is_low
+	environment.fog_enabled = not is_low
+	environment.glow_intensity = 1.0 if quality == SettingsData.Quality.HIGH else 0.85
+
+
+func _play_death(real: float) -> void:
+	var before: float = _death_time
+	_death_time += real
+	player.show_swallowed(_death_time / COLLAPSE_SECONDS, black_hole.center())
+	if before < COLLAPSE_SECONDS and _death_time >= COLLAPSE_SECONDS:
+		_death_place = black_hole.center()
+		_blast(_death_place, 1.7, 9.0, CYAN, VIOLET, true)
+		_strike_around(_death_place, 7, 6.0)
+		shake.add(0.9)
+		_flash_screen(0.4)
+
+
+func _on_absorbed(piece: Debris) -> void:
+	black_hole.gulp(piece.mass_value)
+	_ring(piece.global_position, piece.global_position - vortex.global_position,
+			0.9, _tint(piece), 0.25)
+
+
+func _on_launched(piece: Debris) -> void:
+	var color: Color = _tint(piece)
+	var weight: float = piece.mass_value / Debris.MASSES[Debris.Kind.CAR]
+	(trails.next() as Trail).play(piece, color, 0.3 + 0.4 * weight)
+	var way: Vector3 = piece.linear_velocity.normalized()
+	_ring(piece.global_position, way, 0.8 + 0.7 * weight, color, 0.25)
+	_light(piece.global_position, color, 3.0, 6.0, 0.18)
+	shake.add(0.16 + 0.14 * weight)
+	# The same piece can be launched many times.
+	if not piece.impacted.is_connected(_on_impacted):
+		piece.impacted.connect(_on_impacted)
+
+
+func _on_impacted(piece: Debris, target: Node3D, at: Vector3) -> void:
+	var color: Color = _tint(piece)
+	var weight: float = piece.mass_value / Debris.MASSES[Debris.Kind.CAR]
+	var back: Vector3 = at.direction_to(vortex.global_position)
+	_sparks(at, back * 0.7 + Vector3.UP * 0.4, 0.7 + 0.5 * weight, color)
+	_light(at, color, 5.0, 8.0, 0.25)
+	_ring(at, back, 1.6 + 1.6 * weight, color, 0.38)
+	shake.add((0.2 + 0.25 * weight) * _nearness(at))
+	if target is Drone or weight > 0.5:
+		_strike_around(at, 2, 3.0)
+
+
+func _on_shielded(at: Vector3) -> void:
+	_sparks(at, Vector3.ZERO, 0.8, PALE)
+	_ring(at, at - vortex.global_position, 1.8, PALE, 0.35)
+	_light(at, CYAN, 4.0, 6.0, 0.2)
+	shake.add(0.25)
+
+
+func _on_overloaded(at: Vector3) -> void:
+	# Behind the player, who has to stay in view.
+	_blast(black_hole.center(), 1.3, 15.0, ORCHID, VIOLET, true)
+	_ring(at, Vector3.UP, 7.0, MAGENTA, 0.9)
+	_strike_around(at, 9, 9.0)
+	_flash_screen(0.55)
+	shake.add(1.0)
+
+
+func _on_shot_fired(projectile: Projectile) -> void:
+	projectile.expired.connect(func(at: Vector3) -> void: _sparks(at, Vector3.UP * 0.5, 0.35, Projectile.COLOR))
+
+
+func _on_drone_spawned(drone: Drone) -> void:
+	drone.damaged.connect(_on_drone_damaged)
+
+
+func _on_drone_damaged(_drone: Drone, at: Vector3) -> void:
+	_sparks(at, Vector3.ZERO, 0.8, PALE)
+
+
+func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
+	if last_of_wave:
+		_blast(at, 2.6, 13.0, CYAN, VIOLET, true)
+		_strike_around(at, 6, 8.0)
+		_flash_screen(0.22)
+		shake.add(0.75)
+		if not session.is_over:
+			warp.slow(SLOW_SCALE, SLOW_SECONDS)
+	else:
+		_blast(at, 1.7, 6.0, CYAN, VIOLET, false)
+		_strike_around(at, 3, 5.0)
+		shake.add(0.5 * _nearness(at) + 0.1)
+
+
+func _on_player_hurt(_amount: float) -> void:
+	shake.add(0.5)
+
+
+func _on_game_over(_score: int, _best: int) -> void:
+	_death_time = 0.0
+	black_hole.swallow_player()
+	warp.slow(DEATH_SLOW_SCALE, DEATH_SLOW_SECONDS)
+
+
+func _on_restarted() -> void:
+	warp.cancel()
+	shake.stop()
+	black_hole.reset()
+	_death_time = -1.0
+	player.show_swallowed(0.0, Vector3.ZERO)
+	_flash.hide()
+	if is_warm:
+		for pool: EffectPool in _pools():
+			pool.stop()
+
+
+## The color of the piece. Magenta would turn red over the lights of the city.
+func _tint(piece: Debris) -> Color:
+	return ORCHID if piece.kind == Debris.Kind.CAR else Debris.COLORS[piece.kind]
+
+
+func _pools() -> Array[EffectPool]:
+	return [explosions, shockwaves, bolts, trails, lights]
+
+
+## Everything that a destroyed thing gives off, layer by layer.
+func _blast(at: Vector3, size: float, wave: float, color: Color, late_color: Color, bends: bool) -> void:
+	(explosions.next() as Explosion).play_blast(at, size, color, late_color)
+	(shockwaves.next() as Shockwave).play_blast(at, wave, color, 0.5 + wave * 0.03, bends)
+	_light(at, color, 9.0, 8.0 + size * 5.0, 0.5)
+
+
+func _sparks(at: Vector3, aim: Vector3, size: float, color: Color) -> void:
+	(explosions.next() as Explosion).play_sparks(at, aim, size, color)
+
+
+func _ring(at: Vector3, facing: Vector3, radius: float, color: Color, duration: float) -> void:
+	if facing.length() > 0.01:
+		(shockwaves.next() as Shockwave).play_ring(at, facing.normalized(), radius, color, duration)
+
+
+func _light(at: Vector3, color: Color, energy: float, reach: float, duration: float) -> void:
+	(lights.next() as BlastLight).play(at, color, energy, reach, duration)
+
+
+## Bolts from a point to the floor around it.
+func _strike_around(at: Vector3, count: int, reach: float) -> void:
+	if Settings.data.reduce_flashes:
+		return
+	var start: float = randf_range(-PI, PI)
+	for i: int in count:
+		var angle: float = start + TAU * (i + randf_range(-0.3, 0.3)) / count
+		var to: Vector3 = at + Vector3(cos(angle), 0.0, sin(angle)) * reach * randf_range(0.45, 1.0)
+		to.y = 0.05
+		(bolts.next() as Lightning).play(at, to, CYAN if i % 2 == 0 else VIOLET, 0.05, randf_range(0.2, 0.45))
+
+
+func _add_arcs(delta: float) -> void:
+	if vortex.model.load_ratio() < ARC_LOAD or Settings.data.reduce_flashes:
+		return
+	_arc_time -= delta
+	if _arc_time > 0.0:
+		return
+	_arc_time = ARC_SECONDS * randf_range(0.5, 1.5) * (1.0 - 0.6 * vortex.model.overload_progress())
+	var orbiting: Array[Debris] = Debris.active.filter(
+			func(piece: Debris) -> bool: return piece.state == Debris.State.ORBITING)
+	if not orbiting.is_empty():
+		var piece: Debris = orbiting.pick_random()
+		(bolts.next() as Lightning).play(black_hole.center(),
+				piece.get_global_transform_interpolated().origin, VIOLET, 0.018, 0.12)
+
+
+func _flash_screen(amount: float) -> void:
+	if Settings.data.reduce_flashes:
+		return
+	_flash.color = Color(0.82, 0.85, 1.0, maxf(amount, _flash.color.a if _flash.visible else 0.0))
+	_flash.show()
+
+
+## 1 next to the player, and almost nothing across the roof.
+func _nearness(at: Vector3) -> float:
+	return clampf(1.0 - at.distance_to(player.global_position) / 35.0, 0.15, 1.0)
+
+
+func _fade(screen: ColorRect, amount: float) -> void:
+	if screen.visible:
+		screen.color.a -= amount
+		screen.visible = screen.color.a > 0.0
+
+
+func _add_screen(layer: int) -> ColorRect:
+	var canvas: CanvasLayer = CanvasLayer.new()
+	canvas.layer = layer
+	add_child(canvas)
+	var screen: ColorRect = ColorRect.new()
+	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.hide()
+	canvas.add_child(screen)
+	return screen
+
+
+## Draws every kind of effect, a drone and a shot in front of the camera.
+func _start_warm_up() -> void:
+	_cover.color = Color(0.02, 0.015, 0.06)
+	_cover.show()
+	var at: Vector3 = player.global_position + Vector3(0, 2, -6)
+	for bends: bool in [true, false] as Array[bool]:
+		(shockwaves.next() as Shockwave).play_blast(at, 1.0, CYAN, 9.0, bends)
+	(explosions.next() as Explosion).play_blast(at, 1.0, CYAN, VIOLET)
+	(bolts.next() as Lightning).play(at, at + Vector3.RIGHT, CYAN)
+	(trails.next() as Trail).show()
+	_light(at, CYAN, 1.0, 5.0, 9.0)
+	black_hole.warm_up()
+	var drone: Drone = Drone.new()
+	drone.player = player
+	drone.position = at
+	var shot: Projectile = Projectile.create(at, Vector3.FORWARD, vortex)
+	for dummy: Node3D in [drone, shot] as Array[Node3D]:
+		dummy.process_mode = Node.PROCESS_MODE_DISABLED
+		add_child(dummy)
+		_dummies.append(dummy)
+
+
+func _end_warm_up() -> void:
+	is_warm = true
+	for dummy: Node in _dummies:
+		dummy.queue_free()
+	_dummies.clear()
+	for pool: EffectPool in _pools():
+		pool.stop()
+	black_hole.reset()

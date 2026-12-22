@@ -170,6 +170,9 @@ func _shoot() -> void:
 static func _build_meshes() -> void:
 	_calm_material = _glow(Projectile.COLOR, 0.8)
 	_alert_material = _glow(Color(1.0, 0.16, 0.02), 2.2)
+	# Like the shots: no effect may hide the warning.
+	_alert_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_alert_material.render_priority = Projectile.SHOT_PRIORITY
 	_flash_material = StandardMaterial3D.new()
 	_flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_material.albedo_color = Color.WHITE

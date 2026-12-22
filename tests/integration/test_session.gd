@@ -67,7 +67,8 @@ func test_last_enemy_of_the_wave() -> void:
 		_session.drones[0].hit(40.0, Vector3.ZERO)
 	check_eq(_kills.map(func(kill: Dictionary) -> bool: return kill["last"]), [false, false, true])
 	check_eq(_waves, [1] as Array[int])
-	await _ticks(185)
+	# The slow motion after the last one delays it a bit.
+	await _ticks(225)
 	check_eq(_waves, [1, 2] as Array[int], "the next one after the break")
 	_teardown()
 

@@ -15,6 +15,8 @@ const SHIELD_RADIUS: float = 1.9
 ## Nothing else in the game is red-orange, so that danger is never mistaken.
 const COLOR: Color = Color(1.0, 0.2, 0.02)
 
+const SHOT_PRIORITY: int = 10
+
 static var _mesh: Mesh
 
 var origin: Vector3 = Vector3.ZERO
@@ -80,8 +82,12 @@ func _expire() -> void:
 static func _build_mesh() -> Mesh:
 	var core: StandardMaterial3D = _glow(Color(1.0, 0.45, 0.12), 2.6)
 	var shell: StandardMaterial3D = _glow(COLOR, 1.6)
-	shell.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shell.albedo_color.a = 0.6
+	# Drawn after every effect: nothing that glows, bends or covers the view may
+	# hide a shot. Only solid things do.
+	for material: StandardMaterial3D in [core, shell] as Array[StandardMaterial3D]:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.render_priority = SHOT_PRIORITY
 	var ball: SphereMesh = SphereMesh.new()
 	ball.radius = 0.17
 	ball.height = 0.34

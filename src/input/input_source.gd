@@ -6,6 +6,9 @@ extends Node
 ## Meanwhile the last intent shows the turn to come in pending_look, so that the
 ## camera can answer on the next rendered frame.
 
+## Multiplies every turn.
+var sensitivity: float = 1.0
+
 var _last_intent: PlayerIntent = PlayerIntent.new()
 
 
@@ -26,7 +29,7 @@ func reset() -> void:
 
 
 func _add_look(turn: Vector2) -> void:
-	_last_intent.pending_look += turn
+	_last_intent.pending_look += turn * sensitivity
 
 
 ## A new intent that takes the pending look with it.

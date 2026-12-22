@@ -1,0 +1,343 @@
+extends TestCase
+
+const RECORD_PATH: String = "user://test_vfx_record.cfg"
+const SETTINGS_PATH: String = "user://test_vfx_settings.cfg"
+
+var _main: Node
+var _session: GameSession
+var _player: Player
+var _vortex: Vortex
+var _rig: CameraRig
+var _vfx: VfxDirector
+var _settings_path: String
+var _settings_data: SettingsData
+
+
+func test_restarting_in_slow_motion() -> void:
+	await _setup()
+	_kill_last()
+	check_eq(Engine.time_scale, 0.25)
+	_session.restart()
+	check_eq(Engine.time_scale, 1.0)
+	await _ticks(5)
+	check_eq(Engine.time_scale, 1.0, "and it stays there")
+	_kill_last()
+	_session.set_paused(true)
+	_session.restart()
+	check_eq(Engine.time_scale, 1.0, "also from the pause")
+	_teardown()
+
+
+func test_slow_motion_lasts_real_time_and_survives_a_pause() -> void:
+	await _setup()
+	_kill_last()
+	await _frames(20)
+	check_eq(Engine.time_scale, 0.25)
+	_session.set_paused(true)
+	check_eq(Engine.time_scale, 1.0, "the menu is not slow")
+	await _frames(60)
+	_session.set_paused(false)
+	check_eq(Engine.time_scale, 0.25, "goes on where it was")
+	await _frames(14)
+	check_eq(Engine.time_scale, 0.25)
+	await _frames(14)
+	check_eq(Engine.time_scale, 1.0)
+	_teardown()
+
+
+func test_dying_and_leaving_in_slow_motion() -> void:
+	await _setup()
+	_kill_last()
+	_session.call("_hurt", 200.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
+	await _frames(70)
+	check_eq(Engine.time_scale, 1.0)
+	check(not _body().visible, "the hole took the player")
+	_session.restart()
+	check(_body().visible, "back again")
+	check_near(_body().scale.y, 1.0)
+	_kill_last()
+	_teardown()
+	check_eq(Engine.time_scale, 1.0, "the scene was freed")
+
+
+func test_reduced_flashes() -> void:
+	await _setup()
+	_vfx.shake.set("_trauma", 1.0)
+	_vfx.shake.set("_time", 3.3)
+	var full: float = _vfx.shake.offset().length()
+	Settings.data.reduce_flashes = true
+	Settings.apply()
+	check(full > 0.0, "it shakes")
+	check_near(_vfx.shake.offset().length(), full * 0.3, 0.0001)
+	_kill_last()
+	_vortex.overloaded.emit(_player.vortex_center())
+	for i: int in 3:
+		check_eq(_vfx.bolts.playing(), 0, "no lightning")
+		check(not (_vfx.get("_flash") as ColorRect).visible, "no flash")
+		await _frames(1)
+	Settings.data.reduce_flashes = false
+	Settings.apply()
+	_vortex.overloaded.emit(_player.vortex_center())
+	check(_vfx.bolts.playing() > 0, "with lightning")
+	check((_vfx.get("_flash") as ColorRect).visible, "with a flash")
+	_teardown()
+
+
+func test_effects_are_recycled() -> void:
+	await _setup()
+	for i: int in 5:
+		_session.enemy_killed.emit(Vector3(i, 3, -8), 100, false)
+	await _frames(2)
+	var nodes: int = tree.get_node_count()
+	for i: int in 30:
+		_session.enemy_killed.emit(Vector3(i % 7, 3, -8), 100, false)
+		await _frames(1)
+	check_eq(tree.get_node_count(), nodes)
+	await _frames(120)
+	for pool: EffectPool in _vfx.call("_pools") as Array[EffectPool]:
+		check_eq(pool.playing(), 0, "all of them end")
+	check_eq(tree.get_node_count(), nodes)
+	_teardown()
+
+
+func test_the_hole_grows_with_the_load_and_clears_the_crosshair() -> void:
+	await _setup()
+	check_eq(_vfx.black_hole.shadow_radius(), 0.0, "nothing at rest")
+	_player.intent.absorb = true
+	await _ticks(40)
+	var empty: float = _vfx.black_hole.shadow_radius()
+	check(empty > 0.15, "it can be seen while absorbing")
+	for i: int in 5:
+		_give(Debris.Kind.CAR)
+	await _ticks(90)
+	var full: float = _vfx.black_hole.shadow_radius()
+	check(full > empty * 1.6, "from %.2f to %.2f" % [empty, full])
+	for pitch: float in [Player.MIN_PITCH, deg_to_rad(-25.0), Player.START_PITCH, Player.MAX_PITCH] as Array[float]:
+		_player.look_pitch = pitch
+		await _ticks(3)
+		var camera: Camera3D = _rig.camera
+		var at: Vector3 = _vfx.black_hole.center()
+		var center: Vector2 = camera.get_viewport().get_visible_rect().size / 2.0
+		var seen: float = camera.unproject_position(at).distance_to(center)
+		var size: float = camera.unproject_position(at).distance_to(
+				camera.unproject_position(at + camera.global_basis.x * full))
+		check(seen - size > Hud.LOAD_RADIUS, "at %.1f: %.0f px away, %.0f px large" % [pitch, seen, size])
+	_teardown()
+
+
+func test_red_orange_is_only_for_the_shots() -> void:
+	var colors: Array[Color] = [VfxDirector.CYAN, VfxDirector.VIOLET, VfxDirector.MAGENTA,
+			VfxDirector.ORCHID, VfxDirector.PALE]
+	for color: Color in colors:
+		check(color.h > 0.4 and color.h < 0.9, "%s is not red" % color)
+	check(Projectile.COLOR.h < 0.1, "but shots are")
+
+
+func test_low_quality_is_lighter() -> void:
+	await _setup()
+	var root: Window = tree.root
+	Settings.data.quality = SettingsData.Quality.LOW
+	Settings.apply()
+	check_near(root.scaling_3d_scale, 0.7)
+	check(not Shockwave.distorts, "no distortion")
+	_player.intent.absorb = true
+	_vortex.overloaded.emit(_player.vortex_center())
+	await _frames(3)
+	check(_materials(_vfx).size() > 3, "there is something to see")
+	for material: Material in _materials(_vfx):
+		check(not (material as ShaderMaterial).shader.code.contains("#define DISTORTION"), "nothing reads the screen")
+	var explosion: Explosion = _vfx.explosions.next() as Explosion
+	explosion.play_blast(Vector3.UP, 1.0, Color.WHITE, Color.WHITE)
+	check_eq((explosion.get("_sparks") as MeshInstance3D).mesh, VfxKit.sparks(roundi(Explosion.SPARKS * 0.4)))
+	check_eq((_main.get_node("World/DebrisSpawner") as DebrisSpawner).max_count, Settings.debris_cap())
+	Settings.data.quality = SettingsData.Quality.HIGH
+	Settings.apply()
+	check_near(root.scaling_3d_scale, 1.0)
+	check(Shockwave.distorts, "and back")
+	_teardown()
+
+
+func test_the_stick_turns_the_same_in_slow_motion() -> void:
+	await _setup()
+	var input: InputSource = _main.get("_input_source")
+	var turned: Array[float] = []
+	for time_scale: float in [1.0, 0.25] as Array[float]:
+		Engine.time_scale = time_scale
+		_action(&"look_right", true)
+		await _frames(2)
+		# Main does not poll here, so the turn adds up.
+		input.reset()
+		_action(&"look_right", true)
+		await _frames(20)
+		turned.append(input.get("_last_intent").pending_look.x)
+		_action(&"look_right", false)
+		await _frames(2)
+	Engine.time_scale = 1.0
+	check(turned[0] > 0.3, "it turns")
+	check_near(turned[1], turned[0], 0.06)
+	Settings.data.sensitivity = 2.0
+	Settings.apply()
+	check_eq(input.sensitivity, 2.0)
+	_teardown()
+
+
+func test_a_piece_in_the_air_does_not_score_in_the_new_game() -> void:
+	await _setup()
+	var piece: Debris = _give(Debris.Kind.CAR)
+	_vortex.call("_launch")
+	check_eq(piece.state, Debris.State.LAUNCHED)
+	_session.restart()
+	check_eq(piece.state, Debris.State.LOOSE)
+	check_eq(piece.damage, 0.0)
+	_session.spawn_drone(Vector3(0, 3, -10))
+	await _ticks(60)
+	check_eq(_session.score.score, 0)
+	_teardown()
+
+
+func test_settings_from_the_pause_menu() -> void:
+	await _setup()
+	var pause: PauseMenu = _main.get_node("UI/PauseMenu")
+	var menu: SettingsMenu = pause.settings_menu
+	_session.set_paused(true)
+	pause.call("_open_settings")
+	check(menu.visible and not pause.column.visible, "in place of the pause")
+	await _frames(30)
+	check(menu.quality_button.has_focus(), "ready for a gamepad")
+	_press_action(&"ui_accept")
+	await _frames(2)
+	check_eq(Settings.data.quality, 0, "from high to low")
+	# Down to the first slider.
+	for i: int in 2:
+		_press_action(&"ui_down")
+		await _frames(2)
+	check(menu.sensitivity_slider.has_focus(), "the keyboard gets there")
+	_press_action(&"ui_right")
+	await _frames(2)
+	check_near(Settings.data.sensitivity, 1.1)
+	# The second finger, on the far left of the volume.
+	var rect: Rect2 = menu.volume_slider.get_global_rect()
+	_finger(1, Vector2(rect.position.x + 5.0, rect.get_center().y), true)
+	await _frames(1)
+	_finger(1, Vector2(rect.position.x + 5.0, rect.get_center().y), false)
+	await _frames(1)
+	check_eq(Settings.data.volume, 0.0)
+	check(AudioServer.is_bus_mute(0), "silence")
+	await _frames(40)
+	var file: ConfigFile = ConfigFile.new()
+	check_eq(file.load(SETTINGS_PATH), OK, "saved")
+	check_eq(file.get_value("settings", "volume"), 0.0)
+	_main.call("_go_back")
+	check(not menu.visible and pause.column.visible and tree.paused, "back to the pause")
+	_main.call("_go_back")
+	check(not tree.paused, "and to the game")
+	pause.call("_open_settings")
+	_session.set_paused(true)
+	pause.call("_open_settings")
+	_session.set_paused(false)
+	check(not menu.visible, "never left open")
+	_teardown()
+
+
+func test_the_background_is_silent() -> void:
+	await _setup()
+	Settings.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(AudioServer.is_bus_mute(0), "in the background")
+	Settings.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(not AudioServer.is_bus_mute(0), "in front")
+	_teardown()
+
+
+func _setup() -> void:
+	_settings_path = Settings.path
+	_settings_data = Settings.data
+	Settings.path = SETTINGS_PATH
+	Settings.data = SettingsData.new()
+	Settings.data.quality = SettingsData.Quality.HIGH
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_session = _main.get_node("World/GameSession")
+	_player = _main.get_node("World/Player")
+	_vortex = _main.get_node("World/Vortex")
+	_rig = _main.get_node("World/CameraRig")
+	_session.record_path = RECORD_PATH
+	var spawner: DebrisSpawner = _main.get_node("World/DebrisSpawner")
+	spawner.max_count = 0
+	tree.root.add_child(_main)
+	spawner.set_physics_process(false)
+	_session.set_physics_process(false)
+	_main.set_physics_process(false)
+	_vfx = _main.get_node("World/Vfx")
+	Settings.apply()
+	for i: int in 30:
+		if _vfx.is_warm:
+			break
+		await tree.process_frame
+	check(_vfx.is_warm, "the warm-up ends")
+
+
+func _teardown() -> void:
+	tree.paused = false
+	_main.free()
+	Settings.data = _settings_data
+	Settings.apply()
+	Settings.set_process(false)
+	Settings.path = _settings_path
+	DirAccess.remove_absolute(RECORD_PATH)
+	DirAccess.remove_absolute(SETTINGS_PATH)
+
+
+func _kill_last() -> void:
+	_session.enemy_killed.emit(Vector3(0, 3, -8), 100, true)
+
+
+func _body() -> Node3D:
+	return _player.get("_body")
+
+
+func _give(kind: Debris.Kind) -> Debris:
+	var piece: Debris = Debris.create(kind)
+	piece.position = _player.vortex_center() + Vector3(0, 0, -2)
+	_main.get_node("World/DebrisSpawner").add_child(piece)
+	_vortex.call("_capture", piece)
+	return piece
+
+
+func _materials(node: Node) -> Array[Material]:
+	var found: Array[Material] = []
+	for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+		if (part as MeshInstance3D).is_visible_in_tree():
+			found.append((part as MeshInstance3D).material_override)
+	return found
+
+
+func _ticks(count: int) -> void:
+	for i: int in count:
+		await tree.physics_frame
+	await tree.process_frame
+
+
+func _frames(count: int) -> void:
+	for i: int in count:
+		await tree.process_frame
+
+
+func _action(action: StringName, pressed: bool) -> void:
+	var event: InputEventAction = InputEventAction.new()
+	event.action = action
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _press_action(action: StringName) -> void:
+	_action(action, true)
+	_action(action, false)
+
+
+func _finger(index: int, at: Vector2, pressed: bool) -> void:
+	var event: InputEventScreenTouch = InputEventScreenTouch.new()
+	event.index = index
+	event.position = tree.root.get_final_transform() * at
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()

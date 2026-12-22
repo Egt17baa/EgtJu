@@ -1,0 +1,96 @@
+extends Node
+## The settings, for everyone (autoload "Settings"): loads them, saves them and
+## applies what belongs to the engine. Whoever changes data calls apply(); the rest
+## listen to changed.
+
+signal changed
+
+const PATH: String = "user://settings.cfg"
+const SECTION: String = "settings"
+## Dragging a slider changes them many times: they are saved once it settles.
+const SAVE_SECONDS: float = 0.5
+## By quality, from low to high.
+const RENDER_SCALES: Array[float] = [0.7, 0.85, 1.0]
+const SHADOW_SIZES: Array[int] = [1024, 2048, 4096]
+const ANTIALIASING: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X]
+const DEBRIS_CAPS: Array[int] = [30, 40, 80]
+
+var data: SettingsData = SettingsData.new()
+var path: String = PATH
+
+var _unsaved_time: float = -1.0
+var _in_background: bool = false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
+	load_file()
+	_apply_engine()
+
+
+func _process(delta: float) -> void:
+	_unsaved_time -= delta / Engine.time_scale
+	if _unsaved_time <= 0.0:
+		save_file()
+
+
+func _notification(what: int) -> void:
+	# Android may close the app without another word.
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE] \
+			and is_processing():
+		save_file()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_in_background = true
+		_apply_volume()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		_in_background = false
+		_apply_volume()
+
+
+## Makes the current values effective, and saves them soon.
+func apply() -> void:
+	_apply_engine()
+	changed.emit()
+	_unsaved_time = SAVE_SECONDS
+	set_process(true)
+
+
+## Most pieces of debris at once.
+func debris_cap() -> int:
+	return DEBRIS_CAPS[data.quality]
+
+
+## A missing or broken file counts as empty.
+func load_file() -> void:
+	var file: ConfigFile = ConfigFile.new()
+	var saved: Dictionary = {}
+	if FileAccess.file_exists(path) and file.load(path) == OK and file.has_section(SECTION):
+		for key: String in file.get_section_keys(SECTION):
+			saved[key] = file.get_value(SECTION, key)
+	data = SettingsData.from_dict(saved)
+
+
+func save_file() -> void:
+	set_process(false)
+	var file: ConfigFile = ConfigFile.new()
+	var values: Dictionary = data.to_dict()
+	for key: String in values:
+		file.set_value(SECTION, key, values[key])
+	var error: Error = file.save(path)
+	if error != OK:
+		push_warning("Could not save the settings: %s" % error_string(error))
+
+
+func _apply_engine() -> void:
+	var root: Window = get_tree().root
+	root.scaling_3d_scale = RENDER_SCALES[data.quality]
+	root.msaa_3d = ANTIALIASING[data.quality]
+	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[data.quality], true)
+	_apply_volume()
+
+
+## Silent in the background, even where the game does not pause.
+func _apply_volume() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(data.volume, 0.0001)))
+	AudioServer.set_bus_mute(0, data.volume <= 0.0 or _in_background)

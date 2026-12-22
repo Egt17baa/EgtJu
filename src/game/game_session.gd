@@ -84,6 +84,9 @@ func restart() -> void:
 	drones.clear()
 	projectiles.clear()
 	vortex.release_all()
+	# What was in the air belongs to the last game.
+	for piece: Debris in Debris.active:
+		piece.cancel_launch()
 	health = HealthModel.new()
 	score = ScoreModel.new()
 	director = WaveDirector.new()
