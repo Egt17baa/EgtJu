@@ -91,28 +91,14 @@ func save_file() -> void:
 	for id: StringName in UpgradeModel.IDS:
 		lines.append("%s%s=%d" % [UPGRADE_PREFIX, id, _levels.get(id, 0)])
 	var text: String = "\n".join(lines) + "\n"
-	# Android may close the app halfway, so the old file stays until the new one is whole.
-	var unfinished: String = path + ".tmp"
-	var error: Error = _store(unfinished, text)
-	# On a full disk every call succeeds, and the file is cut short.
-	if error == OK and FileAccess.get_file_as_string(unfinished) != text:
-		error = ERR_FILE_CANT_WRITE
-	if error == OK:
-		error = DirAccess.rename_absolute(unfinished, path)
+	var error: Error = SafeFile.save(path, text, _store)
 	if error != OK:
-		if FileAccess.file_exists(unfinished):
-			DirAccess.remove_absolute(unfinished)
 		push_warning("Could not save the campaign: %s" % error_string(error))
 
 
 ## Apart, so that the tests can make it fail.
 func _store(to: String, text: String) -> Error:
-	var file: FileAccess = FileAccess.open(to, FileAccess.WRITE)
-	if file == null:
-		return FileAccess.get_open_error()
-	file.store_string(text)
-	file.close()
-	return OK
+	return SafeFile.store(to, text)
 
 
 ## The values of the file, only numbers, booleans and plain names; {} if there is

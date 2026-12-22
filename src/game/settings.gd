@@ -68,9 +68,9 @@ func apply() -> void:
 
 ## A missing or broken file counts as empty.
 func load_file() -> void:
-	var file: ConfigFile = ConfigFile.new()
+	var file: ConfigFile = SafeFile.read_config(path)
 	var saved: Dictionary = {}
-	if FileAccess.file_exists(path) and file.load(path) == OK and file.has_section(SECTION):
+	if file.has_section(SECTION):
 		for key: String in file.get_section_keys(SECTION):
 			saved[key] = file.get_value(SECTION, key)
 	data = SettingsData.from_dict(saved)
@@ -82,7 +82,7 @@ func save_file() -> void:
 	var values: Dictionary = data.to_dict()
 	for key: String in values:
 		file.set_value(SECTION, key, values[key])
-	var error: Error = file.save(path)
+	var error: Error = SafeFile.save(path, file.encode_to_text())
 	if error != OK:
 		push_warning("Could not save the settings: %s" % error_string(error))
 
