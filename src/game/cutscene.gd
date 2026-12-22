@@ -41,6 +41,9 @@ var camera: Camera3D = Camera3D.new()
 var _shots: Array = []
 var _index: int = 0
 var _time: float = 0.0
+## Shots in a row with the same id are one for the camera: since it began, and its length.
+var _view_time: float = 0.0
+var _view_seconds: float = 1.0
 var _base: Transform3D = Transform3D.IDENTITY
 ## Looks at the player, moving slowly around them.
 var _is_holding: bool = false
@@ -72,6 +75,7 @@ func _process(delta: float) -> void:
 	# In real time: a slow motion may still be ending.
 	var real: float = delta / Engine.time_scale
 	_time += real
+	_view_time += real
 	_bars = move_toward(_bars, 1.0 if _has_bars else 0.0, BAR_RATE * real)
 	_black = maxf(_black - real / _fade_seconds, 0.0)
 	screen.visible = _bars > 0.0 or _black > 0.0
@@ -80,7 +84,7 @@ func _process(delta: float) -> void:
 		_show_hold()
 	elif _is_playing:
 		var seconds: float = _shots[_index]["seconds"]
-		_show_shot(_time / seconds)
+		_show_shot(_view_time / _view_seconds)
 		if _time >= seconds and (not _shots[_index].has("text") or box.rest_time() >= TEXT_REST):
 			_go_on()
 
@@ -154,10 +158,17 @@ func _start_shot(fade: float) -> void:
 	var shot: Dictionary = _shots[_index]
 	shot_started.emit(_index)
 	_time = 0.0
-	_cover(fade)
-	_base = _framing(shot["id"])
+	if _index == 0 or _shots[_index - 1]["id"] != shot["id"]:
+		_cover(fade)
+		_base = _framing(shot["id"])
+		_view_time = 0.0
+		_view_seconds = 0.0
+		for same: Dictionary in _shots.slice(_index):
+			if same["id"] != shot["id"]:
+				break
+			_view_seconds += same["seconds"]
+		_show_shot(0.0)
 	camera.make_current()
-	_show_shot(0.0)
 	box.show_line(shot, true)
 
 

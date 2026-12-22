@@ -129,12 +129,17 @@ func test_the_epilogue_repeats_the_first_words_of_the_voice() -> void:
 	for ending: String in ["close", "release"] as Array[String]:
 		var seconds: float = 0.0
 		var is_repeated: bool = false
+		var answers: Array = []
 		for shot: Dictionary in epilogue["shots"] as Array:
 			check(shot.get("ending", "close") in ["close", "release"], "a known ending")
 			if shot.get("ending", ending) != ending:
 				continue
 			seconds += float(shot["seconds"])
 			is_repeated = is_repeated or (shot.get("text", "") as String).ends_with(phrase)
+			if shot.get("speaker", "") == "vega_4":
+				answers.append(shot["id"])
+		# First it is heard from the glove. Who is seen from behind is not VEGA-4.
+		check_eq(answers, ["glove_in_cage" if ending == "close" else "glove_glow", "vega_back"])
 		check(seconds >= 20.0 and seconds <= 36.0, "%s lasts %d s" % [ending, seconds])
 		check(is_repeated, "%s mirrors the opening" % ending)
 
