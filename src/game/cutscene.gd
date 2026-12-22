@@ -131,6 +131,15 @@ func is_active() -> bool:
 	return _is_playing or _is_holding
 
 
+## Of the ones that are playing.
+func shot_id(index: int) -> StringName:
+	return _shots[index]["id"]
+
+
+func is_last_shot(index: int) -> bool:
+	return index == _shots.size() - 1
+
+
 func _on_tapped() -> void:
 	if _is_playing:
 		_go_on()

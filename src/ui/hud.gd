@@ -11,10 +11,10 @@ const BOSS_BAR_SIZE: Vector2 = Vector2(480, 12)
 const LOW_HEALTH: float = 30.0
 
 const LOAD_RADIUS: float = 46.0
-## The marks of where a hit came from, and of the drones out of sight.
+## The marks of where a hit came from, and of the enemies out of sight.
 const HURT_RADIUS: float = 126.0
 const HURT_WIDTH: float = 18.0
-const DRONE_RADIUS: float = 225.0
+const ENEMY_RADIUS: float = 225.0
 ## From the ring of the arrows to the tip of the largest one.
 const ARROW_REACH: float = 51.0
 const HURT_SECONDS: float = 1.2
@@ -30,7 +30,7 @@ var pause_button: NeonButton
 var barks: BarkBox = BarkBox.new()
 var objective: ObjectivePanel = ObjectivePanel.new()
 
-var _boss: Drone
+var _boss: Enemy
 var _boss_name: Label
 var _area: SafeArea
 var _touch: TouchInput
@@ -99,6 +99,7 @@ func _ready() -> void:
 			Control.PRESET_MODE_MINSIZE, roundi(MARGIN))
 
 	session.enemy_killed.connect(_on_enemy_killed)
+	session.multi_killed.connect(_on_multi_killed)
 	session.player_hurt.connect(_on_player_hurt)
 	session.wave_started.connect(_on_wave_started)
 	session.restarted.connect(_on_restarted)
@@ -118,7 +119,7 @@ func announce(text: String, hint: String = "", seconds: float = BANNER_SECONDS) 
 
 
 ## With the health of the boss on top. null when there is none.
-func show_boss(boss: Drone, title: String = "") -> void:
+func show_boss(boss: Enemy, title: String = "") -> void:
 	_boss = boss
 	_boss_name.text = title
 	_boss_name.visible = boss != null
@@ -134,11 +135,11 @@ func set_status(text: String) -> void:
 ## Radius of the ring of arrows, smaller when a touch button would be in the way.
 func arrow_radius() -> float:
 	if _touch == null:
-		return DRONE_RADIUS
+		return ENEMY_RADIUS
 	var center: Vector2 = size / 2.0
 	var room: float = minf(center.distance_to(_touch.launch_center) - TouchInput.LAUNCH_RADIUS,
 			center.distance_to(_touch.absorb_center) - TouchInput.ABSORB_RADIUS)
-	return clampf(room - ARROW_REACH, HURT_RADIUS + HURT_WIDTH, DRONE_RADIUS)
+	return clampf(room - ARROW_REACH, HURT_RADIUS + HURT_WIDTH, ENEMY_RADIUS)
 
 
 func _process(delta: float) -> void:
@@ -178,7 +179,7 @@ func _draw() -> void:
 		_draw_bar(Rect2(_area.position + at, BOSS_BAR_SIZE), _boss.health / _boss.max_health,
 				NeonTheme.speaker_color(&"guardian"))
 	_draw_crosshair()
-	_draw_drones()
+	_draw_enemies()
 	if _hurt_time > 0.0 and session.hurt_cause == GameSession.HurtCause.SHOT:
 		_draw_hurt()
 
@@ -233,25 +234,25 @@ func _draw_ring_part(center: Vector2, ratio: float, color: Color, width: float) 
 		draw_arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + TAU * ratio, 64, color, width, true)
 
 
-## An arrow for each drone out of sight, as on a radar: up is ahead, down is behind.
-func _draw_drones() -> void:
+## An arrow for each enemy out of sight, as on a radar: up is ahead, down is behind.
+func _draw_enemies() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	var radius: float = arrow_radius()
 	var view: Rect2 = Rect2(Vector2.ZERO, size)
-	for drone: Drone in session.drones:
-		var at: Vector3 = drone.global_position
+	for enemy: Enemy in session.enemies:
+		var at: Vector3 = enemy.global_position
 		if not camera.is_position_behind(at) and view.has_point(camera.unproject_position(at)):
 			continue
 		var out: Vector2 = _radar_direction(at)
 		var tip: Vector2 = size / 2.0 + out * radius
 		var side: Vector2 = out.orthogonal()
-		var scale_up: float = 1.5 if drone.is_charging() else 1.0
+		var scale_up: float = 1.5 if enemy.is_charging() else 1.0
 		var arrow: PackedVector2Array = [tip + out * 34.0 * scale_up,
 				tip + (side * 17.0 - out * 8.0) * scale_up, tip - (side * 17.0 + out * 8.0) * scale_up]
 		# About to shoot.
-		draw_colored_polygon(arrow, NeonTheme.DANGER if drone.is_charging() else NeonTheme.TEXT)
+		draw_colored_polygon(arrow, NeonTheme.DANGER if enemy.is_charging() else NeonTheme.TEXT)
 		arrow.append(arrow[0])
 		draw_polyline(arrow, NeonTheme.INK, 4.0, true)
 
@@ -295,6 +296,11 @@ func _on_enemy_killed(_position: Vector3, gained: int, _last_of_wave: bool) -> v
 	if session.is_endless:
 		_gain.text = "+%d" % gained
 		_gain_time = GAIN_SECONDS
+
+
+func _on_multi_killed(count: int, _position: Vector3) -> void:
+	_gain.text = "¡DOBLE!" if count == 2 else "¡TRIPLE!" if count == 3 else "¡%d DE GOLPE!" % count
+	_gain_time = GAIN_SECONDS
 
 
 func _on_player_hurt(_amount: float) -> void:

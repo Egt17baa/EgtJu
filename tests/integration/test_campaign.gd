@@ -82,8 +82,8 @@ func test_dying_repeats_each_combat() -> void:
 		await _continue_at(id, upgrades)
 		check_eq(_step(), id)
 		check(_hud.visible and _is_playing(), "%s: control" % id)
-		await _until(func() -> bool: return not _session.drones.is_empty(), 120)
-		check(not _session.drones.is_empty(), "%s: enemies" % id)
+		await _until(func() -> bool: return not _session.enemies.is_empty(), 120)
+		check(not _session.enemies.is_empty(), "%s: enemies" % id)
 		Engine.time_scale = 0.4
 		_session.call("_hurt", 200.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
 		check(_session.is_over and not _hud.visible and not _is_playing(), "%s: over" % id)
@@ -95,7 +95,7 @@ func test_dying_repeats_each_combat() -> void:
 		check(not over.visible and _hud.visible and _is_playing(), "%s: again" % id)
 		check_eq(_session.health.current, 100.0)
 		check_eq(_taken(), upgrades, "with the same upgrades")
-		check_eq(_session.drones.size(), 0)
+		check_eq(_session.enemies.size(), 0)
 		_check_in_game()
 	_teardown()
 
@@ -370,7 +370,7 @@ func test_the_burst_only_hurts_in_a_combat() -> void:
 func test_health_carries_over_with_a_minimum() -> void:
 	await _setup()
 	_jump(&"cargo_1")
-	await _until(func() -> bool: return not _session.drones.is_empty(), 120)
+	await _until(func() -> bool: return not _session.enemies.is_empty(), 120)
 	_session.health.damage(80.0)
 	await _win()
 	check_eq(_step(), &"upgrade_1")
@@ -464,20 +464,49 @@ func test_without_upgrades_to_offer_it_goes_on() -> void:
 func test_the_boss_shows_its_health_and_its_phases() -> void:
 	await _setup()
 	_jump(&"guardian")
-	await _until(func() -> bool: return not _session.drones.is_empty(), 200)
-	var boss: Drone = _session.drones[0]
+	await _until(func() -> bool: return not _session.enemies.is_empty(), 200)
+	var boss: Guardian = _session.enemies[0]
 	var name_label: Label = _hud.get("_boss_name")
 	check_eq(name_label.text, _campaign.model.story.speaker_name(&"guardian").to_upper())
 	var said: Array[StringName] = _campaign.combat.get("_said")
 	check_eq(said, [&"start"] as Array[StringName])
-	boss.hit(boss.max_health * 0.4, Vector3.ZERO)
+	boss.hit(9999.0, Vector3.ZERO)
 	await _ticks(2)
 	check(&"phase_2" in said and not &"phase_3" in said, "second")
-	boss.hit(boss.max_health * 0.3, Vector3.ZERO)
+	await _until(func() -> bool: return boss.state != Guardian.State.CHANGING, 400)
+	boss.hit(9999.0, Vector3.ZERO)
 	await _ticks(2)
 	check(&"phase_3" in said, "third")
 	await _win()
 	check_eq(_step(), &"guardian_falls")
+	check(boss.has_fallen(), "it is still there, on the floor")
+	_teardown()
+
+
+func test_the_guardian_is_there_for_the_scenes_around_its_fight() -> void:
+	await _setup()
+	_jump(&"core_arrival")
+	check(_session.guardian == null, "not seen yet")
+	await _until_shot(&"guardian_rises")
+	var guardian: Guardian = _session.guardian
+	check_eq(guardian.state, Guardian.State.RISING)
+	_campaign.box.skip()
+	await _ticks(2)
+	check_eq(_step(), &"guardian_talk")
+	check_eq(guardian.state, Guardian.State.STAGED, "skipping leaves it at its post")
+	_jump(&"guardian")
+	await _until(func() -> bool: return not _session.enemies.is_empty(), 200)
+	guardian = _session.guardian
+	await _win()
+	check_eq(_step(), &"guardian_falls")
+	await _ticks(2)
+	check(_session.guardian == guardian and guardian.has_fallen(), "it speaks from the floor")
+	check(guardian.get("_life") > 0.0, "with some light left")
+	_teardown()
+	# A game that goes on from after its fall.
+	await _setup()
+	_jump(&"last_talk")
+	check(_session.guardian != null and _session.guardian.has_fallen(), "still there")
 	_teardown()
 
 
@@ -594,8 +623,8 @@ func _play_until(condition: Callable, seen: Array[StringName]) -> void:
 				elif _rng.randf() < 0.3:
 					_campaign.box.tap()
 			&"combat":
-				for drone: Drone in _session.drones.duplicate() as Array[Drone]:
-					drone.hit(1000.0, Vector3.ZERO)
+				for enemy: Enemy in _session.enemies.duplicate() as Array[Enemy]:
+					enemy.hit(1000.0, Vector3.ZERO)
 				_session.health.current = maxf(_session.health.current, 60.0)
 			&"upgrade":
 				if _rng.randf() < 0.1:
@@ -636,7 +665,7 @@ func _check_at_rest() -> void:
 	check_eq(Engine.time_scale, 1.0)
 	check(_campaign.cutscene.camera.current, "over the live scene")
 	check(not _campaign.has_control() and not _campaign.box.visible and not _campaign.title.visible, "no story")
-	check_eq(_session.drones.size(), 0)
+	check_eq(_session.enemies.size(), 0)
 
 
 func test_the_choice_takes_its_time() -> void:
@@ -983,14 +1012,20 @@ func test_shots_in_a_row_with_the_same_picture_are_one() -> void:
 	_teardown()
 
 
+func _until_shot(id: StringName) -> void:
+	await _until(func() -> bool: return _session.guardian != null \
+			or not _campaign.cutscene.is_active(), 4000)
+	check(_campaign.cutscene.is_active(), "during %s" % id)
+
+
 ## Kills whatever comes until the combat ends.
 func _win() -> void:
 	var id: StringName = _step()
 	for i: int in 3000:
 		if _step() != id:
 			return
-		for drone: Drone in _session.drones.duplicate() as Array[Drone]:
-			drone.hit(1000.0, Vector3.ZERO)
+		for enemy: Enemy in _session.enemies.duplicate() as Array[Enemy]:
+			enemy.hit(1000.0, Vector3.ZERO)
 		await tree.physics_frame
 
 

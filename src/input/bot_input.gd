@@ -1,7 +1,8 @@
 class_name BotInput
 extends InputSource
 ## Plays on its own, for tests and screenshots (--bot): gathers debris, launches it
-## at the targets and starts again.
+## at the targets and starts again. With a session it also leaves the red circles and
+## saves its load for the moments in which the guardian is open.
 
 const TURN_SPEED: float = 4.0
 ## Starts launching with this load, well below the overload.
@@ -12,15 +13,21 @@ const GATHER_PITCH: float = deg_to_rad(-9.0)
 const STOP_DISTANCE: float = 5.0
 const STUCK_SECONDS: float = 0.5
 const DODGE_SECONDS: float = 0.8
+## Where it goes when it is stuck, and how much that turns each time: some way is free.
+const DODGE_WAY: Vector2 = Vector2(-0.95, -0.3)
+const DODGE_TURN: float = 2.4
 ## Changes sides this often, so that the shots of the drones do not follow it.
 const WEAVE_SECONDS: float = 1.3
 
 var player: Player
 var vortex: Vortex
+## Optional.
+var session: GameSession
 
 var _launching: bool = false
 var _stuck_time: float = 0.0
 var _dodge_time: float = 0.0
+var _dodges: int = 0
 var _time: float = 0.0
 
 
@@ -32,11 +39,14 @@ func poll(delta: float) -> PlayerIntent:
 		_launching = true
 	elif load_mass <= 0.0:
 		_launching = false
-	if _launching:
+	if _launching and _is_waiting():
+		_wait_for_heart(intent, delta)
+	elif _launching:
 		_attack(intent, delta)
 	else:
 		_gather(intent, delta)
 	_avoid_obstacles(intent, delta)
+	_leave_circles(intent)
 	return intent
 
 
@@ -52,6 +62,31 @@ func _gather(intent: PlayerIntent, delta: float) -> void:
 	_look_at(intent, piece.global_position, GATHER_PITCH, delta)
 	if _distance(piece) > STOP_DISTANCE:
 		intent.move = Vector2(0, 1)
+
+
+## In its last phase the guardian is not worth a launch while it is closed.
+func _is_waiting() -> bool:
+	return session != null and session.guardian in session.enemies and session.guardian.phase == 3 \
+			and not session.guardian.is_open
+
+
+## The orbit is a shield meanwhile.
+func _wait_for_heart(intent: PlayerIntent, delta: float) -> void:
+	intent.move = _weave()
+	intent.absorb = vortex.model.load_mass() < FULL_LOAD * 1.5
+	_look_at(intent, session.guardian.global_position, 0.0, delta)
+
+
+## The shortest way out of the first one that it is in.
+func _leave_circles(intent: PlayerIntent) -> void:
+	if session == null:
+		return
+	for child: Node in session.get_children():
+		var zone: StrikeZone = child as StrikeZone
+		if zone != null and zone.is_active() and zone.covers(player.global_position):
+			var out: Vector3 = zone.position.direction_to(player.global_position).rotated(Vector3.UP, -player.look_yaw)
+			intent.move = Vector2(out.x, -out.z).normalized() if out.length() > 0.1 else Vector2.RIGHT
+			return
 
 
 func _attack(intent: PlayerIntent, delta: float) -> void:
@@ -92,10 +127,11 @@ func _avoid_obstacles(intent: PlayerIntent, delta: float) -> void:
 	_stuck_time = _stuck_time + delta if is_stuck else 0.0
 	if _stuck_time > STUCK_SECONDS:
 		_dodge_time = DODGE_SECONDS
+		_dodges += 1
 		_stuck_time = 0.0
 	_dodge_time = maxf(_dodge_time - delta, 0.0)
 	if _dodge_time > 0.0:
-		intent.move = Vector2(-0.95, -0.3)
+		intent.move = DODGE_WAY.rotated(DODGE_TURN * (_dodges - 1))
 
 
 func _distance(node: Node3D) -> float:

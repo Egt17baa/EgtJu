@@ -1,8 +1,9 @@
 class_name GameSession
 extends Node
-## One player's game: creates the drones, applies damage and score, and starts and
-## ends it. Main calls restart() once everything is listening. The drones and the
-## shots are its children. Place it after the player, the vortex and the debris.
+## One player's game: creates the enemies, applies damage and score, and starts and
+## ends it. Main calls restart() once everything is listening. The enemies, the shots
+## and the marks on the floor are its children, and the last two are used again and
+## again. Place it after the player, the vortex and the debris.
 
 signal enemy_killed(position: Vector3, gained: int, last_of_wave: bool)
 ## hurt_cause and hurt_from say more about it.
@@ -13,10 +14,14 @@ signal game_over(score: int, best: int)
 ## wave_started comes next.
 signal restarted
 signal pause_changed(paused: bool)
-signal drone_spawned(drone: Drone)
+signal enemy_spawned(enemy: Enemy)
 signal shot_fired(projectile: Projectile)
 ## An impact hurt everything around it.
 signal blasted(position: Vector3, radius: float)
+## The floor burst there.
+signal struck(position: Vector3, radius: float)
+## Several enemies fell almost at once: how many so far.
+signal multi_killed(count: int, position: Vector3)
 ## The arena is another one.
 signal place_changed
 
@@ -26,15 +31,28 @@ const KILL_POINTS: int = 100
 ## A larger one can only come from a broken file.
 const MAX_RECORD: int = 1_000_000_000
 const SHOT_DAMAGE: float = 10.0
-const SCRAP_PER_DRONE: int = 2
-## Drones come down from here.
+const SCRAP_PER_ENEMY: int = 2
+## Enemies come down from here, or from under the ceiling.
 const SPAWN_HEIGHT: float = 14.0
+const CEILING_GAP: float = 2.0
 const SPAWN_MIN_DISTANCE: float = 13.0
 const SPAWN_MAX_DISTANCE: float = 26.0
 const SPAWN_MARGIN: float = 3.0
 const SPAWN_ATTEMPTS: int = 24
-## Health of the guardian, for as long as a drone stands in for it.
-const GUARDIAN_HEALTH: float = 400.0
+const SPAWN_AHEAD: float = 9.0
+## Kills no further apart than this count as one stroke.
+const MULTI_KILL_SECONDS: float = 0.7
+## Shots and red circles made in advance: more than there can be at once.
+const SHOTS: int = 72
+const ZONES: int = 12
+## In front of the player, for the post of the guardian where the level does not say.
+const POST_DISTANCE: float = 19.0
+## During the fight with the guardian there is always this much to launch close by. When
+## there is less, scrap falls from above.
+const SUPPLY_MASS: float = 30.0
+const SUPPLY_RADIUS: float = 11.0
+const SUPPLY_SECONDS: float = 0.7
+const SUPPLY_HEIGHT: float = 8.0
 
 @export var arena: Place
 @export var player: Player
@@ -44,9 +62,12 @@ const GUARDIAN_HEALTH: float = 400.0
 var health: HealthModel = HealthModel.new()
 var score: ScoreModel = ScoreModel.new()
 var director: WaveDirector = WaveDirector.new()
-## Only live ones. The drones hold on to this same array.
-var drones: Array[Drone] = []
+## Only live ones. The enemies hold on to this same array.
+var enemies: Array[Enemy] = []
+## Only the ones in the air.
 var projectiles: Array[Projectile] = []
+## The boss, also before its fight and after its fall. Null if it is not here.
+var guardian: Guardian
 var is_over: bool = false
 ## Nothing happens while the loading screen hides the game, nor
 ## behind the main menu.
@@ -70,30 +91,56 @@ var _place: StringName = Place.resolve(&"")
 ## What an impact does around it: how far, and which part of its damage.
 var _blast_radius: float = 0.0
 var _blast_ratio: float = 0.0
+var _shots: Array[Projectile] = []
+var _zones: Array[StrikeZone] = []
+## Where the walkers and the guardian fit. Made when it is first needed in each place.
+var _ground: WalkGrid
+var _guardian_ground: WalkGrid
+var _multi_kill: int = 0
+var _multi_kill_time: float = 0.0
+var _supply_time: float = 0.0
+var _ceiling: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
 func _ready() -> void:
 	_rng.randomize()
+	_ceiling.collision_mask = Arena.LAYER_WORLD
 	load_record()
 	vortex.target_provider = _targets
 	vortex.launched.connect(_on_launched)
 	vortex.overloaded.connect(_on_overloaded)
+	player.collision_mask |= Enemy.LAYER_BULK
+	for i: int in SHOTS:
+		var shot: Projectile = Projectile.new()
+		shot.vortex = vortex
+		shot.stop()
+		shot.reached_player.connect(_on_shot_arrived)
+		shot.expired.connect(_on_shot_expired.bind(shot))
+		_shots.append(shot)
+		add_child(shot)
+	for i: int in ZONES:
+		var zone: StrikeZone = StrikeZone.new()
+		zone.struck.connect(_on_zone_struck)
+		_zones.append(zone)
+		add_child(zone)
 
 
 func _physics_process(delta: float) -> void:
 	if is_over or is_waiting:
 		return
 	health.tick(delta)
+	_multi_kill_time -= delta
+	_supply(delta)
 	if not is_endless:
 		return
 	# With nobody to hit, the combo waits: the break is as long as its window.
-	if not drones.is_empty():
+	if not enemies.is_empty():
 		score.tick(delta)
 	var wave: int = director.wave
-	if director.tick(delta, drones.size()) > 0:
+	if director.tick(delta, enemies.size()) > 0:
 		if director.wave != wave:
 			wave_started.emit(director.wave)
-		spawn_drone(_spawn_place())
+		spawn_enemy(&"drone")
 
 
 func _notification(what: int) -> void:
@@ -108,6 +155,7 @@ func go_to(level: StringName) -> void:
 		return
 	_place = Place.resolve(level)
 	clear_enemies()
+	_dismiss_guardian()
 	vortex.release_all()
 	var next: Place = Place.create(level)
 	next.name = arena.name
@@ -119,6 +167,8 @@ func go_to(level: StringName) -> void:
 	world.add_child(next)
 	world.move_child(next, index)
 	arena = next
+	_ground = null
+	_guardian_ground = null
 	spawner.arena = next
 	spawner.restock()
 	place_changed.emit()
@@ -136,12 +186,19 @@ func equip(upgrades: UpgradeModel) -> void:
 	_blast_ratio = upgrades.value(&"blast_ratio")
 
 
-## Takes away every enemy and every shot.
+## Takes away every enemy and every shot. A guardian that is not fighting is part of the
+## place.
 func clear_enemies() -> void:
-	for node: Node in get_children():
-		node.queue_free()
-	drones.clear()
+	for enemy: Enemy in enemies:
+		enemy.queue_free()
+		if enemy == guardian:
+			guardian = null
+	enemies.clear()
+	for shot: Projectile in projectiles:
+		shot.stop()
 	projectiles.clear()
+	for zone: StrikeZone in _zones:
+		zone.stop()
 	reserves = 0
 
 
@@ -156,6 +213,7 @@ func place_player() -> void:
 ## Works at any moment, also during a pause or after the end.
 func restart() -> void:
 	clear_enemies()
+	_dismiss_guardian()
 	vortex.release_all()
 	# What was in the air belongs to the last game.
 	for piece: Debris in Debris.active:
@@ -190,38 +248,62 @@ func set_paused(paused: bool) -> void:
 
 
 func spawn_drone(at: Vector3) -> Drone:
-	return spawn_enemy(&"drone", at)
+	return spawn_enemy(&"drone", at) as Drone
 
 
 ## kind: &"drone", &"walker" or &"guardian". The only function that knows what each one
-## is: for now, drones stand in for the others. warning multiplies the time that they
-## warn before each shot. Without a position, it chooses one.
-func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1.0) -> Drone:
-	var drone: Drone = Drone.new()
-	if kind == &"guardian":
-		drone.max_health = GUARDIAN_HEALTH
-		drone.health = GUARDIAN_HEALTH
-	drone.warning = warning
-	drone.player = player
-	drone.flock = drones
-	drone.can_fire = not is_over
-	drone.position = at if at.is_finite() else _spawn_place()
-	drone.died.connect(_on_drone_died)
-	drone.fired.connect(fire)
-	add_child(drone)
-	drones.append(drone)
-	drone_spawned.emit(drone)
-	return drone
+## is. warning multiplies the time that they warn before each attack. Without a position,
+## it chooses one.
+func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1.0) -> Enemy:
+	var enemy: Enemy
+	# Before it is one of them.
+	var place: Vector3 = at if at.is_finite() or kind == &"guardian" else _spawn_place()
+	match kind:
+		&"guardian":
+			enemy = _call_guardian()
+		&"walker":
+			enemy = Walker.new()
+		_:
+			enemy = Drone.new()
+	enemy.warning = warning
+	enemy.can_fire = not is_over
+	enemies.append(enemy)
+	if enemy is Guardian:
+		(enemy as Guardian).fight()
+	else:
+		_introduce(enemy, ground())
+		enemy.position = place
+		add_child(enemy)
+	enemy_spawned.emit(enemy)
+	return enemy
+
+
+## Shows the guardian out of its fight; see Guardian.stage(). It comes if it is not here.
+func stage_guardian(pose: StringName) -> void:
+	_call_guardian().stage(pose)
+
+
+## Where they can walk in this place. The physics must have seen it.
+func ground() -> WalkGrid:
+	if _ground == null:
+		_ground = _survey(player.global_position, Walker.CLEARANCE)
+	return _ground
 
 
 func fire(from: Vector3, direction: Vector3) -> Projectile:
-	var projectile: Projectile = Projectile.create(from, direction, vortex)
-	projectile.reached_player.connect(_on_shot_arrived)
-	projectile.tree_exiting.connect(_on_projectile_exiting.bind(projectile))
-	projectiles.append(projectile)
-	add_child(projectile)
-	shot_fired.emit(projectile)
-	return projectile
+	var free: int = _shots.find_custom(func(one: Projectile) -> bool: return not one.is_flying())
+	# With all of them in the air, the oldest one starts again.
+	var shot: Projectile = _shots[free] if free >= 0 else projectiles.pop_front()
+	shot.launch(from, direction)
+	projectiles.append(shot)
+	shot_fired.emit(shot)
+	return shot
+
+
+## The floor turns red there, and bursts.
+func aim_strike(at: Vector3, radius: float, seconds: float, damage: float) -> void:
+	var free: int = _zones.find_custom(func(one: StrikeZone) -> bool: return not one.is_active())
+	_zones[maxi(free, 0)].aim(at, radius, seconds, damage)
 
 
 ## Any file that is missing, broken or absurd counts as no record.
@@ -261,26 +343,113 @@ func _hurt(amount: float, cause: HurtCause, from: Vector3) -> void:
 
 func _end() -> void:
 	is_over = true
-	for drone: Drone in drones:
-		drone.can_fire = false
+	for enemy: Enemy in enemies:
+		enemy.can_fire = false
+	for zone: StrikeZone in _zones:
+		zone.stop()
 	vortex.release_all()
 	_save_record()
 	game_over.emit(score.score, best)
 
 
+## In the air, over somewhere that they can reach. Of a few, the one that the player sees
+## best: they should be seen to arrive.
 func _spawn_place() -> Vector3:
-	var place: Vector3 = Vector3.ZERO
+	var best: Vector3 = Vector3.INF
+	var highest: float = -INF
 	for attempt: int in SPAWN_ATTEMPTS:
-		place = arena.random_point(_rng, SPAWN_MARGIN)
-		var distance: float = place.distance_to(player.global_position)
-		if distance >= SPAWN_MIN_DISTANCE and distance <= SPAWN_MAX_DISTANCE:
+		var place: Vector3 = ground().sample(_rng, player.global_position, SPAWN_MIN_DISTANCE, SPAWN_MAX_DISTANCE)
+		if not place.is_finite():
+			place = arena.random_point(_rng, SPAWN_MARGIN)
+		var merit: float = player.aim_direction().dot(player.global_position.direction_to(place)) * SPAWN_AHEAD
+		for other: Enemy in enemies:
+			merit -= maxf(SPAWN_AHEAD - other.global_position.distance_to(place), 0.0)
+		merit += _rng.randf() * SPAWN_AHEAD
+		if merit > highest:
+			highest = merit
+			best = place
+		if attempt >= 5 and best.is_finite():
 			break
-	return place + Vector3.UP * SPAWN_HEIGHT
+	_ceiling.from = best + Vector3.UP
+	_ceiling.to = best + Vector3.UP * (SPAWN_HEIGHT + CEILING_GAP)
+	var hit: Dictionary = arena.get_world_3d().direct_space_state.intersect_ray(_ceiling)
+	var height: float = SPAWN_HEIGHT if hit.is_empty() \
+			else maxf((hit["position"] as Vector3).y - best.y - CEILING_GAP, CEILING_GAP)
+	return best + Vector3.UP * height
+
+
+func _survey(from: Vector3, clearance: float) -> WalkGrid:
+	return WalkGrid.new(arena.get_world_3d().direct_space_state, from, clearance)
+
+
+## What every enemy needs to know.
+func _introduce(enemy: Enemy, floor_plan: WalkGrid) -> void:
+	enemy.player = player
+	enemy.flock = enemies
+	enemy.ground = floor_plan
+	enemy.rng = _rng
+	enemy.died.connect(_on_enemy_died)
+	enemy.fired.connect(fire)
+
+
+func _call_guardian() -> Guardian:
+	if guardian != null and not guardian.is_queued_for_deletion():
+		return guardian
+	guardian = Guardian.new()
+	_guardian_ground = _survey(_post(), Guardian.CLEARANCE)
+	_introduce(guardian, _guardian_ground)
+	guardian.strike_aimed.connect(aim_strike)
+	guardian.phase_changed.connect(_on_phase_changed)
+	guardian.post = _guardian_ground.nearest(_post())
+	add_child(guardian)
+	guardian.stage(&"standing")
+	return guardian
+
+
+func _dismiss_guardian() -> void:
+	if guardian != null:
+		guardian.queue_free()
+		guardian = null
+
+
+## Where the camera of the story expects it once it has fallen; if the place says nothing,
+## in front of where the player starts.
+func _post() -> Vector3:
+	var view: Transform3D = arena.shot(&"guardian_down")
+	var ahead: Vector3 = -view.basis.z
+	if view != Transform3D.IDENTITY and ahead.y < -0.05:
+		return view.origin + ahead * ((1.0 - view.origin.y) / ahead.y)
+	var start: Transform3D = arena.player_start()
+	return start.origin - start.basis.z * POST_DISTANCE
+
+
+## The guardian can take a while: there must be something to launch at it.
+func _supply(delta: float) -> void:
+	if guardian == null or guardian not in enemies:
+		return
+	_supply_time -= delta
+	if _supply_time > 0.0:
+		return
+	_supply_time = SUPPLY_SECONDS
+	var mass: float = 0.0
+	for piece: Debris in Debris.active:
+		if piece.state != Debris.State.LAUNCHED \
+				and piece.global_position.distance_to(player.global_position) < SUPPLY_RADIUS:
+			mass += piece.mass_value
+	if mass < SUPPLY_MASS:
+		_drop_scrap()
+
+
+func _drop_scrap() -> void:
+	var place: Vector3 = ground().sample(_rng, player.global_position, 3.0, SUPPLY_RADIUS * 0.7)
+	if place.is_finite():
+		spawner.spawn_scrap(place + Vector3.UP * SUPPLY_HEIGHT)
 
 
 func _targets() -> Array[Node3D]:
 	var targets: Array[Node3D] = []
-	targets.assign(drones)
+	for enemy: Enemy in enemies:
+		targets.append(enemy.aim_node())
 	return targets
 
 
@@ -291,39 +460,64 @@ func _on_launched(piece: Debris) -> void:
 
 
 func _on_impacted(piece: Debris, target: Node3D, position: Vector3) -> void:
-	var drone: Drone = target as Drone
-	if drone == null or is_over:
+	var enemy: Enemy = Enemy.of(target)
+	if enemy == null or is_over:
 		return
-	drone.hit(piece.damage, piece.global_position)
-	if _blast_radius > 0.0:
-		_blast(drone, position, piece.damage * _blast_ratio)
+	# Before the hit: afterwards it may be gone.
+	var is_real: bool = enemy in enemies
+	enemy.hit(piece.damage, piece.global_position, position)
+	if _blast_radius > 0.0 and is_real:
+		_blast(enemy, position, _blast_radius, piece.damage * _blast_ratio)
 
 
-## Hurts those around a hit. A blast never causes another.
-func _blast(hit: Drone, at: Vector3, damage: float) -> void:
-	for other: Drone in drones.duplicate() as Array[Drone]:
-		if other != hit and other.global_position.distance_to(at) <= _blast_radius:
+## Hurts those around a hit. The one of a hit never causes another; the end of a walker may,
+## if it takes the next one with it.
+func _blast(hit: Enemy, at: Vector3, radius: float, damage: float) -> void:
+	for other: Enemy in enemies.duplicate() as Array[Enemy]:
+		if other != hit and other in enemies and other.global_position.distance_to(at) <= radius:
 			other.hit(damage, at)
-	blasted.emit(at, _blast_radius)
+	blasted.emit(at, radius)
 
 
-func _on_drone_died(drone: Drone, position: Vector3) -> void:
-	var is_last: bool = director.is_last_enemy(drones.size()) if is_endless \
-			else reserves == 0 and drones.size() == 1
-	drones.erase(drone)
-	for i: int in SCRAP_PER_DRONE:
+func _on_enemy_died(enemy: Enemy, position: Vector3) -> void:
+	var is_last: bool = director.is_last_enemy(enemies.size()) if is_endless \
+			else reserves == 0 and enemies.size() == 1
+	enemies.erase(enemy)
+	for i: int in SCRAP_PER_ENEMY:
 		# Later: on a full roof it frees a piece, maybe the one now calling us.
 		spawner.spawn_scrap.call_deferred(position)
 	enemy_killed.emit(position, score.register_kill(KILL_POINTS), is_last)
+	_multi_kill = _multi_kill + 1 if _multi_kill_time > 0.0 else 1
+	_multi_kill_time = MULTI_KILL_SECONDS
+	if _multi_kill > 1:
+		multi_killed.emit(_multi_kill, position)
+	if enemy is Walker and not is_over:
+		# After everybody knows of this one.
+		_blast.call_deferred(enemy, position, Walker.BLAST_RADIUS, Walker.BLAST_DAMAGE)
 
 
-func _on_shot_arrived(projectile: Projectile) -> void:
-	if not is_over and projectile in projectiles and not vortex.try_shield():
-		_hurt(SHOT_DAMAGE, HurtCause.SHOT, projectile.origin)
+## It sheds some of its scrap, right when it is needed.
+func _on_phase_changed(_phase: int) -> void:
+	for i: int in 4:
+		_drop_scrap()
 
 
-func _on_projectile_exiting(projectile: Projectile) -> void:
-	projectiles.erase(projectile)
+func _on_shot_arrived(shot: Projectile) -> void:
+	if shot not in projectiles:
+		return
+	projectiles.erase(shot)
+	if not is_over and not vortex.try_shield():
+		_hurt(SHOT_DAMAGE, HurtCause.SHOT, shot.origin)
+
+
+func _on_shot_expired(_position: Vector3, shot: Projectile) -> void:
+	projectiles.erase(shot)
+
+
+func _on_zone_struck(zone: StrikeZone) -> void:
+	struck.emit(zone.position, zone.radius)
+	if zone.covers(player.global_position):
+		_hurt(zone.damage, HurtCause.SHOT, zone.position)
 
 
 func _on_overloaded(position: Vector3) -> void:

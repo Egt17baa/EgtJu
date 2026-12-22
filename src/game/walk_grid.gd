@@ -1,0 +1,174 @@
+class_name WalkGrid
+extends RefCounted
+## Where something of a certain width can walk in a place, and the way from one point to
+## another. It asks the physics once, spreading from where the player is: what it knows
+## is connected, so nobody can be sent, nor appear, where there is no way out.
+
+const CELL: float = 1.0
+## Cells on each side of the first one.
+const REACH: int = 64
+const MOST_CELLS: int = 9000
+## Of what has to fit, over the floor.
+const HEADROOM: float = 2.2
+const STEP: float = 0.2
+const SAMPLES: int = 16
+const NEIGHBORS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+
+var clearance: float = 1.0
+## The middle of every free cell, on the floor.
+var free_places: PackedVector3Array = []
+
+var _astar: AStarGrid2D = AStarGrid2D.new()
+var _space: PhysicsDirectSpaceState3D
+var _origin: Vector3 = Vector3.ZERO
+var _sight: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+
+
+## start: any point that can be reached. The bodies must have been there for one tick.
+func _init(space: PhysicsDirectSpaceState3D, start: Vector3, width: float) -> void:
+	_space = space
+	clearance = width
+	_origin = Vector3(start.x, 0.0, start.z)
+	_sight.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
+	var region: Rect2i = Rect2i(-REACH, -REACH, REACH * 2 + 1, REACH * 2 + 1)
+	_astar.region = region
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar.update()
+	_astar.fill_solid_region(region)
+	_spread()
+
+
+func is_empty() -> bool:
+	return free_places.is_empty()
+
+
+func is_free(at: Vector3) -> bool:
+	return _is_free_cell(_cell(at))
+
+
+## If there is a free cell there or a few cells away.
+func is_near(at: Vector3, cells: int = 1) -> bool:
+	if not at.is_finite():
+		return false
+	var cell: Vector2i = _cell(at)
+	for x: int in range(-cells, cells + 1):
+		for y: int in range(-cells, cells + 1):
+			if _is_free_cell(cell + Vector2i(x, y)):
+				return true
+	return false
+
+
+func nearest(at: Vector3) -> Vector3:
+	if is_free(at) or is_empty():
+		return Vector3(at.x, 0.0, at.z)
+	var best: Vector3 = free_places[0]
+	for place: Vector3 in free_places:
+		if place.distance_squared_to(at) < best.distance_squared_to(at):
+			best = place
+	return best
+
+
+## The corners of the way, without the start. Empty if there is none.
+func path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var way: PackedVector3Array = []
+	if is_empty():
+		return way
+	var cells: Array[Vector2i] = _astar.get_id_path(_cell(nearest(from)), _cell(nearest(to)))
+	var last: Vector2i = cells[0] if not cells.is_empty() else Vector2i.ZERO
+	for i: int in range(1, cells.size()):
+		# Only where it can no longer go straight.
+		if i == cells.size() - 1 or not _is_straight(last, cells[i + 1]):
+			way.append(_place(cells[i]))
+			last = cells[i]
+	return way
+
+
+## A free place between those distances of a point, on the floor. With an eye height, one
+## from which the point can be seen, if there is any. Vector3.INF if there is no luck.
+func sample(rng: RandomNumberGenerator, around: Vector3, least: float, most: float, eye: float = 0.0) -> Vector3:
+	var best: Vector3 = Vector3.INF
+	for attempt: int in SAMPLES * 4:
+		if is_empty():
+			break
+		var place: Vector3 = free_places[rng.randi() % free_places.size()]
+		var distance: float = Vector2(place.x - around.x, place.z - around.z).length()
+		if distance < least or distance > most:
+			continue
+		best = place
+		if eye <= 0.0 or sees(place + Vector3.UP * eye, around):
+			return place
+	return best
+
+
+## If nothing solid is in between.
+func sees(from: Vector3, to: Vector3) -> bool:
+	_sight.from = from
+	_sight.to = to
+	return _space.intersect_ray(_sight).is_empty()
+
+
+func _spread() -> void:
+	var body: CylinderShape3D = CylinderShape3D.new()
+	body.radius = clearance
+	body.height = HEADROOM
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.collision_mask = _sight.collision_mask
+	var floor_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+	floor_query.collision_mask = Arena.LAYER_WORLD
+	var seen: Dictionary[Vector2i, bool] = {}
+	var queue: Array[Vector2i] = []
+	# The first one may be too close to something.
+	for ring: int in 8:
+		for x: int in range(-ring, ring + 1):
+			for y: int in range(-ring, ring + 1):
+				var cell: Vector2i = Vector2i(x, y)
+				if queue.is_empty() and maxi(absi(x), absi(y)) == ring and _fits(cell, query, floor_query):
+					queue.append(cell)
+					seen[cell] = true
+	var next: int = 0
+	while next < queue.size() and queue.size() < MOST_CELLS:
+		var cell: Vector2i = queue[next]
+		next += 1
+		for way: Vector2i in NEIGHBORS:
+			var other: Vector2i = cell + way
+			if seen.has(other) or not _astar.region.has_point(other):
+				continue
+			seen[other] = true
+			if _fits(other, query, floor_query):
+				queue.append(other)
+	for cell: Vector2i in queue:
+		_astar.set_point_solid(cell, false)
+		free_places.append(_place(cell))
+
+
+func _fits(cell: Vector2i, query: PhysicsShapeQueryParameters3D, floor_query: PhysicsRayQueryParameters3D) -> bool:
+	var at: Vector3 = _place(cell)
+	query.transform.origin = at + Vector3.UP * (STEP + HEADROOM / 2.0)
+	if not _space.intersect_shape(query, 1).is_empty():
+		return false
+	floor_query.from = at + Vector3.UP * STEP
+	floor_query.to = at + Vector3.DOWN * STEP
+	return not _space.intersect_ray(floor_query).is_empty()
+
+
+## If all the cells that the line between two crosses are free.
+func _is_straight(from: Vector2i, to: Vector2i) -> bool:
+	var steps: int = maxi(absi(to.x - from.x), absi(to.y - from.y)) * 2
+	for i: int in range(1, steps):
+		var at: Vector2 = Vector2(from).lerp(Vector2(to), float(i) / steps)
+		if not _is_free_cell(Vector2i(at.floor())) or not _is_free_cell(Vector2i(at.ceil())):
+			return false
+	return true
+
+
+func _is_free_cell(cell: Vector2i) -> bool:
+	return _astar.region.has_point(cell) and not _astar.is_point_solid(cell)
+
+
+func _cell(at: Vector3) -> Vector2i:
+	return Vector2i(roundi((at.x - _origin.x) / CELL), roundi((at.z - _origin.z) / CELL))
+
+
+func _place(cell: Vector2i) -> Vector3:
+	return _origin + Vector3(cell.x, 0.0, cell.y) * CELL

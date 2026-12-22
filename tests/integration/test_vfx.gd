@@ -48,7 +48,7 @@ func test_the_game_waits_for_the_loading_screen() -> void:
 	for i: int in 60:
 		if not cover.visible:
 			break
-		check_eq(_session.drones.size() + waves.size(), 0, "no enemies yet")
+		check_eq(_session.enemies.size() + waves.size(), 0, "no enemies yet")
 		check_eq(_player.velocity, Vector3.ZERO, "nor moves")
 		await _frames(1)
 	check(not cover.visible and not tree.root.disable_3d, "it ends")
@@ -60,7 +60,7 @@ func test_the_game_waits_for_the_loading_screen() -> void:
 	check_eq(_player.velocity, Vector3.ZERO, "what was held before does not count")
 	_action(&"move_forward", false)
 	await _until_drone()
-	check_eq(_session.drones.size(), 1, "and the game starts")
+	check_eq(_session.enemies.size(), 1, "and the game starts")
 	_teardown()
 
 
@@ -460,7 +460,7 @@ func _play(audio: AudioDirector, kind: StringName) -> void:
 
 func _until_drone() -> void:
 	for i: int in 300:
-		if not _session.drones.is_empty():
+		if not _session.enemies.is_empty():
 			return
 		await tree.physics_frame
 

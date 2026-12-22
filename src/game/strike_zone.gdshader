@@ -1,0 +1,20 @@
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
+// A red circle on the floor that fills up: when it is full, that place bursts.
+
+instance uniform float progress = 0.0;
+
+void fragment() {
+	vec2 at = UV * 2.0 - 1.0;
+	float radius = length(at);
+	float smooth_edge = fwidth(radius) * 1.5;
+	float inside = 1.0 - smoothstep(1.0 - smooth_edge, 1.0, radius);
+	float rim = smoothstep(0.9 - smooth_edge, 0.9, radius);
+	float full = 1.0 - smoothstep(progress * 0.9 - smooth_edge, progress * 0.9, radius);
+	float front = full * smoothstep(progress * 0.9 - 0.12, progress * 0.9, radius);
+	// Arrows that point inwards would be lost from the side: short marks do not.
+	float marks = step(0.8, fract(atan(at.y, at.x) / TAU * 16.0)) * step(0.72, radius) * (1.0 - rim);
+	float light = max(max(rim, front), marks * 0.7);
+	ALBEDO = mix(vec3(0.75, 0.02, 0.0), vec3(1.0, 0.09, 0.02), light) * (1.0 + light * 0.5);
+	ALPHA = inside * clamp(0.16 + 0.34 * full + light, 0.0, 0.95);
+}

@@ -113,7 +113,7 @@ func test_the_boss_comes_alone_and_is_called_by_its_name() -> void:
 
 ## The only place that depends on what an enemy is.
 func _kill_all() -> void:
-	for enemy: Node3D in _session.drones.duplicate() as Array[Node3D]:
+	for enemy: Node3D in _session.enemies.duplicate() as Array[Node3D]:
 		enemy.call("hit", 10000.0, Vector3.ZERO)
 
 

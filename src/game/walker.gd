@@ -1,0 +1,371 @@
+class_name Walker
+extends Enemy
+## The robot that walks: it lands, goes around the obstacles to somewhere with a view,
+## stops, turns red and shoots a burst. A hard hit while it aims stops it. The model and
+## its animations are those of the red robot of the Godot TPS demo; the code is not.
+
+## A shield came off: which one, and where the robot was.
+signal shield_lost(part: StringName, from: Transform3D)
+
+enum State { FALLING, LANDING, WALKING, AIMING, SHOOTING, STAGGERED }
+
+const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
+const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/walker.res")
+const HEALTH: float = 75.0
+## Height of its center.
+const CENTER: float = 1.15
+const RADIUS: float = 1.0
+## What it needs around it to pass, with its arms.
+const CLEARANCE: float = 1.45
+const SPEED: float = 3.0
+## Metres per second of its walk as it was animated.
+const ANIMATED_SPEED: float = 0.8
+const ACCELERATION: float = 12.0
+const TURN_SPEED: float = 2.6
+const TURRET_SPEED: float = 3.5
+const FALL_SPEED: float = 19.0
+const LANDING_SECONDS: float = 0.55
+const WARNING_SECONDS: float = 0.95
+## The end of the warning, when it no longer follows the player: moving then dodges it.
+const LOCK_SECONDS: float = 0.22
+const BURST: int = 3
+const BURST_INTERVAL: float = 0.17
+## How fast the burst follows the player, in radians per second.
+const BURST_TURN: float = 0.35
+const REST_SECONDS: float = 0.7
+## Where it likes to shoot from.
+const MIN_DISTANCE: float = 8.0
+const MAX_DISTANCE: float = 16.0
+const TOO_FAR: float = 21.0
+const SEPARATION: float = 5.0
+const WALK_SECONDS: float = 3.2
+const PERSONAL_SPACE: float = 2.7
+## How many of them can be aiming at the same time.
+const MAX_AIMING: int = 2
+const STAGGER_DAMAGE: float = 18.0
+const STAGGER_SECONDS: float = 0.7
+## A shield falls off below each of these parts of its health.
+const SHIELD_LOSSES: Array[float] = [0.67, 0.34]
+const SHIELD_BONES: Array[StringName] = [&"L-Shield", &"R-Shield"]
+## A hit on its back, where the fuel is, counts for this much.
+const BACK_FACTOR: float = 1.6
+## Its end hurts the ones around it.
+const BLAST_RADIUS: float = 5.0
+const BLAST_DAMAGE: float = 22.0
+const TURRET: Vector3 = Vector3(0, 1.79, 0.17)
+const MUZZLE: Vector3 = Vector3(0, 0.17, -1.62)
+
+var state: State = State.FALLING
+
+var _state_time: float = 0.0
+var _way: PackedVector3Array = []
+var _next: int = 0
+var _walk_time: float = 0.0
+var _shots: int = 0
+var _aim: Vector3 = Vector3.ZERO
+var _shields_lost: int = 0
+var _rig: Node3D
+var _skeleton: Skeleton3D
+var _animator: AnimationPlayer
+var _turret: TurretAim = TurretAim.new()
+var _animation: StringName = &""
+var _step_time: float = 0.0
+var _shadow: MeshInstance3D
+
+
+func _init() -> void:
+	max_health = HEALTH
+	health = HEALTH
+
+
+func _ready() -> void:
+	collision_layer = 0
+	collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
+	var body: SphereShape3D = SphereShape3D.new()
+	body.radius = RADIUS
+	_add_shape(self, body, Transform3D(Basis.IDENTITY, Vector3.UP * (RADIUS - CENTER)))
+	var hit_body: AnimatableBody3D = _add_hit_body(true)
+	var torso: BoxShape3D = BoxShape3D.new()
+	torso.size = Vector3(3.3, 2.2, 1.9)
+	_add_shape(hit_body, torso, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1)))
+	_build_rig()
+	_turn_towards(player.global_position, INF, 1.0)
+	_play(&"Idle-cycle")
+
+
+func wreck_parts() -> Array[StringName]:
+	var parts: Array[StringName] = [&"body", &"arm_l", &"arm_r", &"leg_l", &"leg_r", &"cannon", &"tank"]
+	if _shields_lost < 1:
+		parts.append(&"shield_l")
+	if _shields_lost < 2:
+		parts.append(&"shield_r")
+	return parts
+
+
+func wreck_transform() -> Transform3D:
+	return _rig.global_transform
+
+
+func _act(delta: float) -> void:
+	_state_time += delta
+	_turret.recoil = move_toward(_turret.recoil, 0.0, 2.4 * delta)
+	match state:
+		State.FALLING:
+			_fall(delta)
+		State.LANDING:
+			if _state_time >= LANDING_SECONDS:
+				_enter(State.WALKING)
+			_stand(delta)
+		State.WALKING:
+			_walk(delta)
+		State.AIMING:
+			_take_aim(delta)
+		State.SHOOTING:
+			_shoot(delta)
+		State.STAGGERED:
+			if _state_time >= STAGGER_SECONDS:
+				_enter(State.WALKING)
+			_stand(delta)
+	_turn_turret(delta)
+
+
+func _appear(at: Vector3) -> void:
+	velocity = Vector3.ZERO
+	global_position = at + Vector3.UP * Drone.APPEAR_HEIGHT
+	reset_physics_interpolation()
+	_enter(State.FALLING)
+
+
+func _enter(next: State) -> void:
+	state = next
+	_state_time = 0.0
+	match next:
+		State.FALLING:
+			_shadow.hide()
+			_play(&"Idle-cycle")
+		State.LANDING:
+			_shadow.show()
+			_play(&"Damage_heavy", 1.4)
+		State.WALKING:
+			_walk_time = 0.0
+			_choose_way()
+		State.AIMING:
+			_way.clear()
+			_play(&"Idle-cycle")
+			_aim = player.vortex_center()
+			_start_charging()
+		State.SHOOTING:
+			_shots = 0
+		State.STAGGERED:
+			_play(&"Damage_take1" if rng.randf() < 0.5 else &"Damage_take2", 1.1)
+
+
+func _fall(delta: float) -> void:
+	velocity = Vector3(0, maxf(velocity.y - GRAVITY * delta, -FALL_SPEED), 0)
+	move_and_slide()
+	if is_on_floor():
+		stepped.emit(global_position + Vector3.DOWN * CENTER, 1.0)
+		_enter(State.LANDING)
+
+
+## Still, but on the floor.
+func _stand(delta: float) -> void:
+	_slide(Vector3.ZERO, delta)
+
+
+func _slide(wanted: Vector3, delta: float) -> void:
+	var flat: Vector3 = Vector3(velocity.x, 0, velocity.z).move_toward(wanted, ACCELERATION * delta)
+	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
+	move_and_slide()
+
+
+## Somewhere with a view of the player and away from the others.
+func _choose_way() -> void:
+	_way.clear()
+	_next = 0
+	if ground == null:
+		return
+	var best: Vector3 = Vector3.INF
+	var least: float = INF
+	for attempt: int in 4:
+		var place: Vector3 = ground.sample(rng, player.vortex_center(), MIN_DISTANCE, MAX_DISTANCE, CENTER + 0.8)
+		if not place.is_finite():
+			continue
+		var cost: float = place.distance_to(global_position)
+		for other: Enemy in flock:
+			if other != self and other.global_position.distance_to(place) < SEPARATION * 1.5:
+				cost += 15.0
+		if cost < least:
+			least = cost
+			best = place
+	if best.is_finite():
+		_way = ground.path(global_position, best)
+
+
+func _walk(delta: float) -> void:
+	_walk_time += delta
+	var distance: float = global_position.distance_to(player.global_position)
+	var has_view: bool = sees_player and distance < TOO_FAR
+	var has_arrived: bool = _next >= _way.size()
+	if can_fire and has_view and _walk_time > REST_SECONDS and (has_arrived or _walk_time > WALK_SECONDS) \
+			and _count_aiming() < MAX_AIMING:
+		_enter(State.AIMING)
+		return
+	if has_arrived or _walk_time > WALK_SECONDS * 2.0:
+		# There is nothing to do here, or it is taking too long.
+		_walk_time = minf(_walk_time, WALK_SECONDS)
+		_choose_way()
+	if _next >= _way.size():
+		_turn_towards(player.global_position, TURN_SPEED, delta)
+		_play(&"Idle-cycle")
+		_stand(delta)
+		return
+	var goal: Vector3 = _way[_next]
+	var offset: Vector3 = Vector3(goal.x - global_position.x, 0, goal.z - global_position.z)
+	if offset.length() < 0.6:
+		_next += 1
+		return
+	var towards: Vector3 = offset.normalized()
+	# It walks as it turns, but not sideways.
+	var error: float = _turn_towards(global_position + towards, TURN_SPEED, delta)
+	var speed: float = SPEED * clampf(1.4 - error, 0.0, 1.0)
+	var to_player: Vector3 = player.global_position - global_position
+	to_player.y = 0.0
+	if to_player.length() < PERSONAL_SPACE and to_player.dot(towards) > 0.0:
+		speed = 0.0
+		_choose_way()
+	var wanted: Vector3 = -global_basis.z * speed + _separation(SEPARATION * 0.7) * 1.5
+	_slide(wanted, delta)
+	if speed < 0.6:
+		var turns_left: bool = angle_difference(rotation.y, atan2(-towards.x, -towards.z)) > 0.0
+		_play(&"TurnLeft-cycle" if turns_left else &"TurnRight-cycle", 1.8)
+	else:
+		_play(&"Walk-cycle", speed / ANIMATED_SPEED)
+		_step_time += delta * speed
+		if _step_time > 1.0:
+			_step_time = 0.0
+			stepped.emit(global_position + Vector3.DOWN * CENTER, 0.12)
+
+
+func _take_aim(delta: float) -> void:
+	_stand(delta)
+	_turn_towards(player.global_position, TURN_SPEED, delta)
+	var seconds: float = WARNING_SECONDS * warning
+	if not can_fire:
+		_enter(State.WALKING)
+		return
+	if seconds - _state_time > LOCK_SECONDS:
+		_aim = player.vortex_center()
+	if _state_time >= seconds:
+		_enter(State.SHOOTING)
+	else:
+		_show_charge(_muzzle(), _aim, _state_time / seconds)
+
+
+## What it aims at follows the player, but slowly.
+func _shoot(delta: float) -> void:
+	_stand(delta)
+	var muzzle: Vector3 = _muzzle()
+	var way: Vector3 = muzzle.direction_to(_aim)
+	var wanted: Vector3 = muzzle.direction_to(player.vortex_center())
+	way = way.slerp(wanted, minf(BURST_TURN * delta / maxf(way.angle_to(wanted), 0.001), 1.0)) \
+			if way.dot(wanted) > -0.9 else way
+	_aim = muzzle + way * muzzle.distance_to(player.vortex_center())
+	if not can_fire:
+		_enter(State.WALKING)
+	elif _state_time >= _shots * BURST_INTERVAL:
+		if _shots == BURST:
+			_stop_charging()
+			_enter(State.WALKING)
+			return
+		_shots += 1
+		_turret.recoil = 0.32
+		fired.emit(muzzle, way)
+	if _is_charging:
+		_show_charge(muzzle, Vector3.INF, 0.7)
+
+
+func _react(damage: float, _from: Vector3) -> void:
+	while _shields_lost < SHIELD_LOSSES.size() and health <= max_health * SHIELD_LOSSES[_shields_lost]:
+		_lose_shield()
+	if damage >= STAGGER_DAMAGE and state != State.FALLING:
+		_stop_charging()
+		var push: Vector3 = last_push
+		push.y = 0.0
+		velocity += push.normalized() * 5.0
+		_enter(State.STAGGERED)
+	elif state == State.WALKING:
+		velocity *= 0.3
+
+
+func _weigh(damage: float, from: Vector3, _at: Vector3) -> float:
+	var way: Vector3 = global_position - from
+	way.y = 0.0
+	if way.normalized().dot(-global_basis.z) > 0.5:
+		weak_hit.emit(self, to_global(Vector3(0, -0.3, 1.0)))
+		return damage * BACK_FACTOR
+	return damage
+
+
+func _lose_shield() -> void:
+	var bone: int = _skeleton.find_bone(SHIELD_BONES[_shields_lost])
+	# There is no other way to hide a part of the mesh.
+	_skeleton.set_bone_pose_scale(bone, Vector3.ONE * 0.001)
+	shield_lost.emit([&"shield_l", &"shield_r"][_shields_lost], _rig.global_transform)
+	_shields_lost += 1
+
+
+func _count_aiming() -> int:
+	var count: int = 0
+	for other: Enemy in flock:
+		if other is Walker and other.is_charging():
+			count += 1
+	return count
+
+
+func _muzzle() -> Vector3:
+	var turned: Basis = global_basis * Basis(Vector3.UP, _turret.yaw) * Basis(Vector3.RIGHT, _turret.pitch)
+	return global_position + global_basis * (TURRET + Vector3.DOWN * CENTER) + turned * MUZZLE
+
+
+func _turn_turret(delta: float) -> void:
+	var target: Vector3 = _aim if _is_charging else player.vortex_center()
+	var local: Vector3 = (target - global_position) * global_basis - TURRET - Vector3.DOWN * CENTER
+	var most: float = TURRET_SPEED * delta
+	_turret.yaw += clampf(angle_difference(_turret.yaw, atan2(-local.x, -local.z)), -most, most)
+	var up: float = atan2(local.y - MUZZLE.y, Vector2(local.x, local.z).length())
+	_turret.pitch = move_toward(_turret.pitch, clampf(up, -0.5, 0.6), most)
+
+
+func _play(title: StringName, speed: float = 1.0) -> void:
+	if title != _animation or _animator.speed_scale != speed:
+		_animator.speed_scale = speed
+	if title != _animation:
+		_animation = title
+		_animator.play(title, 0.2)
+
+
+func _build_rig() -> void:
+	_rig = ROBOT.instantiate()
+	# The model looks at +Z and has its origin on the floor.
+	_rig.rotation.y = PI
+	_rig.position.y = -CENTER
+	add_child(_rig)
+	_skeleton = _rig.get_node(^"Armature/Skeleton3D")
+	for part: Node in _skeleton.get_children():
+		if part is MeshInstance3D:
+			# The same, in a single surface.
+			part.free()
+	var model: MeshInstance3D = MeshInstance3D.new()
+	model.mesh = MESH
+	_skeleton.add_child(model)
+	model.skeleton = ^".."
+	_skin = model
+	_skeleton.add_child(_turret)
+	_animator = _rig.get_node(^"AnimationPlayer")
+	# The game moves it, not its animation.
+	_animator.root_motion_track = ^"Armature/Skeleton3D:MASTER"
+	_shadow = Look.contact_shadow(Vector2(3.6, 3.0))
+	_shadow.position.y = Look.CONTACT_HEIGHT - CENTER
+	_shadow.hide()
+	add_child(_shadow)

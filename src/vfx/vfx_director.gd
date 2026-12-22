@@ -20,9 +20,15 @@ const SHOCKWAVES: int = 10
 const BOLTS: int = 16
 const TRAILS: int = 8
 const LIGHTS: int = 4
+## Louder than this, a step raises a wave of dust.
+const HEAVY_STEP: float = 0.3
 
 const SLOW_SCALE: float = 0.25
 const SLOW_SECONDS: float = 0.6
+## A stroke that the player will want to see: several enemies at once, or the guardian
+## stopped by a volley.
+const STROKE_SLOW_SCALE: float = 0.4
+const STROKE_SLOW_SECONDS: float = 0.35
 const DEATH_SLOW_SCALE: float = 0.35
 const DEATH_SLOW_SECONDS: float = 0.7
 ## Moment of the player's end when the hole collapses, in real seconds.
@@ -46,6 +52,7 @@ var shockwaves: EffectPool
 var bolts: EffectPool
 var trails: EffectPool
 var lights: EffectPool
+var wreckage: Wreckage = Wreckage.new()
 
 var _flash: ColorRect
 var _dummies: Array[Node] = []
@@ -69,6 +76,7 @@ func _ready() -> void:
 	bolts = EffectPool.new(self, BOLTS, func() -> Effect: return Lightning.new())
 	trails = EffectPool.new(self, TRAILS, func() -> Effect: return Trail.new())
 	lights = EffectPool.new(self, LIGHTS, func() -> Effect: return BlastLight.new())
+	add_child(wreckage)
 	_add_flash()
 
 	vortex.absorbed.connect(_on_absorbed)
@@ -76,12 +84,14 @@ func _ready() -> void:
 	vortex.shielded.connect(_on_shielded)
 	vortex.overloaded.connect(_on_overloaded)
 	session.shot_fired.connect(_on_shot_fired)
-	session.drone_spawned.connect(_on_drone_spawned)
+	session.enemy_spawned.connect(_on_enemy_spawned)
 	session.enemy_killed.connect(_on_enemy_killed)
 	session.player_hurt.connect(_on_player_hurt)
 	session.game_over.connect(_on_game_over)
 	session.restarted.connect(_on_restarted)
 	session.blasted.connect(_on_blasted)
+	session.struck.connect(_on_struck)
+	session.multi_killed.connect(_on_multi_killed)
 	session.place_changed.connect(_apply_settings)
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
@@ -117,6 +127,7 @@ func _apply_settings() -> void:
 	Explosion.few_particles = is_low
 	Explosion.soft_flash = reduced
 	BlastLight.soft = reduced
+	Wreckage.few_pieces = is_low
 	shake.strength = CameraShake.REDUCED if reduced else 1.0
 	if reduced:
 		bolts.stop()
@@ -163,7 +174,7 @@ func _on_impacted(piece: Debris, target: Node3D, at: Vector3) -> void:
 	_light(at, color, 5.0, 8.0, 0.25)
 	_ring(at, back, 1.6 + 1.6 * weight, color, 0.38)
 	shake.add((0.2 + 0.25 * weight) * _nearness(at))
-	if target is Drone or weight > 0.5:
+	if Enemy.of(target) != null or weight > 0.5:
 		_strike_around(at, 2, 3.0)
 
 
@@ -184,14 +195,85 @@ func _on_overloaded(at: Vector3) -> void:
 
 
 func _on_shot_fired(projectile: Projectile) -> void:
-	projectile.expired.connect(func(at: Vector3) -> void: _sparks(at, Vector3.UP * 0.5, 0.35, Projectile.COLOR))
+	# The same shot flies many times.
+	if not projectile.expired.is_connected(_on_shot_expired):
+		projectile.expired.connect(_on_shot_expired)
 
 
-func _on_drone_spawned(drone: Drone) -> void:
-	drone.damaged.connect(_on_drone_damaged)
+func _on_shot_expired(at: Vector3) -> void:
+	_sparks(at, Vector3.UP * 0.5, 0.35, Projectile.COLOR)
 
 
-func _on_drone_damaged(_drone: Drone, at: Vector3) -> void:
+func _on_enemy_spawned(enemy: Enemy) -> void:
+	enemy.damaged.connect(_on_enemy_damaged)
+	enemy.weak_hit.connect(_on_weak_hit)
+	enemy.stepped.connect(_on_stepped)
+	if enemy is Guardian:
+		var guardian: Guardian = enemy as Guardian
+		if not guardian.staggered.is_connected(_on_guardian_staggered):
+			guardian.staggered.connect(_on_guardian_staggered)
+			guardian.phase_changed.connect(_on_phase_changed.bind(guardian))
+	else:
+		enemy.died.connect(_on_enemy_died)
+	if enemy is Walker:
+		(enemy as Walker).shield_lost.connect(_on_shield_lost.bind(enemy))
+
+
+func _on_enemy_died(enemy: Enemy, _at: Vector3) -> void:
+	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), enemy.last_push.normalized())
+
+
+func _on_shield_lost(part: StringName, from: Transform3D, enemy: Enemy) -> void:
+	wreckage.throw(part, from, enemy.last_push.normalized() * 0.6)
+
+
+func _on_weak_hit(enemy: Enemy, at: Vector3) -> void:
+	var is_boss: bool = enemy is Guardian
+	_ring(at, at.direction_to(vortex.global_position), 3.4 if is_boss else 2.2, CYAN, 0.35)
+	_sparks(at, at.direction_to(vortex.global_position), 1.7 if is_boss else 1.2, PALE)
+	_light(at, CYAN, 7.0, 10.0, 0.3)
+	shake.add(0.35 * _nearness(at) + 0.1)
+
+
+## A landing, a step or a fist on the floor.
+func _on_stepped(at: Vector3, weight: float) -> void:
+	shake.add(weight * 0.55 * _nearness(at))
+	if weight > HEAVY_STEP:
+		(shockwaves.next() as Shockwave).play_blast(at + Vector3.UP * 0.1, 3.0 + 6.0 * weight, PALE * 0.5, 0.5, false)
+
+
+## Red, as every mark that an attack leaves.
+func _on_struck(at: Vector3, radius: float) -> void:
+	_sparks(at + Vector3.UP * 0.3, Vector3.UP, 1.0 + radius * 0.25, Projectile.COLOR)
+	(shockwaves.next() as Shockwave).play_blast(at + Vector3.UP * 0.1, radius * 1.15, Projectile.COLOR, 0.4, false)
+	_light(at + Vector3.UP, Projectile.COLOR, 6.0, radius * 3.0, 0.35)
+	shake.add(0.5 * _nearness(at))
+
+
+func _on_multi_killed(_count: int, at: Vector3) -> void:
+	_ring(at, Vector3.UP, 7.0, CYAN, 0.5)
+	shake.add(0.4)
+	if not session.is_over and not warp.is_active():
+		warp.slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
+
+
+func _on_guardian_staggered(at: Vector3) -> void:
+	_blast(at, 1.6, 9.0, CYAN, PALE, true)
+	_strike_around(at, 6, 7.0)
+	shake.add(0.8)
+	warp.slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
+
+
+func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
+	var at: Vector3 = guardian.aim_node().global_position
+	_blast(at, 2.0, 14.0, CYAN, PALE, true)
+	_strike_around(at, 8, 9.0)
+	_flash_screen(0.2)
+	shake.add(1.0)
+	warp.slow(SLOW_SCALE, SLOW_SECONDS)
+
+
+func _on_enemy_damaged(_enemy: Enemy, at: Vector3) -> void:
 	_sparks(at, Vector3.ZERO, 0.8, PALE)
 
 
@@ -307,6 +389,7 @@ func _clear() -> void:
 	for pool: EffectPool in _pools():
 		pool.stop()
 	black_hole.reset()
+	wreckage.clear()
 
 
 func _add_flash() -> void:
@@ -321,7 +404,7 @@ func _add_flash() -> void:
 	canvas.add_child(_flash)
 
 
-## Draws every kind of effect, a drone and a shot in front of the camera.
+## Draws every kind of effect, of enemy and of shot in front of the camera.
 func _start_warm_up() -> void:
 	var cover: WarmUpCover = WarmUpCover.new()
 	# Above it all.
@@ -338,14 +421,19 @@ func _start_warm_up() -> void:
 	_light(at, CYAN, 1.0, 5.0, 9.0)
 	black_hole.warm_up()
 	player.show_hurt(at)
-	var drone: Drone = Drone.new()
-	drone.player = player
-	drone.position = at
-	var shot: Projectile = Projectile.create(at, Vector3.FORWARD, vortex)
-	for dummy: Node3D in [drone, shot] as Array[Node3D]:
+	var zone: StrikeZone = StrikeZone.new()
+	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone]
+	for enemy: Enemy in [Drone.new(), Walker.new(), Guardian.new()] as Array[Enemy]:
+		enemy.player = player
+		enemy.position = at + Vector3.FORWARD * 6.0
+		dummies.append(enemy)
+	for dummy: Node3D in dummies:
 		dummy.process_mode = Node.PROCESS_MODE_DISABLED
 		add_child(dummy)
 		_dummies.append(dummy)
+	zone.aim(at, 1.0, 9.0, 0.0)
+	(dummies[2] as Enemy).show_warning(at)
+	wreckage.throw(&"tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
 
 
 func _end_warm_up() -> void:

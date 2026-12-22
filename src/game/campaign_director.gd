@@ -75,7 +75,7 @@ func _ready() -> void:
 	for part: Node in [cutscene, combat, tutorial] as Array[Node]:
 		add_child(part)
 	cutscene.ended.connect(_next)
-	cutscene.shot_started.connect(_update_glove)
+	cutscene.shot_started.connect(_on_shot_started)
 	box.ended.connect(_next)
 	tutorial.ended.connect(_next)
 	combat.ended.connect(_on_combat_ended)
@@ -222,6 +222,8 @@ func _enter() -> void:
 	if type not in CONTROL_TYPES:
 		_let_go()
 	_update_glove(0)
+	if type != &"cutscene":
+		_place_guardian()
 	_stop_all(type in [&"dialogue", &"upgrade", &"choice", &"credits"])
 	match type:
 		&"cutscene":
@@ -282,6 +284,31 @@ func _let_go() -> void:
 	vortex.release_all()
 	for piece: Debris in held:
 		piece.linear_velocity *= LET_GO
+
+
+func _on_shot_started(shot: int) -> void:
+	_update_glove(shot)
+	_place_guardian(cutscene.shot_id(shot), cutscene.is_last_shot(shot))
+
+
+## The guardian is there from the shot in which it rises until the end of its chapter:
+## standing at its post before its combat, and fallen on it afterwards. shot is empty out
+## of the cutscenes.
+func _place_guardian(shot: StringName = &"", is_last: bool = false) -> void:
+	var fight: int = model.story.steps.find_custom(func(one: Dictionary) -> bool: return one.has("boss"))
+	if fight == -1 or model.story.steps[fight]["chapter"] != model.chapter:
+		return
+	if model.step <= fight:
+		if shot == &"guardian_rises":
+			session.stage_guardian(&"rising")
+		elif shot.is_empty():
+			session.stage_guardian(&"standing")
+	elif shot == &"guardian_down":
+		# Its lights go out in the last one.
+		session.stage_guardian(&"ending" if is_last else &"down")
+	elif session.guardian == null or not session.guardian.has_fallen():
+		# The game was closed after its fall.
+		session.stage_guardian(&"ending")
 
 
 func _hold() -> void:

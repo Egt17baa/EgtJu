@@ -27,7 +27,7 @@ var _waves: Array[Array] = []
 var _wave: int = 0
 var _queue: Array[StringName] = []
 var _wait: float = 0.0
-var _boss: Drone
+var _boss: Enemy
 var _said: Array[StringName] = []
 var _is_cleared: bool = false
 
@@ -50,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	if not _queue.is_empty():
 		if _wait <= 0.0:
 			_spawn()
-	elif session.drones.is_empty():
+	elif session.enemies.is_empty():
 		if _wave == _waves.size():
 			_clear()
 		else:
@@ -70,6 +70,9 @@ func play(step: Dictionary) -> void:
 		_waves.append([step["boss"]])
 	session.is_harmless = false
 	session.health.enter_combat()
+	if step.has("boss"):
+		# As when it is tried again.
+		session.health.heal(HealthModel.MAX)
 	set_physics_process(true)
 	_start_wave()
 	_say(&"start")
@@ -111,7 +114,7 @@ func _spawn() -> void:
 	var kind: StringName = _queue.pop_front()
 	_wait = SPAWN_INTERVAL
 	session.reserves = _queue.size()
-	var enemy: Drone = spawn.call(kind, Vector3.INF, _step["warning"])
+	var enemy: Enemy = spawn.call(kind, Vector3.INF, _step["warning"])
 	if kind == _step.get("boss"):
 		_boss = enemy
 		hud.show_boss(enemy, story.speaker_name(kind))
@@ -119,6 +122,10 @@ func _spawn() -> void:
 
 func _watch_boss() -> void:
 	if not is_instance_valid(_boss):
+		return
+	if _boss is Guardian:
+		for phase: int in range(2, (_boss as Guardian).phase + 1):
+			_say(StringName("phase_%d" % phase))
 		return
 	for phase: StringName in PHASES:
 		if _boss.health <= _boss.max_health * PHASES[phase]:

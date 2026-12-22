@@ -261,6 +261,7 @@ func _create_input_source(args: PackedStringArray) -> InputSource:
 		var bot: BotInput = BotInput.new()
 		bot.player = _player
 		bot.vortex = _vortex
+		bot.session = _session
 		return bot
 	if OS.has_feature("mobile") or args.has(TOUCH_ARG):
 		var touch: TouchInput = TouchInput.new()

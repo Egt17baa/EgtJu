@@ -1,0 +1,282 @@
+@abstract
+class_name Enemy
+extends CharacterBody3D
+## What all the enemies share: health, the red glow before each attack, how they show a
+## hit, and that none of them can stay lost. Its position is the point to aim at, in
+## the middle of its body, and it looks to its -Z. The session gives it its first values.
+
+signal died(enemy: Enemy, position: Vector3)
+## It took a hit that did not destroy it.
+signal damaged(enemy: Enemy, position: Vector3)
+## The hit was where it hurts the most. It comes before the other two.
+signal weak_hit(enemy: Enemy, position: Vector3)
+## It turns red: an attack will follow, unless it is hit hard or dies first.
+signal charging_started(enemy: Enemy)
+signal fired(origin: Vector3, direction: Vector3)
+## Something heavy hit the floor, from 0 to 1.
+signal stepped(position: Vector3, weight: float)
+
+## The player cannot walk through what is on this layer; everything else can.
+const LAYER_BULK: int = 32
+## Out of sight of the player for so long, it appears somewhere else.
+const LOST_SECONDS: float = 9.0
+const SIGHT_SECONDS: float = 0.25
+const FLASH_SECONDS: float = 0.14
+## How fast it turns red, and back, in times per second.
+const ALERT_RATE: float = 5.0
+const CALM_RATE: float = 4.0
+const GRAVITY: float = 30.0
+const LOWEST: float = -3.0
+const HIGHEST: float = 40.0
+
+static var _glare_mesh: Mesh
+static var _beam_mesh: Mesh
+
+var player: Player
+## Every live enemy, this one included.
+var flock: Array[Enemy] = []
+var ground: WalkGrid
+var rng: RandomNumberGenerator
+var can_fire: bool = true:
+	set(value):
+		can_fire = value
+		if not can_fire:
+			_stop_charging()
+var max_health: float = 40.0
+var health: float = max_health
+## Multiplies the time that it warns before each attack.
+var warning: float = 1.0
+var sees_player: bool = true
+## Where the last hit pushed it.
+var last_push: Vector3 = Vector3.ZERO
+
+## How many metres it can be from where one can walk.
+var _reach: int = 1
+## What the shader paints red or white.
+var _skin: GeometryInstance3D
+var _is_charging: bool = false
+var _alert: float = 0.0
+var _flash: float = 0.0
+var _sight_time: float = 0.0
+var _lost_time: float = 0.0
+## One for each cannon, made the first time that it charges.
+var _glares: Array[MeshInstance3D] = []
+var _beams: Array[MeshInstance3D] = []
+
+
+func _physics_process(delta: float) -> void:
+	# Freed nodes still get the rest of the tick.
+	if is_queued_for_deletion():
+		return
+	_look_out(delta)
+	_act(delta)
+	_glow(delta)
+
+
+## The enemy that a solid body belongs to; null if to none.
+static func of(body: Node) -> Enemy:
+	if body is Enemy:
+		return body as Enemy
+	return body.get_parent() as Enemy if body != null else null
+
+
+func is_charging() -> bool:
+	return _is_charging
+
+
+## at: where it was touched; anywhere if it is not given.
+func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
+	if is_queued_for_deletion() or health <= 0.0:
+		return
+	var place: Vector3 = at if at.is_finite() else global_position
+	last_push = from.direction_to(global_position) * damage
+	var taken: float = _weigh(damage, from, place)
+	if taken <= 0.0:
+		return
+	health -= taken
+	_flash = 1.0
+	_react(taken, from)
+	if health > 0.0:
+		damaged.emit(self, place)
+	else:
+		_die()
+
+
+## The parts that it breaks into, as in pieces.res, and where they are.
+func wreck_parts() -> Array[StringName]:
+	return []
+
+
+func wreck_transform() -> Transform3D:
+	return global_transform
+
+
+## What debris is aimed at. Its global position is that of the target.
+func aim_node() -> Node3D:
+	return self
+
+
+@abstract func _act(delta: float) -> void
+
+
+## Puts it in another place, from the air, as when it came.
+@abstract func _appear(at: Vector3) -> void
+
+
+## What a hit takes away.
+func _weigh(damage: float, _from: Vector3, _at: Vector3) -> float:
+	return damage
+
+
+func _react(_damage: float, _from: Vector3) -> void:
+	pass
+
+
+func _die() -> void:
+	queue_free()
+	died.emit(self, global_position)
+
+
+## Lost enemies never make a combat endless: they come back to where they are seen.
+func _look_out(delta: float) -> void:
+	_sight_time -= delta
+	if _sight_time > 0.0 or ground == null or ground.is_empty():
+		return
+	_sight_time += SIGHT_SECONDS
+	sees_player = ground.sees(global_position, player.vortex_center())
+	_lost_time = 0.0 if sees_player else _lost_time + SIGHT_SECONDS
+	var is_out: bool = global_position.y < LOWEST or global_position.y > HIGHEST \
+			or not ground.is_near(global_position, _reach)
+	if is_out or _lost_time >= LOST_SECONDS:
+		_lost_time = 0.0
+		var place: Vector3 = ground.sample(rng, player.vortex_center(), 9.0, 17.0, 2.0)
+		if place.is_finite():
+			_stop_charging()
+			_appear(place)
+
+
+func _start_charging() -> void:
+	if not _is_charging:
+		_is_charging = true
+		charging_started.emit(self)
+
+
+func _stop_charging() -> void:
+	_is_charging = false
+	for light: MeshInstance3D in _glares + _beams:
+		light.hide()
+
+
+func _glow(delta: float) -> void:
+	var alert: float = move_toward(_alert, 1.0 if _is_charging else 0.0,
+			(ALERT_RATE if _is_charging else CALM_RATE) * delta)
+	if alert != _alert:
+		_alert = alert
+		_skin.set_instance_shader_parameter(&"alert", _alert)
+	if _flash > 0.0:
+		_flash = maxf(_flash - delta / FLASH_SECONDS, 0.0)
+		_skin.set_instance_shader_parameter(&"flash", _flash)
+
+
+## The ball of light that grows at the muzzle, from 0 to 1, and the line to what it aims
+## at. Both are hidden by _stop_charging().
+func _show_charge(muzzle: Vector3, target: Vector3, progress: float, size: float = 1.0, cannon: int = 0) -> void:
+	while _glares.size() <= cannon:
+		_glares.append(_add_light(true))
+		_beams.append(_add_light(false))
+	var glare: MeshInstance3D = _glares[cannon]
+	glare.visible = true
+	# It trembles as it fills up.
+	var grown: float = size * lerpf(0.25, 1.0, progress) * (1.0 + 0.12 * sin(progress * 60.0))
+	glare.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * grown), muzzle)
+	var beam: MeshInstance3D = _beams[cannon]
+	beam.visible = target.is_finite()
+	if beam.visible:
+		var way: Vector3 = target - muzzle
+		var width: float = lerpf(0.02, 0.07, progress * progress) * size
+		beam.global_transform = Transform3D(
+				Basis.looking_at(way) * Basis.from_scale(Vector3(width, width, way.length())), muzzle)
+
+
+## Draws all that goes with an attack, for the loading screen.
+func show_warning(target: Vector3) -> void:
+	_show_charge(global_position, target, 0.5)
+
+
+func _add_light(is_ball: bool) -> MeshInstance3D:
+	if _glare_mesh == null:
+		_build_lights()
+	var light: MeshInstance3D = MeshInstance3D.new()
+	light.mesh = _glare_mesh if is_ball else _beam_mesh
+	light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	light.top_level = true
+	light.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(light)
+	return light
+
+
+## A free path of its own among the others, on the floor plane.
+func _separation(room: float) -> Vector3:
+	var push: Vector3 = Vector3.ZERO
+	for other: Enemy in flock:
+		var gap: Vector3 = global_position - other.global_position
+		gap.y = 0.0
+		var distance: float = gap.length()
+		if other != self and distance < room and distance > 0.01:
+			push += gap / distance * (1.0 - distance / room)
+	return push
+
+
+func _turn_towards(at: Vector3, speed: float, delta: float) -> float:
+	var offset: Vector3 = at - global_position
+	var difference: float = angle_difference(rotation.y, atan2(-offset.x, -offset.z))
+	rotation.y += clampf(difference, -speed * delta, speed * delta)
+	return absf(difference)
+
+
+## Something that debris hits, apart from what moves the enemy among the obstacles.
+func _add_hit_body(blocks_player: bool) -> AnimatableBody3D:
+	var body: AnimatableBody3D = AnimatableBody3D.new()
+	body.sync_to_physics = false
+	body.collision_layer = Debris.LAYER_TARGET | (LAYER_BULK if blocks_player else 0)
+	body.collision_mask = 0
+	add_child(body)
+	return body
+
+
+static func _add_shape(body: CollisionObject3D, shape: Shape3D, at: Transform3D) -> void:
+	var collider: CollisionShape3D = CollisionShape3D.new()
+	collider.shape = shape
+	collider.transform = at
+	body.add_child(collider)
+
+
+static func _build_lights() -> void:
+	var ball: SphereMesh = SphereMesh.new()
+	ball.radius = 0.42
+	ball.height = 0.84
+	ball.radial_segments = 16
+	ball.rings = 8
+	ball.material = _light(Color(1.0, 0.16, 0.02), 3.0, 0.9)
+	_glare_mesh = ball
+	var line: BoxMesh = BoxMesh.new()
+	line.size = Vector3.ONE
+	line.material = _light(Color(1.0, 0.1, 0.02), 2.2, 0.55)
+	# From the origin to -Z.
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.append_from(line, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.5)))
+	tool.set_material(line.material)
+	_beam_mesh = tool.commit()
+
+
+## Drawn after every effect, as the shots are: nothing may hide a warning.
+static func _light(color: Color, energy: float, alpha: float) -> StandardMaterial3D:
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = Color(0, 0, 0, alpha)
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = energy
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.render_priority = Projectile.SHOT_PRIORITY
+	material.disable_fog = true
+	return material

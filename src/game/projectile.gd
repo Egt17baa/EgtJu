@@ -1,7 +1,8 @@
 class_name Projectile
 extends Node3D
 ## An enemy shot. It flies straight until it meets the scenery, the player or the
-## player's orbit. It only tells: the session decides what happens.
+## player's orbit. It only tells: the session decides what happens. When it ends it only
+## hides, to fly again: see launch().
 
 ## It entered an orbit with pieces, or touched the player.
 signal reached_player(projectile: Projectile)
@@ -23,16 +24,15 @@ var origin: Vector3 = Vector3.ZERO
 var direction: Vector3 = Vector3.FORWARD
 var vortex: Vortex
 
-var _time_left: float = SECONDS
+var _time_left: float = 0.0
+var _visual: MeshInstance3D = MeshInstance3D.new()
 var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
 static func create(from: Vector3, towards: Vector3, target_vortex: Vortex) -> Projectile:
 	var projectile: Projectile = Projectile.new()
-	projectile.origin = from
-	projectile.direction = towards.normalized()
 	projectile.vortex = target_vortex
-	projectile.position = from
+	projectile.launch(from, towards)
 	return projectile
 
 
@@ -42,19 +42,13 @@ func _ready() -> void:
 	_query.hit_from_inside = true
 	if _mesh == null:
 		_mesh = _build_mesh()
-	var visual: MeshInstance3D = MeshInstance3D.new()
-	visual.mesh = _mesh
-	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Any axis but the direction itself is good as up.
-	var up: Vector3 = Vector3.UP if absf(direction.y) < 0.9 else Vector3.RIGHT
-	visual.basis = Basis.looking_at(direction, up)
-	add_child(visual)
+	_visual.mesh = _mesh
+	_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_visual)
+	set_physics_process(is_flying())
 
 
 func _physics_process(delta: float) -> void:
-	# Freed nodes still get the rest of the tick.
-	if is_queued_for_deletion():
-		return
 	_time_left -= delta
 	if _time_left <= 0.0:
 		_expire()
@@ -69,12 +63,37 @@ func _physics_process(delta: float) -> void:
 	var is_shielded: bool = vortex.model.load_mass() > 0.0 \
 			and position.distance_to(vortex.global_position) <= SHIELD_RADIUS
 	if is_shielded or not hit.is_empty():
-		queue_free()
+		stop()
 		reached_player.emit(self)
 
 
+func launch(from: Vector3, towards: Vector3) -> void:
+	origin = from
+	direction = towards.normalized()
+	position = from
+	_time_left = SECONDS
+	# Any axis but the direction itself is good as up.
+	var up: Vector3 = Vector3.UP if absf(direction.y) < 0.9 else Vector3.RIGHT
+	_visual.basis = Basis.looking_at(direction, up)
+	show()
+	set_physics_process(true)
+	if is_inside_tree():
+		reset_physics_interpolation()
+
+
+## Out of the game until the next launch().
+func stop() -> void:
+	_time_left = 0.0
+	hide()
+	set_physics_process(false)
+
+
+func is_flying() -> bool:
+	return visible and _time_left > 0.0
+
+
 func _expire() -> void:
-	queue_free()
+	stop()
 	expired.emit(position)
 
 
