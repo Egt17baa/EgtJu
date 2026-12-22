@@ -32,7 +32,7 @@ func _ready() -> void:
 	panel.offset_right = MARGIN + WIDTH
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	var title: Label = add_title("Vórtice", 92)
-	var tagline: Label = add_text("Estación Horizonte, a un paso del agujero negro", 21, NeonTheme.DIM_TEXT)
+	var tagline: Label = add_text("Estación Horizonte, a un paso del agujero negro", 24, NeonTheme.DIM_TEXT)
 	for label: Label in [title, tagline] as Array[Label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.add_theme_constant_override(&"line_spacing", 0)

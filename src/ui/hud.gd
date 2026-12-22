@@ -39,6 +39,8 @@ var _health: Label
 var _wave: Label
 var _score: Label
 var _multiplier: Label
+## What the banner and its hint are on.
+var _notice: PanelContainer = PanelContainer.new()
 var _banner: Label
 var _hint: Label
 var _gain: Label
@@ -46,12 +48,11 @@ var _overload: Label
 var _banner_time: float = 0.0
 var _gain_time: float = 0.0
 var _hurt_time: float = 0.0
-var _backing: StyleBoxFlat = NeonTheme.panel(NeonTheme.CYAN, Color(NeonTheme.INK, 0.62))
+var _backing: StyleBoxFlat = _create_backing(0.0, 0.0)
 
 
 func _ready() -> void:
 	theme = NeonTheme.get_theme()
-	_backing.set_border_width_all(0)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hide()
 	# What is being said waits in a pause.
@@ -63,10 +64,8 @@ func _ready() -> void:
 	_wave = _add_label(24, HORIZONTAL_ALIGNMENT_LEFT, MARGIN + BAR_SIZE.y + 42.0, NeonTheme.DIM_TEXT)
 	_score = _add_label(56, HORIZONTAL_ALIGNMENT_CENTER, 6.0)
 	_multiplier = _add_label(34, HORIZONTAL_ALIGNMENT_CENTER, 74.0, NeonTheme.GOLD)
-	_banner = _add_label(46, HORIZONTAL_ALIGNMENT_CENTER, 116.0, NeonTheme.CYAN)
-	_hint = _add_label(25, HORIZONTAL_ALIGNMENT_CENTER, 176.0)
-	_hint.add_theme_font_override(&"font", NeonTheme.button_font())
-	_boss_name = _add_label(22, HORIZONTAL_ALIGNMENT_CENTER, MARGIN + BOSS_BAR_SIZE.y + 2.0,
+	_add_notice()
+	_boss_name = _add_label(24, HORIZONTAL_ALIGNMENT_CENTER, MARGIN + BOSS_BAR_SIZE.y + 2.0,
 			NeonTheme.speaker_color(&"guardian"))
 	_boss_name.hide()
 	_area.add_child(objective)
@@ -83,9 +82,10 @@ func _ready() -> void:
 	_overload = NeonTheme.title("¡Sobrecarga! Lanza", 30, NeonTheme.ALERT)
 	_gain = NeonTheme.title("", 32, NeonTheme.GOLD)
 	for label: Label in [_overload, _gain] as Array[Label]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
+		label.add_theme_stylebox_override(&"normal", _create_backing(18.0, 0.0))
 		add_child(label)
+		label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_place_around_center(_overload, LOAD_RADIUS + 14.0)
 	_place_around_center(_gain, -LOAD_RADIUS - 58.0)
 
@@ -115,6 +115,7 @@ func use_touch(touch: TouchInput) -> void:
 func announce(text: String, hint: String = "", seconds: float = BANNER_SECONDS) -> void:
 	_banner.text = text.to_upper()
 	_hint.text = hint
+	_hint.visible = not hint.is_empty()
 	_banner_time = seconds
 
 
@@ -165,8 +166,7 @@ func _process(delta: float) -> void:
 	if _boss_name.visible and not is_instance_valid(_boss):
 		show_boss(null)
 	_overload.visible = vortex.model.load_ratio() > 1.0
-	_fade(_banner, _banner_time)
-	_fade(_hint, _banner_time)
+	_fade(_notice, _banner_time)
 	_fade(_gain, _gain_time)
 	queue_redraw()
 
@@ -282,14 +282,46 @@ func _add_label(font_size: int, alignment: HorizontalAlignment, y: float,
 	return label
 
 
+func _add_notice() -> void:
+	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice.add_theme_stylebox_override(&"panel", _create_backing(30.0, 4.0))
+	_notice.hide()
+	_area.add_child(_notice)
+	_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_notice.offset_top = 124.0
+	_notice.offset_bottom = _notice.offset_top
+	var column: VBoxContainer = VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override(&"separation", -4)
+	_notice.add_child(column)
+	_banner = NeonTheme.title("", 46, NeonTheme.CYAN)
+	_hint = NeonTheme.label("", 25)
+	_hint.add_theme_font_override(&"font", NeonTheme.button_font())
+	for label: Label in [_banner, _hint] as Array[Label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(label)
+
+
+## The dark behind a text, with its corners cut like everything else.
+static func _create_backing(side: float, above: float) -> StyleBoxFlat:
+	var backing: StyleBoxFlat = NeonTheme.panel(NeonTheme.CYAN, Color(NeonTheme.INK, 0.62))
+	backing.set_border_width_all(0)
+	backing.content_margin_left = side
+	backing.content_margin_right = side
+	backing.content_margin_top = above
+	backing.content_margin_bottom = above
+	return backing
+
+
 func _place_around_center(label: Label, y: float) -> void:
 	label.offset_top = y
 	label.offset_bottom = y
 
 
-func _fade(label: Label, time_left: float) -> void:
-	label.visible = time_left > 0.0
-	label.modulate.a = minf(time_left * 3.0, 1.0)
+func _fade(notice: Control, time_left: float) -> void:
+	notice.visible = time_left > 0.0
+	notice.modulate.a = minf(time_left * 3.0, 1.0)
 
 
 func _on_enemy_killed(_position: Vector3, gained: int, _last_of_wave: bool) -> void:

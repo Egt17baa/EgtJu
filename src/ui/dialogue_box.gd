@@ -76,7 +76,7 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 2)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(column)
-	_speaker = NeonTheme.title("", 22)
+	_speaker = NeonTheme.title("", 24)
 	column.add_child(_speaker)
 	_text = NeonTheme.label("", 30)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

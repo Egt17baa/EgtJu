@@ -1,7 +1,9 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 // The pull seen on the floor: arms that spiral towards the player, out to where
 // the vortex reaches. The mesh is a square of 2 x 2.
+
+#include "res://src/vfx/cover.gdshaderinc"
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float strength = 0.0;
@@ -27,4 +29,5 @@ void fragment() {
 	vec3 color = mix(near_color, far_color, smoothstep(0.15, 0.6, r));
 	color = mix(color, vec3(1.0, 0.35, 0.8), heat * 0.6);
 	ALBEDO = color * (gas * body * 1.3 + reach) * strength;
+	ALPHA = cover(ALBEDO, 0.7);
 }

@@ -36,6 +36,10 @@ const DEATH_SLOW_SECONDS: float = 0.7
 ## Moment of the player's end when the hole collapses, in real seconds.
 const COLLAPSE_SECONDS: float = 0.62
 const FLASH_FADE: float = 3.2
+## How white the whole screen turns: a veil. The rooms are bright, and the punch comes from
+## the blast, which only takes a part of it.
+const FLASH_LARGE: float = 0.22
+const FLASH_SMALL: float = 0.1
 ## The red of the edges when the player is hurt: where it starts, as in hurt_edge.gdshader,
 ## so that it touches 17% of the screen, and 8% with reduced flashes. Whatever is behind,
 ## it never flashes over more than that. Then its opacity, also with reduced flashes,
@@ -165,7 +169,7 @@ func _play_death(real: float) -> void:
 		_blast(_death_place, 1.7, 9.0, CYAN, VIOLET, true)
 		_strike_around(_death_place, 7, 6.0)
 		shake.add(0.9)
-		_flash_screen(0.4)
+		_flash_screen(FLASH_LARGE)
 
 
 func _on_absorbed(piece: Debris) -> void:
@@ -216,7 +220,7 @@ func _on_overloaded(at: Vector3) -> void:
 	# a third of the screen would flash more than three times in a second.
 	_blast(black_hole.center(), 1.3, 15.0, ORCHID, VIOLET, true)
 	_strike_around(at, 9, 9.0)
-	_flash_screen(0.55)
+	_flash_screen(FLASH_LARGE)
 	shake.add(1.0)
 
 
@@ -295,7 +299,7 @@ func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
 	var at: Vector3 = guardian.aim_node().global_position
 	_blast(at, 2.0, 14.0, CYAN, PALE, true)
 	_strike_around(at, 8, 9.0)
-	_flash_screen(0.2)
+	_flash_screen(FLASH_SMALL)
 	shake.add(1.0)
 	warp.slow(SLOW_SCALE, SLOW_SECONDS)
 
@@ -314,7 +318,7 @@ func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
 	if last_of_wave:
 		_blast(at, 2.6, 13.0, CYAN, VIOLET, true)
 		_strike_around(at, 6, 8.0)
-		_flash_screen(0.22)
+		_flash_screen(FLASH_SMALL)
 		shake.add(0.75)
 		if not session.is_over:
 			warp.slow(SLOW_SCALE, SLOW_SECONDS)

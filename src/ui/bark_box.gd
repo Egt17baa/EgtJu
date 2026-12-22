@@ -38,7 +38,7 @@ func _ready() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override(&"separation", -2)
 	row.add_child(column)
-	_speaker = NeonTheme.title("", 18)
+	_speaker = NeonTheme.title("", 22)
 	column.add_child(_speaker)
 	_text = NeonTheme.label("", 24)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

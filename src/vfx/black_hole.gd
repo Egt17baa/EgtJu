@@ -24,6 +24,12 @@ const SPARK_COUNT: int = 150
 ## enough to flicker: the hole itself shows the overload.
 const SWIRL_SPIN: float = 0.9
 const REDUCED_SWIRL_SPIN: float = 0.6
+## Times a second that it swells when it is about to burst. Three flashes a second are the
+## most that anyone should see.
+const HEARTBEAT: float = 2.5
+## With the camera this close, against a wall, it is smaller: it would fill the screen.
+const FAR: float = 4.2
+const LEAST_SIZE: float = 0.12
 const DEATH_SECONDS: float = 0.75
 const DEATH_RADIUS: float = 0.42
 
@@ -38,6 +44,8 @@ var _pull: float = 0.0
 var _load: float = 0.0
 var _gulp: float = 0.0
 var _time: float = 0.0
+## 1 as always, less with the camera near.
+var _distance_ratio: float = 1.0
 var _spin: float = 0.0
 var _swirl_spin: float = 0.0
 ## Counts up while it swallows the player; negative when it does not.
@@ -137,8 +145,8 @@ func _radius() -> float:
 		return DEATH_RADIUS * smoothstep(0.0, 0.6, progress) * smoothstep(1.0, 0.82, progress)
 	var size: float = lerpf(EMPTY_RADIUS, FULL_RADIUS, minf(_load, 1.15))
 	var heat: float = vortex.model.overload_progress()
-	size *= 1.0 + _gulp + heat * (0.25 + 0.08 * sin(_time * 45.0))
-	return size * _presence * lerpf(0.88, 1.0, _pull)
+	size *= 1.0 + _gulp + heat * (0.25 + 0.08 * sin(_time * TAU * HEARTBEAT))
+	return size * _presence * _distance_ratio * lerpf(0.88, 1.0, _pull)
 
 
 func _update() -> void:
@@ -160,6 +168,9 @@ func _update() -> void:
 	var at: Vector3 = middle + view.x * PLACE.x + view.y * PLACE.y + ahead * reach
 	var above_aim: float = (at - feet - Vector3.UP * CameraRig.HEIGHT).dot(view.y) + AIM_CLEARANCE
 	at -= view.y * maxf(above_aim, 0.0)
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera != null:
+		_distance_ratio = clampf(camera.global_position.distance_to(at) / FAR, LEAST_SIZE, 1.0)
 	_core.visible = radius > 0.004
 	if _core.visible:
 		_core.global_transform = Transform3D(Basis.IDENTITY, at)

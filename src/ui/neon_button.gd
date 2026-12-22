@@ -27,7 +27,7 @@ func set_note(title: String, note: String) -> void:
 		var ink: Color = NeonTheme.INK if theme_type_variation == PRIMARY else NeonTheme.TEXT
 		_name_label = _add_label(NeonTheme.label("", 28, ink), 6.0)
 		_name_label.add_theme_font_override(&"font", NeonTheme.button_font())
-		_note_label = _add_label(NeonTheme.label("", 21, Color(ink, 0.78)), 45.0)
+		_note_label = _add_label(NeonTheme.label("", 24, Color(ink, 0.78)), 45.0)
 	_name_label.text = title
 	_note_label.text = note
 

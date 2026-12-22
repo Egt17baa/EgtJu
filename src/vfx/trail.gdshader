@@ -1,7 +1,9 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 // The wake of a launched piece: a strip from its tail (UV.y 0) to the piece (1),
 // along -Z, always facing the camera.
+
+#include "res://src/vfx/cover.gdshaderinc"
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 instance uniform float power = 1.0;
@@ -27,4 +29,5 @@ void fragment() {
 	float halo = pow(1.0 - off, 1.6) * smoothstep(0.25, 0.75, strands + UV.y * 0.35);
 	float core = smoothstep(0.3, 0.0, off) * UV.y;
 	ALBEDO = (color * halo * 1.5 + vec3(0.9, 0.95, 1.0) * core) * UV.y * UV.y * power * seen;
+	ALPHA = cover(ALBEDO, 0.6);
 }

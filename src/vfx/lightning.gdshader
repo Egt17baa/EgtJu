@@ -1,8 +1,10 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 // A bolt along -Z from 0 to 1, made by Lightning. UV.y goes along the bolt, UV.x
 // across, and UV2 says where each branch leaves the trunk and which way.
 // The shape jumps to another several times per second.
+
+#include "res://src/vfx/cover.gdshaderinc"
 
 instance uniform float age = 0.0;
 instance uniform float seed = 0.0;
@@ -53,4 +55,5 @@ void fragment() {
 	float core = smoothstep(0.32, 0.1, off);
 	float halo = pow(1.0 - off, 2.5);
 	ALBEDO = (color * halo * 1.1 + vec3(1.0) * core * 1.6) * power;
+	ALPHA = cover(ALBEDO, 0.5);
 }

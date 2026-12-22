@@ -1,6 +1,8 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 // A flat ring that grows, on a square: on the floor or across the path of a shot.
+
+#include "res://src/vfx/cover.gdshaderinc"
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 // From 0 to 1.
@@ -21,5 +23,6 @@ void fragment() {
 	float behind = front - r;
 	float line = smoothstep(-0.02, 0.0, behind) * exp(-max(behind, 0.0) * 26.0);
 	float wake = smoothstep(0.0, 0.02, behind) * exp(-max(behind, 0.0) * 5.0) * breaks * 0.35;
-	ALBEDO = mix(color, vec3(1.0), line * 0.5) * (line * 1.6 + wake) * (1.0 - progress) * power;
+	ALBEDO = mix(color, vec3(1.0), line * 0.25) * (line * 1.6 + wake) * (1.0 - progress) * power;
+	ALPHA = cover(ALBEDO, 1.0);
 }

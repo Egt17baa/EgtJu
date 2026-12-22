@@ -1,8 +1,10 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 // Threads of light that fall into the black hole along spirals. The mesh is made by
 // SparkMesh: NORMAL is where each thread comes from and UV2 two random numbers.
 // The position depends only on time, so nothing is simulated.
+
+#include "res://src/vfx/cover.gdshaderinc"
 
 uniform float phase = 0.0;
 uniform float strength = 0.0;
@@ -45,4 +47,5 @@ void vertex() {
 void fragment() {
 	float across = 1.0 - abs(UV.x - 0.5) * 2.0;
 	ALBEDO = mix(far_color, near_color, closeness) * across * UV.y * glow * mix(0.7, 1.7, closeness);
+	ALPHA = cover(ALBEDO, 0.5);
 }

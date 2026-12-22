@@ -97,19 +97,25 @@ func _expire() -> void:
 	expired.emit(position)
 
 
-## A bright bolt with a pointed tail, long enough to read where it goes.
+## A white-hot point in red, with a pointed tail, long enough to read where it goes.
 static func _build_mesh() -> Mesh:
-	var core: StandardMaterial3D = _glow(Color(1.0, 0.45, 0.12), 2.6)
-	var shell: StandardMaterial3D = _glow(COLOR, 1.6)
-	shell.albedo_color.a = 0.6
+	var core: StandardMaterial3D = _glow(Color(1.0, 0.72, 0.62), 2.2)
+	# A light any stronger would turn orange, as the heart of the reactor behind it.
+	var shell: StandardMaterial3D = _glow(COLOR, 0.8)
+	shell.albedo_color.a = 0.92
+	# Dark and larger, seen from inside: it cuts the shot out of whatever is bright.
+	var rim: StandardMaterial3D = _glow(Color(0.1, 0.0, 0.0), 1.0)
+	rim.albedo_color.a = 0.85
+	rim.cull_mode = BaseMaterial3D.CULL_FRONT
 	# Drawn after every effect: nothing that glows, bends or covers the view may
 	# hide a shot. Only solid things do.
-	for material: StandardMaterial3D in [core, shell] as Array[StandardMaterial3D]:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.render_priority = SHOT_PRIORITY
+	var layers: Array[StandardMaterial3D] = [rim, shell, core]
+	for i: int in layers.size():
+		layers[i].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		layers[i].render_priority = SHOT_PRIORITY + i
 	var ball: SphereMesh = SphereMesh.new()
-	ball.radius = 0.17
-	ball.height = 0.34
+	ball.radius = 0.14
+	ball.height = 0.28
 	ball.radial_segments = 14
 	ball.rings = 7
 	var tail: CylinderMesh = CylinderMesh.new()
@@ -134,6 +140,15 @@ static func _build_mesh() -> Mesh:
 	tool.append_from(tail, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0, 0.75)))
 	tool.append_from(halo, 0, Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO))
 	tool.set_material(shell)
+	tool.commit(mesh)
+	var outside: SphereMesh = SphereMesh.new()
+	outside.radius = 0.33
+	outside.height = 0.66
+	outside.radial_segments = 14
+	outside.rings = 7
+	tool = SurfaceTool.new()
+	tool.append_from(outside, 0, Transform3D.IDENTITY)
+	tool.set_material(rim)
 	tool.commit(mesh)
 	return mesh
 

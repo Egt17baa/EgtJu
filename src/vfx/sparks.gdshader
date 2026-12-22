@@ -1,7 +1,9 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 // A burst of sparks. The mesh is made by SparkMesh: NORMAL is the direction of each
 // spark and UV2 two random numbers. Where it is depends only on its age.
+
+#include "res://src/vfx/cover.gdshaderinc"
 
 instance uniform float age = 0.0;
 instance uniform float seconds = 0.8;
@@ -40,4 +42,5 @@ void vertex() {
 void fragment() {
 	float across = 1.0 - abs(UV.x - 0.5) * 2.0;
 	ALBEDO = mix(color, vec3(1.0), heat * across * 0.8) * across * UV.y * heat * 3.0;
+	ALPHA = cover(ALBEDO, 0.6);
 }

@@ -21,10 +21,10 @@ func _ready() -> void:
 	var column: VBoxContainer = VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
-	_header = NeonTheme.title("", 18, NeonTheme.CYAN)
+	_header = NeonTheme.title("", 22, NeonTheme.CYAN)
 	column.add_child(_header)
 	_text = NeonTheme.label("", 27)
-	_hint = NeonTheme.label("", 23, NeonTheme.DIM_TEXT)
+	_hint = NeonTheme.label("", 24, NeonTheme.DIM_TEXT)
 	for label: Label in [_text, _hint] as Array[Label]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(label)

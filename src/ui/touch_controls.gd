@@ -5,7 +5,7 @@ extends Control
 const IDLE_COLOR: Color = Color(0.75, 0.9, 1.0)
 const ABSORB_COLOR: Color = NeonTheme.VIOLET
 const LAUNCH_COLOR: Color = NeonTheme.CYAN
-const FONT_SIZE: int = 22
+const FONT_SIZE: int = 24
 ## Turning the phone around swaps the notch side without resizing anything,
 ## so the safe area is checked every so often.
 const AREA_CHECK_SECONDS: float = 0.5
@@ -50,9 +50,10 @@ func _draw() -> void:
 	if input.is_held(TouchInput.Role.MOVE):
 		var origin: Vector2 = input.joystick_origin
 		var knob: Vector2 = origin + input.joystick_offset * TouchInput.JOYSTICK_RADIUS
-		draw_circle(origin, TouchInput.JOYSTICK_RADIUS, Color(IDLE_COLOR, 0.08))
-		draw_arc(origin, TouchInput.JOYSTICK_RADIUS, 0.0, TAU, 64, Color(IDLE_COLOR, 0.5), 3.0, true)
-		draw_circle(knob, 38.0, Color(IDLE_COLOR, 0.55))
+		draw_circle(origin, TouchInput.JOYSTICK_RADIUS, Color(NeonTheme.INK, 0.4))
+		draw_arc(origin, TouchInput.JOYSTICK_RADIUS, 0.0, TAU, 64, Color(IDLE_COLOR, 0.75), 4.0, true)
+		draw_circle(knob, 41.0, Color(NeonTheme.INK, 0.6))
+		draw_circle(knob, 38.0, Color(IDLE_COLOR, 0.8))
 	_draw_button(input.absorb_center, TouchInput.ABSORB_RADIUS, "ABSORBER", ABSORB_COLOR,
 			input.is_held(TouchInput.Role.ABSORB))
 	_draw_button(input.launch_center, TouchInput.LAUNCH_RADIUS, "LANZAR", LAUNCH_COLOR,
