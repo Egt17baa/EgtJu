@@ -16,12 +16,15 @@ type="AudioStreamWAV"
 [params]
 
 edit/loop_mode=%d
-edit/loop_begin=0
+edit/loop_begin=%d
 edit/loop_end=%d
 compress/mode=2
 """
 ## In bytes.
 const EXTRA: int = 64
+## The compression starts from nothing, and gets the first samples of a pure sound wrong:
+## the pads begin with a bit of their end, which is not repeated. In samples.
+const LEAD: int = 100
 const NO_LOOP: int = 1
 const FORWARD: int = 2
 
@@ -34,14 +37,15 @@ func _initialize() -> void:
 	for kind: StringName in Synth.SECONDS:
 		var path: String = OUT.path_join(kind + ".wav")
 		var wav: AudioStreamWAV = Synth.render(kind)
+		var lead: int = LEAD if kind.begins_with("pad_") else 0
 		if kind in Synth.LOOPS:
-			wav.data = wav.data + wav.data.slice(0, EXTRA)
+			wav.data = wav.data.slice(wav.data.size() - lead * 2) + wav.data + wav.data.slice(0, EXTRA)
 		var error: Error = wav.save_to_wav(path)
 		if error != OK:
 			push_error("Could not write %s: %s" % [path, error_string(error)])
 			quit(1)
 			return
-		_write_import(path + ".import", IMPORT % ([FORWARD, wav.loop_end] if kind in Synth.LOOPS else [NO_LOOP, -1]))
+		_write_import(path + ".import", IMPORT % ([FORWARD, lead, lead + wav.loop_end] if kind in Synth.LOOPS else [NO_LOOP, 0, -1]))
 	quit()
 
 

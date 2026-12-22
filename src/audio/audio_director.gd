@@ -18,7 +18,7 @@ const CORE_DB: float = -9.0
 ## The air of each place, by the name of its class: volume in dB, speed and echo. Outside
 ## there is none.
 const PLACES: Dictionary[StringName, Vector3] = {
-	&"Dock": Vector3(-24.0, 1.0, 0.09), &"CargoDeck": Vector3(-25.0, 0.8, 0.12), &"Reactor": Vector3(-27.0, 0.6, 0.14),
+	&"Dock": Vector3(-24.0, 1.0, 0.07), &"CargoDeck": Vector3(-25.0, 0.8, 0.15), &"Reactor": Vector3(-27.0, 0.6, 0.16),
 	&"Outside": Vector3(-60.0, 0.5, 0.0),
 }
 const ANY_PLACE: Vector3 = Vector3(-26.0, 0.8, 0.08)

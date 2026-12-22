@@ -49,6 +49,11 @@ func _run_all() -> void:
 		print("No tests matched '%s'" % filter)
 	var ok: bool = _failed == 0 and _passed > 0
 	print("RESULT: %s (%d passed, %d failed)" % ["OK" if ok else "FAILED", _passed, _failed])
+	# The audio thread has to let go of what the last test was playing, and it goes in real
+	# time, unlike the frames here.
+	var start: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < AppExit.SOUND_SECONDS * 1000.0:
+		await process_frame
 	quit(0 if ok else 1)
 
 

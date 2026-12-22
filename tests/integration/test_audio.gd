@@ -478,10 +478,49 @@ func test_the_greeting_is_heard_after_the_words() -> void:
 	await _frames(45)
 	check(_is_flat_playing(&"motif"), "the first line has it too")
 	_audio.stop_all()
+	await _frames(45)
+	check_eq(_flats_playing(), 0, "only once")
+	_campaign.box.show_line({"speaker": &"eco", "text": "Buenos días."})
+	_main.call("go_to_menu")
+	await _frames(45)
+	check_eq(_flats_playing(), 0, "nor in the menu")
+	_jump(&"hello")
 	_campaign.box.show_line({"speaker": &"eco", "text": "Buenos días."})
 	await _frames(45)
 	_session.restart()
 	check_eq(_flats_playing(), 0, "nor after starting again")
+	_teardown()
+
+
+## Whatever is left to load, before anyone plays.
+func test_no_sound_is_missing_when_the_game_starts() -> void:
+	await _setup()
+	await _ready_sounds()
+	(SoundBank as GDScript).set(&"_bank", {} as Dictionary[StringName, AudioStream])
+	SoundBank.start()
+	check(not SoundBank.is_complete(), "loading")
+	_main.call("_on_uncovered")
+	check(SoundBank.is_complete(), "all there")
+	_teardown()
+
+
+func test_each_place_has_its_air() -> void:
+	await _setup()
+	await _ready_sounds()
+	_main.call("start_endless")
+	var reverb: AudioEffectReverb = AudioServer.get_bus_effect(AudioServer.get_bus_index(AudioMix.EFFECTS), 0)
+	var before: float = 0.0
+	for level: StringName in [&"dock", &"cargo_deck", &"reactor"] as Array[StringName]:
+		_session.go_to(level)
+		var air: Vector3 = _audio.get("_air")
+		check(air != AudioDirector.ANY_PLACE, "%s is known" % level)
+		check_near(reverb.wet, air.z, 0.001)
+		check(reverb.wet > before, "%s: the larger, the more echo" % level)
+		before = reverb.wet
+		await _frames(90)
+		check_near((_audio.get("_ambient") as AudioStreamPlayer).volume_db, air.x, 1.5, level)
+	_session.go_to(&"outside")
+	check_eq(reverb.wet, 0.0, "nothing to answer out there")
 	_teardown()
 
 

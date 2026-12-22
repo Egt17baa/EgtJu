@@ -3,6 +3,8 @@ extends TestCase
 
 ## Of the interpolation, in samples.
 const MIXER_DELAY: int = 2
+## At each side of the seam of a loop, in samples.
+const SEAM: int = 12
 const BAKED: String = "res://assets/vortice/audio"
 
 
@@ -60,7 +62,8 @@ func test_the_files_sound_like_the_formulas() -> void:
 		check_eq(wav.loop_mode == AudioStreamWAV.LOOP_FORWARD, kind in Synth.LOOPS, "%s goes round" % kind)
 		var original: PackedFloat32Array = _samples(Synth.render(kind))
 		var turns: int = 2 if kind in Synth.LOOPS else 1
-		var played: PackedVector2Array = _play(wav, original.size() * turns)
+		# The pads start with a bit of their end.
+		var played: PackedVector2Array = _play(wav, wav.loop_begin + original.size() * turns).slice(wav.loop_begin)
 		var error: float = 0.0
 		var energy: float = 0.0
 		var seam: float = 0.0
@@ -73,11 +76,12 @@ func test_the_files_sound_like_the_formulas() -> void:
 			if i > 1:
 				# How much it bends: a click is a sharp corner.
 				var bend: float = absf(value - 2.0 * played[i + MIXER_DELAY - 1].x + played[i + MIXER_DELAY - 2].x)
-				if absi(i - original.size()) < 4:
+				# The compression starts from nothing, so the first samples are the worst ones.
+				if absi(i - original.size()) < SEAM:
 					seam = maxf(seam, bend)
-				else:
+				elif i >= SEAM and i < original.size():
 					inside = maxf(inside, bend)
-		check(seam <= inside, "%s: no click at the seam, %.3f against %.3f" % [kind, seam, inside])
+		check(kind not in Synth.LOOPS or seam <= inside, "%s: no click at the seam, %.3f against %.3f" % [kind, seam, inside])
 		# What is mostly noise loses more.
 		check(error < energy * 0.06, "%s: %.1f dB of difference; run tools/bake_audio.gd" % [kind,
 				10.0 * log(error / energy) / log(10.0)])
