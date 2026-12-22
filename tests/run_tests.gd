@@ -54,6 +54,8 @@ func _run_all() -> void:
 	var start: int = Time.get_ticks_msec()
 	while Time.get_ticks_msec() - start < AppExit.SOUND_SECONDS * 1000.0:
 		await process_frame
+	# As the game does: with tasks in the queue, the engine may never end.
+	await AppExit.drain(self)
 	quit(0 if ok else 1)
 
 

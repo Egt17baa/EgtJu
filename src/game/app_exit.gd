@@ -6,6 +6,8 @@ extends RefCounted
 
 ## On a phone nobody waits longer than this for a game to close, in milliseconds.
 const PATIENCE: int = 2000
+## On Windows, a graphics driver stuck in a shader must not keep the window open for ever.
+const WINDOWS_PATIENCE: int = 15000
 ## What the audio thread needs to let go of what was playing, in seconds of real time.
 ## Without it, the engine complains about resources that are still in use.
 const SOUND_SECONDS: float = 0.1
@@ -21,12 +23,19 @@ static func quit(tree: SceneTree, code: int = 0) -> void:
 	tree.root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	# Nothing new to compile.
 	tree.root.disable_3d = true
-	if not await drain(tree, PATIENCE if OS.has_feature("android") else -1):
+	if not await drain(tree, _patience()):
 		# There is nothing left to lose.
 		OS.kill(OS.get_process_id())
 		return
 	await tree.create_timer(SOUND_SECONDS, true, false, true).timeout
 	tree.quit(code)
+
+
+## Without a limit elsewhere: the tools render in software, where compiling is slow.
+static func _patience() -> int:
+	if OS.has_feature("android"):
+		return PATIENCE
+	return WINDOWS_PATIENCE if OS.has_feature("windows") else -1
 
 
 ## Waits until every task that is in the queue has at least started. False if it takes

@@ -44,8 +44,16 @@ for ((part = 0; part < parts; part++)); do
 done
 code=0
 for part in "${!pids[@]}"; do
-	wait "${pids[$part]}" || code=$?
+	wait "${pids[$part]}"
+	part_code=$?
 	cat "$work/$part.log"
+	[ "$part_code" -eq 0 ] && continue
+	code=$part_code
+	if [ "$code" -eq 124 ] && grep -q '^RESULT' "$work/$part.log"; then
+		echo "test.sh: part $part had its result but did not close in $test_timeout s" >&2
+	elif [ "$code" -eq 124 ]; then
+		echo "test.sh: part $part did not finish in $test_timeout s" >&2
+	fi
 done
 cat "$work"/*.log >"$log"
 
