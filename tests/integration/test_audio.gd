@@ -335,6 +335,33 @@ func test_no_warning_is_ever_lost() -> void:
 	_teardown()
 
 
+func test_armor_and_circles_are_heard() -> void:
+	await _setup()
+	await _ready_sounds()
+	_main.call("start_endless")
+	_session.set_physics_process(false)
+	var walker: Enemy = _session.spawn_enemy(&"walker", _player.global_position + Vector3(0, 1.2, -9))
+	walker.set_physics_process(false)
+	walker.strike_aimed.emit(Vector3(4, 0, 0), 2.3, 1.1, 10.0)
+	await _frames(1)
+	check_eq(_alarms_at(Vector3(4, 0, 0)).size(), 1, "where it will fall")
+	_session.clear_enemies()
+	_audio.enemies.stop_all()
+	var boss: Guardian = _session.spawn_enemy(&"guardian")
+	boss.set_physics_process(false)
+	(_audio.get("_last_played") as Dictionary).clear()
+	boss.hit(10.0, _player.global_position)
+	check_eq(_heard(&"clang"), 1, "armor")
+	for stop: Callable in [func() -> void: boss.staggered.emit(Vector3.ZERO),
+			func() -> void: boss.phase_changed.emit(2)] as Array[Callable]:
+		boss.strike_aimed.emit(Vector3(4, 0, 0), 2.3, 1.1, 10.0)
+		await _frames(1)
+		check_eq(_alarms_at(Vector3(4, 0, 0)).size(), 1)
+		stop.call()
+		check_eq(_alarms_at(Vector3(4, 0, 0)).size(), 0, "it will not burst any more")
+	_teardown()
+
+
 func test_the_warning_lasts_what_the_enemy_says() -> void:
 	await _setup()
 	await _ready_sounds()

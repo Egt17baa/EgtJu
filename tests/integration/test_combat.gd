@@ -140,6 +140,55 @@ func test_the_boss_comes_alone_and_is_called_by_its_name() -> void:
 	_teardown()
 
 
+## Help for who only hits the armor, or does not know what to do.
+func test_the_guardian_explains_itself_only_if_needed() -> void:
+	await _setup()
+	var boss: Guardian = await _boss_fight()
+	var panel: ObjectivePanel = _combat.hud.objective
+	for i: int in 2:
+		boss.deflected.emit(boss, Vector3.ZERO)
+	await _ticks(3)
+	check(not panel.visible, "two may be bad luck")
+	boss.deflected.emit(boss, Vector3.ZERO)
+	await _ticks(3)
+	check(panel.visible, "three are not")
+	check_eq((panel.get("_text") as Label).text, Combat.HINT_TEXT)
+	boss.weak_hit.emit(boss, Vector3.ZERO)
+	await _ticks(3)
+	check(panel.visible, "well done")
+	await _ticks(roundi(Combat.HINT_REST * 60.0) + 3)
+	check(not panel.visible, "and it goes")
+	for i: int in 5:
+		boss.deflected.emit(boss, Vector3.ZERO)
+	await _ticks(1300)
+	check(not panel.visible, "only once in a fight")
+	# As after a death.
+	boss = await _boss_fight()
+	await _ticks(roundi(Combat.HINT_SECONDS * 60.0) - 30)
+	check(not panel.visible, "there is time to find out")
+	await _ticks(60)
+	check(panel.visible, "again, because of the time")
+	boss.hit(9999.0, Vector3.ZERO)
+	await _ticks(3)
+	check(not panel.visible, "the next phase is another thing")
+	boss = await _boss_fight()
+	boss.weak_hit.emit(boss, Vector3.ZERO)
+	for i: int in 5:
+		boss.deflected.emit(boss, Vector3.ZERO)
+	await _ticks(1300)
+	check(not panel.visible, "who has already found out does not need it")
+	_combat.stop()
+	_teardown()
+
+
+func _boss_fight() -> Guardian:
+	_combat.stop()
+	_asked.clear()
+	_combat.play({"waves": [], "boss": &"guardian", "warning": 1.25, "barks": []})
+	await _until(func() -> bool: return _asked.size() == 1, 200)
+	return _session.guardian
+
+
 ## The only place that depends on what an enemy is.
 func _kill_all() -> void:
 	for enemy: Node3D in _session.enemies.duplicate() as Array[Node3D]:

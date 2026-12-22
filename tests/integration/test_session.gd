@@ -84,6 +84,18 @@ func test_walkers_come_to_the_endless_mode() -> void:
 	_teardown()
 
 
+func test_walkers_take_the_room_of_others_in_the_endless_mode() -> void:
+	await _setup()
+	_session.director.wave = WaveDirector.WALKER_WAVE
+	_session.director.set("_to_spawn", 5)
+	for i: int in 4:
+		_session.spawn_enemy(&"walker").can_fire = false
+	_session.set_physics_process(true)
+	await _ticks(120)
+	check_eq(_session.enemies.size(), 4, "there is no room for more")
+	_teardown()
+
+
 func test_the_combo_waits_for_the_next_wave() -> void:
 	await _setup()
 	_session.set_physics_process(true)

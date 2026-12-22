@@ -74,6 +74,9 @@ var _skin: GeometryInstance3D
 var _is_charging: bool = false
 ## Seconds until the shot that it warns of.
 var _shot_in: float = 0.0
+## For how many ticks in a row it has been ready to attack, and the last one of them.
+var _waited: int = 0
+var _asked_at: int = -2
 ## The last hit met armor.
 var _is_deflected: bool = false
 var _alert: float = 0.0
@@ -190,10 +193,19 @@ func _is_other_aiming() -> bool:
 	return false
 
 
-## If its shot would not come together with that of another.
+## If its shot would not come together with that of another, and nobody who is ready too
+## has waited longer. To be asked on each tick that it could attack.
 func _has_turn(seconds: float) -> bool:
+	var now: int = Engine.get_physics_frames()
+	_waited = _waited + 1 if _asked_at >= now - 1 else 1
+	_asked_at = now
 	for other: Enemy in flock:
-		if other != self and other.is_charging() and absf(other._shot_in - seconds) < SHOT_GAP:
+		if other == self:
+			continue
+		if other.is_charging():
+			if absf(other._shot_in - seconds) < SHOT_GAP:
+				return false
+		elif other._asked_at >= now - 1 and other._waited > _waited:
 			return false
 	return true
 
@@ -215,6 +227,7 @@ func _ahead(from: Vector3, at: Vector3, part: float) -> Vector3:
 func _start_charging(seconds: float) -> void:
 	if not _is_charging:
 		_is_charging = true
+		_waited = 0
 		_shot_in = seconds
 		charging_started.emit(self, seconds)
 

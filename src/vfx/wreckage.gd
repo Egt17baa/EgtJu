@@ -68,8 +68,10 @@ func break_up(parts: Array[StringName], at: Transform3D, push: Vector3) -> void:
 
 func throw(part: StringName, at: Transform3D, push: Vector3) -> void:
 	var item: int = _items[part]
-	var i: int = _next
-	_next = (_next + 1) % (COUNT_LOW if few_pieces else COUNT)
+	var most: int = COUNT_LOW if few_pieces else COUNT
+	# The quality may have gone down.
+	var i: int = _next % most
+	_next = (i + 1) % most
 	_ages[i] = randf() * -0.6
 	var piece: RigidBody3D = _pieces[i]
 	var grown: float = at.basis.get_scale().x

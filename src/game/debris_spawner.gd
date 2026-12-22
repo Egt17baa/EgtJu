@@ -14,13 +14,15 @@ const PLACE_ATTEMPTS: int = 12
 ## A piece may go through a wall. After this long where nobody can take it, it comes back.
 const LOST_SECONDS: float = 2.0
 const LOST_CHECK_SECONDS: float = 0.5
+## Most pieces alive at the same time, in any state. The same with any graphics quality:
+## they are ammunition, and how hard the game is cannot depend on that.
+const MAX_COUNT: int = 40
 ## In the order of Debris.Kind. Scrap only comes from destroyed drones.
 const WEIGHTS: PackedFloat32Array = [45.0, 30.0, 18.0, 7.0]
 
 @export var arena: Place
 @export var player: Player
-## Most pieces alive at the same time, in any state.
-var max_count: int = Settings.debris_cap()
+var max_count: int = MAX_COUNT
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _refill_time: float = 0.0
@@ -43,7 +45,7 @@ func _physics_process(delta: float) -> void:
 	if _refill_time < REFILL_SECONDS:
 		return
 	_refill_time = 0.0
-	# The quality may have gone down.
+	# Scrap comes even if there is nothing loose to take away.
 	for i: int in _count() - max_count:
 		_remove_farthest_loose()
 	_refill(DROP_HEIGHT)

@@ -17,7 +17,6 @@ const SHADOW_SIZES: Array[int] = [1024, 2048, 4096]
 const MULTISAMPLING: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X]
 const SCREEN_SPACE_AA: Array[Viewport.ScreenSpaceAA] = [Viewport.SCREEN_SPACE_AA_DISABLED,
 		Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_DISABLED]
-const DEBRIS_CAPS: Array[int] = [30, 40, 80]
 ## Loudest that everything together can be.
 const CEILING_DB: float = -0.5
 
@@ -65,11 +64,6 @@ func apply() -> void:
 	changed.emit()
 	_unsaved_time = SAVE_SECONDS
 	set_process(true)
-
-
-## Most pieces of debris at once.
-func debris_cap() -> int:
-	return DEBRIS_CAPS[data.quality]
 
 
 ## A missing or broken file counts as empty.

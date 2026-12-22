@@ -5,12 +5,24 @@ extends Node
 
 signal ended
 
+## Of the help against the guardian: not needed, waiting, in sight, understood, over.
+enum Hint { NONE, WAITING, SHOWN, DONE, OVER }
+
 const SPAWN_INTERVAL: float = 0.8
 const FIRST_SECONDS: float = 1.2
 const BREAK_SECONDS: float = 1.8
 ## After the last enemy: least time, and most if someone is still talking.
 const LEAST_REST: float = 2.0
 const MOST_REST: float = 6.0
+## How to hurt the guardian in its first phase, for who has not found out: after so many
+## hits on its armor, or so long, without a single one on its cannons. In the panel where
+## the training says what to do.
+const HINT_HITS: int = 3
+const HINT_SECONDS: float = 20.0
+const HINT_TEXT: String = "Apunta a los cañones del Guardián"
+const HINT_HOW: String = "Tras cada ráfaga se recalientan y brillan en azul. ¡Lanza entonces!"
+## It stays so long once it has been understood.
+const HINT_REST: float = 1.4
 const KINDS: Dictionary[StringName, StringName] = {&"walkers": &"walker", &"drones": &"drone"}
 ## Part of its health under which the boss changes, if it does not say so itself.
 const PHASES: Dictionary[StringName, float] = {&"phase_2": 2.0 / 3.0, &"phase_3": 1.0 / 3.0}
@@ -33,6 +45,9 @@ var _said: Array[StringName] = []
 var _is_cleared: bool = false
 ## A single robot in the whole combat is there to be learned from.
 var _is_lesson: bool = false
+var _hint: Hint = Hint.NONE
+var _hint_time: float = 0.0
+var _armor_hits: int = 0
 
 
 func _ready() -> void:
@@ -51,6 +66,7 @@ func _physics_process(delta: float) -> void:
 			ended.emit()
 		return
 	_watch_boss()
+	_watch_hint(delta)
 	if not _queue.is_empty():
 		if _wait <= 0.0:
 			_spawn()
@@ -68,6 +84,7 @@ func play(step: Dictionary) -> void:
 	_wave = 0
 	_boss = null
 	_is_cleared = false
+	_hint = Hint.NONE
 	for wave: Dictionary in step["waves"] as Array:
 		_waves.append(_mixed(wave))
 	_is_lesson = _waves.size() == 1 and _waves[0].size() == 1
@@ -90,6 +107,7 @@ func stop() -> void:
 	session.clear_enemies()
 	hud.set_status("")
 	hud.show_boss(null)
+	_end_hint()
 
 
 ## Those of each kind take turns to appear.
@@ -125,6 +143,14 @@ func _spawn() -> void:
 	if kind == _step.get("boss"):
 		_boss = enemy
 		hud.show_boss(enemy, story.speaker_name(kind))
+		if enemy is Guardian:
+			_hint = Hint.WAITING
+			_hint_time = 0.0
+			_armor_hits = 0
+			# It is the same one when the fight is tried again.
+			if not enemy.deflected.is_connected(_on_deflected):
+				enemy.deflected.connect(_on_deflected)
+				enemy.weak_hit.connect(_on_weak_hit)
 
 
 func _watch_boss() -> void:
@@ -137,6 +163,39 @@ func _watch_boss() -> void:
 	for phase: StringName in PHASES:
 		if _boss.health <= _boss.max_health * PHASES[phase]:
 			_say(phase)
+
+
+func _watch_hint(delta: float) -> void:
+	if _hint == Hint.NONE or _hint == Hint.OVER:
+		return
+	_hint_time += delta
+	if not is_instance_valid(_boss) or (_boss as Guardian).phase > 1:
+		_end_hint()
+	elif _hint == Hint.WAITING and (_armor_hits >= HINT_HITS or _hint_time >= HINT_SECONDS):
+		_hint = Hint.SHOWN
+		hud.objective.present(HINT_TEXT, HINT_HOW)
+	elif _hint == Hint.DONE and _hint_time >= HINT_REST:
+		_end_hint()
+
+
+func _end_hint() -> void:
+	if _hint == Hint.SHOWN or _hint == Hint.DONE:
+		hud.objective.hide()
+	_hint = Hint.OVER
+
+
+func _on_deflected(_enemy: Enemy, _at: Vector3) -> void:
+	_armor_hits += 1
+
+
+## In its first phase, only its cannons are weak.
+func _on_weak_hit(_enemy: Enemy, _at: Vector3) -> void:
+	if _hint == Hint.WAITING:
+		_hint = Hint.OVER
+	elif _hint == Hint.SHOWN:
+		_hint = Hint.DONE
+		_hint_time = 0.0
+		hud.objective.complete()
 
 
 ## Whatever comes in the same instant as the last blow is late: the player has won.

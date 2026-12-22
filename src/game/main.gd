@@ -252,7 +252,6 @@ func _on_uncovered() -> void:
 
 func _on_settings_changed() -> void:
 	_input_source.sensitivity = Settings.data.sensitivity
-	($World/DebrisSpawner as DebrisSpawner).max_count = Settings.debris_cap()
 
 
 func _create_input_source(args: PackedStringArray) -> InputSource:

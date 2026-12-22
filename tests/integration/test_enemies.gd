@@ -12,6 +12,9 @@ var _vortex: Vortex
 func test_a_walker_lands_walks_and_turns_red_before_it_shoots() -> void:
 	await _setup()
 	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 14, 5), 1.5)
+	# Its first attack may come from where it lands; this is about all the others.
+	walker.set("_has_shot", true)
+	walker.vortex = null
 	check_eq(walker.state, Walker.State.FALLING)
 	var start: Vector3 = Vector3.INF
 	var charged: int = -1
@@ -480,6 +483,82 @@ func test_a_lobbed_shot_goes_over_the_orbit() -> void:
 	_teardown()
 
 
+func test_it_lobs_another_one_ahead_of_who_runs() -> void:
+	for warning: float in [1.0, 1.75] as Array[float]:
+		await _setup()
+		_session.is_harmless = true
+		var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 1.2, 9), warning)
+		var circles: Array[Vector3] = []
+		walker.strike_aimed.connect(func(at: Vector3, _radius: float, _seconds: float, _damage: float) -> void:
+			circles.append(at))
+		_player.set_physics_process(false)
+		_player.velocity = Vector3(8, 0, 0)
+		walker.call("_lob")
+		check_eq(circles.size(), 2 if warning == 1.0 else 1, "with a warning of %.2f" % warning)
+		if circles.size() == 2:
+			var ahead: Vector3 = circles[1] - circles[0]
+			check(ahead.x > Walker.LOB_RADIUS and absf(ahead.z) < 0.01, "where they go: %s" % ahead)
+		_teardown()
+
+
+func test_they_guess_where_who_runs_will_be() -> void:
+	await _setup()
+	var gentle: Enemy = _session.spawn_enemy(&"drone", Vector3(0, 3, 12), Enemy.GENTLE_WARNING)
+	var hard: Enemy = _session.spawn_enemy(&"drone", Vector3(3, 3, 12), 1.0)
+	check_eq(gentle.call("_skill"), 0.0, "not in the first combat")
+	check(hard.call("_skill") > 0.5, "later they do")
+	_player.set_physics_process(false)
+	_player.velocity = Vector3(8, 0, 0)
+	var at: Vector3 = Vector3(0, 1, 0)
+	var from: Vector3 = Vector3(0, 1, 14)
+	check_eq(hard.call("_ahead", from, at, 0.0), at, "nothing of it")
+	var met: Vector3 = hard.call("_ahead", from, at, 1.0)
+	check(met.x > 2.0, "ahead: %s" % met)
+	check_near(from.distance_to(met) / Projectile.SPEED, met.x / 8.0, 0.02, "both get there at once")
+	_teardown()
+
+
+func test_drones_move_faster_while_another_aims() -> void:
+	await _setup()
+	_session.is_harmless = true
+	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(0, 3, 13))
+	var other: Drone = _session.spawn_enemy(&"drone", Vector3(-9, 3, -9))
+	for one: Drone in [drone, other] as Array[Drone]:
+		one.can_fire = false
+	await _ticks(90)
+	check(drone.velocity.length() <= Drone.SPEED + 0.1, "alone: %.1f" % drone.velocity.length())
+	other.set_physics_process(false)
+	other.set("_is_charging", true)
+	var fastest: float = 0.0
+	for i: int in 90:
+		await tree.physics_frame
+		fastest = maxf(fastest, drone.velocity.length())
+	check(fastest > Drone.SPEED * 1.2, "to be harder to hit: %.1f" % fastest)
+	_teardown()
+
+
+## Against someone who does nothing, all that see the player shoot, again and again.
+func test_nobody_waits_for_ever_to_shoot() -> void:
+	await _setup()
+	_session.is_harmless = true
+	var last: Dictionary[Enemy, int] = {}
+	var longest: Dictionary[Enemy, int] = {}
+	for i: int in 6:
+		var kind: StringName = &"walker" if i < 2 else &"drone"
+		var enemy: Enemy = _session.spawn_enemy(kind, Vector3(i * 4 - 10, 3, 10))
+		last[enemy] = 0
+		longest[enemy] = 0
+		enemy.charging_started.connect(func(who: Enemy, _seconds: float) -> void: last[who] = 0)
+	for i: int in 3600:
+		await tree.physics_frame
+		for enemy: Enemy in last:
+			last[enemy] += 1
+			longest[enemy] = maxi(longest[enemy], last[enemy])
+	for enemy: Enemy in longest:
+		check(longest[enemy] < 960, "%s: %.1f s" % [enemy.get_script().get_global_name(), longest[enemy] / 60.0])
+	_teardown()
+
+
 func test_the_first_robot_shows_what_it_does_before_it_falls() -> void:
 	await _setup()
 	_session.is_harmless = true
@@ -555,7 +634,6 @@ func test_out_of_sight_for_long_it_comes_back() -> void:
 	_session.is_harmless = true
 	var walker: Walker = _session.spawn_enemy(&"walker")
 	await _until(func() -> bool: return walker.state == Walker.State.WALKING, 300)
-	walker.set("_lost_time", Enemy.LOST_SECONDS - 0.6)
 	var before: Vector3 = Vector3.INF
 	# Behind something, wherever that is in this room.
 	for place: Vector3 in _session.ground().free_places:
@@ -563,7 +641,10 @@ func test_out_of_sight_for_long_it_comes_back() -> void:
 			before = place + Vector3.UP * Walker.CENTER
 			break
 	walker.global_position = before
-	await _until(func() -> bool: return walker.state == Walker.State.FALLING, 120)
+	# It looks for the player right now, before it can walk to where it sees them.
+	walker.set("_lost_time", Enemy.LOST_SECONDS - Enemy.SIGHT_SECONDS)
+	walker.set("_sight_time", 0.0)
+	await _until(func() -> bool: return walker.state == Walker.State.FALLING, 5)
 	check_eq(walker.state, Walker.State.FALLING, "from above, as when it came")
 	check(walker.global_position.distance_to(before) > 3.0, "somewhere else")
 	_teardown()
@@ -681,7 +762,12 @@ func test_the_guardian_vents_after_a_burst() -> void:
 	before = boss.health
 	boss.hit(50.0, _player.global_position, boss.global_position + Vector3.DOWN * 2.0)
 	check_near(before - boss.health, 50.0 * Guardian.ARMOR[0], 0.01, "not anywhere else")
-	await _until(func() -> bool: return boss.state != Guardian.State.VENTING, 400)
+	var ticks: int = 0
+	while boss.state == Guardian.State.VENTING and ticks < 400:
+		ticks += 1
+		await tree.physics_frame
+	# With the twenty of before.
+	check(ticks > 180 and ticks < 210, "long enough to launch: %d ticks" % ticks)
 	await _ticks(2)
 	check(not vent.visible and boss.aim_node() == heart, "and it is over")
 	_teardown()
@@ -792,6 +878,37 @@ func test_who_lies_there_for_the_story_cannot_be_hurt() -> void:
 	await _ticks(3)
 	boss.hit(100.0, _player.global_position)
 	check_eq(boss.health, Guardian.HEALTH)
+	_teardown()
+
+
+func test_its_last_light_goes_out() -> void:
+	await _setup(&"reactor")
+	_session.stage_guardian(&"down")
+	var boss: Guardian = _session.guardian
+	await _ticks(240)
+	check_near(boss.get("_life"), Guardian.LAST_LIGHT, 0.001, "it still speaks")
+	_session.stage_guardian(&"ending")
+	await _ticks(60)
+	var life: float = boss.get("_life")
+	check(life > 0.0 and life < Guardian.LAST_LIGHT, "it fades: %.2f" % life)
+	await _ticks(150)
+	check_eq(boss.get("_life"), 0.0, "and that is the end")
+	_teardown()
+
+
+func test_wreckage_never_grows() -> void:
+	await _setup()
+	var wreckage: Wreckage = (_main.get_node("World/Vfx") as VfxDirector).wreckage
+	var were_few: bool = Wreckage.few_pieces
+	for is_few: bool in [false, true] as Array[bool]:
+		Wreckage.few_pieces = is_few
+		wreckage.clear()
+		var nodes: int = wreckage.get_child_count()
+		for i: int in 40:
+			wreckage.throw(&"body", Transform3D.IDENTITY, Vector3.ZERO)
+		check_eq(wreckage.count(), 10 if is_few else 27, "the oldest ones go")
+		check_eq(wreckage.get_child_count(), nodes)
+	Wreckage.few_pieces = were_few
 	_teardown()
 
 
