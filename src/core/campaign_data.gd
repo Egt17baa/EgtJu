@@ -104,9 +104,10 @@ func _store(to: String, text: String) -> Error:
 ## The values of the file, only numbers, booleans and plain names; {} if there is
 ## anything else in it.
 func _read() -> Dictionary:
-	if not FileAccess.file_exists(path):
+	var copy: String = SafeFile.find(path)
+	if not FileAccess.file_exists(copy):
 		return {}
-	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	var file: FileAccess = FileAccess.open(copy, FileAccess.READ)
 	if file == null or file.get_length() > MAX_BYTES:
 		return {}
 	var bytes: PackedByteArray = file.get_buffer(file.get_length())

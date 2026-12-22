@@ -4,16 +4,23 @@ extends RefCounted
 ## previous one, and reading one never runs anything.
 
 
-## store writes the text; another one lets the tests make it fail.
-static func save(path: String, text: String, write: Callable = store) -> Error:
+## store writes the text and move puts it in its place; others let the tests make them fail.
+static func save(path: String, text: String, write: Callable = store,
+		move: Callable = DirAccess.rename_absolute) -> Error:
 	# Android may close the app halfway, so the old file stays until the new one is whole.
 	var unfinished: String = path + ".tmp"
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(unfinished):
+		# The only copy, from a move that failed: not to be written over.
+		DirAccess.rename_absolute(unfinished, path)
 	var error: Error = write.call(unfinished, text)
 	# On a full disk every call succeeds, and the file is cut short.
 	if error == OK and FileAccess.get_file_as_string(unfinished) != text:
 		error = ERR_FILE_CANT_WRITE
 	if error == OK:
-		error = DirAccess.rename_absolute(unfinished, path)
+		error = move.call(unfinished, path)
+		# Windows removes the old one first: then this is the only copy left.
+		if error != OK and not FileAccess.file_exists(path):
+			return error
 	if error != OK and FileAccess.file_exists(unfinished):
 		DirAccess.remove_absolute(unfinished)
 	return error
@@ -28,12 +35,18 @@ static func store(to: String, text: String) -> Error:
 	return OK
 
 
+## Where the latest whole copy is.
+static func find(path: String) -> String:
+	return path if FileAccess.file_exists(path) else path + ".tmp"
+
+
 ## Empty if it is missing or broken. ConfigFile builds whatever object the text asks for,
 ## with its code, and all the ways to ask need a parenthesis: numbers and booleans do not.
 static func read_config(path: String) -> ConfigFile:
 	var config: ConfigFile = ConfigFile.new()
-	if FileAccess.file_exists(path):
-		var text: String = FileAccess.get_file_as_string(path)
+	var copy: String = find(path)
+	if FileAccess.file_exists(copy):
+		var text: String = FileAccess.get_file_as_string(copy)
 		if text.contains("(") or config.parse(text) != OK:
 			config.clear()
 	return config

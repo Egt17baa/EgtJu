@@ -20,6 +20,34 @@ func test_a_save_that_does_not_fit_keeps_the_previous_one() -> void:
 	_remove()
 
 
+## Windows removes the old file before moving the new one, and an antivirus that is
+## reading the new one stops the move.
+func test_a_move_that_fails_halfway_loses_nothing() -> void:
+	var fails: Callable = func(_from: String, to: String) -> Error:
+		DirAccess.remove_absolute(to)
+		return FAILED
+	_write("[record]\nscore=70\n")
+	check_eq(SafeFile.save(_path, "[record]\nscore=90\n", SafeFile.store, fails), FAILED, "it says so")
+	var session: GameSession = _session()
+	session.load_record()
+	check_eq(session.best, 90, "the new one is read")
+	var campaign: CampaignData = CampaignData.new()
+	campaign.path = _path
+	campaign.is_endless_unlocked = true
+	campaign.save_file()
+	check(not FileAccess.file_exists(_path + ".tmp"), "the next save leaves everything in its place")
+	DirAccess.rename_absolute(_path, _path + ".tmp")
+	campaign.load_file()
+	check(campaign.is_endless_unlocked, "and the story is read from there too")
+	# The only copy is not risked by the next save.
+	var cut: Callable = func(to: String, _text: String) -> Error: return SafeFile.store(to, "")
+	check_eq(SafeFile.save(_path, "other", cut), ERR_FILE_CANT_WRITE)
+	campaign.load_file()
+	check(campaign.is_endless_unlocked, "even on a full disk")
+	_remove()
+	session.free()
+
+
 func test_the_settings_and_the_record_are_saved_with_care() -> void:
 	var settings: Node = _settings()
 	var session: GameSession = _session()
