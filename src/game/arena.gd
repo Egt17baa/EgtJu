@@ -220,11 +220,14 @@ func _add_barriers() -> void:
 
 
 ## Placed off the main axes, so that there is always room to run and to retreat.
+## Whatever reaches CameraRig.HEIGHT must be out of the camera's shoulder reach, or the
+## camera and the line of the crosshair would go through it.
 func _add_obstacles() -> void:
-	# Stairwell, with a sign.
-	_obstacle(Vector3(-19, 0, -18), Vector3(7, 3.6, 5), DARK_METAL, MAGENTA)
-	_dark(Vector3(-19, 1.2, -15.46), Vector3(1.6, 2.4, 0.1), PALE_METAL)
-	_neon(Vector3(-19, 2.6, -15.42), Vector3(2.2, 0.12, 0.06), MAGENTA * 2.0)
+	# Stairwell, with a sign. Its upper part is set back, out of the shoulder's reach.
+	_obstacle(Vector3(-19, 0, -18), Vector3(7, 2.4, 5), DARK_METAL, MAGENTA)
+	_block(Vector3(-19, 2.4, -18), Vector3(4.4, 1.2, 2.4), DARK_METAL, MAGENTA)
+	_dark(Vector3(-19, 0.95, -15.46), Vector3(1.6, 1.9, 0.1), PALE_METAL)
+	_neon(Vector3(-19, 2.1, -15.42), Vector3(2.2, 0.12, 0.06), MAGENTA * 2.0)
 	# Air conditioning units, with their fans.
 	for at: Vector3 in [Vector3(17, 0, -20), Vector3(21.5, 0, -20), Vector3(-21, 0, 13)] as Array[Vector3]:
 		_obstacle(at, Vector3(3.2, 1.9, 2.8), PALE_METAL, CYAN)
@@ -242,20 +245,19 @@ func _add_obstacles() -> void:
 	_obstacle(Vector3(16, 0, 19), Vector3(4, 2.4, 4), DARK_METAL, CYAN)
 	_obstacle(Vector3(11, 0, -13), Vector3(2, 1.3, 2), DARK_METAL, MAGENTA)
 	_obstacle(Vector3(-10, 0, 11), Vector3(2, 1.3, 2), DARK_METAL, MAGENTA)
-	# Antenna on top of the stairwell.
-	_dark(Vector3(-20.5, 7.6, -18.5), Vector3(0.16, 8, 0.16), PALE_METAL)
-	for rung: int in 3:
-		_dark(Vector3(-20.5, 7.0 + rung * 1.5, -18.5), Vector3(1.8 - rung * 0.5, 0.08, 0.08), PALE_METAL)
-	_neon(Vector3(-20.5, 11.7, -18.5), Vector3(0.3, 0.3, 0.3), MAGENTA * 2.0)
 
 
 ## A solid box standing on the floor at foot, outlined in neon so it reads at a glance.
 func _obstacle(foot: Vector3, size: Vector3, color: Color, trim: Color) -> void:
+	_block(foot, size, color, trim)
+	_footprints.append(Rect2(foot.x - size.x / 2.0, foot.z - size.z / 2.0, size.x, size.z))
+
+
+func _block(foot: Vector3, size: Vector3, color: Color, trim: Color) -> void:
 	const LINE: float = 0.06
 	var center: Vector3 = foot + Vector3.UP * size.y / 2.0
 	_dark(center, size, color)
 	_add_collider(center, size, LAYER_WORLD)
-	_footprints.append(Rect2(foot.x - size.x / 2.0, foot.z - size.z / 2.0, size.x, size.z))
 	for side: float in [-0.5, 0.5] as Array[float]:
 		for y: float in [LINE / 2.0, size.y] as Array[float]:
 			var energy: float = 1.3 if y > LINE else 0.6
@@ -263,29 +265,38 @@ func _obstacle(foot: Vector3, size: Vector3, color: Color, trim: Color) -> void:
 			_neon(foot + Vector3(side * size.x, y, 0), Vector3(LINE, LINE, size.z + LINE), trim * energy)
 
 
+## On masts that rise beside the building, where neither the player nor the camera
+## can reach them.
 func _add_floodlights() -> void:
+	const MAST: float = 35.5
+	const LAMP_HEIGHT: float = 9.0
 	for corner: int in 4:
 		var color: Color = CYAN if corner % 2 == 0 else MAGENTA
-		var foot: Vector3 = Basis(Vector3.UP, corner * PI / 2.0) * Vector3(27.5, 0, 27.5)
-		var post_size: Vector3 = Vector3(0.3, 7, 0.3)
-		_dark(foot + Vector3.UP * 3.5, post_size, PALE_METAL)
-		_add_collider(foot + Vector3.UP * 3.5, post_size, LAYER_WORLD)
-		_footprints.append(Rect2(foot.x - 0.15, foot.z - 0.15, 0.3, 0.3))
-		var facing: Basis = Basis.looking_at(-Vector3(foot.x, 0, foot.z))
-		_dark(foot + Vector3.UP * 7.1, Vector3(1.8, 0.8, 0.4), DARK_METAL, facing)
-		_neon(foot + Vector3.UP * 7.1 + facing * Vector3(0, 0, -0.22), Vector3(1.5, 0.5, 0.05),
+		var foot: Vector3 = Basis(Vector3.UP, corner * PI / 2.0) * Vector3(MAST, 0, MAST)
+		_dark(foot + Vector3.UP * (LAMP_HEIGHT / 2.0 - 5.0), Vector3(0.5, LAMP_HEIGHT + 10.0, 0.5), PALE_METAL)
+		var facing: Basis = Basis.looking_at(-foot)
+		# Holds the mast from below the roof.
+		_dark(foot * 0.93 + Vector3.DOWN * 1.5, Vector3(0.4, 0.4, 8.0), PALE_METAL, facing)
+		_dark(foot + Vector3.UP * LAMP_HEIGHT, Vector3(2.4, 1.0, 0.5), DARK_METAL, facing)
+		_neon(foot + Vector3.UP * LAMP_HEIGHT + facing * Vector3(0, 0, -0.27), Vector3(2.0, 0.65, 0.05),
 				color.lerp(Color.WHITE, 0.4) * 2.0, facing)
 		var light: SpotLight3D = SpotLight3D.new()
 		light.light_color = color.lerp(Color.WHITE, 0.15)
-		light.light_energy = 11.0
+		light.light_energy = 14.0
 		# More would leave white glare on the floor, where shots have to be seen.
 		light.light_specular = 0.12
-		light.spot_range = 46.0
-		light.spot_angle = 48.0
+		light.spot_range = 58.0
+		light.spot_angle = 42.0
 		light.spot_attenuation = 0.8
-		light.position = foot + Vector3.UP * 7.1
+		light.position = foot + Vector3.UP * LAMP_HEIGHT
 		light.basis = Basis.looking_at(-light.position)
 		add_child(light)
+	# An antenna with a beacon, on the mast behind the stairwell.
+	var top: Vector3 = Vector3(-MAST, LAMP_HEIGHT, -MAST)
+	_dark(top + Vector3.UP * 4.0, Vector3(0.16, 7, 0.16), PALE_METAL)
+	for rung: int in 3:
+		_dark(top + Vector3.UP * (3.0 + rung * 1.5), Vector3(1.8 - rung * 0.5, 0.08, 0.08), PALE_METAL)
+	_neon(top + Vector3.UP * 7.6, Vector3(0.3, 0.3, 0.3), MAGENTA * 2.0)
 
 
 func _add_city() -> void:

@@ -1,6 +1,10 @@
 extends TestCase
 
 const TICK: float = 1.0 / 60.0
+## Most that the camera may move in one tick relative to a player who is not
+## turning. It is three times what the player runs in a tick: a quick zoom, that
+## takes a quarter of a second over the whole arm, instead of a cut.
+const CAMERA_STEP: float = 0.45
 
 var _arena: Arena
 var _player: Player
@@ -343,7 +347,7 @@ func test_aim_point_is_what_the_crosshair_covers() -> void:
 	check_near(CameraRig.aim_point(_player, 40.0, Arena.LAYER_WORLD).distance_to(
 			CameraRig.aim_origin(_player)), 40.0, 0.01, "nothing there: the full distance")
 	_player.teleport(Vector3(-19, 0, -15.0))
-	_player.look_pitch = 0.0
+	_player.look_pitch = -0.6
 	check_near(CameraRig.aim_point(_player, 40.0, Arena.LAYER_WORLD).distance_to(
 			CameraRig.aim_origin(_player)), CameraRig.MIN_AIM_DISTANCE, 0.01, "never too close")
 	_teardown()
@@ -354,36 +358,153 @@ func test_the_camera_never_enters_the_obstacles() -> void:
 	var player: Player = main.get_node("World/Player")
 	var rig: CameraRig = main.get_node("World/CameraRig")
 	await _ticks(2)
-	var space: PhysicsDirectSpaceState3D = rig.get_world_3d().direct_space_state
-	var probe: SphereShape3D = SphereShape3D.new()
-	probe.radius = 0.24
-	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
-	query.shape = probe
-	query.collision_mask = Arena.LAYER_WORLD
-	# Touching the stairwell on each side, a generator, a floodlight and a corner of the roof.
+	# Touching the stairwell on each side, a generator, and two corners of the roof.
 	var places: Array[Vector3] = [
 		Vector3(-19, 0, -15.08), Vector3(-15.08, 0, -18), Vector3(-19, 0, -20.92),
 		Vector3(-22.92, 0, -18), Vector3(16, 0, 16.58), Vector3(27, 0, 27), Vector3(29.5, 0, -29.5),
 	]
 	for place: Vector3 in places:
 		for turn: int in 12:
-			for pitch: float in [Player.MIN_PITCH, 0.0, Player.MAX_PITCH] as Array[float]:
+			for pitch: float in [Player.MIN_PITCH, 0.0, 0.1, Player.MAX_PITCH] as Array[float]:
 				player.look_yaw = turn * TAU / 12.0
 				player.look_pitch = pitch
 				player.teleport(place)
-				await _ticks(1)
 				var note: String = "at %s, turn %d, pitch %.1f" % [place, turn, pitch]
-				var camera_at: Vector3 = rig.camera.global_position
-				query.transform.origin = camera_at
-				check(space.intersect_shape(query, 1).is_empty(), "the camera is inside something " + note)
-				var sight: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-						player.global_position + Vector3.UP * CameraRig.HEIGHT,
-						CameraRig.aim_origin(player), Arena.LAYER_WORLD)
-				check(space.intersect_ray(sight).is_empty(), "the shoulder is through a wall " + note)
-				sight.from = sight.to
-				sight.to = camera_at
-				check(space.intersect_ray(sight).is_empty(), "the arm is through a wall " + note)
+				check(not _is_clipping(rig), "right after the teleport " + note)
+				await _ticks(1)
+				check(not _is_clipping(rig), note)
 	main.free()
+
+
+## Runs along the right and the left of every obstacle, and past the corners of the
+## roof. The bound is CAMERA_STEP: see there.
+func test_running_past_obstacles_does_not_jerk_the_camera() -> void:
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	var rig: CameraRig = main.get_node("World/CameraRig")
+	var arena: Arena = main.get_node("World/Arena")
+	main.set_physics_process(false)
+	_silence(main)
+	var worst: float = 0.0
+	var clipped: int = 0
+	var lanes: Array[Transform3D] = []
+	for footprint: Rect2 in arena.get("_footprints") as Array[Rect2]:
+		for yaw: float in [0.0, PI / 2.0, PI, -PI / 2.0] as Array[float]:
+			var turned: Basis = Basis(Vector3.UP, yaw)
+			var center: Vector3 = Vector3(footprint.get_center().x, 0, footprint.get_center().y)
+			var half: Vector3 = (turned.inverse() * Vector3(footprint.size.x, 0, footprint.size.y)).abs() / 2.0
+			for side: float in [-1.0, 1.0] as Array[float]:
+				lanes.append(Transform3D(turned, center + turned * Vector3(side * (half.x + 0.6), 0, half.z + 2.5)))
+	# Where the floodlight posts used to stand, on the right.
+	lanes.append(Transform3D(Basis.IDENTITY, Vector3(26.5, 0, 29.3)))
+	lanes.append(Transform3D(Basis(Vector3.UP, PI), Vector3(-26.5, 0, -29.3)))
+	for lane: Transform3D in lanes:
+		for pitch: float in [0.0, 0.1, 0.35] as Array[float]:
+			player.look_yaw = lane.basis.get_euler().y
+			player.look_pitch = pitch
+			player.intent.move = Vector2.ZERO
+			player.teleport(lane.origin.clamp(Vector3(-29.5, 0, -29.5), Vector3(29.5, 0, 29.5)))
+			await _ticks(1)
+			player.intent.move = Vector2(0, 1)
+			var last: Vector3 = _camera_offset(rig, player)
+			for tick: int in 90:
+				await _ticks(1)
+				var now: Vector3 = _camera_offset(rig, player)
+				if now.distance_to(last) > CAMERA_STEP:
+					check(false, "%.2f m in one tick from %s, yaw %.1f, pitch %.2f, tick %d" % [
+							now.distance_to(last), lane.origin, player.look_yaw, pitch, tick])
+				worst = maxf(worst, now.distance_to(last))
+				last = now
+				clipped += int(_is_clipping(rig))
+	check(worst <= CAMERA_STEP, "worst step: %.2f m" % worst)
+	check_eq(clipped, 0, "never inside anything")
+	main.free()
+
+
+func test_turning_slowly_beside_obstacles_does_not_jerk_the_camera() -> void:
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	var rig: CameraRig = main.get_node("World/CameraRig")
+	main.set_physics_process(false)
+	_silence(main)
+	var worst: float = 0.0
+	var clipped: int = 0
+	# The corners of the stairwell, a generator, and beside the old floodlight post.
+	for place: Vector3 in [Vector3(-15.0, 0, -15.0), Vector3(-23.0, 0, -21.0), Vector3(13.5, 0, 19),
+			Vector3(26.5, 0, 27.5)] as Array[Vector3]:
+		for pitch: float in [0.0, 0.1, 0.35] as Array[float]:
+			player.look_yaw = 0.0
+			player.look_pitch = pitch
+			player.teleport(place)
+			await _ticks(1)
+			var last: Vector3 = _camera_in_view(rig, player)
+			var last_origin: Vector3 = _aim_in_view(player)
+			for step: int in 360:
+				player.look_yaw = -deg_to_rad(step)
+				await _ticks(1)
+				var now: Vector3 = _camera_in_view(rig, player)
+				worst = maxf(worst, now.distance_to(last))
+				last = now
+				check(_aim_in_view(player).is_equal_approx(last_origin), "the crosshair line does not move")
+				clipped += int(_is_clipping(rig))
+	check(worst <= CAMERA_STEP, "worst step: %.2f m" % worst)
+	check_eq(clipped, 0, "never inside anything")
+	main.free()
+
+
+## Turns at 10 rad/s with four frames per tick: the frames in between count too.
+func test_fast_turns_do_not_clip_between_ticks() -> void:
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	var rig: CameraRig = main.get_node("World/CameraRig")
+	var ticks_per_second: int = Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 15
+	var clipped: int = 0
+	for place: Vector3 in [Vector3(-15.0, 0, -15.0), Vector3(13.5, 0, 19)] as Array[Vector3]:
+		player.look_pitch = 0.35
+		player.teleport(place)
+		# At 60 frames and 15 ticks, this is as much per frame and per tick as at 240 and 60.
+		for frame: int in 300:
+			_mouse_motion(Vector2(10.0 / 240.0 / DesktopInput.RADIANS_PER_PIXEL, 0))
+			await tree.process_frame
+			clipped += int(_is_clipping(rig))
+	check_eq(clipped, 0, "frames inside something")
+	Engine.physics_ticks_per_second = ticks_per_second
+	main.free()
+
+
+## The shoulder does not check for collisions, so nothing drawn may be where it can go,
+## and nothing that the camera could enter may lack a collider.
+func test_the_shoulder_and_the_camera_have_room() -> void:
+	await _setup()
+	var arm: float = Vector2(CameraRig.DISTANCE, CameraRig.SHOULDER).length() + CameraRig.PROBE_RADIUS
+	var shoulder: float = CameraRig.SHOULDER + CameraRig.PROBE_RADIUS
+	var highest: float = CameraRig.HEIGHT - CameraRig.DISTANCE * sin(Player.MIN_PITCH) + CameraRig.PROBE_RADIUS
+	var space: PhysicsDirectSpaceState3D = _arena.get_world_3d().direct_space_state
+	var query: PhysicsPointQueryParameters3D = PhysicsPointQueryParameters3D.new()
+	query.collision_mask = Arena.LAYER_WORLD
+	var tall: int = 0
+	for box: Transform3D in _arena.get("_dark_boxes") as Array[Transform3D]:
+		var bounds: AABB = box * AABB(Vector3.ONE * -0.5, Vector3.ONE)
+		if bounds.end.y < CameraRig.HEIGHT - CameraRig.PROBE_RADIUS or bounds.position.y > highest:
+			continue
+		tall += 1
+		var center: Vector3 = bounds.get_center()
+		var outside: Vector2 = Vector2(
+				maxf(absf(center.x) - bounds.size.x / 2.0 - Arena.HALF_SIZE, 0.0),
+				maxf(absf(center.z) - bounds.size.z / 2.0 - Arena.HALF_SIZE, 0.0))
+		if outside != Vector2.ZERO:
+			check(outside.length() > arm, "%s is out of the camera's reach" % center)
+			continue
+		query.position = center
+		check(not space.intersect_point(query).is_empty(), "%s is solid" % center)
+		var zone: Rect2 = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
+		check((_arena.get("_footprints") as Array[Rect2]).any(func(footprint: Rect2) -> bool:
+			# The player's own radius keeps the shoulder a bit further.
+			return footprint.grow(0.4).encloses(zone.grow(shoulder))),
+				"%s is out of the shoulder's reach" % center)
+	check(tall > 4, "it did find the tall boxes")
+	_teardown()
 
 
 func test_the_camera_position_is_still_interpolated() -> void:
@@ -452,6 +573,42 @@ func _use_touch(main: Node) -> TouchInput:
 ## Pitch and yaw of the camera as rendered.
 func _shown_angles(rig: CameraRig) -> Vector3:
 	return rig.camera.get_global_transform_interpolated().basis.get_euler()
+
+
+## The game would shoot the player or push pieces around during the test.
+func _silence(main: Node) -> void:
+	main.get_node("World/GameSession").process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## From the player to the camera, as rendered.
+func _camera_offset(rig: CameraRig, player: Player) -> Vector3:
+	return rig.camera.get_global_transform_interpolated().origin \
+			- player.get_global_transform_interpolated().origin
+
+
+## The same, seen from the player's point of view, so that turning does not count.
+func _camera_in_view(rig: CameraRig, player: Player) -> Vector3:
+	return _camera_offset(rig, player) * Basis(Vector3.UP, player.look_yaw)
+
+
+func _aim_in_view(player: Player) -> Vector3:
+	return (CameraRig.aim_origin(player) - player.global_position) * Basis(Vector3.UP, player.look_yaw)
+
+
+## True if the rendered camera is inside a solid, or beyond one as seen from the
+## shoulder. The radius covers the corners of the near plane at 2.24:1.
+func _is_clipping(rig: CameraRig) -> bool:
+	var at: Vector3 = rig.camera.get_global_transform_interpolated().origin
+	var probe: SphereShape3D = SphereShape3D.new()
+	probe.radius = 0.25
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = probe
+	query.transform.origin = at
+	query.collision_mask = Arena.LAYER_WORLD
+	var space: PhysicsDirectSpaceState3D = rig.get_world_3d().direct_space_state
+	var sight: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			(rig.camera.get_parent() as Node3D).global_position, at, Arena.LAYER_WORLD)
+	return not space.intersect_shape(query, 1).is_empty() or not space.intersect_ray(sight).is_empty()
 
 
 func _on_screen(camera: Camera3D, point: Vector3) -> Vector2:
