@@ -47,6 +47,8 @@ var button_scale: float = 1.0:
 			button_scale = clampf(value, MIN_BUTTON_SCALE, MAX_BUTTON_SCALE)
 ## The touch buttons on the left, and moving on the right.
 var swap_sides: bool = false
+## Of a phone. Not until they say so.
+var vibration: bool = false
 
 
 static func default_quality() -> int:
@@ -70,6 +72,7 @@ func to_dict() -> Dictionary:
 		"auto_launch": auto_launch,
 		"button_scale": button_scale,
 		"swap_sides": swap_sides,
+		"vibration": vibration,
 	}
 
 
@@ -82,7 +85,7 @@ static func from_dict(d: Dictionary) -> SettingsData:
 	var saved_hands: Variant = d.get("hands")
 	if saved_hands is int and saved_hands >= Hands.BOTH and saved_hands <= Hands.RIGHT:
 		data.hands = saved_hands
-	for key: String in ["reduce_flashes", "hands_asked", "auto_launch", "swap_sides"]:
+	for key: String in ["reduce_flashes", "hands_asked", "auto_launch", "swap_sides", "vibration"]:
 		if d.get(key) is bool:
 			data.set(key, d[key])
 	data.sensitivity = _number(d.get("sensitivity"), MIN_SENSITIVITY, MAX_SENSITIVITY, data.sensitivity)

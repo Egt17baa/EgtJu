@@ -508,6 +508,44 @@ func test_it_asks_once_before_the_first_game() -> void:
 		_teardown()
 
 
+func test_it_asks_about_the_vibration_in_the_same_screen() -> void:
+	var samples: Array[int] = []
+	var real: Callable = ControlsMenu.vibrate
+	ControlsMenu.vibrate = func(milliseconds: int) -> void: samples.append(milliseconds)
+	await _load(SettingsData.new(), true)
+	var menu: MainMenu = _main.get("menu")
+	menu.call("_start", menu.new_pressed)
+	await _ticks(40)
+	var hands: HandsMenu = menu.get("_hands")
+	var row: Rect2 = hands.vibration_button.get_global_rect()
+	check(hands.vibration_button.is_visible_in_tree() and row.end.y <= hands.buttons[0].get_global_rect().position.y, "before the hands")
+	# From either end of the row.
+	await _tap(row.position + Vector2(30, 40))
+	check(Settings.data.vibration, "SÍ")
+	check_eq(samples, [60] as Array[int], "with a sample")
+	await _tap(row.end - Vector2(30, 40))
+	check(not Settings.data.vibration, "NO")
+	check_eq(samples.size(), 1, "which stays still")
+	check(hands.visible and not Settings.data.hands_asked, "still asking")
+	await _tap(row.get_center())
+	await _tap(hands.buttons[1].get_global_rect().get_center())
+	check(Settings.data.vibration and Settings.data.hands == SettingsData.Hands.LEFT, "both answers")
+	var controls: ControlsMenu = menu.settings_menu.controls_menu
+	samples.clear()
+	controls.vibration_button.pressed.emit()
+	check(not Settings.data.vibration and samples.is_empty(), "and it can be changed")
+	controls.vibration_button.pressed.emit()
+	check(Settings.data.vibration and samples == ([60] as Array[int]), "back")
+	_teardown()
+	await _load(SettingsData.new(), false)
+	menu = _main.get("menu")
+	menu.call("_start", menu.new_pressed)
+	hands = menu.get("_hands")
+	check(hands.visible and not hands.vibration_button.visible, "not on a computer")
+	_teardown()
+	ControlsMenu.vibrate = real
+
+
 func test_the_new_screens_fit() -> void:
 	for is_touch: bool in [true, false] as Array[bool]:
 		for hands: int in SettingsData.Hands.values() as Array[int]:
@@ -532,7 +570,10 @@ func test_the_new_screens_fit() -> void:
 					if not control is Label:
 						check(control.size.y >= NeonTheme.TOUCH_SIZE, "large enough")
 				if screen is HandsMenu:
+					check_eq((screen as HandsMenu).vibration_button.visible, is_touch, "the vibration")
 					for button: NeonButton in screen.buttons:
+						if not button.visible:
+							continue
 						var rect: Rect2 = button.get_global_rect()
 						check(rect.position.x < safe.position.x + 160.0 and rect.end.x > safe.end.x - 160.0, "within reach of any thumb")
 				else:
@@ -540,6 +581,7 @@ func test_the_new_screens_fit() -> void:
 					var is_both: bool = hands == SettingsData.Hands.BOTH
 					check_eq(controls.size_slider.is_visible_in_tree(), is_touch and is_both, "the size")
 					check_eq(controls.sides_button.is_visible_in_tree(), is_touch and is_both, "the sides")
+					check_eq(controls.vibration_button.is_visible_in_tree(), is_touch, "the vibration")
 					check_eq(controls.sensitivity_slider.is_visible_in_tree(), is_both, "the sensitivity")
 				screen.close()
 			_teardown()

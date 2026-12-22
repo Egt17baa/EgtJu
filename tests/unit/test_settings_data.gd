@@ -10,7 +10,7 @@ func test_defaults() -> void:
 	check_eq(data.sensitivity, 1.0)
 	check(data.volume > 0.0 and data.volume <= 1.0, "it sounds")
 	check_eq(data.hands, SettingsData.Hands.BOTH)
-	check(not data.is_one_handed() and not data.hands_asked and not data.auto_launch and not data.swap_sides,
+	check(not data.is_one_handed() and not data.hands_asked and not data.auto_launch and not data.swap_sides and not data.vibration,
 			"the controls of 0.2.0")
 	check_eq(data.button_scale, 1.0)
 
@@ -18,10 +18,10 @@ func test_defaults() -> void:
 func test_goes_through_a_dictionary() -> void:
 	var data: SettingsData = SettingsData.from_dict(
 			{"quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0,
-			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true})
+			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true, "vibration": true})
 	check_eq(data.to_dict(), {"quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
 			"music_volume": 0.5, "voice_volume": 0.0, "hands": 2, "hands_asked": true, "auto_launch": true,
-			"button_scale": 1.5, "swap_sides": true})
+			"button_scale": 1.5, "swap_sides": true, "vibration": true})
 	check(data.is_one_handed(), "the right one")
 	check_eq(SettingsData.from_dict(data.to_dict()).to_dict(), data.to_dict())
 
@@ -32,7 +32,7 @@ func test_nonsense_becomes_the_default() -> void:
 		var data: SettingsData = SettingsData.from_dict(
 				{"quality": bad, "reduce_flashes": bad, "sensitivity": bad, "volume": bad,
 				"music_volume": bad, "voice_volume": bad, "hands": bad, "hands_asked": bad, "auto_launch": bad,
-				"button_scale": bad, "swap_sides": bad})
+				"button_scale": bad, "swap_sides": bad, "vibration": bad})
 		check_eq(data.to_dict(), defaults, str(bad))
 	check_eq(SettingsData.from_dict({}).to_dict(), defaults)
 	check_eq(SettingsData.from_dict({"quality": 1.5}).to_dict(), defaults)

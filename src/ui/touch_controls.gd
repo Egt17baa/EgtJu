@@ -7,7 +7,7 @@ const ABSORB_COLOR: Color = NeonTheme.VIOLET
 const LAUNCH_COLOR: Color = NeonTheme.CYAN
 ## Of the buttons as they come. It changes with them, down to what can be read.
 const FONT_SIZE: float = 24.0
-const LEAST_FONT_SIZE: int = 21
+const LEAST_FONT_SIZE: int = 19
 ## Turning the phone around swaps the notch side without resizing anything,
 ## so the safe area is checked every so often.
 const AREA_CHECK_SECONDS: float = 0.5
