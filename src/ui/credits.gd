@@ -30,10 +30,10 @@ const SECTIONS: Array[Array] = [
 	["Materiales", "Obra derivada: muchos de los materiales originales de Substance Painter "
 			+ "de esa demostración fueron cedidos amablemente por GameTextures.com\n"
 			+ "https://gametextures.com"],
-	["Paredes, suelos y puertas", "Modular Sci-Fi MegaKit y Sci-Fi Essentials Kit, de Quaternius\n"
+	["Paredes, suelos y puertas", "Modular SciFi MegaKit, de Quaternius\n"
 			+ "Licencia CC0 1.0, dominio público\n"
 			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
-			+ "Origen: https://quaternius.com"],
+			+ "Origen: https://quaternius.com/packs/modularscifimegakit.html"],
 	["Motor", "Godot Engine, licencia MIT\n"
 			+ "© 2014-presente, los colaboradores de Godot Engine\n"
 			+ "© 2007-2014, Juan Linietsky y Ariel Manzur\n"

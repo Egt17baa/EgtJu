@@ -1,16 +1,25 @@
 # Vórtice
 
-Juego de acción 3D neón en tercera persona para Android y Windows. Estás en una azotea, de noche, y llevas un agujero negro contigo: absorbe chatarra, haz que orbite a tu alrededor y lánzala contra los drones.
+Juego de acción 3D en tercera persona para Android y Windows. Eres un robot en una estación espacial, a un paso de un agujero negro, y llevas otro pequeño contigo: absorbe chatarra, haz que orbite a tu alrededor y lánzala contra las máquinas que te atacan.
 
 Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 
-**Estado:** prototipo 0.1.0. Un jugador, una azotea, un tipo de dron y oleadas sin fin, con récord local. El cooperativo vendrá después.
+> **Aviso de fotosensibilidad.** El juego tiene destellos, explosiones y luces intensas que pueden molestar o provocar crisis a personas con epilepsia fotosensible. En **Ajustes** puedes activar **Reducir destellos**: los baja, pero **no los elimina**, y no es una garantía médica. Si has tenido alguna crisis o tienes dudas, consulta a un médico antes de jugar. Si notas mareo, visión alterada o espasmos, deja de jugar.
+
+**Estado:** versión 0.2.0, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
+
+- **Historia:** una campaña en tres capítulos, con mejoras a elegir, un jefe y dos finales. Dura entre 10 y 15 minutos y se guarda sola.
+- **Modo infinito:** oleadas sin fin y un récord que batir. Se abre al terminar la historia.
+
+> **Sin destripes:** `data/campaign_es.json` y `docs/historia-biblia.md` contienen la historia entera, con los finales, y el resto de `docs/` cuenta partes. No los abras si quieres descubrirla jugando.
 
 ## Cómo se juega
 
 - La chatarra que orbita te protege: un disparo enemigo destruye la pieza más ligera en lugar de herirte.
 - Cuanta más carga llevas, más daño haces al lanzar, pero te mueves más despacio.
-- Si te pasas de la capacidad, el vórtice estalla a los 2 segundos: te hiere y lo suelta todo.
+- Si te pasas de la capacidad, el vórtice estalla al cabo de unos segundos: te hiere y lo suelta todo.
+- Si algo se pone rojo, está a punto de atacar: muévete.
+- Si caes en la historia, repites solo ese combate.
 
 | Acción | Android | Windows (teclado y ratón) | Mando |
 |---|---|---|---|
@@ -18,9 +27,11 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 | Mirar y apuntar | Arrastra el pulgar derecho | Ratón | Stick derecho |
 | Absorber | Botón ABSORBER | Clic derecho | LT |
 | Lanzar | Botón LANZAR | Clic izquierdo | RT |
+| Seguir leyendo | Toca la pantalla | Clic izquierdo, Intro o espacio | A |
+| Saltar una escena o conversación | Botón SALTAR | Tab, o el botón SALTAR | Y |
 | Pausa y ajustes | Botón o gesto de volver atrás | Esc | Start |
 
-En los ajustes puedes cambiar la calidad, la sensibilidad y el volumen, y **reducir los destellos**. El juego tiene luces y destellos intensos: actívalo si te molestan. Si eres fotosensible, ten en cuenta que esa opción los reduce, pero no los elimina.
+El entrenamiento se salta desde la pausa. En los ajustes puedes cambiar la calidad, la sensibilidad y los volúmenes, y reducir los destellos.
 
 ## Instalación
 
@@ -36,7 +47,7 @@ Necesitas Android 15 o posterior y un móvil de 64 bits (arm64).
 
 La aplicación no pide ningún permiso.
 
-**Actualizar.** Instala la versión nueva encima de la anterior. Android solo lo permite si las dos están firmadas con la misma clave. Los prototipos usan una clave provisional, así que al pasar a una versión firmada con la definitiva verás un error de conflicto: tendrás que desinstalar primero, y **eso borra tu récord y tus ajustes**.
+**Actualizar.** Instala la versión nueva encima de la anterior, sin desinstalar: conservas tu partida, tu récord y tus ajustes. Android solo lo permite si las dos están firmadas con la misma clave. La 0.1.0 y la 0.2.0 usan la misma, que es provisional. Al pasar a una versión firmada con la definitiva verás un error de conflicto: tendrás que desinstalar primero, y **eso borra tu partida, tu récord y tus ajustes**.
 
 ### Windows
 
@@ -44,7 +55,7 @@ Hecho para Windows 11 de 64 bits (x86-64). No hay instalador: descarga `vortice.
 
 SmartScreen mostrará «Windows protegió su PC», porque el archivo no lleva una firma digital de pago. Si el hash coincide, pulsa **Más información** y luego **Ejecutar de todas formas**.
 
-El récord y los ajustes se guardan en `%APPDATA%\Godot\app_userdata\Vórtice`. Para desinstalar, borra el `.exe` y esa carpeta.
+La partida, el récord y los ajustes se guardan en `%APPDATA%\Godot\app_userdata\Vórtice`. Para actualizar, cambia el `.exe` por el nuevo. Para desinstalar, borra el `.exe` y esa carpeta.
 
 ## Comprobar la descarga
 
@@ -74,7 +85,7 @@ El hash indica que la descarga es la misma que se publicó. No protege si alguie
 
 ## Privacidad
 
-El juego no se conecta a internet, no tiene cuentas, telemetría ni publicidad, y no recoge ningún dato. El récord y los ajustes no salen de tu dispositivo.
+El juego no se conecta a internet, no tiene cuentas, telemetría ni publicidad, y no recoge ningún dato. La partida, el récord y los ajustes no salen de tu dispositivo.
 
 ## Compilar
 
@@ -85,7 +96,8 @@ tools/test.sh               # pruebas
 tools/build.sh windows      # build/vortice.exe
 tools/build.sh android      # build/vortice.apk
 tools/verify_builds.sh      # comprueba los dos paquetes
-tools/smoke_test.sh DIR     # arranca el contenido de los dos y guarda capturas
+tools/smoke_test.sh DIR     # arranca el contenido de los dos en cada sala y guarda capturas
+tools/play_campaign.sh       # un robot juega la historia entera; sin argumentos, explica cómo
 ```
 
 `build.sh` verifica cada paquete, crea su `.sha256` y borra el resultado si algo falla. Cada paquete lleva dentro el commit del que sale, y `verify_builds.sh` rechaza los que no son del commit actual.
@@ -120,7 +132,15 @@ tools/build.sh android
 
 Vórtice es software libre bajo la [GNU AGPL-3.0](LICENSE). Puedes usarlo, estudiarlo, modificarlo y compartirlo. Si distribuyes una versión modificada, o la ofreces a través de una red, tienes que dar también su código con la misma licencia.
 
-Los shaders, parte de los modelos y la mayoría de los sonidos se generan con código de este repositorio. El resto de modelos, texturas, sonidos y la música son de otros autores, con licencias CC-BY 3.0 y CC0: sus créditos están en la carpeta de cada uno, dentro de `assets/`, y en los créditos del juego. Los paquetes incluyen el motor [Godot](https://godotengine.org/license), con licencia MIT, y componentes de terceros con las suyas. Todos los avisos están en [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), que también va dentro de cada paquete. Si cambia la versión de Godot, se regenera con:
+Los shaders y muchos de los sonidos se generan con código de este repositorio. El resto es de otros autores:
+
+- **Personaje, robots, objetos, reactor, animaciones y otros sonidos:** «[Third Person Shooter Demo](https://github.com/godotengine/tps-demo)» de Godot Engine, de Juan Linietsky y Fernando Miguel Calabró, con licencia [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). Muchos de sus materiales los cedió [GameTextures.com](https://gametextures.com).
+- **Música:** Christian Fernando Perucchi, de la misma demostración y con la misma licencia.
+- **Paredes, suelos y puertas:** [Modular SciFi MegaKit](https://quaternius.com/packs/modularscifimegakit.html), de Quaternius, con licencia CC0 1.0.
+
+Todos están modificados para Vórtice. El origen exacto y los cambios están en el `SOURCE.txt` de cada carpeta de `assets/`, y los créditos, también dentro del juego.
+
+Los paquetes incluyen el motor [Godot](https://godotengine.org/license), con licencia MIT, y componentes de terceros con las suyas. Todos los avisos están en [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), que también va dentro de cada paquete. Si cambian la versión de Godot o los recursos, se regenera con:
 
 ```sh
 godot --headless --path . -s res://tools/third_party_licenses.gd
