@@ -53,11 +53,10 @@ func _process(delta: float) -> void:
 	var real: float = delta / Engine.time_scale
 	_wait -= real
 	_quiet_time += real
-	is_talking = _quiet_time < 0.8 or _boxes.any(func(box: Control) -> bool: return box.is_visible_in_tree())
+	is_talking = _quiet_time < 0.8 or _boxes.any(func(box: Control) -> bool: return box.call(&"has_text"))
 
 
-## Something with the signal typed() of DialogueBox, which is only visible while it is
-## being read.
+## Something with typed() and has_text(), as DialogueBox.
 func listen(box: Control, volume_db: float = 0.0) -> void:
 	_boxes.append(box)
 	box.connect(&"typed", _on_typed.bind(volume_db))

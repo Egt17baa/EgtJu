@@ -176,6 +176,11 @@ func show_line(line: Dictionary, is_caption: bool = false) -> void:
 	line_shown.emit(speaker, _text.text)
 
 
+## If there are words on the screen: some shots of the story have none.
+func has_text() -> bool:
+	return is_visible_in_tree() and _panel.visible
+
+
 func is_complete() -> bool:
 	return _text.text.is_empty() or _letters >= _text.text.length()
 

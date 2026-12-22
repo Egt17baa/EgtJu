@@ -75,6 +75,10 @@ func interrupt(speaker: StringName, text: String) -> void:
 	say(speaker, text)
 
 
+func has_text() -> bool:
+	return is_visible_in_tree()
+
+
 func is_busy() -> bool:
 	return visible
 

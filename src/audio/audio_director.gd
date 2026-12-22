@@ -13,6 +13,7 @@ const LEAST_GAP: float = 0.045
 const LEVEL_DB: float = -3.0
 const PITCH_SPREAD: float = 0.09
 const HUM_DB: float = -16.0
+const BEEP_DB: float = -7.0
 const CORE_DB: float = -9.0
 ## The air of each place, by the name of its class: volume in dB, speed and echo. Outside
 ## there is none.
@@ -55,6 +56,8 @@ var _ambient: AudioStreamPlayer = AudioStreamPlayer.new()
 ## The voice of the vortex, which rises with the load.
 var _hum: AudioStreamPlayer = AudioStreamPlayer.new()
 var _core: AudioStreamPlayer3D = create_voice()
+## Of the overload: no other sound can take it.
+var _beep: AudioStreamPlayer3D = create_voice()
 var _air: Vector3 = ANY_PLACE
 var _ambient_db: float = AudioMix.SILENCE_DB
 var _pull: float = 0.0
@@ -72,6 +75,7 @@ func _ready() -> void:
 		_voices.append(voice)
 	_core.unit_size = 20.0
 	add_child(_core)
+	add_child(_beep)
 	for loop: AudioStreamPlayer in [_ambient, _hum] as Array[AudioStreamPlayer]:
 		loop.volume_db = AudioMix.SILENCE_DB
 		loop.bus = AudioMix.EFFECTS
@@ -118,7 +122,7 @@ func _notification(what: int) -> void:
 		for loop: Node in find_children("*", "AudioStreamPlayer", true, false) + find_children("*", "AudioStreamPlayer3D", true, false):
 			loop.call(&"stop")
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED] and is_inside_tree():
-		music.hold(not music.can_process())
+		music.hold(false)
 
 
 func _process(delta: float) -> void:
@@ -151,10 +155,10 @@ static func create_voice() -> AudioStreamPlayer3D:
 
 
 ## Plays it somewhere, each time at a slightly different pitch. With no free voice
-## it takes the one that has been playing the longest.
-func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+## it takes the one that has been playing the longest. always: even right after another.
+func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, always: bool = false) -> void:
 	var stream: AudioStreamWAV = SoundBank.sound(kind)
-	if stream == null or _clock - _last_played.get(kind, -LEAST_GAP) < LEAST_GAP:
+	if stream == null or (not always and _clock - _last_played.get(kind, -LEAST_GAP) < LEAST_GAP):
 		return
 	_last_played[kind] = _clock
 	var place: int = maxi(_voices.find_custom(
@@ -184,6 +188,9 @@ func play_flat(kind: StringName, volume_db: float = 0.0, pitch: float = 1.0) -> 
 func stop_all() -> void:
 	for voice: AudioStreamPlayer3D in _voices:
 		voice.stop()
+	for voice: AudioStreamPlayer in _flats:
+		voice.stop()
+	_beep.stop()
 	enemies.stop_all()
 	_pull = 0.0
 	_warning_time = 0.0
@@ -232,7 +239,12 @@ func _warn(delta: float) -> void:
 	if _warning_time <= 0.0:
 		var progress: float = vortex.model.overload_progress()
 		_warning_time = lerpf(WARNING_SECONDS.x, WARNING_SECONDS.y, progress)
-		play(&"overload", vortex.global_position, -4.0, 1.0 + progress * 0.35)
+		_beep.stream = SoundBank.sound(&"overload")
+		_beep.global_position = vortex.global_position
+		_beep.volume_db = BEEP_DB
+		_beep.pitch_scale = (1.0 + progress * 0.35) * tempo()
+		if _beep.stream != null:
+			_beep.play()
 
 
 ## The faster, the longer the steps, and the harder.
@@ -273,8 +285,8 @@ func _on_impacted(piece: Debris, _target: Node3D, at: Vector3) -> void:
 
 
 func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
-	play(&"explosion", at, 4.0 if last_of_wave else 0.0, 0.8 if last_of_wave else 1.1)
-	play(&"robot_blast", at, 1.0 if last_of_wave else -4.0, 0.85 if last_of_wave else 1.15)
+	play(&"explosion", at, 4.0 if last_of_wave else 0.0, 0.8 if last_of_wave else 1.1, last_of_wave)
+	play(&"robot_blast", at, 1.0 if last_of_wave else -4.0, 0.85 if last_of_wave else 1.15, last_of_wave)
 
 
 func _on_player_hurt(_amount: float) -> void:

@@ -32,6 +32,8 @@ var _next: StringName = &""
 var _wait: float = 0.0
 var _duck: float = 0.0
 var _cutoff: float = AudioMix.OPEN_HZ
+## In the background. What is held says that it does not play, so nothing may be started.
+var _is_held: bool = false
 
 
 func _ready() -> void:
@@ -46,6 +48,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _is_held:
+		return
 	var real: float = delta / Engine.time_scale
 	if not _next.is_empty():
 		_wait -= real
@@ -83,10 +87,12 @@ func playing() -> Array[StringName]:
 	return found
 
 
-## Stops in the background, where nobody calls _process().
+## Stops in the background, even where the game does not pause: in the menu.
 func hold(is_held: bool) -> void:
+	_is_held = is_held
 	for layer: StringName in _players:
-		_players[layer].stream_paused = is_held
+		# Back to a pause, it is the pause that holds it.
+		_players[layer].stream_paused = is_held or not can_process()
 
 
 func _enter(to: StringName) -> void:

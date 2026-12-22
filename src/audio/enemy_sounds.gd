@@ -7,7 +7,8 @@ extends Node3D
 ## The guardian is in another phase.
 signal phase_changed(phase: int)
 
-const ALARMS: int = 6
+## To begin with. If there are more warnings at once, there are more players.
+const ALARMS: int = 8
 const HOVERS: int = 3
 ## Of the warning, in dB: when it starts, and right before the shot.
 const ALARM_DB: Vector2 = Vector2(-13.0, -5.0)
@@ -52,9 +53,7 @@ var _hover_time: float = 0.0
 
 func _ready() -> void:
 	for i: int in ALARMS:
-		var alarm: Alarm = Alarm.new()
-		alarm.player = _add_player(1.2)
-		_alarms.append(alarm)
+		_add_alarm()
 	for i: int in HOVERS:
 		_hovers.append(_add_player(1.0))
 		_hovering.append(null)
@@ -131,9 +130,12 @@ func _on_fired(_origin: Vector3, _direction: Vector3, enemy: Node3D) -> void:
 			alarm.player.stop()
 
 
-func _on_charging_started(enemy: Node3D) -> void:
+## TODO(merge of the enemies): seconds always comes, and KINDS only needs its speeds.
+func _on_charging_started(enemy: Node3D, seconds: float = 0.0) -> void:
 	var kind: Vector2 = KINDS.get(kind_of(enemy), KINDS[&"Drone"])
-	_start_alarm(enemy, enemy.global_position, kind.y * (enemy.get(&"warning") as float), kind.x)
+	if seconds <= 0.0:
+		seconds = kind.y * (enemy.get(&"warning") as float)
+	_start_alarm(enemy, enemy.global_position, seconds, kind.x)
 	if kind_of(enemy) != &"Drone":
 		audio.play(&"robot_charge", enemy.global_position, -9.0, 1.15 if kind.x == 1.0 else 0.75)
 
@@ -186,14 +188,8 @@ func _start_alarm(enemy: Node3D, at: Vector3, seconds: float, pitch: float) -> v
 	var stream: AudioStream = SoundBank.sound(&"alert")
 	if stream == null:
 		return
-	# With none free, the one that is furthest into its warning has been heard already.
-	var chosen: Alarm = _alarms[0]
-	for alarm: Alarm in _alarms:
-		if not alarm.player.playing:
-			chosen = alarm
-			break
-		if alarm.time / alarm.seconds > chosen.time / chosen.seconds:
-			chosen = alarm
+	var free: int = _alarms.find_custom(func(alarm: Alarm) -> bool: return not alarm.player.playing)
+	var chosen: Alarm = _alarms[free] if free != -1 else _add_alarm()
 	chosen.enemy = enemy
 	chosen.seconds = seconds
 	chosen.time = 0.0
@@ -254,6 +250,13 @@ func _choose_hovers() -> void:
 
 func _speed(enemy: Node3D) -> float:
 	return (enemy as CharacterBody3D).velocity.length()
+
+
+func _add_alarm() -> Alarm:
+	var alarm: Alarm = Alarm.new()
+	alarm.player = _add_player(1.2)
+	_alarms.append(alarm)
+	return alarm
 
 
 func _add_player(panning: float) -> AudioStreamPlayer3D:

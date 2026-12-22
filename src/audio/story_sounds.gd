@@ -52,21 +52,27 @@ func _process(delta: float) -> void:
 func _refresh(is_new: bool = false) -> void:
 	if campaign != null and campaign.is_active():
 		if campaign.title.is_blocking():
-			_step = &""
+			_leave()
 			audio.music.change(&"title")
 			return
 		var step: StringName = campaign.model.current()["id"]
 		if step != _step or is_new:
 			_step = step
+			_motif = &""
 			_shot = &""
 			_wave = 1
 			audio.music.change(Score.STEPS.get(step, audio.music.mood))
 	elif session.is_waiting or not session.is_endless:
-		_step = &""
+		_leave()
 		audio.music.change(&"menu")
 	else:
-		_step = &""
+		_leave()
 		audio.music.change(Score.endless(session.director.wave))
+
+
+func _leave() -> void:
+	_step = &""
+	_motif = &""
 
 
 func _on_shot_started(index: int) -> void:
@@ -92,6 +98,8 @@ func _on_shot_started(index: int) -> void:
 
 
 func _on_line_shown(speaker: StringName, text: String) -> void:
+	# The first line comes before the director says that the step has changed.
+	_refresh()
 	if text == SILENT_LINE:
 		audio.music.change(&"hush")
 	_motif = Score.motif_for(speaker, text)
