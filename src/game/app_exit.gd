@@ -6,6 +6,9 @@ extends RefCounted
 
 ## On a phone nobody waits longer than this for a game to close, in milliseconds.
 const PATIENCE: int = 2000
+## What the audio thread needs to let go of what was playing, in seconds of real time.
+## Without it, the engine complains about resources that are still in use.
+const SOUND_SECONDS: float = 0.1
 
 static var is_leaving: bool = false
 
@@ -22,6 +25,7 @@ static func quit(tree: SceneTree, code: int = 0) -> void:
 		# There is nothing left to lose.
 		OS.kill(OS.get_process_id())
 		return
+	await tree.create_timer(SOUND_SECONDS, true, false, true).timeout
 	tree.quit(code)
 
 

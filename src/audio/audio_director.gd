@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 	_walk(delta)
 
 
-## Null while it is still being made.
+## Null while it is still being loaded.
 static func sound(kind: StringName) -> AudioStreamWAV:
 	return SoundBank.sound(kind)
 

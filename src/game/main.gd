@@ -243,6 +243,7 @@ func _on_close_requested() -> void:
 ## What was pressed or moved over the loading screen is not for the game.
 func _on_uncovered() -> void:
 	is_loaded = true
+	SoundBank.finish()
 	_input_source.reset()
 	if mode == Mode.MENU:
 		menu.open()

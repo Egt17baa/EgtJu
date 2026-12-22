@@ -91,5 +91,5 @@ func test_the_endless_mode_grows() -> void:
 
 
 func _check_sound(kind: StringName, is_music: bool) -> void:
-	check(Synth.SECONDS.has(kind) or SoundBank.SAMPLES.has(kind) or (is_music and MusicDirector.TRACKS.has(kind)),
+	check(kind in SoundBank.BAKED or kind in SoundBank.SAMPLES or (is_music and kind in SoundBank.TRACKS),
 			"%s exists" % kind)

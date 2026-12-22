@@ -4,14 +4,6 @@ extends Node
 ## only a change of their volumes: the ones that come in start on the beat of what was
 ## playing, and the ones that leave stop once they cannot be heard.
 
-const TRACKS: Dictionary[StringName, AudioStream] = {
-	&"menu_music": preload("res://assets/godot_tps_demo/audio/menu_music.ogg"),
-	&"level_low": preload("res://assets/godot_tps_demo/audio/level_low.ogg"),
-	&"level_high": preload("res://assets/godot_tps_demo/audio/level_high.ogg"),
-	&"menu_strings": preload("res://assets/godot_tps_demo/audio/menu_strings.ogg"),
-	&"menu_return": preload("res://assets/godot_tps_demo/audio/menu_return.ogg"),
-	&"menu_theme": preload("res://assets/godot_tps_demo/audio/menu_theme.ogg"),
-}
 ## While someone talks, and how fast it goes down and comes back, in dB per second.
 const DUCK_DB: float = -5.0
 const DUCK_RATE: float = 18.0
@@ -130,9 +122,9 @@ func _mix(real: float) -> void:
 
 func _start(layer: StringName, volume_db: float) -> void:
 	var about: Dictionary = Score.LAYERS[layer]
-	var stream: AudioStream = TRACKS.get(about["stream"], SoundBank.sound(about["stream"]))
+	var stream: AudioStream = SoundBank.stream(about["stream"])
 	if stream == null:
-		# It is still being made.
+		# It is still being loaded.
 		return
 	_players[layer].stream = stream
 	_levels[layer] = 0.0

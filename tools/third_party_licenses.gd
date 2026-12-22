@@ -5,6 +5,8 @@ extends SceneTree
 
 const OUT: String = "res://THIRD_PARTY_LICENSES.txt"
 const ASSETS: String = "res://assets"
+## Our own work, under the license of the game.
+const OWN: String = "vortice"
 const RULE: String = "\n\n================================================================================\n"
 ## Added by the Android export template, so the engine does not list them.
 const ANDROID_LIBRARIES: String = """The Android package also includes these libraries, under the Apache License 2.0
@@ -24,6 +26,8 @@ func _initialize() -> void:
 			+ "\ncredits come first, then the license of the engine, its components and the full text"
 			+ "\nof their licenses. Not every component is in every package.")
 	for folder: String in DirAccess.get_directories_at(ASSETS):
+		if folder == OWN:
+			continue
 		var place: String = ASSETS.path_join(folder)
 		parts.append("%s\n\n%s\n\nLicense, as published by its authors:\n\n%s" % [place.trim_prefix("res://"),
 				_read(place.path_join("SOURCE.txt")), _read(place.path_join("LICENSE"))])

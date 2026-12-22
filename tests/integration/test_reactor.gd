@@ -106,6 +106,9 @@ func test_assets_are_credited_and_light() -> void:
 	for folder: String in DirAccess.get_directories_at(ASSETS):
 		var source: String = FileAccess.get_file_as_string(ASSETS.path_join(folder).path_join("SOURCE.txt")).strip_edges()
 		check(source.contains("http"), "%s says where it comes from" % folder)
+		if folder == "vortice":
+			check(source.contains("AGPL-3.0"), "our own work, with the license of the game")
+			continue
 		check(FileAccess.file_exists(ASSETS.path_join(folder).path_join("LICENSE")), "%s has its license" % folder)
 		check(not source.is_empty() and notices.contains(source),
 				"THIRD_PARTY_LICENSES.txt credits %s; run tools/third_party_licenses.gd" % folder)

@@ -1,63 +1,66 @@
 class_name SoundBank
 extends RefCounted
-## Every short sound, by its name: the ones of the demo and the ones that Synth makes,
-## which are rendered in another thread during the first moments. They are kept for as
-## long as the app runs, so that nothing is loaded in the middle of a fight.
+## Every sound and every piece of music, by its name. They are loaded in another thread
+## behind the loading screen, and kept for as long as the app runs, so that nothing is
+## loaded in the middle of a fight.
 
-const SAMPLES: Dictionary[StringName, AudioStreamWAV] = {
-	&"door": preload("res://assets/godot_tps_demo/audio/door.wav"),
-	&"robot_shot": preload("res://assets/godot_tps_demo/audio/robot_shot.wav"),
-	&"robot_hit": preload("res://assets/godot_tps_demo/audio/robot_hit.wav"),
-	&"robot_charge": preload("res://assets/godot_tps_demo/audio/robot_charge.wav"),
-	&"robot_step": preload("res://assets/godot_tps_demo/audio/robot_step.wav"),
-	&"robot_blast": preload("res://assets/godot_tps_demo/audio/robot_blast.wav"),
-	&"step": preload("res://assets/godot_tps_demo/audio/step.wav"),
-	&"land": preload("res://assets/godot_tps_demo/audio/land.wav"),
-	&"shot_end": preload("res://assets/godot_tps_demo/audio/shot_end.wav"),
-}
+const DEMO: String = "res://assets/godot_tps_demo/audio/%s.wav"
+const TRACK: String = "res://assets/godot_tps_demo/audio/%s.ogg"
+const OWN: String = "res://assets/vortice/audio/%s.wav"
+## From the demo.
+const SAMPLES: Array[StringName] = [&"door", &"robot_shot", &"robot_hit", &"robot_charge", &"robot_step",
+		&"robot_blast", &"step", &"land", &"shot_end"]
+const TRACKS: Array[StringName] = [&"menu_music", &"level_low", &"level_high", &"menu_strings", &"menu_return",
+		&"menu_theme"]
+## Made by tools/bake_audio.gd.
+const BAKED: Array[StringName] = [&"press", &"focus", &"absorb", &"pad_echo", &"pad_home", &"bells", &"voice_eco",
+		&"voice_log", &"motif", &"motif_home", &"title", &"ambient", &"klaxon", &"servo", &"goal", &"glove", &"launch",
+		&"impact", &"shield", &"explosion", &"hurt", &"burst", &"overload", &"alert", &"voice_sentinel",
+		&"voice_ibarra", &"voice_vega", &"voice_vega_4", &"voice_guardian", &"hover", &"drone_shot", &"cleared",
+		&"upgrade", &"core", &"pulse_level", &"pulse_menu", &"heavy_step", &"roar", &"cage_close", &"cage_open",
+		&"choice"]
 
-static var _made: Dictionary[StringName, AudioStreamWAV] = {}
-static var _task: int = -1
-static var _is_quitting: bool = false
+static var _bank: Dictionary[StringName, AudioStream] = {}
+## The files that are still being loaded.
+static var _paths: Dictionary[StringName, String] = {}
 
 
-## Null while it is still being made.
+## Null until everything has been loaded, and for a name that does not exist.
+static func stream(kind: StringName) -> AudioStream:
+	return _bank.get(kind) if is_complete() else null
+
+
+## The ones that are not music.
 static func sound(kind: StringName) -> AudioStreamWAV:
-	return SAMPLES.get(kind, _made.get(kind))
+	return stream(kind) as AudioStreamWAV
 
 
 static func is_complete() -> bool:
-	return _made.size() == Synth.SECONDS.size()
+	return _paths.is_empty() and not _bank.is_empty()
 
 
 static func start() -> void:
-	_is_quitting = false
-	if _task == -1 and not is_complete():
-		_task = WorkerThreadPool.add_task(_render_all, false, "Synth")
+	if not _paths.is_empty() or is_complete():
+		return
+	for about: Array in [[SAMPLES, DEMO], [BAKED, OWN], [TRACKS, TRACK]] as Array[Array]:
+		for kind: StringName in about[0]:
+			_paths[kind] = (about[1] as String) % kind
+			ResourceLoader.load_threaded_request(_paths[kind])
 
 
-## Call it now and then: a task that nobody waits for is never freed.
+## Takes what is ready.
 static func check() -> void:
-	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
-		finish()
+	for kind: StringName in _paths.keys():
+		if ResourceLoader.load_threaded_get_status(_paths[kind]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_take(kind)
 
 
-## The engine must not close with the thread at work.
+## Waits for whatever is left.
 static func finish() -> void:
-	if _task != -1:
-		_is_quitting = true
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	for kind: StringName in _paths.keys():
+		_take(kind)
 
 
-## In the other thread. The bank belongs to the main one, which gets each sound as
-## soon as it is ready.
-static func _render_all() -> void:
-	for kind: StringName in Synth.SECONDS:
-		if _is_quitting:
-			return
-		_store.call_deferred(kind, Synth.render(kind))
-
-
-static func _store(kind: StringName, wav: AudioStreamWAV) -> void:
-	_made[kind] = wav
+static func _take(kind: StringName) -> void:
+	_bank[kind] = ResourceLoader.load_threaded_get(_paths[kind])
+	_paths.erase(kind)

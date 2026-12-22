@@ -1,14 +1,14 @@
 class_name Synth
 extends RefCounted
 ## Makes from formulas every sound that is not in assets/: the effects are here, the
-## voices in SynthVoices and the music in SynthMusic. It takes a while, so SoundBank
-## calls it from another thread: nothing here touches shared state.
+## voices in SynthVoices and the music in SynthMusic. tools/bake_audio.gd
+## writes them to assets/vortice/audio, and none of this goes into the game.
 ## The speaker of a phone plays almost nothing below 200 Hz, so even the deepest
 ## sounds carry something above that.
 
 const RATE: int = 22050
 const PEAK: float = 0.88
-## Length of each one. They are made in this order, so what is heard first goes first.
+## Length of each one.
 const SECONDS: Dictionary[StringName, float] = {
 	&"press": 0.12,
 	&"focus": 0.06,
