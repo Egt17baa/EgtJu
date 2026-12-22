@@ -39,6 +39,7 @@ const SPAWN_MIN_DISTANCE: float = 13.0
 const SPAWN_MAX_DISTANCE: float = 26.0
 const SPAWN_MARGIN: float = 3.0
 const SPAWN_ATTEMPTS: int = 24
+const SETTLE_TICKS: int = 3
 const SPAWN_AHEAD: float = 9.0
 ## Kills no further apart than this count as one stroke.
 const MULTI_KILL_SECONDS: float = 0.7
@@ -96,6 +97,8 @@ var _zones: Array[StrikeZone] = []
 ## Where the walkers and the guardian fit. Made when it is first needed in each place.
 var _ground: WalkGrid
 var _guardian_ground: WalkGrid
+## Ticks until the physics knows the new place.
+var _settling: int = SETTLE_TICKS
 var _multi_kill: int = 0
 var _multi_kill_time: float = 0.0
 var _supply_time: float = 0.0
@@ -126,6 +129,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_settling -= 1
+	if _settling == 0:
+		# Now, behind the title, and not when the first enemy comes.
+		ground()
 	if is_over or is_waiting:
 		return
 	health.tick(delta)
@@ -169,6 +176,7 @@ func go_to(level: StringName) -> void:
 	arena = next
 	_ground = null
 	_guardian_ground = null
+	_settling = SETTLE_TICKS
 	spawner.arena = next
 	spawner.restock()
 	place_changed.emit()
@@ -285,7 +293,7 @@ func stage_guardian(pose: StringName) -> void:
 
 ## Where they can walk in this place. The physics must have seen it.
 func ground() -> WalkGrid:
-	if _ground == null:
+	if _ground == null or _ground.is_empty():
 		_ground = _survey(player.global_position, Walker.CLEARANCE)
 	return _ground
 
