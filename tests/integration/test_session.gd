@@ -92,6 +92,80 @@ func test_a_shot_spends_a_piece_or_hurts() -> void:
 	_teardown()
 
 
+## A running player can step over the point where a shot is.
+func test_well_aimed_shots_hurt_a_running_player() -> void:
+	await _setup()
+	_player.set_physics_process(false)
+	for running: Vector3 in [Vector3.ZERO, Vector3(0, 0, -9), Vector3(0, 0, 9), Vector3(9, 0, 0),
+			Vector3(6.4, 0, -6.4)] as Array[Vector3]:
+		var phases: int = 24
+		_hurts.clear()
+		for phase: int in phases:
+			_session.health = HealthModel.new()
+			_player.teleport(Vector3(0, 0, 3))
+			var seconds: float = 0.4 + phase * 0.0031
+			var meeting: Vector3 = _player.vortex_center() + running * seconds
+			_session.fire(meeting + Vector3.FORWARD * Projectile.SPEED * seconds, Vector3.BACK)
+			for tick: int in 36:
+				_player.velocity = running
+				_player.move_and_slide()
+				await tree.physics_frame
+		check_eq(_hurts.size(), phases, "shots that hurt, running at %s" % running)
+	_teardown()
+
+
+func test_a_shot_that_hits_a_wall_does_not_spend_a_piece() -> void:
+	await _setup()
+	_player.teleport(Vector3(21.15, 0, 9))
+	await _ticks(2)
+	var piece: Debris = _give(Debris.Kind.CRATE)
+	# Against the far side of the duct that covers the player.
+	_session.fire(Vector3(12, 1.1, 9), Vector3.RIGHT)
+	await _ticks(60)
+	check(is_instance_valid(piece), "the duct stopped it")
+	check_eq(_session.projectiles.size(), 0)
+	_teardown()
+
+
+func test_the_burst_hurts_right_after_a_shot() -> void:
+	await _setup()
+	_shoot_player()
+	await _until(func() -> bool: return _hurts.size() > 0, 80)
+	_vortex.overloaded.emit(_vortex.global_position)
+	check_eq(_session.health.current, 60.0)
+	check_eq(_hurts, [10.0, 30.0] as Array[float])
+	_session.call("_hurt", 10.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
+	check_eq(_session.health.current, 60.0, "and it gives its own invulnerability")
+	_teardown()
+
+
+## Freed nodes still get the rest of the tick.
+func test_a_drone_killed_in_the_tick_it_would_fire_does_not() -> void:
+	await _setup()
+	var drone: Drone = _session.spawn_drone(Vector3(0, 3, -12))
+	drone.set("_reload", Drone.FIRE_INTERVAL - 0.001)
+	await tree.physics_frame
+	drone.hit(40.0, Vector3.ZERO)
+	await tree.process_frame
+	check_eq(_kills.size(), 1)
+	check_eq(_session.projectiles.size(), 0)
+	_teardown()
+
+
+func test_old_drones_do_nothing_in_the_new_game() -> void:
+	await _setup()
+	var drone: Drone = _session.spawn_drone(Vector3(0, 3, -12))
+	drone.set("_reload", Drone.FIRE_INTERVAL - 0.001)
+	await tree.physics_frame
+	_session.restart()
+	drone.hit(40.0, Vector3.ZERO)
+	await tree.process_frame
+	check_eq(_session.projectiles.size(), 0, "no old shots")
+	check_eq(_session.score.score, 0, "no old points")
+	check_eq(_kills.size(), 0)
+	_teardown()
+
+
 func test_shots_stop_at_walls_and_expire() -> void:
 	await _setup()
 	_session.fire(Vector3(0, 3, 0), Vector3.DOWN)
@@ -190,7 +264,7 @@ func test_restart_leaves_everything_as_new() -> void:
 
 func test_the_record_survives_a_broken_file() -> void:
 	var broken: Array[String] = ["", "garbage \u0001[[[", "[record]\nscore=\"many\"", "[record]\nscore=-5",
-			"[record]\nscore=nan", "[other]\nscore=7"]
+			"[record]\nscore=nan", "[record]\nscore=9223372036854775807", "[other]\nscore=7"]
 	for text: String in broken:
 		var file: FileAccess = FileAccess.open(RECORD_PATH, FileAccess.WRITE)
 		file.store_string(text)
@@ -270,6 +344,85 @@ func test_hud_and_menus_stay_inside_the_safe_area() -> void:
 				check(safe.grow(0.5).encloses(control.get_global_rect()),
 						"%s: %s at %s" % [path, control, control.get_global_rect()])
 		check(found >= 3, "%s has texts" % path)
+	_teardown()
+
+
+func test_a_reopened_menu_waits_again() -> void:
+	await _setup()
+	var menu: Menu = _main.get_node("UI/PauseMenu")
+	_session.set_paused(true)
+	await _ticks(15)
+	_session.set_paused(false)
+	_session.set_paused(true)
+	await _ticks(6)
+	check(menu.buttons[0].disabled, "the first opening does not unlock the second")
+	await _ticks(15)
+	check(not menu.buttons[0].disabled, "0.3 s later")
+	_teardown()
+
+
+func test_android_back() -> void:
+	await _setup()
+	_main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(tree.paused, "pauses")
+	_main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(tree.paused, "losing the focus never resumes")
+	_main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not tree.paused, "and resumes")
+	_session.health.current = 10.0
+	_shoot_player()
+	await _until(func() -> bool: return _session.is_over, 80)
+	_main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(_session.is_over and not tree.paused, "nothing on the final screen")
+	_teardown()
+
+
+func test_closing_the_window_saves_the_record() -> void:
+	await _setup()
+	_session.score.register_kill(100)
+	_main.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	_session.load_record()
+	check_eq(_session.best, 100)
+	_teardown()
+
+
+func test_hud_marks_do_not_overlap() -> void:
+	await _setup()
+	var hud: Hud = _main.get_node("UI/Hud")
+	var touch: TouchInput = TouchInput.new()
+	hud.use_touch(touch)
+	# The narrowest landscape; without a window the canvas is square.
+	hud.size = Vector2(1280, 720)
+	var center: Vector2 = hud.size / 2.0
+	for inset: float in [0.0, 90.0, 140.0] as Array[float]:
+		touch.set_area(hud.size, Rect2(inset, 0, hud.size.x - inset * 2.0, hud.size.y))
+		var ring: float = hud.arrow_radius()
+		check(ring >= 150.0, "still outside the hurt arc")
+		var reach: float = ring + Hud.ARROW_REACH
+		check(center.distance_to(touch.launch_center) - TouchInput.LAUNCH_RADIUS >= reach, "LANZAR, inset %s" % inset)
+		check(center.distance_to(touch.absorb_center) - TouchInput.ABSORB_RADIUS >= reach, "ABSORBER, inset %s" % inset)
+	await tree.process_frame
+	var hint: Label = hud.get("_hint")
+	check(not hint.text.is_empty(), "the hint of the first wave")
+	check(hint.get_global_rect().end.y <= center.y - Hud.HURT_RADIUS - Hud.HURT_WIDTH / 2.0,
+			"the hurt arc stays below %s" % hint.get_global_rect())
+	touch.free()
+	_teardown()
+
+
+func test_the_health_label_is_not_restyled_every_frame() -> void:
+	await _setup()
+	var changes: Array[int] = [0]
+	var label: Label = _main.get_node("UI/Hud").get("_health")
+	label.theme_changed.connect(func() -> void: changes[0] += 1)
+	await _ticks(10)
+	check_eq(changes[0], 0, "healthy")
+	_session.health.current = 30.0
+	await _ticks(10)
+	check_eq(changes[0], 1, "low")
+	_session.restart()
+	await _ticks(10)
+	check_eq(changes[0], 2, "healthy again")
 	_teardown()
 
 

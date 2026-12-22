@@ -12,12 +12,20 @@ const GAP: int = 16
 var buttons: Array[NeonButton] = []
 var column: VBoxContainer
 
+var _lock: Timer
+
 
 func _ready() -> void:
 	theme = NeonTheme.get_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	hide()
+	_lock = Timer.new()
+	_lock.one_shot = true
+	# Slow motion must not delay it.
+	_lock.ignore_time_scale = true
+	_lock.timeout.connect(_enable)
+	add_child(_lock)
 	var area: SafeArea = SafeArea.new()
 	add_child(area)
 	var center: CenterContainer = CenterContainer.new()
@@ -54,12 +62,16 @@ func open() -> void:
 	for button: NeonButton in buttons:
 		button.disabled = true
 	buttons[0].grab_focus()
-	# Real time: slow motion must not delay it.
-	get_tree().create_timer(OPENING_SECONDS, true, false, true).timeout.connect(_enable)
+	_lock.start(OPENING_SECONDS)
 
 
 func close() -> void:
 	hide()
+
+
+## The back button of Android, or Esc. By default it does nothing.
+func go_back() -> void:
+	pass
 
 
 func _enable() -> void:

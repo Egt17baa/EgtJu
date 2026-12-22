@@ -40,7 +40,6 @@ var flock: Array[Drone] = []
 var can_fire: bool = true
 var health: float = HEALTH
 
-var _is_dead: bool = false
 var _is_charging: bool = false
 var _reload: float = 0.0
 ## 1 or -1: which way it circles.
@@ -75,6 +74,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Freed nodes still get the rest of the tick.
+	if is_queued_for_deletion():
+		return
 	_move(delta)
 	_face_player()
 	_update_gun(delta)
@@ -89,7 +91,7 @@ func is_charging() -> bool:
 
 
 func hit(damage: float, from: Vector3) -> void:
-	if _is_dead:
+	if is_queued_for_deletion():
 		return
 	health -= damage
 	velocity += from.direction_to(global_position) * KNOCKBACK
@@ -98,7 +100,6 @@ func hit(damage: float, from: Vector3) -> void:
 		_body.material_overlay = _flash_material
 		damaged.emit(self, global_position)
 		return
-	_is_dead = true
 	queue_free()
 	died.emit(self, global_position)
 

@@ -29,6 +29,18 @@ func test_invulnerability_lasts_half_a_second() -> void:
 	check_near(model.current, 80.0)
 
 
+func test_some_damage_ignores_the_invulnerability() -> void:
+	var model: HealthModel = HealthModel.new()
+	model.damage(10.0)
+	check(model.damage(30.0, true), "right after a hit")
+	check_eq(model.current, 60.0)
+	for i: int in 29:
+		model.tick(1.0 / 60.0)
+	check(not model.damage(10.0), "and it starts a new window")
+	model.tick(1.0 / 60.0)
+	check(model.damage(10.0), "of 0.5 s")
+
+
 func test_health_never_goes_below_zero() -> void:
 	var model: HealthModel = HealthModel.new()
 	check(model.damage(250.0), "applied")

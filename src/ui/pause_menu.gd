@@ -17,6 +17,11 @@ func _ready() -> void:
 	session.pause_changed.connect(_on_pause_changed)
 
 
+## Whatever opens on top of this menu has to be closed here first.
+func go_back() -> void:
+	session.set_paused(false)
+
+
 func _on_pause_changed(paused: bool) -> void:
 	if paused:
 		open()

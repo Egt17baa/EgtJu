@@ -12,9 +12,12 @@ var current: float = MAX
 var _invulnerable_time: float = 0.0
 
 
-## Returns whether the damage was applied.
-func damage(amount: float) -> bool:
-	if is_nan(amount) or amount <= 0.0 or is_dead() or _invulnerable_time > TIME_EPSILON:
+## Returns whether the damage was applied. If it was, a new
+## invulnerability starts.
+func damage(amount: float, ignore_invulnerability: bool = false) -> bool:
+	if is_nan(amount) or amount <= 0.0 or is_dead():
+		return false
+	if _invulnerable_time > TIME_EPSILON and not ignore_invulnerability:
 		return false
 	current = maxf(current - amount, 0.0)
 	_invulnerable_time = INVULNERABLE_SECONDS

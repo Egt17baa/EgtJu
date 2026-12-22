@@ -18,6 +18,8 @@ signal shot_fired(projectile: Projectile)
 enum HurtCause { NONE, SHOT, OVERLOAD }
 
 const KILL_POINTS: int = 100
+## A larger one can only come from a broken file.
+const MAX_RECORD: int = 1_000_000_000
 const SHOT_DAMAGE: float = 10.0
 const SCRAP_PER_DRONE: int = 2
 ## Drones come down from here.
@@ -68,6 +70,11 @@ func _physics_process(delta: float) -> void:
 		if director.wave != wave:
 			wave_started.emit(director.wave)
 		spawn_drone(_spawn_place())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_record()
 
 
 ## Works at any moment, also during a pause or after the end.
@@ -139,7 +146,7 @@ func load_record() -> void:
 	if not FileAccess.file_exists(record_path) or file.load(record_path) != OK:
 		return
 	var saved: Variant = file.get_value("record", "score", 0)
-	if saved is int and saved > 0:
+	if saved is int and saved > 0 and saved <= MAX_RECORD:
 		best = saved
 
 
@@ -156,7 +163,8 @@ func _save_record() -> void:
 
 
 func _hurt(amount: float, cause: HurtCause, from: Vector3) -> void:
-	if is_over or not health.damage(amount):
+	# The burst is the price of the overload: a shot just before does not avoid it.
+	if is_over or not health.damage(amount, cause == HurtCause.OVERLOAD):
 		return
 	hurt_cause = cause
 	hurt_from = from

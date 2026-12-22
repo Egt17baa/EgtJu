@@ -9,8 +9,11 @@ const LOW_HEALTH: float = 30.0
 
 const LOAD_RADIUS: float = 46.0
 ## The marks of where a hit came from, and of the drones out of sight.
-const HURT_RADIUS: float = 150.0
+const HURT_RADIUS: float = 126.0
+const HURT_WIDTH: float = 18.0
 const DRONE_RADIUS: float = 225.0
+## From the ring of the arrows to the tip of the largest one.
+const ARROW_REACH: float = 51.0
 const HURT_SECONDS: float = 1.2
 const BANNER_SECONDS: float = 2.2
 const GAIN_SECONDS: float = 0.9
@@ -23,6 +26,8 @@ const GAIN_SECONDS: float = 0.9
 var pause_button: NeonButton
 
 var _area: SafeArea
+var _touch: TouchInput
+var _is_health_low: bool = false
 var _health: Label
 var _wave: Label
 var _score: Label
@@ -46,8 +51,8 @@ func _ready() -> void:
 	_wave = _add_label(30, HORIZONTAL_ALIGNMENT_LEFT, MARGIN + BAR_SIZE.y + 42.0, NeonTheme.DIM_TEXT)
 	_score = _add_label(60, HORIZONTAL_ALIGNMENT_CENTER, 6.0)
 	_multiplier = _add_label(40, HORIZONTAL_ALIGNMENT_CENTER, 78.0, NeonTheme.GOLD)
-	_banner = _add_label(64, HORIZONTAL_ALIGNMENT_CENTER, 124.0, NeonTheme.CYAN)
-	_hint = _add_label(28, HORIZONTAL_ALIGNMENT_CENTER, 206.0)
+	_banner = _add_label(50, HORIZONTAL_ALIGNMENT_CENTER, 120.0, NeonTheme.CYAN)
+	_hint = _add_label(26, HORIZONTAL_ALIGNMENT_CENTER, 182.0)
 	# These two follow the crosshair, in the middle of the canvas.
 	_overload = NeonTheme.label("¡SOBRECARGA! LANZA", 32, NeonTheme.ALERT)
 	_gain = NeonTheme.label("", 36, NeonTheme.GOLD)
@@ -75,6 +80,22 @@ func _ready() -> void:
 	session.game_over.connect(func(_points: int, _best: int) -> void: hide())
 
 
+## On a phone: there is a button to pause, and others to keep clear of.
+func use_touch(touch: TouchInput) -> void:
+	_touch = touch
+	pause_button.show()
+
+
+## Radius of the ring of arrows, smaller when a touch button would be in the way.
+func arrow_radius() -> float:
+	if _touch == null:
+		return DRONE_RADIUS
+	var center: Vector2 = size / 2.0
+	var room: float = minf(center.distance_to(_touch.launch_center) - TouchInput.LAUNCH_RADIUS,
+			center.distance_to(_touch.absorb_center) - TouchInput.ABSORB_RADIUS)
+	return clampf(room - ARROW_REACH, HURT_RADIUS + HURT_WIDTH, DRONE_RADIUS)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -83,8 +104,11 @@ func _process(delta: float) -> void:
 	_hurt_time = maxf(_hurt_time - delta, 0.0)
 	var health: float = session.health.current
 	_health.text = "VIDA %d" % ceili(health)
-	_health.add_theme_color_override(&"font_color",
-			NeonTheme.ALERT if health <= LOW_HEALTH else NeonTheme.TEXT)
+	var is_low: bool = health <= LOW_HEALTH
+	if is_low != _is_health_low:
+		# Only then: it makes the label shape its text again.
+		_is_health_low = is_low
+		_health.add_theme_color_override(&"font_color", NeonTheme.ALERT if is_low else NeonTheme.TEXT)
 	_wave.text = "OLEADA %d" % session.director.wave
 	_score.text = str(session.score.score)
 	var multiplier: int = session.score.multiplier()
@@ -108,7 +132,7 @@ func _draw() -> void:
 func _draw_health_bar() -> void:
 	var bar: Rect2 = Rect2(_area.position + Vector2.ONE * MARGIN, BAR_SIZE)
 	var ratio: float = session.health.current / HealthModel.MAX
-	var color: Color = NeonTheme.ALERT if session.health.current <= LOW_HEALTH else NeonTheme.CYAN
+	var color: Color = NeonTheme.ALERT if _is_health_low else NeonTheme.CYAN
 	draw_rect(bar.grow(4.0), Color(NeonTheme.INK, 0.75))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), color)
 	# What the last hit took away stays white for a moment.
@@ -144,13 +168,14 @@ func _draw_drones() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	var radius: float = arrow_radius()
 	var view: Rect2 = Rect2(Vector2.ZERO, size)
 	for drone: Drone in session.drones:
 		var at: Vector3 = drone.global_position
 		if not camera.is_position_behind(at) and view.has_point(camera.unproject_position(at)):
 			continue
 		var out: Vector2 = _radar_direction(at)
-		var tip: Vector2 = size / 2.0 + out * DRONE_RADIUS
+		var tip: Vector2 = size / 2.0 + out * radius
 		var side: Vector2 = out.orthogonal()
 		var scale_up: float = 1.5 if drone.is_charging() else 1.0
 		var arrow: PackedVector2Array = [tip + out * 34.0 * scale_up,
@@ -165,7 +190,7 @@ func _draw_drones() -> void:
 func _draw_hurt() -> void:
 	var angle: float = _radar_direction(session.hurt_from).angle()
 	var color: Color = Color(NeonTheme.DANGER, minf(_hurt_time / HURT_SECONDS * 1.5, 1.0))
-	draw_arc(size / 2.0, HURT_RADIUS, angle - 0.45, angle + 0.45, 24, color, 20.0, true)
+	draw_arc(size / 2.0, HURT_RADIUS, angle - 0.45, angle + 0.45, 24, color, HURT_WIDTH, true)
 
 
 func _radar_direction(at: Vector3) -> Vector2:

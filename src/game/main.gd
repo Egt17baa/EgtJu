@@ -17,6 +17,7 @@ var _input_source: InputSource
 @onready var _session: GameSession = $World/GameSession
 @onready var _ui: CanvasLayer = $UI
 @onready var _hud: Hud = $UI/Hud
+@onready var _pause_menu: PauseMenu = $UI/PauseMenu
 
 
 func _ready() -> void:
@@ -35,16 +36,27 @@ func _physics_process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	# On Android the back button also comes through here: it pauses, never quits.
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED,
-			NOTIFICATION_WM_GO_BACK_REQUEST] and is_node_ready():
+	if not is_node_ready():
+		return
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		_session.set_paused(true)
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_go_back()
 
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
-		_session.toggle_pause()
+		_go_back()
 		get_viewport().set_input_as_handled()
+
+
+## The back button of Android, which never quits, Esc or Start: pauses, or leaves
+## the menu that is open.
+func _go_back() -> void:
+	if get_tree().paused:
+		_pause_menu.go_back()
+	else:
+		_session.set_paused(true)
 
 
 ## The world goes on behind the final screen, so the pause does not free the mouse.
@@ -72,7 +84,7 @@ func _create_input_source(args: PackedStringArray) -> InputSource:
 		controls.input = touch
 		_ui.add_child(controls)
 		_ui.move_child(controls, 0)
-		_hud.pause_button.show()
+		_hud.use_touch(touch)
 		return touch
 	return DesktopInput.new()
 

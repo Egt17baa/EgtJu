@@ -36,6 +36,8 @@ static func create(from: Vector3, towards: Vector3, target_vortex: Vortex) -> Pr
 
 func _ready() -> void:
 	_query.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | Player.LAYER_PLAYER
+	# A player who runs may have stepped over this shot since the last tick.
+	_query.hit_from_inside = true
 	if _mesh == null:
 		_mesh = _build_mesh()
 	var visual: MeshInstance3D = MeshInstance3D.new()
@@ -48,6 +50,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Freed nodes still get the rest of the tick.
+	if is_queued_for_deletion():
+		return
 	_time_left -= delta
 	if _time_left <= 0.0:
 		_expire()
@@ -56,13 +61,14 @@ func _physics_process(delta: float) -> void:
 	_query.to = position + direction * SPEED * delta
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(_query)
 	position = hit["position"] if not hit.is_empty() else _query.to
+	if not hit.is_empty() and not hit["collider"] is Player:
+		_expire()
+		return
 	var is_shielded: bool = vortex.model.load_mass() > 0.0 \
 			and position.distance_to(vortex.global_position) <= SHIELD_RADIUS
-	if is_shielded or (not hit.is_empty() and hit["collider"] is Player):
+	if is_shielded or not hit.is_empty():
 		queue_free()
 		reached_player.emit(self)
-	elif not hit.is_empty():
-		_expire()
 
 
 func _expire() -> void:
