@@ -33,7 +33,7 @@ func test_each_moment_has_its_music() -> void:
 
 func test_the_silences_of_the_script() -> void:
 	await _setup()
-	_jump(&"third_log")
+	_jump(&"second_log")
 	await _frames(20)
 	check(not _audio.music.playing().is_empty(), "some music")
 	_campaign.box.show_line({"speaker": &"eco", "text": "..."})
@@ -57,7 +57,7 @@ func test_the_waves_and_the_end_of_a_combat() -> void:
 	_jump(&"cargo_3")
 	await _frames(70)
 	check_eq(_audio.music.mood, &"fight_3")
-	for mood: StringName in [&"fight_3", &"fight_4", &"hush"] as Array[StringName]:
+	for mood: StringName in [&"fight_4", &"hush"] as Array[StringName]:
 		_session.enemy_killed.emit(Vector3.ZERO, 100, false)
 		_session.enemy_killed.emit(Vector3.ZERO, 100, true)
 		await _frames(70)
@@ -442,7 +442,9 @@ func test_both_endings_shot_by_shot() -> void:
 	await _setup()
 	await _ready_sounds()
 	for ending: StringName in [&"close", &"release"] as Array[StringName]:
-		for id: StringName in [&"ending_" + ending, &"epilogue"] as Array[StringName]:
+		for id: StringName in [&"ending_" + ending, &"epilogue", &"cage_opened"] as Array[StringName]:
+			if id == &"cage_opened" and ending == &"close":
+				continue
 			_audio.stop_all()
 			_jump(id, ending)
 			var step: Dictionary = _campaign.model.current()
@@ -451,7 +453,7 @@ func test_both_endings_shot_by_shot() -> void:
 			var before: StringName = &""
 			var steps: int = 0
 			for shot: Dictionary in step["shots"] as Array:
-				if shot.get("ending", ending) != ending:
+				if _campaign.model.shown([shot]).is_empty():
 					continue
 				var place: StringName = StringName("%s/%s" % [id, shot["id"]])
 				var name: String = "%s of %s" % [place, ending]
@@ -470,16 +472,16 @@ func test_both_endings_shot_by_shot() -> void:
 					flat.stop()
 				steps += 1
 				_campaign.cutscene.call("_go_on")
-			check(steps > 5, "%s of %s was seen" % [id, ending])
+			check(steps > 1, "%s of %s was seen" % [id, ending])
 	_teardown()
 
 
 ## Said, and not only in the tables.
 func test_what_the_endings_cannot_lose() -> void:
 	check_eq(Score.CORE[&"ending_close/reactor_dark"], 0.0, "its heart stops")
-	check(Score.CORE[&"ending_release/reactor_free"] > 1.0, "or beats harder")
+	check(Score.CORE[&"cage_opened/reactor_free"] > 1.0, "or beats harder")
 	check_eq(Score.SHOTS[&"ending_release/black_hole_close"], &"answered")
-	check(Score.SHOT_SOUNDS.has(&"ending_release/cage_opens") and Score.SHOT_SOUNDS.has(&"ending_close/reactor_dims"), "both are heard")
+	check(Score.SHOT_SOUNDS.has(&"cage_opened/cage_opens") and Score.SHOT_SOUNDS.has(&"ending_close/reactor_dims"), "both are heard")
 
 
 func test_the_greeting_is_heard_after_the_words() -> void:
@@ -649,17 +651,22 @@ func _ready_sounds() -> void:
 	check(SoundBank.is_complete(), "every sound is ready")
 
 
-func _jump(id: StringName, ending: StringName = &"close") -> void:
+## answer: which option of each question before it.
+func _jump(id: StringName, ending: StringName = &"close", answer: int = 0) -> void:
 	_main.set("mode", 2)
 	_session.is_waiting = false
 	_session.is_endless = false
 	_campaign.title.stop()
 	_campaign.model.restore({})
 	while _campaign.model.current()["id"] != id:
-		if _campaign.model.current()["type"] == &"choice":
-			_campaign.model.choose(ending)
-		else:
-			_campaign.model.advance()
+		match _campaign.model.current()["type"]:
+			&"choice":
+				_campaign.model.choose(ending)
+			&"ask", &"truce":
+				var asked: Dictionary[StringName, Array] = _campaign.model.questions()
+				_campaign.model.answer(asked[_campaign.model.current()["id"]][answer])
+			_:
+				_campaign.model.advance()
 	_campaign.set("_is_active", true)
 	_session.restart()
 	_campaign.call("_enter")

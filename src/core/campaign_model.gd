@@ -31,6 +31,12 @@ func current() -> Dictionary:
 	return {} if is_finished else story.steps[step]
 
 
+## The step that would come after this one; {} if there is none.
+func next() -> Dictionary:
+	var index: int = story.steps.size() if is_finished else _next_step()
+	return story.steps[index] if index < story.steps.size() else {}
+
+
 ## Goes on to the next step. At a choice it does nothing: use choose(). Nor at a question:
 ## use answer().
 func advance() -> void:

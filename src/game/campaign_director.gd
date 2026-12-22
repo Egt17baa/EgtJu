@@ -11,7 +11,7 @@ signal changed
 signal finished
 
 ## The steps in which the player moves. In the rest nothing turns around them.
-const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat"]
+const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat", &"truce", &"marks"]
 ## Where the player stands in a conversation, and how far.
 const TALK_SIDE: float = 0.0
 const TALK_DISTANCE: float = 3.4
@@ -35,6 +35,8 @@ var ui: Control = Control.new()
 var cutscene: Cutscene = Cutscene.new()
 var combat: Combat = Combat.new()
 var tutorial: Tutorial = Tutorial.new()
+var truce: Truce = Truce.new()
+var marks: Marks = Marks.new()
 var box: DialogueBox = DialogueBox.new()
 var title: ChapterTitle = ChapterTitle.new()
 var upgrade_menu: UpgradeMenu = UpgradeMenu.new()
@@ -59,6 +61,18 @@ func _ready() -> void:
 	tutorial.player = player
 	tutorial.vortex = vortex
 	tutorial.hud = hud
+	truce.session = session
+	truce.player = player
+	truce.vortex = vortex
+	truce.hud = hud
+	marks.session = session
+	marks.player = player
+	marks.vortex = vortex
+	marks.hud = hud
+	marks.story = model.story
+	combat.shown = _shown
+	truce.shown = _shown
+	marks.shown = _shown
 	cutscene.session = session
 	cutscene.player = player
 	hud.barks.story = model.story
@@ -68,12 +82,16 @@ func _ready() -> void:
 	upgrade_menu.story = model.story
 	for screen: Control in [cutscene.screen, box, upgrade_menu, choice_menu, credits, title] as Array[Control]:
 		ui.add_child(screen)
-	for part: Node in [cutscene, combat, tutorial] as Array[Node]:
+	for part: Node in [cutscene, combat, tutorial, truce, marks] as Array[Node]:
 		add_child(part)
 	cutscene.ended.connect(_next)
 	cutscene.shot_started.connect(_on_shot_started)
+	cutscene.settled.connect(_on_settled)
 	box.ended.connect(_next)
 	tutorial.ended.connect(_next)
+	truce.leaving.connect(cutscene.darken)
+	truce.ended.connect(_on_answered)
+	marks.ended.connect(_next)
 	combat.ended.connect(_on_combat_ended)
 	upgrade_menu.chosen.connect(_on_upgrade_chosen)
 	choice_menu.chosen.connect(_on_option_chosen)
@@ -118,7 +136,7 @@ func is_active() -> bool:
 ## If the player can move now. The rest of the time only the story goes on.
 func has_control() -> bool:
 	return _is_active and not title.is_blocking() \
-			and (tutorial.is_active() or combat.is_physics_processing())
+			and (tutorial.is_active() or combat.is_physics_processing() or truce.is_active() or marks.is_active())
 
 
 func is_in_credits() -> bool:
@@ -158,6 +176,11 @@ func _has_more() -> bool:
 		return step.get("ending", model.ending) == model.ending)
 
 
+## Where the current step happens. Only a stretch may be out of the level of its chapter.
+func _level() -> StringName:
+	return model.current().get("level", model.story.chapter_level(model.chapter))
+
+
 ## With a title, the place gets ready behind it. Without one, right now.
 func _begin(with_title: bool) -> void:
 	_is_active = true
@@ -172,7 +195,7 @@ func _begin(with_title: bool) -> void:
 		_show_title()
 	else:
 		title.stop()
-		session.go_to(model.story.chapter_level(model.chapter))
+		session.go_to(_level())
 		session.restart()
 		_enter()
 
@@ -180,7 +203,7 @@ func _begin(with_title: bool) -> void:
 func _show_title() -> void:
 	_let_go()
 	# It is loaded while the title is read.
-	Place.prepare(model.story.chapter_level(model.chapter))
+	Place.prepare(_level())
 	# Without the camera of the story there is nothing to fade from.
 	title.play(model.chapter, model.story.chapter_title(model.chapter), not cutscene.is_active())
 	changed.emit()
@@ -188,7 +211,7 @@ func _show_title() -> void:
 
 func _on_title_covered() -> void:
 	_stop_all()
-	session.go_to(model.story.chapter_level(model.chapter))
+	session.go_to(_level())
 	session.place_player()
 
 
@@ -222,17 +245,29 @@ func _enter() -> void:
 	_update_glove(0)
 	if type != &"cutscene":
 		_place_guardian()
-	_stop_all(type in [&"dialogue", &"upgrade", &"choice", &"credits"])
+	var shots: Array = _shown(step.get("shots", []))
+	# What was asked over a shot may go on in it.
+	_stop_all(type in [&"dialogue", &"upgrade", &"choice", &"credits", &"ask"]
+			or (not shots.is_empty() and cutscene.is_showing(shots[0]["id"])))
 	match type:
 		&"cutscene":
 			cutscene.level = model.story.chapter_level(model.chapter)
 			cutscene.ending = model.ending
-			# Some shots may belong to only one of the endings.
-			cutscene.play((step["shots"] as Array).filter(func(shot: Dictionary) -> bool:
-				return shot.get("ending", model.ending) == model.ending))
+			cutscene.play(shots)
+			_prepare_after(step)
+		&"ask":
+			cutscene.level = model.story.chapter_level(model.chapter)
+			cutscene.ending = model.ending
+			cutscene.stay_on(step["shot"], step["seconds"])
+		&"truce":
+			truce.play(step)
+		&"marks":
+			session.go_to(_level())
+			marks.play(step)
+			_prepare_after(step)
 		&"dialogue":
 			_hold()
-			box.play(step["lines"])
+			box.play(_shown(step["lines"]))
 		&"tutorial":
 			# The scene leaves them where the camera of the game has no room.
 			session.place_player()
@@ -263,6 +298,8 @@ func _enter() -> void:
 func _stop_all(keeps_camera: bool = false) -> void:
 	tutorial.stop()
 	combat.stop()
+	truce.stop()
+	marks.stop()
 	hud.barks.clear()
 	box.stop()
 	upgrade_menu.close()
@@ -270,6 +307,31 @@ func _stop_all(keeps_camera: bool = false) -> void:
 	credits.close()
 	if not keeps_camera or not cutscene.is_active():
 		cutscene.stop()
+
+
+## Of some shots, lines or barks, the ones for this game. The model is another one in each.
+func _shown(items: Array) -> Array:
+	return model.shown(items)
+
+
+## The place of the stretch that comes after this step, or the one that comes after a
+## stretch, is loaded meanwhile. Never before going to the place of this step: what has been
+## asked for and is not that one would be thrown away while it is being taken.
+func _prepare_after(step: Dictionary) -> void:
+	# A scene without any shot is already over.
+	if not _is_active or model.current() != step:
+		return
+	var next: Dictionary = model.next()
+	if next.get("type", &"") == &"marks":
+		_prepare_level(next["level"])
+	elif step["type"] == &"marks" and next.has("shots"):
+		_prepare_level(Place.level_of_shot(next["shots"][0]["id"], model.ending,
+				model.story.chapter_level(model.chapter)))
+
+
+func _prepare_level(level: StringName) -> void:
+	if not session.is_at(level):
+		Place.prepare(level)
 
 
 ## To close the cage they leave the glove inside, in the first shot of that ending.
@@ -320,6 +382,12 @@ func _hold() -> void:
 	cutscene.hold(TALK_SIDE, TALK_DISTANCE, true)
 
 
+## What is asked comes once the shot has been seen.
+func _on_settled() -> void:
+	var step: Dictionary = model.current()
+	choice_menu.present(step["prompt"], step["options"], false)
+
+
 func _on_combat_ended() -> void:
 	session.health.heal(upgrades.value(&"repair"))
 	_next()
@@ -336,6 +404,17 @@ func _on_upgrade_chosen(id: StringName) -> void:
 func _on_option_chosen(id: StringName) -> void:
 	if not _is_active:
 		return
+	if model.current()["type"] == &"ask":
+		_on_answered(id)
+		return
 	var before: int = model.chapter
 	model.choose(id)
+	_go_on(before)
+
+
+func _on_answered(answer: StringName) -> void:
+	if not _is_active:
+		return
+	var before: int = model.chapter
+	model.answer(answer)
 	_go_on(before)

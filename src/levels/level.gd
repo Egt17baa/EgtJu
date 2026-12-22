@@ -13,6 +13,8 @@ const LAYER_CAMERA: int = 64
 const BODY_RADIUS: float = 0.6
 ## An obstacle that starts above this lets everybody pass under it.
 const HEADROOM: float = 3.0
+## Side of what a sentinel covers when it lies on the floor.
+const FALLEN_SIZE: float = 4.0
 const POINT_ATTEMPTS: int = 48
 const SOLID_MARK: String = "solid_"
 const LIMIT_HEIGHT: float = 20.0
@@ -252,6 +254,29 @@ func _add_extra(extra: Node3D, ids: Array[StringName]) -> void:
 	add_child(extra)
 	extra.visible = false
 	_extras[extra] = ids
+
+
+## A sentinel that has been beaten, on its side and with its lights out. Returns the robot.
+func _add_broken_sentinel(to: Node3D, at: Vector3, turn: float) -> Node3D:
+	var robot: Node3D = Walker.ROBOT.instantiate()
+	robot.transform = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.BACK, Walker.FALLEN_ANGLE),
+			at + Vector3.UP * Walker.FALLEN_HEIGHT)
+	var skeleton: Skeleton3D = robot.get_node(^"Armature/Skeleton3D")
+	for part: Node in skeleton.get_children():
+		if part is MeshInstance3D:
+			part.free()
+	# As the ones that fight, which can go dark.
+	var body: MeshInstance3D = MeshInstance3D.new()
+	body.mesh = Walker.MESH
+	body.lod_bias = Enemy.LOD_BIAS
+	skeleton.add_child(body)
+	body.skeleton = ^".."
+	body.set_instance_shader_parameter(&"power", 0.0)
+	to.add_child(robot)
+	var shadow: MeshInstance3D = Look.contact_shadow(Vector2.ONE * FALLEN_SIZE)
+	shadow.position += at
+	to.add_child(shadow)
+	return robot
 
 
 ## What is seen, already lit, and what stops the camera. room: the radius and the height of a round room like this one,

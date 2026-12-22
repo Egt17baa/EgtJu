@@ -80,6 +80,11 @@ const MUZZLE: Vector3 = Vector3(0, 0.17, -1.62)
 const CALM_PITCH: float = -0.9
 const CALM_LIGHT: Vector3 = Vector3(0.0, 1.35, 1.75)
 const CALM_LIGHT_RADIUS: float = 0.3
+const CALM_SPEED: float = 1.8
+## On its side: how the model lies on the floor, and how long it takes to get there.
+const FALLEN_ANGLE: float = 1.75
+const FALLEN_HEIGHT: float = 1.0
+const TOPPLE_SECONDS: float = 0.9
 
 var state: State = State.FALLING
 ## The first one that the player ever meets: nothing stops it until it has shown how it
@@ -97,6 +102,11 @@ var is_calm: bool = false:
 var is_untouchable: bool = false
 ## Only if it is calm.
 var calm_light: CalmLight
+## Of its eyes, from 0 to 1, in the same way.
+var power: float = 1.0:
+	set(value):
+		power = clampf(value, 0.0, 1.0)
+		_skin.set_instance_shader_parameter(&"power", power)
 
 var _state_time: float = 0.0
 var _way: PackedVector3Array = []
@@ -117,6 +127,8 @@ var _animation: StringName = &""
 var _step_time: float = 0.0
 var _shadow: MeshInstance3D
 var _hit_body: AnimatableBody3D
+## Since it began to fall on its side; INF if it does not.
+var _topple_time: float = INF
 
 
 func _init() -> void:
@@ -188,8 +200,7 @@ func _act(delta: float) -> void:
 				_enter(State.WALKING)
 			_stand(delta)
 		State.CALM:
-			_turn_towards(player.global_position, TURN_SPEED, delta)
-			_stand(delta)
+			_be_calm(delta)
 	if state != State.CALM:
 		_turn_turret(delta)
 
@@ -202,6 +213,73 @@ func _calm_down() -> void:
 	calm_light.position = CALM_LIGHT
 	_rig.add_child(calm_light)
 	_become_solid()
+
+
+func _be_calm(delta: float) -> void:
+	if _topple_time < INF:
+		_topple(delta)
+	elif _next < _way.size():
+		_stroll(delta)
+	else:
+		_turn_towards(player.global_position, TURN_SPEED, delta)
+		_stand(delta)
+		if _state_time >= STAGGER_SECONDS:
+			_play(&"Idle-cycle")
+
+
+## While it is calm: it takes a blow and loses a shield, but nothing else.
+func take_blow(at: Vector3) -> void:
+	_flash = 1.0
+	_state_time = 0.0
+	_play(&"Damage_take1", 1.1)
+	damaged.emit(self, at)
+	if _shields_lost < SHIELD_LOSSES.size():
+		_lose_shield()
+
+
+## While it is calm: the blow does not even move it.
+func shrug_off(at: Vector3) -> void:
+	deflected.emit(self, at)
+
+
+## While it is calm: it turns its back and goes from one of these points to the next.
+func walk_away(way: Array[Vector3]) -> void:
+	_way = PackedVector3Array(way)
+	_next = 0
+
+
+## While it is calm: it goes down on its side, and stays there.
+func fall_down() -> void:
+	_topple_time = 0.0
+	_play(&"Idle-cycle", 0.0)
+
+
+func has_fallen() -> bool:
+	return _topple_time < INF
+
+
+func _stroll(delta: float) -> void:
+	var offset: Vector3 = (_way[_next] - global_position) * Vector3(1, 0, 1)
+	if offset.length() < 0.6:
+		_next += 1
+		return
+	var error: float = _turn_towards(global_position + offset, TURN_SPEED, delta)
+	var speed: float = CALM_SPEED * clampf(1.4 - error, 0.0, 1.0)
+	_slide(-global_basis.z * speed, delta)
+	_play(&"Walk-cycle", maxf(speed, 0.6) / ANIMATED_SPEED)
+
+
+func _topple(delta: float) -> void:
+	if _topple_time >= TOPPLE_SECONDS:
+		return
+	_topple_time += delta
+	var part: float = minf(_topple_time / TOPPLE_SECONDS, 1.0)
+	# Slowly at first, and then all its weight.
+	part = part * part * part
+	var standing: Transform3D = Transform3D(Basis(Vector3.UP, PI), Vector3.DOWN * CENTER)
+	_rig.transform = standing * Transform3D(Basis(Vector3.BACK, FALLEN_ANGLE * part), Vector3.UP * FALLEN_HEIGHT * part)
+	if _topple_time >= TOPPLE_SECONDS:
+		stepped.emit(global_position + Vector3.DOWN * CENTER, 0.8)
 
 
 ## It is never lost: nothing moves it from where it is.

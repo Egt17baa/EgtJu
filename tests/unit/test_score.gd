@@ -57,6 +57,18 @@ func test_everyone_who_speaks_has_a_voice() -> void:
 			for line: Dictionary in step.get(key, []) as Array:
 				if line.has("speaker"):
 					check(not Speech.profile(line["speaker"]).is_empty(), "%s speaks" % line["speaker"])
+		for mark: Dictionary in step.get("marks", []) as Array:
+			for line: Dictionary in mark["barks"] as Array:
+				check(not Speech.profile(line["speaker"]).is_empty(), "%s speaks" % line["speaker"])
+
+
+## Where the story asks or lets go, the music leaves.
+func test_the_questions_have_no_music() -> void:
+	for id: StringName in [&"farewell", &"farewell_after", &"suspicion", &"suspicion_after"] as Array[StringName]:
+		check_eq(Score.STEPS[id], &"hush", id)
+	check_eq(Score.CLEARED[&"cargo_2"], &"hush", "she is heard alone")
+	check_eq(Score.STEPS[&"truce"], &"alone")
+	check_eq(Score.STEPS[&"release_run"], Score.STEPS[&"ending_release"], "the same escape")
 
 
 ## The end of the story depends on it.

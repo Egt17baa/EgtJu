@@ -11,6 +11,8 @@ extends Node3D
 signal ended
 ## Before it is seen. index counts from 0.
 signal shot_started(index: int)
+## What stay_on() shows has been seen alone for as long as it was asked.
+signal settled
 
 const FOV: float = 48.0
 ## Slow drift during a shot, in metres.
@@ -30,6 +32,13 @@ const HOLD_HEIGHT: float = 0.8
 const PROBE_GAP: float = 0.35
 ## A text is there at least this long after its last letter.
 const TEXT_REST: float = 1.2
+## Drift of a shot that stays while something is asked over it.
+const STAY_SECONDS: float = 12.0
+## A silent shot does not listen to a tap this long: it may be the second one of a double tap.
+const TAP_WAIT: float = 0.8
+## Of a shot in which the player points at the camera: how long, and how fast they look up.
+const POINT_SECONDS: float = 2.0
+const POINT_RATE: float = 2.5
 
 var session: GameSession
 var player: Player
@@ -52,12 +61,18 @@ var _base: Transform3D = Transform3D.IDENTITY
 ## Looks at the player, moving slowly around them.
 var _is_holding: bool = false
 var _is_playing: bool = false
+## On the first shot, until something else comes.
+var _is_staying: bool = false
+var _has_settled: bool = false
+var _is_pointing: bool = false
 var _hold_side: float = 0.0
 var _hold_distance: float = 0.0
 var _bars: float = 0.0
 var _has_bars: bool = false
 var _black: float = 0.0
 var _fade_seconds: float = 1.0
+## The picture is going to black, and not coming from it.
+var _is_darkening: bool = false
 
 
 func _ready() -> void:
@@ -81,7 +96,9 @@ func _process(delta: float) -> void:
 	_time += real
 	_view_time += real
 	_bars = move_toward(_bars, 1.0 if _has_bars else 0.0, BAR_RATE * real)
-	_black = maxf(_black - real / _fade_seconds, 0.0)
+	_black = move_toward(_black, 1.0 if _is_darkening else 0.0, real / _fade_seconds)
+	if _is_pointing:
+		player.look_pitch = move_toward(player.look_pitch, Player.MAX_PITCH, POINT_RATE * real)
 	screen.visible = _bars > 0.0 or _black > 0.0
 	screen.queue_redraw()
 	if _is_holding:
@@ -89,18 +106,51 @@ func _process(delta: float) -> void:
 	elif _is_playing:
 		var seconds: float = _shots[_index]["seconds"]
 		_show_shot(_view_time / _view_seconds)
-		if _time >= seconds and (not _shots[_index].has("text") or box.rest_time() >= TEXT_REST):
+		if _is_staying:
+			if _time >= seconds and not _has_settled:
+				_has_settled = true
+				settled.emit()
+		elif _time >= seconds and (not _shots[_index].has("text") or box.rest_time() >= TEXT_REST):
 			_go_on()
 
 
-## Each shot has an id, its seconds and maybe a line to say.
+## Each shot has an id, its seconds and maybe a line to say. If the first one is already
+## being shown, it goes on without a cut. Without any shot, it ends at once.
 func play(shots: Array) -> void:
+	if shots.is_empty():
+		stop()
+		ended.emit()
+		return
+	var goes_on: bool = is_showing(shots[0]["id"])
 	_shots = shots
 	_index = 0
-	_is_playing = true
-	_is_holding = false
-	_has_bars = true
-	_start_shot(FADE_START)
+	_begin_playing()
+	_start_shot(FADE_START, goes_on)
+
+
+## Shows one shot until something else comes. After these seconds, settled.
+func stay_on(id: StringName, seconds: float) -> void:
+	_shots = [{"id": id, "seconds": seconds}]
+	_index = 0
+	_begin_playing()
+	_is_staying = true
+	_has_settled = false
+	_time = 0.0
+	box.stop()
+	_show_view(FADE_START)
+	_view_seconds = STAY_SECONDS
+	camera.make_current()
+
+
+## If this is the shot on the screen.
+func is_showing(id: StringName) -> bool:
+	return _is_playing and shot_id(_index) == id
+
+
+## Takes the picture of the game to black. Whatever comes next, or stop(), brings it back.
+func darken(seconds: float) -> void:
+	_is_darkening = true
+	_fade_seconds = seconds
 
 
 ## Stays on the player until it stops. side is where they are on the screen: from
@@ -121,11 +171,15 @@ func hold(side: float, distance: float, has_bars: bool) -> void:
 ## Gives the camera back at once. The bars leave and the picture comes from black, but
 ## that is only for show.
 func stop() -> void:
+	if _is_darkening:
+		_cover(FADE_GAME)
 	if not is_active():
 		return
 	if _is_playing:
 		session.arena.end_shots()
 	_is_playing = false
+	_is_staying = false
+	_is_pointing = false
 	_is_holding = false
 	_has_bars = false
 	_cover(FADE_GAME)
@@ -147,12 +201,12 @@ func is_last_shot(index: int) -> bool:
 
 
 func _on_tapped() -> void:
-	if _is_playing:
+	if _is_playing and not _is_staying and (_shots[_index].has("text") or _time >= TAP_WAIT):
 		_go_on()
 
 
 func _on_skipped() -> void:
-	if _is_playing:
+	if _is_playing and not _is_staying:
 		_end()
 
 
@@ -172,23 +226,47 @@ func _end() -> void:
 	ended.emit()
 
 
-func _start_shot(fade: float) -> void:
+func _begin_playing() -> void:
+	_is_playing = true
+	_is_staying = false
+	_is_pointing = false
+	_is_holding = false
+	_has_bars = true
+
+
+## goes_on: the camera is already there.
+func _start_shot(fade: float, goes_on: bool = false) -> void:
 	var shot: Dictionary = _shots[_index]
 	shot_started.emit(_index)
 	_time = 0.0
-	if _index == 0 or _shots[_index - 1]["id"] != shot["id"]:
-		_cover(fade)
-		_prepare(shot["id"])
-		_base = _framing(shot["id"])
-		_view_time = 0.0
+	_is_pointing = false
+	if not goes_on and (_index == 0 or _shots[_index - 1]["id"] != shot["id"]):
+		_show_view(fade)
 		_view_seconds = 0.0
 		for same: Dictionary in _shots.slice(_index):
 			if same["id"] != shot["id"]:
 				break
 			_view_seconds += same["seconds"]
-		_show_shot(0.0)
 	camera.make_current()
+	_act(shot.get("act", &""))
 	box.show_line(shot, true)
+
+
+## Goes to where the shot that comes now happens.
+func _show_view(fade: float) -> void:
+	_cover(fade)
+	_prepare(shot_id(_index))
+	_base = _framing(shot_id(_index))
+	_view_time = 0.0
+	_show_shot(0.0)
+
+
+func _act(act: StringName) -> void:
+	if act == &"point":
+		_is_pointing = true
+		player.show_pointing(POINT_SECONDS)
+	elif not act.is_empty():
+		session.arena.begin_act(act)
 
 
 ## Takes everybody to where a shot happens.
@@ -220,6 +298,7 @@ func _prepare_next() -> void:
 
 func _cover(seconds: float) -> void:
 	_black = 1.0
+	_is_darkening = false
 	_fade_seconds = seconds
 
 

@@ -14,6 +14,8 @@ const BREAK_SECONDS: float = 1.8
 ## After the last enemy: least time, and most if someone is still talking.
 const LEAST_REST: float = 2.0
 const MOST_REST: float = 6.0
+## Silence before what is said once it is over, where it has to be heard alone.
+const HUSHES: Dictionary[StringName, float] = {&"cargo_2": 1.0}
 ## How to hurt the guardian in its first phase, for who has not found out: after so many
 ## hits on its armor, or so long, without a single one on its cannons. In the panel where
 ## the training says what to do.
@@ -36,6 +38,8 @@ var story: DialogueScript
 ## Makes an enemy appear, from its kind, its place and what multiplies the time that it
 ## warns before each attack.
 var spawn: Callable
+## Of an Array of barks, the ones for the answers of this game.
+var shown: Callable = func(items: Array) -> Array: return items
 
 var _step: Dictionary = {}
 var _waves: Array[Array] = []
@@ -46,6 +50,9 @@ var _wait: float = 0.0
 var _boss: Enemy
 var _said: Array[StringName] = []
 var _is_cleared: bool = false
+## What is left to say once it is over, and the silence before it.
+var _last_words: Array = []
+var _hush: float = 0.0
 ## A single robot in the whole combat is there to be learned from.
 var _is_lesson: bool = false
 var _hint: Hint = Hint.NONE
@@ -64,7 +71,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_wait -= delta
 	if _is_cleared:
-		if _wait <= LEAST_REST - MOST_REST or (_wait <= 0.0 and not hud.barks.is_busy()):
+		if not _last_words.is_empty():
+			_say_last_words(delta)
+		elif _wait <= LEAST_REST - MOST_REST or (_wait <= 0.0 and not hud.barks.is_busy()):
 			stop()
 			ended.emit()
 		return
@@ -217,7 +226,25 @@ func _clear() -> void:
 	# What was already in the air must not spoil it.
 	session.is_harmless = true
 	hud.set_status("")
-	_say(&"cleared")
+	_hush = HUSHES.get(_step.get("id", &""), 0.0)
+	_last_words = _barks_of(&"cleared")
+	_say_last_words(0.0)
+
+
+## After whatever was being said. The rest counts from the last one.
+func _say_last_words(delta: float) -> void:
+	if hud.barks.is_busy():
+		return
+	_hush -= delta
+	if _hush > 0.0 or _last_words.is_empty():
+		return
+	var bark: Dictionary = _last_words.pop_front()
+	hud.barks.say(bark["speaker"], bark["text"])
+	_wait = LEAST_REST
+
+
+func _barks_of(moment: StringName) -> Array:
+	return (shown.call(_step["barks"]) as Array).filter(func(bark: Dictionary) -> bool: return bark["at"] == moment)
 
 
 ## Each moment, only once.
@@ -225,6 +252,5 @@ func _say(moment: StringName) -> void:
 	if moment in _said:
 		return
 	_said.append(moment)
-	for bark: Dictionary in _step["barks"] as Array:
-		if bark["at"] == moment:
-			hud.barks.say(bark["speaker"], bark["text"])
+	for bark: Dictionary in _barks_of(moment):
+		hud.barks.say(bark["speaker"], bark["text"])

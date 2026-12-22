@@ -4,8 +4,6 @@ extends Level
 ## with the black hole. The dock is at the south end and the reactor at the north one.
 ## tools/assetlib/cargo_deck.py places and lights what is seen; the measures here follow it.
 
-const SENTINEL: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
-
 ## How far one can walk, away from the walls.
 const WEST: float = -8.6
 const EAST: float = 12.1
@@ -16,9 +14,8 @@ const SILL: float = 0.9
 const BEND: float = 8.7
 const TOP: Vector2 = Vector2(9.7, 12.9)
 
-## Where the two sentinels of a scene lie, and the side of what each one covers.
+## Where the two sentinels of a scene lie.
 const FALLEN: Array[Vector3] = [Vector3(5.2, 0.0, -21.2), Vector3(8.8, 0.0, -23.4)]
-const FALLEN_SIZE: float = 4.0
 
 
 func _ready() -> void:
@@ -81,32 +78,13 @@ func _add_shots() -> void:
 	_add_shot(&"sentinels_down", Vector3(4.6, 2.4, -13.4), Vector3(3.2, 1.0, -21.5))
 	var fallen: Node3D = Node3D.new()
 	for i: int in FALLEN.size():
-		fallen.add_child(_broken_sentinel(FALLEN[i], [0.7, -1.9][i]))
-		var shadow: MeshInstance3D = Look.contact_shadow(Vector2.ONE * FALLEN_SIZE)
-		shadow.position += FALLEN[i]
-		fallen.add_child(shadow)
+		_add_broken_sentinel(fallen, FALLEN[i], [0.7, -1.9][i])
 	_add_extra(fallen, [&"sentinels_down"])
 
 
 ## What was left where the fallen ones lie goes somewhere else.
 func begin_shot(id: StringName, ending: StringName) -> void:
 	super(id, ending)
-	if id != &"sentinels_down":
-		return
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	for piece: Debris in Debris.active:
-		while _is_under_the_fallen(piece):
-			piece.global_position = random_point(rng, 1.0) + Vector3.UP * piece.size.y
-
-
-func _is_under_the_fallen(piece: Debris) -> bool:
-	return FALLEN.any(func(at: Vector3) -> bool:
-		var way: Vector3 = piece.global_position - at
-		return Vector2(way.x, way.z).length() < FALLEN_SIZE / 2.0 + Debris.footprint_radius(piece.kind))
-
-
-## One that has just been beaten, on its side and with its lights out.
-func _broken_sentinel(at: Vector3, turn: float) -> Node3D:
-	var robot: Node3D = SENTINEL.instantiate()
-	robot.transform = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.BACK, 1.75), at + Vector3.UP * 1.0)
-	return robot
+	if id == &"sentinels_down":
+		for at: Vector3 in FALLEN:
+			clear_floor(at, FALLEN_SIZE / 2.0)

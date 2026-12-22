@@ -35,6 +35,8 @@ var _hand: HandPlayer
 var _auto_launch: bool = false
 
 var _ending: StringName = &"close"
+## What it answers to each question of the story. The rest get the first option.
+var _answers: PackedStringArray = []
 var _is_careless: bool = false
 ## Of real time, for this part.
 var _budget: float = 1e9
@@ -69,6 +71,8 @@ func _ready() -> void:
 		match arg.get_slice("=", 0):
 			"--ending":
 				_ending = StringName(value)
+			"--answers":
+				_answers = value.split(",")
 			"--clumsy":
 				_bot.is_clumsy = true
 				is_clumsy = true
@@ -172,17 +176,35 @@ func _play() -> void:
 					_pick(cards.slice(0, 2), 1)
 				else:
 					_pick(cards.slice(2), _option())
+		&"ask":
+			if _campaign.choice_menu.visible and _calm >= PICK_SECONDS + (step["seconds"] as float):
+				_pick(_campaign.choice_menu.buttons.slice(2), maxi(_answer(), 0))
+		&"truce":
+			# To listen is to do nothing at all.
+			_set_idle(_answer() != 1)
+			if _hand != null:
+				_hand.never_launches = false
 		&"credits":
 			if _calm >= CREDITS_SECONDS:
 				_accept()
 		&"combat", &"tutorial":
 			# The first time in each combat it only stands there.
-			var is_idle: bool = _is_careless and type == &"combat" and _deaths == 0
+			_set_idle(_is_careless and type == &"combat" and _deaths == 0)
 			if _hand != null:
-				_hand.is_idle = is_idle
-			else:
-				_bot.is_idle = is_idle
+				_hand.never_launches = _auto_launch
 			_watch_player()
+
+
+func _set_idle(is_idle: bool) -> void:
+	if _hand != null:
+		_hand.is_idle = is_idle
+	else:
+		_bot.is_idle = is_idle
+
+
+## Which option of the current question it was told to take; -1 if none.
+func _answer() -> int:
+	return _campaign.model.questions()[_step].find_custom(func(option: StringName) -> bool: return String(option) in _answers)
 
 
 func _play_menu() -> void:
@@ -217,6 +239,10 @@ func _finish() -> void:
 	var problems: PackedStringArray = []
 	if not _menu.visible:
 		problems.append("the menu is not there")
+	for question: StringName in _campaign.model.questions():
+		for option: StringName in _campaign.model.questions()[question]:
+			if String(option) in _answers and _campaign.model.answers.get(question, &"") != option:
+				problems.append("%s was answered with '%s'" % [question, _campaign.model.answers.get(question, &"")])
 	if saved.ending != _ending:
 		problems.append("the saved ending is '%s'" % saved.ending)
 	if not saved.is_endless_unlocked:

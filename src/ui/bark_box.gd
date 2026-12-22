@@ -10,7 +10,7 @@ const LETTERS_PER_SECOND: float = 60.0
 ## To read it once it is complete: a base, and more for each letter.
 const LEAST_SECONDS: float = 1.5
 const SECONDS_PER_LETTER: float = 0.028
-const WIDTH: float = 580.0
+const WIDTH: float = 640.0
 
 var story: DialogueScript
 
@@ -83,6 +83,26 @@ func is_busy() -> bool:
 	return visible
 
 
+## Who is talking now, or nobody.
+func speaker() -> StringName:
+	return _glyph.speaker if visible else &""
+
+
+## Until everything that is waiting has been said, in real time.
+func seconds_left() -> float:
+	if not visible:
+		return 0.0
+	var seconds: float = _time_left
+	for line: Dictionary in _queue:
+		seconds += seconds_for(line["text"])
+	return seconds
+
+
+## That a text stays.
+static func seconds_for(text: String) -> float:
+	return LEAST_SECONDS + text.length() * (1.0 / LETTERS_PER_SECOND + SECONDS_PER_LETTER)
+
+
 func clear() -> void:
 	_queue.clear()
 	hide()
@@ -102,7 +122,7 @@ func _show_next() -> void:
 	_text.add_theme_font_override(&"font", NeonTheme.speaker_font(speaker))
 	_letters = 0.0
 	_text.visible_characters = 0
-	_time_left = LEAST_SECONDS + _text.text.length() * (1.0 / LETTERS_PER_SECOND + SECONDS_PER_LETTER)
+	_time_left = seconds_for(_text.text)
 	var style: StyleBoxFlat = NeonTheme.tab(color, Color(NeonTheme.INK, 0.8))
 	style.content_margin_top = 6
 	style.content_margin_bottom = 8

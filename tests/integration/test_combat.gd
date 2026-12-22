@@ -113,6 +113,40 @@ func test_each_moment_has_its_words() -> void:
 	_teardown()
 
 
+## What is said once it is over never cuts, nor waits behind, what was being said.
+func test_the_last_words_wait_for_silence() -> void:
+	for id: StringName in [&"other", &"cargo_2"] as Array[StringName]:
+		await _setup()
+		_ends = 0
+		var barks: BarkBox = _combat.hud.barks
+		var step: Dictionary = STEP.duplicate()
+		step["id"] = id
+		_combat.play(step)
+		await _kill_until(func() -> bool:
+			barks.interrupt(&"eco", "Una frase que todavía se está diciendo, y que dura un buen rato más.")
+			return _session.is_harmless)
+		var heard: Array[String] = []
+		barks.line_shown.connect(func(_speaker: StringName, text: String) -> void: heard.append(text))
+		await _until(func() -> bool: return not barks.is_busy() or not heard.is_empty(), 600)
+		await _ticks(40)
+		check_eq(heard.has("cleared"), id != &"cargo_2", "%s: a second of silence before it" % id)
+		await _ticks(40)
+		check(heard.has("cleared"), "%s: then it is said" % id)
+		check_eq(_ends, 0, "%s: whole" % id)
+		await _until(func() -> bool: return _ends > 0, 600)
+		check_eq(_ends, 1, "%s: over" % id)
+		_teardown()
+
+
+## It keeps to what has been answered.
+func test_only_the_words_of_this_game() -> void:
+	await _setup()
+	_combat.shown = func(items: Array) -> Array: return items.filter(func(bark: Dictionary) -> bool: return bark["at"] != &"start")
+	_combat.play(STEP)
+	check(not _combat.hud.barks.is_busy(), "nothing at the start")
+	_teardown()
+
+
 func test_it_stops_when_the_player_dies() -> void:
 	await _setup()
 	_combat.play(STEP)

@@ -56,6 +56,9 @@ const NO_TARGETS: Array[Node3D] = []
 var model: VortexModel = VortexModel.new()
 ## An upgrade raises it.
 var pull_radius: float = PULL_RADIUS
+## Someone can close the glove: then it does not take anything, or does not launch it.
+var can_take: bool = true
+var can_launch: bool = true
 ## Returns the Array[Node3D] of live targets for the aim assist.
 var target_provider: Callable
 
@@ -89,7 +92,7 @@ func _physics_process(delta: float) -> void:
 	_time += delta * (1.0 + OVERLOAD_SPIN_UP * model.overload_progress())
 	_recovery = maxf(_recovery - delta, 0.0)
 	var has_burst: bool = model.tick(delta)
-	if player.intent.launch and not has_burst:
+	if player.intent.launch and can_launch and not has_burst:
 		_launch()
 	var is_pulling: bool = player.intent.absorb and can_absorb() and not has_burst
 	if is_pulling:
@@ -105,9 +108,9 @@ func _physics_process(delta: float) -> void:
 	player.show_load(model.load_ratio(), model.overload_progress())
 
 
-## Not right after a burst.
+## Not right after a burst, nor while it is closed.
 func can_absorb() -> bool:
-	return _recovery <= 0.0
+	return can_take and _recovery <= 0.0
 
 
 ## Stops a hit with the lightest piece, which may be spent. Returns false if there is none.

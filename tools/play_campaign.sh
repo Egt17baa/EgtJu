@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # A bot plays the whole story in the real rooms, fighting for real, faster than real time and
 # without a window. It is slow for the usual tests: run it before a delivery.
-# Usage: tools/play_campaign.sh DIR close|release [--clumsy] [--careless] [--hands=HAND] [--auto-launch]
+# Usage: tools/play_campaign.sh DIR close|release [--answers=LIST] [--clumsy] [--careless] [--hands=HAND] [--auto-launch]
 #   DIR         keeps the saved game and the log (campaign.log), so that it can go on later
+#   --answers   what it answers to the questions, like stay,hide,fire: each one of stay|go,
+#               tell|hide and listen|fire. The ones that are not there, with the first option
 #   --clumsy    late, slow and shaky, closer to a person
 #   --careless  lets itself be defeated the first time in each combat, to try the retries
 #   --hands     left or right: only one finger on the screen. keys_left or keys_right: only
@@ -14,7 +16,7 @@
 set -uo pipefail
 
 if [ $# -lt 2 ] || [[ "$2" != @(close|release) ]]; then
-	echo "Usage: tools/play_campaign.sh DIR close|release [--clumsy] [--careless] [--hands=HAND] [--auto-launch]" >&2
+	echo "Usage: tools/play_campaign.sh DIR close|release [--answers=LIST] [--clumsy] [--careless] [--hands=HAND] [--auto-launch]" >&2
 	exit 2
 fi
 mkdir -p "$1"

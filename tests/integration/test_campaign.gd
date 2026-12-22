@@ -15,6 +15,10 @@ var _vortex: Vortex
 var _hud: Hud
 var _touch_controls: TouchControls
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## What _jump() and the like answer on their way, and the ending that they take.
+var _answer: int = 0
+var _ending: StringName = &"close"
+var _is_violent: bool = false
 
 
 ## From the first scene to the choice: the bot trains and gathers, everything that can be
@@ -58,6 +62,7 @@ func test_both_endings_to_the_very_end() -> void:
 	var seen: Array[StringName] = []
 	var expected: Array[StringName] = []
 	for ending: StringName in [&"close", &"release"] as Array[StringName]:
+		_answer = 1 - _answer
 		await _continue_at(&"final_choice", 3)
 		seen.clear()
 		_choose(ending)
@@ -131,6 +136,8 @@ func test_closing_at_each_step_goes_back_to_its_checkpoint() -> void:
 		_walk_to(step["id"])
 		if step["type"] == &"choice":
 			_campaign.call("_on_option_chosen", &"close")
+		elif step["type"] in CampaignModel.QUESTION_TYPES:
+			_campaign.call("_on_answered", model.questions()[step["id"]][0])
 		else:
 			_campaign.call("_next")
 			await _pass_title()
@@ -157,7 +164,8 @@ func test_the_menu_after_closing_the_app() -> void:
 
 func test_scenes_and_talks_can_be_skipped_at_any_frame() -> void:
 	await _setup()
-	for id: StringName in [&"wake", &"hello", &"leave_dock", &"deck_arrival", &"confession", &"core_arrival",
+	for id: StringName in [&"wake", &"hello", &"leave_dock", &"farewell_after", &"deck_arrival", &"suspicion_after",
+			&"third_log", &"admission", &"confession", &"core_arrival",
 			&"guardian_falls"] as Array[StringName]:
 		for frames: int in [0, 1, 2, 7, 40, 300]:
 			_jump(id)
@@ -218,33 +226,33 @@ func test_the_view_from_behind_and_the_one_of_the_face() -> void:
 	_teardown()
 
 
-## They leave it in the cage in one ending, and it never comes back until a new story.
+## They leave it in the cage in one ending, and it never comes back until a new story. Until
+## they have done it with their own hand, it is there.
 func test_the_glove_stays_in_the_cage() -> void:
 	await _setup()
 	for ending: StringName in [&"close", &"release"] as Array[StringName]:
 		_jump(&"final_choice")
 		check(_player.has_glove, "until the choice")
 		_campaign.call("_on_option_chosen", ending)
-		check(_player.has_glove, "still there in the first shot")
-		var shots: Array[StringName] = []
+		var last: StringName = &"close_shift" if ending == &"close" else &"cage_opened"
+		var shots: int = 0
 		while _main.get("mode") != 0:
+			if _step() == &"ending_close" and _campaign.cutscene.get("_index") == 0 or _step_type() == &"marks" or _step() == last:
+				check(_player.has_glove, "%s: still on" % _step())
+			else:
+				check_eq(_player.has_glove, ending == &"release", "%s: %s" % [ending, _step()])
 			if _step_type() == &"credits":
-				check_eq(_player.has_glove, ending == &"release", "%s: credits" % ending)
 				_campaign.credits.go_back()
-				continue
-			var cutscene: Cutscene = _campaign.cutscene
-			var id: StringName = (cutscene.get("_shots") as Array)[cutscene.get("_index")]["id"]
-			if not shots.is_empty():
-				check_eq(_player.has_glove, ending == &"release", "%s: %s" % [ending, id])
-			shots.append(id)
-			_campaign.box.tap()
-			if not shots.is_empty() and _campaign.box.is_complete() and _step_type() == &"cutscene":
-				_campaign.box.tap()
+			elif _step_type() == &"marks":
+				_finish_marks()
+			else:
+				_campaign.cutscene.call("_go_on")
+				shots += 1
 			await tree.process_frame
-		check(shots.size() > 10, "all the shots")
+		check(shots > 10, "all the shots")
 		check(_player.has_glove, "back in the menu")
-	_jump(&"final_choice")
-	_campaign.call("_on_option_chosen", &"close")
+	_jump(&"ending_close")
+	check(_player.has_glove, "in the first shot")
 	_campaign.box.skip()
 	check(not _player.has_glove, "also when it is skipped")
 	_main.call("go_to_menu")
@@ -275,7 +283,8 @@ func test_a_scene_goes_by_itself() -> void:
 
 func test_pausing_in_every_kind_of_step() -> void:
 	await _setup()
-	for id: StringName in [&"wake", &"hello", &"training", &"dock_first", &"upgrade_1", &"final_choice"] as Array[StringName]:
+	for id: StringName in [&"wake", &"hello", &"training", &"dock_first", &"farewell", &"farewell_after",
+			&"upgrade_1", &"suspicion", &"truce", &"final_choice", &"close_shift"] as Array[StringName]:
 		_jump(id)
 		await _ticks(4)
 		var had_control: bool = _is_playing()
@@ -552,6 +561,9 @@ func test_nothing_is_in_the_way_in_the_endings() -> void:
 			if _step_type() == &"credits":
 				_campaign.credits.go_back()
 				continue
+			if _step_type() == &"marks":
+				_finish_marks()
+				continue
 			var cutscene: Cutscene = _campaign.cutscene
 			var id: StringName = cutscene.shot_id(cutscene.get("_index"))
 			var title: String = "%s, %s: %s" % [ending, _step(), id]
@@ -587,6 +599,7 @@ func test_a_scene_leaves_the_place_as_it_was() -> void:
 	check(_session.is_at(&"cargo_deck"), "in its place")
 	_jump(&"final_choice")
 	_campaign.call("_on_option_chosen", &"close")
+	_finish_marks()
 	var reactor: Reactor = _session.arena as Reactor
 	for i: int in 5:
 		_campaign.cutscene.call("_go_on")
@@ -596,6 +609,8 @@ func test_a_scene_leaves_the_place_as_it_was() -> void:
 	_jump(&"ending_close")
 	_campaign.box.skip()
 	check(_session.is_at(&"cargo_deck"), "skipped: in the place of its last shot")
+	# What has just been asked for, and the rest.
+	await _frames(2)
 	_teardown()
 
 
@@ -655,6 +670,10 @@ func test_every_screen_fits_and_can_be_touched() -> void:
 	for ending: StringName in [&"close", &"release"] as Array[StringName]:
 		_card(&"option", ending).pressed.emit()
 		await _check_fits(_campaign.choice_menu, safe)
+	for id: StringName in [&"farewell", &"suspicion"] as Array[StringName]:
+		_jump(id)
+		await _until(func() -> bool: return _campaign.choice_menu.visible, 200)
+		await _check_fits(_campaign.choice_menu, safe)
 	_jump(&"hello")
 	await _check_fits(_campaign.box, safe)
 	_jump(&"training")
@@ -695,7 +714,16 @@ func test_every_text_fits() -> void:
 	_jump(&"cargo_1")
 	(_hud.get("_area") as SafeArea).apply(safe)
 	for step: Dictionary in _campaign.model.story.steps:
-		for bark: Dictionary in step.get("barks", []) as Array:
+		var barks: Array = step.get("barks", [])
+		for mark: Dictionary in step.get("marks", []) as Array:
+			barks = barks + mark["barks"]
+			await _check_goal_fits(mark["text"], step["hint"], mark["barks"])
+			if mark.has("ends"):
+				for key: String in ["touch", "desktop", "one_finger", "keys_left", "keys_right"]:
+					await _check_goal_fits(mark["text"], DialogueScript.hint(mark, key), mark["barks"])
+		if step["type"] == &"truce":
+			await _check_goal_fits(step["text"], step["hint"], step["barks"])
+		for bark: Dictionary in barks:
 			_hud.barks.interrupt(bark["speaker"], bark["text"])
 			await tree.process_frame
 			check((_hud.barks.get("_text") as Label).get_line_count() <= 2, "two lines: %s" % bark["text"])
@@ -707,6 +735,16 @@ func test_every_text_fits() -> void:
 				check(not _hud.objective.get_global_rect().intersects(_hud.barks.get_global_rect()),
 						"apart: %s" % goal["text"])
 	_teardown()
+
+
+## The panel of what to do and what is said meanwhile, at the same time.
+func _check_goal_fits(text: String, how: String, barks: Array) -> void:
+	_hud.objective.present(text, how)
+	for bark: Dictionary in barks:
+		_hud.barks.interrupt(bark["speaker"], bark["text"])
+		await _frames(2)
+		check(not _hud.objective.get_global_rect().intersects(_hud.barks.get_global_rect()),
+				"apart: %s, %s" % [text, bark["text"]])
 
 
 func _check_fits(screen: Control, safe: Rect2) -> void:
@@ -762,6 +800,16 @@ func _play_until(condition: Callable, seen: Array[StringName]) -> void:
 			&"credits":
 				if _rng.randf() < 0.1:
 					_campaign.credits.go_back()
+			&"ask":
+				if _rng.randf() < 0.1 and not _campaign.choice_menu.buttons.is_empty():
+					_campaign.choice_menu.buttons.pick_random().pressed.emit()
+			&"truce":
+				# Whoever has patience waits, and the other hits it as soon as they can.
+				if _is_violent and _rng.randf() < 0.1 and _campaign.truce.sentinel != null:
+					_campaign.truce.sentinel.hit(20.0, Vector3.ZERO)
+			&"marks":
+				if _rng.randf() < 0.05:
+					_finish_marks()
 	check(false, "stuck at %s" % _step())
 
 
@@ -769,7 +817,7 @@ func _play_until(condition: Callable, seen: Array[StringName]) -> void:
 func _check_alive() -> void:
 	var step: StringName = _step()
 	check_eq(Engine.time_scale, 1.0, "%s: time" % step)
-	var is_game: bool = _step_type() in [&"tutorial", &"combat"]
+	var is_game: bool = _step_type() in CampaignDirector.CONTROL_TYPES
 	check_eq(_campaign.has_control(), is_game, "%s: control" % step)
 	check_eq(_hud.visible, is_game, "%s: HUD" % step)
 	check_eq(_touch_controls.visible, is_game, "%s: touch buttons" % step)
@@ -777,6 +825,12 @@ func _check_alive() -> void:
 		_check_in_game()
 	else:
 		check(_campaign.cutscene.camera.current, "%s: camera of the story" % step)
+	check_eq(_campaign.truce.is_active(), _step_type() == &"truce", "%s: truce" % step)
+	check_eq(_campaign.marks.is_active(), _step_type() == &"marks", "%s: marks" % step)
+	if _step_type() == &"ask":
+		# First the shot, alone.
+		check(not _campaign.box.visible, "%s: nobody talks" % step)
+		return
 	var screens: Dictionary[StringName, Control] = {&"dialogue": _campaign.box, &"upgrade": _campaign.upgrade_menu,
 			&"choice": _campaign.choice_menu, &"credits": _campaign.credits}
 	for type: StringName in screens:
@@ -824,7 +878,7 @@ func test_the_choice_takes_its_time() -> void:
 	await _ticks(600)
 	check_eq(_step_type(), &"choice", "without any hurry")
 	_choose(&"release")
-	check_eq(_step(), &"ending_release")
+	check_eq(_step(), &"cage_opened")
 	_teardown()
 
 
@@ -853,8 +907,11 @@ func test_the_epilogue_waits_until_it_has_been_seen() -> void:
 	for ending: StringName in [&"close", &"release"] as Array[StringName]:
 		_jump(&"final_choice")
 		_campaign.call("_on_option_chosen", ending)
-		_campaign.box.skip()
-		check_eq(_step(), &"credits")
+		while _step() != &"credits":
+			if _step_type() == &"marks":
+				_finish_marks()
+			else:
+				_campaign.box.skip()
 		check_eq((_campaign.credits.get("_button") as Button).text, "Continuar")
 		# Closed right here.
 		_campaign.data = _saved()
@@ -885,7 +942,8 @@ func test_the_vortex_lets_go_when_the_control_is_lost() -> void:
 	await _setup()
 	var bursts: Array[StringName] = []
 	_vortex.overloaded.connect(func(_at: Vector3) -> void: bursts.append(_step()))
-	for id: StringName in [&"contact", &"leave_dock", &"upgrade_1", &"final_choice", &"ending_close", &"credits",
+	for id: StringName in [&"contact", &"farewell", &"leave_dock", &"upgrade_1", &"suspicion", &"final_choice",
+			&"ending_close", &"credits",
 			&"epilogue"] as Array[StringName]:
 		_jump(&"dock_first")
 		var pieces: Array[Debris] = []
@@ -1221,6 +1279,143 @@ func test_the_b_button_goes_back_in_a_confirmation() -> void:
 	_teardown()
 
 
+## First the picture, alone. Then the question, below it, which a tap answers.
+func test_a_question_over_a_shot() -> void:
+	await _setup()
+	LastInput.kind = LastInput.Kind.TOUCH
+	for answer: StringName in [&"stay", &"go"] as Array[StringName]:
+		_jump(&"farewell")
+		var menu: ChoiceMenu = _campaign.choice_menu
+		await _ticks(100)
+		check(not menu.visible and not _campaign.box.visible, "two seconds alone")
+		check(_campaign.cutscene.camera.current and _session.is_harmless, "over the fallen")
+		await _tap(0, Vector2(640, 360))
+		check_eq(_step(), &"farewell", "a tap does nothing")
+		await _until(func() -> bool: return menu.visible, 60)
+		var card: NeonButton = _card(&"option", answer)
+		await _ticks(10)
+		check(card.disabled, "locked at first")
+		await _tap(0, card.get_global_rect().get_center())
+		check_eq(_step(), &"farewell", "nobody answers by accident")
+		await _ticks(300)
+		check_eq(_step(), &"farewell", "without any hurry")
+		check(card.get_global_rect().position.y > tree.root.get_visible_rect().size.y * 0.6, "below what it is about")
+		await _tap(0, card.get_global_rect().get_center())
+		check_eq(_step(), &"farewell_after", "once is enough")
+		check_eq(_campaign.model.answers[&"farewell"], answer)
+		check(not menu.visible, "gone")
+	_teardown()
+
+
+func test_the_last_light() -> void:
+	await _setup()
+	var cutscene: Cutscene = _campaign.cutscene
+	_jump(&"farewell")
+	var dock: Dock = _session.arena as Dock
+	var light: CalmLight = dock.get("_fallen_light")
+	check(light.is_visible_in_tree() and light.power == 1.0, "one light left")
+	await _ticks(130)
+	var at: Vector3 = cutscene.camera.global_position
+	_campaign.call("_on_answered", &"stay")
+	check_eq(cutscene.get("_black"), 0.0, "without any cut")
+	check(cutscene.camera.global_position.distance_to(at) < 0.05, "nor a jump")
+	await _ticks(145)
+	check_eq(light.power, 1.0, "still on")
+	var changes: int = 0
+	var before: float = 1.0
+	for i: int in 45:
+		await _ticks(1)
+		changes += int(light.power != before)
+		before = light.power
+	check_eq(changes, 5, "it blinks twice and goes out")
+	check_eq(light.power, 0.0)
+	await _until(func() -> bool: return _step() != &"farewell_after", 60)
+	_walk_to_from_here(&"leave_dock")
+	check((dock.get("_fallen") as Node3D).is_visible_in_tree() and light.power == 0.0, "dark, by the door")
+	# Left there: the light stays.
+	_jump(&"farewell")
+	_campaign.call("_on_answered", &"go")
+	check_eq(cutscene.shot_id(0), &"dock_door")
+	check(light.is_visible_in_tree() and light.power == 1.0, "on, behind them")
+	_walk_to_from_here(&"leave_dock")
+	check(light.is_visible_in_tree() and light.power == 1.0, "and it stays on")
+	# A game that never got to know it.
+	_jump(&"leave_dock")
+	check(not light.is_visible_in_tree(), "it is not there")
+	_teardown()
+
+
+## Skipping never leaves the light half on.
+func test_skipping_the_last_light_at_any_frame() -> void:
+	await _setup()
+	for frames: int in [0, 1, 50, 158, 163, 170, 179, 200] as Array[int]:
+		_jump(&"farewell")
+		_campaign.call("_on_answered", &"stay")
+		await _frames(frames)
+		check_eq(_step(), &"farewell_after", "after %d" % frames)
+		_campaign.box.skip()
+		check_eq(_step(), &"first_log")
+		_walk_to_from_here(&"leave_dock")
+		await _frames(1)
+		check_eq((_session.arena.get("_fallen_light") as CalmLight).power, 0.0, "out, after %d frames" % frames)
+	_teardown()
+
+
+func test_pointing_at_the_camera() -> void:
+	await _setup()
+	_jump(&"suspicion")
+	check(_campaign.choice_menu.visible or _campaign.cutscene.is_showing(&"deck_vega"), "over their face")
+	await _ticks(60)
+	_campaign.call("_on_answered", &"tell")
+	await _ticks(60)
+	check_near(_player.look_pitch, Player.MAX_PITCH, 0.01, "up, at the speaker")
+	check(((_player.get("_body") as PlayerModel).get("_aim_time") as float) > 0.5, "the arm holds")
+	await _until(func() -> bool: return _step() != &"suspicion_after", 200)
+	check_eq(_step(), &"third_log")
+	_jump(&"suspicion")
+	_campaign.call("_on_answered", &"hide")
+	check_eq(_campaign.cutscene.shot_id(0), &"vega_back")
+	_teardown()
+
+
+## Closed, retried or left while something is asked.
+func test_a_question_can_be_left_at_any_frame() -> void:
+	await _setup()
+	for id: StringName in [&"farewell", &"suspicion"] as Array[StringName]:
+		for ticks: int in [0, 1, 60, 121, 130, 200] as Array[int]:
+			_jump(id)
+			await _ticks(ticks)
+			check_eq(_step(), id)
+			_main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			check(tree.paused, "paused")
+			await _frames(3)
+			_main.call("_go_back")
+			check(not tree.paused, "back")
+			_check_alive()
+			_main.call("go_to_menu")
+			check(not _campaign.choice_menu.visible, "%s, %d: no question" % [id, ticks])
+			await _ticks(130)
+			check(not _campaign.choice_menu.visible, "%s, %d: nor later" % [id, ticks])
+			_check_at_rest()
+	_teardown()
+
+
+## Of each answer, only its own lines, and both of them in every place.
+func test_what_was_answered_comes_back() -> void:
+	await _setup()
+	for answer: int in 2:
+		_answer = answer
+		for id: StringName in [&"first_log", &"third_log", &"admission", &"confession", &"last_talk"] as Array[StringName]:
+			_jump(id)
+			var shown: Array = _campaign.box.get("_lines")
+			var wanted: Array = _campaign.model.shown(_campaign.model.current()["lines"])
+			check_eq(shown, wanted, id)
+			check(wanted.size() < (_campaign.model.current()["lines"] as Array).size(), "%s: not all of them" % id)
+			check(wanted.any(func(line: Dictionary) -> bool: return line.has("if")), "%s: but its own" % id)
+	_answer = 0
+	_teardown()
+
+
 ## Two texts over the same picture: the camera goes on as if it was one shot.
 func test_shots_in_a_row_with_the_same_picture_are_one() -> void:
 	await _setup()
@@ -1268,10 +1463,31 @@ func _jump(id: StringName) -> void:
 func _walk_to(id: StringName) -> void:
 	_campaign.model.restore({})
 	while _step() != id:
-		if _step_type() == &"choice":
-			_campaign.model.choose(&"close")
-		else:
-			_campaign.model.advance()
+		_pass_step(_campaign.model, _ending)
+
+
+## Whatever it asks is answered with the option _answer.
+func _pass_step(model: CampaignModel, ending: StringName) -> void:
+	var step: Dictionary = model.current()
+	if step["type"] == &"choice":
+		model.choose(ending)
+	elif step["type"] in CampaignModel.QUESTION_TYPES:
+		model.answer(model.questions()[step["id"]][_answer])
+	else:
+		model.advance()
+
+
+## How they are played is in its own tests: here it is as if it was over.
+func _finish_marks() -> void:
+	_campaign.marks.stop()
+	_campaign.marks.ended.emit()
+
+
+## From the step where the game is, with what has been answered.
+func _walk_to_from_here(id: StringName) -> void:
+	while _step() != id:
+		_pass_step(_campaign.model, _ending)
+	_campaign.call("_enter")
 
 
 ## From the menu, with a save at that checkpoint.
@@ -1279,7 +1495,7 @@ func _continue_at(id: StringName, upgrades: int) -> void:
 	var model: CampaignModel = CampaignModel.new()
 	var taken: UpgradeModel = UpgradeModel.new()
 	while model.current()["id"] != id:
-		model.advance()
+		_pass_step(model, _ending)
 	for i: int in upgrades:
 		taken.take(UpgradeModel.IDS[i])
 	_campaign.data.record(model, taken)

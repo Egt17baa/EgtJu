@@ -211,6 +211,12 @@ func show_launch() -> void:
 		_kick = 1.0
 
 
+## Holds the glove up towards where they look, without launching anything.
+func show_pointing(seconds: float) -> void:
+	if has_glove:
+		_aim_time = seconds
+
+
 ## from: where it came from, in world space.
 func show_hurt(from: Vector3) -> void:
 	_hurt = 1.0

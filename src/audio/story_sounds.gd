@@ -32,7 +32,7 @@ func _ready() -> void:
 	campaign.cutscene.shot_started.connect(_on_shot_started)
 	campaign.title.covered.connect(func() -> void: audio.play_flat(&"title", -9.0))
 	campaign.upgrade_menu.chosen.connect(func(_id: StringName) -> void: audio.play_flat(&"upgrade", -12.0))
-	campaign.choice_menu.chosen.connect(func(_id: StringName) -> void: audio.play_flat(&"choice", -7.0))
+	campaign.choice_menu.chosen.connect(_on_chosen)
 	campaign.box.line_shown.connect(_on_line_shown)
 	audio.speech.listen(campaign.box)
 	audio.speech.listen(campaign.hud.barks, Speech.BARK_DB)
@@ -77,10 +77,7 @@ func _leave() -> void:
 
 func _on_shot_started(index: int) -> void:
 	var step: Dictionary = campaign.model.current()
-	# The same ones that the director plays: some belong to only one of the endings.
-	var shots: Array = (step["shots"] as Array).filter(func(shot: Dictionary) -> bool:
-		return shot.get("ending", campaign.model.ending) == campaign.model.ending)
-	var id: StringName = shots[index]["id"]
+	var id: StringName = campaign.cutscene.shot_id(index)
 	var place: StringName = StringName("%s/%s" % [step["id"], id])
 	if place == _shot:
 		return
@@ -95,6 +92,12 @@ func _on_shot_started(index: int) -> void:
 	if Score.SHOT_SOUNDS.has(place):
 		var about: Array = Score.SHOT_SOUNDS[place]
 		audio.play_flat(about[0], about[1], about[2])
+
+
+## Only the last decision sounds: what is asked before has its silence.
+func _on_chosen(_id: StringName) -> void:
+	if campaign.choice_menu.is_final:
+		audio.play_flat(&"choice", -7.0)
 
 
 func _on_line_shown(speaker: StringName, text: String) -> void:

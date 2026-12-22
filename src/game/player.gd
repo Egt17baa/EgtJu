@@ -113,6 +113,10 @@ func show_launch() -> void:
 	_body.show_launch()
 
 
+func show_pointing(seconds: float) -> void:
+	_body.show_pointing(seconds)
+
+
 ## from: where the blow came from.
 func show_hurt(from: Vector3) -> void:
 	_body.show_hurt(from)

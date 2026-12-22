@@ -7,6 +7,7 @@ extends Node3D
 const OBSTACLE_CLEARANCE: float = 1.0
 ## Free space under what is overhead, for what appears in the air.
 const CEILING_GAP: float = 2.0
+const CLEAR_ATTEMPTS: int = 20
 ## The shots of the story that do not happen in the level of their chapter. The ones that
 ## depend on how it ended have the ending behind.
 const SHOT_LEVELS: Dictionary[StringName, StringName] = {
@@ -98,6 +99,30 @@ func begin_shot(_id: StringName, _ending: StringName) -> void:
 ## Everything as it was before the scene.
 func end_shots() -> void:
 	pass
+
+
+## Something happens during a shot, as its `act` says. Whatever it leaves lasts until forget(),
+## or until the game goes to another place.
+func begin_act(_act: StringName) -> void:
+	pass
+
+
+## A game starts here, or goes back: nothing of what the story did remains.
+func forget() -> void:
+	pass
+
+
+## The loose pieces that lie there go somewhere else.
+func clear_floor(at: Vector3, radius: float) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	for piece: Debris in Debris.active:
+		if piece.state != Debris.State.LOOSE:
+			continue
+		var reach: float = radius + Debris.footprint_radius(piece.kind)
+		for attempt: int in CLEAR_ATTEMPTS:
+			if Vector2(piece.global_position.x - at.x, piece.global_position.z - at.z).length() >= reach:
+				break
+			piece.global_position = random_point(rng, 1.0) + Vector3.UP * piece.size.y
 
 
 ## The view of the camera for a shot of the story. Transform3D.IDENTITY if this place

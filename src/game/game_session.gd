@@ -227,6 +227,7 @@ func place_player() -> void:
 ## Works at any moment, also during a pause or after the end.
 func restart() -> void:
 	point_of_interest = Vector3.INF
+	arena.forget()
 	clear_enemies()
 	dismiss_guardian()
 	vortex.release_all()
@@ -300,8 +301,9 @@ func create_calm(at: Vector3, is_enemy: bool) -> Walker:
 	var walker: Walker = Walker.new()
 	walker.is_calm = true
 	walker.is_untouchable = not is_enemy
-	_introduce(walker, ground())
+	_introduce(walker, ground() if is_enemy else null)
 	walker.position = Vector3(at.x, Walker.CENTER, at.z)
+	arena.clear_floor(at, Walker.PERSONAL_SPACE)
 	if is_enemy:
 		enemies.append(walker)
 	add_child(walker)
