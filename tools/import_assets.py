@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import audio, bake, gltf, mesh, play, reactor, surfaces  # noqa: E402
+from assetlib import audio, bake, cargo_deck, dock, gltf, mesh, outside, play, reactor, surfaces  # noqa: E402
 from assetlib.pieces import FLOOR, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
@@ -99,11 +99,16 @@ EYES = 500
 #: Textures whose red becomes teal.
 COOLER = (("tile_tech_panels_color", "albedo"), ("container2", "albedo"), ("MI_Trim_01", "emission"))
 #: Of things that are small, plain or seen from afar: half of the size is enough for how they shine.
-PLAIN = ("scificar", "container2", "container3", "container4", "mid_cargo_box", "door", "door_reactor", "column",
+PLAIN = ("scifi_car", "container2", "container3", "container4", "mid_cargo_box", "door", "door_reactor", "column",
          "train_texture", "trim_misc_2", "trim_emission_lights", "reactor_emitter", "reactor_cylinder", "tile_rivet_panels",
-         "tile_tech_panels_color", "set_asphalt")
+         "tile_tech_panels_color", "set_asphalt", "tile_painted_gun_metal", "tile_default_metal", "trim_misc_1",
+         "tile_tech_panels", "MI_Trim_02", "MI_Trim_03")
+#: Their small pieces close the big ones: without them, a hole would be seen.
+WHOLE = ("reactor_cylinder",)
 #: The levels, and the models of the demo that each one is made of.
-LEVELS = {"reactor": (reactor, ("core", "props", "megakit"))}
+LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ("structure", "props")),
+          "dock": (dock, ("structure", "props", "megakit")),
+          "outside": (outside, ("structure", "props", "megakit"))}
 
 
 def log(text):
@@ -148,7 +153,7 @@ class Library:
                 "tile_simple_floor": dict(tint=(0.57, 0.63, 0.71), metallic=0.55, roughness=0.8),
                 "tile_scifi_floor_panel": dict(tint=(0.75, 0.86, 1.0)),
                 "MI_Trim_02": dict(tint=(0.72, 0.93, 0.95)),
-                "set_asphalt": dict(tint=(1.6, 1.68, 1.95)),
+                "set_asphalt": dict(tint=(1.32, 1.6, 2.1)),
                 "trim_pipes": dict(color=(0.16, 0.15, 0.17), metallic=0.4, roughness=0.45),
                 "tile_black_plastic": dict(color=(0.12, 0.125, 0.16), roughness=0.4),
                 "tile_glass": dict(energy=1.0, metallic=0.2, color=(0.35, 0.45, 0.5))}
@@ -269,7 +274,7 @@ def save_room(name, folder, extras, library, solids):
         surfaces.save_room_material(surface, files, target, floor=material.endswith(FLOOR))
         materials[clean] = res(target)
         centers = whole.centers()
-        small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat"))
+        small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat")) & (base not in WHOLE)
         quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
         # Few triangles are not worth more draw calls.
         if len(whole.tris) < 2500:
@@ -473,6 +478,8 @@ def main():
         if options.only in (None, name):
             sources = sources_of(name, options.tps, options.megakit)
             build_level(name, layout, library, sources, options.draft)
+            if name == "outside":
+                save_loose("vessels", outside.vessels(*sources[:2]), library, {})
 
 
 if __name__ == "__main__":

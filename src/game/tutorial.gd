@@ -12,6 +12,9 @@ const SHOT_SECONDS: float = 2.4
 const FIRST_SHOT_SECONDS: float = 3.0
 const SHOT_DISTANCE: float = 13.0
 const SHOT_HEIGHT: float = 1.6
+## In a small room they come from closer, but not from closer than this if there is another side.
+const SHOT_ROOM: float = 7.0
+const WALL_DISTANCE: float = 0.5
 ## Directions in which to look for a clear way, starting in front of the player.
 const SHOT_ANGLES: Array[float] = [0.0, 0.35, -0.35, 0.8, -0.8, 1.4, -1.4, 2.2, -2.2, PI]
 
@@ -111,17 +114,23 @@ func _add(amount: float) -> void:
 		hud.barks.interrupt(&"eco", next["done"])
 
 
-## At the player, from the first side with nothing in between.
+## At the player, from the first side with enough room, or from the one that has the most.
 func _fire() -> void:
 	var target: Vector3 = player.vortex_center()
 	var from: Vector3 = target
+	var longest: float = 0.0
 	for angle: float in SHOT_ANGLES:
-		var way: Vector3 = Basis(Vector3.UP, player.look_yaw + angle) * Vector3.FORWARD
-		from = target + way * SHOT_DISTANCE + Vector3.UP * SHOT_HEIGHT
+		var way: Vector3 = Basis(Vector3.UP, player.look_yaw + angle) * Vector3.FORWARD * SHOT_DISTANCE \
+				+ Vector3.UP * SHOT_HEIGHT
 		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-				from, target, Arena.LAYER_WORLD | Arena.LAYER_BARRIER)
-		query.hit_from_inside = true
-		if player.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+				target, target + way, Level.LAYER_WORLD | Level.LAYER_BARRIER)
+		var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(query)
+		var room: float = SHOT_DISTANCE if hit.is_empty() \
+				else target.distance_to(hit["position"] as Vector3) - WALL_DISTANCE
+		if room > longest:
+			longest = room
+			from = target + way.normalized() * room
+		if room >= SHOT_ROOM:
 			break
 	# Where they will be if they keep running.
 	var seconds: float = from.distance_to(target) / Projectile.SPEED

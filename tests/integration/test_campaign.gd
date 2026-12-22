@@ -314,6 +314,9 @@ func test_the_training_knows_what_the_player_does() -> void:
 	await _ticks(60)
 	check_eq(tutorial.goal(), &"move", "looking is not walking")
 	_player.intent.look = Vector2.ZERO
+	# Along the room, which is not as long as it is needed in other ways.
+	_player.look_yaw = PI / 2.0
+	_player.teleport(Vector3(6.0, 0.0, 0.0))
 	_player.intent.move = Vector2(0, 1)
 	await _until(func() -> bool: return tutorial.goal() == &"", 300)
 	check_eq(tutorial.goal(), &"", "walking is")
@@ -345,6 +348,28 @@ func test_the_training_knows_what_the_player_does() -> void:
 		_vortex.call("_launch")
 	await _until(func() -> bool: return _step() != &"training", 400)
 	check_eq(_step(), &"contact")
+	_teardown()
+
+
+## The dock is not as big as the way of a shot.
+func test_the_shots_of_the_training_come_from_inside_the_dock() -> void:
+	await _setup()
+	_session.go_to(&"dock")
+	_jump(&"training")
+	_main.set_physics_process(false)
+	await _ticks(2)
+	var dock: Level = _session.arena as Level
+	var fired: PackedVector3Array = []
+	_session.shot_fired.connect(func(shot: Projectile) -> void: fired.append(shot.global_position))
+	for at: Vector3 in [Vector3(0, 0, 4.85), Vector3(-6, 0, 0), Vector3(6, 0, -4), Vector3.ZERO] as Array[Vector3]:
+		for turn: int in 6:
+			_player.teleport(at)
+			_player.look_yaw = TAU * turn / 6.0
+			await _ticks(1)
+			_campaign.tutorial.call("_fire")
+	check_eq(fired.size(), 24, "all of them")
+	for from: Vector3 in fired:
+		check(dock.edge_distance(Vector2(from.x, from.z)) > 0.0, "from inside: %s" % from)
 	_teardown()
 
 
@@ -904,6 +929,10 @@ func test_each_chapter_starts_where_its_place_says() -> void:
 			_campaign.call("_next")
 		await _pass_title()
 		var start: Transform3D = _session.arena.player_start()
+		# The first shot can have a place of its own for them.
+		if _step_type() == &"cutscene":
+			var stand: Transform3D = _session.arena.stand((_campaign.model.current()["shots"] as Array)[0]["id"])
+			start = stand if stand != Transform3D.IDENTITY else start
 		check(_player.global_position.distance_to(start.origin) < 0.5, "after %s: %s" % [id, _player.global_position])
 		check_near(angle_difference(_player.look_yaw, start.basis.get_euler().y), 0.0)
 	_teardown()

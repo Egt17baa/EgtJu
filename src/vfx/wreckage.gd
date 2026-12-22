@@ -31,7 +31,7 @@ func _ready() -> void:
 	for i: int in COUNT:
 		var piece: RigidBody3D = RigidBody3D.new()
 		piece.collision_layer = 0
-		piece.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
+		piece.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 		piece.mass = 5.0
 		piece.angular_damp = 0.8
 		var collider: CollisionShape3D = CollisionShape3D.new()

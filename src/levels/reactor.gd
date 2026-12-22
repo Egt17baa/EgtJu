@@ -17,6 +17,9 @@ const CYAN: Color = Color(0.3, 0.85, 1.0)
 ## How far one can walk from the center of the room, and how close to the core.
 const ROOM_RADIUS: float = 27.7
 const PIT_RADIUS: float = 18.4
+## The floor ends in a wedge at each side, between the wall and the pit, where scrap would get
+## stuck. It is closed where it is twice this wide.
+const WEDGE: float = 1.2
 const HEIGHT: float = 20.0
 const LIMIT_SIDES: int = 24
 ## Side of the halo, in radiuses of the core.
@@ -37,6 +40,8 @@ const KEY_ENERGY: float = 1.35
 const CORE_ENERGY: float = 1.7
 const HALO_STRENGTH: float = 0.55
 
+var _wedge: Vector2 = _between(WEDGE)
+var _wedge_way: Vector2 = _wedge.direction_to(_between(0.0))
 var core: MeshInstance3D
 
 var _core_material: ShaderMaterial = ShaderMaterial.new()
@@ -58,7 +63,15 @@ func _ready() -> void:
 
 ## The room is round, and so is the pit.
 func edge_distance(ground: Vector2) -> float:
-	return minf(ROOM_RADIUS - ground.length(), ground.distance_to(Vector2(0.0, CORE_POSITION.z)) - PIT_RADIUS)
+	return minf(minf(ROOM_RADIUS - ground.length(), ground.distance_to(Vector2(0.0, CORE_POSITION.z)) - PIT_RADIUS),
+			(_wedge - Vector2(absf(ground.x), ground.y)).dot(_wedge_way))
+
+
+## Where the wall and the pit are both that far, on the right.
+static func _between(gap: float) -> Vector2:
+	var z: float = ((ROOM_RADIUS - gap) ** 2.0 - (PIT_RADIUS + gap) ** 2.0 + CORE_POSITION.z ** 2.0) \
+			/ (2.0 * CORE_POSITION.z)
+	return Vector2(sqrt((ROOM_RADIUS - gap) ** 2.0 - z ** 2.0), z)
 
 
 func _add_lights() -> void:
@@ -141,6 +154,10 @@ func _add_colliders() -> void:
 				Vector3(TAU * (ROOM_RADIUS + 2.0) / LIMIT_SIDES, HEIGHT, 2.0))
 		_add_limit(Transform3D(turned, Vector3(0.0, HEIGHT / 2.0, CORE_POSITION.z) + out * (PIT_RADIUS - 1.0)),
 				Vector3(TAU * PIT_RADIUS / LIMIT_SIDES, HEIGHT, 2.0))
+	for side: float in [-1.0, 1.0] as Array[float]:
+		var way: Vector3 = Vector3(_wedge_way.x * side, 0.0, _wedge_way.y)
+		_add_limit(Transform3D(Basis.looking_at(way), Vector3(_wedge.x * side, HEIGHT / 2.0, _wedge.y) + way * 2.0),
+				Vector3(6.0, HEIGHT, 4.0))
 	# A lid: what is thrown up would go over the walls.
 	_add_limit(Transform3D(Basis.IDENTITY, Vector3(0.0, HEIGHT + 1.5, 0.0)), Vector3(80.0, 3.0, 80.0))
 	_add_solids_of_model()

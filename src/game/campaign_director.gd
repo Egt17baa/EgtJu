@@ -183,6 +183,8 @@ func _begin(with_title: bool) -> void:
 
 func _show_title() -> void:
 	_let_go()
+	# It is loaded while the title is read.
+	Place.prepare(model.story.chapter_level(model.chapter))
 	# Without the camera of the story there is nothing to fade from.
 	title.play(model.chapter, model.story.chapter_title(model.chapter), not cutscene.is_active())
 	changed.emit()
@@ -227,6 +229,8 @@ func _enter() -> void:
 	_stop_all(type in [&"dialogue", &"upgrade", &"choice", &"credits"])
 	match type:
 		&"cutscene":
+			cutscene.level = model.story.chapter_level(model.chapter)
+			cutscene.ending = model.ending
 			# Some shots may belong to only one of the endings.
 			cutscene.play((step["shots"] as Array).filter(func(shot: Dictionary) -> bool:
 				return shot.get("ending", model.ending) == model.ending))

@@ -111,17 +111,15 @@ func test_the_end_of_a_walker_hurts_its_neighbours() -> void:
 	_teardown()
 
 
-## For a minute of game: nobody may stand still, fall or leave, on the roof or in the
-## reactor, whatever the player does.
+## For a minute of game: nobody may stand still, fall or leave, in any level, whatever the player does.
 func test_nobody_gets_stuck_or_leaves() -> void:
-	for in_reactor: bool in [false, true] as Array[bool]:
-		await _setup(in_reactor)
+	for where: StringName in [&"", &"dock", &"cargo_deck", &"reactor"] as Array[StringName]:
+		await _setup(where)
 		_session.is_harmless = true
 		for i: int in 3:
 			_session.spawn_enemy(&"walker")
 		for i: int in 2:
 			_session.spawn_enemy(&"drone")
-		var where: String = "reactor" if in_reactor else "roof"
 		var shots: Dictionary[Enemy, int] = {}
 		for enemy: Enemy in _session.enemies:
 			shots[enemy] = 0
@@ -145,7 +143,7 @@ func test_nobody_gets_stuck_or_leaves() -> void:
 
 func test_a_lost_enemy_comes_back() -> void:
 	for kind: StringName in [&"walker", &"drone"] as Array[StringName]:
-		await _setup(true)
+		await _setup(&"reactor")
 		var enemy: Enemy = _session.spawn_enemy(kind)
 		await _ticks(120)
 		# Down the pit of the reactor, and beyond the walls.
@@ -159,13 +157,15 @@ func test_a_lost_enemy_comes_back() -> void:
 
 
 func test_enemies_arrive_where_they_can_walk_and_under_the_ceiling() -> void:
-	await _setup(true)
-	for i: int in 30:
-		var enemy: Enemy = _session.spawn_enemy(&"walker" if i % 2 == 0 else &"drone")
-		check(_session.ground().is_near(enemy.position), "over the floor: %s" % enemy.position)
-		check(enemy.position.distance_to(_player.global_position) > 8.0, "not on the player")
-		_session.clear_enemies()
-	_teardown()
+	for level: StringName in [&"dock", &"cargo_deck", &"reactor"] as Array[StringName]:
+		await _setup(level)
+		for i: int in 30:
+			var enemy: Enemy = _session.spawn_enemy(&"walker" if i % 2 == 0 else &"drone")
+			check(_session.ground().is_near(enemy.position), "%s: over the floor: %s" % [level, enemy.position])
+			check(enemy.position.distance_to(_player.global_position) > (5.0 if level == &"dock" else 8.0),
+					"%s: not on the player" % level)
+			_session.clear_enemies()
+		_teardown()
 
 
 func test_shots_and_marks_are_used_again() -> void:
@@ -199,7 +199,7 @@ func test_a_red_circle_hurts_who_stays_in_it() -> void:
 
 
 func test_the_guardian_goes_through_its_phases() -> void:
-	await _setup(true)
+	await _setup(&"reactor")
 	_session.is_harmless = true
 	var boss: Guardian = _session.spawn_enemy(&"guardian")
 	var phases: Array[int] = []
@@ -247,7 +247,7 @@ func test_the_guardian_goes_through_its_phases() -> void:
 
 
 func test_many_hits_on_the_heart_stop_the_guardian() -> void:
-	await _setup(true)
+	await _setup(&"reactor")
 	_session.is_harmless = true
 	var boss: Guardian = _session.spawn_enemy(&"guardian")
 	boss.hit(9999.0, _player.global_position)
@@ -263,7 +263,7 @@ func test_many_hits_on_the_heart_stop_the_guardian() -> void:
 
 
 func test_every_attack_of_the_guardian_warns_in_red() -> void:
-	await _setup(true)
+	await _setup(&"reactor")
 	_session.is_harmless = true
 	var boss: Guardian = _session.spawn_enemy(&"guardian")
 	var unwarned: Array[String] = []
@@ -287,7 +287,7 @@ func test_every_attack_of_the_guardian_warns_in_red() -> void:
 
 
 func test_the_guardian_says_how_long_each_warning_lasts() -> void:
-	await _setup(true)
+	await _setup(&"reactor")
 	_session.is_harmless = true
 	var boss: Guardian = _session.spawn_enemy(&"guardian", Vector3.INF, 1.25)
 	var told: Array[float] = []
@@ -310,7 +310,7 @@ func test_the_guardian_says_how_long_each_warning_lasts() -> void:
 
 
 func test_the_guardian_never_leaves_its_post() -> void:
-	await _setup(true)
+	await _setup(&"reactor")
 	_session.is_harmless = true
 	var boss: Guardian = _session.spawn_enemy(&"guardian")
 	for tick: int in 3000:
@@ -326,7 +326,7 @@ func test_the_guardian_never_leaves_its_post() -> void:
 
 
 func test_there_is_always_something_to_launch_at_the_guardian() -> void:
-	await _setup(true)
+	await _setup(&"reactor")
 	_session.is_harmless = true
 	for piece: Debris in Debris.active.duplicate() as Array[Debris]:
 		piece.free()
@@ -342,7 +342,7 @@ func test_there_is_always_something_to_launch_at_the_guardian() -> void:
 
 
 func test_the_guardian_rises_stands_and_falls_for_the_story() -> void:
-	await _setup(true)
+	await _setup(&"reactor")
 	_session.stage_guardian(&"rising")
 	var boss: Guardian = _session.guardian
 	await _ticks(2)
@@ -365,7 +365,8 @@ func test_the_guardian_rises_stands_and_falls_for_the_story() -> void:
 	_teardown()
 
 
-func _setup(in_reactor: bool = false) -> void:
+## level: without any, a flat room that is always the same.
+func _setup(level: StringName = &"") -> void:
 	DirAccess.remove_absolute(RECORD_PATH)
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", "user://test_enemies_campaign.cfg")
@@ -378,8 +379,11 @@ func _setup(in_reactor: bool = false) -> void:
 	_main.call("start_endless")
 	# Without waves of its own.
 	_session.is_endless = false
-	if in_reactor:
-		ReactorPlace.enter(_session)
+	if level.is_empty():
+		Arena.enter(_session)
+	else:
+		_session.go_to(level)
+	if level != &"reactor":
 		await _ticks(3)
 		_session.spawner.restock()
 		_session.restart()

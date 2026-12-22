@@ -12,7 +12,6 @@ const CONTACT_HEIGHT: float = 0.015
 const LAYER_MOVING: int = 1
 const LAYER_FLOOR: int = 1 << 1
 const LAYER_ROOM: int = 1 << 2
-const FLOOR_MARK: String = "_floor"
 ## Of the parts that the low quality leaves out: small things that leave no hole.
 const DETAIL_MARK: String = "_detail"
 const ROOM_SHADER: Shader = preload("res://src/levels/room.gdshader")
@@ -45,6 +44,7 @@ var key: DirectionalLight3D = DirectionalLight3D.new()
 
 var _lamps: Array[OmniLight3D] = []
 var _materials: Array[ShaderMaterial] = []
+var _floors: Array[ShaderMaterial] = []
 var _details: Array[MeshInstance3D] = []
 
 
@@ -132,8 +132,11 @@ func dress(model: Node3D, values: Dictionary[StringName, Variant]) -> void:
 			if material == null:
 				push_error("%s has no level material" % part.name)
 				continue
-			if _is_floor(material):
+			# As it was made, or as a lower quality left it.
+			if material.shader in [FLOOR_SHADER, FLOOR_SHADER_LOW]:
 				part.layers = LAYER_FLOOR
+				if material not in _floors:
+					_floors.append(material)
 			if material not in _materials:
 				_materials.append(material)
 				material.set_shader_parameter(&"fill_light", FILL_COLOR * FILL)
@@ -169,7 +172,7 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	for detail: MeshInstance3D in _details:
 		detail.visible = not is_low
 	for material: ShaderMaterial in _materials:
-		if _is_floor(material):
+		if material in _floors:
 			material.shader = FLOOR_SHADER_LOW if is_low else FLOOR_SHADER
 		else:
 			material.shader = ROOM_SHADER_LOW if is_low else ROOM_SHADER
@@ -183,10 +186,6 @@ func dim(light: float, lamps: float) -> void:
 		material.set_shader_parameter(&"light_energy", light)
 		material.set_shader_parameter(&"reflection_energy", light)
 		material.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
-
-
-func _is_floor(material: ShaderMaterial) -> bool:
-	return material.resource_name.ends_with(FLOOR_MARK)
 
 
 func _is_forward_plus() -> bool:

@@ -188,6 +188,7 @@ func test_the_volumes_of_the_settings() -> void:
 func test_steps_follow_the_speed() -> void:
 	await _setup()
 	await _ready_sounds()
+	Arena.enter(_session)
 	_main.call("start_endless")
 	_session.set_physics_process(false)
 	_main.set_physics_process(false)

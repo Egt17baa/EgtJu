@@ -49,7 +49,7 @@ func _init() -> void:
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_layer = Debris.LAYER_TARGET
-	collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
+	collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 	var sphere: SphereShape3D = SphereShape3D.new()
 	sphere.radius = HIT_RADIUS
 	_add_shape(self, sphere, Transform3D.IDENTITY)
@@ -79,7 +79,7 @@ func _act(delta: float) -> void:
 
 func _appear(at: Vector3) -> void:
 	velocity = Vector3.ZERO
-	global_position = at + Vector3.UP * APPEAR_HEIGHT
+	global_position = Place.below_ceiling(self, at, APPEAR_HEIGHT)
 	reset_physics_interpolation()
 
 

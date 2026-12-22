@@ -57,7 +57,7 @@ func _ready() -> void:
 	var probe: SphereShape3D = SphereShape3D.new()
 	probe.radius = PROBE_RADIUS
 	_query.shape = probe
-	_query.collision_mask = Arena.LAYER_WORLD
+	_query.collision_mask = Level.LAYER_WORLD | Level.LAYER_CAMERA
 	_pivot = Node3D.new()
 	add_child(_pivot)
 	_arm = Node3D.new()

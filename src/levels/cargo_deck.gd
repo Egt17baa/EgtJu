@@ -1,0 +1,88 @@
+class_name CargoDeck
+extends Level
+## The cargo deck: a long hall with its cargo to the west and, to the east, the windows
+## with the black hole. The dock is at the south end and the reactor at the north one.
+## tools/assetlib/cargo_deck.py places and lights what is seen; the measures here follow it.
+
+const SENTINEL: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
+
+## How far one can walk, away from the walls.
+const WEST: float = -8.6
+const EAST: float = 12.1
+const HALF_LENGTH: float = 25.8
+const GLASS: float = 13.9
+## The windows go up to the bend of the ribs, and then lean in.
+const SILL: float = 0.9
+const BEND: float = 8.7
+const TOP: Vector2 = Vector2(9.7, 12.9)
+
+
+func _ready() -> void:
+	bounds = AABB(Vector3(WEST, -1.0, -HALF_LENGTH), Vector3(EAST - WEST, 15.0, HALF_LENGTH * 2.0))
+	_add_model("cargo_deck", 30.0, Vector3(3.0, 3.0, 0.0), Vector2(22.0, 14.0))
+	_add_lights()
+	_add_outside()
+	_add_floor_and_limits()
+	_add_solids_of_model()
+	_add_markers()
+	_add_shots()
+	apply_quality(SettingsData.Quality.MEDIUM)
+
+
+func _add_lights() -> void:
+	# From the disc of the black hole, a little higher.
+	look.key.look_at_from_position(Vector3(SpaceSky.HOLE.x, 0.75, SpaceSky.HOLE.z), Vector3.ZERO)
+	look.key.light_color = Color(1.0, 0.88, 0.7)
+	look.key.light_energy = 1.5
+	for z: float in [-18.0, 4.0, 22.0] as Array[float]:
+		look.add_lamp(Vector3(-4.0, 10.0, z), Color(0.8, 0.92, 1.0), 4.0, 26.0)
+
+
+func _add_outside() -> void:
+	var length: Vector3 = Vector3(0.0, 0.0, 58.0)
+	var south: float = -29.0
+	add_child(SpaceSky.create_panes([
+		PackedVector3Array([Vector3(GLASS, SILL, south), length, Vector3(0.0, BEND - SILL, 0.0)]),
+		PackedVector3Array([Vector3(GLASS, BEND, south), length, Vector3(TOP.x - GLASS, TOP.y - BEND, 0.0)]),
+	], SpaceSky.create_material()))
+
+
+func _add_markers() -> void:
+	start = _add_marker(Vector3(3.4, 0.0, 19.5), Vector3(3.4, 0.0, -24.0), "PlayerStart")
+	_add_spawns([Vector2(2.4, -13), Vector2(9.6, -14), Vector2(-6.4, -6.5), Vector2(10, 2), Vector2(-6.4, 6),
+			Vector2(1, -22), Vector2(1.8, 6.5)], [Vector2(0.4, 15), Vector2(8, 20), Vector2(9.6, 14.5), Vector2(1.5, 9),
+			Vector2(-6, 13), Vector2(9.8, 7), Vector2(0.4, 4), Vector2(-6, -1), Vector2(6, -1), Vector2(0.6, -5),
+			Vector2(9.6, -11), Vector2(-6, -16), Vector2(9, -23), Vector2(3.5, -23.5)])
+
+
+func _add_shots() -> void:
+	# At their window, where they always stopped.
+	var window: Vector3 = Vector3(11.3, 0.0, 4.1)
+	var out: Vector3 = Vector3(SpaceSky.HOLE.x, 0.0, SpaceSky.HOLE.z).normalized()
+	var side: Vector3 = out.cross(Vector3.UP)
+	_add_stand([&"deck_windows", &"deck_black_hole", &"deck_vega", &"vega_window", &"vega_waves", &"vega_back"],
+			window, window + out)
+	_add_shot(&"deck_windows", window - out * 6.4 + side * 0.6 + Vector3.UP * 1.7, window + out * 6.0 + Vector3.UP * 3.4)
+	_add_shot(&"deck_black_hole", Vector3(12.4, 2.6, -1.0), Vector3(12.4, 2.6, -1.0) + SpaceSky.HOLE)
+	_add_shot(&"deck_vega", window + out * 1.9 + side * 0.9 + Vector3.UP * 1.5, window + Vector3.UP * 1.3)
+	_add_shot(&"vega_back", window - out * 2.6 - side * 0.9 + Vector3.UP * 1.9, window + out * 2.0 + Vector3.UP * 1.9)
+	_add_shot(&"vega_window", window - out * 3.6 + side * 0.8 + Vector3.UP * 1.5, window + out * 3.0 + Vector3.UP * 2.3)
+	_add_shot(&"vega_waves", window - out * 4.4 - side * 0.9 + Vector3.UP * 1.3, window + out * 4.0 + side * 1.0 + Vector3.UP * 2.6)
+	_add_extra(Vessels.create_ship(Transform3D(Basis.looking_at(Vector3(-0.35, 0.05, 1.0)), Vector3(52.0, 9.0, -19.0)), 1.2),
+			[&"vega_waves"])
+
+	var door: Vector3 = Vector3(1.1, 0.0, -21.5)
+	_add_stand([&"reactor_door", &"sentinels_down"], door, door + Vector3.FORWARD)
+	_add_shot(&"reactor_door", Vector3(-0.2, 1.8, -16.4), Vector3(0.3, 3.0, -27.5))
+	_add_shot(&"sentinels_down", Vector3(4.6, 2.4, -13.4), Vector3(3.2, 1.0, -21.5))
+	var fallen: Node3D = Node3D.new()
+	fallen.add_child(_broken_sentinel(Vector3(5.2, 0.0, -21.2), 0.7))
+	fallen.add_child(_broken_sentinel(Vector3(8.8, 0.0, -23.4), -1.9))
+	_add_extra(fallen, [&"sentinels_down"])
+
+
+## One that has just been beaten, on its side and with its lights out.
+func _broken_sentinel(at: Vector3, turn: float) -> Node3D:
+	var robot: Node3D = SENTINEL.instantiate()
+	robot.transform = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.BACK, 1.75), at + Vector3.UP * 1.0)
+	return robot

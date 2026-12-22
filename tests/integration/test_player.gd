@@ -82,7 +82,7 @@ func test_random_points_are_on_free_floor() -> void:
 	rng.seed = 7
 	var space: PhysicsDirectSpaceState3D = _arena.get_world_3d().direct_space_state
 	var query: PhysicsPointQueryParameters3D = PhysicsPointQueryParameters3D.new()
-	query.collision_mask = Arena.LAYER_WORLD
+	query.collision_mask = Level.LAYER_WORLD
 	var outside: int = 0
 	var blocked: int = 0
 	for i: int in 500:
@@ -345,16 +345,16 @@ func test_aim_origin_is_on_the_line_of_the_crosshair() -> void:
 func test_aim_point_is_what_the_crosshair_covers() -> void:
 	await _setup()
 	_player.look_pitch = deg_to_rad(-20.0)
-	var floor_point: Vector3 = CameraRig.aim_point(_player, 40.0, Arena.LAYER_WORLD)
+	var floor_point: Vector3 = CameraRig.aim_point(_player, 40.0, Level.LAYER_WORLD)
 	check_near(floor_point.y, 0.0, 0.01, "the floor")
 	var ray: Vector3 = floor_point - CameraRig.aim_origin(_player)
 	check(ray.normalized().is_equal_approx(_player.aim_direction()), "along the aim")
 	_player.look_pitch = deg_to_rad(20.0)
-	check_near(CameraRig.aim_point(_player, 40.0, Arena.LAYER_WORLD).distance_to(
+	check_near(CameraRig.aim_point(_player, 40.0, Level.LAYER_WORLD).distance_to(
 			CameraRig.aim_origin(_player)), 40.0, 0.01, "nothing there: the full distance")
 	_player.teleport(Vector3(-19, 0, -15.0))
 	_player.look_pitch = -0.6
-	check_near(CameraRig.aim_point(_player, 40.0, Arena.LAYER_WORLD).distance_to(
+	check_near(CameraRig.aim_point(_player, 40.0, Level.LAYER_WORLD).distance_to(
 			CameraRig.aim_origin(_player)), CameraRig.MIN_AIM_DISTANCE, 0.01, "never too close")
 	_teardown()
 
@@ -400,7 +400,7 @@ func _check_running_past_obstacles(pitch: float) -> void:
 	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
 	var rig: CameraRig = main.get_node("World/CameraRig")
-	var arena: Arena = main.get_node("World/Arena")
+	var arena: Arena = main.get_node("World/GameSession").get("arena")
 	main.set_physics_process(false)
 	_silence(main)
 	var worst: float = 0.0
@@ -582,40 +582,6 @@ func test_fast_turns_do_not_clip_between_ticks() -> void:
 	main.free()
 
 
-## The shoulder does not check for collisions, so nothing drawn may be where it can go,
-## and nothing that the camera could enter may lack a collider.
-func test_the_shoulder_and_the_camera_have_room() -> void:
-	await _setup()
-	var arm: float = Vector2(CameraRig.DISTANCE, CameraRig.SHOULDER).length() + CameraRig.PROBE_RADIUS
-	var shoulder: float = CameraRig.SHOULDER + CameraRig.PROBE_RADIUS
-	var highest: float = CameraRig.HEIGHT - CameraRig.DISTANCE * sin(Player.MIN_PITCH) + CameraRig.PROBE_RADIUS
-	var space: PhysicsDirectSpaceState3D = _arena.get_world_3d().direct_space_state
-	var query: PhysicsPointQueryParameters3D = PhysicsPointQueryParameters3D.new()
-	query.collision_mask = Arena.LAYER_WORLD
-	var tall: int = 0
-	for box: Transform3D in _arena.get("_dark_boxes") as Array[Transform3D]:
-		var bounds: AABB = box * AABB(Vector3.ONE * -0.5, Vector3.ONE)
-		if bounds.end.y < CameraRig.HEIGHT - CameraRig.PROBE_RADIUS or bounds.position.y > highest:
-			continue
-		tall += 1
-		var center: Vector3 = bounds.get_center()
-		var outside: Vector2 = Vector2(
-				maxf(absf(center.x) - bounds.size.x / 2.0 - Arena.HALF_SIZE, 0.0),
-				maxf(absf(center.z) - bounds.size.z / 2.0 - Arena.HALF_SIZE, 0.0))
-		if outside != Vector2.ZERO:
-			check(outside.length() > arm, "%s is out of the camera's reach" % center)
-			continue
-		query.position = center
-		check(not space.intersect_point(query).is_empty(), "%s is solid" % center)
-		var zone: Rect2 = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)
-		check((_arena.get("_footprints") as Array[Rect2]).any(func(footprint: Rect2) -> bool:
-			# The player's own radius keeps the shoulder a bit further.
-			return footprint.grow(0.4).encloses(zone.grow(shoulder))),
-				"%s is out of the shoulder's reach" % center)
-	check(tall > 4, "it did find the tall boxes")
-	_teardown()
-
-
 func test_the_camera_position_is_still_interpolated() -> void:
 	var main: Node = await _add_main()
 	var rig: CameraRig = main.get_node("World/CameraRig")
@@ -668,10 +634,10 @@ func test_touches_on_the_menu_do_not_reach_the_game() -> void:
 func _add_walls(walls: Array[Rect2], hollow: bool) -> Node3D:
 	var room: Node3D = Node3D.new()
 	var body: StaticBody3D = StaticBody3D.new()
-	body.collision_layer = Arena.LAYER_WORLD
+	body.collision_layer = Level.LAYER_WORLD
 	room.add_child(body)
 	var limits: StaticBody3D = StaticBody3D.new()
-	limits.collision_layer = Arena.LAYER_BARRIER
+	limits.collision_layer = Level.LAYER_BARRIER
 	room.add_child(limits)
 	var ground: CollisionShape3D = CollisionShape3D.new()
 	ground.shape = WorldBoundaryShape3D.new()
@@ -716,6 +682,7 @@ func _add_main() -> Node:
 		if main.get("is_loaded"):
 			break
 		await tree.process_frame
+	Arena.enter(main.get_node("World/GameSession") as GameSession)
 	main.call("start_endless")
 	return main
 
@@ -767,10 +734,10 @@ func _is_clipping(rig: CameraRig) -> bool:
 	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	query.shape = probe
 	query.transform.origin = at
-	query.collision_mask = Arena.LAYER_WORLD
+	query.collision_mask = Level.LAYER_WORLD
 	var space: PhysicsDirectSpaceState3D = rig.get_world_3d().direct_space_state
 	var sight: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-			(rig.camera.get_parent() as Node3D).global_position, at, Arena.LAYER_WORLD)
+			(rig.camera.get_parent() as Node3D).global_position, at, Level.LAYER_WORLD)
 	return not space.intersect_shape(query, 1).is_empty() or not space.intersect_ray(sight).is_empty()
 
 

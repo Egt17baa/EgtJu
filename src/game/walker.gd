@@ -81,7 +81,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	collision_layer = 0
-	collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
+	collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 	var body: SphereShape3D = SphereShape3D.new()
 	body.radius = RADIUS
 	_add_shape(self, body, Transform3D(Basis.IDENTITY, Vector3.UP * (RADIUS - CENTER)))
@@ -132,7 +132,7 @@ func _act(delta: float) -> void:
 
 func _appear(at: Vector3) -> void:
 	velocity = Vector3.ZERO
-	global_position = at + Vector3.UP * Drone.APPEAR_HEIGHT
+	global_position = Place.below_ceiling(self, at, Drone.APPEAR_HEIGHT)
 	reset_physics_interpolation()
 	_enter(State.FALLING)
 

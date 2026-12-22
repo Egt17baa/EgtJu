@@ -7,6 +7,8 @@ extends Place
 const LAYER_WORLD: int = 1
 ## Invisible limits, which the camera may cross.
 const LAYER_BARRIER: int = 2
+## What is seen but nobody can reach: only the camera stops there.
+const LAYER_CAMERA: int = 64
 ## Room that a creature needs around it, in metres.
 const BODY_RADIUS: float = 0.6
 ## An obstacle that starts above this lets everybody pass under it.
@@ -14,6 +16,10 @@ const HEADROOM: float = 3.0
 const POINT_ATTEMPTS: int = 48
 const SOLID_MARK: String = "solid_"
 const LIMIT_HEIGHT: float = 20.0
+## Squares to a place where the player can be, for something that rests against a wall.
+const NEAR: int = 2
+## With the first glove, from below.
+const HIGHEST_TAKEN: float = 9.0
 ## The camera of the game goes over the shoulder of the player, at 2.85 m. Obstacles that
 ## are taller than this keep the player this far, so that the shoulder is never inside.
 const SHOULDER_HEIGHT: float = 2.5
@@ -74,12 +80,18 @@ static func load_ahead(title: String) -> void:
 ## What has been loaded and nobody took stays in the memory until it is taken.
 static func _forget_others(title: String) -> void:
 	for other: String in _asked.duplicate() as Array[String]:
-		if other == title:
-			continue
-		for path: String in _paths(other):
-			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				ResourceLoader.load_threaded_get(path)
-		_asked.erase(other)
+		if other != title:
+			_asked.erase(other)
+			# Taking something can draw the interface, which may not be ready yet.
+			_drop.call_deferred(other)
+
+
+static func _drop(title: String) -> void:
+	if title in _asked:
+		return
+	for path: String in _paths(title):
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(path)
 
 
 static func _paths(title: String) -> Array[String]:
@@ -110,16 +122,44 @@ func random_point(rng: RandomNumberGenerator, margin: float, clearance: float = 
 	return debris_spawns[rng.randi() % debris_spawns.size()].position
 
 
-## If something can be at the point: within the limits and not inside an obstacle.
+## If something can be at the point and the glove takes it from there: within the limits,
+## neither too high nor inside an obstacle or the invisible walls over it.
 func is_inside(point: Vector3) -> bool:
-	if not bounds.has_point(point) or edge_distance(Vector2(point.x, point.z)) <= 0.0:
+	if point.y < -0.1 or point.y > HIGHEST_TAKEN or not bounds.has_point(point) \
+			or edge_distance(Vector2(point.x, point.z)) <= 0.0:
 		return false
 	for i: int in _boxes.size():
-		var local: Vector3 = (_boxes[i].affine_inverse() * point).abs()
-		if local.x < _box_sizes[i].x / 2.0 and local.y < _box_sizes[i].y / 2.0 \
-				and local.z < _box_sizes[i].z / 2.0:
+		if _is_in_box(point, _boxes[i], _box_sizes[i]) \
+				or (_is_tall(_boxes[i], _box_sizes[i]) and _is_in_box(point, _wall_over(i), _wall_size(i))):
 			return false
-	return true
+	return _is_near_the_way(Vector2(point.x, point.z))
+
+
+## Not in a corner that is closed by the obstacles.
+func _is_near_the_way(ground: Vector2) -> bool:
+	for x: int in range(-NEAR, NEAR + 1):
+		for z: int in range(-NEAR, NEAR + 1):
+			if can_reach(ground + Vector2(x, z) * CELL):
+				return true
+	return false
+
+
+static func _is_in_box(point: Vector3, box: Transform3D, size: Vector3) -> bool:
+	var local: Vector3 = (box.affine_inverse() * point).abs()
+	return local.x < size.x / 2.0 and local.y < size.y / 2.0 and local.z < size.z / 2.0
+
+
+## The invisible wall around a tall box, up to the ceiling, so that nothing stays on top either.
+func _wall_over(index: int) -> Transform3D:
+	var at: Transform3D = _boxes[index]
+	var bottom: float = at.origin.y - _box_sizes[index].y / 2.0
+	return Transform3D(at.basis, Vector3(at.origin.x, (bottom + LIMIT_HEIGHT) / 2.0, at.origin.z))
+
+
+func _wall_size(index: int) -> Vector3:
+	var size: Vector3 = _box_sizes[index]
+	return Vector3(size.x + SHOULDER_ROOM * 2.0, LIMIT_HEIGHT - _boxes[index].origin.y + size.y / 2.0,
+			size.z + SHOULDER_ROOM * 2.0)
 
 
 ## From a point of the floor to the nearest limit. Negative outside.
@@ -235,7 +275,7 @@ func _add_model(title: String, floor_half: float, eye: Vector3, room: Vector2) -
 	if ResourceLoader.exists(paths[4]):
 		var blocker: CollisionShape3D = CollisionShape3D.new()
 		blocker.shape = _take(paths[4])
-		_solids.add_child(blocker)
+		_add_body(LAYER_CAMERA, "CameraSolids").add_child(blocker)
 
 
 func _add_marker(at: Vector3, towards: Vector3, title: String) -> Marker3D:
@@ -276,10 +316,7 @@ func _add_solid(at: Transform3D, size: Vector3) -> void:
 	_boxes.append(at)
 	_box_sizes.append(size)
 	if _is_tall(at, size):
-		# Up to the ceiling, so that nothing stays on top either.
-		var bottom: float = at.origin.y - size.y / 2.0
-		_add_limit(Transform3D(at.basis, Vector3(at.origin.x, (bottom + LIMIT_HEIGHT) / 2.0, at.origin.z)),
-				Vector3(size.x + SHOULDER_ROOM * 2.0, LIMIT_HEIGHT - bottom, size.z + SHOULDER_ROOM * 2.0))
+		_add_limit(_wall_over(_boxes.size() - 1), _wall_size(_boxes.size() - 1))
 
 
 func _is_tall(at: Transform3D, size: Vector3) -> bool:

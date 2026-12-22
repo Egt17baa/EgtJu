@@ -35,6 +35,10 @@ var session: GameSession
 var player: Player
 var rig: CameraRig
 var box: DialogueBox
+## Of the chapter: some shots are filmed somewhere else.
+var level: StringName = &""
+## How the story ended, if it has: some shots depend on it.
+var ending: StringName = &""
 var screen: Control = Control.new()
 var camera: Camera3D = Camera3D.new()
 
@@ -119,6 +123,8 @@ func hold(side: float, distance: float, has_bars: bool) -> void:
 func stop() -> void:
 	if not is_active():
 		return
+	if _is_playing:
+		session.arena.end_shots()
 	_is_playing = false
 	_is_holding = false
 	_has_bars = false
@@ -158,7 +164,10 @@ func _go_on() -> void:
 		_end()
 
 
+## The game goes on from the last shot, also if the rest have been skipped.
 func _end() -> void:
+	_index = _shots.size() - 1
+	_prepare(_shots[_index]["id"])
 	stop()
 	ended.emit()
 
@@ -169,6 +178,7 @@ func _start_shot(fade: float) -> void:
 	_time = 0.0
 	if _index == 0 or _shots[_index - 1]["id"] != shot["id"]:
 		_cover(fade)
+		_prepare(shot["id"])
 		_base = _framing(shot["id"])
 		_view_time = 0.0
 		_view_seconds = 0.0
@@ -179,6 +189,33 @@ func _start_shot(fade: float) -> void:
 		_show_shot(0.0)
 	camera.make_current()
 	box.show_line(shot, true)
+
+
+## Takes everybody to where a shot happens.
+func _prepare(id: StringName) -> void:
+	var before: Place = session.arena
+	session.go_to(Place.level_of_shot(id, ending, level))
+	var place: Place = session.arena
+	place.begin_shot(id, ending)
+	_prepare_next()
+	var stand: Transform3D = place.stand(id)
+	if stand == Transform3D.IDENTITY:
+		if place != before:
+			session.place_player()
+		return
+	player.look_yaw = stand.basis.get_euler().y
+	player.look_pitch = Player.START_PITCH
+	player.teleport(stand.origin)
+
+
+## The next place, if the shots go somewhere else, is loaded while this one is seen.
+func _prepare_next() -> void:
+	var here: StringName = Place.resolve(Place.level_of_shot(_shots[_index]["id"], ending, level))
+	for shot: Dictionary in _shots.slice(_index + 1):
+		var next: StringName = Place.resolve(Place.level_of_shot(shot["id"], ending, level))
+		if next != here:
+			Place.prepare(next)
+			return
 
 
 func _cover(seconds: float) -> void:
@@ -248,7 +285,7 @@ func _around(yaw: float) -> Transform3D:
 ## As far as nothing solid gets in the way.
 func _in_sight(target: Vector3, wanted: Vector3) -> Vector3:
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-			target, wanted, Arena.LAYER_WORLD)
+			target, wanted, Level.LAYER_WORLD | Level.LAYER_CAMERA)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return wanted

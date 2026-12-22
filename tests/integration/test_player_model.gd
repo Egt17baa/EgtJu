@@ -604,7 +604,7 @@ func _follow_bone(bone: String) -> BoneAttachment3D:
 
 func _setup() -> void:
 	_floor = StaticBody3D.new()
-	_floor.collision_layer = Arena.LAYER_WORLD
+	_floor.collision_layer = Level.LAYER_WORLD
 	var collider: CollisionShape3D = CollisionShape3D.new()
 	collider.shape = WorldBoundaryShape3D.new()
 	_floor.add_child(collider)

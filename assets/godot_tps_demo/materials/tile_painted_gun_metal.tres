@@ -1,0 +1,20 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/godot_tps_demo/textures/tile_painted_gun_metal_albedo.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/godot_tps_demo/textures/tile_painted_gun_metal_normal.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/godot_tps_demo/textures/tile_painted_gun_metal_orm.png" id="3"]
+
+[resource]
+resource_name = "tile_painted_gun_metal"
+albedo_texture = ExtResource("1")
+normal_texture = ExtResource("2")
+ao_texture = ExtResource("3")
+roughness_texture = ExtResource("3")
+roughness_texture_channel = 1
+metallic_texture = ExtResource("3")
+metallic_texture_channel = 2
+ao_enabled = true
+normal_enabled = true
+normal_scale = 1.0
+metallic = 0.5
+roughness = 1.0

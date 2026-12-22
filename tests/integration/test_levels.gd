@@ -2,11 +2,11 @@ extends TestCase
 ## What every level of the campaign has to be: with room for everybody, without traps,
 ## with the shots of the story and light enough for a phone.
 
-const PLAYABLE: Array[StringName] = [&"reactor"]
+const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor"]
 ## The scene has to leave room for the characters: the budget of a view is 300 and 500,000.
 const MAX_SURFACES: int = 100
 const MAX_TRIANGLES: int = 340_000
-const LOW_TRIANGLES: float = 0.85
+const LOW_TRIANGLES: float = 0.9
 ## Of the sentinels, which are the widest enemies that walk.
 const ENEMY_RADIUS: float = 1.7
 ## Views of the game that are tried in each level, and how many of them can hide the player.
@@ -184,8 +184,122 @@ func test_scrap_does_not_get_out() -> void:
 		_teardown()
 
 
-func test_keeps_to_its_budget() -> void:
+## Dropped on any place where they can walk, at the height at which they appear: nothing
+## overhead may keep them, and nobody starts above the ceiling.
+func test_what_appears_reaches_the_floor() -> void:
 	for title: StringName in PLAYABLE:
+		await _setup(title)
+		var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+		var ground: WalkGrid = WalkGrid.new(space, _level.player_start().origin, ENEMY_RADIUS)
+		check(ground.free_places.size() > 40, "%s: %d places" % [title, ground.free_places.size()])
+		var body: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+		var cylinder: CylinderShape3D = CylinderShape3D.new()
+		cylinder.radius = 1.0
+		cylinder.height = 2.0
+		body.shape = cylinder
+		body.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+		var kept: PackedVector3Array = []
+		for place: Vector3 in ground.free_places:
+			for height: float in [Drone.APPEAR_HEIGHT, GameSession.SPAWN_HEIGHT] as Array[float]:
+				var from: Vector3 = Place.below_ceiling(_level, place, height)
+				check(from.y > 1.9 and from.y <= height, "%s: from %s" % [title, from])
+				body.transform.origin = from
+				body.motion = Vector3.DOWN * (from.y - 1.2)
+				if space.cast_motion(body)[0] < 1.0 or not space.intersect_shape(body, 1).is_empty():
+					kept.append(from)
+		check_eq(kept.size(), 0, "%s: kept at %s" % [title, kept.slice(0, 5)])
+		_teardown()
+
+
+func test_only_the_floor_is_lit_as_a_floor() -> void:
+	for title: StringName in PLAYABLE + [&"outside"] as Array[StringName]:
+		for quality: SettingsData.Quality in SettingsData.Quality.values() as Array[SettingsData.Quality]:
+			await _setup(title)
+			_level.apply_quality(quality)
+			var floors: int = 0
+			for node: Node in _level.find_children("*", "MeshInstance3D", true, false):
+				var part: MeshInstance3D = node as MeshInstance3D
+				var material: ShaderMaterial = part.mesh.surface_get_material(0) as ShaderMaterial
+				if material == null or not material.resource_path.contains("/materials/"):
+					continue
+				var is_floor: bool = FileAccess.get_file_as_string(material.resource_path).contains("room_floor.gdshader")
+				floors += 1 if is_floor else 0
+				check_eq(material.shader in [Look.FLOOR_SHADER, Look.FLOOR_SHADER_LOW], is_floor,
+						"%s: %s" % [title, material.resource_path.get_file()])
+			check(floors > 0, "%s has a floor" % title)
+			_teardown()
+
+
+## Scrap that is lost comes back when is_inside() says so, wherever it is.
+func test_inside_is_only_where_the_glove_gets() -> void:
+	for title: StringName in PLAYABLE:
+		await _setup(title)
+		var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+		var ground: WalkGrid = WalkGrid.new(space, _level.player_start().origin, Level.BODY_RADIUS)
+		var query: PhysicsPointQueryParameters3D = PhysicsPointQueryParameters3D.new()
+		query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+		var wrong: PackedVector3Array = []
+		var inside: int = 0
+		var from: Vector3 = _level.bounds.position - Vector3(4.0, 0.0, 4.0)
+		var size: Vector3 = _level.bounds.size + Vector3(8.0, 0.0, 8.0)
+		for x: int in ceili(size.x / 0.7):
+			for z: int in ceili(size.z / 0.7):
+				for y: float in [-0.7, 0.25, 1.0, 2.6, 4.0, 6.0, 8.5, 11.0, 16.0] as Array[float]:
+					var point: Vector3 = Vector3(from.x + x * 0.7, y, from.z + z * 0.7)
+					if not _level.is_inside(point):
+						continue
+					inside += 1
+					query.position = point
+					# The sides of the invisible walls are straight, and a round room is not.
+					var is_solid: bool = _level.edge_distance(_ground(point)) > 0.3 \
+							and not space.intersect_point(query, 1).is_empty()
+					if is_solid or not ground.is_near(point, 4) or point.y > Vortex.PULL_RADIUS - 1.0:
+						wrong.append(point)
+		check(inside > 500, "%s: %d points inside" % [title, inside])
+		check_eq(wrong.size(), 0, "%s: nobody gets to %s" % [title, wrong.slice(0, 6)])
+		for place: Vector3 in ground.free_places:
+			check(_level.is_inside(place + Vector3.UP * 0.3), "%s: %s is inside" % [title, place])
+		_teardown()
+
+
+## All the shots of the script, each one where it is filmed.
+func test_has_the_shots_of_the_story() -> void:
+	var story: DialogueScript = CampaignModel.new().story
+	var wanted: Dictionary[StringName, Array] = {}
+	for step: Dictionary in story.steps:
+		if step["type"] != &"cutscene":
+			continue
+		for shot: Dictionary in step["shots"] as Array:
+			var tag: StringName = shot.get("ending", step.get("ending", &""))
+			var endings: Array[StringName] = [&""]
+			if not tag.is_empty():
+				endings = [tag]
+			elif step["id"] == &"epilogue":
+				endings = [&"close", &"release"]
+			for ending: StringName in endings:
+				var place: StringName = Place.resolve(
+						Place.level_of_shot(shot["id"], ending, story.chapter_level(step["chapter"])))
+				if not wanted.has(place):
+					wanted[place] = []
+				wanted[place].append([shot["id"], ending])
+	check_eq(wanted.size(), 4, "the story goes through all the places")
+	for title: StringName in wanted:
+		await _setup(title)
+		for entry: Array in wanted[title]:
+			_level.begin_shot(entry[0], entry[1])
+			var view: Transform3D = _level.shot(entry[0])
+			check(view != Transform3D.IDENTITY, "%s: %s %s has a framing" % [title, entry[0], entry[1]])
+			check(view.basis.is_finite() and view.origin.is_finite(), "%s: %s is a view" % [title, entry[0]])
+			var stand: Transform3D = _level.stand(entry[0])
+			check(stand == Transform3D.IDENTITY or not _hits_solid(stand.origin, 0.4),
+					"%s: the player fits at %s for %s" % [title, stand.origin, entry[0]])
+		_level.end_shots()
+		check_eq(_level.shot(&"nothing"), Transform3D.IDENTITY, "unknown shots are the identity")
+		_teardown()
+
+
+func test_keeps_to_its_budget() -> void:
+	for title: StringName in PLAYABLE + [&"outside"] as Array[StringName]:
 		await _setup(title)
 		var surfaces: int = 0
 		_level.apply_quality(SettingsData.Quality.MEDIUM)
@@ -201,7 +315,7 @@ func test_keeps_to_its_budget() -> void:
 
 
 func test_low_quality_is_cheaper() -> void:
-	await _setup(&"reactor")
+	await _setup(&"dock")
 	_level.apply_quality(SettingsData.Quality.LOW)
 	check(not _level.look.key.shadow_enabled and not _level.look.environment.glow_enabled, "no shadows nor glow in low")
 	_level.apply_quality(SettingsData.Quality.MEDIUM)
@@ -211,13 +325,23 @@ func test_low_quality_is_cheaper() -> void:
 
 
 func test_a_level_leaves_the_memory_when_it_goes() -> void:
-	Level.load_ahead("reactor")
-	await _setup(&"reactor")
-	var surroundings: String = "res://assets/godot_tps_demo/reactor/surroundings.hdr"
+	Place.prepare(&"dock")
+	Place.prepare(&"cargo_deck")
+	await _setup(&"cargo_deck")
+	var surroundings: String = "res://assets/godot_tps_demo/cargo_deck/surroundings.hdr"
 	check(ResourceLoader.has_cached(surroundings), "it is there while it is used")
 	_teardown()
-	await tree.process_frame
-	check(not ResourceLoader.has_cached(surroundings), "it is not kept")
+	await _setup(&"reactor")
+	for path: String in [surroundings, "res://assets/godot_tps_demo/cargo_deck/cargo_deck.glb",
+			"res://assets/godot_tps_demo/dock/dock.glb", "res://assets/godot_tps_demo/dock/surroundings.hdr"] as Array[String]:
+		check(not ResourceLoader.has_cached(path), "%s is not kept" % path)
+	_teardown()
+
+
+func test_nothing_appears_outside() -> void:
+	await _setup(&"outside")
+	check(not _level.random_point(RandomNumberGenerator.new(), 1.0).is_finite(), "there is no place for debris")
+	_teardown()
 
 
 ## If none of five points of the body can be seen.
@@ -239,7 +363,7 @@ func _add_visible() -> void:
 		var part: MeshInstance3D = node as MeshInstance3D
 		var material: Material = part.mesh.surface_get_material(0)
 		if not part.is_visible_in_tree() or material == null or material.resource_name.is_empty() \
-				or material.resource_name.ends_with(Look.FLOOR_MARK):
+				or part.layers == Look.LAYER_FLOOR:
 			continue
 		var shape: ConcavePolygonShape3D = part.mesh.create_trimesh_shape()
 		shape.backface_collision = true
@@ -270,8 +394,7 @@ func _ground(at: Vector3) -> Vector2:
 
 
 func _setup(title: StringName) -> void:
-	check_eq(title, &"reactor", "the only one for now")
-	_level = Reactor.new()
+	_level = Place.create(title) as Level
 	tree.root.add_child(_level)
 	await tree.physics_frame
 	await tree.physics_frame

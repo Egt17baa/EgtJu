@@ -71,7 +71,7 @@ func _ready() -> void:
 	var probe: SphereShape3D = SphereShape3D.new()
 	probe.radius = CLEAR_RADIUS
 	_path_query.shape = probe
-	_path_query.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
+	_path_query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 	_overlap_query.collision_mask = _path_query.collision_mask
 	player.teleported.connect(_follow_teleport)
 	_follow_teleport()

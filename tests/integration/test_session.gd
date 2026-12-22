@@ -492,6 +492,7 @@ func _setup(debris: int = 0) -> void:
 	if debris >= 0:
 		_spawner.set_physics_process(false)
 	await _until(func() -> bool: return _main.get("is_loaded"), 60)
+	Arena.enter(_session)
 	_main.call("start_endless")
 	if debris >= 0:
 		_spawner.max_count = 80

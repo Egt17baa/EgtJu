@@ -37,7 +37,7 @@ static func create(from: Vector3, towards: Vector3, target_vortex: Vortex) -> Pr
 
 
 func _ready() -> void:
-	_query.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | Player.LAYER_PLAYER
+	_query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER | Player.LAYER_PLAYER
 	# A player who runs may have stepped over this shot since the last tick.
 	_query.hit_from_inside = true
 	if _mesh == null:

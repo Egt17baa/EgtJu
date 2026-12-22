@@ -1,7 +1,7 @@
 extends Node3D
 ## Development aid: a level with the characters in it, seen from fixed cameras. It is how
 ## the look of the game is judged and measured. Arguments, after --:
-## --quality=low|medium|high --shot=FILE.png --shot-after=SECONDS
+## --level=reactor|cargo_deck|dock|outside --quality=low|medium|high --shot=FILE.png --shot-after=SECONDS
 ## --cast=no leaves the room alone, to measure it,
 ## and what to look at: --view=NUMBER, --at=X,Y,Z --to=X,Y,Z, or --framing=ID --ending=close|release
 ## for a shot of the story.
@@ -30,6 +30,20 @@ const ROBOTS: Array[Vector3] = [Vector3(-3.2, 0.0, 4.6), Vector3(5.4, 0.0, 2.6),
 ## Where each camera is and what it looks at. The first one is what CameraRig does with
 ## the player at PLAYER_AT, looking to the core.
 const VIEWS: Dictionary[StringName, Array] = {
+	&"cargo_deck": [
+		[Vector3(4.75, 4.02, 25.92), Vector3(4.75, 3.0, 19.5)],
+		[Vector3(4.75, 3.6, 14.0), Vector3(9.0, 3.6, 7.6)],
+		[Vector3(-7.0, 3.0, -20.0), Vector3(4.0, 3.5, 0.0)],
+		[Vector3(10.0, 3.6, 2.0), Vector3(-10.0, 3.0, -8.0)],
+		[Vector3(-2.0, 2.2, 8.0), Vector3(12.0, 4.6, -3.0)],
+		[Vector3(3.0, 9.0, 25.0), Vector3(2.0, 2.0, -5.0)],
+	],
+	&"dock": [
+		[Vector3(0.0, 3.0, 6.0), Vector3(0.0, 2.0, 0.0)],
+	],
+	&"outside": [
+		[Vector3(0.0, 3.0, 6.0), Vector3(0.0, 2.0, 0.0)],
+	],
 	&"reactor": [
 		[Vector3(1.35, 4.02, 23.42), Vector3(1.35, 3.0, 17.0)],
 		[Vector3(-13.0, 3.0, 13.0), Vector3(8.0, 4.0, -8.0)],
@@ -56,8 +70,8 @@ func _ready() -> void:
 		var pair: PackedStringArray = arg.trim_prefix("--").split("=")
 		if pair.size() == 2:
 			options[pair[0]] = pair[1]
-	var title: StringName = &"reactor"
-	_level = Reactor.new()
+	var title: StringName = Place.resolve(StringName(options["level"]))
+	_level = Place.create(title) as Level
 	add_child(_level)
 	_level.apply_quality((SettingsData.Quality[options["quality"].to_upper()]) as SettingsData.Quality)
 	var is_reactor: bool = title == &"reactor"

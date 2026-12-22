@@ -241,7 +241,7 @@ func test_does_not_assist_towards_a_hidden_target() -> void:
 	var piece: Debris = await _capture(Debris.Kind.CRATE)
 	_player.intent.launch = true
 	await _until(func() -> bool: return piece.state == Debris.State.LAUNCHED, 20)
-	var seen: Vector3 = CameraRig.aim_point(_player, 60.0, Arena.LAYER_WORLD)
+	var seen: Vector3 = CameraRig.aim_point(_player, 60.0, Level.LAYER_WORLD)
 	var error: float = rad_to_deg(piece.linear_velocity.angle_to(seen - piece.position))
 	check(error < 3.0, "goes to the crosshair, got %s degrees off" % error)
 	_teardown()
@@ -378,7 +378,7 @@ func test_spawned_pieces_do_not_touch() -> void:
 	await _setup()
 	var touching: int = 0
 	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
-	query.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | Debris.LAYER_DEBRIS
+	query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER | Debris.LAYER_DEBRIS
 	for round_index: int in 5:
 		var spawner: DebrisSpawner = DebrisSpawner.new()
 		spawner.arena = _arena

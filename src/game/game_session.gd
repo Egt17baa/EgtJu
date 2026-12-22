@@ -34,9 +34,10 @@ const SHOT_DAMAGE: float = 10.0
 const SCRAP_PER_ENEMY: int = 2
 ## Enemies come down from here, or from under the ceiling.
 const SPAWN_HEIGHT: float = 14.0
-const CEILING_GAP: float = 2.0
 const SPAWN_MIN_DISTANCE: float = 13.0
 const SPAWN_MAX_DISTANCE: float = 26.0
+## At least so far where there is no room for more.
+const SPAWN_SMALL_ROOM: float = 6.5
 const SPAWN_MARGIN: float = 3.0
 const SPAWN_ATTEMPTS: int = 24
 const SETTLE_TICKS: int = 3
@@ -102,12 +103,10 @@ var _settling: int = SETTLE_TICKS
 var _multi_kill: int = 0
 var _multi_kill_time: float = 0.0
 var _supply_time: float = 0.0
-var _ceiling: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
 func _ready() -> void:
 	_rng.randomize()
-	_ceiling.collision_mask = Arena.LAYER_WORLD
 	load_record()
 	vortex.target_provider = _targets
 	vortex.launched.connect(_on_launched)
@@ -291,10 +290,10 @@ func stage_guardian(pose: StringName) -> void:
 	_call_guardian().stage(pose)
 
 
-## Where they can walk in this place. The physics must have seen it.
+## Where they can walk in this place, from where the player starts. The physics must have seen it.
 func ground() -> WalkGrid:
 	if _ground == null or _ground.is_empty():
-		_ground = _survey(player.global_position, Walker.CLEARANCE)
+		_ground = _survey(arena.player_start().origin, Walker.CLEARANCE)
 	return _ground
 
 
@@ -368,6 +367,8 @@ func _spawn_place() -> Vector3:
 	for attempt: int in SPAWN_ATTEMPTS:
 		var place: Vector3 = ground().sample(_rng, player.global_position, SPAWN_MIN_DISTANCE, SPAWN_MAX_DISTANCE)
 		if not place.is_finite():
+			place = ground().sample(_rng, player.global_position, SPAWN_SMALL_ROOM, SPAWN_MIN_DISTANCE)
+		if not place.is_finite():
 			place = arena.random_point(_rng, SPAWN_MARGIN)
 		var merit: float = player.aim_direction().dot(player.global_position.direction_to(place)) * SPAWN_AHEAD
 		for other: Enemy in enemies:
@@ -378,12 +379,7 @@ func _spawn_place() -> Vector3:
 			best = place
 		if attempt >= 5 and best.is_finite():
 			break
-	_ceiling.from = best + Vector3.UP
-	_ceiling.to = best + Vector3.UP * (SPAWN_HEIGHT + CEILING_GAP)
-	var hit: Dictionary = arena.get_world_3d().direct_space_state.intersect_ray(_ceiling)
-	var height: float = SPAWN_HEIGHT if hit.is_empty() \
-			else maxf((hit["position"] as Vector3).y - best.y - CEILING_GAP, CEILING_GAP)
-	return best + Vector3.UP * height
+	return Place.below_ceiling(arena, best, SPAWN_HEIGHT)
 
 
 func _survey(from: Vector3, clearance: float) -> WalkGrid:
@@ -453,7 +449,7 @@ func _supply(delta: float) -> void:
 func _drop_scrap() -> void:
 	var place: Vector3 = ground().sample(_rng, player.global_position, 3.0, SUPPLY_RADIUS * 0.7)
 	if place.is_finite():
-		spawner.spawn_scrap(place + Vector3.UP * SUPPLY_HEIGHT)
+		spawner.spawn_scrap(Place.below_ceiling(arena, place, SUPPLY_HEIGHT))
 
 
 func _targets() -> Array[Node3D]:

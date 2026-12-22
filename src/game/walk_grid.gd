@@ -29,7 +29,7 @@ func _init(space: PhysicsDirectSpaceState3D, start: Vector3, width: float) -> vo
 	_space = space
 	clearance = width
 	_origin = Vector3(start.x, 0.0, start.z)
-	_sight.collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
+	_sight.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 	var region: Rect2i = Rect2i(-REACH, -REACH, REACH * 2 + 1, REACH * 2 + 1)
 	_astar.region = region
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -115,7 +115,7 @@ func _spread() -> void:
 	query.shape = body
 	query.collision_mask = _sight.collision_mask
 	var floor_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
-	floor_query.collision_mask = Arena.LAYER_WORLD
+	floor_query.collision_mask = Level.LAYER_WORLD
 	var seen: Dictionary[Vector2i, bool] = {}
 	var queue: Array[Vector2i] = []
 	# The first one may be too close to something.

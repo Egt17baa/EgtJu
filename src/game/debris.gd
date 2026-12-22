@@ -50,9 +50,9 @@ const MODELS: PackedScene = preload("res://assets/godot_tps_demo/props.glb")
 const THINNEST: float = 0.25
 
 ## Not the player, who would crush pieces through a wall. The vortex shoves them.
-const LOOSE_MASK: int = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | LAYER_DEBRIS
+const LOOSE_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_DEBRIS
 ## Launched pieces push the loose ones aside without being stopped by them.
-const LAUNCHED_MASK: int = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | LAYER_TARGET
+const LAUNCHED_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_TARGET
 ## Contacts flatter than this against the scenery are grazes, not impacts. Any
 ## touch counts on a target.
 const GRAZE: float = 0.12

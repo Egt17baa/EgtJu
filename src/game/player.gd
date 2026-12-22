@@ -40,7 +40,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	collision_layer = LAYER_PLAYER
-	collision_mask = Arena.LAYER_WORLD | Arena.LAYER_BARRIER
+	collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 	var capsule: CapsuleShape3D = CapsuleShape3D.new()
 	capsule.radius = 0.4
 	capsule.height = 1.8

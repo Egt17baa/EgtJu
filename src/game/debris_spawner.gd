@@ -97,7 +97,8 @@ func _drop(kind: Debris.Kind, height: float) -> bool:
 	if at == Vector3.INF:
 		return false
 	var piece: Debris = Debris.create(kind)
-	_place(piece, at + Vector3.UP * (height + piece.size.y / 2.0 + 0.02))
+	at.y = piece.size.y / 2.0 + 0.02
+	_place(piece, at if height <= 0.0 else Place.below_ceiling(arena, at, height))
 	return true
 
 

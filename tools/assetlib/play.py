@@ -7,7 +7,7 @@ from . import mesh
 from .gltf import Part
 from .pieces import FLOOR
 
-HEIGHT, SHOULDER, DISTANCE, PROBE = 2.85, 1.0, 5.4, 0.3
+HEIGHT, SHOULDER, DISTANCE, PROBE = 2.85, 1.1, 5.4, 0.3
 PITCH = np.radians((-50.0, 25.0))
 BODY = 0.4
 #: What is lower than this passes under the shoulder.
