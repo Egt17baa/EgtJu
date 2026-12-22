@@ -2,6 +2,9 @@ extends TestCase
 ## Checks the package's own texts, and the format that the campaign relies on.
 
 const MAX_LENGTH: int = 89
+## Characters per second that anyone can read, and the least time for any text.
+const READING_SPEED: float = 13.0
+const MIN_READING: float = 4.0
 const TYPES: Array[String] = ["cutscene", "dialogue", "tutorial", "combat", "upgrade", "choice", "credits"]
 const GOALS: Array[String] = ["move", "look", "absorb", "shield", "launch"]
 const LEVELS: Array[String] = ["dock", "cargo_deck", "reactor"]
@@ -50,6 +53,16 @@ func test_every_step_has_exactly_the_agreed_fields() -> void:
 				check(shot.has("speaker") == shot.has("text"), "%s: a subtitle has a speaker" % id)
 				_check_fields(shot, ["id", "seconds"], ["speaker", "text", "ending"], id)
 				check(not shot.has("speaker") or speakers.has(shot["speaker"]), "%s: known speaker" % id)
+
+
+func test_there_is_time_to_read_every_shot() -> void:
+	for step: Dictionary in _steps("cutscene"):
+		for shot: Dictionary in step["shots"] as Array:
+			if shot.has("text"):
+				var text: String = shot["text"]
+				check(float(shot["seconds"]) >= maxf(MIN_READING, text.length() / READING_SPEED),
+						"%s: %s s for %s" % [step["id"], shot["seconds"], text])
+	check(float(_steps("cutscene").back()["shots"].back()["seconds"]) >= 5.0, "the last line stays")
 
 
 func test_the_tutorial_teaches_everything_in_order() -> void:
@@ -111,7 +124,7 @@ func test_the_epilogue_repeats_the_first_words_of_the_voice() -> void:
 	var epilogue: Dictionary = _steps("cutscene").back()
 	check_eq(epilogue["id"], "epilogue")
 	check_eq(_steps("").back()["id"], "epilogue", "after the credits")
-	var phrase: String = "Digamos que soy la ayuda de la estación."
+	var phrase: String = "Digamos que soy el asistente de la estación."
 	check((_steps("dialogue")[0]["lines"][0]["text"] as String).ends_with(phrase), "the opening")
 	for ending: String in ["close", "release"] as Array[String]:
 		var seconds: float = 0.0
@@ -122,7 +135,7 @@ func test_the_epilogue_repeats_the_first_words_of_the_voice() -> void:
 				continue
 			seconds += float(shot["seconds"])
 			is_repeated = is_repeated or (shot.get("text", "") as String).ends_with(phrase)
-		check(seconds >= 20.0 and seconds <= 30.0, "%s lasts %d s" % [ending, seconds])
+		check(seconds >= 20.0 and seconds <= 36.0, "%s lasts %d s" % [ending, seconds])
 		check(is_repeated, "%s mirrors the opening" % ending)
 
 
