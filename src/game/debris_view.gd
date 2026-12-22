@@ -11,6 +11,8 @@ const TARGET_RADIUS: float = 1.3
 ## The shadow of a plain box or cylinder, a bit smaller so that the pieces do not darken
 ## themselves, is as good at that size, and costs almost nothing.
 const SHADOW_SCALE: float = 0.86
+## Pieces further than this from the camera are drawn with their simpler mesh.
+const FAR_DISTANCE: float = 5.5
 const CONTACT_MARGIN: float = 1.35
 ## The dark spot on the floor is gone when the piece is this high.
 const CONTACT_REACH: float = 1.6
@@ -22,8 +24,14 @@ const PULLED_GLOW: float = 0.45
 const FLYING_GLOW: float = 0.8
 
 static var _materials: Dictionary[Material, ShaderMaterial] = {}
+static var _spots: PackedVector4Array = [Vector4(), Vector4(), Vector4(), Vector4(), Vector4(), Vector4()]
 
+## By variant, and then the simpler ones, again by variant.
 var _models: Array[MultiMesh] = []
+var _counts: PackedInt32Array = []
+var _is_round: Array[bool] = []
+## Of the largest group.
+var _room: int = 0
 var _boxes: MultiMesh
 var _cylinders: MultiMesh
 var _contacts: MultiMesh
@@ -34,9 +42,13 @@ func _ready() -> void:
 	process_priority = 200
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	top_level = true
-	for index: int in Debris.VARIANTS.size():
-		var mesh: Mesh = Debris.variant_mesh(index)
-		_models.append(_add_group(mesh, _material_like(mesh.surface_get_material(0)), true))
+	for is_far: bool in [false, true] as Array[bool]:
+		for index: int in Debris.VARIANTS.size():
+			var mesh: Mesh = Debris.variant_mesh(index, is_far)
+			_models.append(_add_group(mesh, _material_like(mesh.surface_get_material(0)), true))
+	for variant: Dictionary in Debris.VARIANTS:
+		_is_round.append(variant["round"] as bool)
+	_counts.resize(_models.size())
 	var box: BoxMesh = BoxMesh.new()
 	_boxes = _add_shadows(box)
 	var cylinder: CylinderMesh = CylinderMesh.new()
@@ -52,25 +64,26 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var counts: PackedInt32Array = []
-	counts.resize(_models.size())
+	_counts.fill(0)
 	var boxes: int = 0
 	var cylinders: int = 0
 	var contacts: int = 0
 	var tick: int = Engine.get_physics_frames()
-	for group: MultiMesh in _models + ([_boxes, _cylinders, _contacts] as Array[MultiMesh]):
-		_make_room(group, Debris.active.size())
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var eye: Vector3 = camera.global_position if camera != null else Vector3.ZERO
+	_make_room(Debris.active.size())
 	for piece: Debris in Debris.active:
 		var at: Transform3D = piece.get_global_transform_interpolated()
 		at.basis = at.basis.scaled_local(Vector3.ONE * piece.visual_scale)
 		piece.glow = move_toward(piece.glow, _wanted_glow(piece, tick), GLOW_RATE * delta)
-		var index: int = counts[piece.variant]
-		_models[piece.variant].set_instance_transform(index, at * piece.placement())
-		_models[piece.variant].set_instance_custom_data(index,
+		var model: int = piece.variant
+		if at.origin.distance_squared_to(eye) > FAR_DISTANCE * FAR_DISTANCE:
+			model += _is_round.size()
+		_draw(model, _counts[model], at * piece.placement(),
 				Color(1.0 if piece.state == Debris.State.ORBITING else 0.0, piece.glow, 0.0, 0.0))
-		counts[piece.variant] += 1
+		_counts[model] += 1
 		var shadow: Transform3D = at.scaled_local(piece.size * SHADOW_SCALE)
-		if Debris.VARIANTS[piece.variant]["round"]:
+		if _is_round[piece.variant]:
 			_cylinders.set_instance_transform(cylinders, shadow)
 			cylinders += 1
 		else:
@@ -79,24 +92,29 @@ func _process(delta: float) -> void:
 		if at.origin.y < CONTACT_REACH:
 			_contacts.set_instance_transform(contacts, _contact_of(at, piece.size))
 			contacts += 1
-	for variant: int in _models.size():
-		_models[variant].visible_instance_count = counts[variant]
+	for model: int in _models.size():
+		_models[model].visible_instance_count = _counts[model]
 	_boxes.visible_instance_count = boxes
 	_cylinders.visible_instance_count = cylinders
 	_contacts.visible_instance_count = contacts
 
 
+## Alone, so that the tests can see it: without a screen the engine keeps none of it.
+func _draw(model: int, index: int, at: Transform3D, data: Color) -> void:
+	_models[model].set_instance_transform(index, at)
+	_models[model].set_instance_custom_data(index, data)
+
+
 ## center: of the vortex whose character must stay in view. targets: the enemies, as well.
 static func keep_clear(center: Vector3, targets: Array[Node3D]) -> void:
-	var spots: PackedVector4Array = []
-	for target: Node3D in targets.slice(0, MAX_TARGETS):
-		var at: Vector3 = target.global_position
-		spots.append(Vector4(at.x, at.y, at.z, TARGET_RADIUS))
-	var count: int = spots.size()
-	spots.resize(MAX_TARGETS)
-	for material: ShaderMaterial in _materials.values():
+	var count: int = mini(targets.size(), MAX_TARGETS)
+	for i: int in count:
+		var at: Vector3 = targets[i].global_position
+		_spots[i] = Vector4(at.x, at.y, at.z, TARGET_RADIUS)
+	for source: Material in _materials:
+		var material: ShaderMaterial = _materials[source]
 		material.set_shader_parameter(&"focus", center)
-		material.set_shader_parameter(&"targets", spots)
+		material.set_shader_parameter(&"targets", _spots)
 		material.set_shader_parameter(&"target_count", count)
 
 
@@ -149,10 +167,15 @@ func _add_group(mesh: Mesh, material: Material, has_data: bool) -> MultiMesh:
 	return group
 
 
-## Growing it erases what it had, so it is done before writing.
-func _make_room(group: MultiMesh, count: int) -> void:
-	if group.instance_count < count:
-		group.instance_count = nearest_po2(count)
+## Growing them erases what they had, so it is done before writing.
+func _make_room(count: int) -> void:
+	if count <= _room:
+		return
+	_room = nearest_po2(count)
+	for group: MultiMesh in _models:
+		group.instance_count = _room
+	for group: MultiMesh in [_boxes, _cylinders, _contacts] as Array[MultiMesh]:
+		group.instance_count = _room
 
 
 ## The textures of a material of the models, with the shader of the debris.

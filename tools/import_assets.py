@@ -79,12 +79,19 @@ MORE_PROPS = {
     "forklift": ("level/forklift/flying_forklift.glb", "BlueFlyingForklift"),
     "robot_plate": ("enemies/red_robot/parts/part_shield.glb", "EvilRoboShield"),
 }
-#: Triangles left in the props that had more than needed. Up to 80 of them are seen at once.
+#: Triangles left in the props. Up to 40 of them are seen at once.
 PROP_TRIANGLES = {
-    "crate_blue": 560, "crate_dark": 620, "crate_green": 560, "crate_small": 480, "case_yellow": 360,
-    "barrel_blue": 340, "barrel_green": 340, "tank_orange": 260, "tank_gray": 260, "lift": 900, "forklift": 1000,
-    "robot_plate": 380,
+    "crate_blue": 380, "crate_dark": 500, "crate_green": 380, "crate_small": 340, "case_yellow": 300,
+    "barrel_blue": 240, "barrel_green": 240, "tank_orange": 220, "tank_gray": 220, "lift": 560, "forklift": 820,
+    "robot_plate": 260,
 }
+#: The debris has another version of these, "_far", for what is far from the camera. With fewer than
+#: this, the textures of the ones with many small parts get scrambled.
+FAR_TRIANGLES = 110
+FAR_TRIANGLES_OF = {
+    "case_yellow": 230, "crate_small": 200, "crate_dark": 300, "crate_blue": 240, "lift": 340, "forklift": 420,
+}
+NOT_DEBRIS = ("light_stick",)
 PALETTE_SIZE = 32
 #: Textures whose red becomes teal.
 COOLER = (("tile_tech_panels_color", "albedo"),)
@@ -319,21 +326,32 @@ def build_props(library):
     library.all["EvilRobo"] = robot_surface(library.tps)
     library.all["flying_forklift"] = forklift_surface(library.tps)
     for name, pieces in props.items():
-        parts = mesh.merge(pieces)
-        total = sum(len(part.tris) for part in parts)
-        # It can stop early, so it insists a bit more each time.
-        for force in range(3, 10):
-            left = sum(len(part.tris) for part in parts)
-            if left <= PROP_TRIANGLES.get(name, left):
-                break
-            parts = [mesh.simplify(part, 1.0 - PROP_TRIANGLES[name] / left, force) for part in parts]
-        log(f"{name}: {total} triangles, now {sum(len(part.tris) for part in parts)}")
+        whole = mesh.merge(pieces)
+        parts = reduced(whole, PROP_TRIANGLES.get(name))
+        log(f"{name}: {triangles(whole)} triangles, now {triangles(parts)}")
         writer.add_mesh(name, [(mesh.weld(part), None) for part in parts])
+        if name not in NOT_DEBRIS:
+            far = reduced(whole, FAR_TRIANGLES_OF.get(name, FAR_TRIANGLES))
+            log(f"{name}_far: {triangles(far)}")
+            writer.add_mesh(f"{name}_far", [(mesh.weld(part), None) for part in far])
         used |= {part.material for part in parts}
     path = TPS_OUT / "props.glb"
     writer.save(path)
     surfaces.model_import(path, {name: standard(library, name) for name in used})
     log(f"props: {path.stat().st_size / 1e6:.1f} MB")
+
+
+def triangles(parts):
+    return sum(len(part.tris) for part in parts)
+
+
+def reduced(parts, wanted):
+    """With this many triangles at most. The simplifier can stop early, so it insists a bit more each time."""
+    for force in range(3, 11):
+        if wanted is None or triangles(parts) <= wanted:
+            break
+        parts = [mesh.simplify(part, 1.0 - wanted / triangles(parts), force) for part in parts]
+    return parts
 
 
 def forklift_surface(tps):

@@ -663,7 +663,6 @@ func test_touches_on_the_menu_do_not_reach_the_game() -> void:
 	main.free()
 
 
-## With the loading screen already gone.
 ## The floor, the player and the camera, with walls of 6 m on these rectangles: boxes, or
 ## only their surface. As in the rooms, the player is kept 1.2 m away from them.
 func _add_walls(walls: Array[Rect2], hollow: bool) -> Node3D:
@@ -709,6 +708,7 @@ func _yaw_to(way: Vector3) -> float:
 	return atan2(-way.x, -way.z)
 
 
+## With the loading screen already gone.
 func _add_main() -> Node:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	tree.root.add_child(main)

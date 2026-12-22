@@ -18,6 +18,10 @@ const HURT_PUSH: float = 0.28
 ## Half the triangles at the distance of the camera of the game, where nobody can tell.
 const LOD_BIAS: float = 0.5
 
+## The light of the glove only reaches the robot: each object takes eight lights at most
+## on Mobile, and the debris needs them for the blasts.
+const LAYER_GLOVE: int = 1 << 3
+
 const CALM_COLOR: Color = Color(0.12, 0.72, 1.0)
 const LOADED_COLOR: Color = Color(0.5, 0.22, 1.0)
 const FULL_COLOR: Color = Color(1.0, 0.35, 0.95)
@@ -43,16 +47,37 @@ const BLEND_RATE: float = 12.0
 const LAUNCH_AIM_SECONDS: float = 0.6
 ## When aiming, from this angle on the legs run backwards instead. Two values, so that
 ## it does not hesitate.
-const BACKWARDS_ANGLE: Vector2 = Vector2(1.75, 1.4)
+const BACKWARDS_ANGLE: Vector2 = Vector2(1.95, 1.15)
+## Without aiming any more, it still runs backwards for this long: between shots.
+const BACKWARDS_SECONDS: float = 3.0
+## No part of it turns faster than this, in rad/s: the whole body, the waist and the neck.
+const FASTEST_TURN: float = 9.0
+const WAIST_RATE: float = 8.0
+const NECK_RATE: float = 9.0
+const KICK_RATE: float = 15.0
+## How far the waist and the neck reach.
+const WAIST_REACH: float = 1.9
+const NECK_REACH: float = 1.1
 ## Standing, the waist turns this far before the feet follow.
 const STANDING_TWIST: float = 0.7
 const FEET_TURN_SPEED: float = 7.0
 
+# Of the animation tree.
+const STAND: StringName = &"parameters/stand/blend_amount"
+const ARM: StringName = &"parameters/arm/blend_amount"
+const ARMED: StringName = &"parameters/armed/blend_amount"
+const FALL: StringName = &"parameters/fall/blend_amount"
+const WALK_AT: StringName = &"parameters/walk_at/seek_request"
+const RUN_AT: StringName = &"parameters/run_at/seek_request"
+const MOVE: StringName = &"parameters/move/blend_amount"
+const GROUND: StringName = &"parameters/ground/blend_amount"
+const HURT_REQUEST: StringName = &"parameters/hurt/request"
+
 var has_glove: bool = true:
 	set(value):
 		has_glove = value
-		_cuff.visible = value
-		_light.visible = value
+		_glove.visible = value
+		_pose.bareness = 0.0 if value else 1.0
 
 ## From 0 to 1, of what the glove can hold, and of the time left to burst.
 var load_ratio: float = 0.0
@@ -61,8 +86,7 @@ var overload: float = 0.0
 var _robot: Node3D
 var _tree: AnimationTree = AnimationTree.new()
 var _pose: Pose = Pose.new()
-var _cuff: MeshInstance3D = MeshInstance3D.new()
-var _cuff_material: StandardMaterial3D = StandardMaterial3D.new()
+var _glove: Gauntlet = Gauntlet.new()
 var _light: OmniLight3D = OmniLight3D.new()
 var _lamps: Array[StandardMaterial3D] = []
 var _lamp_energies: Array[float] = []
@@ -77,6 +101,11 @@ var _way: float = 1.0
 var _is_absorbing: bool = false
 var _is_stepping: bool = false
 var _turn_speed: float = 0.0
+## Since it aimed for the last time.
+var _calm_time: float = INF
+## From where the legs point to where the player looks. It can pass half a turn, so that
+## it does not jump to the other side.
+var _twist: float = 0.0
 var _aim_time: float = 0.0
 
 ## What is shown now, always on its way to the values above.
@@ -85,6 +114,8 @@ var _charge: float = 0.0
 var _move: float = 0.0
 var _run: float = 0.0
 var _cycle: float = 0.0
+## Of a launch. The body goes after it, as it cannot jump in a frame.
+var _kick: float = 0.0
 var _shown_load: float = 0.0
 var _pulse: float = 0.0
 var _hurt: float = 0.0
@@ -114,6 +145,7 @@ func follow(velocity: Vector3, look_yaw: float, look_pitch: float, is_absorbing:
 	_look_pitch = look_pitch
 	_is_absorbing = is_absorbing and has_glove
 	_aim_time = maxf(_aim_time - delta, 0.0)
+	_calm_time = 0.0 if _is_absorbing or _aim_time > 0.0 else _calm_time + delta
 	_speed = Vector2(velocity.x, velocity.z).length()
 	var before: float = rotation.y
 	if _speed > STILL_SPEED:
@@ -132,17 +164,46 @@ func follow(velocity: Vector3, look_yaw: float, look_pitch: float, is_absorbing:
 	rotation.z = lerpf(rotation.z, clampf(_turn_speed * _speed * 0.0025, -0.16, 0.16), smoothing)
 
 
-## Looks where the player does, at once.
+## Stands looking where the player does, at once, without anything left from before.
 func snap(look_yaw: float) -> void:
 	_look_yaw = look_yaw
 	rotation = Vector3(0.0, look_yaw, 0.0)
+	_speed = 0.0
+	_way = 1.0
+	_is_absorbing = false
 	_is_stepping = false
+	_turn_speed = 0.0
+	_aim_time = 0.0
+	_calm_time = INF
+	_twist = 0.0
+	_aim = 0.0
+	_charge = 0.0
+	_move = 0.0
+	_run = 0.0
+	_cycle = 0.0
+	_kick = 0.0
+	_shown_load = minf(load_ratio, 1.0)
+	_pulse = 0.0
+	_hurt = 0.0
+	_burn_time = BURN_SECONDS
+	_robot.position = Vector3.ZERO
+	_pose.reset()
+	_tree.set(HURT_REQUEST, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+
+
+## Where the light of the glove is, in world space.
+func glove_position() -> Vector3:
+	return _glove.get_global_transform_interpolated() * Gauntlet.RING_CENTER
+
+
+func glove_color() -> Color:
+	return _glove.glow.emission
 
 
 func show_launch() -> void:
 	if has_glove:
 		_aim_time = LAUNCH_AIM_SECONDS
-		_pose.recoil = 1.0
+		_kick = 1.0
 
 
 ## from: where it came from, in world space.
@@ -154,7 +215,7 @@ func show_hurt(from: Vector3) -> void:
 	var push: Vector3 = (global_position - from) * Vector3(1, 0, 1)
 	# In the space of the skeleton, that looks at +Z.
 	_pose.push = (push * Basis(Vector3.UP, rotation.y + PI)).normalized()
-	_tree.set("parameters/hurt/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	_tree.set(HURT_REQUEST, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 ## From 0, alive, to 1, gone.
@@ -172,25 +233,42 @@ static func burn_at(time: float) -> float:
 
 func _process(delta: float) -> void:
 	var smoothing: float = 1.0 - exp(-BLEND_RATE * delta)
-	var aims: bool = _is_absorbing or _aim_time > 0.0
-	_aim = lerpf(_aim, 1.0 if aims and _dying <= 0.0 else 0.0, 1.0 - exp(-AIM_RATE * delta))
+	_aim = lerpf(_aim, 1.0 if _aims() and _dying <= 0.0 else 0.0, 1.0 - exp(-AIM_RATE * delta))
 	_charge = lerpf(_charge, 1.0 if _is_absorbing else 0.0, smoothing)
 	_animate_legs(smoothing, delta)
-	_tree.set("parameters/stand/blend_amount", _aim)
-	_tree.set("parameters/arm/blend_amount", _charge)
-	_tree.set("parameters/armed/blend_amount", _aim)
-	_tree.set("parameters/fall/blend_amount", smoothstep(0.0, 0.3, _dying))
+	_tree.set(STAND, _aim)
+	_tree.set(ARM, _charge)
+	_tree.set(ARMED, _aim)
+	_tree.set(FALL, smoothstep(0.0, 0.3, _dying))
 
 	_pose.aim = _aim
-	_pose.twist = angle_difference(rotation.y, _look_yaw)
+	_turn_the_waist(delta)
 	_pose.pitch = _look_pitch
 	_pose.attention = 1.0 - smoothstep(0.0, 0.2, _dying)
 	_pose.spread = _charge
 	_pose.tremble = _charge * 0.012 + overload * 0.035
-	_pose.recoil = lerpf(_pose.recoil, 0.0, 1.0 - exp(-11.0 * delta))
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-11.0 * delta))
+	_pose.recoil = move_toward(_pose.recoil, _kick, KICK_RATE * delta)
 	_pose.hurt = _hurt
 	_show_blow(delta)
 	_shine(smoothing, delta)
+
+
+## The waist goes to the aim and the neck does the rest, or all of it without aiming.
+func _turn_the_waist(delta: float) -> void:
+	_twist += angle_difference(_twist, angle_difference(rotation.y, _look_yaw))
+	# Only from well past half a turn it goes around the other way.
+	if absf(_twist) > PI * 1.25:
+		_twist -= signf(_twist) * TAU
+	_pose.twist = _twist
+	var waist: float = clampf(_twist, -WAIST_REACH, WAIST_REACH) if _aims() and _dying <= 0.0 else 0.0
+	_pose.waist = move_toward(_pose.waist, waist, WAIST_RATE * delta)
+	var neck: float = clampf(_twist - _pose.waist, -NECK_REACH, NECK_REACH)
+	_pose.neck = move_toward(_pose.neck, neck, NECK_RATE * delta)
+
+
+func _aims() -> bool:
+	return _is_absorbing or _aim_time > 0.0
 
 
 ## It is thrown back and burns for an instant.
@@ -213,10 +291,10 @@ func _animate_legs(smoothing: float, delta: float) -> void:
 	_pose.step = lerpf(_pose.step, step, smoothing)
 	var stride: float = lerpf(WALK_STRIDE, RUN_STRIDE, _run) * _pose.step
 	_cycle = fposmod(_cycle + (_speed * _way / stride + turning * 1.5) * delta, 1.0)
-	_tree.set("parameters/walk_at/seek_request", _cycle * 1.25)
-	_tree.set("parameters/run_at/seek_request", _cycle * 0.8333)
-	_tree.set("parameters/move/blend_amount", _run)
-	_tree.set("parameters/ground/blend_amount", _move)
+	_tree.set(WALK_AT, _cycle * 1.25)
+	_tree.set(RUN_AT, _cycle * 0.8333)
+	_tree.set(MOVE, _run)
+	_tree.set(GROUND, _move)
 
 
 ## Where the legs point: where it goes or, aiming, the opposite if that is closer to
@@ -224,18 +302,16 @@ func _animate_legs(smoothing: float, delta: float) -> void:
 func _heading(velocity: Vector3) -> float:
 	var course: float = atan2(-velocity.x, -velocity.z)
 	var off_aim: float = absf(angle_difference(_look_yaw, course))
-	var aims: bool = _is_absorbing or _aim_time > 0.0
-	if not aims:
+	if off_aim < BACKWARDS_ANGLE.y or _calm_time > BACKWARDS_SECONDS:
 		_way = 1.0
-	elif off_aim > BACKWARDS_ANGLE.x:
+	elif off_aim > BACKWARDS_ANGLE.x and _calm_time <= 0.0:
 		_way = -1.0
-	elif off_aim < BACKWARDS_ANGLE.y:
-		_way = 1.0
 	return course if _way > 0.0 else wrapf(course + PI, -PI, PI)
 
 
 func _face(yaw: float, delta: float) -> void:
-	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-TURN_RATE * delta))
+	var turn: float = angle_difference(rotation.y, yaw) * (1.0 - exp(-TURN_RATE * delta))
+	rotation.y = wrapf(rotation.y + clampf(turn, -FASTEST_TURN * delta, FASTEST_TURN * delta), -PI, PI)
 
 
 func _stand(delta: float) -> void:
@@ -262,8 +338,8 @@ func _shine(smoothing: float, delta: float) -> void:
 		energy += beat * 3.5
 	else:
 		_pulse = 0.0
-	_cuff_material.emission = color
-	_cuff_material.emission_energy_multiplier = energy
+	_glove.glow.emission = color
+	_glove.glow.emission_energy_multiplier = energy
 	_light.light_color = color
 	_light.light_energy = (energy - 1.0) * 0.5
 	# A hit makes its lamps fail for a moment, and they go out with it.
@@ -287,6 +363,7 @@ func _own_the_lamps(robot: Node3D) -> void:
 	for node: Node in robot.find_children("*", "MeshInstance3D", true, false):
 		var part: MeshInstance3D = node as MeshInstance3D
 		part.lod_bias = LOD_BIAS
+		part.layers |= LAYER_GLOVE
 		for surface: int in part.mesh.get_surface_count():
 			var shared: Material = part.mesh.surface_get_material(surface)
 			if not copies.has(shared):
@@ -299,28 +376,14 @@ func _own_the_lamps(robot: Node3D) -> void:
 
 
 func _add_glove(skeleton: Skeleton3D) -> void:
-	_cuff_material.albedo_color = Color.BLACK
-	_cuff_material.emission_enabled = true
-	var tool: SurfaceTool = SurfaceTool.new()
-	for ring: Vector2 in [Vector2(0.02, 0.105), Vector2(0.07, 0.112), Vector2(0.12, 0.105)] as Array[Vector2]:
-		var torus: TorusMesh = TorusMesh.new()
-		torus.inner_radius = ring.y
-		torus.outer_radius = ring.y + 0.022
-		torus.rings = 20
-		torus.ring_segments = 5
-		tool.append_from(torus, 0, Transform3D(Basis.IDENTITY, Vector3.UP * ring.x))
-	_cuff.mesh = tool.commit()
-	_cuff.material_override = _cuff_material
-	_cuff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var arm: BoneAttachment3D = BoneAttachment3D.new()
-	arm.bone_name = "forearm.R.003"
+	arm.bone_name = "forearm.R"
 	skeleton.add_child(arm)
-	arm.add_child(_cuff)
+	arm.add_child(_glove)
 	_light.omni_range = 2.4
-	_light.position = Vector3(0, 0.45, 0)
-	_light.light_cull_mask = Look.LAYER_MOVING
+	_light.light_cull_mask = LAYER_GLOVE
 	_light.light_specular = 0.4
-	arm.add_child(_light)
+	_glove.add_child(_light)
 
 
 func _build_tree(robot: Node3D) -> void:
@@ -395,17 +458,20 @@ func _paths_under(skeleton: Skeleton3D, bone: String) -> Array[NodePath]:
 ## the player looks, the arm exactly on the aim, and the blows. In the space of the
 ## skeleton, that looks at +Z with its right hand at -X.
 class Pose extends SkeletonModifier3D:
-	const LEGS: Array[Array] = [["thigh.L", "foot.L", "toe.L"], ["thigh.R", "foot.R", "toe.R"]]
-	const SPINE: Array[String] = ["spine1", "spine2", "chest"]
 	## The middle of the swing of the legs when running.
 	const SWING_CENTER: float = -0.12
-	const HEAD_REACH: float = 1.1
+	## Width of the forearm inside the glove, and without it.
+	const ARMOUR: float = 0.85
+	const BARE: float = 0.5
 	const SPREAD: Vector2 = Vector2(0.55, 0.3)
 
 	var step: float = 1.0
 	var aim: float = 0.0
 	## From where the legs point to where the player looks.
 	var twist: float = 0.0
+	## What the waist and the neck do of it.
+	var waist: float = 0.0
+	var neck: float = 0.0
 	var pitch: float = 0.0
 	## Forward.
 	var lean: float = 0.0
@@ -419,28 +485,49 @@ class Pose extends SkeletonModifier3D:
 	## Which way the blow pushes.
 	var push: Vector3 = Vector3.BACK
 
+	## The arm without the glove, from 0 to 1: thin and bare.
+	var bareness: float = 0.0
+
 	var _skeleton: Skeleton3D
+	## Thigh, foot and toe.
+	var _legs: Array[Vector3i] = []
+	var _spine: Array[int] = []
+	var _hips: int = -1
+	var _neck: int = -1
+	var _upper_arm: int = -1
+	var _forearm: int = -1
+	var _hand: int = -1
+	var _cannon: int = -1
 	var _time: float = 0.0
 
 
+	func reset() -> void:
+		step = 1.0
+		waist = 0.0
+		neck = 0.0
+		lean = 0.0
+		recoil = 0.0
+		hurt = 0.0
+
+
 	func _process_modification_with_delta(delta: float) -> void:
-		_skeleton = get_skeleton()
+		if _skeleton == null:
+			_find_the_bones()
 		_time += delta
 		_stretch_steps()
-		_turn("spine1", Basis(Vector3.RIGHT, lean))
-		var turned: float = twist * aim
-		for bone: String in SPINE:
-			_turn(bone, Basis(Vector3.UP, turned / SPINE.size()))
+		_turn(_spine[0], Basis(Vector3.RIGHT, lean))
+		for bone: int in _spine:
+			_turn(bone, Basis(Vector3.UP, waist / _spine.size()))
 		if hurt > 0.0:
 			var axis: Vector3 = Vector3.UP.cross(push)
 			if axis.is_normalized():
-				_turn("spine1", Basis(axis, 0.95 * hurt * hurt))
+				_turn(_spine[0], Basis(axis, 0.95 * hurt * hurt))
 		if recoil > 0.01:
-			_turn("chest", Basis(Vector3.UP, -0.3 * recoil))
+			_turn(_spine[2], Basis(Vector3.UP, -0.3 * recoil))
 		_aim_arm()
-		var side: float = clampf(clampf(twist, -PI * 0.75, PI * 0.75) - turned, -HEAD_REACH, HEAD_REACH) * attention
-		_turn("neck.001", Basis(Vector3.UP, side)
-				* Basis(Basis(Vector3.UP, turned) * Vector3.RIGHT, -pitch * 0.55 * attention))
+		_thin_the_forearm()
+		_turn(_neck, Basis(Vector3.UP, neck * attention)
+				* Basis(Basis(Vector3.UP, waist) * Vector3.RIGHT, -pitch * 0.55 * attention))
 
 
 	func _aim_arm() -> void:
@@ -449,34 +536,57 @@ class Pose extends SkeletonModifier3D:
 		var shake: Vector3 = Vector3(sin(_time * 61.0), sin(_time * 47.0), 0.0) * tremble
 		var wanted: Vector3 = Basis(Vector3.UP, twist - SPREAD.x * spread + shake.x) \
 				* Basis(Vector3.RIGHT, -pitch - SPREAD.y * spread - recoil * 0.5 + shake.y) * Vector3.BACK
-		var shoulder: Vector3 = _at("upper_arm.R")
-		var now: Vector3 = (_at("cannon.R") - shoulder).normalized()
-		_turn("upper_arm.R", Basis(Quaternion.IDENTITY.slerp(Quaternion(now, wanted), aim)))
+		var shoulder: Vector3 = _at(_upper_arm)
+		var now: Vector3 = (_at(_cannon) - shoulder).normalized()
+		_turn(_upper_arm, Basis(Quaternion.IDENTITY.slerp(Quaternion(now, wanted), aim)))
+
+
+	## Its armour belongs to the glove. The hand keeps its size.
+	func _thin_the_forearm() -> void:
+		var hand: Transform3D = _skeleton.get_bone_global_pose(_hand)
+		var arm: Transform3D = _skeleton.get_bone_global_pose(_forearm)
+		var width: float = lerpf(ARMOUR, BARE, bareness)
+		arm.basis = arm.basis.scaled_local(Vector3(width, 1.0, width))
+		_skeleton.set_bone_global_pose(_forearm, arm)
+		_skeleton.set_bone_global_pose(_hand, hand)
 
 
 	func _stretch_steps() -> void:
 		if step < 1.01:
 			return
-		var before: float = minf(_at("toe.L").y, _at("toe.R").y)
-		for leg: Array in LEGS:
-			var line: Vector3 = _at(leg[1] as String) - _at(leg[0] as String)
+		var before: float = minf(_at(_legs[0].z).y, _at(_legs[1].z).y)
+		for leg: Vector3i in _legs:
+			var line: Vector3 = _at(leg.y) - _at(leg.x)
 			var more: float = (atan2(line.z, -line.y) - SWING_CENTER) * (step - 1.0)
-			_turn(leg[0] as String, Basis(Vector3.RIGHT, -more))
-			_turn(leg[1] as String, Basis(Vector3.RIGHT, more * 0.6))
+			_turn(leg.x, Basis(Vector3.RIGHT, -more))
+			_turn(leg.y, Basis(Vector3.RIGHT, more * 0.6))
 		# Longer steps reach less far down.
-		var hips: int = _skeleton.find_bone("hips")
-		var lowered: Transform3D = _skeleton.get_bone_global_pose(hips)
-		lowered.origin.y += before - minf(_at("toe.L").y, _at("toe.R").y)
-		_skeleton.set_bone_global_pose(hips, lowered)
+		var lowered: Transform3D = _skeleton.get_bone_global_pose(_hips)
+		lowered.origin.y += before - minf(_at(_legs[0].z).y, _at(_legs[1].z).y)
+		_skeleton.set_bone_global_pose(_hips, lowered)
 
 
-	func _at(bone: String) -> Vector3:
-		return _skeleton.get_bone_global_pose(_skeleton.find_bone(bone)).origin
+	func _find_the_bones() -> void:
+		_skeleton = get_skeleton()
+		for side: String in ["L", "R"] as Array[String]:
+			_legs.append(Vector3i(_skeleton.find_bone("thigh." + side), _skeleton.find_bone("foot." + side),
+					_skeleton.find_bone("toe." + side)))
+		for bone: String in ["spine1", "spine2", "chest"] as Array[String]:
+			_spine.append(_skeleton.find_bone(bone))
+		_hips = _skeleton.find_bone("hips")
+		_neck = _skeleton.find_bone("neck.001")
+		_upper_arm = _skeleton.find_bone("upper_arm.R")
+		_forearm = _skeleton.find_bone("forearm.R.003")
+		_hand = _skeleton.find_bone("hand.R")
+		_cannon = _skeleton.find_bone("cannon.R")
+
+
+	func _at(bone: int) -> Vector3:
+		return _skeleton.get_bone_global_pose(bone).origin
 
 
 	## Turns a bone, and what hangs from it, around its own origin.
-	func _turn(bone: String, by: Basis) -> void:
-		var index: int = _skeleton.find_bone(bone)
-		var pose: Transform3D = _skeleton.get_bone_global_pose(index)
+	func _turn(bone: int, by: Basis) -> void:
+		var pose: Transform3D = _skeleton.get_bone_global_pose(bone)
 		pose.basis = by * pose.basis
-		_skeleton.set_bone_global_pose(index, pose)
+		_skeleton.set_bone_global_pose(bone, pose)

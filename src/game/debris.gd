@@ -47,7 +47,7 @@ const VARIANTS: Array[Dictionary] = [
 ]
 const MODELS: PackedScene = preload("res://assets/godot_tps_demo/props.glb")
 ## The physics needs some body.
-const THINNEST: float = 0.12
+const THINNEST: float = 0.25
 
 ## Not the player, who would crush pieces through a wall. The vortex shoves them.
 const LOOSE_MASK: int = Arena.LAYER_WORLD | Arena.LAYER_BARRIER | LAYER_DEBRIS
@@ -61,6 +61,7 @@ const GRAZE: float = 0.12
 static var active: Array[Debris] = []
 ## By variant.
 static var _meshes: Array[Mesh] = []
+static var _far_meshes: Array[Mesh] = []
 static var _shapes: Array[Shape3D] = []
 static var _sizes: Array[Vector3] = []
 static var _placements: Array[Transform3D] = []
@@ -113,10 +114,11 @@ static func create(new_kind: Kind, new_variant: int = -1) -> Debris:
 	return piece
 
 
-static func variant_mesh(index: int) -> Mesh:
+## is_far: with few triangles, for a piece that is far from the camera.
+static func variant_mesh(index: int, is_far: bool = false) -> Mesh:
 	if _meshes.is_empty():
 		_load_variants()
-	return _meshes[index]
+	return _far_meshes[index] if is_far else _meshes[index]
 
 
 func _enter_tree() -> void:
@@ -260,6 +262,7 @@ static func _load_variants() -> void:
 		var bounds: AABB = mesh.get_aabb()
 		var model_scale: float = variant["scale"]
 		_meshes.append(mesh)
+		_far_meshes.append((library.get_node("%s_far" % variant["model"]) as MeshInstance3D).mesh)
 		# Its middle goes to the middle of the body.
 		_placements.append(Transform3D(Basis.from_scale(Vector3.ONE * model_scale), bounds.get_center() * -model_scale))
 		_sizes.append((bounds.size * model_scale).max(Vector3.ONE * THINNEST))

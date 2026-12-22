@@ -1,9 +1,9 @@
 class_name VfxDirector
 extends Node3D
 ## Turns what happens in the game into light. It only listens, but its slow motion
-## (Engine.time_scale) slows the rules of the game down too. Every effect exists from the start and is used again and again,
-## and the first frames draw each of them once, behind a cover, so that no shader
-## has to be compiled in the middle of a fight.
+## (Engine.time_scale) slows the rules of the game down too. Every effect exists from
+## the start and is used again and again, and the first frames draw each of them once,
+## behind a cover, so that no shader has to be compiled in the middle of a fight.
 ## Red-orange is only for the enemy shots, so nothing here uses it, except for the
 ## marks that those same shots leave.
 
@@ -61,6 +61,8 @@ var wreckage: Wreckage = Wreckage.new()
 
 var _flash: ColorRect
 var _hurt_edge: ColorRect
+## Ties the hole to the glove that makes it.
+var _tether: MeshInstance3D
 ## Seconds since the red of the edges started.
 var _hurt_time: float = PlayerModel.BURN_SECONDS
 var _dummies: Array[Node] = []
@@ -86,6 +88,7 @@ func _ready() -> void:
 	lights = EffectPool.new(self, LIGHTS, func() -> Effect: return BlastLight.new())
 	add_child(wreckage)
 	_add_flash()
+	_add_tether()
 
 	vortex.absorbed.connect(_on_absorbed)
 	vortex.launched.connect(_on_launched)
@@ -114,6 +117,7 @@ func _process(delta: float) -> void:
 		_flash.color.a -= FLASH_FADE * real
 		_flash.visible = _flash.color.a > 0.0
 	_fade_hurt_edge(delta)
+	_stretch_tether()
 	_add_arcs(delta)
 	if _death_time >= 0.0:
 		_play_death(real)
@@ -167,6 +171,11 @@ func _on_launched(piece: Debris) -> void:
 	var weight: float = piece.mass_value / Debris.MASSES[Debris.Kind.CAR]
 	(trails.next() as Trail).play(piece, color, 0.3 + 0.4 * weight)
 	var way: Vector3 = piece.linear_velocity.normalized()
+	if player.has_glove:
+		# The shot comes from the glove.
+		_ring(player.glove_position(), way, 0.55, color, 0.22)
+		if not Settings.data.reduce_flashes:
+			(bolts.next() as Lightning).play(player.glove_position(), piece.global_position, color, 0.03, 0.16)
 	_ring(piece.global_position, way, 0.8 + 0.7 * weight, color, 0.25)
 	_light(piece.global_position, color, 3.0, 6.0, 0.18)
 	shake.add(0.16 + 0.14 * weight)
@@ -385,6 +394,43 @@ func _add_arcs(delta: float) -> void:
 		var piece: Debris = orbiting.pick_random()
 		(bolts.next() as Lightning).play(black_hole.center(),
 				piece.get_global_transform_interpolated().origin, VIOLET, 0.018, 0.12)
+
+
+func _add_tether() -> void:
+	var line: CylinderMesh = CylinderMesh.new()
+	line.top_radius = 0.035
+	line.bottom_radius = 0.012
+	line.height = 1.0
+	line.radial_segments = 6
+	line.rings = 0
+	line.cap_top = false
+	line.cap_bottom = false
+	var light: StandardMaterial3D = StandardMaterial3D.new()
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	light.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	line.material = light
+	_tether = MeshInstance3D.new()
+	_tether.mesh = line
+	_tether.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tether.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_tether.hide()
+	add_child(_tether)
+
+
+## From the glove to the edge of the hole.
+func _stretch_tether() -> void:
+	var from: Vector3 = player.glove_position()
+	var way: Vector3 = black_hole.center() - from
+	var length: float = way.length() - black_hole.shadow_radius()
+	_tether.visible = player.has_glove and player.intent.absorb and vortex.can_absorb() \
+			and black_hole.shadow_radius() > 0.05 and length > 0.1 and _death_time < 0.0
+	if not _tether.visible:
+		return
+	way = way.normalized()
+	var side: Vector3 = way.cross(Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT).normalized()
+	_tether.global_transform = Transform3D(Basis(side, way * length, side.cross(way)), from + way * length / 2.0)
+	((_tether.mesh as CylinderMesh).material as StandardMaterial3D).albedo_color = Color(player.glove_color(), 0.75)
 
 
 func _flash_screen(amount: float) -> void:

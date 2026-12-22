@@ -100,6 +100,15 @@ func show_load(ratio: float, overload: float) -> void:
 	_body.overload = overload
 
 
+## Where the light of the glove is, in world space: everything the vortex does comes from it.
+func glove_position() -> Vector3:
+	return _body.glove_position()
+
+
+func glove_color() -> Color:
+	return _body.glove_color()
+
+
 func show_launch() -> void:
 	_body.show_launch()
 

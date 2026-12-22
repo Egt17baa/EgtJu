@@ -50,6 +50,7 @@ const PUSH_GAP: float = 0.03
 const BURST_SPEED: float = 13.0
 ## After a burst it cannot absorb for a moment, or it would swallow it all again.
 const BURST_RECOVERY: float = 0.8
+const NO_TARGETS: Array[Node3D] = []
 
 @export var player: Player
 var model: VortexModel = VortexModel.new()
@@ -122,10 +123,9 @@ func try_shield() -> bool:
 
 ## Pieces in orbit thin out where they would cover the character or an enemy.
 func _clear_the_view() -> void:
-	var targets: Array[Node3D] = []
-	if target_provider.is_valid() and not _orbiting.is_empty():
-		targets = target_provider.call()
-	DebrisView.keep_clear(global_position, targets)
+	# Without anything in orbit, nothing thins out.
+	if not _orbiting.is_empty():
+		DebrisView.keep_clear(global_position, target_provider.call() if target_provider.is_valid() else NO_TARGETS)
 
 
 ## Lets go of everything, outwards.
