@@ -32,6 +32,9 @@ var _menu: MainMenu
 var _bot: PlayBot = PlayBot.new()
 ## In place of the other, with one hand.
 var _hand: HandPlayer
+## The same, for the stretches in which there is only somewhere to go. With both hands, it only
+## tells the other bot what to do.
+var _goals: GoalPlayer = GoalPlayer.new()
 var _auto_launch: bool = false
 
 var _ending: StringName = &"close"
@@ -99,8 +102,17 @@ func _ready() -> void:
 	_bot.player = _player
 	_bot.vortex = _vortex
 	_bot.session = _session
+	_goals.player = _player
+	_goals.vortex = _vortex
+	_goals.session = _session
+	_goals.hud = _main.get_node("UI/Hud")
+	_goals.marks = _campaign.marks
+	add_child(_goals)
 	if _hand != null:
 		_bot.free()
+		_goals.is_left = _hand.is_left
+		_goals.is_touch = _hand.is_touch
+		_goals.is_clumsy = is_clumsy
 		_hand.player = _player
 		_hand.vortex = _vortex
 		_hand.session = _session
@@ -109,6 +121,7 @@ func _ready() -> void:
 		add_child(_hand)
 		get_tree().physics_frame.connect(_play_hand)
 	else:
+		_bot.goals = _goals
 		(_main.get("_input_source") as Node).free()
 		_main.set("_input_source", _bot)
 		_main.get_node("World").add_child(_bot)
@@ -192,6 +205,9 @@ func _play() -> void:
 			_set_idle(_is_careless and type == &"combat" and _deaths == 0)
 			if _hand != null:
 				_hand.never_launches = _auto_launch
+			_watch_player()
+		&"marks":
+			_set_idle(false)
 			_watch_player()
 
 
@@ -331,8 +347,13 @@ func _tap(at: Vector2) -> void:
 
 ## Before the game takes what the controls say.
 func _play_hand() -> void:
-	if not _is_done:
-		_hand.play(1.0 / FPS, _campaign.has_control() and not _session.is_over and not get_tree().paused)
+	if _is_done:
+		return
+	var can_play: bool = _campaign.has_control() and not _session.is_over and not get_tree().paused
+	var has_goal: bool = _campaign.marks.is_active()
+	# First, the one that lets go of what it was holding.
+	(_hand if has_goal else _goals).play(1.0 / FPS, false)
+	(_goals if has_goal else _hand).play(1.0 / FPS, can_play)
 
 
 func _press(key: Key) -> void:
@@ -398,13 +419,14 @@ class PlayBot extends BotInput:
 	var is_clumsy: bool = false
 	## Only stands there.
 	var is_idle: bool = false
+	var goals: GoalPlayer
 
 	var _late: Array[PlayerIntent] = []
 
 	func poll(delta: float) -> PlayerIntent:
 		if is_idle:
 			return PlayerIntent.new()
-		var now: PlayerIntent = super(delta)
+		var now: PlayerIntent = goals.poll(delta) if goals.marks.is_active() else super(delta)
 		if not is_clumsy:
 			return now
 		now.look = now.look * TURN \
