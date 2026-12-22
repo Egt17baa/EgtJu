@@ -149,7 +149,14 @@ func test_low_quality_is_lighter() -> void:
 	var explosion: Explosion = _vfx.explosions.next() as Explosion
 	explosion.play_blast(Vector3.UP, 1.0, Color.WHITE, Color.WHITE)
 	check_eq((explosion.get("_sparks") as MeshInstance3D).mesh, VfxKit.sparks(roundi(Explosion.SPARKS * 0.4)))
-	check_eq((_main.get_node("World/DebrisSpawner") as DebrisSpawner).max_count, Settings.debris_cap())
+	var spawner: DebrisSpawner = _main.get_node("World/DebrisSpawner")
+	check_eq(spawner.max_count, Settings.debris_cap())
+	spawner.call("_refill", 0.0)
+	check_eq(spawner.get_child_count(), Settings.debris_cap())
+	spawner.max_count = 10
+	spawner.set_physics_process(true)
+	await _ticks(roundi(DebrisSpawner.REFILL_SECONDS * 60.0) + 3)
+	check_eq(spawner.get_child_count(), 10, "the extra pieces go away")
 	Settings.data.quality = SettingsData.Quality.HIGH
 	Settings.apply()
 	check_near(root.scaling_3d_scale, 1.0)

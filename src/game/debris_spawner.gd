@@ -38,6 +38,9 @@ func _physics_process(delta: float) -> void:
 	for piece: Node in get_children():
 		if (piece as Debris).position.y < LOST_HEIGHT:
 			piece.queue_free()
+	# The quality may have gone down.
+	for i: int in _count() - max_count:
+		_remove_farthest_loose()
 	_refill(DROP_HEIGHT)
 
 
