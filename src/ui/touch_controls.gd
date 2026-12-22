@@ -3,8 +3,8 @@ extends Control
 ## Draws the controls of a TouchInput and keeps them inside the safe area.
 
 const IDLE_COLOR: Color = Color(0.75, 0.9, 1.0)
-const ABSORB_COLOR: Color = Color(0.75, 0.45, 1.0)
-const LAUNCH_COLOR: Color = Color(0.2, 0.95, 1.0)
+const ABSORB_COLOR: Color = NeonTheme.VIOLET
+const LAUNCH_COLOR: Color = NeonTheme.CYAN
 const FONT_SIZE: int = 22
 ## Turning the phone around swaps the notch side without resizing anything,
 ## so the safe area is checked every so often.
@@ -60,9 +60,9 @@ func _draw() -> void:
 
 
 func _draw_button(center: Vector2, radius: float, text: String, color: Color, held: bool) -> void:
-	draw_circle(center, radius, Color(0.03, 0.02, 0.08, 0.45))
+	draw_circle(center, radius, Color(NeonTheme.INK, 0.62))
 	draw_circle(center, radius, Color(color, 0.45 if held else 0.12))
 	draw_arc(center, radius - 2.0, 0.0, TAU, 64, Color(color, 1.0 if held else 0.75), 4.0, true)
-	var font: Font = get_theme_default_font()
+	var font: Font = NeonTheme.button_font()
 	var baseline: Vector2 = center + Vector2(-radius, FONT_SIZE * 0.35)
 	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, FONT_SIZE, Color.WHITE)

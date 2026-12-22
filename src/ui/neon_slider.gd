@@ -3,7 +3,7 @@ extends HSlider
 ## A slider for any finger, for the same reason as NeonButton. With a keyboard or a
 ## gamepad, left and right move it.
 
-const HEIGHT: float = 60.0
+const HEIGHT: float = NeonTheme.TOUCH_SIZE
 
 var _finger: int = -1
 

@@ -1,0 +1,237 @@
+class_name DialogueBox
+extends Control
+## What the characters say, letter by letter. A tap or a key completes the line, and
+## another one goes on. SALTAR leaves it all behind, at any moment.
+##
+## By itself, with play(), it goes through a conversation. A cutscene shows its texts
+## with show_line() and listens to the taps.
+
+## Another tap, with the line complete.
+signal tapped
+signal skipped
+## The conversation is over, read or skipped.
+signal ended
+
+const LETTERS_PER_SECOND: float = 46.0
+## A few words weigh more, and are said slower.
+const SHORT_LINE: int = 26
+const SHORT_LETTERS_PER_SECOND: float = 27.0
+## Silences after each of these, in seconds: "..." takes over a second to be said.
+const PAUSES: Dictionary[String, float] = {".": 0.38, "?": 0.38, "!": 0.3, ",": 0.14, ":": 0.2}
+const SKIP_ACTION: StringName = &"skip"
+const MAX_WIDTH: float = 1000.0
+const HEIGHT: float = 158.0
+const MARGIN: float = 26.0
+## Smaller, for the texts of a cutscene, which is what has to be seen.
+const CAPTION_HEIGHT: float = 128.0
+const GLYPH_SIZE: float = 92.0
+const HINT_SECONDS: float = 0.9
+
+var story: DialogueScript
+
+var _lines: Array = []
+var _next: int = 0
+var _is_playing: bool = false
+var _letters: float = 0.0
+var _pause: float = 0.0
+## Since the whole line can be read.
+var _complete_time: float = 0.0
+var _time: float = 0.0
+var _area: SafeArea = SafeArea.new()
+var _panel: PanelContainer = PanelContainer.new()
+var _glyph: SpeakerGlyph = SpeakerGlyph.new()
+var _speaker: Label
+var _text: Label
+var _more: Control = Control.new()
+var _skip: NeonButton
+
+
+func _ready() -> void:
+	theme = NeonTheme.get_theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	hide()
+	add_child(_area)
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_area.add_child(_panel)
+	_area.resized.connect(_place)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 22)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(row)
+	_glyph.custom_minimum_size = Vector2.ONE * GLYPH_SIZE
+	_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_glyph)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override(&"separation", 2)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(column)
+	_speaker = NeonTheme.title("", 22)
+	column.add_child(_speaker)
+	_text = NeonTheme.label("", 30)
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+	# The panel stays the same with one line or two.
+	_text.custom_minimum_size.y = 84.0
+	_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	column.add_child(_text)
+	_more.custom_minimum_size = Vector2(26, 16)
+	_more.size_flags_vertical = Control.SIZE_SHRINK_END
+	_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_more.draw.connect(func() -> void: _more.draw_colored_polygon(
+			[Vector2.ZERO, Vector2(26, 0), Vector2(13, 16)], Color.WHITE))
+	row.add_child(_more)
+	_skip = NeonButton.new("SALTAR  »", NeonButton.QUIET)
+	_skip.custom_minimum_size = Vector2(180, NeonTheme.TOUCH_SIZE)
+	_skip.focus_mode = Control.FOCUS_NONE
+	_skip.pressed.connect(skip)
+	_area.add_child(_skip)
+	_skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, roundi(MARGIN))
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	var real: float = delta / Engine.time_scale
+	_time += real
+	if is_complete():
+		_complete_time += real
+	else:
+		_write(real)
+	_glyph.is_talking = not is_complete()
+	_more.self_modulate.a = 0.0 if not is_complete() else 0.35 + 0.65 * absf(sin(_time * PI / HINT_SECONDS / 2.0))
+
+
+func _gui_input(event: InputEvent) -> void:
+	var touch: InputEventScreenTouch = event as InputEventScreenTouch
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	accept_event()
+	# The touch itself comes too, so its emulated click is not needed.
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if touch != null and touch.pressed or click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		tap()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or event.is_echo():
+		return
+	if event.is_action_pressed(SKIP_ACTION):
+		get_viewport().set_input_as_handled()
+		skip()
+	elif event.is_action_pressed(&"ui_accept"):
+		get_viewport().set_input_as_handled()
+		tap()
+
+
+## A conversation: each line has a speaker and a text.
+func play(lines: Array) -> void:
+	_lines = lines
+	_next = 0
+	_is_playing = true
+	_go_on()
+
+
+## One line on its own; {} for a silent moment, with only the button to skip.
+func show_line(line: Dictionary, is_caption: bool = false) -> void:
+	show()
+	_panel.visible = line.has("text")
+	_text.text = ""
+	_letters = 0.0
+	_pause = 0.0
+	_complete_time = 0.0
+	if not line.has("text"):
+		return
+	var speaker: StringName = line["speaker"]
+	var color: Color = NeonTheme.speaker_color(speaker)
+	_glyph.speaker = speaker
+	_speaker.text = story.speaker_name(speaker)
+	_speaker.add_theme_color_override(&"font_color", color)
+	_text.text = line["text"]
+	_text.visible_characters = 0
+	_text.add_theme_font_override(&"font", NeonTheme.speaker_font(speaker))
+	_text.add_theme_color_override(&"font_color", NeonTheme.TEXT.lerp(color, 0.25))
+	_more.visible = not is_caption
+	_more.modulate = color
+	var style: StyleBoxFlat = NeonTheme.tab(color, Color(NeonTheme.INK, 0.8) if is_caption else NeonTheme.PANEL)
+	style.content_margin_left = 24
+	_panel.add_theme_stylebox_override(&"panel", style)
+	_panel.set_meta(&"height", CAPTION_HEIGHT if is_caption else HEIGHT)
+	_place()
+
+
+func is_complete() -> bool:
+	return _text.text.is_empty() or _letters >= _text.text.length()
+
+
+## How long the line has been there to be read.
+func rest_time() -> float:
+	return _complete_time
+
+
+## What a finger or a key does.
+func tap() -> void:
+	if not is_complete():
+		_letters = _text.text.length()
+		_text.visible_characters = -1
+	elif _is_playing:
+		_go_on()
+	else:
+		tapped.emit()
+
+
+func skip() -> void:
+	if _is_playing:
+		_end()
+	else:
+		skipped.emit()
+
+
+## Leaves without telling anyone.
+func stop() -> void:
+	_is_playing = false
+	_text.text = ""
+	hide()
+
+
+## One letter at a time, stopping where the voice would.
+func _write(delta: float) -> void:
+	_pause -= delta
+	if _pause > 0.0:
+		return
+	var is_short: bool = _text.text.length() <= SHORT_LINE
+	var before: int = int(_letters)
+	_letters += (SHORT_LETTERS_PER_SECOND if is_short else LETTERS_PER_SECOND) * delta
+	for i: int in range(before, mini(int(_letters), _text.text.length() - 1)):
+		var seconds: float = PAUSES.get(_text.text[i], 0.0)
+		if seconds > 0.0:
+			_letters = i + 1.0
+			_pause = seconds
+			break
+	_text.visible_characters = int(_letters)
+
+
+func _go_on() -> void:
+	if _next >= _lines.size():
+		_end()
+		return
+	show_line(_lines[_next])
+	_next += 1
+
+
+func _end() -> void:
+	stop()
+	ended.emit()
+
+
+func _place() -> void:
+	var width: float = minf(_area.size.x - MARGIN * 2.0, MAX_WIDTH)
+	var height: float = _panel.get_meta(&"height", HEIGHT)
+	# By its offsets, and not by its size: that would keep whatever the text needed for
+	# an instant, before it knew its width.
+	_panel.offset_left = (_area.size.x - width) / 2.0
+	_panel.offset_right = _panel.offset_left + width
+	_panel.offset_top = _area.size.y - MARGIN - height
+	_panel.offset_bottom = _area.size.y - MARGIN

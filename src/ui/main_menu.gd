@@ -1,0 +1,109 @@
+class_name MainMenu
+extends HubMenu
+## The first thing that a player sees, over the game itself. What there is to choose is
+## on the left, and the character can be seen on the right.
+
+signal continue_pressed
+signal new_pressed
+signal endless_pressed
+
+const WIDTH: float = 500.0
+const MARGIN: float = 56.0
+## How far the dark side reaches.
+const SHADE: float = 0.62
+
+var credits: Credits = Credits.new()
+
+var _continue: NeonButton
+var _new: NeonButton
+var _endless: NeonButton
+var _confirm: ConfirmMenu = ConfirmMenu.new()
+var _can_continue: bool = false
+
+
+func _ready() -> void:
+	super()
+	var center: Control = panel.get_parent()
+	center.remove_child(panel)
+	area.add_child(panel)
+	panel.add_theme_stylebox_override(&"panel", StyleBoxEmpty.new())
+	panel.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	panel.offset_left = MARGIN
+	panel.offset_right = MARGIN + WIDTH
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	var title: Label = add_title("Vórtice", 92)
+	var tagline: Label = add_text("Estación Horizonte, a un paso del agujero negro", 21, NeonTheme.DIM_TEXT)
+	for label: Label in [title, tagline] as Array[Label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.add_theme_constant_override(&"line_spacing", 0)
+	_continue = add_button("", continue_pressed.emit, NeonButton.PRIMARY)
+	_new = add_button("", _on_new_pressed)
+	_endless = add_button("", endless_pressed.emit)
+	for button: NeonButton in buttons:
+		button.size_flags_horizontal = Control.SIZE_FILL
+	var gap: Control = Control.new()
+	gap.custom_minimum_size.y = 10.0
+	column.add_child(gap)
+	column.move_child(gap, _continue.get_index())
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", GAP)
+	column.add_child(row)
+	var settings_button: NeonButton = _add_small(row, "Ajustes", _open_settings)
+	var credits_button: NeonButton = _add_small(row, "Créditos", func() -> void: open_submenu(credits))
+	_add_small(row, "Salir", AppExit.quit.bind(get_tree()))
+	add_submenu(settings_menu, settings_button)
+	add_submenu(credits, credits_button)
+	add_submenu(_confirm, _new)
+	_confirm.accepted.connect(new_pressed.emit)
+
+
+## Dark on the side of the buttons, and clear where the character is.
+func _draw() -> void:
+	var edge: float = size.x * SHADE
+	var dark: Color = Color(NeonTheme.INK, 0.94)
+	var clear: Color = Color(NeonTheme.INK, 0.0)
+	if has_submenu():
+		draw_rect(Rect2(Vector2.ZERO, size), VEIL)
+		return
+	var middle: float = edge * 0.4
+	draw_rect(Rect2(0, 0, middle, size.y), dark)
+	draw_polygon([Vector2(middle, 0), Vector2(edge, 0), Vector2(edge, size.y), Vector2(middle, size.y)],
+			[dark, clear, clear, dark])
+
+
+## progress: the chapter to go on with, or empty if there is nothing to continue.
+func describe(progress: String, is_endless_unlocked: bool, best: int) -> void:
+	_can_continue = not progress.is_empty()
+	_continue.visible = _can_continue
+	_continue.set_note("Continuar", progress)
+	_new.set_note("Nueva partida", "La historia desde el principio")
+	_new.set_primary(not _can_continue)
+	_endless.set_note("Modo infinito", ("Récord: %d" % best if best > 0 else "Aguanta todo lo que puedas")
+			if is_endless_unlocked else "Termina la historia para abrirlo")
+	_endless.set_locked(not is_endless_unlocked)
+
+
+func open_submenu(menu: Menu) -> void:
+	super(menu)
+	queue_redraw()
+
+
+func _on_submenu_closed() -> void:
+	super()
+	queue_redraw()
+
+
+func _on_new_pressed() -> void:
+	if _can_continue:
+		open_submenu(_confirm)
+	else:
+		new_pressed.emit()
+
+
+func _add_small(row: HBoxContainer, text: String, action: Callable) -> NeonButton:
+	var button: NeonButton = NeonButton.new(text, NeonButton.QUIET)
+	button.custom_minimum_size.x = 0.0
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(button)
+	register(button, action)
+	return button

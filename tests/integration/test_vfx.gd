@@ -51,8 +51,11 @@ func test_the_game_waits_for_the_loading_screen() -> void:
 		check_eq(_session.drones.size() + waves.size(), 0, "no enemies yet")
 		check_eq(_player.velocity, Vector3.ZERO, "nor moves")
 		await _frames(1)
-	check(not cover.visible and not _session.is_waiting and not tree.root.disable_3d, "it ends")
-	check_eq(waves, [1] as Array[int], "announced when it can be seen")
+	check(not cover.visible and not tree.root.disable_3d, "it ends")
+	check((_main.get("menu") as MainMenu).visible, "on the main menu")
+	check_eq(waves.size(), 0, "nothing starts by itself")
+	_main.call("start_endless")
+	check_eq(waves, [1] as Array[int])
 	await _ticks(10)
 	check_eq(_player.velocity, Vector3.ZERO, "what was held before does not count")
 	_action(&"move_forward", false)
@@ -328,7 +331,7 @@ func test_settings_from_the_pause_menu() -> void:
 	var menu: SettingsMenu = pause.settings_menu
 	_session.set_paused(true)
 	pause.call("_open_settings")
-	check(menu.visible and not pause.column.visible, "in place of the pause")
+	check(menu.visible and not pause.panel.visible, "in place of the pause")
 	await _frames(30)
 	check(menu.quality_button.has_focus(), "ready for a gamepad")
 	_press_action(&"ui_accept")
@@ -356,7 +359,7 @@ func test_settings_from_the_pause_menu() -> void:
 	check_eq(file.load(SETTINGS_PATH), OK, "saved")
 	check_eq(file.get_value("settings", "volume"), 0.0)
 	_main.call("_go_back")
-	check(not menu.visible and pause.column.visible and tree.paused, "back to the pause")
+	check(not menu.visible and pause.panel.visible and tree.paused, "back to the pause")
 	check_eq(tree.root.gui_get_focus_owner().get("text"), "Ajustes", "where it was")
 	_main.call("_go_back")
 	check(not tree.paused, "and to the game")
@@ -377,10 +380,10 @@ func test_settings_from_the_final_screen() -> void:
 	await _frames(2)
 	_press_action(&"ui_accept")
 	await _frames(2)
-	check(end.settings_menu.visible and not end.column.visible, "in place of the score")
+	check(end.settings_menu.visible and not end.panel.visible, "in place of the score")
 	await _frames(30)
 	_main.call("_go_back")
-	check(end.visible and end.column.visible and not end.settings_menu.visible, "back to the score")
+	check(end.visible and end.panel.visible and not end.settings_menu.visible, "back to the score")
 	check_eq(tree.root.gui_get_focus_owner().get("text"), "Ajustes", "where it was")
 	_main.call("_go_back")
 	check(end.visible and not tree.paused, "which stays")
@@ -388,7 +391,7 @@ func test_settings_from_the_final_screen() -> void:
 	_session.restart()
 	check(not end.visible and not end.settings_menu.visible, "never left open")
 	_session.call("_hurt", 200.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
-	check(end.column.visible, "the score again")
+	check(end.panel.visible, "the score again")
 	_teardown()
 
 
@@ -425,9 +428,10 @@ func _setup(until_warm: bool = true) -> void:
 	if not until_warm:
 		return
 	for i: int in 60:
-		if not _session.is_waiting:
+		if _main.get("is_loaded"):
 			break
 		await tree.process_frame
+	_main.call("start_endless")
 	check(_vfx.is_warm, "the warm-up ends")
 
 
