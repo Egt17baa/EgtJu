@@ -34,14 +34,14 @@ const MOODS: Dictionary[StringName, Dictionary] = {
 	&"credits": {"mix": {&"menu": -11.0}, "cutoff": 18000.0, "fade": 0.8},
 	&"title": {"mix": {&"home": -24.0}, "cutoff": 900.0, "fade": 1.2},
 	## The dock: far machines and nobody.
-	&"alone": {"mix": {&"home": -17.0, &"bells": -23.0}, "cutoff": 2600.0, "fade": 2.5},
-	&"practice": {"mix": {&"home": -19.0, &"bells": -23.0, &"low": -21.0}, "cutoff": 700.0, "fade": 2.5},
+	&"alone": {"mix": {&"home": -23.0, &"bells": -26.0}, "cutoff": 2600.0, "fade": 2.5},
+	&"practice": {"mix": {&"home": -24.0, &"bells": -26.0, &"low": -21.0}, "cutoff": 700.0, "fade": 2.5},
 	## ECO speaks. The voice of Meridiano gets exactly this one.
 	&"eco": {"mix": {&"echo": -17.0}, "cutoff": 2200.0, "fade": 2.0},
 	&"log": {"mix": {&"home": -20.0}, "cutoff": 1200.0, "fade": 2.0},
 	&"danger": {"mix": {&"home": -22.0, &"low": -17.0}, "cutoff": 480.0, "fade": 1.2},
 	&"first_fight": {"mix": {&"low": -11.0}, "cutoff": 3000.0, "fade": 0.6, "waits": true},
-	&"deck": {"mix": {&"home": -20.0, &"high": -21.0}, "cutoff": 650.0, "fade": 2.5},
+	&"deck": {"mix": {&"home": -23.0, &"high": -21.0}, "cutoff": 650.0, "fade": 2.5},
 	&"fight_1": {"mix": {&"low": -10.0}, "cutoff": 4500.0, "fade": 0.5, "waits": true},
 	&"fight_2": {"mix": {&"low": -9.5, &"level_pulse": -20.0}, "cutoff": 9000.0, "fade": 0.5, "waits": true},
 	&"fight_3": {"mix": {&"high": -9.0, &"level_pulse": -18.0}, "cutoff": 18000.0, "fade": 0.5, "waits": true},
