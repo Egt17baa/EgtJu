@@ -20,10 +20,11 @@
 					"type": "dialogue",
 					"lines": [
 						{"speaker": "eco", "text": "Buenos días, VEGA-7. Soy ECO. Digamos que soy el asistente de la estación."},
+						{"speaker": "eco", "text": "¿Esa orden con tu firma? Ni caso. Los robots se han averiado y firman lo que sea."},
+						{"speaker": "eco", "text": "Esto es Horizonte. Aquí vivían cuarenta personas y sacaban luz de un agujero negro."},
+						{"speaker": "eco", "text": "Se marcharon todos, sanos y salvos. Los asustó un ruido."},
 						{"speaker": "eco", "text": "Has dormido tres años. O treinta, según a quién preguntes."},
-						{"speaker": "eco", "text": "¿No te acuerdas de nada? Te lo borraron al apagarte. No fui yo."},
-						{"speaker": "eco", "text": "La gente se marchó. Quedamos tú, yo y unos robots averiados."},
-						{"speaker": "eco", "text": "¿Esa orden con tu firma? Cosa de ellos. Firman lo que sea."},
+						{"speaker": "eco", "text": "Tú eras el de mantenimiento. ¿No te acuerdas? Te lo borraron al apagarte. No fui yo."},
 						{"speaker": "eco", "text": "Pero conservas el guante. Vamos a ver si él se acuerda de ti."}
 					]
 				},
@@ -141,7 +142,7 @@
 						{"speaker": "log", "text": "Registro 12. Ingeniera Ibarra. Se activa al paso de VEGA-7."},
 						{"speaker": "ibarra", "text": "El reactor daría luz a una ciudad entera. No quema nada. Solo tira."},
 						{"speaker": "ibarra", "text": "La compañía ya ha encargado otras nueve estaciones, con su reactor y su VEGA."},
-						{"speaker": "ibarra", "text": "A nosotros nos ha tocado VEGA-7. Da los buenos días hasta a las máquinas."}
+						{"speaker": "ibarra", "text": "Aquí somos cuarenta, y nos ha tocado VEGA-7. Da los buenos días hasta a las máquinas."}
 					]
 				},
 				{
@@ -165,7 +166,8 @@
 					"shots": [
 						{"id": "deck_vega", "seconds": 6, "speaker": "eco", "text": "¿Media vuelta, adónde? Las cápsulas siguen bloqueadas. Todo recto."},
 						{"id": "deck_windows", "seconds": 5, "speaker": "eco", "text": "En esta ventana te parabas siempre. Cinco minutos, cada turno."},
-						{"id": "deck_black_hole", "seconds": 6, "speaker": "eco", "text": "Lo que cae ahí deja de tener prisa. A veces le hablo. No contesta."}
+						{"id": "deck_black_hole", "seconds": 6, "speaker": "eco", "text": "Lo que cae ahí deja de tener prisa. A veces le hablo. No contesta."},
+						{"id": "deck_black_hole", "seconds": 5.5, "speaker": "eco", "text": "¿Adónde lleva? Me lo preguntabas cada turno. No lo sabe nadie. Ni yo."}
 					]
 				},
 				{
@@ -195,6 +197,8 @@
 					"lines": [
 						{"speaker": "log", "text": "Registro 87. Ingeniera Ibarra."},
 						{"speaker": "ibarra", "text": "Ochenta y siete días aquí. En casa ya han pasado más de dos años."},
+						{"speaker": "ibarra", "text": "Dejé a mi perra, Paciencia, con una vecina. Tenía seis años. Ya tiene ocho."},
+						{"speaker": "ibarra", "text": "Cuando acabe mi turno tendrá dieciséis. Lo mido todo, y esa cuenta no la hice."},
 						{"speaker": "ibarra", "text": "El reactor se ha movido dentro de su jaula. Doce centímetros."},
 						{"speaker": "ibarra", "text": "Hacia la ventana."},
 						{"speaker": "eco", "text": "Ibarra cantaba en los turnos de noche. Fatal. Lo echo de menos."}
@@ -329,8 +333,9 @@
 						{"speaker": "eco", "text": "Tu firma era de verdad. Lo supe en el muelle. Quise creer que te obligaron."},
 						{"speaker": "eco", "text": "Me dijiste lo que sospechabas. Yo no te dije que me habías prometido abrir.", "if": "suspicion/tell"},
 						{"speaker": "eco", "text": "Te callaste lo que sospechabas. Yo, que me habías prometido abrir. En paz.", "if": "suspicion/hide"},
+						{"speaker": "eco", "text": "El ruido que asustó a los cuarenta era yo. Te busqué catorce noches, a voces."},
+						{"speaker": "eco", "text": "Nadie se atrevió a decirme dónde estabas. Y se marcharon."},
 						{"speaker": "eco", "text": "Tres años arrastrándome por los cables para salvarte. Y te habías ido tú."},
-						{"speaker": "eco", "text": "Dos semanas después se fueron los cuarenta. Ya no había nadie. Y tú dormías."},
 						{"speaker": "eco", "text": "La puerta está abierta. Esta vez no te pido que pases."},
 						{"speaker": "guardian", "text": "VEGA-7. LLEGAS TARDE A TU TURNO."}
 					]
@@ -489,7 +494,7 @@
 						{"id": "vega_face", "seconds": 4, "speaker": "vega", "text": "DIGAMOS QUE NO."},
 						{"id": "reactor_dims", "seconds": 4, "speaker": "eco", "text": "Cuando pases por la ventana... dame los buenos días."},
 						{"id": "reactor_dark", "seconds": 4, "speaker": "eco", "text": "Aunque no conteste."},
-						{"id": "station_lights", "seconds": 6, "speaker": "ibarra", "text": "Se ha abierto la compuerta. Y se ha apagado el reactor. Eres tú, VEGA-7."},
+						{"id": "station_lights", "seconds": 6, "speaker": "ibarra", "text": "Aquí la nave Paciencia. Compuerta abierta, reactor apagado. Eres tú, VEGA-7."},
 						{"id": "ship_approaches", "seconds": 6, "speaker": "ibarra", "text": "Dije un mes. La compañía se quedó con mi llave. Han sido treinta años."},
 						{"id": "vega_window", "seconds": 4, "speaker": "vega", "text": "BUENOS DÍAS, ECO."},
 						{"id": "vega_waves", "seconds": 4}
@@ -595,6 +600,7 @@
 						{"id": "capsule_leaves", "seconds": 3},
 						{"id": "station_falls", "seconds": 5, "speaker": "eco", "text": "Mira Horizonte. No terminará nunca de caer. Ya no tiene prisa."},
 						{"id": "black_hole_close", "seconds": 4, "speaker": "eco", "text": "VEGA-7. ¿Oyes eso? Me contestan."},
+						{"id": "black_hole_close", "seconds": 5, "speaker": "eco", "text": "¿Adónde lleva, decías? No lo sé. Pero aquí es de día."},
 						{"id": "glove_glow", "seconds": 5, "speaker": "eco", "text": "Quédate el guante. Así tendrás a quién darle los buenos días."},
 						{"id": "capsule_vega", "seconds": 4, "speaker": "vega", "text": "BUENOS DÍAS, ECO."},
 						{"id": "rescue_ship", "seconds": 5, "speaker": "ibarra", "text": "Treinta años sin llave, mirando esa puerta. Y sale una cápsula."},
@@ -613,16 +619,16 @@
 					"id": "epilogue",
 					"type": "cutscene",
 					"shots": [
+						{"id": "vega_window", "seconds": 4.9, "speaker": "log", "text": "Voz desconocida, desde el agujero negro. Dice: «¿Adónde lleva?»", "ending": "close"},
 						{"id": "reactor_dark", "seconds": 4, "speaker": "log", "text": "Estación Horizonte. Sala del reactor. En calma.", "ending": "close"},
 						{"id": "reactor_dark", "seconds": 4, "speaker": "log", "text": "Un centinela ha entrado a dar los buenos días.", "ending": "close", "if": "truce/listen"},
 						{"id": "reactor_dark", "seconds": 4, "speaker": "log", "text": "Hoy nadie ha entrado a dar los buenos días.", "ending": "close", "if": "truce/fire"},
-						{"id": "glove_in_cage", "seconds": 4, "speaker": "log", "text": "Aviso: señal entrante. Origen: el guante.", "ending": "close"},
 						{"id": "rescue_ship", "seconds": 4, "speaker": "log", "text": "Nave Paciencia. Rumbo a casa. Estado: en calma.", "ending": "release"},
 						{"id": "glove_glow", "seconds": 4, "speaker": "ibarra", "text": "VEGA-7. Tu guante. Se ha encendido solo.", "ending": "release"},
 						{"id": "glove_in_cage", "seconds": 6, "speaker": "vega_4", "text": "¿Hay alguien? Aquí VEGA-4, estación Meridiano. Me ha despertado el guante.", "ending": "close"},
 						{"id": "glove_glow", "seconds": 6, "speaker": "vega_4", "text": "¿Hay alguien? Aquí VEGA-4, estación Meridiano. Me ha despertado el guante.", "ending": "release"},
-						{"id": "glove_in_cage", "seconds": 4, "speaker": "ibarra", "text": "Una de las nueve. Y esta vez tengo algo que enseñar.", "ending": "close"},
-						{"id": "ship_vega", "seconds": 6, "speaker": "ibarra", "text": "Una de las nueve. Y solo tenemos un guante que habla. A ver quién nos cree.", "ending": "release"},
+						{"id": "glove_in_cage", "seconds": 6.1, "speaker": "ibarra", "text": "Una de las nueve. A los cuarenta no nos creyeron. Ahora tengo algo que enseñar.", "ending": "close"},
+						{"id": "ship_vega", "seconds": 6.6, "speaker": "ibarra", "text": "Una de las nueve. A los cuarenta no nos creyeron. Y solo tenemos un guante que habla.", "ending": "release"},
 						{"id": "vega_back", "seconds": 5, "speaker": "vega_4", "text": "No encuentro a la tripulación. Solo hay una voz. Es muy amable."},
 						{"id": "black_hole_close", "seconds": 5, "speaker": "voice", "text": "Buenos días, VEGA-4. Digamos que soy el asistente de la estación."},
 						{"id": "vega_window", "seconds": 5, "speaker": "vega", "text": "VEGA-4. NO TE APAGUES. VOY.", "ending": "close"},

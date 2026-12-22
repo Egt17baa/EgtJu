@@ -152,22 +152,22 @@ func _check_epilogue(shots: Array, ending: String, answer: String, phrase: Strin
 	var seconds: float = 0.0
 	var is_repeated: bool = false
 	var answers: Array = []
-	var first: String = ""
+	var ids: Array = []
 	for shot: Dictionary in shots:
 		check(shot.get("ending", "close") in ["close", "release"], "a known ending")
 		if shot.get("ending", ending) != ending or shot.get("if", answer) != answer:
 			continue
-		first = shot["id"] if first.is_empty() else first
+		ids.append(shot["id"])
 		seconds += float(shot["seconds"])
 		is_repeated = is_repeated or (shot.get("text", "") as String).ends_with(phrase)
 		if shot.get("speaker", "") == "vega_4":
 			answers.append(shot["id"])
 	# First it is heard from the glove. Who is seen from behind is not VEGA-4.
 	check_eq(answers, ["glove_in_cage" if ending == "close" else "glove_glow", "vega_back"])
-	check(seconds >= 20.0 and seconds <= 37.0, "%s lasts %d s" % [ending, seconds])
+	check(seconds >= 20.0 and seconds <= 40.0, "%s lasts %.1f s" % [ending, seconds])
 	check(is_repeated, "%s mirrors the opening" % ending)
 	if ending == "close":
-		check_eq(first, "reactor_dark", "it is what puts the core out")
+		check("reactor_dark" in ids and ids.find("reactor_dark") < ids.find("glove_in_cage"), "it is what puts the core out")
 
 
 func test_every_condition_is_a_real_answer_and_every_answer_matters() -> void:
