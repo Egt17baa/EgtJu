@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/game/main.gd" id="1"]
 [ext_resource type="Script" path="res://src/game/arena.gd" id="2"]
@@ -6,6 +6,10 @@
 [ext_resource type="Script" path="res://src/game/camera_rig.gd" id="4"]
 [ext_resource type="Script" path="res://src/game/vortex.gd" id="5"]
 [ext_resource type="Script" path="res://src/game/debris_spawner.gd" id="6"]
+[ext_resource type="Script" path="res://src/game/game_session.gd" id="7"]
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="8"]
+[ext_resource type="Script" path="res://src/ui/pause_menu.gd" id="9"]
+[ext_resource type="Script" path="res://src/ui/game_over.gd" id="10"]
 
 [node name="Main" type="Node3D"]
 process_mode = 3
@@ -33,19 +37,31 @@ script = ExtResource("6")
 arena = NodePath("../Arena")
 player = NodePath("../Player")
 
+[node name="GameSession" type="Node" parent="World" node_paths=PackedStringArray("arena", "player", "vortex", "spawner")]
+script = ExtResource("7")
+arena = NodePath("../Arena")
+player = NodePath("../Player")
+vortex = NodePath("../Vortex")
+spawner = NodePath("../DebrisSpawner")
+
 [node name="UI" type="CanvasLayer" parent="."]
 
-[node name="PauseLabel" type="Label" parent="UI"]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_outline_color = Color(0.03, 0.02, 0.08, 1)
-theme_override_constants/outline_size = 12
-theme_override_font_sizes/font_size = 40
-text = "PAUSA
-Toca, haz clic o pulsa Esc para seguir"
-horizontal_alignment = 1
-vertical_alignment = 1
+[node name="Hud" type="Control" parent="UI" node_paths=PackedStringArray("session", "player", "vortex")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("8")
+session = NodePath("../../World/GameSession")
+player = NodePath("../../World/Player")
+vortex = NodePath("../../World/Vortex")
+
+[node name="PauseMenu" type="Control" parent="UI" node_paths=PackedStringArray("session")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("9")
+session = NodePath("../../World/GameSession")
+
+[node name="GameOver" type="Control" parent="UI" node_paths=PackedStringArray("session")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("10")
+session = NodePath("../../World/GameSession")

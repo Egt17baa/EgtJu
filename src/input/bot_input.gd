@@ -12,6 +12,8 @@ const GATHER_PITCH: float = deg_to_rad(-9.0)
 const STOP_DISTANCE: float = 5.0
 const STUCK_SECONDS: float = 0.5
 const DODGE_SECONDS: float = 0.8
+## Changes sides this often, so that the shots of the drones do not follow it.
+const WEAVE_SECONDS: float = 1.3
 
 var player: Player
 var vortex: Vortex
@@ -19,10 +21,12 @@ var vortex: Vortex
 var _launching: bool = false
 var _stuck_time: float = 0.0
 var _dodge_time: float = 0.0
+var _time: float = 0.0
 
 
 func poll(delta: float) -> PlayerIntent:
 	var intent: PlayerIntent = PlayerIntent.new()
+	_time += delta
 	var load_mass: float = vortex.model.load_mass()
 	if load_mass >= FULL_LOAD:
 		_launching = true
@@ -38,6 +42,7 @@ func poll(delta: float) -> PlayerIntent:
 
 func _gather(intent: PlayerIntent, delta: float) -> void:
 	intent.absorb = true
+	intent.move = _weave()
 	var piece: Debris = null
 	for candidate: Debris in Debris.active:
 		if candidate.state == Debris.State.LOOSE and (piece == null or _distance(candidate) < _distance(piece)):
@@ -56,8 +61,7 @@ func _attack(intent: PlayerIntent, delta: float) -> void:
 		for candidate: Node3D in targets:
 			if target == null or _distance(candidate) < _distance(target):
 				target = candidate
-	# Keeps moving sideways, as a person would.
-	intent.move = Vector2(0.6, 0)
+	intent.move = _weave()
 	if target == null:
 		_look_at(intent, player.global_position + player.aim_direction(), LAUNCH_PITCH, delta)
 		intent.launch = true
@@ -66,6 +70,11 @@ func _attack(intent: PlayerIntent, delta: float) -> void:
 	var direction: Vector3 = eye.direction_to(target.global_position)
 	_look_at(intent, target.global_position, asin(direction.y), delta)
 	intent.launch = player.aim_direction().angle_to(direction) < Vortex.AIM_CONE / 2.0
+
+
+## Keeps moving sideways, as a person would.
+func _weave() -> Vector2:
+	return Vector2(1.0 if fmod(_time, WEAVE_SECONDS * 2.0) < WEAVE_SECONDS else -1.0, 0.0)
 
 
 func _look_at(intent: PlayerIntent, at: Vector3, pitch: float, delta: float) -> void:

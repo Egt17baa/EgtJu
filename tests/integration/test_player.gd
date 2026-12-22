@@ -140,26 +140,27 @@ func test_losing_focus_pauses_and_releases_everything() -> void:
 
 
 func test_the_click_that_resumes_does_nothing_else() -> void:
-	for button: MouseButton in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] as Array[MouseButton]:
-		var main: Node = _add_main()
-		var player: Player = main.get_node("World/Player")
-		_key(KEY_ESCAPE, true)
-		_key(KEY_ESCAPE, false)
-		check(tree.paused, "Esc pauses")
-		await _ticks(3)
-		_mouse_button(button, true)
-		check(not tree.paused, "a click resumes")
-		for tick: int in 5:
-			await _ticks(1)
-			check(not player.intent.launch, "button %d launches on tick %d" % [button, tick])
-			check(not player.intent.absorb, "button %d absorbs on tick %d" % [button, tick])
-		_mouse_button(button, false)
-		_mouse_button(button, true)
+	var main: Node = _add_main()
+	var player: Player = main.get_node("World/Player")
+	var menu: Menu = main.get_node("UI/PauseMenu")
+	_key(KEY_ESCAPE, true)
+	_key(KEY_ESCAPE, false)
+	check(tree.paused, "Esc pauses")
+	await _ticks(30)
+	var resume: Vector2 = tree.root.get_final_transform() * menu.buttons[0].get_global_rect().get_center()
+	_mouse_button(MOUSE_BUTTON_LEFT, true, resume)
+	_mouse_button(MOUSE_BUTTON_LEFT, false, resume)
+	check(not tree.paused, "clicking Continuar resumes")
+	for tick: int in 5:
 		await _ticks(1)
-		check(player.intent.launch or player.intent.absorb, "the next click does work")
-		_mouse_button(button, false)
-		tree.paused = false
-		main.free()
+		check(not player.intent.launch, "launches on tick %d" % tick)
+		check(not player.intent.absorb, "absorbs on tick %d" % tick)
+	_mouse_button(MOUSE_BUTTON_LEFT, true, resume)
+	await _ticks(1)
+	check(player.intent.launch, "the next click does work")
+	_mouse_button(MOUSE_BUTTON_LEFT, false, resume)
+	tree.paused = false
+	main.free()
 
 
 func test_a_stick_held_still_keeps_moving_after_a_pause() -> void:
@@ -409,23 +410,25 @@ func test_the_camera_position_is_still_interpolated() -> void:
 	main.free()
 
 
-## Godot sends an emulated mouse click before each touch, and it must not resume first.
-func test_the_tap_that_resumes_does_not_launch() -> void:
+## The menu swallows the touches, wherever they land.
+func test_touches_on_the_menu_do_not_reach_the_game() -> void:
 	var main: Node = _add_main()
 	var touch: TouchInput = _use_touch(main)
 	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	var tap: InputEventScreenTouch = InputEventScreenTouch.new()
-	tap.position = tree.root.get_final_transform() * touch.launch_center
-	tap.pressed = true
-	_send(tap)
-	check(not tree.paused, "a tap resumes")
-	check(not touch.poll(TICK).launch, "without launching")
-	var release: InputEventScreenTouch = tap.duplicate()
-	release.pressed = false
-	_send(release)
-	_send(tap)
+	await _ticks(30)
+	var menu: Menu = main.get_node("UI/PauseMenu")
+	for at: Vector2 in [touch.launch_center, menu.buttons[0].get_global_rect().get_center()] as Array[Vector2]:
+		check(tree.paused, "still paused")
+		for pressed: bool in [true, false] as Array[bool]:
+			var tap: InputEventScreenTouch = InputEventScreenTouch.new()
+			tap.position = tree.root.get_final_transform() * at
+			tap.pressed = pressed
+			_send(tap)
+			check(not touch.poll(TICK).launch, "nothing gets through")
+	check(not tree.paused, "Continuar resumes")
+	_finger(0, touch.launch_center, true)
 	check(touch.poll(TICK).launch, "the next tap does launch")
-	_send(release)
+	_finger(0, touch.launch_center, false)
 	tree.paused = false
 	main.free()
 
@@ -488,8 +491,10 @@ func _key_event(keycode: Key, pressed: bool) -> InputEventKey:
 	return event
 
 
-func _mouse_button(button: MouseButton, pressed: bool) -> void:
+func _mouse_button(button: MouseButton, pressed: bool, at: Vector2 = Vector2.ZERO) -> void:
 	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.position = at
+	event.global_position = at
 	event.button_index = button
 	event.pressed = pressed
 	_send(event)

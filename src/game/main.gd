@@ -1,5 +1,5 @@
 extends Node3D
-## Entry point of the game: puts the pieces together, feeds the player and pauses.
+## Entry point of the game: puts the pieces together, feeds the player and starts.
 ## It keeps processing during a pause; everything under World stops.
 
 const BOT_ARG: String = "--bot"
@@ -9,51 +9,55 @@ const SHOT_ARG: String = "--shot="
 const SHOT_AFTER_ARG: String = "--shot-after="
 const SHOT_DEFAULT_DELAY: float = 3.0
 
-
 var _input_source: InputSource
 
 @onready var _world: Node3D = $World
 @onready var _player: Player = $World/Player
 @onready var _vortex: Vortex = $World/Vortex
+@onready var _session: GameSession = $World/GameSession
 @onready var _ui: CanvasLayer = $UI
-@onready var _pause_label: Label = $UI/PauseLabel
+@onready var _hud: Hud = $UI/Hud
 
 
 func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_input_source = _create_input_source(args)
 	_world.add_child(_input_source)
+	_session.game_over.connect(_on_game_over)
+	_session.restarted.connect(_on_restarted)
+	_session.restart()
 	_handle_shot_args(args)
 
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
-		_player.intent = _input_source.poll(delta)
+		_player.intent = PlayerIntent.new() if _session.is_over else _input_source.poll(delta)
 
 
 func _notification(what: int) -> void:
 	# On Android the back button also comes through here: it pauses, never quits.
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED,
 			NOTIFICATION_WM_GO_BACK_REQUEST] and is_node_ready():
-		_set_paused(true)
+		_session.set_paused(true)
 
 
 func _input(event: InputEvent) -> void:
-	# Each touch comes after a mouse click emulated from it. Resuming with the
-	# click would let the touch through to the game.
-	if event.device == InputEvent.DEVICE_ID_EMULATION:
-		return
-	var is_paused: bool = get_tree().paused
-	var click: bool = event is InputEventMouseButton or event is InputEventScreenTouch
-	if event.is_action_pressed(&"pause") or (is_paused and click and event.is_pressed()):
-		_set_paused(not is_paused)
+	if event.is_action_pressed(&"pause"):
+		_session.toggle_pause()
 		get_viewport().set_input_as_handled()
 
 
-## Pausing also resets the input source, which listens to the pause itself.
-func _set_paused(paused: bool) -> void:
-	get_tree().paused = paused
-	_pause_label.visible = paused
+## The world goes on behind the final screen, so the pause does not free the mouse.
+func _on_game_over(_score: int, _best: int) -> void:
+	if _input_source is DesktopInput:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_restarted() -> void:
+	# The click or key that restarted is not for the game.
+	_input_source.reset()
+	if _input_source is DesktopInput:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _create_input_source(args: PackedStringArray) -> InputSource:
@@ -68,6 +72,7 @@ func _create_input_source(args: PackedStringArray) -> InputSource:
 		controls.input = touch
 		_ui.add_child(controls)
 		_ui.move_child(controls, 0)
+		_hud.pause_button.show()
 		return touch
 	return DesktopInput.new()
 

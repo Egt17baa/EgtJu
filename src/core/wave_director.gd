@@ -27,6 +27,7 @@ func tick(delta: float, alive: int) -> int:
 	_spawn_cooldown = maxf(_spawn_cooldown - delta, 0.0)
 	if _to_spawn == 0:
 		if alive > 0:
+			_break_time = 0.0
 			return 0
 		_break_time += delta
 		if _break_time < BREAK_SECONDS - TIME_EPSILON:

@@ -52,6 +52,15 @@ func test_next_wave_starts_after_break() -> void:
 	check_eq(_spawn_ticks(director, 600, 1).size(), 4, "rest of the wave")
 
 
+func test_an_enemy_during_the_break_restarts_it() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	_spawn_ticks(director, 300, 1)
+	_spawn_ticks(director, 100, 0)
+	director.tick(STEP, 1)
+	check_eq(_spawn_ticks(director, 179, 0), [] as Array[int])
+	check_eq(director.tick(STEP, 0), 1, "3.0 s after the last one")
+
+
 func test_no_break_between_spawns_of_a_wave() -> void:
 	var director: WaveDirector = WaveDirector.new()
 	check_eq(_spawn_ticks(director, 97, 0), [1, 49, 97] as Array[int],
