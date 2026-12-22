@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Imports the project, checks that all of src compiles and runs the tests.
 # Usage: tools/test.sh [filter | --compile-only]
+# TEST_PARTS changes in how many processes the whole suite runs (default: 3).
 # IMPORT_TIMEOUT changes the seconds that the import can take (default: 50).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
+work="$(mktemp -d)"
+log="$work/all.txt"
+trap 'rm -rf "$work"' EXIT
 
 import_timeout="${IMPORT_TIMEOUT:-50}"
 timeout "$import_timeout" godot --headless --path . --import >"$log" 2>&1
@@ -23,8 +25,25 @@ if [ "$import_code" -ne 0 ] || grep -q 'SCRIPT ERROR' "$log"; then
 fi
 
 # --fixed-fps runs game time as fast as the CPU allows, with constant deltas.
-timeout 50 godot --headless --fixed-fps 60 --path . -s res://tests/run_tests.gd -- "$@" 2>&1 | tee "$log"
-code=${PIPESTATUS[0]}
+# The whole suite is shared among several processes; a filter needs only one.
+# Each has a user folder of its own, so that they do not touch each other's files.
+parts=1
+[ "$#" -eq 0 ] && parts="${TEST_PARTS:-3}"
+pids=()
+for ((part = 0; part < parts; part++)); do
+	args=("$@")
+	[ "$parts" -gt 1 ] && args=("--part=$part/$parts")
+	mkdir -p "$work/$part"
+	XDG_DATA_HOME="$work/$part" timeout 50 godot --headless --fixed-fps 60 --path . \
+		-s res://tests/run_tests.gd -- "${args[@]}" >"$work/$part.log" 2>&1 &
+	pids+=($!)
+done
+code=0
+for part in "${!pids[@]}"; do
+	wait "${pids[$part]}" || code=$?
+	cat "$work/$part.log"
+done
+cat "$work"/*.log >"$log"
 
 if [ "$code" -ne 0 ]; then
 	echo "test.sh: tests failed (exit code $code)" >&2
@@ -35,7 +54,7 @@ if grep -q 'SCRIPT ERROR' "$log"; then
 	exit 1
 fi
 # Godot can exit with 0 without having run anything, so require the summary too.
-if ! grep -q '^RESULT: OK' "$log"; then
+if [ "$(grep -c '^RESULT: OK' "$log")" -ne "$parts" ]; then
 	echo "test.sh: the runner did not finish" >&2
 	exit 1
 fi

@@ -2,9 +2,11 @@ extends SceneTree
 ## Runs every test_* method of tests/unit/test_*.gd and tests/integration/test_*.gd.
 ## First checks that every script in src compiles, even if nothing loads it yet.
 ## Usage: tools/test.sh [filter | --compile-only]. The filter matches "path::method".
+## With --part=K/N it runs only one of every N tests, so that N processes share them.
 
 const SOURCE_DIR: String = "res://src"
 const COMPILE_ONLY_ARG: String = "--compile-only"
+const PART_ARG: String = "--part="
 const TEST_DIRS: Array[String] = ["res://tests/unit", "res://tests/integration"]
 ## Wall-clock limit per test, so that awaiting something that never happens
 ## fails that test instead of hanging the run.
@@ -12,6 +14,9 @@ const TEST_TIMEOUT_MSEC: int = 20_000
 
 var _passed: int = 0
 var _failed: int = 0
+var _part: int = 0
+var _parts: int = 1
+var _found: int = 0
 
 
 func _initialize() -> void:
@@ -23,7 +28,12 @@ func _run_all() -> void:
 	await process_frame
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var filter: String = args[0] if args.size() > 0 else ""
-	_check_sources_compile(SOURCE_DIR)
+	if filter.begins_with(PART_ARG):
+		_part = filter.trim_prefix(PART_ARG).get_slice("/", 0).to_int()
+		_parts = filter.get_slice("/", 1).to_int()
+		filter = ""
+	if _part == 0:
+		_check_sources_compile(SOURCE_DIR)
 	if filter == COMPILE_ONLY_ARG:
 		print("RESULT: %s (compile check, %d failed)" % ["OK" if _failed == 0 else "FAILED", _failed])
 		quit(0 if _failed == 0 else 1)
@@ -77,7 +87,10 @@ func _run_script(path: String, filter: String) -> void:
 			continue
 		found += 1
 		var id: String = "%s::%s" % [path.trim_prefix("res://tests/"), method_name]
-		if filter.is_empty() or id.contains(filter):
+		if not filter.is_empty() and not id.contains(filter):
+			continue
+		_found += 1
+		if _found % _parts == _part:
 			await _run_test(script, method_name, id)
 	if found == 0:
 		_report(path, ["script has no test_* methods"])
