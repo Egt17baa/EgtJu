@@ -62,7 +62,9 @@ func reset() -> void:
 	_reset_tick = Engine.get_physics_frames() + 1
 	for action: StringName in ACTIONS:
 		Input.action_release(action)
-	_restore_sticks()
+	# Not now: an event with a newer position may be waiting in the queue, and this
+	# one would go after it. If this node is freed first, the call is dropped.
+	_restore_sticks.call_deferred()
 
 
 ## A stick held still sends no events, so after a reset its actions would stay

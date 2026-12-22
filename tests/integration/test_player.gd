@@ -181,6 +181,31 @@ func test_a_stick_held_still_keeps_moving_after_a_pause() -> void:
 	main.free()
 
 
+## In one frame, the stick can go back to the center right after the pause or the
+## resume, with its event still waiting in the queue.
+func test_a_stick_released_along_with_the_pause_key_stays_centered() -> void:
+	for released_on_pause: bool in [true, false] as Array[bool]:
+		var note: String = "released when %s" % ("pausing" if released_on_pause else "resuming")
+		var main: Node = _add_main()
+		var player: Player = main.get_node("World/Player")
+		_stick(JOY_AXIS_LEFT_Y, -1.0)
+		await _ticks(2)
+		check_near(player.intent.move.y, 1.0, 0.001, "the stick moves")
+		for pausing: bool in [true, false] as Array[bool]:
+			Input.parse_input_event(_key_event(KEY_ESCAPE, true))
+			Input.parse_input_event(_key_event(KEY_ESCAPE, false))
+			if pausing == released_on_pause:
+				Input.parse_input_event(_stick_event(JOY_AXIS_LEFT_Y, 0.0))
+			Input.flush_buffered_events()
+			check_eq(tree.paused, pausing, "Esc toggles the pause")
+			await _ticks(2)
+		check_eq(Input.get_joy_axis(0, JOY_AXIS_LEFT_Y), 0.0, "the real position, " + note)
+		check_eq(player.intent.move, Vector2.ZERO, "does not walk alone, " + note)
+		_stick(JOY_AXIS_LEFT_Y, 0.0)
+		tree.paused = false
+		main.free()
+
+
 func test_held_fingers_are_forgotten_after_losing_focus() -> void:
 	var main: Node = _add_main()
 	var player: Player = main.get_node("World/Player")
@@ -452,11 +477,15 @@ func _ticks(count: int) -> void:
 
 
 func _key(keycode: Key, pressed: bool) -> void:
+	_send(_key_event(keycode, pressed))
+
+
+func _key_event(keycode: Key, pressed: bool) -> InputEventKey:
 	var event: InputEventKey = InputEventKey.new()
 	event.physical_keycode = keycode
 	event.keycode = keycode
 	event.pressed = pressed
-	_send(event)
+	return event
 
 
 func _mouse_button(button: MouseButton, pressed: bool) -> void:
@@ -473,10 +502,14 @@ func _mouse_motion(relative: Vector2) -> void:
 
 
 func _stick(axis: JoyAxis, value: float) -> void:
+	_send(_stick_event(axis, value))
+
+
+func _stick_event(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
 	var event: InputEventJoypadMotion = InputEventJoypadMotion.new()
 	event.axis = axis
 	event.axis_value = value
-	_send(event)
+	return event
 
 
 func _finger(index: int, position: Vector2, pressed: bool) -> void:
