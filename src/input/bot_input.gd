@@ -1,17 +1,93 @@
 class_name BotInput
 extends InputSource
-## Plays on its own, for tests and screenshots (--bot). Runs in a circle that no
-## obstacle crosses, looking around.
+## Plays on its own, for tests and screenshots (--bot): gathers debris, launches it
+## at the targets and starts again.
 
-const TURN_SPEED: float = 1.1
-const PITCH_SWING: float = 0.15
+const TURN_SPEED: float = 4.0
+## Starts launching with this load, well below the overload.
+const FULL_LOAD: float = 45.0
+const LAUNCH_PITCH: float = deg_to_rad(4.0)
+const GATHER_PITCH: float = deg_to_rad(-9.0)
+## Looks for debris a bit closer than the vortex reaches.
+const STOP_DISTANCE: float = 5.0
+const STUCK_SECONDS: float = 0.5
+const DODGE_SECONDS: float = 0.8
 
-var _time: float = 0.0
+var player: Player
+var vortex: Vortex
+
+var _launching: bool = false
+var _stuck_time: float = 0.0
+var _dodge_time: float = 0.0
 
 
 func poll(delta: float) -> PlayerIntent:
-	_time += delta
 	var intent: PlayerIntent = PlayerIntent.new()
-	intent.move = Vector2(0.0, 1.0)
-	intent.look = Vector2(TURN_SPEED, PITCH_SWING * cos(_time)) * delta
+	var load_mass: float = vortex.model.load_mass()
+	if load_mass >= FULL_LOAD:
+		_launching = true
+	elif load_mass <= 0.0:
+		_launching = false
+	if _launching:
+		_attack(intent, delta)
+	else:
+		_gather(intent, delta)
+	_avoid_obstacles(intent, delta)
 	return intent
+
+
+func _gather(intent: PlayerIntent, delta: float) -> void:
+	intent.absorb = true
+	var piece: Debris = null
+	for candidate: Debris in Debris.active:
+		if candidate.state == Debris.State.LOOSE and (piece == null or _distance(candidate) < _distance(piece)):
+			piece = candidate
+	if piece == null:
+		return
+	_look_at(intent, piece.global_position, GATHER_PITCH, delta)
+	if _distance(piece) > STOP_DISTANCE:
+		intent.move = Vector2(0, 1)
+
+
+func _attack(intent: PlayerIntent, delta: float) -> void:
+	var target: Node3D = null
+	if vortex.target_provider.is_valid():
+		var targets: Array[Node3D] = vortex.target_provider.call()
+		for candidate: Node3D in targets:
+			if target == null or _distance(candidate) < _distance(target):
+				target = candidate
+	# Keeps moving sideways, as a person would.
+	intent.move = Vector2(0.6, 0)
+	if target == null:
+		_look_at(intent, player.global_position + player.aim_direction(), LAUNCH_PITCH, delta)
+		intent.launch = true
+		return
+	var eye: Vector3 = player.global_position + Vector3.UP * CameraRig.HEIGHT
+	var direction: Vector3 = eye.direction_to(target.global_position)
+	_look_at(intent, target.global_position, asin(direction.y), delta)
+	intent.launch = player.aim_direction().angle_to(direction) < Vortex.AIM_CONE / 2.0
+
+
+func _look_at(intent: PlayerIntent, at: Vector3, pitch: float, delta: float) -> void:
+	var offset: Vector3 = at - player.global_position
+	var yaw: float = atan2(-offset.x, -offset.z)
+	var most: float = TURN_SPEED * delta
+	intent.look.x = clampf(-angle_difference(player.look_yaw, yaw), -most, most)
+	intent.look.y = clampf(pitch - player.look_pitch, -most, most)
+
+
+## If it wants to move and cannot, goes around for a while.
+func _avoid_obstacles(intent: PlayerIntent, delta: float) -> void:
+	var speed: float = Vector2(player.velocity.x, player.velocity.z).length()
+	var is_stuck: bool = intent.move != Vector2.ZERO and speed < 1.0
+	_stuck_time = _stuck_time + delta if is_stuck else 0.0
+	if _stuck_time > STUCK_SECONDS:
+		_dodge_time = DODGE_SECONDS
+		_stuck_time = 0.0
+	_dodge_time = maxf(_dodge_time - delta, 0.0)
+	if _dodge_time > 0.0:
+		intent.move = Vector2(-0.95, -0.3)
+
+
+func _distance(node: Node3D) -> float:
+	return node.global_position.distance_to(player.global_position)

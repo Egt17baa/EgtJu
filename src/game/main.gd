@@ -14,6 +14,7 @@ var _input_source: InputSource
 
 @onready var _world: Node3D = $World
 @onready var _player: Player = $World/Player
+@onready var _vortex: Vortex = $World/Vortex
 @onready var _ui: CanvasLayer = $UI
 @onready var _pause_label: Label = $UI/PauseLabel
 
@@ -57,7 +58,10 @@ func _set_paused(paused: bool) -> void:
 
 func _create_input_source(args: PackedStringArray) -> InputSource:
 	if args.has(BOT_ARG):
-		return BotInput.new()
+		var bot: BotInput = BotInput.new()
+		bot.player = _player
+		bot.vortex = _vortex
+		return bot
 	if OS.has_feature("mobile") or args.has(TOUCH_ARG):
 		var touch: TouchInput = TouchInput.new()
 		var controls: TouchControls = TouchControls.new()

@@ -1,9 +1,11 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/game/main.gd" id="1"]
 [ext_resource type="Script" path="res://src/game/arena.gd" id="2"]
 [ext_resource type="Script" path="res://src/game/player.gd" id="3"]
 [ext_resource type="Script" path="res://src/game/camera_rig.gd" id="4"]
+[ext_resource type="Script" path="res://src/game/vortex.gd" id="5"]
+[ext_resource type="Script" path="res://src/game/debris_spawner.gd" id="6"]
 
 [node name="Main" type="Node3D"]
 process_mode = 3
@@ -21,6 +23,15 @@ script = ExtResource("3")
 [node name="CameraRig" type="Node3D" parent="World" node_paths=PackedStringArray("target")]
 script = ExtResource("4")
 target = NodePath("../Player")
+
+[node name="Vortex" type="Node3D" parent="World" node_paths=PackedStringArray("player")]
+script = ExtResource("5")
+player = NodePath("../Player")
+
+[node name="DebrisSpawner" type="Node3D" parent="World" node_paths=PackedStringArray("arena", "player")]
+script = ExtResource("6")
+arena = NodePath("../Arena")
+player = NodePath("../Player")
 
 [node name="UI" type="CanvasLayer" parent="."]
 
