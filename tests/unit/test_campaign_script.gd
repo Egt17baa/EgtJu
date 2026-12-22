@@ -48,7 +48,7 @@ func test_every_step_has_exactly_the_agreed_fields() -> void:
 			for shot: Dictionary in step.get("shots", []) as Array:
 				check(float(shot["seconds"]) >= 2.0 and float(shot["seconds"]) <= 8.0, "%s: shot length" % id)
 				check(shot.has("speaker") == shot.has("text"), "%s: a subtitle has a speaker" % id)
-				_check_fields(shot, ["id", "seconds"], ["speaker", "text"], id)
+				_check_fields(shot, ["id", "seconds"], ["speaker", "text", "ending"], id)
 				check(not shot.has("speaker") or speakers.has(shot["speaker"]), "%s: known speaker" % id)
 
 
@@ -105,6 +105,25 @@ func test_the_story_has_three_chapters_three_upgrades_and_two_endings() -> void:
 		check_eq(shown, 1, "scenes of the ending %s" % option["id"])
 		endings.append(option["id"])
 	check_eq(endings, ["close", "release"] as Array[String])
+
+
+func test_the_epilogue_repeats_the_first_words_of_the_voice() -> void:
+	var epilogue: Dictionary = _steps("cutscene").back()
+	check_eq(epilogue["id"], "epilogue")
+	check_eq(_steps("").back()["id"], "epilogue", "after the credits")
+	var phrase: String = "Digamos que soy la ayuda de la estación."
+	check((_steps("dialogue")[0]["lines"][0]["text"] as String).ends_with(phrase), "the opening")
+	for ending: String in ["close", "release"] as Array[String]:
+		var seconds: float = 0.0
+		var is_repeated: bool = false
+		for shot: Dictionary in epilogue["shots"] as Array:
+			check(shot.get("ending", "close") in ["close", "release"], "a known ending")
+			if shot.get("ending", ending) != ending:
+				continue
+			seconds += float(shot["seconds"])
+			is_repeated = is_repeated or (shot.get("text", "") as String).ends_with(phrase)
+		check(seconds >= 20.0 and seconds <= 30.0, "%s lasts %d s" % [ending, seconds])
+		check(is_repeated, "%s mirrors the opening" % ending)
 
 
 func test_every_upgrade_has_its_texts() -> void:

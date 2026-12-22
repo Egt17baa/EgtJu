@@ -1,6 +1,7 @@
 extends TestCase
 
-const PATH: String = "user://test_campaign.cfg"
+## Of its own, for when the tests run twice at once.
+var _path: String = "user://test_campaign_%d.cfg" % OS.get_process_id()
 
 
 ## As on a full disk: the system reports success and the file ends up cut short.
@@ -90,7 +91,15 @@ func test_reaching_the_credits_unlocks_the_endless_mode_for_good() -> void:
 		else:
 			campaign.advance()
 	data.record(campaign, upgrades)
+	check_eq(_loaded().ending, &"release")
+	# The epilogue changes nothing.
+	campaign.advance()
+	data.record(campaign, upgrades)
+	campaign.advance()
+	check(campaign.is_finished, "finished")
+	data.record(campaign, upgrades)
 	data = _loaded()
+	check_eq(data.ending, &"release")
 	check(data.is_endless_unlocked, "unlocked")
 	check(not data.has_progress(), "nothing to continue")
 	check(not data.resume(campaign, upgrades), "nothing to resume")
@@ -100,6 +109,20 @@ func test_reaching_the_credits_unlocks_the_endless_mode_for_good() -> void:
 	data = _loaded()
 	check(data.has_progress(), "the new game")
 	check(data.is_endless_unlocked, "still unlocked")
+	check_eq(data.ending, &"release", "kept until another is reached")
+	_remove()
+
+
+func test_an_unknown_ending_only_loses_the_ending() -> void:
+	var good: String = _good_file()
+	check(good.contains("ending=\"\""), "none yet")
+	for ending: String in ["close", "release"] as Array[String]:
+		_write(good.replace("ending=\"\"", "ending=\"%s\"" % ending).to_utf8_buffer())
+		check_eq(_loaded().ending, StringName(ending))
+	_write(good.replace("ending=\"\"", "ending=\"both\"").to_utf8_buffer())
+	var data: CampaignData = _loaded()
+	check_eq(data.ending, &"")
+	check(data.has_progress() and data.is_endless_unlocked, "the rest stays")
 	_remove()
 
 
@@ -119,6 +142,8 @@ func test_a_broken_file_starts_again() -> void:
 	for value: String in ["-1", "3", "99999999999999999999999", "1.0", "nan", "inf", "\"1\"", "true", "null", "",
 			"Object(Node,\"script\",null)"] as Array[String]:
 		bad.append(good.replace("upgrade_capacity=0", "upgrade_capacity=" + value))
+	for value: String in ["1", "true", "null", "nan", "", "Object(Node)", "\"a b\""] as Array[String]:
+		bad.append(good.replace("ending=\"\"", "ending=" + value))
 	for value: String in ["1", "0", "\"true\"", "null", "nan", "", "TRUE"] as Array[String]:
 		bad.append(good.replace("endless_unlocked=true", "endless_unlocked=" + value))
 	for content: String in bad:
@@ -136,7 +161,7 @@ func test_more_upgrades_than_the_story_gave_only_lose_the_progress() -> void:
 	var campaign: CampaignModel = CampaignModel.new()
 	var upgrades: UpgradeModel = UpgradeModel.new()
 	var data: CampaignData = CampaignData.new()
-	data.path = PATH
+	data.path = _path
 	while campaign.current()["type"] != &"upgrade":
 		campaign.advance()
 	upgrades.take(&"blast")
@@ -144,7 +169,7 @@ func test_more_upgrades_than_the_story_gave_only_lose_the_progress() -> void:
 		campaign.advance()
 	data.record(campaign, upgrades)
 	check(_loaded().has_progress(), "one upgrade after one offer")
-	var content: String = FileAccess.get_file_as_string(PATH)
+	var content: String = FileAccess.get_file_as_string(_path)
 	var good: String = _good_file()
 	for excess: String in [
 			content.replace("upgrade_repair=0", "upgrade_repair=1").replace("unlocked=false", "unlocked=true"),
@@ -177,7 +202,7 @@ func test_a_save_that_does_not_fit_keeps_the_previous_one() -> void:
 	for fits: int in [0, 20, good.length() - 1] as Array[int]:
 		var data: FullDisk = FullDisk.new()
 		data.fits = fits
-		data.path = PATH
+		data.path = _path
 		data.load_file()
 		var campaign: CampaignModel = CampaignModel.new()
 		while campaign.current()["type"] != &"combat":
@@ -186,15 +211,15 @@ func test_a_save_that_does_not_fit_keeps_the_previous_one() -> void:
 		Engine.print_error_messages = false
 		data.record(campaign, UpgradeModel.new())
 		Engine.print_error_messages = true
-		check_eq(FileAccess.get_file_as_string(PATH), good, "the old save after %d bytes" % fits)
-		check(not FileAccess.file_exists(PATH + ".tmp"), "nothing left behind")
+		check_eq(FileAccess.get_file_as_string(_path), good, "the old save after %d bytes" % fits)
+		check(not FileAccess.file_exists(_path + ".tmp"), "nothing left behind")
 	_remove()
 
 
 ## The engine's own parser would build whatever object the file asks for.
 func test_an_object_in_the_file_is_never_built() -> void:
 	var data: CampaignData = CampaignData.new()
-	data.path = PATH
+	data.path = _path
 	var nodes: int = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
 	_write((_good_file() + "extra=Object(Node,\"name\",\"x\")\n").to_utf8_buffer())
 	data.load_file()
@@ -222,6 +247,7 @@ func _check_resumes_without_upgrades(at: StringName) -> void:
 func _check_empty(data: CampaignData, msg: String) -> void:
 	check(not data.has_progress(), "nothing to continue: %s" % msg)
 	check(not data.is_endless_unlocked, "locked: %s" % msg)
+	check_eq(data.ending, &"", msg)
 	var campaign: CampaignModel = CampaignModel.new()
 	campaign.advance()
 	var upgrades: UpgradeModel = UpgradeModel.new()
@@ -234,25 +260,25 @@ func _check_empty(data: CampaignData, msg: String) -> void:
 ## With the first checkpoint, no upgrades and the endless mode unlocked.
 func _good_file() -> String:
 	var data: CampaignData = CampaignData.new()
-	data.path = PATH
+	data.path = _path
 	data.is_endless_unlocked = true
 	data.record(CampaignModel.new(), UpgradeModel.new())
-	return FileAccess.get_file_as_string(PATH)
+	return FileAccess.get_file_as_string(_path)
 
 
 func _loaded() -> CampaignData:
 	var data: CampaignData = CampaignData.new()
-	data.path = PATH
+	data.path = _path
 	data.load_file()
 	return data
 
 
 func _write(content: PackedByteArray) -> void:
-	var file: FileAccess = FileAccess.open(PATH, FileAccess.WRITE)
+	var file: FileAccess = FileAccess.open(_path, FileAccess.WRITE)
 	file.store_buffer(content)
 	file.close()
 
 
 func _remove() -> void:
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(PATH)
+	if FileAccess.file_exists(_path):
+		DirAccess.remove_absolute(_path)

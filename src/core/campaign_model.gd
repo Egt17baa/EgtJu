@@ -62,6 +62,15 @@ func upgrades_before() -> int:
 			func(past: Dictionary) -> bool: return past["type"] == &"upgrade").size()
 
 
+## The options of every choice.
+func endings() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for told: Dictionary in story.steps:
+		for option: Dictionary in told.get("options", []) as Array:
+			ids.append(option["id"])
+	return ids
+
+
 ## Goes to a checkpoint. If it is not valid, goes to the start and returns false.
 func restore(data: Dictionary) -> bool:
 	chapter = 1
