@@ -539,7 +539,7 @@
 						},
 						{
 							"text": "Suelta el segundo anclaje",
-							"place": [1.0, -1.0],
+							"place": [2.0, -3.0],
 							"look": [9.8, 7.0],
 							"radius": 4.0,
 							"seconds": 5.5,
@@ -565,7 +565,7 @@
 						},
 						{
 							"text": "Suelta el último anclaje",
-							"place": [-6.0, 18.0],
+							"place": [0.0, 7.0],
 							"look": [-6.4, 6.0],
 							"radius": 4.0,
 							"seconds": 5.5,

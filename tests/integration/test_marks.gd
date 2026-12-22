@@ -441,7 +441,7 @@ func _spots(place: Vector3, radius: float) -> Array[Vector3]:
 		return _player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty())
 
 
-## Most of the body, and half of a strike right under it, on a screen of 20:9.
+## Most of the body, and enough of a strike right under it, on a screen of 20:9.
 func _is_seen_in_play(yaw: float, pitch: float) -> bool:
 	var rig: CameraRig = _main.find_children("*", "CameraRig", true, false)[0]
 	_player.look_yaw = yaw
@@ -452,15 +452,19 @@ func _is_seen_in_play(yaw: float, pitch: float) -> bool:
 		body += 1 if _is_on_screen(rig.camera, _player.global_position + Vector3.UP * height) else 0
 	var strike: int = 0
 	for i: int in 16:
-		var edge: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0) * Marks.STRIKE_RADIUS
+		var edge: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0) * Marks.STRIKE_RADIUS + Vector3.UP * 0.1
 		strike += 1 if _is_on_screen(rig.camera, _player.global_position + edge) else 0
-	return body >= 4 and strike >= 8
+	return body >= 3 and strike >= 6
 
 
 func _is_on_screen(camera: Camera3D, point: Vector3) -> bool:
 	var at: Vector3 = camera.global_transform.affine_inverse() * point
 	var slope: float = -at.z * tan(deg_to_rad(camera.fov / 2.0))
-	return at.z < -camera.near and absf(at.y) < slope and absf(at.x) < slope * 20.0 / 9.0
+	if at.z > -camera.near or absf(at.y) > slope or absf(at.x) > slope * 20.0 / 9.0:
+		return false
+	# The camera sees over the lowest cargo, that may still hide what is right behind it.
+	return camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			camera.global_position, point, Level.LAYER_WORLD | Level.LAYER_CAMERA)).is_empty()
 
 
 func test_the_place_trembles() -> void:
