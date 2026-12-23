@@ -416,7 +416,7 @@ static func _wreck(samples: PackedFloat32Array) -> void:
 		var body: float = sin(TAU * low) + 0.5 * sin(TAU * low * 2.0) * exp(-t * 4.0)
 		var frame: float = sin(TAU * 139.0 * t) * exp(-t * 6.0) + 0.6 * sin(TAU * 211.0 * t) * exp(-t * 8.0) \
 				+ 0.4 * sin(TAU * 373.0 * t) * exp(-t * 11.0)
-		samples[i] = tanh(noise * 1.6 * exp(-t * 150.0) + tanh(body * 3.2) * 1.05 * exp(-t * 6.5) + air * 2.2 * exp(-t * 7.0)
+		samples[i] = tanh(noise * 2.6 * exp(-t * 48.0) + tanh(body * 3.2) * 1.05 * exp(-t * 6.5) + air * 3.4 * exp(-t * 10.0)
 				+ frame * 0.4 + samples[i] * 0.85)
 
 

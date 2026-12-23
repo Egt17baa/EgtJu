@@ -176,7 +176,7 @@ func _on_weak_hit(_enemy: Enemy, at: Vector3) -> void:
 ## The heavier what was launched, the lower and the louder.
 func _on_damaged(enemy: Enemy, at: Vector3) -> void:
 	var weight: float = minf(enemy.last_push.length() / HEAVY_HIT, 1.0)
-	audio.play(&"crunch", at, lerpf(-7.0, 0.0, weight), lerpf(1.35, 0.8, weight))
+	audio.play(&"crunch", at, lerpf(-3.0, 2.0, weight), lerpf(1.25, 0.75, weight))
 	audio.play(&"robot_hit", at, -11.0, 0.9)
 
 

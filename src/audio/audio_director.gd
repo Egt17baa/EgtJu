@@ -43,7 +43,9 @@ const SLOWEST_STEP: float = 0.8
 const SHOOTER_REACH: float = 7.0
 ## Between two pieces that fall to the floor, in seconds of real time, and how loud they are,
 ## from the lightest touch to the heaviest.
-const CLINK_GAP: float = 0.07
+const CLINK_GAP: float = 0.1
+## And how many of them at once: a crowd of pieces leaves room for the rest.
+const CLINKS: int = 6
 const CLINK_DB: Vector2 = Vector2(-22.0, -7.0)
 
 var session: GameSession
@@ -332,8 +334,8 @@ func _on_impacted(piece: Debris, _target: Node3D, at: Vector3) -> void:
 
 func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
 	# The crack and the blow, over the roar of what burns.
-	play(&"wreck", at, 1.0, 0.8 if last_of_wave else 1.0, last_of_wave)
-	play(&"explosion", at, -2.0 if last_of_wave else -7.0, 0.8 if last_of_wave else 1.0, last_of_wave)
+	play(&"wreck", at, 3.0, 0.75 if last_of_wave else 1.0, last_of_wave)
+	play(&"explosion", at, -1.0 if last_of_wave else -4.0, 0.8 if last_of_wave else 1.0, last_of_wave)
 	play(&"robot_blast", at, -5.0 if last_of_wave else -10.0, 0.85, last_of_wave)
 
 
@@ -342,6 +344,12 @@ func _on_touched(at: Vector3, weight: float) -> void:
 	if weight >= 1.0:
 		play(&"crunch", at, -3.0, 0.7)
 	if _clock - _clinked < CLINK_GAP:
+		return
+	var stream: AudioStreamWAV = SoundBank.sound(&"clink")
+	var sounding: int = 0
+	for voice: AudioStreamPlayer3D in _voices:
+		sounding += int(voice.playing and voice.stream == stream)
+	if sounding >= CLINKS:
 		return
 	_clinked = _clock
 	play(&"clink", at, lerpf(CLINK_DB.x, CLINK_DB.y, weight), lerpf(1.25, 0.5, weight))
