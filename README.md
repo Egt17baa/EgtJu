@@ -6,7 +6,7 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 
 > **Aviso de fotosensibilidad.** El juego tiene destellos, explosiones y luces intensas que pueden molestar o provocar crisis a personas con epilepsia fotosensible. En **Ajustes** puedes activar **Reducir destellos**: los baja, pero **no los elimina**, y no es una garantía médica. Si has tenido alguna crisis o tienes dudas, consulta a un médico antes de jugar. Si notas mareo, visión alterada o espasmos, deja de jugar.
 
-**Estado:** versión 0.2.0, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
+**Estado:** versión 0.3.0, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
 
 - **Historia:** una campaña en tres capítulos, con mejoras a elegir, un jefe y dos finales. Dura entre 10 y 15 minutos y se guarda sola.
 - **Modo infinito:** oleadas sin fin y un récord que batir. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
@@ -72,7 +72,7 @@ Necesitas Android 15 o posterior y un móvil de 64 bits (arm64).
 
 La aplicación solo usa un permiso, el de vibrar (`VIBRATE`), que Android concede sin preguntar. La vibración viene apagada: solo funciona si la activas en los ajustes. No pide ningún otro permiso.
 
-**Actualizar.** Instala la versión nueva encima de la anterior, sin desinstalar: conservas tu partida, tu récord y tus ajustes. Android solo lo permite si las dos están firmadas con la misma clave. La 0.1.0 y la 0.2.0 usan la misma, que es provisional. Al pasar a una versión firmada con la definitiva verás un error de conflicto: tendrás que desinstalar primero, y **eso borra tu partida, tu récord y tus ajustes**.
+**Actualizar.** Instala la versión nueva encima de la anterior, sin desinstalar: conservas tu partida, tu récord y tus ajustes. Android solo lo permite si las dos están firmadas con la misma clave. La 0.1.0, la 0.2.0 y la 0.3.0 usan la misma, que es provisional. Al pasar a una versión firmada con la definitiva verás un error de conflicto: tendrás que desinstalar primero, y **eso borra tu partida, tu récord y tus ajustes**.
 
 ### Windows
 
