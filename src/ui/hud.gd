@@ -9,6 +9,9 @@ extends Control
 const MARGIN: float = 26.0
 const BAR_SIZE: Vector2 = Vector2(300, 14)
 const BOSS_BAR_SIZE: Vector2 = Vector2(480, 12)
+## How much the dark behind the health sticks out, and what is left between it and the voices.
+const BACKING: float = 12.0
+const BARKS_GAP: float = 2.0
 const LOW_HEALTH: float = 30.0
 
 const LOAD_RADIUS: float = 46.0
@@ -80,8 +83,7 @@ func _ready() -> void:
 	objective.offset_top = 150.0
 	objective.offset_bottom = objective.offset_top
 	_area.add_child(barks)
-	barks.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	barks.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_area.resized.connect(_place_barks)
 	barks.offset_top = MARGIN
 	barks.offset_bottom = MARGIN
 	# These two follow the crosshair, in the middle of the canvas.
@@ -125,12 +127,25 @@ func _arrange() -> void:
 	SafeArea.place_on_top(pause_button, _is_mirrored, MARGIN)
 	for label: Label in [_health, _wave] as Array[Label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _is_mirrored else HORIZONTAL_ALIGNMENT_LEFT
+	_place_barks()
 	# Large buttons on the left would reach it.
 	var is_right: bool = _touch != null and data.swap_sides and not data.is_one_handed()
 	objective.anchor_left = 1.0 if is_right else 0.0
 	objective.anchor_right = objective.anchor_left
 	objective.offset_left = -MARGIN - ObjectivePanel.WIDTH if is_right else MARGIN
 	objective.offset_right = objective.offset_left + ObjectivePanel.WIDTH
+
+
+## In the middle, unless a notch leaves no room there between the health and the pause.
+func _place_barks() -> void:
+	var health: float = MARGIN + BAR_SIZE.x + BACKING + BARKS_GAP
+	var pause: float = MARGIN + (pause_button.size.x + BARKS_GAP if pause_button.visible else 0.0)
+	var left: float = pause if _is_mirrored else health
+	var right: float = _area.size.x - (health if _is_mirrored else pause)
+	var width: float = minf(BarkBox.WIDTH, right - left)
+	barks.custom_minimum_size.x = width
+	barks.offset_left = clampf((_area.size.x - width) / 2.0, left, right - width)
+	barks.offset_right = barks.offset_left + width
 
 
 ## The banner of a wave, or of whatever comes.
@@ -218,7 +233,7 @@ func _draw_backing(rect: Rect2) -> void:
 
 func _draw_health_bar() -> void:
 	var x: float = _area.size.x - MARGIN - BAR_SIZE.x if _is_mirrored else MARGIN
-	_draw_backing(Rect2(x - 12.0, MARGIN - 12.0, BAR_SIZE.x + 24.0, 72.0 if _wave.text.is_empty() else 102.0))
+	_draw_backing(Rect2(x - BACKING, MARGIN - BACKING, BAR_SIZE.x + 2.0 * BACKING, 72.0 if _wave.text.is_empty() else 102.0))
 	if session.is_endless:
 		var width: float = _score.get_minimum_size().x + 48.0
 		_draw_backing(Rect2((_area.size.x - width) / 2.0, 8.0, width, 110.0 if _multiplier.visible else 72.0))

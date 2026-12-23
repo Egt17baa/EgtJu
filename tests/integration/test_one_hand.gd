@@ -950,6 +950,31 @@ func test_the_pause_and_the_skip_go_with_the_hand() -> void:
 		_teardown()
 
 
+## Also with a notch in each side, or in both, in the narrowest screen.
+func test_what_is_said_leaves_the_health_in_sight() -> void:
+	for hands: int in SettingsData.Hands.values() as Array[int]:
+		for is_touch: bool in [true, false] as Array[bool]:
+			await _setup(hands, is_touch)
+			tree.root.size = Vector2i(1280, 720)
+			for safe: Rect2 in [Rect2(0, 0, 1280, 720), Rect2(100, 0, 1180, 720), Rect2(0, 0, 1180, 720),
+					Rect2(100, 0, 1080, 720)] as Array[Rect2]:
+				(_hud.get("_area") as SafeArea).apply(safe)
+				_hud.barks.interrupt(&"eco", "Cuando sospechaste, me lo dijiste. Si ahora pasa algo malo, dímelo también.")
+				await _frames(4)
+				var name: String = "hands %d, touch %s, %s" % [hands, is_touch, safe]
+				var box: Rect2 = _hud.barks.get_global_rect()
+				var is_left: bool = hands == SettingsData.Hands.LEFT
+				var x: float = safe.end.x - Hud.MARGIN - Hud.BAR_SIZE.x if is_left else safe.position.x + Hud.MARGIN
+				check(not box.intersects(Rect2(x - 12.0, safe.position.y, Hud.BAR_SIZE.x + 24.0, 130.0)), "%s: over the health, %s" % [name, box])
+				check(not is_touch or not box.intersects(_hud.pause_button.get_global_rect()), "%s: over the pause, %s" % [name, box])
+				check(safe.encloses(box), "%s: inside" % name)
+				check_eq((_hud.barks.get("_text") as Label).get_line_count(), 2, name)
+			(_hud.get("_area") as SafeArea).apply(Rect2(0, 0, 1280, 720))
+			await _frames(4)
+			check_near(_hud.barks.get_global_rect().get_center().x, 640.0, 1.0, "in the middle if there is room")
+			_teardown()
+
+
 func test_the_objective_leaves_room_for_swapped_buttons() -> void:
 	await _setup(SettingsData.Hands.BOTH, true)
 	tree.root.size = Vector2i(1280, 720)
