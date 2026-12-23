@@ -41,12 +41,18 @@ const STEP_DB: Vector2 = Vector2(-24.0, -15.0)
 const SLOWEST_STEP: float = 0.8
 ## An enemy shot comes out no further than this from who made it.
 const SHOOTER_REACH: float = 7.0
+## Between two pieces that fall to the floor, in seconds of real time, and how loud they are,
+## from the lightest touch to the heaviest.
+const CLINK_GAP: float = 0.07
+const CLINK_DB: Vector2 = Vector2(-22.0, -7.0)
 
 var session: GameSession
 var player: Player
 var vortex: Vortex
 ## Without it, there is only the sound of the fights.
 var campaign: CampaignDirector
+## The pieces that fall, if there are any.
+var wreckage: Wreckage
 
 var music: MusicDirector = MusicDirector.new()
 var speech: Speech = Speech.new()
@@ -81,6 +87,7 @@ var _pull: float = 0.0
 var _core_level: float = 0.0
 var _warning_time: float = 0.0
 var _walked: float = 0.0
+var _clinked: float = -CLINK_GAP
 
 
 func _ready() -> void:
@@ -115,6 +122,8 @@ func _ready() -> void:
 	vortex.launched.connect(_on_launched)
 	vortex.shielded.connect(func(at: Vector3) -> void: _strike(_clang, &"shield", at, -1.0))
 	vortex.overloaded.connect(func(at: Vector3) -> void: play(&"burst", at))
+	if wreckage != null:
+		wreckage.touched.connect(_on_touched)
 	session.enemy_killed.connect(_on_enemy_killed)
 	session.player_hurt.connect(_on_player_hurt)
 	session.shot_fired.connect(_on_shot_fired)
@@ -318,8 +327,20 @@ func _on_impacted(piece: Debris, _target: Node3D, at: Vector3) -> void:
 
 
 func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
-	play(&"explosion", at, 0.0, 0.8 if last_of_wave else 1.1, last_of_wave)
-	play(&"robot_blast", at, 0.0 if last_of_wave else -4.0, 0.85 if last_of_wave else 1.15, last_of_wave)
+	# The crack and the blow, over the roar of what burns.
+	play(&"wreck", at, 1.0, 0.8 if last_of_wave else 1.0, last_of_wave)
+	play(&"explosion", at, -2.0 if last_of_wave else -7.0, 0.8 if last_of_wave else 1.0, last_of_wave)
+	play(&"robot_blast", at, -5.0 if last_of_wave else -10.0, 0.85, last_of_wave)
+
+
+## The heavier, the lower.
+func _on_touched(at: Vector3, weight: float) -> void:
+	if weight >= 1.0:
+		play(&"crunch", at, -3.0, 0.7)
+	if _clock - _clinked < CLINK_GAP:
+		return
+	_clinked = _clock
+	play(&"clink", at, lerpf(CLINK_DB.x, CLINK_DB.y, weight), lerpf(1.25, 0.5, weight))
 
 
 func _on_player_hurt(_amount: float) -> void:

@@ -44,6 +44,9 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"drone_shot": 0.42,
 	&"cannon": 0.7,
 	&"thud": 0.6,
+	&"crunch": 0.5,
+	&"wreck": 1.7,
+	&"clink": 0.4,
 	&"whizz": 0.45,
 	&"cleared": 2.2,
 	&"upgrade": 1.7,
@@ -105,6 +108,12 @@ static func render(kind: StringName) -> AudioStreamWAV:
 			_thud(samples)
 		&"whizz":
 			_whizz(samples)
+		&"crunch":
+			_crunch(samples)
+		&"wreck":
+			_wreck(samples)
+		&"clink":
+			_clink(samples)
 		&"heavy_step":
 			_heavy_step(samples)
 		&"roar":
@@ -371,6 +380,64 @@ static func _thud(samples: PackedFloat32Array) -> void:
 		var grit: float = rng.randf_range(-1.0, 1.0) if rng.randf() < 0.02 else 0.0
 		samples[i] = (tanh(sin(TAU * low) * 2.4 + sin(TAU * low * 2.0) * 1.2) * exp(-t * 10.0) + air * 2.2 * exp(-t * 11.0)
 				+ grit * 0.5 * exp(-t * 7.0)) * minf(t * 1200.0, 1.0)
+
+
+## Plate that gives under a blow: it creaks in jumps, over a dry knock.
+static func _crunch(samples: PackedFloat32Array) -> void:
+	_add_tearing(samples, 83, 0.0, 95.0, 9.0, 1.0)
+	var low: float = 0.0
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		low += (70.0 + 220.0 * exp(-t * 40.0)) / RATE
+		samples[i] = tanh(samples[i] * 1.3 + sin(TAU * low) * 1.7 * exp(-t * 17.0)) * minf(t * 2500.0, 1.0)
+
+
+## A machine that comes apart: a dry crack, the blow, and then its plates tearing for a while.
+static func _wreck(samples: PackedFloat32Array) -> void:
+	_add_tearing(samples, 89, 0.03, 60.0, 2.6, 0.75)
+	var low: float = 0.0
+	var air: float = 0.0
+	var rng: RandomNumberGenerator = _random(97)
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		var noise: float = rng.randf_range(-1.0, 1.0)
+		low += (41.0 + 250.0 * exp(-t * 19.0)) / RATE
+		air += (noise - air) * (0.04 + 0.5 * exp(-t * 16.0))
+		var body: float = sin(TAU * low) + 0.5 * sin(TAU * low * 2.0) * exp(-t * 4.0)
+		var frame: float = sin(TAU * 139.0 * t) * exp(-t * 6.0) + 0.6 * sin(TAU * 211.0 * t) * exp(-t * 8.0) \
+				+ 0.4 * sin(TAU * 373.0 * t) * exp(-t * 11.0)
+		samples[i] = tanh(noise * 1.6 * exp(-t * 150.0) + tanh(body * 3.2) * 1.05 * exp(-t * 6.5) + air * 2.2 * exp(-t * 7.0)
+				+ frame * 0.4 + samples[i] * 0.85)
+
+
+## A small hard piece on a metal floor, that touches it twice more.
+static func _clink(samples: PackedFloat32Array) -> void:
+	for i: int in samples.size():
+		var t: float = float(i) / RATE
+		for touch: Vector2 in [Vector2(0.0, 1.0), Vector2(0.105, 0.45), Vector2(0.17, 0.2)] as Array[Vector2]:
+			var own: float = t - touch.x
+			if own > 0.0:
+				samples[i] += (sin(TAU * 1370.0 * own) * exp(-own * 26.0) + 0.7 * sin(TAU * 2210.0 * own) * exp(-own * 34.0)
+						+ 0.5 * sin(TAU * 3490.0 * own) * exp(-own * 48.0) + 0.6 * sin(TAU * 610.0 * own) * exp(-own * 60.0)) \
+						* touch.y * minf(own * 3000.0, 1.0)
+
+
+## Metal that tears does it in jumps: each one is a knock on a plate of its own. rate: how
+## many a second at first; decay: how fast they get rarer and quieter.
+static func _add_tearing(samples: PackedFloat32Array, key: int, from: float, rate: float, decay: float, level: float) -> void:
+	var rng: RandomNumberGenerator = _random(key)
+	var at: float = from
+	while at < float(samples.size()) / RATE - 0.02:
+		var left: float = exp(-(at - from) * decay * 0.5)
+		var pitch: float = rng.randf_range(260.0, 1150.0)
+		var loud: float = rng.randf_range(0.35, 1.0) * level * left
+		var fade: float = rng.randf_range(35.0, 90.0)
+		var first: int = roundi(at * RATE)
+		for i: int in mini(roundi(5.0 / fade * RATE), samples.size() - first):
+			var t: float = float(i) / RATE
+			samples[first + i] += (sin(TAU * pitch * t) + 0.7 * sin(TAU * pitch * 1.47 * t) + 0.5 * sin(TAU * pitch * 2.63 * t)
+					+ rng.randf_range(-0.8, 0.8) * exp(-t * 120.0)) * loud * exp(-t * fade) * minf(t * 4000.0, 1.0)
+		at += rng.randf_range(0.4, 1.6) / (rate * left)
 
 
 ## A shot that goes by: air that comes, and leaves lower than it came.

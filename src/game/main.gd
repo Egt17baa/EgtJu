@@ -262,6 +262,7 @@ func _add_spectacle() -> void:
 	audio.player = _player
 	audio.vortex = _vortex
 	audio.campaign = campaign
+	audio.wreckage = vfx.wreckage
 	_world.add_child(audio)
 
 

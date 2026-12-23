@@ -22,6 +22,8 @@ const HOVER_REACH: float = 26.0
 const HOVER_SECONDS: float = 0.25
 ## Steps under this weight are those of a robot that walks.
 const HEAVY_STEP: float = 0.3
+## A hit of this damage sounds as heavy as any can.
+const HEAVY_HIT: float = 40.0
 
 
 ## One warning that is sounding.
@@ -120,6 +122,8 @@ func _on_spawned(enemy: Enemy) -> void:
 		guardian.phase_changed.connect(_on_phase_changed)
 		guardian.opened.connect(_on_opened)
 		guardian.staggered.connect(_on_staggered)
+		guardian.torn.connect(_on_torn)
+		guardian.died.connect(_on_fell)
 
 
 ## The warning is over.
@@ -150,8 +154,21 @@ func _on_weak_hit(_enemy: Enemy, at: Vector3) -> void:
 	audio.play(&"robot_hit", at, -2.0, 1.25)
 
 
-func _on_damaged(_enemy: Enemy, at: Vector3) -> void:
-	audio.play(&"robot_hit", at, -8.0, 0.9)
+## The heavier what was launched, the lower and the louder.
+func _on_damaged(enemy: Enemy, at: Vector3) -> void:
+	var weight: float = minf(enemy.last_push.length() / HEAVY_HIT, 1.0)
+	audio.play(&"crunch", at, lerpf(-7.0, 0.0, weight), lerpf(1.35, 0.8, weight))
+	audio.play(&"robot_hit", at, -11.0, 0.9)
+
+
+## Plates of a ton that are torn off.
+func _on_torn(_piece: StringName, from: Transform3D, _count: int) -> void:
+	audio.play(&"wreck", from.origin, 2.0, 0.7, true)
+
+
+func _on_fell(_enemy: Enemy, at: Vector3) -> void:
+	audio.play(&"wreck", at, 3.0, 0.55, true)
+	audio.play(&"roar", at, -3.0, 0.6, true)
 
 
 ## Its armor: that is not the way.
@@ -160,7 +177,8 @@ func _on_deflected(_enemy: Enemy, at: Vector3) -> void:
 
 
 func _on_shield_lost(_part: StringName, from: Transform3D) -> void:
-	audio.play(&"servo", from.origin, -6.0, 1.5)
+	audio.play(&"servo", from.origin, -9.0, 1.5)
+	audio.play(&"clang", from.origin, -9.0, 1.2)
 
 
 func _on_phase_changed(phase: int) -> void:

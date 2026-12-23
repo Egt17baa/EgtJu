@@ -5,11 +5,12 @@ extends Node
 ## in. The game never needs it: whatever it tells is also seen and heard.
 
 ## By how much they matter, from the least to the most.
-enum Pulse { IMPACT, STRIKE, SHIELD, OVERLOAD, HURT }
+enum Pulse { IMPACT, KILL, STRIKE, SHIELD, OVERLOAD, HURT }
 
 ## Milliseconds and amplitude of each one.
 const PULSES: Dictionary[Pulse, Vector2] = {
 	Pulse.IMPACT: Vector2(22, 0.35),
+	Pulse.KILL: Vector2(40, 0.65),
 	Pulse.STRIKE: Vector2(45, 0.6),
 	Pulse.SHIELD: Vector2(35, 0.6),
 	Pulse.OVERLOAD: Vector2(90, 0.85),
@@ -19,6 +20,8 @@ const PULSES: Dictionary[Pulse, Vector2] = {
 const REST: float = 0.18
 ## Further than this, what bursts on the floor is not felt.
 const STRIKE_REACH: float = 13.0
+## A machine that breaks next to the player is felt whole, and this far, only half.
+const KILL_REACH: float = 24.0
 ## The weakest that a motor plays.
 const LEAST: float = 0.15
 
@@ -39,6 +42,7 @@ var _left: float = 0.0
 func _ready() -> void:
 	session.player_hurt.connect(_on_player_hurt)
 	session.struck.connect(_on_struck)
+	session.enemy_killed.connect(_on_enemy_killed)
 	session.restarted.connect(func() -> void: _left = 0.0)
 	vortex.shielded.connect(func(_at: Vector3) -> void: play(Pulse.SHIELD))
 	vortex.overloaded.connect(func(_at: Vector3) -> void: play(Pulse.OVERLOAD))
@@ -81,6 +85,11 @@ func _on_struck(at: Vector3, radius: float) -> void:
 	var nearness: float = 1.0 - maxf(at.distance_to(player.global_position) - radius, 0.0) / STRIKE_REACH
 	if nearness > 0.0:
 		play(Pulse.STRIKE, nearness * (1.4 if radius > 4.0 else 1.0))
+
+
+func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
+	var nearness: float = clampf(1.0 - 0.5 * at.distance_to(player.global_position) / KILL_REACH, 0.3, 1.0)
+	play(Pulse.KILL, nearness * (1.3 if last_of_wave else 1.0))
 
 
 func _on_launched(piece: Debris) -> void:
