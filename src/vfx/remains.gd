@@ -24,6 +24,9 @@ const REACH: float = 7.0
 const DEPTH: float = 12.0
 const NO_FLOOR: float = -60.0
 const SAME_FLOOR: float = 0.4
+## What bursts this near, in the same tick, has the same walls around.
+const SAME_PLACE: float = 1.6
+const SQRT_TWO: float = 1.4143
 
 ## Set by the director.
 static var is_low: bool = false
@@ -56,6 +59,10 @@ var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 ## How far each way is free, around the last thing that burst, and its floor.
 var _room: PackedFloat32Array = []
 var _floor: float = 0.0
+var _looked_from: Vector3 = Vector3.INF
+var _looked_tick: int = -1
+## From there to what bursts now: that much less is free.
+var _aside: float = 0.0
 
 
 func _ready() -> void:
@@ -91,6 +98,8 @@ func clear() -> void:
 	for fume: Fume in _fumes:
 		fume.left = 0.0
 		fume.node = null
+	# The next one may be in another place.
+	_looked_tick = -1
 
 
 ## Bits of metal from a point, most of them that way. heat: how much they glow at first.
@@ -178,7 +187,15 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(_query)
 
 
+## Once for everything that a death throws: it takes many rays.
 func _look_around(at: Vector3) -> void:
+	_aside = 0.0
+	if _looked_tick == Engine.get_physics_frames() and _looked_from.distance_to(at) < SAME_PLACE:
+		# More than it is: a wall may be across the way that was looked at.
+		_aside = Vector2(at.x - _looked_from.x, at.z - _looked_from.z).length() * SQRT_TWO
+		return
+	_looked_tick = Engine.get_physics_frames()
+	_looked_from = at
 	_floor = floor_under(at)
 	for i: int in SECTORS:
 		var way: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / SECTORS)
@@ -197,10 +214,11 @@ func _throw(swarm: Swarm, at: Vector3, way: Vector3, speed: float, size: float, 
 	var from: Vector3 = at + aside * 0.12
 	var fall: float = (velocity.y + sqrt(velocity.y * velocity.y + 2.0 * GRAVITY * maxf(from.y - _floor, 0.0))) / GRAVITY
 	var flat: Vector2 = Vector2(velocity.x, velocity.z)
-	var sector: int = posmod(roundi(atan2(-flat.y, flat.x) / TAU * SECTORS), SECTORS)
+	var sector: int = posmod(floori(atan2(-flat.y, flat.x) / TAU * SECTORS), SECTORS)
 	var far: float = flat.length() * (fall + 0.17)
-	if far > _room[sector]:
-		velocity *= Vector3(_room[sector] / far, 1.0, _room[sector] / far)
+	var room: float = maxf(minf(_room[sector], _room[(sector + 1) % SECTORS]) - _aside, 0.0)
+	if far > room:
+		velocity *= Vector3(room / far, 1.0, room / far)
 	swarm.add(velocity, Vector3(_floor, size, heat), from)
 
 

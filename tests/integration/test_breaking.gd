@@ -94,6 +94,8 @@ func test_the_matter_comes_before_the_light() -> void:
 	_vfx.call("_clear")
 	_kill(_spawn(&"walker", 0.0))
 	check(_vfx.wreckage.count() >= 7, "its parts: %d" % _vfx.wreckage.count())
+	check(_vfx.remains.splinters.count() > 0, "and its chips, at once")
+	await _frames(2)
 	for swarm: Swarm in [_vfx.remains.splinters, _vfx.remains.bolts, _vfx.remains.drops, _vfx.remains.cables,
 			_vfx.remains.smoke, _vfx.remains.marks] as Array[Swarm]:
 		check(swarm.count() > 0, "swarm %d" % swarm.get_index())
@@ -222,6 +224,182 @@ func test_the_smoke_of_a_wounded_one_ends_with_it() -> void:
 	await _until(func() -> bool: return _vfx.remains.smoke.count() == 0, 60 * 14)
 	check_eq(_vfx.remains.smoke.count(), 0, "and the air is clean in the end")
 	_teardown()
+
+
+## Eight that come apart in the same tick would stop the picture of a phone.
+func test_a_crowd_comes_apart_over_a_few_frames() -> void:
+	await _setup()
+	_session.is_harmless = true
+	var crowd: Array[Enemy] = []
+	for i: int in 8:
+		crowd.append(_spawn(&"walker", i * 2.0 - 7.0))
+	await _ticks(5)
+	_vfx.call("_clear")
+	for enemy: Enemy in crowd:
+		_kill(enemy)
+	check(_vfx.wreckage.count() >= 60, "their parts at once: %d" % _vfx.wreckage.count())
+	var first: int = _vfx.remains.splinters.count()
+	check(first >= 71 and first < 71 * 2, "the chips of the first one: %d" % first)
+	var most: int = 0
+	var last: int = first
+	for i: int in 5:
+		await tree.process_frame
+		most = maxi(most, _vfx.remains.splinters.count() - last)
+		last = _vfx.remains.splinters.count()
+	check(last >= 71 * 8, "and all of them very soon: %d" % last)
+	check(most <= 71 * 2, "never many at once: %d" % most)
+	# What each one of them is made of leaves with the place.
+	for i: int in 3:
+		_kill(_spawn(&"walker", i * 2.0))
+	_session.place_changed.emit()
+	await tree.process_frame
+	check_eq(_vfx.remains.splinters.count(), 0, "nothing is still to come")
+	_teardown()
+
+
+## All that a death throws is around the same place: nothing of it goes through a wall.
+func test_the_chips_stay_on_this_side_of_a_wall() -> void:
+	await _setup()
+	var wall: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(40, 20, 1)
+	wall.add_child(shape)
+	_main.add_child(wall)
+	wall.global_position = Vector3(0, 5, -13)
+	await _ticks(2)
+	_vfx.call("_clear")
+	var at: Vector3 = Vector3(0, 1, -11.0)
+	_vfx.remains.throw_metal(at, Vector3.ZERO, 0.1, 0, 0, 0.0)
+	_vfx.remains.throw_metal(at + Vector3(0, 0, -1), Vector3.FORWARD, 9.0, 60, 0, 1.0)
+	for i: int in 60:
+		var chip: Transform3D = _vfx.remains.splinters.item(i)
+		var ends: float = chip.origin.z + chip.basis.x.z * _flight(chip)
+		check(ends > -12.7, "it ends at %.2f" % ends)
+	_teardown()
+
+
+## The ones just thrown are never taken for others.
+func test_too_many_pieces_at_once() -> void:
+	await _setup()
+	var at: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0, 0.5, -9))
+	var wreckage: Wreckage = _vfx.wreckage
+	wreckage.clear()
+	for i: int in 4:
+		wreckage.throw(&"tank", at, Vector3.ZERO)
+	await _until(func() -> bool: return wreckage.moving() == 4 and _fastest(wreckage) < 0.5, 400)
+	for i: int in Wreckage.BODIES - 6:
+		wreckage.throw(&"body", at, Vector3.ZERO)
+	await _ticks(1)
+	var kept: int = wreckage.count()
+	for i: int in 6:
+		check(wreckage.throw(&"cannon", at, Vector3.ZERO) != null, "there is one for it")
+	check_eq(wreckage.count(), kept + 6, "nothing has vanished: only what lay still gave its body")
+	for i: int in Wreckage.BODIES:
+		wreckage.throw(&"body", at, Vector3.ZERO)
+	check(wreckage.throw(&"body", at, Vector3.ZERO) == null, "all of them are new")
+	check_eq(wreckage.moving(), Wreckage.BODIES)
+	_teardown()
+
+
+## What stops on something that nobody sees falls to where it is seen to lie.
+func test_no_piece_rests_in_the_air() -> void:
+	await _setup()
+	var shelf: StaticBody3D = StaticBody3D.new()
+	shelf.collision_layer = Level.LAYER_BARRIER
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(20, 0.4, 20)
+	shelf.add_child(shape)
+	_main.add_child(shelf)
+	shelf.global_position = Vector3(0, 3, -9)
+	await _ticks(2)
+	var at: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0, 3.6, -9))
+	for i: int in 6:
+		_vfx.wreckage.throw(&"tank", at, Vector3.ZERO)
+	await _until(func() -> bool: return _vfx.wreckage.moving() == 0, 60 * 12)
+	check_eq(_vfx.wreckage.count(), 6)
+	var pile: Wreckage.Pile = (_vfx.wreckage.get("_piles") as Dictionary)[&"tank"]
+	for i: int in 6:
+		check(pile.places[i].origin.y < 1.0, "on the floor: %.2f" % pile.places[i].origin.y)
+	_teardown()
+
+
+## One that never stops takes a body only for some time.
+func test_every_piece_gives_up_in_the_end() -> void:
+	await _setup()
+	var body: RigidBody3D = _vfx.wreckage.throw(&"tank", Transform3D(Basis.IDENTITY, Vector3(0, 2, -9)), Vector3.ZERO)
+	body.gravity_scale = 0.0
+	for i: int in roundi((Wreckage.SECONDS + Wreckage.LET_GO_SECONDS + 1.0) * 60.0):
+		body.angular_velocity = Vector3.UP * 3.0
+		body.linear_velocity = Vector3.ZERO
+		await tree.physics_frame
+	body.gravity_scale = Wreckage.FALL
+	check_eq(_vfx.wreckage.moving(), 0, "nothing for the physics")
+	await _ticks(roundi(Wreckage.SINK_SECONDS * 60.0) + 5)
+	check_eq(_vfx.wreckage.count(), 0, "nor is it left up there")
+	_teardown()
+
+
+## A slow motion that is ending has no stop in the middle.
+func test_nothing_holds_a_slow_motion() -> void:
+	await _setup()
+	_spawn(&"walker", 6.0)
+	var one: Enemy = _spawn(&"walker", 0.0)
+	_vfx.warp.slow(0.4, 0.1)
+	while _vfx.warp.get("_time_left") as float > 0.08:
+		await tree.process_frame
+	check(_vfx.warp.is_active(), "it has not ended")
+	var scale: float = Engine.time_scale
+	_session.set("_multi_kill_time", 0.0)
+	_kill(one)
+	check_near(Engine.time_scale, scale)
+	_teardown()
+
+
+func test_low_quality_has_fewer_pieces() -> void:
+	await _setup()
+	_session.is_harmless = true
+	for i: int in 8:
+		_kill(_spawn(&"walker", (i % 5) * 2.0 - 4.0))
+		await _ticks(150)
+	await _ticks(500)
+	var much: int = _vfx.wreckage.count()
+	check(much > 60, "with the medium one: %d" % much)
+	Settings.data.quality = SettingsData.Quality.LOW
+	Settings.apply()
+	await _ticks(roundi(Wreckage.SINK_SECONDS * 60.0) + 5)
+	_check_low()
+	check(_vfx.wreckage.count() >= 9, "some are still there")
+	for i: int in 3:
+		for j: int in 4:
+			_kill(_spawn(&"walker", j * 2.0 - 4.0))
+		check(_vfx.wreckage.moving() <= Wreckage.BODIES_LOW, "moving: %d" % _vfx.wreckage.moving())
+		await _ticks(660)
+	_check_low()
+	_teardown()
+
+
+func _check_low() -> void:
+	var piles: Dictionary = _vfx.wreckage.get("_piles")
+	for kind: StringName in piles:
+		var pile: Wreckage.Pile = piles[kind]
+		check(pile.used <= Wreckage.RESTING_LOW, "%s: %d" % [kind, pile.used])
+		check_eq(pile.node.multimesh.visible_instance_count, pile.used)
+
+
+func _fastest(wreckage: Wreckage) -> float:
+	var most: float = 0.0
+	for piece: Wreckage.Piece in wreckage.get("_pieces"):
+		if piece.age != INF:
+			most = maxf(most, piece.speed.length())
+	return most
+
+
+## Seconds that a chip is in the air, as its shader works them out.
+func _flight(chip: Transform3D) -> float:
+	var up: float = chip.basis.x.y
+	return (up + sqrt(up * up + 2.0 * Remains.GRAVITY * maxf(chip.origin.y - chip.basis.z.x, 0.0))) / Remains.GRAVITY
 
 
 func test_low_quality_leaves_less() -> void:

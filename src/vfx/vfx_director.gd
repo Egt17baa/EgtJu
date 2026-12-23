@@ -49,6 +49,10 @@ const STROKE_SLOW_SECONDS: float = 0.35
 const HOLD_SCALE: float = 0.08
 const HOLD_SECONDS: float = 0.03
 const HOLD_REST: float = 0.5
+## Only the first bit of the small matter comes in the same frame as its death. The rest
+## takes a few more: so many in each, or more if many come apart at once.
+const CRUMBS_A_FRAME: int = 2
+const CRUMB_FRAMES: int = 4
 ## Seconds from the end of a machine to the wave of light: its matter comes first. Then the
 ## same for the last one, which is seen in slow motion.
 const LATE_LIGHT: float = 0.3
@@ -109,10 +113,13 @@ var falling: FallingDrones = FallingDrones.new()
 ## Until the next big burst can shine as much.
 var _burst_rest: float = 0.0
 var _hold_rest: float = 0.0
-## The slow motion of now is only that instant: any other can take its place.
 ## What is still to come of what has begun, and in how many seconds.
 var _late: Array[Callable] = []
 var _late_times: PackedFloat32Array = []
+## The small matter that waits for its frame, and the last one in which some came out.
+var _crumbs: Array[Callable] = []
+var _crumb_frame: int = -1
+var _crumb_rate: int = CRUMBS_A_FRAME
 ## Where and when the last shot came out.
 var _muzzle: Vector3 = Vector3.INF
 var _muzzle_tick: int = -1
@@ -188,6 +195,7 @@ func _process(delta: float) -> void:
 	_burst_rest = maxf(_burst_rest - real, 0.0)
 	_hold_rest = maxf(_hold_rest - real, 0.0)
 	_do_what_is_late(delta)
+	_throw_crumbs()
 	_fade_hurt_edge(delta)
 	_stretch_tether()
 	_add_arcs(delta)
@@ -217,6 +225,7 @@ func _apply_settings() -> void:
 	Wreckage.few_pieces = is_low
 	Remains.is_low = is_low
 	remains.apply_quality()
+	wreckage.apply_quality()
 	shake.strength = 0.0 if reduced else 1.0
 	if reduced:
 		# Also what was already shining when it was turned on, in the pause.
@@ -361,17 +370,19 @@ func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
 	var middle: Vector3 = enemy.global_position
 	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch)
 	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 1.5)
-	# Through it, and back from where it was hit.
-	remains.throw_metal(middle, push * 0.7 + Vector3.UP * 0.3, 8.5, 45, 14, 1.0)
-	remains.throw_metal(touch, Vector3.UP * 0.4 - push * 0.5, 6.0, 26, 8, 1.4)
-	remains.throw_cables(middle, push * 0.5 + Vector3.UP * 0.4, 6.5, 7)
-	remains.throw_oil(middle, push * 0.6 + Vector3.UP * 0.2, 6.5, 44, 1.2)
-	remains.blow_smoke(middle, push * 0.4, 14, 0.9, 1.9)
-	remains.burn(_under(middle), Vector3.UP, 2.1, 0.0)
-	remains.spill(middle + push * 0.8, 1.3)
-	remains.spill(middle + push * 2.2 + push.cross(Vector3.UP) * randf_range(-0.8, 0.8), 0.7)
-	remains.smolder(_under(middle) + Vector3.UP * 0.3, SMOLDER_SECONDS, 0.75, 0.22)
 	shake.add(0.5 * _nearness(middle))
+	_crumble(func() -> void:
+		# Through it, and back from where it was hit.
+		remains.throw_metal(middle, push * 0.7 + Vector3.UP * 0.3, 8.5, 45, 14, 1.0)
+		remains.throw_metal(touch, Vector3.UP * 0.4 - push * 0.5, 6.0, 26, 8, 1.4)
+		remains.throw_cables(middle, push * 0.5 + Vector3.UP * 0.4, 6.5, 7))
+	_crumble(func() -> void:
+		remains.throw_oil(middle, push * 0.6 + Vector3.UP * 0.2, 6.5, 44, 1.2)
+		remains.blow_smoke(middle, push * 0.4, 14, 0.9, 1.9)
+		remains.burn(_under(middle), Vector3.UP, 2.1, 0.0)
+		remains.spill(middle + push * 0.8, 1.3)
+		remains.spill(middle + push * 2.2 + push.cross(Vector3.UP) * randf_range(-0.8, 0.8), 0.7)
+		remains.smolder(_under(middle) + Vector3.UP * 0.3, SMOLDER_SECONDS, 0.75, 0.22))
 
 
 ## It loses its lift; the rest comes when it crashes.
@@ -380,12 +391,13 @@ func _break_drone(drone: Drone, touch: Vector3, push: Vector3) -> void:
 	var side: StringName = &"shield_l" if (touch - drone.global_position).dot(drone.global_basis.x) < 0.0 else &"shield_r"
 	wreckage.throw(side, drone.wreck_transform(), push, touch)
 	_grind(touch, Vector3.UP * 0.4 - push * 0.3, 1.4)
-	remains.throw_metal(touch, push * 0.4 + Vector3.UP * 0.3, 7.5, 30, 8, 1.3)
-	remains.throw_cables(touch, push * 0.3 + Vector3.UP * 0.4, 5.5, 3, 0.8)
-	remains.throw_oil(touch, push * 0.4, 5.0, 18)
-	remains.blow_smoke(touch, push * 0.3, 6, 0.5, 1.3)
 	remains.smolder(Vector3.ZERO, FallingDrones.SECONDS, 0.5, 0.045, husk)
 	shake.add(0.35 * _nearness(touch))
+	_crumble(func() -> void:
+		remains.throw_metal(touch, push * 0.4 + Vector3.UP * 0.3, 7.5, 30, 8, 1.3)
+		remains.throw_cables(touch, push * 0.3 + Vector3.UP * 0.4, 5.5, 3, 0.8)
+		remains.throw_oil(touch, push * 0.4, 5.0, 18)
+		remains.blow_smoke(touch, push * 0.3, 6, 0.5, 1.3))
 
 
 func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
@@ -393,20 +405,24 @@ func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 	var place: Vector3 = at.origin
 	wreckage.break_up([&"body", &"shield_l", &"cannon", &"tank"] as Array[StringName], Drone.wreck_of(at), way, place, 0.7)
 	_grind(place, way + Vector3.UP * 0.8, 1.3)
-	remains.throw_metal(place, way * 0.5 + Vector3.UP * 0.6, 6.5, 26, 8, 0.9)
-	remains.throw_cables(place, way * 0.4 + Vector3.UP * 0.5, 4.5, 2, 0.8)
-	remains.throw_oil(place, way * 0.5 + Vector3.UP * 0.3, 5.0, 22)
-	remains.blow_smoke(place, way * 0.4 + Vector3.UP * 0.2, 6, 0.55, 1.4)
-	remains.burn(_under(place), Vector3.UP, 1.3, 0.0)
-	remains.spill(place + way * 0.5, 0.8)
-	remains.smolder(_under(place) + Vector3.UP * 0.2, SMOLDER_SECONDS * 0.7, 0.6, 0.25)
 	wreckage.touched.emit(place, 1.0)
 	shake.add(0.3 * _nearness(place))
+	_crumble(func() -> void:
+		remains.throw_metal(place, way * 0.5 + Vector3.UP * 0.6, 6.5, 26, 8, 0.9)
+		remains.throw_cables(place, way * 0.4 + Vector3.UP * 0.5, 4.5, 2, 0.8)
+		remains.throw_oil(place, way * 0.5 + Vector3.UP * 0.3, 5.0, 22)
+		remains.blow_smoke(place, way * 0.4 + Vector3.UP * 0.2, 6, 0.55, 1.4)
+		remains.burn(_under(place), Vector3.UP, 1.3, 0.0)
+		remains.spill(place + way * 0.5, 0.8)
+		remains.smolder(_under(place) + Vector3.UP * 0.2, SMOLDER_SECONDS * 0.7, 0.6, 0.25))
 
 
 func _on_shield_lost(part: StringName, from: Transform3D, enemy: Enemy) -> void:
 	var push: Vector3 = enemy.last_push.normalized()
 	wreckage.throw(part, from, push * 0.6, enemy.last_touch)
+	if enemy.health <= 0.0:
+		# All the rest comes with it.
+		return
 	remains.throw_metal(enemy.last_touch, Vector3.UP * 0.4, 5.0, 8, 4, 0.8)
 	remains.throw_cables(enemy.last_touch, Vector3.UP * 0.3, 4.0, 1, 0.7)
 
@@ -418,12 +434,14 @@ func _on_guardian_torn(piece: StringName, from: Transform3D, count: int, guardia
 	var ahead: Vector3 = -guardian.global_basis.z
 	for i: int in count:
 		var body: Node3D = wreckage.throw(piece, from.translated(Vector3.UP * 0.5 * i), out * 0.5 + ahead * 0.35, at, 0.9, 1.0)
-		remains.smolder(Vector3.ZERO, SMOLDER_SECONDS, 0.5, 0.2, body)
+		if body != null:
+			remains.smolder(Vector3.ZERO, SMOLDER_SECONDS, 0.5, 0.2, body)
 	_grind(at, out + Vector3.UP * 0.5, 2.6)
-	remains.throw_metal(at, out * 0.5 + ahead * 0.4, 9.0, 55, 20, 1.3, 1.6)
-	remains.throw_cables(at, out * 0.5 + ahead * 0.3, 6.0, 6, 1.7)
-	remains.throw_oil(at, out * 0.4 + ahead * 0.5, 7.0, 45, 1.7)
-	remains.blow_smoke(at, out * 0.5, 9, 1.1, 2.2)
+	_crumble(func() -> void:
+		remains.throw_metal(at, out * 0.5 + ahead * 0.4, 9.0, 55, 20, 1.3, 1.6)
+		remains.throw_cables(at, out * 0.5 + ahead * 0.3, 6.0, 6, 1.7)
+		remains.throw_oil(at, out * 0.4 + ahead * 0.5, 7.0, 45, 1.7)
+		remains.blow_smoke(at, out * 0.5, 9, 1.1, 2.2))
 	# From the hole that is left.
 	remains.smolder(guardian.to_local(at), INF, 0.6, 0.3, guardian)
 
@@ -666,6 +684,26 @@ func _do_what_is_late(delta: float) -> void:
 		what.call()
 
 
+## At once if it is the first one of the frame.
+func _crumble(what: Callable) -> void:
+	if _crumb_frame != Engine.get_process_frames() and _crumbs.is_empty():
+		_crumb_frame = Engine.get_process_frames()
+		what.call()
+	else:
+		_crumbs.append(what)
+		_crumb_rate = maxi(_crumb_rate, ceili(_crumbs.size() / float(CRUMB_FRAMES)))
+
+
+func _throw_crumbs() -> void:
+	if _crumbs.is_empty() or _crumb_frame == Engine.get_process_frames():
+		return
+	_crumb_frame = Engine.get_process_frames()
+	for i: int in mini(_crumbs.size(), _crumb_rate):
+		(_crumbs.pop_front() as Callable).call()
+	if _crumbs.is_empty():
+		_crumb_rate = CRUMBS_A_FRAME
+
+
 ## On the floor below, or there if there is none.
 func _under(at: Vector3) -> Vector3:
 	var under: float = remains.floor_under(at)
@@ -788,6 +826,8 @@ func _clear() -> void:
 func _sweep() -> void:
 	_late.clear()
 	_late_times.clear()
+	_crumbs.clear()
+	_crumb_frame = -1
 	wreckage.clear()
 	remains.clear()
 	falling.clear()

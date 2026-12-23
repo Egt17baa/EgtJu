@@ -19,6 +19,12 @@ const SECONDS: float = 7.0
 ## Slower than this for so long, it has stopped.
 const STILL: float = 0.12
 const STILL_SECONDS: float = 0.25
+## Slower than this, it can be left where it is if its body is needed.
+const SLOW: float = 1.0
+## Lying on what is not seen, it falls through it, and has this long to stop again.
+const LET_GO_SECONDS: float = 3.0
+## From a piece to what holds it, further than its own size.
+const HELD: float = 0.25
 const SPEED: float = 6.5
 const SPIN: float = 9.0
 const FALL: float = 2.0
@@ -41,12 +47,20 @@ const LOWEST: float = -20.0
 ## Set by the director.
 static var few_pieces: bool = false
 
-static var _items: Dictionary[StringName, int] = {}
+static var _shapes: Dictionary[StringName, Shape] = {}
 static var _material: ShaderMaterial
+
+
+## What each kind is like, at hand: asking the library for it takes longer than throwing it.
+class Shape:
+	var mesh: Mesh
+	var origin: Vector3
+	var size: Vector3
 
 
 class Piece:
 	var body: RigidBody3D
+	var box: BoxShape3D
 	var visual: MeshInstance3D
 	var kind: StringName
 	var age: float = INF
@@ -55,6 +69,8 @@ class Piece:
 	var touches: int = 0
 	var seed: float = 0.0
 	var paint: float = 0.0
+	## Only what is seen holds it.
+	var is_let_go: bool = false
 
 
 ## The ones of a kind that lie still.
@@ -70,16 +86,20 @@ class Pile:
 
 var _pieces: Array[Piece] = []
 var _next: int = 0
+## The last tick in which every body was taken by something new.
+var _full_tick: int = -1
 var _piles: Dictionary[StringName, Pile] = {}
+var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	_query.collision_mask = Level.LAYER_WORLD
 	if _material == null:
 		_prepare()
 	for i: int in BODIES:
 		_pieces.append(_add_piece())
-	for kind: StringName in _items:
+	for kind: StringName in _shapes:
 		_piles[kind] = _add_pile(kind)
 
 
@@ -104,27 +124,38 @@ func break_up(parts: Array[StringName], at: Transform3D, push: Vector3, touch: V
 		throw(kind, at, push, touch, power)
 
 
-## Gives back the body, which others can follow.
+## With fewer allowed, the ones that are too many sink.
+func apply_quality() -> void:
+	var most: int = RESTING_LOW if few_pieces else RESTING
+	for kind: StringName in _piles:
+		var pile: Pile = _piles[kind]
+		for i: int in range(most, pile.used):
+			pile.sunk[i] = maxf(pile.sunk[i], 0.0)
+			pile.is_sinking = true
+
+
+## Gives back the body, which others can follow, or null if every one is taken by what has
+## been thrown in this same tick.
 func throw(kind: StringName, at: Transform3D, push: Vector3, touch: Vector3 = Vector3.INF, power: float = 1.0,
 		paint: float = 0.0) -> Node3D:
-	var most: int = BODIES_LOW if few_pieces else BODIES
-	# The quality may have gone down.
-	_next %= most
-	var piece: Piece = _pieces[_next]
-	_next = (_next + 1) % most
-	if piece.age != INF and piece.speed.length() < 1.0:
-		_lay_down(piece)
-	var mesh: Mesh = PIECES.get_item_mesh(_items[kind])
+	var piece: Piece = _choose()
+	if piece == null:
+		return null
+	if piece.age != INF and piece.speed.length() < SLOW:
+		_leave(piece)
+	var shape: Shape = _shapes[kind]
 	var grown: float = at.basis.get_scale().x
-	var place: Vector3 = at * PIECES.get_item_mesh_transform(_items[kind]).origin
+	var place: Vector3 = at * shape.origin
 	piece.kind = kind
 	piece.age = 0.0
 	piece.still = 0.0
 	piece.touches = 0
 	piece.seed = randf()
 	piece.paint = paint
-	((piece.body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size = mesh.get_aabb().size * grown * FILL
-	piece.visual.mesh = mesh
+	piece.is_let_go = false
+	piece.body.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+	piece.box.size = shape.size * grown * FILL
+	piece.visual.mesh = shape.mesh
 	piece.visual.scale = Vector3.ONE * grown
 	piece.visual.set_instance_shader_parameter(&"seed", piece.seed)
 	piece.visual.set_instance_shader_parameter(&"painted", paint)
@@ -151,6 +182,7 @@ func lay(kind: StringName, at: Transform3D, paint: float = 0.0) -> void:
 
 
 func clear() -> void:
+	_full_tick = -1
 	for piece: Piece in _pieces:
 		if piece.age != INF:
 			_put_away(piece)
@@ -179,6 +211,29 @@ func moving() -> int:
 	return total
 
 
+## A free one, or the oldest that is almost still, or the oldest of all.
+func _choose() -> Piece:
+	if _full_tick == Engine.get_physics_frames():
+		return null
+	var most: int = BODIES_LOW if few_pieces else BODIES
+	var oldest: Piece = null
+	var is_slow: bool = false
+	for i: int in most:
+		# The quality may have gone down.
+		var at: int = (_next + i) % most
+		var piece: Piece = _pieces[at]
+		if piece.age == INF:
+			_next = (at + 1) % most
+			return piece
+		var slow: bool = piece.speed.length() < SLOW
+		if piece.age > 0.0 and (oldest == null or (slow and not is_slow) or (slow == is_slow and piece.age > oldest.age)):
+			oldest = piece
+			is_slow = slow
+	if oldest == null:
+		_full_tick = Engine.get_physics_frames()
+	return oldest
+
+
 func _follow(piece: Piece, delta: float) -> void:
 	piece.age += delta
 	var heat: float = HEAT * exp(-HEAT_RATE * piece.age)
@@ -199,7 +254,29 @@ func _follow(piece: Piece, delta: float) -> void:
 
 
 func _lay_down(piece: Piece) -> void:
-	_add_to_pile(piece.kind, piece.visual.global_transform, piece.seed, piece.paint)
+	if _is_held(piece):
+		_leave(piece)
+	elif piece.is_let_go:
+		# Stuck somewhere in the air.
+		_leave(piece, true)
+	else:
+		piece.is_let_go = true
+		piece.age = SECONDS - LET_GO_SECONDS
+		piece.still = 0.0
+		piece.body.collision_mask = Level.LAYER_WORLD
+		piece.body.sleeping = false
+		piece.body.linear_velocity += Vector3.DOWN
+
+
+## If there is something that is seen right under it.
+func _is_held(piece: Piece) -> bool:
+	_query.from = piece.body.global_position + Vector3.UP * 0.1
+	_query.to = piece.body.global_position + Vector3.DOWN * (piece.box.size.length() / 2.0 + HELD)
+	return not get_world_3d().direct_space_state.intersect_ray(_query).is_empty()
+
+
+func _leave(piece: Piece, sinks: bool = false) -> void:
+	_add_to_pile(piece.kind, piece.visual.global_transform, piece.seed, piece.paint, sinks)
 	_put_away(piece)
 
 
@@ -211,13 +288,14 @@ func _put_away(piece: Piece) -> void:
 	piece.body.process_mode = Node.PROCESS_MODE_DISABLED
 
 
-func _add_to_pile(kind: StringName, at: Transform3D, seed_value: float, paint: float) -> void:
+func _add_to_pile(kind: StringName, at: Transform3D, seed_value: float, paint: float, sinks: bool = false) -> void:
 	var pile: Pile = _piles[kind]
 	var most: int = RESTING_LOW if few_pieces else RESTING
 	pile.next %= most
 	var i: int = pile.next
 	pile.places[i] = at
-	pile.sunk[i] = -1.0
+	pile.sunk[i] = 0.0 if sinks else -1.0
+	pile.is_sinking = pile.is_sinking or sinks
 	pile.node.multimesh.set_instance_transform(i, at)
 	pile.node.multimesh.set_instance_custom_data(i, Color(seed_value, paint, 0.0, 0.0))
 	pile.next = (i + 1) % most
@@ -243,6 +321,11 @@ func _sink(pile: Pile, delta: float) -> void:
 		if pile.sunk[i] >= SINK_SECONDS:
 			at = Transform3D(Basis.from_scale(Vector3.ZERO), at.origin)
 		pile.node.multimesh.set_instance_transform(i, at)
+	# With fewer allowed, the last places are never used again.
+	var most: int = RESTING_LOW if few_pieces else RESTING
+	while pile.used > most and pile.sunk[pile.used - 1] >= SINK_SECONDS:
+		pile.used -= 1
+	pile.node.multimesh.visible_instance_count = pile.used
 
 
 func _add_piece() -> Piece:
@@ -254,7 +337,8 @@ func _add_piece() -> Piece:
 	piece.body.gravity_scale = FALL
 	piece.body.angular_damp = 1.2
 	var collider: CollisionShape3D = CollisionShape3D.new()
-	collider.shape = BoxShape3D.new()
+	piece.box = BoxShape3D.new()
+	collider.shape = piece.box
 	piece.body.add_child(collider)
 	piece.visual = MeshInstance3D.new()
 	piece.visual.material_override = _material
@@ -273,7 +357,7 @@ func _add_pile(kind: StringName) -> Pile:
 	pile.node.multimesh = MultiMesh.new()
 	pile.node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	pile.node.multimesh.use_custom_data = true
-	pile.node.multimesh.mesh = PIECES.get_item_mesh(_items[kind])
+	pile.node.multimesh.mesh = _shapes[kind].mesh
 	pile.node.multimesh.instance_count = RESTING
 	pile.node.multimesh.visible_instance_count = 0
 	pile.node.material_override = _material
@@ -287,7 +371,11 @@ func _add_pile(kind: StringName) -> Pile:
 
 static func _prepare() -> void:
 	for id: int in PIECES.get_item_list():
-		_items[StringName(PIECES.get_item_name(id))] = id
+		var shape: Shape = Shape.new()
+		shape.mesh = PIECES.get_item_mesh(id)
+		shape.origin = PIECES.get_item_mesh_transform(id).origin
+		shape.size = shape.mesh.get_aabb().size
+		_shapes[StringName(PIECES.get_item_name(id))] = shape
 	var whole: ShaderMaterial = load("res://assets/godot_tps_demo/materials/enemy.tres")
 	_material = whole.duplicate()
 	var shader: Shader = Shader.new()
