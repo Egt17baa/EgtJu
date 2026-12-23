@@ -3,6 +3,8 @@ render_mode unshaded, blend_add, shadows_disabled, fog_disabled, cull_disabled, 
 /// Sparks in the air: they rise, sway and fade by themselves.
 
 uniform vec3 color : source_color = vec3(1.0, 0.72, 0.36);
+/// From 0 to 1: they are sparks no longer, only dust in the light.
+uniform float asleep = 0.0;
 uniform float height = 14.0;
 
 varying float brightness;
@@ -23,5 +25,5 @@ void vertex() {
 
 void fragment() {
 	float away = clamp(1.0 - length(UV * 2.0 - 1.0), 0.0, 1.0);
-	ALBEDO = color * away * away * brightness;
+	ALBEDO = mix(color, vec3(0.3, 0.42, 0.5), asleep) * away * away * brightness;
 }

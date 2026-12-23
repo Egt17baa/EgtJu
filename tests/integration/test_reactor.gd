@@ -44,6 +44,122 @@ func test_the_reactor_stays_asleep() -> void:
 	_teardown()
 
 
+## It goes out before the eyes of the player, and then there is nothing orange left.
+func test_the_core_goes_out_while_it_is_watched() -> void:
+	await _setup()
+	_level.begin_shot(&"reactor_heart", &"close")
+	check_eq(_asleep(), 0.0, "awake")
+	_level.begin_shot(&"reactor_dims", &"close")
+	check_eq(_asleep(), 0.0, "it has not begun")
+	await _seconds(1.0)
+	check(_asleep() > 0.1 and _asleep() < 0.4, "little by little: %.2f" % _asleep())
+	await _seconds(1.2)
+	check_eq(_asleep(), 0.5, "halfway")
+	_level.begin_shot(&"reactor_dark", &"close")
+	check_eq(_asleep(), 0.5, "from there")
+	await _seconds(2.2)
+	_check_out()
+	_level.begin_shot(&"glove_in_cage", &"close")
+	_check_out()
+	_level.end_shots()
+	_check_awake()
+	_teardown()
+
+
+## After the credits it is already out, also in the first frame.
+func test_the_core_is_already_out_in_a_new_room() -> void:
+	for id: StringName in [&"reactor_dark", &"sentinel_visits"] as Array[StringName]:
+		await _setup()
+		_check_awake()
+		_level.begin_shot(id, &"close")
+		_check_out()
+		_level.end_shots()
+		_check_awake()
+		_teardown()
+
+
+## What the player does to the core only makes it weaker.
+func test_a_weaker_core_is_still_orange() -> void:
+	await _setup()
+	var energy: float = _core(&"energy")
+	for dim: float in [0.1, 0.2, 0.3] as Array[float]:
+		_level.dim = dim
+		check_near(_core(&"energy"), energy * (1.0 - 0.9 * dim), 0.001, "weaker")
+		check_eq(_asleep(), 0.0, "awake")
+		check_eq(_fire_lost(), 0.0, "and so is its light")
+	_teardown()
+
+
+func test_the_sentinel_only_visits_in_its_shot() -> void:
+	await _setup()
+	var visitor: Node3D = _level.get("_visitor")
+	check(not visitor.is_visible_in_tree(), "not while they play")
+	for id: StringName in [&"reactor_dark", &"sentinel_visits", &"glove_in_cage"] as Array[StringName]:
+		_level.begin_shot(id, &"close")
+		check_eq(visitor.is_visible_in_tree(), id == &"sentinel_visits", id)
+		if visitor.is_visible_in_tree():
+			_check_visit(visitor)
+	_level.begin_shot(&"sentinel_visits", &"close")
+	_level.end_shots()
+	check(not visitor.is_visible_in_tree(), "gone")
+	_teardown()
+
+
+## On its feet before the cage, and its light is in the picture, over the words.
+func _check_visit(visitor: Node3D) -> void:
+	var camera: Camera3D = Camera3D.new()
+	camera.fov = Cutscene.FOV
+	_level.add_child(camera)
+	camera.global_transform = _level.shot(&"sentinel_visits")
+	camera.make_current()
+	var light: CalmLight = visitor.find_children("*", "CalmLight", true, false)[0]
+	check(light.power == 1.0 and light.is_visible_in_tree(), "its light is on")
+	var size: Vector2 = tree.root.get_visible_rect().size
+	var at: Vector2 = camera.unproject_position(light.global_position)
+	check(not camera.is_position_behind(light.global_position) and Rect2(Vector2.ZERO, size * Vector2(1.0, 0.76)).has_point(at),
+			"seen at %s of %s" % [at, size])
+	camera.free()
+
+
+func _check_out() -> void:
+	check_eq(_asleep(), 1.0, "out")
+	check_eq(_core(&"energy"), 0.0, "no fire")
+	check_eq((_level.get("_halo_material") as ShaderMaterial).get_shader_parameter(&"strength"), 0.0, "no halo")
+	check_eq(_fire_lost(), 1.0, "nor its light on the room")
+	check_eq((_level.get("_core_lamp") as OmniLight3D).light_energy, 0.0, "nor on who is there")
+	check(_level.look.key.light_energy >= Reactor.KEY_ENERGY, "but it is not dark")
+
+
+func _check_awake() -> void:
+	check_eq(_asleep(), 0.0, "awake")
+	check_near(_core(&"energy"), Reactor.CORE_ENERGY, 0.001, "its fire")
+	check_eq(_fire_lost(), 0.0, "its light")
+	check_near((_level.get("_core_lamp") as OmniLight3D).light_energy, Reactor.CORE_LAMP_ENERGY, 0.001)
+
+
+func _asleep() -> float:
+	return _core(&"asleep")
+
+
+func _core(value: StringName) -> float:
+	return (_level.get("_core_material") as ShaderMaterial).get_shader_parameter(value)
+
+
+## The same in all the materials of the room.
+func _fire_lost() -> float:
+	var found: Array = []
+	for material: ShaderMaterial in _level.look.get("_materials") as Array[ShaderMaterial]:
+		if material.get_shader_parameter(&"fire_lost") not in found:
+			found.append(material.get_shader_parameter(&"fire_lost"))
+	check_eq(found.size(), 1, "all the same")
+	return found[0]
+
+
+func _seconds(seconds: float) -> void:
+	for i: int in roundi(seconds * 60.0):
+		await tree.process_frame
+
+
 func test_is_inside_knows_the_limits() -> void:
 	await _setup()
 	check(not _level.is_inside(Vector3(0, 0, -19)), "the pit is outside")

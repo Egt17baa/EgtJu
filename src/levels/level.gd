@@ -13,7 +13,7 @@ const LAYER_CAMERA: int = 64
 const BODY_RADIUS: float = 0.6
 ## An obstacle that starts above this lets everybody pass under it.
 const HEADROOM: float = 3.0
-## Side of what a sentinel covers when it lies on the floor.
+## Side of what a sentinel covers, also when it lies on the floor.
 const FALLEN_SIZE: float = 4.0
 const POINT_ATTEMPTS: int = 48
 const SOLID_MARK: String = "solid_"
@@ -258,9 +258,29 @@ func _add_extra(extra: Node3D, ids: Array[StringName]) -> void:
 
 ## A sentinel that has been beaten, on its side and with its lights out. Returns the robot.
 func _add_broken_sentinel(to: Node3D, at: Vector3, turn: float) -> Node3D:
+	return _add_sentinel(to, Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.BACK, Walker.FALLEN_ANGLE),
+			at + Vector3.UP * Walker.FALLEN_HEIGHT), 0.0)
+
+
+## One that means no harm: on its feet, with its cannon down and its cyan light. With no turn
+## it looks to the north.
+func _add_calm_sentinel(to: Node3D, at: Vector3, turn: float) -> void:
+	var robot: Node3D = _add_sentinel(to, Transform3D(Basis(Vector3.UP, PI + turn), at), 1.0)
+	var turret: TurretAim = TurretAim.new()
+	turret.pitch = Walker.CALM_PITCH
+	robot.get_node(^"Armature/Skeleton3D").add_child(turret)
+	var light: CalmLight = CalmLight.new(Walker.CALM_LIGHT_RADIUS)
+	light.position = Walker.CALM_LIGHT
+	robot.add_child(light)
+	var animator: AnimationPlayer = robot.get_node(^"AnimationPlayer")
+	animator.root_motion_track = ^"Armature/Skeleton3D:MASTER"
+	animator.play(&"Idle-cycle")
+
+
+## Only what is seen of it. power: of its eyes.
+func _add_sentinel(to: Node3D, stands: Transform3D, power: float) -> Node3D:
 	var robot: Node3D = Walker.ROBOT.instantiate()
-	robot.transform = Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.BACK, Walker.FALLEN_ANGLE),
-			at + Vector3.UP * Walker.FALLEN_HEIGHT)
+	robot.transform = stands
 	var skeleton: Skeleton3D = robot.get_node(^"Armature/Skeleton3D")
 	for part: Node in skeleton.get_children():
 		if part is MeshInstance3D:
@@ -271,10 +291,10 @@ func _add_broken_sentinel(to: Node3D, at: Vector3, turn: float) -> Node3D:
 	body.lod_bias = Enemy.LOD_BIAS
 	skeleton.add_child(body)
 	body.skeleton = ^".."
-	body.set_instance_shader_parameter(&"power", 0.0)
+	body.set_instance_shader_parameter(&"power", power)
 	to.add_child(robot)
 	var shadow: MeshInstance3D = Look.contact_shadow(Vector2.ONE * FALLEN_SIZE)
-	shadow.position += at
+	shadow.position += stands.origin * Vector3(1.0, 0.0, 1.0)
 	to.add_child(shadow)
 	return robot
 

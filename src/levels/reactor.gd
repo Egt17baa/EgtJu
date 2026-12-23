@@ -36,7 +36,19 @@ const GLOVE_HEIGHT: float = 1.55
 const GLOVE_ENERGY: float = 1.0
 const GLOVE_TURN: Basis = Basis(Vector3(0.9, 0.0, -0.43589), Vector3(0.26153, 0.8, 0.54), Vector3(0.34871, -0.6, 0.72))
 ## How asleep the reactor is from each shot on.
-const SLEEP_IN_SHOTS: Dictionary[StringName, float] = {&"reactor_dims": 0.5, &"reactor_dark": 1.0}
+const SLEEP_IN_SHOTS: Dictionary[StringName, float] = {&"reactor_dims": 0.5, &"reactor_dark": 1.0, &"sentinel_visits": 1.0}
+## For all of it, if it is seen going out.
+const SLEEP_SECONDS: float = 4.0
+## Once it sleeps, the only lights are the cold ones, and there are more of them.
+const ASLEEP_LIGHT: float = 1.15
+const ASLEEP_KEY: Color = Color(0.8, 0.92, 1.0)
+const CORE_LAMP_ENERGY: float = 3.0
+## Where the sentinel stands before the cage, turned a little so that its light is seen, and
+## who looks at it.
+const VISIT: Vector3 = Vector3(-1.5, 0.0, 4.6)
+const VISIT_TURN: float = -0.35
+const VISIT_CAMERA: Vector3 = Vector3(5.5, 1.8, 7.0)
+const VISIT_AIM: Vector3 = Vector3(-1.1, 2.3, -0.5)
 ## The shots of the story look up, where it is darker, except the ones of a face.
 const SHOT_LIGHT: float = 1.6
 const FACE_LIGHT: float = 1.1
@@ -57,7 +69,12 @@ var dim: float = 0.0:
 
 var _core_material: ShaderMaterial = ShaderMaterial.new()
 var _halo_material: ShaderMaterial = ShaderMaterial.new()
+var _dust_material: ShaderMaterial = ShaderMaterial.new()
+var _core_lamp: OmniLight3D
+## Of the shot that is on, and what is seen of it, which gets there little by little.
 var _sleep: float = 0.0
+var _seen_sleep: float = 0.0
+var _visitor: Node3D = Node3D.new()
 var _shot: StringName = &""
 
 
@@ -71,6 +88,13 @@ func _ready() -> void:
 	_add_markers()
 	_add_shots()
 	apply_quality(SettingsData.Quality.MEDIUM)
+	_shine()
+
+
+func _process(delta: float) -> void:
+	if _seen_sleep != _sleep:
+		_seen_sleep = move_toward(_seen_sleep, _sleep, delta / Engine.time_scale / SLEEP_SECONDS)
+		_shine()
 
 
 ## The room is round, and so is the pit.
@@ -98,9 +122,7 @@ func _add_lights() -> void:
 	look.environment.volumetric_fog_length = 60.0
 	# From the core, a little higher than it really is, so that shadows are not endless.
 	look.key.look_at_from_position(Vector3(0.0, 19.0, -19.0), Vector3(0.0, 0.0, 6.0))
-	look.key.light_color = AMBER.lerp(Color.WHITE, 0.9)
-	look.key.light_energy = KEY_ENERGY
-	look.add_lamp(CORE_POSITION + Vector3(0.0, 0.0, 3.0), AMBER.lerp(Color.WHITE, 0.25), 3.0, 48.0)
+	_core_lamp = look.add_lamp(CORE_POSITION + Vector3(0.0, 0.0, 3.0), AMBER.lerp(Color.WHITE, 0.25), CORE_LAMP_ENERGY, 48.0)
 	for side: float in [-1.0, 1.0] as Array[float]:
 		look.add_lamp(Vector3(side * 21.0, 9.0, -9.0), CYAN, 3.0, 30.0)
 	# Behind the player when looking at the core, to tell the characters from the dark.
@@ -139,11 +161,10 @@ func _add_core() -> void:
 
 ## Sparks that rise slowly all over the room. The graphics card moves them.
 func _add_dust() -> void:
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = DUST_SHADER
+	_dust_material.shader = DUST_SHADER
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2.ONE * 0.06
-	quad.material = material
+	quad.material = _dust_material
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 5
 	var specks: MultiMesh = MultiMesh.new()
@@ -207,7 +228,11 @@ func _add_shots() -> void:
 	_add_view_of(PEDESTAL + Vector3(0.0, 0.0, 3.0), "/close")
 	_add_stand([&"glove_in_cage", &"reactor_dims"], PEDESTAL + Vector3(0.0, 0.0, 1.5), CORE_POSITION)
 	_add_shot(&"glove_in_cage", PEDESTAL + Vector3(1.5, 2.0, 4.7), PEDESTAL + Vector3(-0.6, 3.9, -5.0))
-	_add_extra(_create_glove(), [&"glove_in_cage", &"reactor_dims", &"reactor_dark"])
+	_add_extra(_create_glove(), [&"glove_in_cage", &"reactor_dims", &"reactor_dark", &"sentinel_visits"])
+	# The one of the truce, if it is alive, comes to say good morning.
+	_add_shot(&"sentinel_visits", VISIT_CAMERA, VISIT_AIM)
+	_add_calm_sentinel(_visitor, VISIT, VISIT_TURN)
+	_add_extra(_visitor, [&"sentinel_visits"])
 
 
 func _add_view_of(feet: Vector3, ending: String) -> void:
@@ -229,6 +254,9 @@ func begin_shot(id: StringName, ending: StringName) -> void:
 	# Once it goes out, it stays like that for the rest of the story.
 	var is_awake: bool = id.is_empty() or (id == &"glove_in_cage" and _sleep == 0.0)
 	_sleep = 0.0 if id.is_empty() else maxf(_sleep, SLEEP_IN_SHOTS.get(id, 0.0))
+	# It is only seen going out if it was seen awake.
+	if id.is_empty() or _shot.is_empty():
+		_seen_sleep = _sleep
 	super(id, ending)
 	for extra: Node3D in _extras:
 		# Until then, they are still wearing it.
@@ -238,17 +266,29 @@ func begin_shot(id: StringName, ending: StringName) -> void:
 	core.position = CORE_POSITION + (Vector3.UP * 2.0 if is_free else Vector3.ZERO)
 	core.scale = Vector3.ONE * (1.2 if is_free else 1.0)
 	_shine()
+	if _visitor.visible:
+		clear_floor(VISIT, FALLEN_SIZE / 2.0)
+		clear_floor(VISIT.lerp(VISIT_CAMERA, 0.6), FALLEN_SIZE / 2.0)
+		clear_floor(VISIT, FALLEN_SIZE / 2.0)
 
 
 ## The core and all the lights, as this shot and what the core has lost ask for.
 func _shine() -> void:
-	var lost: float = maxf(_sleep, dim)
-	var fire: float = 1.35 if _shot == &"reactor_free" else 1.0 - 0.9 * lost
+	# While they play it only gets weaker: it is still orange. Asleep, nothing is.
+	var weak: float = dim * (1.0 - _seen_sleep)
+	var fire: float = 1.35 if _shot == &"reactor_free" else 1.0 - 0.9 * weak
+	# It is so bright that it would seem to go out only at the end.
+	fire *= (1.0 - _seen_sleep) ** 2.0
 	_core_material.set_shader_parameter(&"energy", CORE_ENERGY * fire)
+	_core_material.set_shader_parameter(&"asleep", _seen_sleep)
+	_dust_material.set_shader_parameter(&"asleep", _seen_sleep)
 	_halo_material.set_shader_parameter(&"strength", HALO_STRENGTH * fire)
+	_core_lamp.light_energy = CORE_LAMP_ENERGY * (1.0 - _seen_sleep)
 	var light: float = 1.0 if _shot.is_empty() else FACE_LIGHT if _shot == &"vega_face" else SHOT_LIGHT
-	look.dim(light * (1.0 - 0.2 * lost), 1.0 - 0.35 * lost)
-	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * lost)
+	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep), 1.0 - 0.35 * weak)
+	look.lose_fire(_seen_sleep)
+	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * weak)
+	look.key.light_color = AMBER.lerp(Color.WHITE, 0.9).lerp(ASLEEP_KEY, _seen_sleep)
 
 
 ## With the reactor asleep nobody is there any more: they are behind the camera.

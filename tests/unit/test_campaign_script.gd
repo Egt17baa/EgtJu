@@ -166,6 +166,7 @@ func _check_epilogue(shots: Array, ending: String, answer: String, phrase: Strin
 	check_eq(answers, ["glove_in_cage" if ending == "close" else "glove_glow", "vega_back"])
 	check(seconds >= 20.0 and seconds <= 40.0, "%s lasts %.1f s" % [ending, seconds])
 	check(is_repeated, "%s mirrors the opening" % ending)
+	check_eq("sentinel_visits" in ids, ending == "close" and answer == "truce/listen", "%s: it only comes if it is alive" % answer)
 	if ending == "close":
 		check("reactor_dark" in ids and ids.find("reactor_dark") < ids.find("glove_in_cage"), "it is what puts the core out")
 

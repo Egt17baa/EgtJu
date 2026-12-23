@@ -621,7 +621,7 @@
 					"shots": [
 						{"id": "vega_window", "seconds": 4.9, "speaker": "log", "text": "Voz desconocida, desde el agujero negro. Dice: «¿Adónde lleva?»", "ending": "close"},
 						{"id": "reactor_dark", "seconds": 4, "speaker": "log", "text": "Estación Horizonte. Sala del reactor. En calma.", "ending": "close"},
-						{"id": "reactor_dark", "seconds": 4, "speaker": "log", "text": "Un centinela ha entrado a dar los buenos días.", "ending": "close", "if": "truce/listen"},
+						{"id": "sentinel_visits", "seconds": 4, "speaker": "log", "text": "Un centinela ha entrado a dar los buenos días.", "ending": "close", "if": "truce/listen"},
 						{"id": "reactor_dark", "seconds": 4, "speaker": "log", "text": "Hoy nadie ha entrado a dar los buenos días.", "ending": "close", "if": "truce/fire"},
 						{"id": "rescue_ship", "seconds": 4, "speaker": "log", "text": "Nave Paciencia. Rumbo a casa. Estado: en calma.", "ending": "release"},
 						{"id": "glove_glow", "seconds": 4, "speaker": "ibarra", "text": "VEGA-7. Tu guante. Se ha encendido solo.", "ending": "release"},

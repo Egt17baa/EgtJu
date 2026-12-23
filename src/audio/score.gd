@@ -168,6 +168,7 @@ const CORE: Dictionary[StringName, float] = {
 	&"ending_close/reactor_dims": 0.4,
 	&"ending_close/reactor_dark": 0.0,
 	&"epilogue/reactor_dark": 0.0,
+	&"epilogue/sentinel_visits": 0.0,
 	&"cage_opened/cage_opens": 1.4,
 	&"cage_opened/reactor_free": 1.6,
 }

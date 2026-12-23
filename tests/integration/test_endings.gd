@@ -132,6 +132,38 @@ func test_skipping_does_nothing_while_they_walk() -> void:
 	await _teardown()
 
 
+## The epilogue of closing, left for the menu while the sentinel is there or with nobody. The core
+## and the room are as always in the game that comes next.
+func test_the_sleeping_core_stays_in_its_scene() -> void:
+	for answer: StringName in [&"listen", &"fire"] as Array[StringName]:
+		await _setup(Mode.BOTH)
+		_jump_to_choice()
+		_campaign.model.answers[&"truce"] = answer
+		_campaign.model.choose(&"close")
+		while _step() != &"epilogue":
+			_campaign.model.advance()
+		_campaign.call("_enter")
+		var seen: Array[StringName] = []
+		for i: int in 3:
+			seen.append(_campaign.cutscene.shot_id(i))
+		check_eq(seen, [&"vega_window", &"reactor_dark", &"sentinel_visits" if answer == &"listen" else &"reactor_dark"], answer)
+		for i: int in 60 * 20:
+			if _campaign.cutscene.get("_index") == 2:
+				break
+			await tree.process_frame
+		var reactor: Reactor = _session.arena as Reactor
+		check_eq((reactor.get("_visitor") as Node3D).is_visible_in_tree(), answer == &"listen", "%s: who is there" % answer)
+		check_eq(reactor.get("_seen_sleep"), 1.0, "%s: out" % answer)
+		_main.call("go_to_menu")
+		await _frames(3)
+		_main.call("start_endless")
+		await _frames(3)
+		reactor = _session.arena as Reactor
+		check(reactor != null and reactor.get("_seen_sleep") == 0.0, "%s: awake in another game" % answer)
+		check(reactor != null and not (reactor.get("_visitor") as Node3D).visible, "%s: and nobody visits" % answer)
+		await _teardown()
+
+
 ## The moment in which it becomes a scene: never a frame of the game without its camera, nor of
 ## the new place without the black.
 func _check_the_cut(ending: StringName, name: String) -> void:

@@ -27,6 +27,8 @@ uniform vec3 fill_light : source_color = vec3(0.0);
 uniform float light_energy = 1.0;
 uniform float reflection_energy = 1.0;
 uniform float lamp_energy = 1.0;
+/// From 0 to 1, how much of the orange fire that was baked with the rest is gone.
+uniform float fire_lost = 0.0;
 
 const float LIGHT_RANGE = 6.0;
 const float LIGHT_GAMMA = 2.2;
@@ -39,9 +41,22 @@ const float MAX_REFLECTION = 0.8;
 const float MAX_REFLECTION = 4.0;
 #endif
 const float SURROUNDINGS_LODS = 6.0;
+/// The light of the fire. In a level that has one, nothing else is redder than it is blue.
+const vec3 FIRE = vec3(1.0, 0.4, 0.08);
+/// What comes in its place, so that what only had the fire is not left in the dark.
+const vec3 AFTER_FIRE = vec3(0.09, 0.15, 0.2);
 
 vec3 decode_light(vec3 stored) {
 	return pow(stored, vec3(LIGHT_GAMMA)) * LIGHT_RANGE;
+}
+
+/// The same light without the part of it that came from the fire.
+vec3 without_fire(vec3 light) {
+	float fire = max(light.r - light.b, 0.0) / (FIRE.r - FIRE.b) * fire_lost;
+	vec3 left = max(light - fire * FIRE, vec3(0.0));
+	// Next to the fire the baked light was cut, and what is left would be green.
+	left.g = min(left.g, max(left.r, left.b));
+	return left + fire * AFTER_FIRE;
 }
 
 vec3 decode_direction(vec2 stored) {
@@ -75,6 +90,7 @@ vec3 reflection(vec3 from, vec3 ray, float blur) {
 	vec2 uv = vec2(atan(seen.x, -seen.z) / TAU + 0.5, acos(clamp(seen.y, -1.0, 1.0)) / PI);
 	vec3 found = textureLod(surroundings, uv, blur * SURROUNDINGS_LODS).rgb;
 	// Never so bright that it burns the floor, but with its color.
+	found = without_fire(found);
 	return found * min(1.0, MAX_REFLECTION / max(max(found.r, found.g), max(found.b, 0.001)));
 }
 
@@ -140,12 +156,14 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	if (emission_energy > 0.0) {
 		glow = texture(emission_map, UV).rgb * emission_energy * lamp_energy;
+		// The orange lamps take their light from there.
+		glow *= 1.0 - fire_lost * smoothstep(0.1, 0.4, (glow.r - glow.b) / max(glow.r, 0.001));
 	}
 	ALBEDO = albedo;
 	METALLIC = orm.b;
 	ROUGHNESS = orm.g;
 	AO = orm.r;
-	EMISSION = glow + baked(decode_light(light), flow, one_sided, plain, to_world * normal, to_world * VIEW,
+	EMISSION = glow + baked(without_fire(decode_light(light)), flow, one_sided, plain, to_world * normal, to_world * VIEW,
 			world_position, albedo, orm);
 	NORMAL = normal;
 }

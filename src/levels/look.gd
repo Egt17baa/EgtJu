@@ -188,5 +188,11 @@ func dim(light: float, lamps: float) -> void:
 		material.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
 
 
+## Takes away the orange light that a fire left on the fixed parts, from 0, none of it, to 1.
+func lose_fire(part: float) -> void:
+	for material: ShaderMaterial in _materials:
+		material.set_shader_parameter(&"fire_lost", part)
+
+
 func _is_forward_plus() -> bool:
 	return RenderingServer.get_current_rendering_method() == "forward_plus"
