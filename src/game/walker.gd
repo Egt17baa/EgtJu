@@ -10,6 +10,8 @@ extends Enemy
 signal shield_lost(part: StringName, from: Transform3D)
 ## Something was launched at it while it is calm. By itself that does nothing.
 signal provoked(at: Vector3)
+## While it is calm: it has gone down on its side.
+signal toppled(at: Vector3)
 
 enum State { FALLING, LANDING, WALKING, AIMING, SHOOTING, STAGGERED, CALM }
 
@@ -81,6 +83,8 @@ const CALM_PITCH: float = -0.9
 const CALM_LIGHT: Vector3 = Vector3(0.0, 1.35, 1.75)
 const CALM_LIGHT_RADIUS: float = 0.3
 const CALM_SPEED: float = 1.8
+## How broken it looks after one blow and after another.
+const CALM_WOUNDS: Array[float] = [0.4, 0.7]
 ## On its side: how the model lies on the floor, and how long it takes to get there.
 const FALLEN_ANGLE: float = 1.75
 const FALLEN_HEIGHT: float = 1.0
@@ -200,8 +204,9 @@ func wreck_transform() -> Transform3D:
 func _act(delta: float) -> void:
 	_state_time += delta
 	_become_solid()
-	_recover(delta)
-	_flicker(delta)
+	if state != State.CALM:
+		_recover(delta)
+		_flicker(delta)
 	match state:
 		State.FALLING:
 			_fall(delta)
@@ -258,6 +263,8 @@ func _be_calm(delta: float) -> void:
 func take_blow(at: Vector3) -> void:
 	_flash = 1.0
 	_state_time = 0.0
+	_be_marked(last_push.length(), global_position - last_push, at)
+	_skin.set_instance_shader_parameter(&"wound", CALM_WOUNDS[mini(_shields_lost, 1)])
 	_play(&"Damage_take1", 1.1)
 	damaged.emit(self, at)
 	if _shields_lost < SHIELD_LOSSES.size():
@@ -307,6 +314,7 @@ func _topple(delta: float) -> void:
 	_rig.transform = standing * Transform3D(Basis(Vector3.BACK, FALLEN_ANGLE * part), Vector3.UP * FALLEN_HEIGHT * part)
 	if _topple_time >= TOPPLE_SECONDS:
 		stepped.emit(global_position + Vector3.DOWN * CENTER, 0.8)
+		toppled.emit(global_position + Vector3.DOWN * CENTER)
 
 
 ## It is never lost: nothing moves it from where it is.

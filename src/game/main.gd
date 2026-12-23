@@ -256,6 +256,7 @@ func _add_spectacle() -> void:
 	vfx.player = _player
 	vfx.vortex = _vortex
 	vfx.rig = $World/CameraRig
+	vfx.cutscene = campaign.cutscene
 	vfx.uncovered.connect(_on_uncovered)
 	_world.add_child(vfx)
 	var audio: AudioDirector = AudioDirector.new()

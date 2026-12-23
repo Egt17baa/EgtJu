@@ -126,10 +126,10 @@ void fragment() {
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	EMISSION += rim_color * 0.55 * rim * rim * rim * power * (1.0 - alert);
 	EMISSION += alert_color * alert * alert * (0.1 + 1.4 * rim * rim) * (1.0 - is_core);
-	EMISSION += vec3(0.75, 0.9, 1.0) * flash * (0.1 + 0.55 * rim);
+	EMISSION += vec3(0.75, 0.9, 1.0) * flash * (0.03 + 0.4 * rim * rim);
 #ifdef WRECK
 	// Soot over bare metal: a dead thing, not another robot.
-	float soot = smoothstep(0.35, 0.65, clouds(place * 1.6 + grain * 19.0));
+	float soot = smoothstep(0.15, 0.8, clouds(place * 1.6 + grain * 19.0));
 	float scratch = smoothstep(0.55, 0.8, clouds(place * vec3(5.0, 17.0, 5.0) + grain * 7.0));
 	vec3 bare = vec3(0.34, 0.35, 0.37) * clamp(value * 5.0, 0.25, 1.0);
 	ALBEDO = mix(mix(ALBEDO * 0.75, bare, 0.35 + 0.65 * scratch), vec3(0.018, 0.017, 0.017), 0.15 + 0.75 * soot);

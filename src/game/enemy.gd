@@ -45,7 +45,7 @@ const LOD_BIAS: float = 0.06
 const MARKS: int = 4
 const MARK_NAMES: Array[StringName] = [&"mark_0", &"mark_1", &"mark_2", &"mark_3"]
 ## Radius of the mark of a hit, by the damage that it was meant to do.
-const MARK_RADIUS: Vector2 = Vector2(0.24, 0.55)
+const MARK_RADIUS: Vector2 = Vector2(0.34, 0.7)
 const HEAVY_HIT: float = 40.0
 ## Of the metal, until it is cold.
 const HEAT_SECONDS: float = 0.9
