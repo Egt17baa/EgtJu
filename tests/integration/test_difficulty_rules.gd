@@ -169,6 +169,23 @@ func test_everyone_gets_their_turn() -> void:
 	check_eq(most, 1, "one at a time")
 	var counts: Array = turns.values()
 	check((counts.min() as int) >= 4 and (counts.min() as int) * 4 >= (counts.max() as int), "a minute: %s" % [counts])
+	# A walker that waits for another one keeps its place.
+	_session.clear_enemies()
+	await _ticks(2)
+	var walkers: Array[Walker] = []
+	for i: int in 2:
+		var walker: Walker = _session.spawn_enemy(&"walker", Vector3(-4 + i * 8, 1.15, -8), 1.0)
+		walker.set_physics_process(false)
+		walker.ground = null
+		walkers.append(walker)
+	walkers[0].call("_start_charging", 9.0)
+	walkers[1].call("_enter", Walker.State.WALKING)
+	walkers[1].set("_walk_time", 60.0)
+	for i: int in 30:
+		walkers[1].sees_player = true
+		walkers[1].call("_walk", 1.0 / 60.0)
+		await tree.physics_frame
+	check((walkers[1].get("_waited") as int) >= 25 and not walkers[1].is_charging(), "it waits in the queue: %d" % walkers[1].get("_waited"))
 	_teardown()
 
 
@@ -390,7 +407,9 @@ func test_a_new_game_asks_and_a_saved_one_does_not() -> void:
 	check(menu.visible and not question.visible and _main.get("mode") == 0, "without an answer, back")
 	check_eq(tree.root.gui_get_focus_owner(), menu.get("_endless"), "where they were")
 	(menu.get("_endless") as NeonButton).pressed.emit()
+	Settings.set_process(false)
 	question.buttons[Difficulty.Level.MEDIUM_HARD].pressed.emit()
+	check(Settings.is_processing(), "it is going to be saved")
 	check_eq(_main.get("mode"), 1)
 	check_eq(_session.difficulty.level, Difficulty.Level.MEDIUM_HARD)
 	await _ticks(60)
