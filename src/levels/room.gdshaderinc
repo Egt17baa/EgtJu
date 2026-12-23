@@ -55,7 +55,8 @@ vec3 without_fire(vec3 light) {
 	float fire = max(light.r - light.b, 0.0) / (FIRE.r - FIRE.b) * fire_lost;
 	vec3 left = max(light - fire * FIRE, vec3(0.0));
 	// Next to the fire the baked light was cut, and what is left would be green.
-	left.g = min(left.g, max(left.r, left.b));
+	// With the fire on, not even a green light changes.
+	left.g = mix(left.g, min(left.g, max(left.r, left.b)), fire_lost);
 	return left + fire * AFTER_FIRE;
 }
 
