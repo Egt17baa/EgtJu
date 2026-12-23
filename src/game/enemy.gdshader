@@ -15,6 +15,9 @@ uniform vec3 alert_color : source_color = vec3(1.0, 0.05, 0.01);
 uniform vec3 rim_color : source_color = vec3(0.45, 0.68, 0.85);
 uniform vec3 dark_paint : source_color = vec3(0.2, 0.225, 0.27);
 uniform vec3 pale_paint : source_color = vec3(0.86, 0.84, 0.78);
+// Closer than this to the camera, in metres, it is between it and the player, whom it must
+// not hide: see CameraRig. 0: nobody is hidden.
+global uniform float veil_depth;
 
 // From 0 to 1: it is about to attack.
 instance uniform float alert = 0.0;
@@ -92,6 +95,19 @@ void vertex() {
 }
 
 #ifndef WRECK
+// Of a robot that is on top of the camera, what is still seen, and in how many metres it
+// becomes whole.
+const float LEAST = 0.1;
+const float VEIL_EDGE = 1.4;
+
+// Ordered 4x4 pattern, from 1/32 to 31/32, as in debris.gdshader.
+float dither(vec2 pixel) {
+	uvec2 p = uvec2(pixel) & uvec2(3u);
+	uint x = p.x ^ p.y;
+	uint rank = ((x & 1u) << 3u) | ((p.y & 1u) << 2u) | (x & 2u) | (p.y >> 1u);
+	return (float(rank) + 0.5) / 16.0;
+}
+
 // How burnt it is there, and how scraped around it.
 vec2 look_at(vec4 mark, float rough) {
 	if (mark.w <= 0.0) {
@@ -103,6 +119,12 @@ vec2 look_at(vec4 mark, float rough) {
 #endif
 
 void fragment() {
+#ifndef WRECK
+	if (-VERTEX.z < veil_depth
+			&& dither(FRAGCOORD.xy) > mix(LEAST, 1.0, smoothstep(veil_depth - VEIL_EDGE, veil_depth, -VERTEX.z))) {
+		discard;
+	}
+#endif
 	vec3 base = texture(albedo_map, UV).rgb;
 	vec3 orm = texture(orm_map, UV).rgb;
 	// The red paint, new or worn, turns into the other one with its scratches.

@@ -438,6 +438,28 @@ func _check_running_past_obstacles(pitch: float) -> void:
 	main.free()
 
 
+## What an enemy hides from the camera is seen through it: what is ahead of the player, never.
+func test_an_enemy_on_top_of_the_camera_does_not_hide_the_player() -> void:
+	var room: Node3D = await _add_walls([Rect2(-20, 0, 40, 1)] as Array[Rect2], false)
+	var player: Player = room.get_node("Player")
+	var rig: CameraRig = room.get_node("CameraRig")
+	player.look_pitch = 0.0
+	for away: float in [12.0, 2.0] as Array[float]:
+		# With the wall behind, the camera comes closer.
+		player.teleport(Vector3(0, 0, -away))
+		player.look_yaw = 0.0
+		await _ticks(2)
+		var forward: Vector3 = -rig.camera.global_basis.z
+		var depth: float = (player.global_position - rig.camera.global_position).dot(forward)
+		check(rig.veil_depth() > depth - 1.5, "%.1f m: seen through until the player, %.2f of %.2f" % [away, rig.veil_depth(), depth])
+		check(rig.veil_depth() < depth - 0.5, "%.1f m: whole beside them" % away)
+	var other: Camera3D = Camera3D.new()
+	room.add_child(other)
+	other.make_current()
+	check_eq(rig.veil_depth(), 0.0, "whole in the scenes")
+	room.free()
+
+
 ## In a room, 1.6 m is as close as the player gets to a wall. The shoulder fits there, and
 ## what is on the other side of the wall must not bring the camera to it.
 func test_a_wall_only_brings_the_camera_closer_from_behind() -> void:

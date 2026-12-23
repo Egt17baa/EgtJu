@@ -29,6 +29,9 @@ const ANTICIPATION_DIRECTIONS: int = 8
 ## From so close to a wall, the least angle puts it in front of the camera. In the rooms
 ## the player never gets there.
 const WALL_MARGIN: float = 0.25
+## The enemies do not bring the camera closer: they move too much. What is nearer to it than
+## the player, less this, is seen through. See enemy.gdshader.
+const VEIL_MARGIN: float = 0.9
 ## In metres per tick.
 const SHORTEN_STEP: float = 0.4
 const LENGTHEN_STEP: float = 0.2
@@ -154,6 +157,13 @@ func _show(fraction: float) -> void:
 	# The turn may have brought something in the way since the tick.
 	var free: float = _free_length(_arm.global_position, -_arm.global_basis.z)
 	camera.position.z = minf(lerpf(_last_length, _length, fraction), free)
+	RenderingServer.global_shader_parameter_set(&"veil_depth", veil_depth())
+
+
+## How far from the camera the enemies are seen through. The scenes have a camera of their
+## own, and there everybody is whole.
+func veil_depth() -> float:
+	return maxf(camera.position.z - VEIL_MARGIN, 0.0) if camera.is_current() else 0.0
 
 
 ## Goes straight to its place, without passing through the space in between.
