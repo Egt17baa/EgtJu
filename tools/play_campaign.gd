@@ -19,6 +19,8 @@ const CHOICE_SECONDS: float = 5.0
 const CREDITS_SECONDS: float = 12.0
 const OVER_SECONDS: float = 1.5
 const KEY_SECONDS: float = 0.3
+## Between two taps of who hurries the dialogues.
+const HASTY_TICKS: int = 40
 ## It says so if it wants to move and stays this long in the same place.
 const STILL_SECONDS: float = 6.0
 const STILL_DISTANCE: float = 1.0
@@ -36,6 +38,8 @@ var _hand: HandPlayer
 ## tells the other bot what to do.
 var _goals: GoalPlayer = GoalPlayer.new()
 var _auto_launch: bool = false
+## Taps through the truce until the warning is over, although it wants to listen.
+var _is_hasty: bool = false
 
 var _ending: StringName = &"close"
 ## What it answers to each question of the story. The rest get the first option.
@@ -85,6 +89,8 @@ func _ready() -> void:
 				_hand.is_touch = not value.begins_with("keys")
 			"--auto-launch":
 				_auto_launch = true
+			"--hasty":
+				_is_hasty = true
 			"--careless":
 				_is_careless = true
 			"--budget":
@@ -198,6 +204,7 @@ func _play() -> void:
 			if _hand != null:
 				_hand.never_launches = false
 				_hand.post = Vector3(step["start"][0], 0.0, step["start"][1])
+				_hand.steady_ticks = HASTY_TICKS if _is_hasty and _is_unwarned() else 0
 			_watch_player()
 		&"credits":
 			if _calm >= CREDITS_SECONDS:
@@ -212,6 +219,11 @@ func _play() -> void:
 		&"marks":
 			_set_idle(false)
 			_watch_player()
+
+
+## Until it has said what a second blow means, and a second more.
+func _is_unwarned() -> bool:
+	return (_campaign.truce.get("_time") as float) < (_campaign.truce.get("_counts_from") as float)
 
 
 func _set_idle(is_idle: bool) -> void:

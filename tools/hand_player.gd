@@ -31,6 +31,8 @@ var is_clumsy: bool = false
 var is_idle: bool = false
 ## Leaves it to the game while there are enemies.
 var never_launches: bool = false
+## If not 0, it does nothing but tap, once in so many ticks: as who hurries what is being said.
+var steady_ticks: int = 0
 var taps: int = 0
 ## Where it goes back to when it has nobody in sight: nobody will come to who does not move.
 var post: Vector3 = Vector3.INF
@@ -57,6 +59,9 @@ func side_key() -> Key:
 
 ## One tick of the game. can_play: they have the control.
 func play(delta: float, can_play: bool) -> void:
+	if can_play and steady_ticks > 0:
+		_tap_steadily()
+		return
 	if not can_play or is_idle:
 		let_go()
 		return
@@ -86,6 +91,27 @@ func let_go() -> void:
 	_late.clear()
 	_is_pressing = false
 	_ticks = 0
+
+
+func _tap_steadily() -> void:
+	_ticks -= 1
+	if _is_pressing and _ticks <= steady_ticks - PRESS_TICKS:
+		if is_touch:
+			_touch(false)
+		else:
+			_hold(accept_key(), false)
+		_is_pressing = false
+	if _ticks > 0:
+		return
+	let_go()
+	if is_touch:
+		_at = _home()
+		_touch(true)
+	else:
+		_hold(accept_key(), true)
+	taps += 1
+	_is_pressing = true
+	_ticks = steady_ticks
 
 
 ## The same finger drags to move and taps to launch, so it cannot do both at once.
