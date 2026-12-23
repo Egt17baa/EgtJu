@@ -160,16 +160,161 @@ func test_a_stronger_slow_motion_stays() -> void:
 	_teardown()
 
 
+## The frame of a blow began at the usual speed and ends at almost none: whoever needs real
+## seconds must not take it for many frames.
+func test_a_blow_does_not_stretch_the_real_seconds() -> void:
+	for ticks: int in [1, 2] as Array[int]:
+		await _setup()
+		Engine.physics_ticks_per_second = 60 * ticks
+		var where: String = "%d ticks in a frame" % ticks
+		var touch: TouchInput = TouchInput.new()
+		touch.is_one_handed = true
+		touch.assist = _main.get("_assist")
+		_main.get_node("World").add_child(touch)
+		_main.set("_input_source", touch)
+		_main.set("_is_playing", true)
+		_main.set_physics_process(true)
+		await _frames(2)
+		var finger: TouchInput.Finger = TouchInput.Finger.new(Vector2(300, 300))
+		(touch.get("_fingers") as Dictionary)[0] = finger
+		var stick: DesktopInput = DesktopInput.new()
+		_main.add_child(stick)
+		stick.set_process(false)
+		var haptics: Haptics = _vfx.haptics
+		haptics.is_handheld = true
+		haptics.device = func(_milliseconds: int, _amplitude: float) -> void: pass
+		Settings.data.vibration = true
+		await tree.process_frame
+		for i: int in ticks:
+			# The blow comes in the last one, after whoever reads the fingers.
+			await tree.physics_frame
+		var before: float = finger.seconds
+		_hurt()
+		check_near(Engine.time_scale, VfxDirector.HIT_SLOW_SCALE)
+		check_near(RealTime.of(1.0 / 60.0), 1.0 / 60.0, 0.0001, where)
+		var rest: float = haptics.get("_left")
+		check(rest > 0.0, "it vibrates")
+		# The first one is still that of the blow.
+		await _frames(2)
+		check(_vfx.shake.get("_trauma") as float > 0.5, "the shake is whole, %s" % where)
+		check(_vfx.shake.get("_kick_time") as float < 0.04, "and so is the kick")
+		check(rest - (haptics.get("_left") as float) < 0.04, "one vibration does not follow another too soon")
+		await _frames(4)
+		check(finger.seconds - before < 0.1, "nor has the finger been there so long: %.3f, %s" % [finger.seconds - before, where])
+		Engine.physics_ticks_per_second = 60
+		_teardown()
+
+
+## Its stick is held to turn while the blow comes.
+func test_a_blow_does_not_turn_the_view_of_a_stick() -> void:
+	await _setup()
+	_main.set("_is_playing", true)
+	_main.set_physics_process(true)
+	Input.action_press(&"look_right", 1.0)
+	await _frames(4)
+	var most: float = 0.0
+	var usual: float = 0.0
+	for i: int in 14:
+		var before: float = _player.look_yaw
+		if i == 4:
+			usual = most
+			await tree.physics_frame
+			_hurt()
+		await tree.process_frame
+		most = maxf(most, absf(angle_difference(before, _player.look_yaw)))
+	Input.action_release(&"look_right")
+	check(usual > 0.0, "it turns")
+	check(most < usual * 1.6, "as always: %.2f and %.2f degrees" % [rad_to_deg(usual), rad_to_deg(most)])
+	_teardown()
+
+
+## A blink of slow motion is only for the eyes.
+func test_a_blow_does_not_bend_the_sounds() -> void:
+	await _setup()
+	_hurt()
+	check_eq(AudioDirector.tempo(), 1.0, "a blow")
+	_vfx.warp.cancel()
+	_vfx.warp.slow(VfxDirector.SLOW_SCALE, VfxDirector.SLOW_SECONDS)
+	check(AudioDirector.tempo() < 0.8, "the last one of a wave")
+	_teardown()
+
+
+func test_the_slow_motion_that_takes_more_time_wins() -> void:
+	await _setup()
+	_hurt()
+	_session.multi_killed.emit(2, Vector3.ZERO)
+	check_near(Engine.time_scale, VfxDirector.STROKE_SLOW_SCALE, 0.001, "two at once after a blow")
+	_session.health = HealthModel.new()
+	_hurt()
+	check_near(Engine.time_scale, VfxDirector.STROKE_SLOW_SCALE, 0.001, "and a blow after two at once")
+	_teardown()
+
+
+func test_nothing_goes_on_when_the_control_is_lost() -> void:
+	await _setup()
+	_player.teleport(Vector3.ZERO)
+	_main.set("_is_playing", true)
+	await _ticks(5)
+	_hurt()
+	await _ticks(1)
+	_main.set("mode", 0)
+	_main.call("_refresh")
+	var at: Vector3 = _player.global_position
+	await _ticks(60)
+	check(_player.global_position.distance_to(at) < 0.01, "where they were")
+	_teardown()
+
+
 func test_the_whine_of_the_charge_ends_with_the_shot() -> void:
 	await _setup()
-	var whine: Callable = func() -> bool:
-		return _audio._voices.any(func(one: AudioStreamPlayer3D) -> bool:
-				return one.playing and one.stream == SoundBank.sound(&"robot_charge"))
-	_audio.play(&"robot_charge", Vector3(0, 1, -10))
-	_session.fire(Vector3(0, 1.4, 5), Vector3.BACK)
-	check(whine.call() as bool, "another one, far away")
-	_session.fire(Vector3(0, 1.4, -9), Vector3.BACK)
-	check(not (whine.call() as bool), "it would cover the shot")
+	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 0, -12)) as Walker
+	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(3, 5, -12)) as Drone
+	var other: Walker = _session.spawn_enemy(&"walker", Vector3(4, 0, -12)) as Walker
+	for enemy: Enemy in [walker, drone, other] as Array[Enemy]:
+		enemy.set_physics_process(false)
+	var whines: Callable = func() -> int:
+		return _audio._voices.filter(func(one: AudioStreamPlayer3D) -> bool:
+				return one.playing and one.stream == SoundBank.sound(&"robot_charge")).size()
+	walker.charging_started.emit(walker, 1.0)
+	await _ticks(6)
+	other.charging_started.emit(other, 1.0)
+	check_eq(whines.call(), 2)
+	drone.fired.emit(drone.to_global(Drone.MUZZLE), Vector3.BACK)
+	check_eq(whines.call(), 2, "a drone beside them has shot")
+	walker.fired.emit(Vector3(0, 1.8, -10), Vector3.BACK)
+	check_eq(whines.call(), 1, "it would cover the shot, and the other goes on")
+	other.fired.emit(Vector3(4, 1.8, -10), Vector3.BACK)
+	check_eq(whines.call(), 0)
+	_teardown()
+
+
+## A shot has its own bus and its own level, and the rest steps aside for a blow.
+func test_the_shot_of_a_walker_has_its_place_in_the_mix() -> void:
+	await _setup()
+	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 0, -12)) as Walker
+	walker.set_physics_process(false)
+	walker.fired.emit(Vector3(0, 1.8, -10.5), Vector3.BACK)
+	var voices: Array[AudioStreamPlayer3D] = _audio._voices
+	var shot: int = voices.rfind_custom(func(one: AudioStreamPlayer3D) -> bool:
+			return one.playing and one.stream == SoundBank.sound(&"cannon"))
+	check(shot != -1, "it is heard")
+	check_eq(voices[shot].bus, AudioMix.SHOTS)
+	check_near(voices[shot].volume_db, AudioDirector.LEVEL_DB + 2.0)
+	check_near(voices[shot].max_db, AudioDirector.LEVEL_DB + 2.0, 0.001, "also from near")
+	var body: int = voices.rfind_custom(func(one: AudioStreamPlayer3D) -> bool:
+			return one.playing and one.stream == SoundBank.sound(&"robot_shot"))
+	check_eq(voices[body].bus, AudioMix.EFFECTS)
+	check_near(voices[body].max_db, AudioDirector.LEVEL_DB, 0.001, "no more than the usual")
+	for bus: StringName in [AudioMix.MUSIC, AudioMix.EFFECTS] as Array[StringName]:
+		var index: int = AudioServer.get_bus_index(bus)
+		var aside: AudioEffectCompressor = null
+		for i: int in AudioServer.get_bus_effect_count(index):
+			var one: AudioEffectCompressor = AudioServer.get_bus_effect(index, i) as AudioEffectCompressor
+			if one != null and one.sidechain == AudioMix.BLOWS:
+				aside = one
+		check(aside != null, "%s steps aside" % bus)
+		check(aside.threshold >= -30.0 and aside.threshold <= -22.0, "only for a blow: %.0f dB" % aside.threshold)
+		check(aside.ratio >= 2.0 and aside.ratio <= 3.0, "and not to silence: %.1f" % aside.ratio)
 	_teardown()
 
 
@@ -196,6 +341,22 @@ func test_the_shots_leave_a_mark_where_they_hit() -> void:
 		_session.fire(Vector3(0, 3, -20), Vector3.BACK.rotated(Vector3.UP, i * 0.2 - 1.2), 1.6)
 	check_eq(_vfx.shot_bursts.playing(), 1)
 	check_eq(tree.get_node_count(), nodes, "nothing is made for a shot")
+	_teardown()
+
+
+func test_nothing_is_left_for_the_next_place() -> void:
+	await _setup()
+	_player.teleport(Vector3(20, 0, 0))
+	_session.fire(Vector3(0, 1.4, -26), Vector3.FORWARD)
+	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 0, -12)) as Walker
+	walker.hit(1000.0, Vector3(0, 1.5, 5))
+	await _ticks(30)
+	check(_vfx.remains.marks.count() > 0 and _vfx.wreckage.count() > 0, "a mess")
+	_session.go_to(&"dock")
+	check_eq(_vfx.remains.marks.count(), 0, "marks")
+	check_eq(_vfx.remains.splinters.count(), 0, "chips")
+	check_eq(_vfx.wreckage.count(), 0, "pieces")
+	check((_vfx.get("_late") as Array).is_empty(), "nor what was to come")
 	_teardown()
 
 
@@ -268,6 +429,49 @@ func test_the_recoil_does_not_move_the_aim() -> void:
 	(guardian.get("_recoil") as Array[float])[0] = Guardian.RECOIL
 	guardian.call("_apply_pose")
 	check((guardian.call("_muzzle", 0) as Vector3).distance_to(before) < 0.001, "nor that of the guardian")
+	_teardown()
+
+
+## The chest does move with each shot, and the cannons with it: only a little.
+func test_a_whole_volley_goes_where_it_should() -> void:
+	await _setup()
+	_session.is_harmless = true
+	_player.teleport(Vector3(0, 0, 14))
+	var guardian: Guardian = _session.spawn_enemy(&"guardian") as Guardian
+	await _ticks(5)
+	guardian.set("phase", 3)
+	guardian.global_position = Vector3(0, guardian.global_position.y, -6)
+	var origins: Array[Vector3] = []
+	var most: Array[float] = [0.0, 0.0]
+	guardian.fired.connect(func(from: Vector3, direction: Vector3) -> void:
+		origins.append(from)
+		var target: Vector3 = from.direction_to(_player.vortex_center())
+		most[1] = maxf(most[1], direction.angle_to(target)))
+	guardian.call("_begin", Guardian.Attack.VOLLEY)
+	var shots: int = Guardian.VOLLEY_SHOTS[2]
+	for i: int in 400:
+		if origins.size() == shots:
+			break
+		await tree.physics_frame
+	check_eq(origins.size(), shots)
+	for i: int in range(2, origins.size()):
+		most[0] = maxf(most[0], origins[i].distance_to(origins[i % 2]))
+	check(most[0] < 0.35, "each cannon shoots from where it did: %.2f m" % most[0])
+	check(most[1] < 0.01, "at who stands still: %.3f" % most[1])
+	_teardown()
+
+
+func test_the_recoil_of_a_drone_comes_back() -> void:
+	await _setup()
+	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(0, 4, -12)) as Drone
+	drone.set_physics_process(false)
+	var model: Node3D = drone.get("_model")
+	drone.call("_shoot")
+	drone.call("_pose", STEP)
+	check(model.position.z > Drone.RECOIL * 0.5, "back: %.2f" % model.position.z)
+	for i: int in 45:
+		drone.call("_pose", STEP)
+	check(model.position.z < 0.02, "and where it was: %.2f" % model.position.z)
 	_teardown()
 
 
