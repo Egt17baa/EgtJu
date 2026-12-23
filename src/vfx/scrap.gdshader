@@ -111,6 +111,6 @@ void fragment() {
 	ROUGHNESS = 0.42;
 #endif
 	// Yellow and dim: only what attacks is red.
-	EMISSION = vec3(1.0, 0.66, 0.22) * hot;
+	EMISSION = vec3(1.0, 0.66, 0.22) * hot * 0.5;
 #endif
 }

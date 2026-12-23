@@ -63,6 +63,8 @@ func add(first: Vector3, third: Vector3, at: Vector3, seconds: float = NEVER, cu
 
 
 func clear() -> void:
+	# From the beginning, so that it never gets too long to be exact.
+	clock = 0.0
 	_next = 0
 	_used = 0
 	multimesh.visible_instance_count = 0

@@ -88,6 +88,8 @@ var session: GameSession
 var player: Player
 var vortex: Vortex
 var rig: CameraRig
+## Of the story; null if there is none.
+var cutscene: Cutscene
 ## Everything has been drawn once.
 var is_warm: bool = false
 var black_hole: BlackHole = BlackHole.new()
@@ -168,6 +170,8 @@ func _ready() -> void:
 	session.scraped.connect(_on_scraped)
 	session.multi_killed.connect(_on_multi_killed)
 	session.place_changed.connect(_on_place_changed)
+	if cutscene != null:
+		cutscene.shot_started.connect(_on_shot_started)
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
 	_start_warm_up()
@@ -264,7 +268,6 @@ func _on_impacted(piece: Debris, target: Node3D, at: Vector3) -> void:
 	shake.add((0.2 + 0.25 * weight) * _nearness(at))
 	if Enemy.of(target) != null:
 		# What matters is what it does to the metal: see _on_enemy_damaged().
-		_sparks(at, back * 0.7 + Vector3.UP * 0.4, 0.3 + 0.2 * weight, color)
 		_light(at, color, 2.0, 5.0, 0.15)
 		_ring(at, back, 0.7 + 0.5 * weight, color, 0.2)
 		return
@@ -340,6 +343,7 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 		enemy.died.connect(_on_enemy_died)
 	if enemy is Walker:
 		(enemy as Walker).shield_lost.connect(_on_shield_lost.bind(enemy))
+		(enemy as Walker).toppled.connect(_on_toppled)
 
 
 ## What it is made of comes out. The light comes later: see _on_enemy_killed().
@@ -356,7 +360,7 @@ func _on_enemy_died(enemy: Enemy, _at: Vector3) -> void:
 func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
 	var middle: Vector3 = enemy.global_position
 	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch)
-	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 2.0)
+	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 1.5)
 	# Through it, and back from where it was hit.
 	remains.throw_metal(middle, push * 0.7 + Vector3.UP * 0.3, 8.5, 45, 14, 1.0)
 	remains.throw_metal(touch, Vector3.UP * 0.4 - push * 0.5, 6.0, 26, 8, 1.4)
@@ -463,6 +467,14 @@ func _on_stepped(at: Vector3, weight: float) -> void:
 		(shockwaves.next() as Shockwave).play_blast(at + Vector3.UP * 0.1, 3.0 + 6.0 * weight, PALE * 0.5, 0.5, false)
 
 
+## The one of the truce, on its side. It breaks no further: it still has to be known.
+func _on_toppled(at: Vector3) -> void:
+	remains.throw_metal(at + Vector3.UP * 0.4, Vector3.UP * 0.6, 3.5, 14, 5, 0.3)
+	remains.throw_oil(at + Vector3.UP * 0.5, Vector3.UP * 0.4, 2.5, 14)
+	remains.spill(at, 0.9)
+	remains.blow_smoke(at + Vector3.UP * 0.4, Vector3.UP * 0.3, 5, 0.7, 1.6)
+
+
 ## Red, as every mark that an attack leaves.
 func _on_struck(at: Vector3, radius: float) -> void:
 	_sparks(at + Vector3.UP * 0.3, Vector3.UP, 1.0 + radius * 0.25, Projectile.COLOR)
@@ -478,7 +490,7 @@ func _on_scraped(at: Vector3, way: Vector3) -> void:
 
 
 func _on_multi_killed(_count: int, at: Vector3) -> void:
-	_ring(at, Vector3.UP, 7.0, CYAN, 0.5)
+	_later(LATE_LIGHT, func() -> void: _ring(at, Vector3.UP, 7.0, CYAN, 0.5))
 	shake.add(0.4)
 	if not session.is_over:
 		warp.slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
@@ -494,9 +506,11 @@ func _on_guardian_staggered(at: Vector3) -> void:
 
 
 func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
-	var at: Vector3 = guardian.aim_node().global_position
-	_burst(at, 2.0, 14.0, CYAN, PALE, FLASH_SMALL)
-	_strike_around(at, 8, 9.0)
+	# After what it loses: see _on_guardian_torn().
+	_later(LATE_LIGHT_LAST, func() -> void:
+		var at: Vector3 = guardian.aim_node().global_position
+		_burst(at, 2.0, 14.0, CYAN, PALE, FLASH_SMALL)
+		_strike_around(at, 8, 9.0))
 	shake.add(1.0)
 	warp.slow(SLOW_SCALE, SLOW_SECONDS)
 
@@ -590,6 +604,14 @@ func _on_place_changed() -> void:
 	_apply_settings()
 	if is_warm:
 		_sweep()
+
+
+## The scenes place their own fallen ones, whole enough to be known, and nothing can be
+## between them and the camera. The marks, the chips and the oil stay.
+func _on_shot_started(index: int) -> void:
+	if index == 0:
+		wreckage.clear()
+		falling.clear()
 
 
 func _tint(piece: Debris) -> Color:

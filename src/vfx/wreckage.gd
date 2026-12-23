@@ -28,7 +28,7 @@ const FILL: float = 0.75
 const HIT_REACH: float = 1.7
 ## Of its speed when it breaks up, what each part keeps; all of it if it is not here.
 const WEIGHTS: Dictionary[StringName, float] = {&"body": 0.5, &"arm_l": 0.85, &"arm_r": 0.85}
-const HEAT: float = 0.4
+const HEAT: float = 0.25
 const HEAT_RATE: float = 1.8
 ## A change of speed smaller than this is not a blow, and one of this much is the heaviest.
 const TOUCH: Vector2 = Vector2(1.6, 9.0)

@@ -1,0 +1,348 @@
+extends TestCase
+## What the enemies are made of: each hit leaves its mark, and they come apart into matter
+## that stays. None of it changes the rules.
+
+const STEP: float = 1.0 / 60.0
+
+var _record_path: String = "user://test_breaking_%d.cfg" % OS.get_process_id()
+var _main: Node
+var _session: GameSession
+var _player: Player
+var _vortex: Vortex
+var _vfx: VfxDirector
+var _audio: AudioDirector
+
+
+func test_a_hit_leaves_its_mark_where_it_was() -> void:
+	await _setup()
+	for kind: StringName in [&"walker", &"drone"] as Array[StringName]:
+		var enemy: Enemy = _spawn(kind, 0.0)
+		var from: Vector3 = enemy.global_position + Vector3(0, 0.3, 8)
+		var chips: int = _vfx.remains.splinters.count()
+		enemy.hit(12.0, from, enemy.global_position + Vector3(0.2, 0.2, 1.0))
+		check_eq(enemy.marks.size(), 1, kind)
+		check(enemy.last_touch.distance_to(enemy.global_position + Vector3(0.2, 0.2, 1.0)) < 0.9,
+				"%s: on its metal: %s" % [kind, enemy.last_touch - enemy.global_position])
+		check(enemy.last_touch.z > enemy.global_position.z, "on the side of the blow")
+		check(_vfx.remains.splinters.count() > chips, "chips fly off")
+		var small: float = enemy.marks[0].w
+		for i: int in 6:
+			enemy.health = enemy.max_health
+			enemy.hit(20.0, from)
+		check_eq(enemy.marks.size(), Enemy.MARKS, "never more than it can show")
+		check(enemy.marks[0].w > small, "and the harder, the larger")
+		_session.clear_enemies()
+		await _ticks(1)
+	_teardown()
+
+
+func test_it_looks_broken_before_it_breaks() -> void:
+	await _setup()
+	for kind: StringName in [&"walker", &"drone"] as Array[StringName]:
+		var enemy: Enemy = _spawn(kind, 0.0)
+		await _ticks(30)
+		var skin: GeometryInstance3D = enemy.get("_skin")
+		enemy.hit(1.0, enemy.global_position + Vector3(0, 0, 8))
+		await _ticks(60)
+		check_near(skin.get_instance_shader_parameter(&"wound") as float, 1.0 / enemy.max_health, 0.02)
+		check(not (enemy.get("_is_faint") as bool), "%s: whole" % kind)
+		enemy.health = enemy.max_health * 0.4
+		enemy.hit(0.5, enemy.global_position + Vector3(0, 0, 8))
+		check(skin.get_instance_shader_parameter(&"wound") as float > 0.55, "burnt")
+		var changes: int = 0
+		var was: bool = false
+		for i: int in 120:
+			await tree.physics_frame
+			if enemy.get("_is_faint") as bool != was:
+				was = not was
+				changes += 1
+		check(changes >= 3 and changes <= 12, "%s: its lights fail, not more than three times a second: %d" % [kind, changes])
+		enemy.call("_start_charging", 1.0)
+		await _ticks(2)
+		check(not (enemy.get("_is_faint") as bool), "but never those of a warning")
+		_session.clear_enemies()
+		await _ticks(1)
+	_teardown()
+
+
+func test_time_holds_its_breath_when_one_breaks() -> void:
+	await _setup()
+	_spawn(&"walker", 6.0)
+	_kill(_spawn(&"walker", 0.0))
+	check_near(Engine.time_scale, VfxDirector.HOLD_SCALE)
+	var frames: int = 0
+	while Engine.time_scale < 1.0 and frames < 60:
+		await tree.process_frame
+		frames += 1
+	check(frames <= 13, "%d frames" % frames)
+	_session.set("_multi_kill_time", 0.0)
+	_kill(_spawn(&"walker", 0.0))
+	check_eq(Engine.time_scale, 1.0, "not again so soon")
+	await _ticks(60)
+	# One and one, and not two at once.
+	_session.set("_multi_kill_time", 0.0)
+	Settings.data.reduce_flashes = true
+	Settings.apply()
+	_kill(_spawn(&"walker", 0.0))
+	check_eq(Engine.time_scale, 1.0, "not with reduced flashes")
+	_teardown()
+
+
+func test_the_matter_comes_before_the_light() -> void:
+	await _setup()
+	_spawn(&"walker", 6.0)
+	_vfx.call("_clear")
+	_kill(_spawn(&"walker", 0.0))
+	check(_vfx.wreckage.count() >= 7, "its parts: %d" % _vfx.wreckage.count())
+	for swarm: Swarm in [_vfx.remains.splinters, _vfx.remains.bolts, _vfx.remains.drops, _vfx.remains.cables,
+			_vfx.remains.smoke, _vfx.remains.marks] as Array[Swarm]:
+		check(swarm.count() > 0, "swarm %d" % swarm.get_index())
+	check_eq(_vfx.bolts.playing(), 0, "no energy hides them")
+	check(_light_power() < 2.5, "nor any light")
+	var ticks: int = 0
+	while _vfx.bolts.playing() == 0 and ticks < 90:
+		await tree.physics_frame
+		ticks += 1
+	check(ticks >= 12 and ticks < 40, "it comes later: %d ticks" % ticks)
+	_teardown()
+
+
+func test_a_drone_falls_before_it_breaks() -> void:
+	await _setup()
+	_spawn(&"walker", 6.0)
+	var drone: Enemy = _spawn(&"drone", 0.0)
+	var high: float = drone.global_position.y
+	_kill(drone)
+	check_eq(_vfx.falling.falling(), 1)
+	check_eq(_vfx.wreckage.count(), 1, "only what the blow has torn off")
+	var place: Array[Vector3] = []
+	_vfx.falling.crashed.connect(func(at: Transform3D, _speed: Vector3) -> void: place.append(at.origin))
+	await _until(func() -> bool: return not place.is_empty(), 200)
+	check(not place.is_empty() and place[0].y < 0.9 and high > 2.0, "down to the floor")
+	check_eq(_vfx.falling.falling(), 0)
+	check(_vfx.wreckage.count() >= 4, "and there it breaks")
+	_teardown()
+
+
+func test_what_is_left_stays_and_costs_nothing() -> void:
+	await _setup()
+	_spawn(&"walker", 6.0)
+	_kill(_spawn(&"walker", 0.0))
+	var pieces: int = _vfx.wreckage.count()
+	await _until(func() -> bool: return _vfx.wreckage.moving() == 0, roundi((Wreckage.SECONDS + 1.0) * 60.0))
+	await _ticks(60 * 20)
+	check_eq(_vfx.wreckage.moving(), 0, "nothing left for the physics")
+	check_eq(_vfx.wreckage.count(), pieces, "all of them are there")
+	check(_vfx.remains.splinters.count() >= 60, "and the chips: %d" % _vfx.remains.splinters.count())
+	for pile: Wreckage.Pile in (_vfx.wreckage.get("_piles") as Dictionary).values():
+		for i: int in pile.used:
+			check(pile.places[i].origin.y > -0.2 and pile.places[i].origin.y < 2.5, "on the floor: %.2f" % pile.places[i].origin.y)
+	_teardown()
+
+
+## Nobody trips over it, and no shot stops there.
+func test_nothing_of_it_is_in_the_way() -> void:
+	await _setup()
+	_kill(_spawn(&"walker", 0.0))
+	await _ticks(2)
+	for body: Node in _vfx.wreckage.find_children("*", "RigidBody3D", true, false):
+		check_eq((body as RigidBody3D).collision_layer, 0)
+		check_eq((body as RigidBody3D).collision_mask & (Level.LAYER_WORLD | Level.LAYER_BARRIER | 0),
+				(body as RigidBody3D).collision_mask, "and it meets only the place")
+	_teardown()
+
+
+## An endless run: what there is never grows.
+func test_a_long_run_does_not_grow() -> void:
+	await _setup()
+	_session.is_harmless = true
+	for i: int in 8:
+		_kill(_spawn(&"walker" if i % 2 == 0 else &"drone", (i % 5) * 2.0 - 4.0))
+		await _ticks(8)
+	await _ticks(60)
+	var nodes: int = tree.get_node_count()
+	var objects: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var resources: int = int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
+	for i: int in 120:
+		_kill(_spawn(&"walker" if i % 2 == 0 else &"drone", (i % 5) * 2.0 - 4.0))
+		await _ticks(8)
+	await _ticks(180)
+	check(tree.get_node_count() <= nodes + 4, "nodes: %d and %d" % [nodes, tree.get_node_count()])
+	var more: int = int(Performance.get_monitor(Performance.OBJECT_COUNT)) - objects
+	check(more < 60, "objects: %d more" % more)
+	check(int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)) <= resources + 4, "resources")
+	check(_vfx.remains.splinters.count() > 700, "and the room is full of it: %d" % _vfx.remains.splinters.count())
+	check((_vfx.get("_late") as Array).size() < 4, "nothing piles up")
+	check((_vfx.remains.get("_fumes") as Array).size() < 64, "nor does the smoke")
+	_teardown()
+
+
+func test_low_quality_leaves_less() -> void:
+	await _setup()
+	_kill(_spawn(&"walker", 0.0))
+	var much: int = _vfx.remains.splinters.count()
+	_vfx.call("_clear")
+	Settings.data.quality = SettingsData.Quality.LOW
+	Settings.apply()
+	_kill(_spawn(&"walker", 0.0))
+	var few: int = _vfx.remains.splinters.count()
+	check(few > 5 and few < much / 2.0, "%d and %d" % [few, much])
+	check(_vfx.remains.splinters.limit < 400, "at most")
+	_teardown()
+
+
+func test_each_phase_tears_something_from_the_guardian() -> void:
+	await _setup()
+	var guardian: Guardian = _session.spawn_enemy(&"guardian") as Guardian
+	_session.is_harmless = true
+	await _ticks(20)
+	var torn: Array[StringName] = []
+	guardian.torn.connect(func(piece: StringName, _from: Transform3D, _count: int) -> void: torn.append(piece))
+	for phase: int in [2, 3]:
+		var before: int = _vfx.wreckage.count()
+		var had: int = torn.size()
+		for i: int in 40:
+			if guardian.phase == phase:
+				break
+			guardian.is_open = true
+			guardian.hit(60.0, _player.vortex_center(), guardian.aim_node().global_position)
+			await _ticks(1)
+		check_eq(guardian.phase, phase)
+		check(torn.size() > had, "phase %d" % phase)
+		check(_vfx.wreckage.count() > before, "and it falls to the floor")
+		await _ticks(200)
+	_teardown()
+
+
+## The scenes show it whole, down or burst, whatever happened in the fight.
+func test_the_story_finds_the_guardian_as_it_wants_it() -> void:
+	await _setup()
+	_session.stage_guardian(&"standing")
+	var guardian: Guardian = _session.guardian
+	check_eq(_missing(guardian), 0, "before the fight")
+	_session.stage_guardian(&"down")
+	check_eq(_missing(guardian), 4, "after it")
+	_session.stage_guardian(&"standing")
+	check_eq(_missing(guardian), 0, "and again")
+	_teardown()
+
+
+func test_the_scenes_find_the_floor_clear() -> void:
+	await _setup()
+	_kill(_spawn(&"walker", 0.0))
+	_kill(_spawn(&"drone", 3.0))
+	await _ticks(20)
+	var cutscene: Cutscene = _vfx.cutscene
+	check(cutscene != null, "it is listened to")
+	for told: Dictionary in cutscene.shot_started.get_connections():
+		if (told["callable"] as Callable).get_object() != _vfx:
+			cutscene.shot_started.disconnect(told["callable"] as Callable)
+	cutscene.shot_started.emit(0)
+	check_eq(_vfx.wreckage.count() + _vfx.falling.falling(), 0, "no large pieces")
+	check(_vfx.remains.marks.count() > 0, "but the stains are there")
+	_kill(_spawn(&"walker", 0.0))
+	cutscene.shot_started.emit(1)
+	check(_vfx.wreckage.count() > 0, "nothing goes while somebody looks")
+	_teardown()
+
+
+## A crowd of pieces is heard as a few.
+func test_the_pieces_are_heard_to_fall() -> void:
+	await _setup()
+	var clink: AudioStreamWAV = SoundBank.sound(&"clink")
+	var heard: Array[int] = [0, 0]
+	_vfx.wreckage.touched.connect(func(_at: Vector3, _weight: float) -> void: heard[0] += 1)
+	for i: int in 3:
+		_kill(_spawn(&"walker", i * 3.0 - 3.0))
+	var most: int = 0
+	for i: int in 120:
+		await tree.physics_frame
+		most = maxi(most, _audio._voices.filter(func(one: AudioStreamPlayer3D) -> bool:
+				return one.playing and one.stream == clink).size())
+	check(heard[0] > 10, "they do touch the floor: %d" % heard[0])
+	check(most >= 1 and most <= AudioDirector.CLINKS, "%d at once" % most)
+	_teardown()
+
+
+func _light_power() -> float:
+	var power: float = 0.0
+	for item: Effect in _vfx.lights.items:
+		power = maxf(power, item.get("_energy") as float if item.is_playing() else 0.0)
+	return power
+
+
+func _missing(guardian: Guardian) -> int:
+	var skeleton: Skeleton3D = (guardian.find_children("*", "Skeleton3D", true, false)[0]) as Skeleton3D
+	var total: int = 0
+	for titles: Array in Guardian.LOSSES:
+		for title: StringName in titles:
+			if skeleton.get_bone_pose_scale(skeleton.find_bone(title)).x < 0.5:
+				total += 1
+	return total
+
+
+func _spawn(kind: StringName, x: float) -> Enemy:
+	var enemy: Enemy = _session.spawn_enemy(kind, Vector3(x, 0.0 if kind == &"walker" else 3.0, -9))
+	enemy.can_fire = false
+	if kind == &"walker":
+		enemy.global_position.y = Walker.CENTER
+		enemy.set("state", Walker.State.WALKING)
+	return enemy
+
+
+func _kill(enemy: Enemy) -> void:
+	enemy.hit(10000.0, enemy.global_position + Vector3(0, 0.4, 8), enemy.global_position + Vector3(0, 0.2, 1))
+
+
+func _until(condition: Callable, most: int) -> void:
+	for i: int in most:
+		if condition.call():
+			return
+		await tree.physics_frame
+
+
+func _ticks(count: int) -> void:
+	for i: int in count:
+		await tree.physics_frame
+	await tree.process_frame
+
+
+func _frames(count: int) -> void:
+	for i: int in count:
+		await tree.process_frame
+
+
+func _setup() -> void:
+	Settings.data = SettingsData.new()
+	Settings.apply()
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_session = _main.get_node("World/GameSession")
+	_player = _main.get_node("World/Player")
+	_vortex = _main.get_node("World/Vortex")
+	_session.record_path = _record_path
+	var spawner: DebrisSpawner = _main.get_node("World/DebrisSpawner")
+	spawner.max_count = 0
+	tree.root.add_child(_main)
+	spawner.set_physics_process(false)
+	_vfx = _main.get_node("World/Vfx")
+	_audio = _main.get_node("World/Audio")
+	for i: int in 60:
+		if _main.get("is_loaded"):
+			break
+		await tree.process_frame
+	_main.set_physics_process(false)
+	_main.call("start_endless")
+	_session.set_physics_process(false)
+	Arena.enter(_session)
+	_player.intent = PlayerIntent.new()
+	await _ticks(3)
+
+
+func _teardown() -> void:
+	tree.paused = false
+	Engine.time_scale = 1.0
+	_main.free()
+	Settings.data = SettingsData.new()
+	Settings.apply()
+	Settings.set_process(false)
+	DirAccess.remove_absolute(_record_path)
