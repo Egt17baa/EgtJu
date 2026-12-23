@@ -148,15 +148,21 @@ func test_a_pause_stops_it_all_and_lets_it_go_on() -> void:
 	check(low.playing and not low.stream_paused, "it sounds")
 	_audio.play(&"burst", Vector3.ZERO)
 	await _ticks(2)
+	# The engine starts a voice in the next tick, and until then says that it plays unpaused.
+	var late: AudioStreamPlayer3D = _audio.play(&"thud", Vector3.ZERO, 0.0, 1.0, true)
 	_main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_audio.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	check(tree.paused and low.stream_paused, "stopped")
+	await _frames(20)
 	for voice: AudioStreamPlayer3D in _audio.get("_voices") as Array[AudioStreamPlayer3D]:
-		check(not voice.playing or voice.stream_paused, "the effects too")
+		check(not voice.playing or voice.stream_paused or voice.get_playback_position() == 0.0, "the effects too")
+	check_eq(late.get_playback_position(), 0.0, "what was about to start waits")
 	_audio.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	check(low.stream_paused, "coming back does not end the pause")
 	_session.set_paused(false)
 	check(low.playing and not low.stream_paused, "and on it goes")
+	await _ticks(4)
+	check(late.playing and not late.stream_paused, "and it starts then")
 	_main.call("go_to_menu")
 	await _frames(10)
 	var menu: AudioStreamPlayer = (_audio.music.get("_players") as Dictionary)[&"menu"]

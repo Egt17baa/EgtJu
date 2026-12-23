@@ -93,7 +93,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _seen_sleep != _sleep:
-		_seen_sleep = move_toward(_seen_sleep, _sleep, delta / Engine.time_scale / SLEEP_SECONDS)
+		_seen_sleep = move_toward(_seen_sleep, _sleep, RealTime.of(delta) / SLEEP_SECONDS)
 		_shine()
 
 
