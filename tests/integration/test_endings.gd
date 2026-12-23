@@ -350,6 +350,11 @@ func _leave() -> void:
 	_let_go()
 	tree.paused = false
 	_main.free()
+	# What was being loaded for the next scene would stay in the memory. As in test_campaign.gd.
+	for level: String in ["reactor", "dock", "cargo_deck", "outside"] as Array[String]:
+		for path: String in Level._paths(level):
+			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				ResourceLoader.load_threaded_get(path)
 
 
 func _teardown() -> void:
