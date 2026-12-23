@@ -35,6 +35,9 @@ const BANK: float = 0.09
 const WRECK_SCALE: float = 0.5
 const RECOIL: float = 0.55
 const RECOIL_RATE: float = 7.0
+## Angle at which its wing hangs once it is about to break, and how much it swings.
+const LOOSE: float = -0.55
+const LOOSE_SWING: float = 0.16
 
 var _reload: float = 0.0
 ## 1 or -1: which way it circles.
@@ -74,12 +77,22 @@ func wreck_parts() -> Array[StringName]:
 	return [&"body", &"shield_l", &"shield_r", &"cannon", &"tank"]
 
 
+func model_transform() -> Transform3D:
+	return _model.global_transform
+
+
 func wreck_transform() -> Transform3D:
-	return _model.global_transform * Transform3D(Basis(Vector3.UP, PI) * WRECK_SCALE, Vector3(0, -0.5, 0))
+	return wreck_of(_model.global_transform)
+
+
+## Where a robot would stand, for its parts to be where a drone has them.
+static func wreck_of(model: Transform3D) -> Transform3D:
+	return model * Transform3D(Basis(Vector3.UP, PI) * WRECK_SCALE, Vector3(0, -0.5, 0))
 
 
 func _act(delta: float) -> void:
 	_time += delta
+	_flicker(delta)
 	_move(delta)
 	_turn_towards(player.global_position, 7.0, delta)
 	_update_gun(delta)
@@ -163,5 +176,9 @@ func _pose(delta: float) -> void:
 	_model.rotation.x = lerpf(_model.rotation.x, local.z * BANK * 0.6 + _shaken * 0.5, smoothing)
 	_model.rotation.z = lerpf(_model.rotation.z, -local.x * BANK, smoothing) + sin(_time * 34.0) * _shaken * _shaken * 0.12
 	_recoil *= exp(-RECOIL_RATE * delta)
+	if health <= max_health * BROKEN:
+		_model.set_instance_shader_parameter(&"loose", LOOSE + LOOSE_SWING * (sin(_time * 9.0) + 2.0 * _shaken))
+		# It can hardly hold itself up.
+		_model.rotation.z += 0.1 * sin(_time * 5.3) * smoothing
 	_model.position.z = _recoil
 	_model.position.y = sin(_time * 2.1) * 0.12

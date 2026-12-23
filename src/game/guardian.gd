@@ -21,6 +21,8 @@ signal phase_changed(phase: int)
 signal opened(is_open: bool)
 ## Enough hits in a row on the heart have stopped it.
 signal staggered(position: Vector3)
+## A part of it has come off: which piece, where it was, with its size, and how many.
+signal torn(piece: StringName, from: Transform3D, count: int)
 
 enum State { STAGED, RISING, RESTING, CHARGING, ATTACKING, CHANGING, VENTING, COOLING, STAGGERED, FALLEN }
 enum Attack { VOLLEY, STRIKES, STORM, STOMP }
@@ -42,6 +44,10 @@ const BONES: Array[Array] = [
 	["leg_r", 0, Vector3(-1.75, 2.0, -2.0)],
 	["cannon_l", 1, Vector3(2.05, 5.6, -0.4)],
 	["cannon_r", 1, Vector3(-2.05, 5.6, -0.4)],
+	["plate_l", 1, Vector3(2.6, 5.6, 0.1)],
+	["plate_r", 1, Vector3(-2.6, 5.6, 0.1)],
+	["pack_l", 1, Vector3(1.1, 5.1, -1.6)],
+	["pack_r", 1, Vector3(-1.1, 5.1, -1.6)],
 ]
 const CORE: Vector3 = Vector3(0, 4.05, 2.15)
 const PETALS: int = 7
@@ -138,6 +144,15 @@ const ROUTINES: Array[Array] = [
 const RESTS: Array[float] = [2.0, 1.7, 1.2]
 const VOLLEY_SHOTS: Array[int] = [8, 5, 8]
 const STRIKES: Array[int] = [2, 5, 3]
+
+## What it has lost at the start of each phase, and once it has fallen: the bone that held
+## it, the pieces that come out of it, and how large they are.
+const LOSSES: Array[Array] = [[], [&"plate_l"], [&"plate_r", &"pack_l"], [&"pack_r"]]
+const LOST_PIECES: Dictionary[StringName, StringName] = {
+	&"plate_l": &"plate", &"plate_r": &"plate", &"pack_l": &"tank", &"pack_r": &"tank",
+}
+const LOST_SCALE: Dictionary[StringName, float] = {&"plate": 1.55, &"tank": 2.1}
+const MARK_SCALE: float = 2.2
 
 ## Stiffness of each joint, and how much it swings back.
 const STIFFNESS: float = 9.0
@@ -242,15 +257,18 @@ func stage(pose: StringName) -> void:
 	_stand_at(post if pose == &"standing" else scene_post)
 	match pose:
 		&"rising":
+			_be_whole()
 			_has_risen = false
 			_enter(State.RISING)
 		&"standing":
+			_be_whole()
 			_enter(State.STAGED)
 			_life = 1.0
 			_set_goals()
 			_settle()
 		&"down", &"ending":
 			_enter(State.FALLEN)
+			_be_torn()
 			_turn_towards(scene_eye, INF, 1.0)
 			_state_time = FALL_SECONDS
 			_is_ending = pose == &"ending"
@@ -324,6 +342,10 @@ func _appear(at: Vector3) -> void:
 	_stand_at(at)
 
 
+func _mark_scale() -> float:
+	return MARK_SCALE
+
+
 func _weigh(damage: float, _from: Vector3, at: Vector3) -> float:
 	if state in [State.STAGED, State.RISING, State.CHANGING, State.FALLEN]:
 		return 0.0
@@ -375,6 +397,7 @@ func _change_phase() -> void:
 	_salvo_time = 0.0
 	_enter(State.CHANGING)
 	_set_open(phase == 2)
+	_lose(phase - 1)
 	phase_changed.emit(phase)
 	stepped.emit(_floor(), 1.0)
 
@@ -385,7 +408,42 @@ func _die() -> void:
 	for collider: Node in _hit_body.get_children():
 		(collider as CollisionShape3D).set_deferred(&"disabled", true)
 	_enter(State.FALLEN)
+	_lose(LOSSES.size() - 1)
 	died.emit(self, _heart.global_position)
+
+
+## Tells what comes off, and where it was.
+func _lose(stage_index: int) -> void:
+	for title: StringName in LOSSES[stage_index]:
+		var bone: int = bone_index(title)
+		if _hide_part(bone):
+			var piece: StringName = LOST_PIECES[title]
+			var side: float = 1.0 if title.ends_with("_l") else -1.0
+			var held: Transform3D = _skeleton.global_transform * _skeleton.get_bone_global_pose(1)
+			var place: Vector3 = held * (_pivot(bone) - _pivot(1) + Vector3(side * 0.5, 0.0, 0.0))
+			torn.emit(piece, Transform3D(held.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * LOST_SCALE[piece]), place), 2)
+
+
+## There is no other way to hide a part of the mesh. False if it was gone.
+func _hide_part(bone: int) -> bool:
+	if _skeleton.get_bone_pose_scale(bone).x < 0.5:
+		return false
+	_skeleton.set_bone_pose_scale(bone, Vector3.ONE * 0.001)
+	return true
+
+
+## As it is once its fight is over, whoever comes here without it.
+func _be_torn() -> void:
+	for titles: Array in LOSSES:
+		for title: StringName in titles:
+			_hide_part(bone_index(title))
+	_skin.set_instance_shader_parameter(&"wound", 1.0)
+
+
+func _be_whole() -> void:
+	for title: StringName in LOST_PIECES:
+		_skeleton.set_bone_pose_scale(bone_index(title), Vector3.ONE)
+	_be_mended()
 
 
 func _enter(next: State) -> void:

@@ -41,6 +41,20 @@ const MOST_GUESSED: float = 0.85
 ## The simpler versions come sooner than the engine would choose: beyond a few metres
 ## nobody tells them apart.
 const LOD_BIAS: float = 0.06
+## The marks that it can show at once: from there on, the oldest one goes.
+const MARKS: int = 4
+const MARK_NAMES: Array[StringName] = [&"mark_0", &"mark_1", &"mark_2", &"mark_3"]
+## Radius of the mark of a hit, by the damage that it was meant to do.
+const MARK_RADIUS: Vector2 = Vector2(0.24, 0.55)
+const HEAVY_HIT: float = 40.0
+## Of the metal, until it is cold.
+const HEAT_SECONDS: float = 0.9
+## Below this part of its health, it is seen to be about to break.
+const BROKEN: float = 0.5
+## Of its lights with a bad contact: how low they go, and the least and the most seconds
+## between two changes. No more than three times a second.
+const FAINT: float = 0.25
+const FLICKER_SECONDS: Vector2 = Vector2(0.17, 0.55)
 const LOWEST: float = -3.0
 const HIGHEST: float = 40.0
 
@@ -71,6 +85,10 @@ var is_hostile: bool = true
 var shot_weight: float = 1.0
 ## Where the last hit pushed it.
 var last_push: Vector3 = Vector3.ZERO
+## And where it met its metal: a point that is seen, and not one of the solid around it.
+var last_touch: Vector3 = Vector3.ZERO
+## The marks on it, the last one first, as the shader wants them.
+var marks: Array[Vector4] = []
 
 ## How many metres it can be from where one can walk.
 var _reach: int = 1
@@ -86,6 +104,10 @@ var _asked_at: int = -2
 var _is_deflected: bool = false
 var _alert: float = 0.0
 var _flash: float = 0.0
+var _map: HitMap
+var _heat: float = 0.0
+var _is_faint: bool = false
+var _flicker_time: float = 0.0
 var _sight_time: float = 0.0
 var _lost_time: float = 0.0
 ## One for each cannon, made the first time that it charges.
@@ -124,8 +146,10 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 	var taken: float = _weigh(damage, from, place)
 	if taken <= 0.0 and not _is_deflected:
 		return
+	_be_marked(damage, from, place)
 	health -= taken
 	_flash = 0.0 if _is_deflected else 1.0
+	_skin.set_instance_shader_parameter(&"wound", clampf(1.0 - health / max_health, 0.01, 1.0))
 	_react(taken, from)
 	if health > 0.0:
 		(deflected if _is_deflected else damaged).emit(self, place)
@@ -152,6 +176,50 @@ func aim_node() -> Node3D:
 
 ## Puts it in another place, from the air, as when it came.
 @abstract func _appear(at: Vector3) -> void
+
+
+## How large the marks on it are.
+func _mark_scale() -> float:
+	return 1.0
+
+
+## Every hit leaves its mark on the metal, whatever it does to its health.
+func _be_marked(damage: float, from: Vector3, at: Vector3) -> void:
+	var point: int = _map.find(_skin, _skin.get_parent() as Skeleton3D, at, from.direction_to(at))
+	last_touch = _map.position_of(point)
+	var where: Vector3 = _map.places[point]
+	var radius: float = lerpf(MARK_RADIUS.x, MARK_RADIUS.y, minf(damage / HEAVY_HIT, 1.0)) * _mark_scale()
+	marks.push_front(Vector4(where.x, where.y, where.z, radius))
+	if marks.size() > MARKS:
+		marks.pop_back()
+	for i: int in marks.size():
+		_skin.set_instance_shader_parameter(MARK_NAMES[i], marks[i])
+	_heat = 1.0
+
+
+## As new: the story brings it back.
+func _be_mended() -> void:
+	marks.clear()
+	_heat = 0.0
+	for title: StringName in MARK_NAMES:
+		_skin.set_instance_shader_parameter(title, Vector4.ZERO)
+	_skin.set_instance_shader_parameter(&"wound", 0.0)
+
+
+## Its eyes go down and up again, as with a bad contact. Never while it warns.
+func _flicker(delta: float) -> void:
+	if health > max_health * BROKEN or health <= 0.0:
+		return
+	_flicker_time -= delta
+	var is_faint: bool = _is_faint
+	if _flicker_time <= 0.0:
+		_flicker_time = randf_range(FLICKER_SECONDS.x, FLICKER_SECONDS.y)
+		is_faint = not is_faint
+	if _is_charging:
+		is_faint = false
+	if is_faint != _is_faint:
+		_is_faint = is_faint
+		_skin.set_instance_shader_parameter(&"power", FAINT if is_faint else 1.0)
 
 
 ## What a hit takes away.
@@ -252,6 +320,9 @@ func _glow(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(_flash - delta / FLASH_SECONDS, 0.0)
 		_skin.set_instance_shader_parameter(&"flash", _flash)
+	if _heat > 0.0:
+		_heat = maxf(_heat - delta / HEAT_SECONDS, 0.0)
+		_skin.set_instance_shader_parameter(&"mark_heat", _heat * _heat)
 
 
 ## The ball of light that grows at the muzzle, from 0 to 1, and the line to what it aims
@@ -327,6 +398,7 @@ func _add_model(parent: Node3D, mesh: Mesh, shadow: Mesh) -> MeshInstance3D:
 	else:
 		model.add_child(caster)
 	_skin = model
+	_map = HitMap.of(shadow)
 	return model
 
 

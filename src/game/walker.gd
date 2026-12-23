@@ -92,6 +92,13 @@ const NOD: float = 0.4
 const RECOIL: float = 0.5
 const RECOIL_LEAN: float = 0.13
 const RECOIL_SECONDS: float = 0.22
+## How far a hit throws its body, as an angle for each point of damage, and up to where. It
+## comes back as a spring.
+const JOLT: Vector2 = Vector2(0.011, 0.34)
+const JOLT_STIFFNESS: float = 260.0
+const JOLT_DAMPING: float = 15.0
+## Its last shield hangs by one side, and swings.
+const LOOSE: float = 0.55
 
 var state: State = State.FALLING
 ## The first one that the player ever meets: nothing stops it until it has shown how it
@@ -118,6 +125,9 @@ var power: float = 1.0:
 var _state_time: float = 0.0
 var _nod_time: float = 0.0
 var _lean: float = 0.0
+## Forwards and to its side, and how fast it changes. Only what is seen.
+var _jolt: Vector2 = Vector2.ZERO
+var _jolt_speed: Vector2 = Vector2.ZERO
 var _way: PackedVector3Array = []
 var _next: int = 0
 var _walk_time: float = 0.0
@@ -191,6 +201,7 @@ func _act(delta: float) -> void:
 	_state_time += delta
 	_become_solid()
 	_recover(delta)
+	_flicker(delta)
 	match state:
 		State.FALLING:
 			_fall(delta)
@@ -509,17 +520,29 @@ func _recover(delta: float) -> void:
 	_turret.recoil = move_toward(_turret.recoil, 0.0, 2.4 * delta)
 	if _lean > 0.0:
 		_lean = move_toward(_lean, 0.0, RECOIL_LEAN / RECOIL_SECONDS * delta)
-		_rig.rotation.x = -_lean
+	if _jolt != Vector2.ZERO or _jolt_speed != Vector2.ZERO:
+		_jolt_speed -= (_jolt * JOLT_STIFFNESS + _jolt_speed * JOLT_DAMPING) * delta
+		_jolt += _jolt_speed * delta
+		if _jolt.length() < 0.001 and _jolt_speed.length() < 0.01:
+			_jolt = Vector2.ZERO
+			_jolt_speed = Vector2.ZERO
+	_rig.rotation.x = _jolt.x - _lean
+	_rig.rotation.z = _jolt.y
+	_turret.loose = LOOSE + 0.12 * sin(_step_time * 7.0) + _jolt.length() if _shields_lost == 1 else 0.0
 
 
 func _react(damage: float, _from: Vector3) -> void:
+	# The model looks the other way.
+	var push: Vector3 = last_push * global_basis
+	_jolt = Vector2(-push.z, push.x) * JOLT.x
+	_jolt = _jolt.limit_length(JOLT.y)
 	while _shields_lost < SHIELD_LOSSES.size() and health <= max_health * SHIELD_LOSSES[_shields_lost]:
 		_lose_shield()
 	if damage >= STAGGER_DAMAGE and state != State.FALLING and not is_lesson:
 		_stop_charging()
-		var push: Vector3 = last_push
-		push.y = 0.0
-		velocity += push.normalized() * 5.0
+		var away: Vector3 = last_push
+		away.y = 0.0
+		velocity += away.normalized() * 5.0
 		_enter(State.STAGGERED)
 	elif state == State.WALKING:
 		velocity *= 0.3

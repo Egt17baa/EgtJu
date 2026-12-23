@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 //VARIANT
 // All the robots share it: what tells one from another is in their instance uniforms.
-// Red of the vertex color: the core of the guardian. Green: its pale plates.
+// Red of the vertex color: the core of the guardian. Green: its pale plates. Blue: the wing
+// of the drone that comes loose. CUSTOM0 is where each vertex was before any bone moved it:
+// what a hit leaves goes with the metal. With WRECK it is a piece torn from one of them.
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap;
 uniform sampler2D emission_map : source_color, filter_linear_mipmap;
@@ -23,28 +25,94 @@ instance uniform float painted = 0.0;
 // Of its eyes: 0 is off.
 instance uniform float power = 1.0;
 instance uniform float core_power = 0.0;
-#ifdef DISSOLVE
-instance uniform float gone = 0.0;
+#ifdef WRECK
+// How much it glows, and what makes it different from the rest. The ones that lie still are
+// drawn all at once, and have theirs, and their paint, in INSTANCE_CUSTOM.
+instance uniform float heat = 0.0;
+instance uniform float seed = 0.0;
+#else
+// From 0 to 1: how much of its health it has lost.
+instance uniform float wound = 0.0;
+// The last hits: where, as in CUSTOM0, and how large.
+instance uniform vec4 mark_0 = vec4(0.0);
+instance uniform vec4 mark_1 = vec4(0.0);
+instance uniform vec4 mark_2 = vec4(0.0);
+instance uniform vec4 mark_3 = vec4(0.0);
+// Of the last one, from 1 to 0.
+instance uniform float mark_heat = 0.0;
+// Angle of its loose wing.
+instance uniform float loose = 0.0;
+const vec2 HINGE = vec2(0.66, 0.2);
+#endif
+
+varying vec3 place;
+varying float paint_kind;
+varying float grain;
+
+// Soft spots from 0 to 1, with no seams wherever the texture has them.
+float clouds(vec3 at) {
+	vec3 cell = floor(at);
+	vec3 part = fract(at);
+	part = part * part * (3.0 - 2.0 * part);
+	vec4 corners = vec4(0.0, 57.0, 113.0, 170.0) + dot(cell, vec3(1.0, 57.0, 113.0));
+	vec4 near = mix(fract(sin(corners) * 43758.55), fract(sin(corners + 1.0) * 43758.55), part.x);
+	vec2 level = mix(near.xz, near.yw, part.y);
+	return mix(level.x, level.y, part.z);
+}
+
+#ifndef WRECK
+// The metal gives inwards.
+vec3 dent(vec4 mark, vec3 from) {
+	float near = smoothstep(mark.w, 0.0, distance(from, mark.xyz));
+	return normalize(vec3(mark.x, 0.0, mark.z) + 0.001) * near * mark.w * -0.4;
+}
+#endif
+
+void vertex() {
+	paint_kind = painted;
+#ifdef WRECK
+	paint_kind += INSTANCE_CUSTOM.g;
+	grain = seed + INSTANCE_CUSTOM.r;
+	place = VERTEX;
+	// No two of them are bent the same way.
+	VERTEX += sin(VERTEX.yzx * 7.0 + grain * 40.0) * 0.045 + sin(VERTEX.zxy * 17.0 + grain * 90.0) * 0.018;
+#else
+	place = CUSTOM0.xyz;
+	grain = 0.0;
+	if (wound > 0.0) {
+		VERTEX += dent(mark_0, place) + dent(mark_1, place) + dent(mark_2, place) + dent(mark_3, place);
+	}
+	if (loose != 0.0 && COLOR.b > 0.5) {
+		vec2 arm = VERTEX.xy - HINGE;
+		mat2 turn = mat2(vec2(cos(loose), sin(loose)), vec2(-sin(loose), cos(loose)));
+		VERTEX.xy = HINGE + turn * arm;
+		NORMAL.xy = turn * NORMAL.xy;
+	}
+#endif
+}
+
+#ifndef WRECK
+// How burnt it is there, and how scraped around it.
+vec2 look_at(vec4 mark, float rough) {
+	if (mark.w <= 0.0) {
+		return vec2(0.0);
+	}
+	float r = distance(place, mark.xyz) / mark.w + (rough - 0.5) * 0.9;
+	return vec2(1.0 - smoothstep(0.35, 1.0, r), smoothstep(0.5, 0.62, r) * (1.0 - smoothstep(0.7, 0.86, r)));
+}
 #endif
 
 void fragment() {
 	vec3 base = texture(albedo_map, UV).rgb;
 	vec3 orm = texture(orm_map, UV).rgb;
-#ifdef DISSOLVE
-	float grain = fract(sin(dot(floor(UV * 150.0), vec2(12.9898, 78.233))) * 43758.5453);
-	if (grain < gone) {
-		discard;
-	}
-	EMISSION = calm_color * 3.0 * smoothstep(gone + 0.18, gone, grain) * step(0.001, gone);
-#endif
 	// The red paint, new or worn, turns into the other one with its scratches.
 	float value = max(base.r, max(base.g, base.b));
 	float paint = smoothstep(0.1, 0.45, (base.r - max(base.g, base.b)) / max(value, 0.001));
 	vec3 repainted = mix(dark_paint, pale_paint, COLOR.g) * clamp(value * 7.0, 0.35, 1.25);
 	// The rooms are dark: without this they would only be seen when they turn red.
-	ALBEDO = mix(base * 1.7, repainted, paint * painted);
+	ALBEDO = mix(base * 1.7, repainted, paint * paint_kind);
 	AO = orm.r;
-	ROUGHNESS = mix(orm.g, 0.5, painted * COLOR.g * paint);
+	ROUGHNESS = mix(orm.g, 0.5, paint_kind * COLOR.g * paint);
 	METALLIC = orm.b * 0.5;
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 
@@ -58,5 +126,29 @@ void fragment() {
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	EMISSION += rim_color * 0.55 * rim * rim * rim * power * (1.0 - alert);
 	EMISSION += alert_color * alert * alert * (0.1 + 1.4 * rim * rim) * (1.0 - is_core);
-	EMISSION += vec3(0.75, 0.9, 1.0) * flash * (0.25 + 0.9 * rim);
+	EMISSION += vec3(0.75, 0.9, 1.0) * flash * (0.1 + 0.55 * rim);
+#ifdef WRECK
+	// Soot over bare metal: a dead thing, not another robot.
+	float soot = smoothstep(0.35, 0.65, clouds(place * 1.6 + grain * 19.0));
+	float scratch = smoothstep(0.55, 0.8, clouds(place * vec3(5.0, 17.0, 5.0) + grain * 7.0));
+	vec3 bare = vec3(0.34, 0.35, 0.37) * clamp(value * 5.0, 0.25, 1.0);
+	ALBEDO = mix(mix(ALBEDO * 0.75, bare, 0.35 + 0.65 * scratch), vec3(0.018, 0.017, 0.017), 0.15 + 0.75 * soot);
+	METALLIC = mix(0.6, 0.1, soot);
+	ROUGHNESS = mix(0.42, 0.9, soot);
+	// Only its torn edges are hot, and not for long.
+	EMISSION = vec3(1.0, 0.66, 0.22) * heat * smoothstep(0.7, 0.86, clouds(place * 9.0 + grain * 31.0));
+#else
+	if (wound > 0.0) {
+		float rough = clouds(place * 9.0);
+		vec2 last = look_at(mark_0, rough);
+		vec2 all = max(max(last, look_at(mark_1, rough)), max(look_at(mark_2, rough), look_at(mark_3, rough)));
+		float soot = smoothstep(1.0 - 0.75 * wound, 1.2 - 0.75 * wound, clouds(place * 2.2) + rough * 0.4);
+		ALBEDO = mix(ALBEDO, vec3(0.5, 0.5, 0.52), all.y * (1.0 - all.x) * 0.85);
+		ALBEDO *= (1.0 - 0.93 * all.x) * (1.0 - 0.8 * soot);
+		METALLIC = mix(METALLIC, 0.7, all.y * (1.0 - all.x));
+		ROUGHNESS = mix(ROUGHNESS, 0.9, max(all.x, soot));
+		EMISSION *= 1.0 - all.x * (1.0 - alert);
+		EMISSION += vec3(1.0, 0.72, 0.28) * mark_heat * last.y * 1.6;
+	}
+#endif
 }

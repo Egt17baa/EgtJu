@@ -11,10 +11,11 @@ const OUT: String = "res://assets/godot_tps_demo/enemies/"
 ## Points of the texture of the robot: one that glows like its eyes, and one that is black.
 const GLOWING: Vector2 = Vector2(0.4746, 0.4551)
 const BLACK: Vector2 = Vector2(0.7715, 0.6055)
-## What the red and green of each vertex mean to enemy.gdshader.
+## What the red, green and blue of each vertex mean to enemy.gdshader.
 const PLAIN: Color = Color(0, 0, 0)
 const PLATE: Color = Color(0, 1, 0)
 const CORE: Color = Color(1, 0, 0)
+const LOOSE: Color = Color(0, 0, 1)
 ## Triangles of a piece that flies off, from those of the part.
 const PIECE_DETAIL: float = 0.22
 const LEFT_OR_RIGHT: Array[float] = [1.0, -1.0]
@@ -139,7 +140,7 @@ func _build_drone() -> void:
 		# Swept back.
 		var swept: Basis = Basis(Vector3.UP, -side * 0.3) * Basis(Vector3.BACK, side * 0.16)
 		_add(tool, &"shield_l" if side < 0.0 else &"shield_r",
-				Transform3D(swept * _lying(side) * 0.58, Vector3(side * 1.05, 0.2, 0.12)))
+				Transform3D(swept * _lying(side) * 0.58, Vector3(side * 1.05, 0.2, 0.12)), LOOSE if side > 0.0 else PLAIN)
 		var engine: Vector3 = Vector3(side * 0.62, -0.02, 0.22)
 		_add(tool, &"tank", Transform3D(Basis(Vector3.BACK, PI / 2.0) * 0.72, engine))
 		_add_disc(tool, Transform3D(Basis(Vector3.RIGHT, PI), engine + Vector3.DOWN * 0.215), 0.12, GLOWING, PLAIN)
@@ -159,10 +160,12 @@ func _build_guardian() -> void:
 	_add_ball(tool, Guardian.CORE + Vector3.FORWARD * 0.1, 0.74, GLOWING, CORE)
 	for side: float in LEFT_OR_RIGHT:
 		var suffix: String = "_l" if side > 0.0 else "_r"
-		_hold(tool, &"chest")
+		# What it loses in its fight has bones of its own.
+		_hold(tool, StringName("pack" + suffix))
 		for back: float in [0.0, 1.0] as Array[float]:
 			_add(tool, &"tank", Transform3D(Basis(Vector3.BACK, PI / 2.0 - side * 0.25) * 2.3,
 					Vector3(side * (0.75 + back * 0.9), 5.3 - back * 0.35, -1.6)))
+		_hold(tool, StringName("plate" + suffix))
 		for back: float in [0.0, 1.0] as Array[float]:
 			_add(tool, StringName("shield" + suffix), Transform3D(Basis(Vector3.UP, side * (0.45 * back - 0.12))
 					* Basis(Vector3.BACK, side * (0.72 - back * 0.36)) * _lying(side) * (1.7 - back * 0.25),
@@ -210,7 +213,21 @@ func _build_pieces() -> void:
 		pieces.set_item_mesh(id, piece)
 		# Where it was in the robot.
 		pieces.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, _parts[name].center()))
+	_add_plate(pieces)
 	_save(pieces, "pieces")
+
+
+## A shield as the guardian wears them: with the pale paint.
+func _add_plate(pieces: MeshLibrary) -> void:
+	var tool: SurfaceTool = _start()
+	_add(tool, &"shield_l", Transform3D.IDENTITY, PLATE)
+	var id: int = pieces.get_item_count()
+	pieces.create_item(id)
+	pieces.set_item_name(id, &"plate")
+	var piece: ArrayMesh = ArrayMesh.new()
+	piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _reduce(_arrays(tool), PIECE_DETAIL))
+	piece.surface_set_material(0, _material)
+	pieces.set_item_mesh(id, piece)
 
 
 func _start() -> SurfaceTool:
@@ -292,7 +309,13 @@ func _add_mesh(tool: SurfaceTool, mesh: PrimitiveMesh, at: Transform3D, uv: Vect
 ## parts of the triangles to keep.
 func _save_robot(tool: SurfaceTool, title: String, detail: float, shadow_detail: float) -> void:
 	var arrays: Array = _arrays(tool)
-	_save(_importer(_reduce(arrays, detail) if detail < 1.0 else arrays).get_mesh(), title)
+	var seen: Array = _reduce(arrays, detail) if detail < 1.0 else arrays
+	# Where each vertex is before any bone moves it.
+	var places: PackedFloat32Array = []
+	for point: Vector3 in seen[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+		places.append_array([point.x, point.y, point.z])
+	seen[Mesh.ARRAY_CUSTOM0] = places
+	_save(_importer(seen, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT).get_mesh(), title)
 	var shadow: ArrayMesh = ArrayMesh.new()
 	shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _reduce(arrays, shadow_detail))
 	_save(shadow, title + "_shadow")
@@ -304,9 +327,9 @@ func _arrays(tool: SurfaceTool) -> Array:
 	return tool.commit_to_arrays()
 
 
-func _importer(arrays: Array) -> ImporterMesh:
+func _importer(arrays: Array, flags: int = 0) -> ImporterMesh:
 	var importer: ImporterMesh = ImporterMesh.new()
-	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, _material)
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, _material, "", flags)
 	importer.generate_lods(25.0, 60.0, [])
 	return importer
 
