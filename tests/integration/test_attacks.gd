@@ -205,6 +205,43 @@ func test_a_blow_does_not_stretch_the_real_seconds() -> void:
 		_teardown()
 
 
+## What is pressed comes before its frame begins, which already has the new scale.
+class Presser:
+	extends Node
+	var scale: float = 1.0
+	var is_pressed: bool = false
+	var seconds: PackedFloat32Array = []
+
+	func _input(event: InputEvent) -> void:
+		if event is InputEventKey and (event as InputEventKey).pressed:
+			is_pressed = true
+			RealTime.set_scale(scale)
+
+	func _process(delta: float) -> void:
+		seconds.append(RealTime.of(delta))
+
+
+func test_a_pause_does_not_stretch_the_real_seconds() -> void:
+	var presser: Presser = Presser.new()
+	tree.root.add_child(presser)
+	for change: Vector2 in [Vector2(0.12, 1.0), Vector2(1.0, 0.12)] as Array[Vector2]:
+		RealTime.set_scale(change.x)
+		await _frames(3)
+		presser.scale = change.y
+		presser.is_pressed = false
+		presser.seconds.clear()
+		var event: InputEventKey = InputEventKey.new()
+		event.keycode = KEY_P
+		event.pressed = true
+		Input.parse_input_event(event)
+		await _frames(4)
+		check(presser.is_pressed, "it has been pressed")
+		for one: float in presser.seconds:
+			check_near(one, 1.0 / 60.0, 0.0005, "from %.2f to %.2f" % [change.x, change.y])
+	RealTime.set_scale(1.0)
+	presser.free()
+
+
 ## Its stick is held to turn while the blow comes.
 func test_a_blow_does_not_turn_the_view_of_a_stick() -> void:
 	await _setup()
