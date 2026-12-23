@@ -7,8 +7,8 @@ extends RefCounted
 ## would build any object written in it, and the file cannot be trusted. Anything
 ## unexpected in it counts as if there was no file, except for a step that is no longer
 ## in the story, or more upgrades than it had given by then, which only lose the
-## progress, and an unknown ending or answer, which only loses that. The answers may be
-## missing: in 0.2.0 there were none.
+## progress, and an unknown ending or answer, which only loses that. The answers and the
+## chosen ending may be missing: in 0.2.0 there were none.
 
 const PATH: String = "user://campaign.cfg"
 const VERSION: int = 1
@@ -21,12 +21,14 @@ const MAX_DIGITS: int = 9
 var path: String = PATH
 ## Once the story has been finished; a new game does not lock it again.
 var is_endless_unlocked: bool = false
-## The last one that was chosen, for the next game; empty if none was.
+## The last one that was seen to the end, for the next game; empty if none was.
 var ending: StringName = &""
 
 ## {} if there is nothing to continue.
 var _checkpoint: Dictionary = {}
 var _levels: Dictionary = {}
+## The ending that the checkpoint belongs to, until it has been seen. Empty before the choice.
+var _chosen: StringName = &""
 ## At the checkpoint or, once the story is over, all of them: they are for the next game too.
 var _answers: Dictionary[StringName, StringName] = {}
 
@@ -43,6 +45,7 @@ func record(campaign: CampaignModel, upgrades: UpgradeModel) -> void:
 	if campaign.is_finished or campaign.current()["type"] == &"credits":
 		is_endless_unlocked = true
 		ending = campaign.ending
+		_chosen = &""
 		_checkpoint = campaign.checkpoint()
 		_levels = upgrades.levels() if has_progress() else {}
 		_answers = campaign.answers.duplicate()
@@ -50,9 +53,7 @@ func record(campaign: CampaignModel, upgrades: UpgradeModel) -> void:
 		_checkpoint = campaign.checkpoint()
 		_levels = upgrades.levels()
 		_answers = campaign.answers.duplicate()
-		if not campaign.ending.is_empty():
-			# It could not go on from here without it.
-			ending = campaign.ending
+		_chosen = campaign.ending
 	else:
 		return
 	save_file()
@@ -60,13 +61,14 @@ func record(campaign: CampaignModel, upgrades: UpgradeModel) -> void:
 
 ## Puts both back at the latest checkpoint, or at the start if there is none (false).
 func resume(campaign: CampaignModel, upgrades: UpgradeModel) -> bool:
-	var is_valid: bool = campaign.restore(_checkpoint, ending, _answers)
+	var is_valid: bool = campaign.restore(_checkpoint, _reached(), _answers)
 	return upgrades.restore(_levels if is_valid else {}) and is_valid
 
 
 func load_file() -> void:
 	is_endless_unlocked = false
 	ending = &""
+	_chosen = &""
 	_checkpoint = {}
 	_levels = {}
 	_answers = {}
@@ -87,22 +89,30 @@ func load_file() -> void:
 			return
 		if values.has(ANSWER_PREFIX + question):
 			answers[question] = StringName(answer as String)
-	if values.size() != 4 + levels.size() + answers.size() or not UpgradeModel.new().restore(levels):
+	var known: int = 4 + levels.size() + answers.size() + (1 if values.has("chosen") else 0)
+	if values.size() != known or not UpgradeModel.new().restore(levels):
 		return
 	# A StringName, like the checkpoints of the model: record() compares them.
 	var checkpoint: Dictionary = {"step": StringName(values["step"] as String)}
 	is_endless_unlocked = values["endless_unlocked"]
 	if StringName(values["ending"] as String) in campaign.endings():
 		ending = StringName(values["ending"] as String)
+	if values.get("chosen") is String and StringName(values["chosen"] as String) in campaign.endings():
+		_chosen = StringName(values["chosen"] as String)
 	for question: StringName in answers:
 		if answers[question] in questions[question]:
 			_answers[question] = answers[question]
 	var taken: int = 0
 	for amount: int in levels.values():
 		taken += amount
-	if campaign.restore(checkpoint, ending) and taken <= campaign.upgrades_before():
+	if campaign.restore(checkpoint, _reached()) and taken <= campaign.upgrades_before():
 		_checkpoint = checkpoint
 		_levels = levels
+
+
+## The ending that the game to continue is in, or comes after.
+func _reached() -> StringName:
+	return ending if _chosen.is_empty() else _chosen
 
 
 func save_file() -> void:
@@ -111,6 +121,8 @@ func save_file() -> void:
 			"step=\"%s\"" % _checkpoint.get("step", "")]
 	for id: StringName in UpgradeModel.IDS:
 		lines.append("%s%s=%d" % [UPGRADE_PREFIX, id, _levels.get(id, 0)])
+	if not _chosen.is_empty():
+		lines.append("chosen=\"%s\"" % _chosen)
 	for question: StringName in _answers:
 		lines.append("%s%s=\"%s\"" % [ANSWER_PREFIX, question, _answers[question]])
 	var text: String = "\n".join(lines) + "\n"

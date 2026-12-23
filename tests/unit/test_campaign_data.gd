@@ -186,12 +186,53 @@ func test_a_chosen_ending_can_be_continued() -> void:
 		while campaign.current()["type"] != &"marks":
 			_advance(campaign, ending)
 			data.record(campaign, UpgradeModel.new())
-		check_eq(_loaded().ending, ending)
+		check_eq(_loaded().ending, &"release" if ending == &"close" else &"close", "the one seen, until the credits")
 		check(not _loaded().is_endless_unlocked, "not until the credits")
 		var later: CampaignModel = CampaignModel.new()
 		check(_loaded().resume(later, UpgradeModel.new()), "resumed")
 		check_eq(later.current()["id"], campaign.current()["id"])
 		check_eq(later.ending, ending)
+		# Closed again there, without going on.
+		data = _loaded()
+		data.save_file()
+		check(_loaded().resume(later, UpgradeModel.new()), "resumed")
+		check_eq(later.ending, ending)
+		while campaign.current()["type"] != &"credits":
+			_advance(campaign)
+			data.record(campaign, UpgradeModel.new())
+		check_eq(_loaded().ending, ending, "now it has been seen")
+		check(not FileAccess.get_file_as_string(_path).contains("chosen="), "and the file is as in 0.2.0")
+		check(_loaded().resume(later, UpgradeModel.new()), "resumed")
+		check_eq(later.ending, ending, "the epilogue is its own")
+	_remove()
+
+
+func test_a_new_game_forgets_the_ending_that_was_not_seen() -> void:
+	_remove()
+	var campaign: CampaignModel = CampaignModel.new()
+	var data: CampaignData = _loaded()
+	while campaign.current()["type"] != &"marks":
+		_advance(campaign, &"release")
+		data.record(campaign, UpgradeModel.new())
+	check(FileAccess.get_file_as_string(_path).contains("chosen=\"release\""), "kept to go on")
+	check_eq(_loaded().ending, &"", "none seen")
+	data.record(CampaignModel.new(), UpgradeModel.new())
+	check(not FileAccess.get_file_as_string(_path).contains("release"), "a new game")
+	_remove()
+
+
+## A save of before kept there the one that was going on.
+func test_a_false_choice_only_loses_itself() -> void:
+	var good: String = _good_file().replace("step=\"wake\"", "step=\"close_shift\"").replace("ending=\"\"", "ending=\"close\"")
+	for bad: String in ["", "chosen=\"both\"\n", "chosen=\"\"\n", "chosen=1\n"] as Array[String]:
+		_write((good + bad).to_utf8_buffer())
+		var campaign: CampaignModel = CampaignModel.new()
+		check(_loaded().resume(campaign, UpgradeModel.new()), "goes on: %s" % bad)
+		check_eq(campaign.ending, &"close")
+		check(_loaded().is_endless_unlocked, "still unlocked")
+	_write((good + "chosen=\"release\"\n").to_utf8_buffer())
+	check(not _loaded().has_progress(), "that step is not in the other one")
+	check_eq(_loaded().ending, &"close")
 	_remove()
 
 

@@ -185,4 +185,4 @@ El epílogo abre otra puerta: VEGA-4 está despierto y solo en Meridiano, con un
 - **Lo que no será.** Ni personas del futuro, ni un mensaje de VEGA-7 a sí mismo desde el otro lado, ni un viaje al pasado.
 - **Los recuerdos de VEGA-7.** Existe una copia y la tiene Ibarra, en los dos finales. Al abrir, ella se lo dice. Al cerrar no lo menciona nadie: tampoco ella, que aún no sabe si debe. Sin decidir: si VEGA-7 los querrá, porque quien pidió perderlos fue él.
 
-El juego guarda el último final alcanzado en `user://campaign.cfg` (`ending="close"` o `"release"`) para que la V2 pueda leerlo, junto con las tres respuestas. Sin decidir: qué ha sido de la gente de Meridiano (la de Horizonte llegó a casa) y qué quiere su voz.
+El juego guarda el último final alcanzado en `user://campaign.cfg` (`ending="close"` o `"release"`) para que la V2 pueda leerlo, junto con las tres respuestas de la última partida. Es el último que se ha visto hasta los créditos: el que está en marcha va aparte (`chosen`), y solo mientras dura. Sin decidir: qué ha sido de la gente de Meridiano (la de Horizonte llegó a casa) y qué quiere su voz.
