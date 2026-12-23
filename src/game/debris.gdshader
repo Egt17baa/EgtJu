@@ -72,7 +72,7 @@ void fragment() {
 	float red = clamp((color.r - max(color.g * 2.6, color.b)) * 6.0, 0.0, 1.0);
 	color = mix(color, vec3(0.55, 0.62, 0.72) * (0.1 + color.r * 0.7), red);
 	// Clean and pale, as nothing of the wreck is.
-	color = mix(color, vec3(0.6, 0.64, 0.8) * (0.35 + 1.1 * max(color.r, max(color.g, color.b))), state.z * 0.8);
+	color = mix(color, vec3(0.66, 0.69, 0.78) * (0.3 + 1.1 * max(color.r, max(color.g, color.b))), state.z * 0.8);
 	ALBEDO = color;
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	vec3 orm = texture(orm_map, UV).rgb;
@@ -81,5 +81,5 @@ void fragment() {
 	METALLIC = orm.b * metallic;
 	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	EMISSION = glow_color * state.y * (0.02 + 0.6 * edge * edge * edge);
-	EMISSION += glow_color * state.z * (1.0 - state.x) * (0.1 + 0.7 * edge * edge);
+	EMISSION += glow_color * state.z * (1.0 - state.x) * (0.03 + 0.75 * edge * edge);
 }
