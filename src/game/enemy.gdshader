@@ -97,7 +97,7 @@ vec2 look_at(vec4 mark, float rough) {
 	if (mark.w <= 0.0) {
 		return vec2(0.0);
 	}
-	float r = distance(place, mark.xyz) / mark.w + (rough - 0.5) * 0.9;
+	float r = distance(place, mark.xyz) / mark.w + (rough - 0.5) * 0.5;
 	return vec2(1.0 - smoothstep(0.35, 1.0, r), smoothstep(0.5, 0.62, r) * (1.0 - smoothstep(0.7, 0.86, r)));
 }
 #endif
@@ -136,7 +136,7 @@ void fragment() {
 	METALLIC = mix(0.6, 0.1, soot);
 	ROUGHNESS = mix(0.42, 0.9, soot);
 	// Only its torn edges are hot, and not for long.
-	EMISSION = vec3(1.0, 0.66, 0.22) * heat * smoothstep(0.7, 0.86, clouds(place * 9.0 + grain * 31.0));
+	EMISSION = vec3(1.0, 0.66, 0.22) * heat * smoothstep(0.55, 0.95, clouds(place * 1.4 + grain * 31.0)) * 1.4;
 #else
 	if (wound > 0.0) {
 		float rough = clouds(place * 9.0);
