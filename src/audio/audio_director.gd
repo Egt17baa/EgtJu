@@ -155,7 +155,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	SoundBank.check()
-	_clock += delta / Engine.time_scale
+	_clock += RealTime.of(delta)
 	music.is_talking = speech.is_talking
 	_sound_loops(delta)
 	_warn(delta)
@@ -167,8 +167,10 @@ static func sound(kind: StringName) -> AudioStreamWAV:
 	return SoundBank.sound(kind)
 
 
-## Everything sounds deeper in slow motion.
+## Everything sounds deeper in slow motion, unless it is so short that it is only a blow.
 static func tempo() -> float:
+	if TimeWarp.is_blink:
+		return 1.0
 	return lerpf(0.6, 1.0, minf(Engine.time_scale, 1.0))
 
 
@@ -184,11 +186,12 @@ static func create_voice() -> AudioStreamPlayer3D:
 
 ## Plays it somewhere, each time at a slightly different pitch. With no free voice
 ## it takes the one that has been playing the longest. always: even right after another.
+## Returns the voice that plays it, which will play other things later; null if none does.
 func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, always: bool = false,
-		bus: StringName = AudioMix.EFFECTS) -> void:
+		bus: StringName = AudioMix.EFFECTS) -> AudioStreamPlayer3D:
 	var stream: AudioStreamWAV = SoundBank.sound(kind)
 	if stream == null or (not always and _clock - _last_played.get(kind, -LEAST_GAP) < LEAST_GAP):
-		return
+		return null
 	_last_played[kind] = _clock
 	var place: int = maxi(_voices.find_custom(
 			func(one: AudioStreamPlayer3D) -> bool: return not one.playing), 0)
@@ -202,6 +205,7 @@ func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 
 	voice.max_db = LEVEL_DB + maxf(volume_db, 0.0)
 	voice.pitch_scale = pitch * randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD) * tempo()
 	voice.play()
+	return voice
 
 
 ## Plays it nowhere, always the same: for what is told and not seen.
@@ -359,7 +363,6 @@ func _on_shot_fired(shot: Projectile) -> void:
 		shot.expired.connect(_on_shot_expired.bind(shot))
 		shot.passed.connect(_on_shot_passed)
 	var from: Vector3 = shot.global_position
-	_end_charge(from)
 	match enemies.kind_near(from, SHOOTER_REACH):
 		&"Walker":
 			play(&"cannon", from, 2.0, 1.1, false, AudioMix.SHOTS)
@@ -369,15 +372,6 @@ func _on_shot_fired(shot: Projectile) -> void:
 			play(&"robot_shot", from, -9.0, 0.7)
 		_:
 			play(&"drone_shot", from, -2.0, 1.0, false, AudioMix.SHOTS)
-
-
-## The whine of the charge lasts longer than the charge: it would cover the shot.
-func _end_charge(from: Vector3) -> void:
-	var charge: AudioStreamWAV = SoundBank.sound(&"robot_charge")
-	for voice: AudioStreamPlayer3D in _voices:
-		if voice.playing and voice.stream == charge \
-				and voice.global_position.distance_to(from) < SHOOTER_REACH:
-			voice.stop()
 
 
 func _on_shot_expired(at: Vector3, shot: Projectile) -> void:

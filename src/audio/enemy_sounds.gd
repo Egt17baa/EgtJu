@@ -40,6 +40,8 @@ var session: GameSession
 var audio: AudioDirector
 
 var _alarms: Array[Alarm] = []
+## The voice with the whine of each enemy, by its id.
+var _whines: Dictionary[int, AudioStreamPlayer3D] = {}
 var _hovers: Array[AudioStreamPlayer3D] = []
 ## Whom each one of them follows; null if it is free.
 var _hovering: Array[Node3D] = []
@@ -131,12 +133,29 @@ func _on_fired(_origin: Vector3, _direction: Vector3, enemy: Enemy) -> void:
 	for alarm: Alarm in _alarms:
 		if alarm.player.playing and alarm.enemy == enemy:
 			alarm.player.stop()
+	_end_whine(enemy)
+
+
+## It lasts longer than the charge: it would cover the shot. The voice may be playing
+## something else by now.
+func _end_whine(enemy: Enemy) -> void:
+	var voice: AudioStreamPlayer3D = _whines.get(enemy.get_instance_id())
+	_whines.erase(enemy.get_instance_id())
+	if voice != null and voice.stream == SoundBank.sound(&"robot_charge"):
+		voice.stop()
 
 
 func _on_charging_started(enemy: Enemy, seconds: float) -> void:
 	_start_alarm(enemy, enemy.global_position, seconds, KINDS[kind_of(enemy)])
 	if enemy is not Drone:
-		audio.play(&"robot_charge", enemy.global_position, -9.0, 1.15 if enemy is Walker else 0.75)
+		_end_whine(enemy)
+		var voice: AudioStreamPlayer3D = audio.play(&"robot_charge", enemy.global_position, -9.0,
+				1.15 if enemy is Walker else 0.75)
+		if voice != null:
+			var other: Variant = _whines.find_key(voice)
+			if other != null:
+				_whines.erase(other)
+			_whines[enemy.get_instance_id()] = voice
 
 
 func _on_strike_aimed(at: Vector3, radius: float, seconds: float, _damage: float) -> void:
