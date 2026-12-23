@@ -96,6 +96,11 @@ func shove(from: Vector3) -> void:
 	_shove_time = SHOVE_SECONDS
 
 
+## Whoever loses the control stays where they are.
+func stand_firm() -> void:
+	_shove_time = 0.0
+
+
 ## Fast at first. Whatever solid is behind stops it, and so does the edge of the floor.
 func _give_way(delta: float) -> void:
 	if _shove_time <= 0.0:

@@ -226,6 +226,8 @@ func _refresh() -> void:
 	_input_source.reset()
 	if can_play != _is_playing:
 		_is_playing = can_play
+		if not can_play:
+			_player.stand_firm()
 		_player.intent = PlayerIntent.new()
 
 
