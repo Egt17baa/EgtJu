@@ -259,20 +259,22 @@ func test_a_game_of_the_version_before_goes_on() -> void:
 func test_a_false_answer_only_loses_the_answer() -> void:
 	var good: String = _good_file().replace("step=\"wake\"", "step=\"cargo_3\"")
 	var tail: String = "answer_suspicion=\"hide\"\n"
-	for bad: String in ["answer_farewell=\"\"\n", "answer_farewell=\"listen\"\n", "answer_farewell=\"both\"\n"] as Array[String]:
+	for bad: String in ["answer_farewell=\"\"\n", "answer_farewell=\"listen\"\n", "answer_farewell=\"both\"\n",
+			"answer_farewell=1\n", "answer_farewell=true\n", "answer_farewell=stay\n", "answer_farewell=\n", "answer_farewell=null\n",
+			"answer_farewell=\"a b\"\n", "answer_farewell=Object(Node)\n"] as Array[String]:
 		_write((good + bad + tail).to_utf8_buffer())
 		var campaign: CampaignModel = CampaignModel.new()
 		check(_loaded().resume(campaign, UpgradeModel.new()), "the rest is good: %s" % bad)
 		check_eq(campaign.answers, {&"suspicion": &"hide"}, bad)
+		check(_loaded().is_endless_unlocked, "still unlocked: %s" % bad)
 	# Answers from later than the checkpoint.
 	_write((good.replace("cargo_3", "cargo_1") + tail + "answer_truce=\"fire\"\nanswer_farewell=\"go\"\n").to_utf8_buffer())
 	var early: CampaignModel = CampaignModel.new()
 	check(_loaded().resume(early, UpgradeModel.new()), "resumed")
 	check_eq(early.answers, {&"farewell": &"go"})
 	# These are not ours.
-	for bad: String in ["answer_farewell=1\n", "answer_farewell=true\n", "answer_farewell=stay\n", "answer_farewell=\n",
-			"answer_nothing=\"stay\"\n", "answer_final_choice=\"close\"\n", "answer_farewell=\"a b\"\n",
-			"answer_=\"stay\"\n", tail] as Array[String]:
+	for bad: String in ["answer_nothing=\"stay\"\n", "answer_nothing=1\n",
+			"answer_final_choice=\"close\"\n", "answer_=\"stay\"\n", tail] as Array[String]:
 		_write((good + tail + bad).to_utf8_buffer())
 		_check_empty(_loaded(), bad)
 	_remove()

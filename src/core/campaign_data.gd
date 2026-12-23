@@ -84,11 +84,9 @@ func load_file() -> void:
 	var questions: Dictionary[StringName, Array] = campaign.questions()
 	var answers: Dictionary[StringName, StringName] = {}
 	for question: StringName in questions:
-		var answer: Variant = values.get(ANSWER_PREFIX + question, "")
-		if answer is not String:
-			return
 		if values.has(ANSWER_PREFIX + question):
-			answers[question] = StringName(answer as String)
+			var answer: Variant = values[ANSWER_PREFIX + question]
+			answers[question] = StringName(answer as String) if answer is String else &""
 	var known: int = 4 + levels.size() + answers.size() + (1 if values.has("chosen") else 0)
 	if values.size() != known or not UpgradeModel.new().restore(levels):
 		return
@@ -137,7 +135,7 @@ func _store(to: String, text: String) -> Error:
 
 
 ## The values of the file, only numbers, booleans and plain names; {} if there is
-## anything else in it.
+## anything else in it. An answer that is none of them is false: it only loses itself.
 func _read() -> Dictionary:
 	var copy: String = SafeFile.find(path)
 	if not FileAccess.file_exists(copy):
@@ -156,6 +154,8 @@ func _read() -> Dictionary:
 	for line: String in lines.slice(1):
 		var key: String = line.get_slice("=", 0)
 		var value: Variant = _scalar(line.trim_prefix(key + "="))
+		if value == null and key.begins_with(ANSWER_PREFIX):
+			value = false
 		if value == null or values.has(key):
 			return {}
 		values[key] = value
