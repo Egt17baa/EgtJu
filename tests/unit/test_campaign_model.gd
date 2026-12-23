@@ -65,7 +65,7 @@ func test_a_question_waits_for_one_of_its_answers() -> void:
 			model.answer(wrong)
 		check_eq(model.step, at, "%s waits" % question)
 		check(not model.answers.has(question), "nothing answered")
-		check(not model.is_at_checkpoint(), "it is asked again, and not skipped")
+		check_eq(model.is_at_checkpoint(), model.current()["type"] == &"ask", "closing there does not lose the combat before it")
 		model.answer(questions[question][1])
 		check_eq(model.step, at + 1)
 		check_eq(model.answers[question], questions[question][1])
@@ -157,7 +157,7 @@ func test_checkpoints_are_where_closing_the_app_would_hurt() -> void:
 	while not model.is_finished:
 		var step: Dictionary = model.current()
 		var expected: bool = model.chapter != chapter \
-				or step["type"] in ([&"combat", &"upgrade", &"choice", &"marks"] as Array[StringName]) or was_credits
+				or step["type"] in ([&"combat", &"upgrade", &"choice", &"marks", &"ask"] as Array[StringName]) or was_credits
 		chapter = model.chapter
 		was_credits = step["type"] == &"credits"
 		check_eq(model.is_at_checkpoint(), expected, step["id"])
@@ -175,7 +175,7 @@ func test_checkpoints_are_where_closing_the_app_would_hurt() -> void:
 		check_eq(other.ending, &"close" if latest in ([&"close_shift", &"epilogue"] as Array[StringName]) else &"",
 				"only once chosen")
 		_advance(model)
-	check_eq(count, 14, "three chapters, five fights, three upgrades, the choice, its shift and the epilogue")
+	check_eq(count, 16, "three chapters, five fights, three upgrades, two questions, the choice, its shift and the epilogue")
 
 
 func test_restoring_goes_back_from_a_finished_campaign() -> void:

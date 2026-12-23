@@ -3,9 +3,10 @@ extends RefCounted
 ## Where the player is in the story. It says what comes next; others make it happen.
 
 ## Besides the start of each chapter, where a closed or lost game goes on from. Outside
-## the combats nothing may hurt the player, so dying always repeats a combat. After the
-## credits there is one more: what is left to see.
-const CHECKPOINT_TYPES: Array[StringName] = [&"combat", &"upgrade", &"choice", &"marks"]
+## the combats nothing may hurt the player, so dying always repeats a combat. A question is
+## one because it waits for as long as they want, right after a combat. After the credits there
+## is one more: what is left to see.
+const CHECKPOINT_TYPES: Array[StringName] = [&"combat", &"upgrade", &"choice", &"marks", &"ask"]
 ## Of the steps that ask something and remember the answer. A truce has no menu: what the
 ## player does in it is the answer.
 const QUESTION_TYPES: Array[StringName] = [&"ask", &"truce"]

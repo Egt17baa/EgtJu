@@ -156,6 +156,25 @@ func test_the_answers_are_kept_with_each_checkpoint() -> void:
 	_remove()
 
 
+func test_closing_at_a_question_keeps_the_combat_before_it() -> void:
+	_remove()
+	var campaign: CampaignModel = CampaignModel.new()
+	var data: CampaignData = _loaded()
+	var asked: int = 0
+	while not campaign.is_finished:
+		data.record(campaign, UpgradeModel.new())
+		if campaign.current()["type"] == &"ask":
+			asked += 1
+			var later: CampaignModel = CampaignModel.new()
+			check(_loaded().resume(later, UpgradeModel.new()), "resumed")
+			check_eq(later.current()["id"], campaign.current()["id"])
+			check_eq(later.answers, campaign.answers, "what was answered before is kept")
+			check(not later.answers.has(later.current()["id"]), "and this one is asked again")
+		_advance(campaign)
+	check_eq(asked, 2)
+	_remove()
+
+
 func test_a_chosen_ending_can_be_continued() -> void:
 	for ending: StringName in [&"close", &"release"] as Array[StringName]:
 		_remove()
