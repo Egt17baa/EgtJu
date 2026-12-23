@@ -70,6 +70,21 @@ func test_there_is_time_to_read_every_shot() -> void:
 	check(float(_steps("cutscene").back()["shots"].back()["seconds"]) >= 5.0, "the last line stays")
 
 
+## They leave by themselves, and are read while walking or fighting.
+func test_every_bark_can_be_read_in_time() -> void:
+	var count: int = 0
+	for step: Dictionary in _steps(""):
+		var barks: Array = (step.get("barks", []) as Array).duplicate()
+		for mark: Dictionary in step.get("marks", []) as Array:
+			barks.append_array(mark["barks"])
+		for bark: Dictionary in barks:
+			var text: String = bark["text"]
+			var speed: float = text.length() / BarkBox.seconds_for(text)
+			check(speed <= READING_SPEED, "%s: %.1f letters per second in %s" % [step["id"], speed, text])
+			count += 1
+	check(count >= 48, "all of them: %d" % count)
+
+
 func test_the_tutorial_teaches_everything_in_order() -> void:
 	var goals: Array[String] = []
 	for step: Dictionary in _steps("tutorial"):

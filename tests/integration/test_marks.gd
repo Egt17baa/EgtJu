@@ -39,8 +39,15 @@ func test_release_with_the_keys_of_the_left_hand() -> void:
 	await _play_whole(&"release_run", SettingsData.Hands.LEFT, false, 30.0, 60.0)
 
 
+func test_the_words_for_the_other_answers_have_their_time_too() -> void:
+	_answers = [&"farewell/go", &"suspicion/tell", &"truce/fire"]
+	await _play_whole(&"release_run", SettingsData.Hands.LEFT, true, 30.0, 60.0)
+	await _play_whole(&"close_shift", SettingsData.Hands.LEFT, true, 30.0, 60.0)
+
+
 func _play_whole(id: StringName, hands: int, is_touch: bool, least: float, most: float) -> void:
 	await _setup(id, hands, is_touch)
+	_hud.barks.line_shown.connect(_check_its_circle)
 	var before: float = _session.health.current
 	await _follow(func() -> bool: return _ends > 0, most)
 	check_eq(_ends, 1, "it ends once")
@@ -55,6 +62,12 @@ func _play_whole(id: StringName, hands: int, is_touch: bool, least: float, most:
 	check_eq(_said.size(), lines, "everything is said, once")
 	_check_clean()
 	_teardown()
+
+
+## Nobody is told about a circle that is already behind them.
+func _check_its_circle(_speaker: StringName, text: String) -> void:
+	var own: Array = (_marks.get("_marks") as Array)[_index()]["barks"]
+	check(own.any(func(bark: Dictionary) -> bool: return bark["text"] == text), "circle %d: %s" % [_index(), text])
 
 
 # ---- The circles

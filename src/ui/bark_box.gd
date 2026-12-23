@@ -9,7 +9,7 @@ signal typed(speaker: StringName, text: String, index: int)
 const LETTERS_PER_SECOND: float = 60.0
 ## To read it once it is complete: a base, and more for each letter.
 const LEAST_SECONDS: float = 1.5
-const SECONDS_PER_LETTER: float = 0.028
+const SECONDS_PER_LETTER: float = 0.041
 const WIDTH: float = 600.0
 
 var story: DialogueScript
