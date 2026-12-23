@@ -2,6 +2,8 @@ extends TestCase
 ## The sentinel that asks for a minute, in its real place and with the real controls.
 
 const FINGER: Vector2 = Vector2(300, 300)
+const WARNING: String = "PUEDE REPETIRLO. NO ME DEFENDERÉ."
+const LAST_WORDS: String = "SOLO QUERÍA... DARLE... LOS BUENOS DÍAS."
 
 var _path: String = "user://test_truce_%d.cfg" % OS.get_process_id()
 var _main: Node
@@ -63,7 +65,7 @@ func test_the_first_blow_may_be_a_mistake() -> void:
 	var before: float = _hud.objective.get("_ratio")
 	var health: float = _truce.sentinel.health
 	_hit()
-	check_eq(said.back(), "PUEDE REPETIRLO. NO ME DEFENDERÉ.", "right away")
+	check_eq(said.back(), WARNING, "right away")
 	check_eq(_truce.sentinel.health, health, "no harm")
 	check_eq(_truce.sentinel.get("_shields_lost"), 1, "but it leaves a mark")
 	await _until(func() -> bool: return said.size() == 5, 1200)
@@ -74,20 +76,22 @@ func test_the_first_blow_may_be_a_mistake() -> void:
 	_teardown()
 
 
+## A blow only counts once it has said that it will not defend itself, and a second later.
 func test_the_second_blow_is_an_answer() -> void:
 	await _setup()
 	var said: Array[String] = _listen()
 	await _ticks(120)
 	_hit()
-	for i: int in 10:
-		# All the pieces of the same launch.
-		_hit()
+	var warning: float = BarkBox.seconds_for(said.back()) + 1.0
+	for i: int in floori((warning - 0.1) * 60.0 / 9.0):
 		await _ticks(9)
+		_hit()
 	check_eq(_campaign.model.current()["id"], &"truce")
-	check_eq(said.count("SOLO QUERÍA... DARLE... LOS BUENOS DÍAS."), 0, "not yet")
-	await _ticks(35)
+	check_eq(said.count(LAST_WORDS), 0, "not yet")
+	check_eq(_truce.sentinel.get("_shields_lost"), 1, "nor do they leave a mark")
+	await _ticks(20)
 	_hit()
-	check_eq(said.back(), "SOLO QUERÍA... DARLE... LOS BUENOS DÍAS.")
+	check_eq(said.back(), LAST_WORDS)
 	var sentinel: Walker = _truce.sentinel
 	var least: float = 1.0
 	while _hud.barks.is_busy():
@@ -131,20 +135,58 @@ func test_the_game_never_launches_by_itself() -> void:
 		_teardown()
 
 
-## The finger may still be on the last screen, or want the text to go faster.
-func test_a_finger_that_taps_all_the_time() -> void:
-	await _setup(SettingsData.Hands.RIGHT)
+## As fast as anyone passes the dialogues, with the finger or the button that they launch with:
+## whoever stops when they are told has listened, and whoever goes on has fired.
+func test_tapping_until_the_warning_is_over_is_no_answer() -> void:
+	for hands: SettingsData.Hands in SettingsData.Hands.values() as Array[SettingsData.Hands]:
+		for answer: StringName in CampaignModel.TRUCE_OPTIONS:
+			await _setup(hands)
+			var name: String = "%s, %s" % [SettingsData.Hands.find_key(hands), answer]
+			var said: Array[String] = _listen()
+			var blows: Array[int] = [0]
+			_truce.sentinel.provoked.connect(func(_at: Vector3) -> void: blows[0] += 1)
+			# The tick in which the warning is over.
+			var over: Array[int] = [1 << 60]
+			_hud.barks.line_shown.connect(func(_speaker: StringName, text: String) -> void:
+				if text == WARNING:
+					over[0] = Engine.get_physics_frames() + roundi((BarkBox.seconds_for(WARNING) + 1.0) * 60.0))
+			var ticks: int = 0
+			while _truce.is_active() and ticks < 6000:
+				if Engine.get_physics_frames() < over[0] - 7 or answer == &"fire":
+					if (_vortex.get("_orbiting") as Array).size() < 2:
+						_give_pieces()
+					await _tap(hands)
+				else:
+					await _ticks(40)
+				ticks += 40
+				if ticks <= 80:
+					check_eq(_launched, 0, "%s: nothing at first" % name)
+				if Engine.get_physics_frames() < over[0]:
+					check(not said.has(LAST_WORDS), "%s: not yet" % name)
+			check(blows[0] >= 4, "%s: %d blows" % [name, blows[0]])
+			_check_over(answer)
+			_teardown()
+
+
+## What was already in the air when the warning ended belongs to it.
+func test_only_what_is_launched_after_the_warning_counts() -> void:
+	await _setup()
+	await _ticks(100)
+	var said: Array[String] = _listen()
+	var blows: Array[int] = [0]
+	_truce.sentinel.provoked.connect(func(_at: Vector3) -> void: blows[0] += 1)
+	_hit()
+	await _ticks(roundi((BarkBox.seconds_for(WARNING) + 1.0) * 60.0) - 6)
 	_give_pieces()
-	var ticks: int = 0
-	while _truce.is_active() and ticks < 3000:
-		_touch(ticks % 20 == 0)
-		await _ticks(10)
-		ticks += 10
-		if ticks <= 80:
-			check_eq(_launched, 0, "nothing at first")
-	check(_launched > 0, "then they are real launches")
-	check(_campaign.model.answers.has(&"truce"), "it ends one way or the other")
-	_check_over(_campaign.model.answers[&"truce"])
+	_vortex.call("_launch")
+	await _until(func() -> bool: return blows[0] > 1, 60)
+	check((_truce.get("_time") as float) > (_truce.get("_counts_from") as float), "it arrives later")
+	check(not said.has(LAST_WORDS), "but it does not count")
+	await _ticks(30)
+	_give_pieces()
+	_vortex.call("_launch")
+	await _until(func() -> bool: return said.has(LAST_WORDS), 60)
+	check(said.has(LAST_WORDS), "the next one does")
 	_teardown()
 
 
@@ -154,12 +196,12 @@ func test_a_real_launch_hits_it() -> void:
 	var said: Array[String] = _listen()
 	var blows: Array[int] = [0]
 	_truce.sentinel.provoked.connect(func(_at: Vector3) -> void: blows[0] += 1)
+	_give_pieces()
 	for i: int in 2:
-		_give_pieces()
 		_vortex.call("_launch")
-		await _ticks(150)
+		await _ticks(300)
 	check(blows[0] >= 2, "%d blows" % blows[0])
-	check(said.has("SOLO QUERÍA... DARLE... LOS BUENOS DÍAS."), "and they are an answer")
+	check(said.has(LAST_WORDS), "and they are an answer")
 	await _until(func() -> bool: return not _truce.is_active(), 1200)
 	_check_over(&"fire")
 	_teardown()
@@ -175,7 +217,7 @@ func test_it_can_be_left_at_any_moment() -> void:
 			for i: int in ticks:
 				if not _truce.is_active():
 					break
-				if i == 100 and blows > 0 or i == 230 and blows > 1:
+				if i == 100 and blows > 0 or i == 380 and blows > 1:
 					_hit()
 				await _ticks(1)
 				done += 1
@@ -236,6 +278,18 @@ func _give_pieces() -> void:
 		piece.position = _player.vortex_center() + Vector3(0, 0, -2)
 		_main.get_node("World/DebrisSpawner").add_child(piece)
 		_vortex.call("_capture", piece)
+
+
+## One every 0.67 s.
+func _tap(hands: SettingsData.Hands) -> void:
+	for pressed: bool in [true, false] as Array[bool]:
+		if hands != SettingsData.Hands.BOTH:
+			_touch(pressed)
+		elif pressed:
+			Input.action_press(&"launch")
+		else:
+			Input.action_release(&"launch")
+		await _ticks(5 if pressed else 35)
 
 
 func _touch(pressed: bool) -> void:

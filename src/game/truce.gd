@@ -2,7 +2,8 @@ class_name Truce
 extends Node
 ## A sentinel that asks for a minute. Nobody has to press anything to answer: whoever lets it
 ## speak has listened, and whoever hits it twice has fired. The first blow may be a mistake,
-## so it goes on from where it was cut. Nobody can die here, and there is no hurry.
+## so it answers it, and goes on from where it was cut. Nobody can die here, and there is no
+## hurry.
 
 ## With one of CampaignModel.TRUCE_OPTIONS.
 signal ended(answer: StringName)
@@ -13,8 +14,9 @@ enum Phase { IDLE, TALKING, FALLING, LEAVING }
 
 ## At first nothing can be launched: the finger may still be on the last screen.
 const CLOSED_SECONDS: float = 1.5
-## A blow sooner than this after the first one is part of it.
-const PATIENCE: float = 2.0
+## Once it has said all that it says to the first blow: what is launched before this has passed
+## is still part of it. Whoever was tapping has to read it, and to stop.
+const PATIENCE: float = 1.0
 ## Its light goes out in this part of its last words.
 const LAST_LIGHT: float = 0.8
 ## Since it began to fall, until the story goes on.
@@ -47,11 +49,15 @@ var _line_time: float = 0.0
 var _heard: float = 0.0
 ## In seconds since it began.
 var _time: float = 0.0
-var _first_blow: float = INF
+## A second blow only counts from then on. INF until the first one.
+var _counts_from: float = INF
+## The pieces that were launched before, by their instance: they may hit later.
+var _early: Dictionary[int, bool] = {}
 var _phase_time: float = 0.0
 
 
 func _ready() -> void:
+	vortex.launched.connect(_on_launched)
 	set_physics_process(false)
 
 
@@ -78,7 +84,8 @@ func play(step: Dictionary) -> void:
 	_is_saying = false
 	_heard = 0.0
 	_time = 0.0
-	_first_blow = INF
+	_counts_from = INF
+	_early.clear()
 	session.is_harmless = true
 	vortex.can_launch = false
 	var from: Vector3 = _point(step["start"])
@@ -155,17 +162,30 @@ func _on_provoked(at: Vector3) -> void:
 	if _phase != Phase.TALKING or (_is_saying and _said >= _goodbye):
 		# It has already been answered.
 		sentinel.shrug_off(at)
-	elif _first_blow == INF:
-		_first_blow = _time
+	elif _counts_from == INF:
 		sentinel.take_blow(at)
 		_interrupt(&"hit")
-	elif _time - _first_blow < PATIENCE:
+		_counts_from = _time + hud.barks.seconds_left() + PATIENCE
+	elif _time < _counts_from or _is_early():
 		sentinel.shrug_off(at)
 	else:
 		sentinel.take_blow(at)
 		hud.objective.hide()
 		_interrupt(&"fire")
 		_enter(Phase.FALLING)
+
+
+func _on_launched(piece: Debris) -> void:
+	if is_active() and _time < _counts_from:
+		_early[piece.get_instance_id()] = true
+	else:
+		_early.erase(piece.get_instance_id())
+
+
+## If the piece that is hitting it now was launched too soon.
+func _is_early() -> bool:
+	return Debris.active.any(func(piece: Debris) -> bool:
+		return piece.state == Debris.State.LOOSE and piece.damage > 0.0 and _early.has(piece.get_instance_id()))
 
 
 ## It keeps standing until it has said it all.
