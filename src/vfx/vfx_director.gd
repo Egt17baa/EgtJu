@@ -507,8 +507,8 @@ func _on_guardian_staggered(at: Vector3) -> void:
 
 func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
 	# After what it loses: see _on_guardian_torn().
+	var at: Vector3 = guardian.aim_node().global_position
 	_later(LATE_LIGHT_LAST, func() -> void:
-		var at: Vector3 = guardian.aim_node().global_position
 		_burst(at, 2.0, 14.0, CYAN, PALE, FLASH_SMALL)
 		_strike_around(at, 8, 9.0))
 	shake.add(1.0)
