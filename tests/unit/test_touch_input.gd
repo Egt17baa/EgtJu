@@ -274,6 +274,8 @@ func test_after_resting_a_small_push_walks_slowly() -> void:
 	var touch: TouchInput = _add_one_handed()
 	_press(0, LEFT)
 	_wait(touch, 0.8)
+	_drag(0, LEFT, LEFT + Vector2(0, -15))
+	check_eq(touch.poll(TICK).move, Vector2.ZERO, "a tremor is not a push")
 	_drag(0, LEFT, LEFT + Vector2(0, -25))
 	check_near(touch.poll(TICK).move.y, 25.0 / 95.0, 0.001)
 	touch.free()

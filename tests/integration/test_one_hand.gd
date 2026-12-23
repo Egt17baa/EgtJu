@@ -471,6 +471,23 @@ func test_it_goes_on_as_soon_as_there_is_enough() -> void:
 	_teardown()
 
 
+## And once it is down to the last one, the series is over: it fills up again first.
+func test_it_does_not_launch_one_by_one_what_comes_in() -> void:
+	await _setup(SettingsData.Hands.LEFT, true, true)
+	_dummy(Vector3(0, 3, -14)).health = 1000000.0
+	_give(Debris.Kind.CRATE)
+	while _vortex.model.load_mass() < _vortex.model.capacity * Assist.LAUNCH_LOAD:
+		_give(Debris.Kind.CARGO)
+	await _ticks(110)
+	check_eq(_vortex.model.item_ids().size(), 1, "a series")
+	_give(Debris.Kind.CRATE)
+	await _ticks(60)
+	check_eq(_vortex.model.item_ids().size(), 2, "too little to begin another")
+	await _ticks(90)
+	check_eq(_vortex.model.item_ids().size(), 1, "unless there is no more to be had")
+	_teardown()
+
+
 func test_it_does_not_launch_when_it_makes_no_sense() -> void:
 	await _setup(SettingsData.Hands.LEFT, true, true)
 	var launched: Array[int] = [0]

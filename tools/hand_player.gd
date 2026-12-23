@@ -58,6 +58,9 @@ func play(delta: float, can_play: bool) -> void:
 	if not can_play or is_idle:
 		let_go()
 		return
+	if never_launches and vortex.model.item_ids().size() <= vortex.model.launch_count:
+		# The game keeps these: it is time to get more, as when the glove is empty.
+		_launching = false
 	var wish: PlayerIntent = poll(delta)
 	if is_clumsy:
 		_late.append(wish)
