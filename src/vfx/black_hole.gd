@@ -131,7 +131,7 @@ func reset() -> void:
 
 
 func apply_quality(quality: SettingsData.Quality) -> void:
-	_core_material = VfxKit.material("black_hole", quality != SettingsData.Quality.LOW)
+	_core_material = VfxKit.material("black_hole", "" if quality == SettingsData.Quality.LOW else "DISTORTION")
 	_core_material.set_shader_parameter(&"steps", [18, 26, 44][quality])
 	_core.material_override = _core_material
 	_threads.mesh = VfxKit.sparks(roundi(SPARK_COUNT * Explosion.LOW_QUALITY_PARTICLES)

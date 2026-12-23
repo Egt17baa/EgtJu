@@ -24,15 +24,15 @@ static func noise() -> ImageTexture:
 	return _noise
 
 
-## The material of one of the shaders in this folder. With distortion it reads the
-## screen, which is a different shader: the plain one does not pay for it.
-static func material(shader_name: String, distortion: bool = false) -> ShaderMaterial:
-	var key: String = shader_name + ("+distortion" if distortion else "")
+## The material of one of the shaders in this folder. With a variant it is a different
+## shader: with DISTORTION it reads the screen, and the plain one does not pay for it.
+static func material(shader_name: String, variant_name: String = "") -> ShaderMaterial:
+	var key: String = shader_name + variant_name
 	if not _materials.has(key):
 		var shader: Shader = load("res://src/vfx/%s.gdshader" % shader_name)
-		if distortion:
+		if not variant_name.is_empty():
 			var variant: Shader = Shader.new()
-			variant.code = shader.code.replace("//VARIANT", "#define DISTORTION")
+			variant.code = shader.code.replace("//VARIANT", "#define " + variant_name)
 			shader = variant
 		var made: ShaderMaterial = ShaderMaterial.new()
 		made.shader = shader
@@ -121,6 +121,79 @@ static func shards(count: int) -> Mesh:
 	return _meshes[key]
 
 
+## A torn bit of plate, bent across its middle, about a hand long.
+static func splinter() -> Mesh:
+	if not _meshes.has(&"splinter"):
+		var points: PackedVector3Array = [Vector3(-0.13, 0.03, -0.05), Vector3(-0.09, 0.03, 0.06), Vector3(0.01, 0.0, 0.045),
+				Vector3(0.0, 0.0, -0.06), Vector3(0.14, 0.05, 0.01)]
+		var tool: SurfaceTool = SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for face: Vector3i in [Vector3i(0, 3, 1), Vector3i(3, 2, 1), Vector3i(3, 4, 2)] as Array[Vector3i]:
+			_add_face(tool, points[face.x], points[face.y], points[face.z])
+			var thick: Vector3 = Vector3.DOWN * 0.012
+			_add_face(tool, points[face.x] + thick, points[face.z] + thick, points[face.y] + thick)
+		_meshes[&"splinter"] = tool.commit()
+	return _meshes[&"splinter"]
+
+
+## A bolt with its head, lying.
+static func screw() -> Mesh:
+	if not _meshes.has(&"screw"):
+		var tool: SurfaceTool = SurfaceTool.new()
+		var head: CylinderMesh = CylinderMesh.new()
+		head.top_radius = 0.038
+		head.bottom_radius = 0.038
+		head.height = 0.03
+		head.radial_segments = 6
+		head.rings = 0
+		var stem: CylinderMesh = CylinderMesh.new()
+		stem.top_radius = 0.018
+		stem.bottom_radius = 0.018
+		stem.height = 0.09
+		stem.radial_segments = 5
+		stem.rings = 0
+		stem.cap_top = false
+		var lying: Basis = Basis(Vector3.BACK, PI / 2.0)
+		tool.append_from(head, 0, Transform3D(lying, Vector3(-0.05, 0.03, 0.0)))
+		tool.append_from(stem, 0, Transform3D(lying, Vector3(0.01, 0.03, 0.0)))
+		_meshes[&"screw"] = tool.commit()
+	return _meshes[&"screw"]
+
+
+## Round, for its shader to stretch and to flatten.
+static func drop() -> Mesh:
+	if not _meshes.has(&"drop"):
+		var mesh: SphereMesh = SphereMesh.new()
+		mesh.radius = 0.035
+		mesh.height = 0.07
+		mesh.radial_segments = 7
+		mesh.rings = 2
+		_meshes[&"drop"] = mesh
+	return _meshes[&"drop"]
+
+
+## A thin tube of 1 metre along X, with joints enough to bend.
+static func cable() -> Mesh:
+	const JOINTS: int = 14
+	const RADIUS: float = 0.016
+	if not _meshes.has(&"cable"):
+		var tool: SurfaceTool = SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for joint: int in JOINTS + 1:
+			for side: int in 3:
+				var out: Vector3 = Vector3(0.0, 1.0, 0.0).rotated(Vector3.RIGHT, TAU * side / 3.0)
+				tool.set_normal(out)
+				tool.add_vertex(Vector3(float(joint) / JOINTS - 0.5, 0.0, 0.0) + out * RADIUS)
+		for joint: int in JOINTS:
+			for side: int in 3:
+				var a: int = joint * 3 + side
+				var b: int = joint * 3 + (side + 1) % 3
+				for index: int in [a, a + 3, b, b, a + 3, b + 3] as Array[int]:
+					tool.add_index(index)
+		_meshes[&"cable"] = tool.commit()
+	return _meshes[&"cable"]
+
+
 ## A strip for each branch of a bolt. UV2 is where it leaves the trunk, which has
 ## a 0, and its angle in turns.
 static func bolt() -> Mesh:
@@ -144,6 +217,12 @@ static func strip(steps: int) -> Mesh:
 		_add_strip(tool, steps)
 		_meshes[key] = tool.commit()
 	return _meshes[key]
+
+
+static func _add_face(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	tool.set_normal((c - a).cross(b - a).normalized())
+	for point: Vector3 in [a, b, c] as Array[Vector3]:
+		tool.add_vertex(point)
 
 
 ## Only the UVs matter: the shaders place the vertices.

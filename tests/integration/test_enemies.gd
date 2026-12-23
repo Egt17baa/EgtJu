@@ -93,8 +93,10 @@ func test_a_walker_is_weaker_from_behind_and_breaks_into_pieces() -> void:
 	walker.hit(500.0, Vector3.ZERO)
 	check(wreckage.count() >= 7, "pieces: %d" % wreckage.count())
 	check(_session.enemies.is_empty(), "gone")
-	await _until(func() -> bool: return wreckage.count() == 0, int((Wreckage.SECONDS + 3.0) * 60.0))
-	check_eq(wreckage.count(), 0, "they crumble")
+	var pieces: int = wreckage.count()
+	await _until(func() -> bool: return wreckage.moving() == 0, int((Wreckage.SECONDS + 1.0) * 60.0))
+	check_eq(wreckage.moving(), 0, "no body is left")
+	check_eq(wreckage.count(), pieces, "but every piece is still there")
 	_teardown()
 
 
@@ -904,9 +906,14 @@ func test_wreckage_never_grows() -> void:
 		Wreckage.few_pieces = is_few
 		wreckage.clear()
 		var nodes: int = wreckage.get_child_count()
-		for i: int in 40:
+		for i: int in 90:
 			wreckage.throw(&"body", Transform3D.IDENTITY, Vector3.ZERO)
-		check_eq(wreckage.count(), 10 if is_few else 27, "the oldest ones go")
+		check_eq(wreckage.moving(), Wreckage.BODIES_LOW if is_few else Wreckage.BODIES, "the oldest ones go")
+		for i: int in 90:
+			wreckage.lay(&"body", Transform3D.IDENTITY)
+		await _ticks(roundi(Wreckage.SINK_SECONDS * 60.0) + 5)
+		var most: int = Wreckage.RESTING_LOW if is_few else Wreckage.RESTING
+		check(wreckage.count() - wreckage.moving() <= most, "nor do the ones that lie still")
 		check_eq(wreckage.get_child_count(), nodes)
 	Wreckage.few_pieces = were_few
 	_teardown()

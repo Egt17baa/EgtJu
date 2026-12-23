@@ -180,15 +180,16 @@ func test_the_shots_leave_a_mark_where_they_hit() -> void:
 	_session.fire(Vector3(0, 1.4, -26), Vector3.FORWARD)
 	check_eq(_vfx.shot_bursts.playing(), 1, "it lights up as it leaves")
 	await _ticks(30)
-	check_eq(_vfx.scorches.playing(), 1)
-	var mark: Node3D = _vfx.scorches.items[0]
-	check_near(mark.global_position.z, -Arena.HALF_SIZE, 0.05, "on the wall")
-	check(mark.global_basis.y.normalized().dot(Vector3.BACK) > 0.99, "flat against it")
+	var marks: Swarm = _vfx.remains.marks
+	check_eq(marks.count(), 1)
+	var mark: Transform3D = marks.item(0)
+	check_near(mark.origin.z, -Arena.HALF_SIZE, 0.05, "on the wall")
+	check(mark.basis.z.cross(mark.basis.x).normalized().dot(Vector3.BACK) > 0.99, "flat against it")
 	# Up, and out in the air.
-	_vfx.scorches.stop()
+	marks.clear()
 	_session.fire(Vector3(0, 0.5, 0), (Vector3.UP + Vector3.BACK * 0.02).normalized())
 	await _ticks(roundi(Projectile.SECONDS * 60.0) + 5)
-	check_eq(_vfx.scorches.playing(), 0, "nothing to burn in the air")
+	check_eq(marks.count(), 0, "nothing to burn in the air")
 	# A wave of the storm is one flash.
 	_vfx.shot_bursts.stop()
 	for i: int in Guardian.STORM_SHOTS:

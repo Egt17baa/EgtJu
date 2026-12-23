@@ -24,7 +24,7 @@ func _ready() -> void:
 ## With a sphere: for what bursts in the open. The ring stays on the floor below.
 func play_blast(at: Vector3, radius: float, color: Color, duration: float, bends: bool) -> void:
 	global_transform = Transform3D(Basis.IDENTITY, at)
-	_sphere.material_override = VfxKit.material("shockwave", bends and distorts)
+	_sphere.material_override = VfxKit.material("shockwave", "DISTORTION" if bends and distorts else "")
 	_sphere.show()
 	_ring.position.y = 0.04 - at.y
 	# Too high to reach the floor.

@@ -298,6 +298,7 @@ func test_the_rest_between_great_bursts() -> void:
 	var guardian: Guardian = _session.spawn_enemy(&"guardian")
 	_light_power()
 	_kill_last()
+	await _until_the_light()
 	var full: float = _light_power()
 	check(Engine.time_scale < 1.0, "in slow motion")
 	await _frames(20)
@@ -305,15 +306,18 @@ func test_the_rest_between_great_bursts() -> void:
 	check(_light_power() < full * 0.2, "a new phase too soon")
 	await _frames(45)
 	_kill_last()
+	await _until_the_light()
 	check_near(_light_power(), full, 0.01, "a real second later")
 	await _frames(65)
 	guardian.phase_changed.emit(2)
 	check_near(_light_power(), full, 0.01, "a phase on its own")
 	_session.enemy_killed.emit(Vector3(0, 3, -8), 100, false)
+	await _until_the_light()
 	var plain: float = _light_power()
 	check(plain > 0.0 and plain < full * 0.5, "a plain kill, got %.1f" % plain)
 	_session.restart()
 	_kill_last()
+	await _until_the_light()
 	check_near(_light_power(), full, 0.01, "a new game does not wait")
 	_teardown()
 
@@ -693,6 +697,16 @@ func _light_power() -> float:
 		power = maxf(power, item.get("_energy") as float if item.is_playing() else 0.0)
 		item.stop()
 	return power
+
+
+## The matter of a machine comes first.
+func _until_the_light() -> void:
+	check_eq(_light_power(), 0.0, "not yet")
+	var most: int = 90
+	while not (_vfx.get("_late") as Array).is_empty() and most > 0:
+		await _frames(1)
+		most -= 1
+	check(most > 0, "it comes")
 
 
 func _kill_last() -> void:

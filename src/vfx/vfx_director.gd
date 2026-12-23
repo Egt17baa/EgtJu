@@ -16,6 +16,8 @@ const ORCHID: Color = Color(0.85, 0.2, 1.0)
 const PALE: Color = Color(0.65, 0.8, 1.0)
 ## Of a hit that armor stops.
 const ARMOR_SPARKS: Color = Color(0.85, 0.72, 0.35)
+## Of metal against metal: yellow, as nothing that attacks.
+const GRIND: Color = Color(1.0, 0.72, 0.28)
 
 const EXPLOSIONS: int = 10
 const SHOCKWAVES: int = 10
@@ -24,7 +26,6 @@ const TRAILS: int = 8
 const LIGHTS: int = 4
 ## Of the enemy shots, apart: a volley must not put out what the player does.
 const SHOT_BURSTS: int = 12
-const SCORCHES: int = 14
 ## Shots that leave from the same place at once light it up only once.
 const SAME_MUZZLE: float = 0.6
 ## Of the floor under a strike, for each metre of its radius.
@@ -43,6 +44,21 @@ const SLOW_SECONDS: float = 0.6
 ## stopped by a volley.
 const STROKE_SLOW_SCALE: float = 0.4
 const STROKE_SLOW_SECONDS: float = 0.35
+## The instant in which a machine holds before it comes apart, and the real seconds until
+## there can be another one.
+const HOLD_SCALE: float = 0.08
+const HOLD_SECONDS: float = 0.03
+const HOLD_REST: float = 0.5
+## Seconds from the end of a machine to the wave of light: its matter comes first. Then the
+## same for the last one, which is seen in slow motion.
+const LATE_LIGHT: float = 0.3
+const LATE_LIGHT_LAST: float = 0.12
+## A hit of this damage throws all the chips that a hit can.
+const HEAVY_HIT: float = 40.0
+## Of its health, under which an enemy smokes and leaks.
+const LEAKING: float = 0.7
+## How long what has been destroyed goes on smoking.
+const SMOLDER_SECONDS: float = 9.0
 const DEATH_SLOW_SCALE: float = 0.35
 const DEATH_SLOW_SECONDS: float = 0.7
 ## Moment of the player's end when the hole collapses, in real seconds.
@@ -83,12 +99,19 @@ var bolts: EffectPool
 var trails: EffectPool
 var lights: EffectPool
 var shot_bursts: EffectPool
-var scorches: EffectPool
 var haptics: Haptics = Haptics.new()
 var wreckage: Wreckage = Wreckage.new()
+var remains: Remains = Remains.new()
+var falling: FallingDrones = FallingDrones.new()
 
 ## Until the next big burst can shine as much.
 var _burst_rest: float = 0.0
+var _hold_rest: float = 0.0
+## The slow motion of now is only that instant: any other can take its place.
+var _is_holding: bool = false
+## What is still to come of what has begun, and in how many seconds.
+var _late: Array[Callable] = []
+var _late_times: PackedFloat32Array = []
 ## Where and when the last shot came out.
 var _muzzle: Vector3 = Vector3.INF
 var _muzzle_tick: int = -1
@@ -120,8 +143,10 @@ func _ready() -> void:
 	trails = EffectPool.new(self, TRAILS, func() -> Effect: return Trail.new())
 	lights = EffectPool.new(self, LIGHTS, func() -> Effect: return BlastLight.new())
 	shot_bursts = EffectPool.new(self, SHOT_BURSTS, func() -> Effect: return Explosion.new())
-	scorches = EffectPool.new(self, SCORCHES, func() -> Effect: return Scorch.new())
 	add_child(wreckage)
+	add_child(remains)
+	falling.crashed.connect(_on_drone_crashed)
+	add_child(falling)
 	haptics.session = session
 	haptics.player = player
 	haptics.vortex = vortex
@@ -143,7 +168,7 @@ func _ready() -> void:
 	session.struck.connect(_on_struck)
 	session.scraped.connect(_on_scraped)
 	session.multi_killed.connect(_on_multi_killed)
-	session.place_changed.connect(_apply_settings)
+	session.place_changed.connect(_on_place_changed)
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
 	_start_warm_up()
@@ -158,6 +183,8 @@ func _process(delta: float) -> void:
 		_flash.color.a -= FLASH_FADE * real
 		_flash.visible = _flash.color.a > 0.0
 	_burst_rest = maxf(_burst_rest - real, 0.0)
+	_hold_rest = maxf(_hold_rest - real, 0.0)
+	_do_what_is_late(delta)
 	_fade_hurt_edge(delta)
 	_stretch_tether()
 	_add_arcs(delta)
@@ -185,6 +212,8 @@ func _apply_settings() -> void:
 	Explosion.soft_flash = reduced
 	BlastLight.soft = reduced
 	Wreckage.few_pieces = is_low
+	Remains.is_low = is_low
+	remains.apply_quality()
 	shake.strength = 0.0 if reduced else 1.0
 	if reduced:
 		# Also what was already shining when it was turned on, in the pause.
@@ -233,11 +262,17 @@ func _on_impacted(piece: Debris, target: Node3D, at: Vector3) -> void:
 	var color: Color = _tint(piece)
 	var weight: float = piece.mass_value / Debris.MASSES[Debris.Kind.CAR]
 	var back: Vector3 = at.direction_to(vortex.global_position)
+	shake.add((0.2 + 0.25 * weight) * _nearness(at))
+	if Enemy.of(target) != null:
+		# What matters is what it does to the metal: see _on_enemy_damaged().
+		_sparks(at, back * 0.7 + Vector3.UP * 0.4, 0.3 + 0.2 * weight, color)
+		_light(at, color, 2.0, 5.0, 0.15)
+		_ring(at, back, 0.7 + 0.5 * weight, color, 0.2)
+		return
 	_sparks(at, back * 0.7 + Vector3.UP * 0.4, 0.7 + 0.5 * weight, color)
 	_light(at, color, 5.0, 8.0, 0.25)
 	_ring(at, back, 1.6 + 1.6 * weight, color, 0.38)
-	shake.add((0.2 + 0.25 * weight) * _nearness(at))
-	if Enemy.of(target) != null or weight > 0.5:
+	if weight > 0.5:
 		_strike_around(at, 2, 3.0)
 
 
@@ -282,7 +317,7 @@ func _on_shot_expired(at: Vector3, shot: Projectile) -> void:
 		return
 	(shot_bursts.next() as Explosion).play_sparks(at + shot.normal * 0.1, shot.normal * 0.9 + Vector3.UP * 0.3,
 			0.7 * shot.weight, Projectile.COLOR)
-	(scorches.next() as Scorch).play(at, shot.normal, 0.7 * shot.weight)
+	remains.burn(at, shot.normal, 0.7 * shot.weight, 1.0, true)
 	shake.add(0.3 * maxf(1.0 - at.distance_to(player.global_position) / SHOT_REACH, 0.0))
 
 
@@ -300,18 +335,118 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 		if not guardian.staggered.is_connected(_on_guardian_staggered):
 			guardian.staggered.connect(_on_guardian_staggered)
 			guardian.phase_changed.connect(_on_phase_changed.bind(guardian))
+			guardian.torn.connect(_on_guardian_torn.bind(guardian))
+			guardian.died.connect(_on_guardian_fell)
 	else:
 		enemy.died.connect(_on_enemy_died)
 	if enemy is Walker:
 		(enemy as Walker).shield_lost.connect(_on_shield_lost.bind(enemy))
 
 
+## What it is made of comes out. The light comes later: see _on_enemy_killed().
 func _on_enemy_died(enemy: Enemy, _at: Vector3) -> void:
-	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), enemy.last_push.normalized())
+	var push: Vector3 = enemy.last_push.normalized()
+	var touch: Vector3 = enemy.last_touch
+	if enemy is Drone:
+		_break_drone(enemy as Drone, touch, push)
+	else:
+		_break_walker(enemy, touch, push)
+	_hold()
+
+
+func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
+	var middle: Vector3 = enemy.global_position
+	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch)
+	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 2.0)
+	# Through it, and back from where it was hit.
+	remains.throw_metal(middle, push * 0.7 + Vector3.UP * 0.3, 8.5, 45, 14, 1.0)
+	remains.throw_metal(touch, Vector3.UP * 0.4 - push * 0.5, 6.0, 26, 8, 1.4)
+	remains.throw_cables(middle, push * 0.5 + Vector3.UP * 0.4, 6.5, 7)
+	remains.throw_oil(middle, push * 0.6 + Vector3.UP * 0.2, 6.5, 44, 1.2)
+	remains.blow_smoke(middle, push * 0.4, 14, 0.9, 1.9)
+	remains.burn(_under(middle), Vector3.UP, 2.1, 0.0)
+	remains.spill(middle + push * 0.8, 1.3)
+	remains.spill(middle + push * 2.2 + push.cross(Vector3.UP) * randf_range(-0.8, 0.8), 0.7)
+	remains.smolder(_under(middle) + Vector3.UP * 0.3, SMOLDER_SECONDS, 0.75, 0.22)
+	shake.add(0.5 * _nearness(middle))
+
+
+## It loses its lift; the rest comes when it crashes.
+func _break_drone(drone: Drone, touch: Vector3, push: Vector3) -> void:
+	var husk: Node3D = falling.drop(drone)
+	var side: StringName = &"shield_l" if (touch - drone.global_position).dot(drone.global_basis.x) < 0.0 else &"shield_r"
+	wreckage.throw(side, drone.wreck_transform(), push, touch)
+	_grind(touch, Vector3.UP * 0.4 - push * 0.3, 1.4)
+	remains.throw_metal(touch, push * 0.4 + Vector3.UP * 0.3, 7.5, 30, 8, 1.3)
+	remains.throw_cables(touch, push * 0.3 + Vector3.UP * 0.4, 5.5, 3, 0.8)
+	remains.throw_oil(touch, push * 0.4, 5.0, 18)
+	remains.blow_smoke(touch, push * 0.3, 6, 0.5, 1.3)
+	remains.smolder(Vector3.ZERO, FallingDrones.SECONDS, 0.5, 0.045, husk)
+	shake.add(0.35 * _nearness(touch))
+
+
+func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
+	var way: Vector3 = Vector3(speed.x, 0.0, speed.z).limit_length(4.0) / 4.0
+	var place: Vector3 = at.origin
+	wreckage.break_up([&"body", &"shield_l", &"cannon", &"tank"] as Array[StringName], Drone.wreck_of(at), way, place, 0.7)
+	_grind(place, way + Vector3.UP * 0.8, 1.3)
+	remains.throw_metal(place, way * 0.5 + Vector3.UP * 0.6, 6.5, 26, 8, 0.9)
+	remains.throw_cables(place, way * 0.4 + Vector3.UP * 0.5, 4.5, 2, 0.8)
+	remains.throw_oil(place, way * 0.5 + Vector3.UP * 0.3, 5.0, 22)
+	remains.blow_smoke(place, way * 0.4 + Vector3.UP * 0.2, 6, 0.55, 1.4)
+	remains.burn(_under(place), Vector3.UP, 1.3, 0.0)
+	remains.spill(place + way * 0.5, 0.8)
+	remains.smolder(_under(place) + Vector3.UP * 0.2, SMOLDER_SECONDS * 0.7, 0.6, 0.25)
+	wreckage.touched.emit(place, 1.0)
+	shake.add(0.3 * _nearness(place))
 
 
 func _on_shield_lost(part: StringName, from: Transform3D, enemy: Enemy) -> void:
-	wreckage.throw(part, from, enemy.last_push.normalized() * 0.6)
+	var push: Vector3 = enemy.last_push.normalized()
+	wreckage.throw(part, from, push * 0.6, enemy.last_touch)
+	remains.throw_metal(enemy.last_touch, Vector3.UP * 0.4, 5.0, 8, 4, 0.8)
+	remains.throw_cables(enemy.last_touch, Vector3.UP * 0.3, 4.0, 1, 0.7)
+
+
+## The plates and the tanks that it loses in each phase, as heavy as they look.
+func _on_guardian_torn(piece: StringName, from: Transform3D, count: int, guardian: Guardian) -> void:
+	var at: Vector3 = from.origin
+	var out: Vector3 = guardian.global_position.direction_to(Vector3(at.x, guardian.global_position.y, at.z))
+	var ahead: Vector3 = -guardian.global_basis.z
+	for i: int in count:
+		var body: Node3D = wreckage.throw(piece, from.translated(Vector3.UP * 0.5 * i), out * 0.5 + ahead * 0.35, at, 0.9, 1.0)
+		remains.smolder(Vector3.ZERO, SMOLDER_SECONDS, 0.5, 0.2, body)
+	_grind(at, out + Vector3.UP * 0.5, 2.6)
+	remains.throw_metal(at, out * 0.5 + ahead * 0.4, 9.0, 55, 20, 1.3, 1.6)
+	remains.throw_cables(at, out * 0.5 + ahead * 0.3, 6.0, 6, 1.7)
+	remains.throw_oil(at, out * 0.4 + ahead * 0.5, 7.0, 45, 1.7)
+	remains.blow_smoke(at, out * 0.5, 9, 1.1, 2.2)
+	# From the hole that is left.
+	remains.smolder(guardian.to_local(at), INF, 0.6, 0.3, guardian)
+
+
+## The heaviest thing in the game: it goes on bursting as it comes down.
+func _on_guardian_fell(enemy: Enemy, at: Vector3) -> void:
+	var ahead: Vector3 = -enemy.global_basis.z
+	var side: Vector3 = enemy.global_basis.x
+	for i: int in 4:
+		var place: Vector3 = at + side * [0.0, 2.2, -2.2, 0.4][i] + Vector3.UP * [0.0, 1.4, 0.8, 2.0][i]
+		_later(0.4 * i, func() -> void:
+			_grind(place, ahead + Vector3.UP * 0.4, 2.8)
+			remains.throw_metal(place, ahead * 0.8 + Vector3.UP * 0.2, 9.5, 50, 18, 1.4, 1.8)
+			remains.throw_oil(place, ahead * 0.8, 7.5, 40, 1.9)
+			remains.throw_cables(place, ahead * 0.7, 6.0, 5, 1.9)
+			remains.blow_smoke(place, ahead * 0.6, 8, 1.3, 2.4)
+			shake.add(0.6))
+	remains.smolder(enemy.to_local(at), SMOLDER_SECONDS * 2.0, 0.8, 0.22, enemy)
+	_later(Guardian.FALL_SECONDS, func() -> void:
+		remains.spill(at + ahead * 2.0, 3.2)
+		remains.spill(at + ahead * 3.4 + side * 1.8, 1.6)
+		remains.burn(_under(at), Vector3.UP, 5.0, 0.0)
+		for i: int in 8:
+			var out: Vector3 = ahead.rotated(Vector3.UP, TAU * i / 8.0)
+			remains.blow_smoke(_under(at) + out * 3.0 + Vector3.UP * 0.4, out * 1.4, 2, 1.2, 2.0, 0.15)
+		shake.add(1.0))
 
 
 func _on_weak_hit(enemy: Enemy, at: Vector3) -> void:
@@ -333,7 +468,7 @@ func _on_stepped(at: Vector3, weight: float) -> void:
 func _on_struck(at: Vector3, radius: float) -> void:
 	_sparks(at + Vector3.UP * 0.3, Vector3.UP, 1.0 + radius * 0.25, Projectile.COLOR)
 	(shockwaves.next() as Shockwave).play_blast(at + Vector3.UP * 0.1, radius * 1.15, Projectile.COLOR, 0.4, false)
-	(scorches.next() as Scorch).play(at, Vector3.UP, radius * STRIKE_SCORCH)
+	remains.burn(at, Vector3.UP, radius * STRIKE_SCORCH, 1.0, true)
 	_light(at + Vector3.UP, Projectile.COLOR, 6.0, radius * 3.0, 0.35)
 	shake.add(0.5 * _nearness(at))
 
@@ -346,15 +481,17 @@ func _on_scraped(at: Vector3, way: Vector3) -> void:
 func _on_multi_killed(_count: int, at: Vector3) -> void:
 	_ring(at, Vector3.UP, 7.0, CYAN, 0.5)
 	shake.add(0.4)
-	if not session.is_over and not warp.is_active():
-		warp.slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
+	if not session.is_over and (_is_holding or not warp.is_active()):
+		_slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
 
 
 func _on_guardian_staggered(at: Vector3) -> void:
 	_burst(at, 1.6, 9.0, CYAN, PALE, 0.0)
 	_strike_around(at, 6, 7.0)
 	shake.add(0.8)
-	warp.slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
+	remains.throw_metal(at, at.direction_to(vortex.global_position), 8.0, 30, 10, 1.3, 1.5)
+	remains.throw_oil(at, at.direction_to(vortex.global_position), 6.0, 24, 1.6)
+	_slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
 
 
 func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
@@ -362,36 +499,58 @@ func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
 	_burst(at, 2.0, 14.0, CYAN, PALE, FLASH_SMALL)
 	_strike_around(at, 8, 9.0)
 	shake.add(1.0)
-	warp.slow(SLOW_SCALE, SLOW_SECONDS)
+	_slow(SLOW_SCALE, SLOW_SECONDS)
 
 
-func _on_enemy_damaged(_enemy: Enemy, at: Vector3) -> void:
-	_sparks(at, Vector3.ZERO, 0.8, PALE)
+## The metal gives: chips fly on with the push, and more of them back from where it was
+## hit, which is what the player sees.
+func _on_enemy_damaged(enemy: Enemy, _at: Vector3) -> void:
+	var at: Vector3 = enemy.last_touch
+	var push: Vector3 = enemy.last_push.normalized()
+	var weight: float = minf(enemy.last_push.length() / HEAVY_HIT, 1.0)
+	var scale: float = 1.5 if enemy is Guardian else 1.0
+	_grind(at, Vector3.UP * 0.5 - push * 0.6, (0.7 + 0.7 * weight) * scale)
+	remains.throw_metal(at, Vector3.UP * 0.4 - push * 0.6, 5.0 + 2.0 * weight, 7 + roundi(16.0 * weight),
+			1 + roundi(5.0 * weight), 1.2, scale)
+	remains.throw_metal(at, push * 0.8 + Vector3.UP * 0.3, 6.5, 3 + roundi(8.0 * weight), 1, 0.8, scale)
+	remains.blow_smoke(at, -push * 0.3, 2 + roundi(2.0 * weight), 0.35 * scale, 0.9)
+	var left: float = enemy.health / enemy.max_health
+	if left < LEAKING:
+		remains.throw_oil(at, push * -0.3, 3.5, 5 + roundi(9.0 * weight), scale)
+		remains.spill(Vector3(at.x, enemy.global_position.y, at.z), randf_range(0.25, 0.45) * scale)
+	if left <= Enemy.BROKEN and enemy is not Guardian:
+		remains.smolder(enemy.to_local(at), INF, lerpf(0.55, 0.4, left / Enemy.BROKEN), lerpf(0.1, 0.18, left / Enemy.BROKEN), enemy)
 
 
 ## Few and yellow, as of a grinder, and thrown back at who launched: nothing of the pale
 ## burst of a hit that counts.
 func _on_deflected(_enemy: Enemy, at: Vector3) -> void:
-	_sparks(at, at.direction_to(vortex.global_position) + Vector3.UP * 0.6, 0.45, ARMOR_SPARKS)
+	var back: Vector3 = at.direction_to(vortex.global_position) + Vector3.UP * 0.6
+	_sparks(at, back, 0.45, ARMOR_SPARKS)
+	remains.throw_metal(at, back * 0.5, 4.0, 4, 0, 0.6)
 
 
 func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
 	if last_of_wave:
-		_burst(at, 2.6, 13.0, CYAN, VIOLET, FLASH_SMALL)
-		_strike_around(at, 6, 8.0)
 		shake.add(0.75)
 		if not session.is_over:
-			warp.slow(SLOW_SCALE, SLOW_SECONDS)
+			_slow(SLOW_SCALE, SLOW_SECONDS)
+		_later(LATE_LIGHT_LAST, func() -> void:
+			_burst(at, 1.0, 9.0, CYAN, VIOLET, FLASH_SMALL)
+			_strike_around(at, 6, 7.0))
 	else:
-		_blast(at, 1.7, 6.0, CYAN, VIOLET, false)
-		_light(at, CYAN, 4.0, 9.0, 0.4)
-		_strike_around(at, 3, 5.0)
-		shake.add(0.5 * _nearness(at) + 0.1)
+		shake.add(0.3 * _nearness(at) + 0.1)
+		_later(LATE_LIGHT, func() -> void:
+			(shockwaves.next() as Shockwave).play_blast(at, 3.4, CYAN * 0.6, 0.45, false)
+			_light(at, CYAN, 3.0, 8.0, 0.35)
+			_strike_around(at, 1, 3.5))
 
 
-## The upgrade that hurts whoever is near a hit.
+## The upgrade that hurts whoever is near a hit, or a walker that takes others with it.
 func _on_blasted(at: Vector3, radius: float) -> void:
-	_ring(at, Vector3.UP, radius, ORCHID, 0.35)
+	# The end of a walker pushes air and dust, and no light.
+	var is_walker: bool = is_equal_approx(radius, Walker.BLAST_RADIUS)
+	_ring(at, Vector3.UP, radius, PALE * 0.3 if is_walker else ORCHID, 0.35)
 
 
 func _on_player_hurt(_amount: float) -> void:
@@ -401,7 +560,7 @@ func _on_player_hurt(_amount: float) -> void:
 	# The burst of the vortex is slow enough by itself.
 	if session.hurt_cause != GameSession.HurtCause.OVERLOAD and not Settings.data.reduce_flashes \
 			and not session.is_over and not warp.is_active():
-		warp.slow(HIT_SLOW_SCALE, HIT_SLOW_SECONDS)
+		_slow(HIT_SLOW_SCALE, HIT_SLOW_SECONDS)
 	# It never starts again before it ends, so there are not more than two a second.
 	if _hurt_time >= PlayerModel.BURN_SECONDS:
 		_hurt_time = 0.0
@@ -410,7 +569,7 @@ func _on_player_hurt(_amount: float) -> void:
 func _on_game_over(_score: int, _best: int) -> void:
 	_death_time = 0.0
 	black_hole.swallow_player()
-	warp.slow(DEATH_SLOW_SCALE, DEATH_SLOW_SECONDS)
+	_slow(DEATH_SLOW_SCALE, DEATH_SLOW_SECONDS)
 
 
 func _on_restarted() -> void:
@@ -427,12 +586,19 @@ func _on_restarted() -> void:
 		_clear()
 
 
+## Another place: nothing of the last one is there.
+func _on_place_changed() -> void:
+	_apply_settings()
+	if is_warm:
+		_sweep()
+
+
 func _tint(piece: Debris) -> Color:
 	return Debris.COLORS[piece.kind]
 
 
 func _pools() -> Array[EffectPool]:
-	return [explosions, shockwaves, bolts, trails, lights, shot_bursts, scorches]
+	return [explosions, shockwaves, bolts, trails, lights, shot_bursts]
 
 
 ## Everything that a destroyed thing gives off, layer by layer.
@@ -451,6 +617,49 @@ func _burst(at: Vector3, size: float, wave: float, color: Color, late_color: Col
 		_burst_rest = BURST_REST
 		if veil > 0.0:
 			_flash_screen(veil)
+
+
+func _slow(to_scale: float, seconds: float) -> void:
+	_is_holding = false
+	warp.slow(to_scale, seconds)
+
+
+## Time almost stops for an instant, unless it is already slow.
+func _hold() -> void:
+	if _hold_rest > 0.0 or Settings.data.reduce_flashes or session.is_over or warp.is_active():
+		return
+	_hold_rest = HOLD_REST
+	warp.slow(HOLD_SCALE, HOLD_SECONDS)
+	_is_holding = true
+
+
+func _later(seconds: float, what: Callable) -> void:
+	_late.append(what)
+	_late_times.append(seconds)
+
+
+func _do_what_is_late(delta: float) -> void:
+	var i: int = 0
+	while i < _late.size():
+		_late_times[i] -= delta
+		if _late_times[i] > 0.0:
+			i += 1
+			continue
+		var what: Callable = _late[i]
+		_late.remove_at(i)
+		_late_times.remove_at(i)
+		what.call()
+
+
+## On the floor below, or there if there is none.
+func _under(at: Vector3) -> Vector3:
+	var under: float = remains.floor_under(at)
+	return Vector3(at.x, under, at.z) if under > Remains.NO_FLOOR else at
+
+
+## Metal that tears.
+func _grind(at: Vector3, aim: Vector3, size: float) -> void:
+	_sparks(at, aim, size, GRIND)
 
 
 func _sparks(at: Vector3, aim: Vector3, size: float, color: Color) -> void:
@@ -557,7 +766,16 @@ func _clear() -> void:
 	for pool: EffectPool in _pools():
 		pool.stop()
 	black_hole.reset()
+	_sweep()
+
+
+## Takes away all that has been left on the floor, and what was still to come.
+func _sweep() -> void:
+	_late.clear()
+	_late_times.clear()
 	wreckage.clear()
+	remains.clear()
+	falling.clear()
 
 
 func _add_flash() -> void:
@@ -604,7 +822,11 @@ func _start_warm_up() -> void:
 		(shockwaves.next() as Shockwave).play_blast(at, 1.0, CYAN, 9.0, bends)
 	(explosions.next() as Explosion).play_blast(at, 1.0, CYAN, VIOLET)
 	(shot_bursts.next() as Explosion).play_shatter(at, Vector3.UP, 1.0, CYAN)
-	(scorches.next() as Scorch).play(at, Vector3.BACK, 1.0)
+	remains.throw_metal(at, Vector3.UP, 2.0, 4, 4, 1.0)
+	remains.throw_oil(at, Vector3.UP, 2.0, 4)
+	remains.throw_cables(at, Vector3.UP, 2.0, 4)
+	remains.blow_smoke(at, Vector3.ZERO, 4, 0.5, 9.0)
+	remains.burn(at, Vector3.BACK, 1.0)
 	(bolts.next() as Lightning).play(at, at + Vector3.RIGHT, CYAN)
 	(trails.next() as Trail).show()
 	_light(at, CYAN, 1.0, 5.0, 9.0)
@@ -630,6 +852,7 @@ func _start_warm_up() -> void:
 	mark.present(at + Vector3.FORWARD * 6.0, 1.0)
 	enemies[0].show_warning(at)
 	wreckage.throw(&"tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
+	wreckage.lay(&"body", Transform3D(Basis.IDENTITY, at))
 
 
 func _end_warm_up() -> void:
