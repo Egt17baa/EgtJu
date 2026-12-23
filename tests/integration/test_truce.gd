@@ -57,6 +57,25 @@ func test_whoever_does_nothing_has_listened() -> void:
 	_teardown()
 
 
+## It walks away while the picture goes to black, and only then the next scene comes.
+func test_the_picture_is_black_when_it_has_left() -> void:
+	await _setup()
+	await _until(func() -> bool: return _truce.get("_phase") == Truce.Phase.LEAVING, 3000)
+	var cutscene: Cutscene = _campaign.cutscene
+	var black: float = 0.0
+	var dark_at: float = INF
+	while _truce.is_active():
+		check((cutscene.get("_black") as float) >= black, "it only gets darker")
+		black = cutscene.get("_black")
+		if black > 0.0 and dark_at == INF:
+			dark_at = _truce.get("_phase_time")
+		await _ticks(1)
+	check_near(dark_at, Truce.LEAVE_SECONDS - Truce.DARK_SECONDS, 0.1, "it is seen leaving first")
+	check(black > 0.95 and cutscene.screen.visible, "black at the end: %.2f" % black)
+	_check_over(&"listen")
+	_teardown()
+
+
 func test_the_first_blow_may_be_a_mistake() -> void:
 	await _setup()
 	var said: Array[String] = _listen()
