@@ -240,21 +240,31 @@ static func _add_dive(samples: PackedFloat32Array) -> void:
 		samples[i] += (sin(TAU * phase) + 0.5 * sin(TAU * phase * 1.503)) * 0.4 * exp(-t * 2.1)
 
 
-## A blow that is felt in the chest: a fall to the very bottom, a crunch, and plates that
-## go on shaking. The crunch and the plates are what a phone can play of it.
+## A blow that is felt in the chest: a fall to the very bottom and a crunch. Then its body,
+## which is what a phone can play of it: plates that ring and a rumble that rattles.
 static func _hurt(samples: PackedFloat32Array) -> void:
 	var low: float = 0.0
 	var air: float = 0.0
+	var rumble_high: float = 0.0
+	var rumble: float = 0.0
+	var rumble_low: float = 0.0
 	var rng: RandomNumberGenerator = _random(17)
 	for i: int in samples.size():
 		var t: float = float(i) / RATE
 		low += (50.0 + 210.0 * exp(-t * 13.0)) / RATE
-		air += (rng.randf_range(-1.0, 1.0) - air) * (0.05 + 0.4 * exp(-t * 22.0))
-		var plates: float = sin(TAU * 233.0 * t) * exp(-t * 9.0) + 0.7 * sin(TAU * 349.0 * t) * exp(-t * 12.0) \
-				+ 0.4 * sin(TAU * 611.0 * t) * exp(-t * 19.0)
+		var noise: float = rng.randf_range(-1.0, 1.0)
+		air += (noise - air) * (0.05 + 0.4 * exp(-t * 22.0))
+		# Between some 300 and 900 Hz.
+		rumble_high += (noise - rumble_high) * 0.22
+		rumble += (rumble_high - rumble) * 0.22
+		rumble_low += (rumble - rumble_low) * 0.08
+		var plates: float = sin(TAU * 287.0 * t) * exp(-t * 4.5) + 0.8 * sin(TAU * 431.0 * t) * exp(-t * 5.0) \
+				+ 0.6 * sin(TAU * 618.0 * t) * exp(-t * 5.5) + 0.35 * sin(TAU * 803.0 * t) * exp(-t * 8.0)
+		var rattle: float = 0.65 + 0.35 * sin(TAU * 23.0 * t + 3.0 * exp(-t * 6.0))
+		var tail: float = (plates * 0.5 + (rumble - rumble_low) * 3.4 * exp(-t * 4.5)) * rattle
 		var body: float = sin(TAU * low) + 0.55 * sin(TAU * low * 2.0) * exp(-t * 3.0)
-		samples[i] = (tanh(body * 3.0) * exp(-t * 5.5) + tanh(air * 7.0) * 1.1 * exp(-t * 9.0)
-				+ plates * 0.75) * minf(t * 1200.0, 1.0)
+		samples[i] = (tanh(body * 3.0) * exp(-t * 5.5) + tanh(air * 7.0) * 1.1 * exp(-t * 9.0) + tail) \
+				* minf(t * 1200.0, 1.0)
 
 
 ## Two round knocks on wood and glass, the second one higher: it is noticed, it does not hurt.
