@@ -38,6 +38,7 @@ var _hand: HandPlayer
 ## tells the other bot what to do.
 var _goals: GoalPlayer = GoalPlayer.new()
 var _auto_launch: bool = false
+var _difficulty: int = Difficulty.Level.MEDIUM
 ## Taps through the truce until the warning is over, although it wants to listen.
 var _is_hasty: bool = false
 
@@ -93,9 +94,13 @@ func _ready() -> void:
 				_is_hasty = true
 			"--careless":
 				_is_careless = true
+			"--difficulty":
+				_difficulty = value.to_int()
 			"--budget":
 				_budget = value.to_float()
 	Settings.data.auto_launch = _auto_launch
+	# A saved story does not ask, and another game was played at another level before.
+	Settings.data.difficulty = _difficulty
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_campaign = _main.get("campaign")
 	_menu = _main.get("menu")
@@ -253,6 +258,11 @@ func _play_menu() -> void:
 	var question: HandsMenu = _menu.get("_hands")
 	if question.visible:
 		_pick(question.buttons, 0 if _hand == null else 1 if _hand.is_left else 2, KEY_DOWN)
+		return
+	var level: DifficultyMenu = _menu.get("_difficulty")
+	if level.visible:
+		# The one of the settings has the focus.
+		_accept()
 		return
 	if not (_menu.get("_continue") as NeonButton).visible:
 		print("PART new game, for the ending %s" % _ending)

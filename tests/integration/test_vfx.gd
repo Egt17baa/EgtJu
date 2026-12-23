@@ -573,8 +573,8 @@ func test_settings_from_the_pause_menu() -> void:
 	await _frames(2)
 	check_eq(Settings.data.quality, 0, "from high to low")
 	# Down to the controls, and to the only slider there.
-	for i: int in 2:
-		_press_action(&"ui_down")
+	for way: StringName in [&"ui_down", &"ui_right"] as Array[StringName]:
+		_press_action(way)
 		await _frames(2)
 	check(menu.controls_button.has_focus(), "the keyboard gets there")
 	_press_action(&"ui_accept")

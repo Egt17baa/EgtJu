@@ -505,6 +505,7 @@ func test_a_new_game_starts_from_nothing_and_keeps_the_endless_mode() -> void:
 	_main.call("_go_back")
 	check(not _menu().has_submenu() and _menu().panel.visible, "and can be left")
 	(_menu().get("_confirm") as ConfirmMenu).accepted.emit()
+	(_menu().get("_difficulty") as DifficultyMenu).buttons[Difficulty.Level.MEDIUM].pressed.emit()
 	await _pass_title()
 	check_eq(_step(), &"wake")
 	check_eq(_taken(), 0)
@@ -685,7 +686,7 @@ func test_every_screen_fits_and_can_be_touched() -> void:
 	var safe: Rect2 = Rect2(90, 20, 1100, 670)
 	tree.root.size = Vector2i(1280, 720)
 	var screens: Array[Control] = [_menu(), _menu().credits, _menu().settings_menu, _menu().get("_confirm"),
-			_menu().get("_hands")]
+			_menu().get("_hands"), _menu().get("_difficulty")]
 	_jump(&"upgrade_1")
 	screens.append(_campaign.upgrade_menu)
 	for screen: Control in screens:
@@ -706,8 +707,16 @@ func test_every_screen_fits_and_can_be_touched() -> void:
 	_main.call("_pause")
 	await _check_fits(_main.get_node("UI/PauseMenu") as Control, safe)
 	_main.call("_go_back")
+	_jump(&"cargo_1")
+	for i: int in 2:
+		_campaign.retry()
+		_session.is_harmless = false
+		_session.call("_hurt", 200.0, GameSession.HurtCause.OVERLOAD, Vector3.ZERO)
+	check(((_main.get_node("UI/GameOver") as GameOver).get("_easier") as Control).visible, "with all its buttons")
+	await _check_fits(_main.get_node("UI/GameOver") as Control, safe)
 	for is_endless: bool in [false, true] as Array[bool]:
 		_session.is_endless = is_endless
+		_main.set("mode", 1 if is_endless else 2)
 		_session.restart()
 		_session.is_harmless = false
 		_session.call("_hurt", 200.0, GameSession.HurtCause.OVERLOAD, Vector3.ZERO)
@@ -1144,7 +1153,7 @@ func test_the_final_screen_tells_the_truth() -> void:
 		check(_session.is_over, "over")
 		check_eq(_session.hurt_cause, cause)
 		texts.append((over.get("_cause") as Label).text)
-		check_eq((over.get("_best") as Label).text, "Vuelves al principio de este combate.")
+		check_eq((over.get("_best") as Label).text.get_slice("\n", 0), "Vuelves al principio de este combate.")
 	check_eq(texts, ["Te alcanzó un disparo", "Te alcanzó un círculo rojo", "Tu vórtice estalló por sobrecarga"] as Array[String])
 	_teardown()
 

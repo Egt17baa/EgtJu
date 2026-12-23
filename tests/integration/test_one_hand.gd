@@ -753,12 +753,20 @@ func test_it_asks_once_before_the_first_game() -> void:
 			_key(how[2], false)
 		check_eq(Settings.data.hands, how[0], "answered")
 		check(Settings.data.hands_asked, "for good")
+		var difficulty: DifficultyMenu = menu.get("_difficulty")
+		check(difficulty.visible and _main.get("mode") == 0, "and how hard it should be")
+		await _ticks(40)
+		if how.size() == 1:
+			await _tap(difficulty.buttons[2].get_global_rect().get_center())
+		else:
+			_key(how[2], true)
+			_key(how[2], false)
 		check_eq(_main.get("mode"), 2, "and the story begins")
 		check(_input().is_one_handed, "it already counts")
 		_main.call("go_to_menu")
 		await _ticks(40)
 		menu.call("_start", menu.endless_pressed)
-		check_eq(_main.get("mode"), 1, "it does not ask again, in any mode")
+		check(not hands.visible and difficulty.visible, "it does not ask again, in any mode")
 		_teardown()
 
 
@@ -814,7 +822,7 @@ func test_every_button_is_reached_by_keys() -> void:
 				menu.describe(progress, is_open, 0)
 				menu.open()
 				await _reach(menu, "infinito %s, continuar '%s'" % [is_open, progress])
-		for opener: Array in [[menu.get("_hands"), menu], [menu.get("_confirm"), menu], [menu.credits, menu], [settings, menu],
+		for opener: Array in [[menu.get("_hands"), menu], [menu.get("_difficulty"), menu], [menu.get("_confirm"), menu], [menu.credits, menu], [settings, menu],
 				[settings.controls_menu, settings]]:
 			(opener[1] as HubMenu).open_submenu(opener[0])
 			for is_touch: bool in [false, true] as Array[bool]:
@@ -832,6 +840,8 @@ func test_every_button_is_reached_by_keys() -> void:
 		var over: Menu = _main.get_node("UI/GameOver")
 		over.open()
 		await _reach(over)
+		(over as GameOver).offer_easier()
+		await _reach(over, "with the easier one")
 		over.close()
 		_campaign.upgrade_menu.present([&"capacity", &"blast", &"repair"] as Array[StringName], UpgradeModel.new(), [])
 		await _reach(_campaign.upgrade_menu)
@@ -887,7 +897,7 @@ func test_the_new_screens_fit() -> void:
 			tree.root.size = Vector2i(1280, 720)
 			var menu: MainMenu = _main.get("menu")
 			menu.show()
-			for screen: Menu in [menu.get("_hands"), menu.settings_menu.controls_menu] as Array[Menu]:
+			for screen: Menu in [menu.get("_hands"), menu.get("_difficulty"), menu.settings_menu.controls_menu] as Array[Menu]:
 				if screen is ControlsMenu:
 					menu.settings_menu.show()
 					menu.settings_menu.panel.hide()
@@ -905,6 +915,7 @@ func test_the_new_screens_fit() -> void:
 						check(control.size.y >= NeonTheme.TOUCH_SIZE, "large enough")
 				if screen is HandsMenu:
 					check_eq((screen as HandsMenu).vibration_button.visible, is_touch, "the vibration")
+				if not screen is ControlsMenu:
 					for button: NeonButton in screen.buttons:
 						if not button.visible:
 							continue

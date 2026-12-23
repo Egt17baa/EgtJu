@@ -19,9 +19,11 @@ var _new: NeonButton
 var _endless: NeonButton
 var _confirm: ConfirmMenu = ConfirmMenu.new()
 var _hands: HandsMenu = HandsMenu.new()
-## What comes once they have said which hands they play with.
+var _difficulty: DifficultyMenu = DifficultyMenu.new()
+## What comes once they have said which hands they play with, and how hard it should be.
 var _wanted: Signal
 var _can_continue: bool = false
+var _is_endless_unlocked: bool = false
 
 
 func _ready() -> void:
@@ -63,8 +65,10 @@ func _ready() -> void:
 	add_submenu(credits, credits_button)
 	add_submenu(_confirm, _new)
 	add_submenu(_hands, _new)
+	add_submenu(_difficulty, _new)
 	_confirm.accepted.connect(_start.bind(new_pressed))
-	_hands.answered.connect(func() -> void: _wanted.emit())
+	_hands.answered.connect(_ask_difficulty)
+	_difficulty.chosen.connect(func() -> void: _wanted.emit())
 
 
 ## Dark on the side of the buttons, and clear where the character is.
@@ -88,9 +92,15 @@ func describe(progress: String, is_endless_unlocked: bool, best: int) -> void:
 	_continue.set_note("Continuar", progress)
 	_new.set_note("Nueva partida", "La historia desde el principio")
 	_new.set_primary(not _can_continue)
-	_endless.set_note("Modo infinito", ("Récord: %d" % best if best > 0 else "Aguanta todo lo que puedas")
-			if is_endless_unlocked else "Termina la historia para abrirlo")
+	_is_endless_unlocked = is_endless_unlocked
+	show_record(best)
 	_endless.set_locked(not is_endless_unlocked)
+
+
+## The one of the level that they chose the last time.
+func show_record(best: int) -> void:
+	_endless.set_note("Modo infinito", ("Récord en %s: %d" % [Difficulty.NAMES[Settings.data.difficulty], best]
+			if best > 0 else "Aguanta todo lo que puedas") if _is_endless_unlocked else "Termina la historia para abrirlo")
 
 
 func open_submenu(menu: Menu) -> void:
@@ -113,12 +123,21 @@ func _on_new_pressed() -> void:
 ## Only the first time, also for who already played before there was a choice, it asks how
 ## they play.
 func _start(wanted: Signal) -> void:
-	if Settings.data.hands_asked:
-		wanted.emit()
-		return
 	_wanted = wanted
-	_hands.set_meta(&"opener", _continue if wanted == continue_pressed else _endless if wanted == endless_pressed else _new)
-	open_submenu(_hands)
+	for question: Menu in [_hands, _difficulty] as Array[Menu]:
+		question.set_meta(&"opener", _continue if wanted == continue_pressed else _endless if wanted == endless_pressed else _new)
+	if Settings.data.hands_asked:
+		_ask_difficulty()
+	else:
+		open_submenu(_hands)
+
+
+## The saved story goes on as it was.
+func _ask_difficulty() -> void:
+	if _wanted == continue_pressed:
+		_wanted.emit()
+	else:
+		open_submenu(_difficulty)
 
 
 func _add_small(row: HBoxContainer, text: String, action: Callable) -> NeonButton:

@@ -71,6 +71,7 @@ func _ready() -> void:
 	_pause_menu.menu_pressed.connect(go_to_menu)
 	_pause_menu.skip_pressed.connect(_skip_tutorial)
 	_game_over.retry_pressed.connect(retry)
+	_game_over.easier_pressed.connect(_retry_easier)
 	_game_over.menu_pressed.connect(go_to_menu)
 	get_tree().auto_accept_quit = false
 	get_window().close_requested.connect(_on_close_requested)
@@ -135,6 +136,12 @@ func retry() -> void:
 		_session.restart()
 
 
+func _retry_easier() -> void:
+	Settings.data.difficulty -= 1
+	Settings.apply()
+	retry()
+
+
 func go_to_menu() -> void:
 	_prepare_menu()
 	menu.open()
@@ -150,7 +157,8 @@ func _prepare_menu() -> void:
 	_session.go_to(HOME_LEVEL)
 	_session.restart()
 	campaign.show_backdrop()
-	menu.describe(campaign.progress_text(), campaign.data.is_endless_unlocked, _session.best)
+	menu.describe(campaign.progress_text(), campaign.data.is_endless_unlocked,
+			_session.record_of(Settings.data.difficulty))
 
 
 func _start(next: Mode) -> void:
@@ -191,6 +199,8 @@ func _pause() -> void:
 func _on_game_over(_score: int, _best: int) -> void:
 	if mode == Mode.CAMPAIGN:
 		_prepare_way_back()
+		if campaign.is_stuck():
+			_game_over.offer_easier()
 	_refresh()
 
 
@@ -216,6 +226,7 @@ func _on_pause_changed(paused: bool) -> void:
 func _refresh() -> void:
 	var can_play: bool = mode != Mode.MENU and not _session.is_over \
 			and (mode == Mode.ENDLESS or campaign.has_control())
+	SettingsMenu.is_level_fixed = mode == Mode.ENDLESS and not _session.is_over
 	var is_shown: bool = can_play and not get_tree().paused
 	_hud.visible = is_shown
 	if _touch_controls != null:
@@ -291,6 +302,7 @@ func _on_settings_changed() -> void:
 	var data: SettingsData = Settings.data
 	DesktopInput.map_keys(data.hands)
 	_input_source.configure(data)
+	menu.show_record(_session.record_of(data.difficulty))
 	var controls: Array = [data.hands, data.auto_launch, data.button_scale, data.swap_sides]
 	if controls != _controls:
 		_controls = controls

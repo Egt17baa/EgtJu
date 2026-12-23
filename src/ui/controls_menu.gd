@@ -86,14 +86,6 @@ static func switch_vibration() -> void:
 		vibrate.call(SAMPLE_MILLISECONDS)
 
 
-func _add_half(pair: HBoxContainer, action: Callable) -> NeonButton:
-	var button: NeonButton = NeonButton.new()
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pair.add_child(button)
-	register(button, action)
-	return button
-
-
 func _next_hands() -> void:
 	Settings.data.hands = (Settings.data.hands + 1) % HANDS.size()
 	Settings.data.hands_asked = true

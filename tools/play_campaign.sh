@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A bot plays the whole story in the real rooms, fighting for real, faster than real time and
 # without a window. It is slow for the usual tests: run it before a delivery.
-# Usage: tools/play_campaign.sh DIR close|release [--answers=LIST] [--clumsy] [--careless] [--hands=HAND] [--auto-launch] [--hasty]
+# Usage: tools/play_campaign.sh DIR close|release [--answers=LIST] [--clumsy] [--careless] [--hands=HAND] [--auto-launch] [--hasty] [--difficulty=0..4]
 #   DIR         keeps the saved game and the log (campaign.log), so that it can go on later
 #   --answers   what it answers to the questions, like stay,hide,fire: each one of stay|go,
 #               tell|hide and listen|fire. The ones that are not there, with the first option
@@ -12,13 +12,14 @@
 #   --auto-launch  the setting: then the hand only moves
 #   --hasty     with one hand: taps every 0.67 s through the truce, as in the dialogues, until
 #               the warning is over
+#   --difficulty  from 0, Fácil, to 4, Difícil. Without it, 2, Medio
 # It plays for PART_SECONDS (default: 45), closes the game at the next checkpoint and starts
 # it again with "Continuar", PARTS times at most (default: 40). Run it again to go on.
 # Exits with 0 once the story is finished, 10 if there is more to play, and 3 if it is stuck.
 set -uo pipefail
 
 if [ $# -lt 2 ] || [[ "$2" != @(close|release) ]]; then
-	echo "Usage: tools/play_campaign.sh DIR close|release [--answers=LIST] [--clumsy] [--careless] [--hands=HAND] [--auto-launch] [--hasty]" >&2
+	echo "Usage: tools/play_campaign.sh DIR close|release [--answers=LIST] [--clumsy] [--careless] [--hands=HAND] [--auto-launch] [--hasty] [--difficulty=0..4]" >&2
 	exit 2
 fi
 mkdir -p "$1"

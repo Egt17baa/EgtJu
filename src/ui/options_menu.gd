@@ -75,6 +75,15 @@ func _add_slider(slider: NeonSlider, text: String, name_width: float = NAME_WIDT
 	return value
 
 
+## One of two that share a row.
+func _add_half(pair: HBoxContainer, action: Callable) -> NeonButton:
+	var button: NeonButton = NeonButton.new()
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pair.add_child(button)
+	register(button, action)
+	return button
+
+
 static func _percent(value: float) -> String:
 	return "%d %%" % roundi(value * 100.0)
 

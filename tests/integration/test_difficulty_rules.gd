@@ -1,5 +1,5 @@
 extends TestCase
-## What each level of difficulty changes in a fight, and when it is read.
+## What each level of difficulty changes in a fight, when it is read and where it is chosen.
 
 const LEVELS: Array[int] = [0, 1, 2, 3, 4]
 const RECORD_PATH: String = "user://test_difficulty_%d.cfg"
@@ -249,6 +249,136 @@ func test_a_broken_record_of_a_level_does_not_spoil_the_others() -> void:
 	_teardown()
 
 
+# ---- The screens
+
+func test_a_new_game_asks_and_a_saved_one_does_not() -> void:
+	await _open()
+	var menu: MainMenu = _main.get("menu")
+	var question: DifficultyMenu = menu.get("_difficulty")
+	for level: int in [Difficulty.Level.MEDIUM, Difficulty.Level.HARD, Difficulty.Level.EASY] as Array[int]:
+		(menu.get("_new") as NeonButton).pressed.emit()
+		if (menu.get("_confirm") as Menu).visible:
+			(menu.get("_confirm") as ConfirmMenu).accepted.emit()
+		check(question.visible and _main.get("mode") == 0, "it asks")
+		check_eq(tree.root.gui_get_focus_owner(), question.buttons[Settings.data.difficulty], "the last one has the focus")
+		question.buttons[level].pressed.emit()
+		check_eq(Settings.data.difficulty, level)
+		check(not question.visible and _main.get("mode") == 2, "and it begins")
+		_main.call("go_to_menu")
+		(menu.get("_continue") as NeonButton).pressed.emit()
+		check(not question.visible and _main.get("mode") == 2, "it goes on without a question")
+		_main.call("go_to_menu")
+	(menu.get("_endless") as NeonButton).pressed.emit()
+	check(question.visible, "also in the endless mode")
+	_main.call("_go_back")
+	check(menu.visible and not question.visible and _main.get("mode") == 0, "without an answer, back")
+	check_eq(tree.root.gui_get_focus_owner(), menu.get("_endless"), "where they were")
+	(menu.get("_endless") as NeonButton).pressed.emit()
+	question.buttons[Difficulty.Level.MEDIUM_HARD].pressed.emit()
+	check_eq(_main.get("mode"), 1)
+	check_eq(_session.difficulty.level, Difficulty.Level.MEDIUM_HARD)
+	_teardown()
+
+
+func test_the_menu_shows_the_record_of_the_last_level() -> void:
+	await _open()
+	var menu: MainMenu = _main.get("menu")
+	_write_record("[record]\n\nscore=500\nscore_4=70\n")
+	_session.load_record()
+	var said: Callable = func() -> String: return ((menu.get("_endless") as NeonButton).get("_note_label") as Label).text
+	for one: Array in [[Difficulty.Level.MEDIUM, "Récord en Medio: 500"], [Difficulty.Level.HARD, "Récord en Difícil: 70"],
+			[Difficulty.Level.EASY, "Aguanta todo lo que puedas"]]:
+		Settings.data.difficulty = one[0]
+		Settings.apply()
+		check_eq(said.call(), one[1])
+	menu.describe("", false, 0)
+	Settings.apply()
+	check_eq(said.call(), "Termina la historia para abrirlo", "still locked")
+	check((menu.get("_endless") as NeonButton).is_locked(), "and it does not open")
+	_teardown()
+
+
+func test_it_is_fixed_during_a_run_of_the_endless_mode() -> void:
+	await _open()
+	var pause: PauseMenu = _main.get_node("UI/PauseMenu")
+	var over: GameOver = _main.get_node("UI/GameOver")
+	Settings.data.difficulty = Difficulty.Level.MEDIUM_EASY
+	_main.call("start_endless")
+	_main.call("_pause")
+	pause.open_submenu(pause.settings_menu)
+	await _ticks(30)
+	var button: NeonButton = pause.settings_menu.difficulty_button
+	check(button.is_locked() and button.disabled, "locked")
+	check_eq((button.get("_note_label") as Label).text, "No cambia hasta que acabe la partida", "and why")
+	check_eq(tree.root.gui_get_focus_owner(), pause.settings_menu.quality_button, "the focus goes to the next one")
+	pause.settings_menu.go_back()
+	_session.set_paused(false)
+	_session.score.score = 7
+	_session.is_harmless = false
+	_session.call("_hurt", 900.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
+	check_eq((over.get("_best") as Label).text, "¡Nuevo récord en Medio fácil!")
+	check(not (over.get("_easier") as NeonButton).visible, "it is only for the story")
+	over.open_submenu(over.settings_menu)
+	check(not over.settings_menu.difficulty_button.is_locked(), "it is over")
+	over.settings_menu.difficulty_button.pressed.emit()
+	check_eq(Settings.data.difficulty, Difficulty.Level.MEDIUM)
+	_main.call("go_to_menu")
+	_main.call("start_campaign")
+	check(not SettingsMenu.is_level_fixed, "nor in the story")
+	_teardown()
+
+
+func test_the_settings_go_through_every_level() -> void:
+	await _open()
+	var settings: SettingsMenu = (_main.get("menu") as MainMenu).settings_menu
+	settings.open()
+	var shown: Array[String] = []
+	for i: int in 6:
+		shown.append((settings.get("_difficulty_text") as Label).text)
+		settings.difficulty_button.pressed.emit()
+	check_eq(shown, ["MEDIO", "MEDIO DIFÍCIL", "DIFÍCIL", "FÁCIL", "MEDIO FÁCIL", "MEDIO"] as Array[String])
+	check_eq((settings.difficulty_button.get("_note_label") as Label).text, "Desde el próximo combate o intento")
+	_teardown()
+
+
+func test_losing_the_same_fight_twice_offers_an_easier_one() -> void:
+	await _open()
+	var over: GameOver = _main.get_node("UI/GameOver")
+	var easier: NeonButton = over.get("_easier")
+	Settings.data.difficulty = Difficulty.Level.MEDIUM_EASY
+	_main.call("start_campaign")
+	await _go_to_fight(&"cargo_1")
+	_lose()
+	check(over.visible and not easier.visible, "not the first time")
+	over.retry_pressed.emit()
+	await _go_to_fight(&"cargo_2")
+	_lose()
+	check(not easier.visible, "nor the first time in another one")
+	over.retry_pressed.emit()
+	_lose()
+	check(easier.visible, "the second time")
+	check_eq(tree.root.gui_get_focus_owner(), over.get("_retry"), "never by default")
+	check_eq(easier.get_index(), (over.get("_retry") as NeonButton).get_index() + 1, "it is the second one")
+	check_eq((easier.get("_note_label") as Label).text, "Repites en Fácil")
+	check_eq(Settings.data.difficulty, Difficulty.Level.MEDIUM_EASY, "nor by itself")
+	await _ticks(30)
+	easier.pressed.emit()
+	check_eq(Settings.data.difficulty, Difficulty.Level.EASY)
+	check(not over.visible and not _session.is_over and _campaign.model.current()["id"] == &"cargo_2", "the same fight")
+	check_eq(_session.difficulty.level, Difficulty.Level.EASY, "at that level")
+	_lose()
+	check(not easier.visible, "there is nothing below")
+	over.open_submenu(over.settings_menu)
+	over.settings_menu.difficulty_button.pressed.emit()
+	over.settings_menu.go_back()
+	check(easier.visible and (easier.get("_note_label") as Label).text == "Repites en Fácil", "it knows of a change")
+	_main.call("start_campaign")
+	await _go_to_fight(&"cargo_2")
+	_lose()
+	check(not easier.visible, "a new game begins to count again")
+	_teardown()
+
+
 func _expected(usual: float, difficulty: Difficulty, least: float) -> float:
 	return maxf(usual * Difficulty.WARNING[difficulty.level], minf(usual, least))
 
@@ -338,3 +468,26 @@ func _ticks(count: int) -> void:
 	for i: int in count:
 		await tree.physics_frame
 	await tree.process_frame
+
+
+func _lose() -> void:
+	_session.is_harmless = false
+	_session.health = HealthModel.new()
+	_session.call("_hurt", 900.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
+	check(_session.is_over, "lost")
+
+
+func _go_to_fight(id: StringName) -> void:
+	var model: CampaignModel = _campaign.model
+	model.restore({"step": id})
+	_campaign.data.record(model, _campaign.upgrades)
+	_campaign.retry()
+	check_eq(_campaign.model.current()["id"], id)
+	await _ticks(2)
+
+
+## The whole game, in its main menu, with the endless mode open.
+func _open() -> void:
+	await _setup()
+	_campaign.data.is_endless_unlocked = true
+	_main.call("go_to_menu")
