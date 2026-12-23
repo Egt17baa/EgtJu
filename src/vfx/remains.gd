@@ -34,6 +34,8 @@ class Fume:
 	var at: Vector3
 	## What it goes with, if to anything.
 	var node: Node3D
+	## Asked apart: once freed, the node looks like none.
+	var follows: bool = false
 	var left: float = 0.0
 	var gap: float = 0.4
 	var wait: float = 0.0
@@ -133,6 +135,7 @@ func smolder(at: Vector3, seconds: float, size: float, gap: float, node: Node3D 
 			chosen = fume
 	chosen.at = at
 	chosen.node = node
+	chosen.follows = node != null
 	chosen.left = seconds
 	chosen.size = size
 	chosen.gap = gap * (2.0 if is_low else 1.0)
@@ -210,7 +213,7 @@ func _mark(at: Vector3, normal: Vector3, radius: float, about: Color) -> void:
 
 func _keep_smoking(fume: Fume, delta: float) -> void:
 	fume.left -= delta
-	if fume.node != null and not is_instance_valid(fume.node):
+	if fume.follows and not is_instance_valid(fume.node):
 		fume.left = 0.0
 	if fume.left <= 0.0:
 		fume.node = null
@@ -219,6 +222,6 @@ func _keep_smoking(fume: Fume, delta: float) -> void:
 	if fume.wait > 0.0:
 		return
 	fume.wait = fume.gap * randf_range(0.7, 1.3)
-	var at: Vector3 = fume.node.to_global(fume.at) if fume.node != null else fume.at
+	var at: Vector3 = fume.node.to_global(fume.at) if fume.follows else fume.at
 	smoke.add(Vector3(randf_range(-0.2, 0.2), 0.5, randf_range(-0.2, 0.2)),
 			Vector3(fume.size * randf_range(0.7, 1.2), fume.dark, 0.75 * minf(fume.left, 1.0)), at, 2.2)

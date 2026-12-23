@@ -177,6 +177,24 @@ func test_a_long_run_does_not_grow() -> void:
 	_teardown()
 
 
+## What was wounded smokes where it goes, and only for as long as it is there.
+func test_the_smoke_of_a_wounded_one_ends_with_it() -> void:
+	await _setup()
+	_session.is_harmless = true
+	for i: int in 30:
+		var enemy: Enemy = _spawn(&"walker" if i % 2 == 0 else &"drone", (i % 5) * 2.0 - 4.0)
+		enemy.health = enemy.max_health * 0.45
+		enemy.hit(1.0, enemy.global_position + Vector3(0, 0, 8))
+		check(_endless_fumes() >= 1, "it smokes")
+		await _ticks(4)
+		_kill(enemy)
+		await _ticks(4)
+	check_eq(_endless_fumes(), 0, "nobody is left to smoke")
+	await _until(func() -> bool: return _vfx.remains.smoke.count() == 0, 60 * 14)
+	check_eq(_vfx.remains.smoke.count(), 0, "and the air is clean in the end")
+	_teardown()
+
+
 func test_low_quality_leaves_less() -> void:
 	await _setup()
 	_kill(_spawn(&"walker", 0.0))
@@ -262,6 +280,10 @@ func test_the_pieces_are_heard_to_fall() -> void:
 	check(heard[0] > 10, "they do touch the floor: %d" % heard[0])
 	check(most >= 1 and most <= AudioDirector.CLINKS, "%d at once" % most)
 	_teardown()
+
+
+func _endless_fumes() -> int:
+	return (_vfx.remains.get("_fumes") as Array).filter(func(one: Remains.Fume) -> bool: return one.left > 3600.0).size()
 
 
 func _light_power() -> float:
