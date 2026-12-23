@@ -39,6 +39,7 @@ func _ready() -> void:
 	_best = add_text("", 28, NeonTheme.DIM_TEXT)
 	_retry = add_button("", retry_pressed.emit, NeonButton.PRIMARY)
 	_easier = add_button("", easier_pressed.emit)
+	_easier.hide()
 	add_settings_button()
 	add_button("Menú principal", menu_pressed.emit)
 	session.game_over.connect(_on_game_over)
@@ -61,9 +62,11 @@ func open() -> void:
 func _show_easier() -> void:
 	var level: int = Settings.data.difficulty
 	_easier.visible = _is_easier_offered and level > Difficulty.Level.EASY
+	if _is_easier_offered:
+		_best.text = FIGHT_TEXT
 	if _easier.visible:
 		_easier.set_note("Bajar la dificultad", "Repites en %s" % Difficulty.NAMES[level - 1])
-		_best.text = FIGHT_TEXT + "\nEs de los duros. Juégalo como más te guste: la historia es la misma."
+		_best.text += "\nEs de los duros. Juégalo como más te guste: la historia es la misma."
 
 
 func _on_game_over(score: int, best: int) -> void:

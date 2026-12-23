@@ -214,6 +214,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	# Waiting for a place that is being loaded, the engine draws before this is ready.
+	if not is_node_ready():
+		return
 	_draw_health_bar()
 	if _boss_name.visible and is_instance_valid(_boss):
 		var at: Vector2 = Vector2((_area.size.x - BOSS_BAR_SIZE.x) / 2.0, MARGIN)

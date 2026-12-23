@@ -89,6 +89,12 @@ func _show_values() -> void:
 	voice_slider.set_value_no_signal(data.voice_volume)
 
 
+## The difficulty is above, but one press too many would change it.
+func open() -> void:
+	super()
+	_focus(quality_button)
+
+
 func _next_difficulty() -> void:
 	Settings.data.difficulty = (Settings.data.difficulty + 1) % Difficulty.NAMES.size()
 	_apply()

@@ -282,7 +282,8 @@ func _has_turn(seconds: float) -> bool:
 		if other == self:
 			continue
 		if other.is_charging():
-			if absf(other._shot_in - seconds) < SHOT_GAP:
+			# With one at a time, whoever waits keeps its place in the queue.
+			if difficulty.aiming == 1 or absf(other._shot_in - seconds) < SHOT_GAP:
 				return false
 		elif other._asked_at >= now - 1 and other._waited > _waited:
 			return false

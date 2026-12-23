@@ -22,6 +22,8 @@ const HEIGHT: float = 94.0
 func _ready() -> void:
 	super()
 	closes_with_b = true
+	# The second tap on the answer to the hands could choose without having read it.
+	opening_seconds = 0.6
 	add_title("¿Qué dificultad?", 42)
 	for level: int in NOTES.size():
 		var button: NeonButton = add_button("", _choose.bind(level))

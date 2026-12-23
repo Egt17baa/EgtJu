@@ -44,8 +44,9 @@ var choice_menu: ChoiceMenu = ChoiceMenu.new()
 var credits: Credits = Credits.new()
 
 var _is_active: bool = false
-## The last fight that was lost, and how many times in a row.
+## The last fight that was lost, its level, and how many times in a row.
 var _lost_step: StringName = &""
+var _lost_level: int = -1
 var _losses: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -144,7 +145,7 @@ func has_control() -> bool:
 			and (tutorial.is_active() or combat.is_physics_processing() or truce.is_active() or marks.is_active())
 
 
-## The same fight, more than once.
+## The same fight at the same level, more than once.
 func is_stuck() -> bool:
 	return _losses >= 2
 
@@ -399,6 +400,7 @@ func _on_settled() -> void:
 
 
 func _on_combat_ended() -> void:
+	_losses = 0
 	session.health.heal(upgrades.value(&"repair"))
 	_next()
 
@@ -407,8 +409,10 @@ func _on_game_over(_score: int, _best: int) -> void:
 	if not _is_active or session.is_endless:
 		return
 	var id: StringName = model.current()["id"]
-	_losses = _losses + 1 if id == _lost_step else 1
+	var level: int = session.difficulty.level
+	_losses = _losses + 1 if id == _lost_step and level == _lost_level else 1
 	_lost_step = id
+	_lost_level = level
 
 
 func _on_upgrade_chosen(id: StringName) -> void:
