@@ -20,7 +20,7 @@ const SHOTS: StringName = &"Shots"
 ## Of each one with the settings at their most: a crowded fight comes to about -16 LUFS,
 ## and the limiter only touches its worst blows.
 const LEVELS: Dictionary[StringName, float] = {MUSIC: 6.0, EFFECTS: 5.0, VOICE: 5.0, INTERFACE: 5.0, BLOWS: 4.0,
-		SHOTS: 5.0}
+		SHOTS: 2.0}
 ## With nothing to cut.
 const OPEN_HZ: float = 18000.0
 ## Quieter than everything: this is off.
