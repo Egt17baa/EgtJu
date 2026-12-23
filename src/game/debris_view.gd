@@ -85,7 +85,8 @@ func _process(delta: float) -> void:
 		if piece.is_far:
 			model += _is_round.size()
 		_draw(model, _counts[model], at * piece.placement(),
-				Color(1.0 if piece.state == Debris.State.ORBITING else 0.0, piece.glow, 0.0, 0.0))
+				Color(1.0 if piece.state == Debris.State.ORBITING else 0.0, piece.glow,
+				1.0 if piece.kind == Debris.Kind.SCRAP else 0.0, 0.0))
 		_counts[model] += 1
 		var shadow: Transform3D = at.scaled_local(piece.size * SHADOW_SCALE)
 		if _is_round[piece.variant]:

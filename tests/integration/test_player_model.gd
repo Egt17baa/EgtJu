@@ -270,6 +270,22 @@ func test_the_detail_of_a_piece_does_not_flicker() -> void:
 	view.free()
 
 
+## What comes out of a robot lies among its wreck, and has to be known as something to take.
+func test_scrap_is_told_from_the_wreck() -> void:
+	await _setup()
+	var view: RecordedView = RecordedView.new()
+	tree.root.add_child(view)
+	for kind: Debris.Kind in [Debris.Kind.SCRAP, Debris.Kind.CRATE] as Array[Debris.Kind]:
+		var piece: Debris = Debris.create(kind)
+		piece.position = Vector3(0, 1, -4.5)
+		tree.root.add_child(piece)
+		await _frames(2)
+		check_eq((view.drawn[0][2] as Color).b, 1.0 if kind == Debris.Kind.SCRAP else 0.0)
+		_free_debris()
+		await _frames(1)
+	view.free()
+
+
 ## It shrinks in orbit and shines, more or less, for as long as the vortex has to do with it.
 func test_a_piece_shrinks_and_shines_in_the_vortex() -> void:
 	await _setup()

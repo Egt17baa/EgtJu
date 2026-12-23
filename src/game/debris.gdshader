@@ -1,6 +1,7 @@
 shader_type spatial;
 // Every piece of debris, drawn by DebrisView. INSTANCE_CUSTOM: x, 1 while in orbit; y,
-// how much the vortex makes it shine.
+// how much the vortex makes it shine; z, 1 if it comes from a robot: it lies among what is
+// left of it, and has to be known as something to be taken.
 // Pieces in orbit thin out, dot by dot, where they would hide the crosshair, the
 // character or an enemy.
 
@@ -16,7 +17,7 @@ const int MAX_TARGETS = 6;
 uniform vec4 targets[MAX_TARGETS];
 uniform int target_count = 0;
 
-varying flat vec2 state;
+varying flat vec3 state;
 
 const float LEAST = 0.14;
 // Half length and radius of the character, with some air around it.
@@ -24,7 +25,7 @@ const float BODY_HALF = 0.6;
 const float BODY_RADIUS = 0.42;
 
 void vertex() {
-	state = INSTANCE_CUSTOM.xy;
+	state = INSTANCE_CUSTOM.xyz;
 }
 
 // Ordered 4x4 pattern, from 1/32 to 31/32.
@@ -70,6 +71,8 @@ void fragment() {
 	// Red is only for danger: here it becomes a dark steel.
 	float red = clamp((color.r - max(color.g * 2.6, color.b)) * 6.0, 0.0, 1.0);
 	color = mix(color, vec3(0.55, 0.62, 0.72) * (0.1 + color.r * 0.7), red);
+	// Clean and pale, as nothing of the wreck is.
+	color = mix(color, vec3(0.6, 0.64, 0.8) * (0.35 + 1.1 * max(color.r, max(color.g, color.b))), state.z * 0.8);
 	ALBEDO = color;
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	vec3 orm = texture(orm_map, UV).rgb;
@@ -78,4 +81,5 @@ void fragment() {
 	METALLIC = orm.b * metallic;
 	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	EMISSION = glow_color * state.y * (0.02 + 0.6 * edge * edge * edge);
+	EMISSION += glow_color * state.z * (1.0 - state.x) * (0.1 + 0.7 * edge * edge);
 }

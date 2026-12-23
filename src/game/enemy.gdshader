@@ -131,6 +131,8 @@ void fragment() {
 	// Soot over bare metal: a dead thing, not another robot.
 	float soot = smoothstep(0.15, 0.8, clouds(place * 1.6 + grain * 19.0));
 	float scratch = smoothstep(0.55, 0.8, clouds(place * vec3(5.0, 17.0, 5.0) + grain * 7.0));
+	// The paint has burnt: what is left of its color is not that of a robot, nor of scrap.
+	ALBEDO = mix(vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))), ALBEDO, 0.45);
 	vec3 bare = vec3(0.34, 0.35, 0.37) * clamp(value * 5.0, 0.25, 1.0);
 	ALBEDO = mix(mix(ALBEDO * 0.75, bare, 0.35 + 0.65 * scratch), vec3(0.018, 0.017, 0.017), 0.15 + 0.75 * soot);
 	METALLIC = mix(0.6, 0.1, soot);
