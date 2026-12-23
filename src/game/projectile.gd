@@ -23,8 +23,13 @@ const SHOT_PRIORITY: int = 10
 const NEAR_MISS: float = 2.6
 ## Of its wake, in metres. It comes out of the cannon with it.
 const WAKE: float = 3.0
+## How much longer the wake of the shots under a weight of 1 is, and how much wider their
+## light: they are small and come from far, over a room as bright as they are.
+const SMALL_WAKE: float = 1.8
+const SMALL_GLOW: float = 1.45
 
 static var _mesh: Mesh
+static var _small_mesh: Mesh
 
 var origin: Vector3 = Vector3.ZERO
 var direction: Vector3 = Vector3.FORWARD
@@ -55,7 +60,8 @@ func _ready() -> void:
 	_query.hit_from_inside = true
 	if _mesh == null:
 		_mesh = _build_mesh()
-	_visual.mesh = _mesh
+		_small_mesh = _build_mesh(SMALL_GLOW, SMALL_WAKE)
+	_dress()
 	_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_visual)
 	set_physics_process(is_flying())
@@ -94,6 +100,7 @@ func launch(from: Vector3, towards: Vector3) -> void:
 	_facing = Basis.looking_at(direction, up)
 	normal = Vector3.ZERO
 	_distance = INF
+	_dress()
 	_grow()
 	show()
 	set_physics_process(true)
@@ -112,9 +119,14 @@ func is_flying() -> bool:
 	return visible and _time_left > 0.0
 
 
+func _dress() -> void:
+	_visual.mesh = _small_mesh if weight < 1.0 else _mesh
+
+
 ## Its wake gets as long as the way that it has flown.
 func _grow() -> void:
-	var length: float = clampf(origin.distance_to(position) / (WAKE * weight), 0.3, 1.0)
+	var wake: float = WAKE * weight * (SMALL_WAKE if weight < 1.0 else 1.0)
+	var length: float = clampf(origin.distance_to(position) / wake, 0.3, 1.0)
 	_visual.basis = _facing.scaled_local(Vector3(weight, weight, weight * length))
 
 
@@ -135,8 +147,9 @@ func _expire() -> void:
 
 
 ## A white-hot point in red, with a long wake in a dark one, that tells where it goes over a
-## bright wall as over a dark one.
-static func _build_mesh() -> Mesh:
+## bright wall as over a dark one. The point is always the same: glow and wake are only of
+## the light around it.
+static func _build_mesh(glow: float = 1.0, wake: float = 1.0) -> Mesh:
 	var core: StandardMaterial3D = _glow(Color(1.0, 0.72, 0.62), 2.2)
 	# A light any stronger would turn orange, as the heart of the reactor behind it.
 	var shell: StandardMaterial3D = _glow(COLOR, 0.8)
@@ -153,9 +166,10 @@ static func _build_mesh() -> Mesh:
 		layers[i].vertex_color_use_as_albedo = true
 		layers[i].render_priority = SHOT_PRIORITY + i
 	var mesh: ArrayMesh = ArrayMesh.new()
-	_add_drop(mesh, 0.2, 0.0, core)
-	_add_drop(mesh, 0.34, WAKE, shell)
-	_add_drop(mesh, 0.45, WAKE * 1.15, rim)
+	# A longer wake is also hotter.
+	_add_drop(mesh, 0.2, WAKE * (wake - 1.0), core)
+	_add_drop(mesh, 0.34 * glow, WAKE * wake, shell)
+	_add_drop(mesh, 0.45 * glow, WAKE * wake * 1.15, rim)
 	return mesh
 
 

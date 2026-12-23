@@ -226,6 +226,28 @@ func test_the_guardian_shoots_the_largest() -> void:
 	_teardown()
 
 
+## It is the smallest, and it has to be seen across the room.
+func test_the_shot_of_a_drone_is_easy_to_see() -> void:
+	await _setup()
+	var shooter: Enemy = _session.spawn_enemy(&"drone", Vector3(8, 6, 0))
+	shooter.can_fire = false
+	var drone: Projectile = _session.fire(Vector3(0, 6, 0), Vector3.FORWARD, shooter.shot_weight)
+	var walker: Projectile = _session.fire(Vector3(0, 6, 0), Vector3.FORWARD)
+	await _ticks(40)
+	var boxes: Array[AABB] = []
+	for shot: Projectile in [drone, walker] as Array[Projectile]:
+		var visual: MeshInstance3D = shot.get("_visual")
+		boxes.append(Transform3D(visual.basis, Vector3.ZERO) * visual.mesh.get_aabb())
+	check(boxes[0].size.x > boxes[1].size.x, "wider: %.2f" % boxes[0].size.x)
+	check(boxes[0].size.z > boxes[1].size.z * 1.4, "with a longer wake: %.2f" % boxes[0].size.z)
+	check_near(drone.position.z, walker.position.z, 0.001, "and it flies the same")
+	drone.weight = 1.0
+	drone.launch(Vector3(0, 6, 0), Vector3.FORWARD)
+	check_eq((drone.get("_visual") as MeshInstance3D).mesh, (walker.get("_visual") as MeshInstance3D).mesh,
+			"the next one may be of somebody else")
+	_teardown()
+
+
 ## The recoil is only seen: the next shot of a burst leaves from where it did.
 func test_the_recoil_does_not_move_the_aim() -> void:
 	await _setup()
