@@ -60,6 +60,28 @@ func test_the_whole_story_up_to_the_choice() -> void:
 	_teardown()
 
 
+## What is asked over a shot finds the floor as any other scene does: the sentinel of the
+## question is the one that has just been torn to pieces.
+func test_no_wreck_is_left_when_something_is_asked() -> void:
+	await _setup()
+	var vfx: VfxDirector = _main.get_node("World/Vfx")
+	for fight: Array in [[&"dock_first", 0], [&"cargo_2", 1]]:
+		await _continue_at(fight[0], fight[1])
+		var most: int = 0
+		var ticks: int = 0
+		while _step() == fight[0] and ticks < 6000:
+			ticks += 1
+			for enemy: Enemy in _session.enemies.duplicate() as Array[Enemy]:
+				enemy.hit(1000.0, Vector3.ZERO)
+			most = maxi(most, vfx.wreckage.count())
+			_session.health.current = maxf(_session.health.current, 60.0)
+			await tree.physics_frame
+		check_eq(_step_type(), &"ask", "after %s" % fight[0])
+		check(most > 0, "there was something: %d" % most)
+		check_eq(vfx.wreckage.count() + vfx.falling.falling(), 0, "%s: gone before it is seen" % _step())
+	_teardown()
+
+
 func test_both_endings_to_the_very_end() -> void:
 	await _setup()
 	_rng.seed = 7

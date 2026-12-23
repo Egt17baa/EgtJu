@@ -137,6 +137,7 @@ func stay_on(id: StringName, seconds: float) -> void:
 	_has_settled = false
 	_time = 0.0
 	box.stop()
+	shot_started.emit(_index)
 	_show_view(FADE_START)
 	_view_seconds = STAY_SECONDS
 	camera.make_current()
