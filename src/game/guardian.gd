@@ -484,7 +484,7 @@ func _rest(delta: float) -> void:
 		_begin(Attack.STOMP)
 		return
 	_walk(delta)
-	if _state_time >= RESTS[phase - 1]:
+	if _state_time >= RESTS[phase - 1] * difficulty.rest:
 		var routine: Array = ROUTINES[phase - 1]
 		_begin(routine[_turn % routine.size()])
 		_turn += 1
@@ -499,18 +499,18 @@ func _begin(attack: Attack) -> void:
 	_enter(State.CHARGING)
 	_start_charging(_warning_seconds())
 	if _attack == Attack.STOMP:
-		strike_aimed.emit(_floor(), STOMP_RADIUS, STOMP_WARNING * warning, STOMP_DAMAGE)
+		strike_aimed.emit(_floor(), STOMP_RADIUS, _warning_seconds(), STOMP_DAMAGE)
 
 
 func _warning_seconds() -> float:
 	match _attack:
 		Attack.VOLLEY:
-			return VOLLEY_WARNING * warning
+			return _warned(VOLLEY_WARNING)
 		Attack.STORM:
-			return STORM_WARNING * warning
+			return _warned(STORM_WARNING)
 		Attack.STOMP:
-			return STOMP_WARNING * warning
-	return STRIKES_WARNING * warning
+			return _warned(STOMP_WARNING, Difficulty.LEAST_RETREAT)
+	return _warned(STRIKES_WARNING)
 
 
 func _charge(delta: float) -> void:
@@ -594,7 +594,7 @@ func _aim_strikes() -> void:
 	if _done == STRIKES[phase - 1]:
 		_finish()
 		return
-	var seconds: float = STRIKE_SECONDS * warning
+	var seconds: float = _warned(STRIKE_SECONDS, Difficulty.LEAST_ESCAPE)
 	var lead: Vector3 = Vector3(player.velocity.x, 0.0, player.velocity.z) * (0.35 if _done % 2 == 1 else 0.0)
 	_done += 1
 	strike_aimed.emit(player.global_position + lead, STRIKE_RADIUS, seconds, STRIKE_DAMAGE)

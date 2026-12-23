@@ -50,8 +50,6 @@ const PERSONAL_SPACE: float = 2.7
 ## It does not come down on the player: it lands at least this far from them.
 const LANDING_SPACE: float = 3.2
 const LANDING_DODGE: float = 10.0
-## How many of them can be aiming at the same time.
-const MAX_AIMING: int = 2
 const STAGGER_DAMAGE: float = 18.0
 const STAGGER_SECONDS: float = 0.7
 ## A shield falls off below each of these parts of its health.
@@ -347,7 +345,7 @@ func _enter(next: State) -> void:
 			_way.clear()
 			_play(&"Idle-cycle")
 			_aim = player.vortex_center()
-			_start_charging(WARNING_SECONDS * warning)
+			_start_charging(_warned(WARNING_SECONDS))
 		State.SHOOTING:
 			_shots = 0
 			_has_shot = true
@@ -420,13 +418,14 @@ func _walk(delta: float) -> void:
 	var distance: float = global_position.distance_to(player.global_position)
 	var has_view: bool = sees_player and distance < TOO_FAR
 	var has_arrived: bool = _next >= _way.size()
-	if can_fire and has_view and _walk_time > REST_SECONDS and (has_arrived or not _has_shot or is_bare() or _walk_time > WALK_SECONDS) \
-			and _count_aiming() < MAX_AIMING and _has_turn(WARNING_SECONDS * warning):
+	var walk: float = WALK_SECONDS * difficulty.rest
+	if can_fire and has_view and _walk_time > REST_SECONDS * difficulty.rest and (has_arrived or not _has_shot or is_bare() or _walk_time > walk) \
+			and _count_aiming() < difficulty.aiming and _has_turn(_warned(WARNING_SECONDS)):
 		_enter(State.AIMING)
 		return
-	if has_arrived or _walk_time > WALK_SECONDS * 2.0:
+	if has_arrived or _walk_time > walk * 2.0:
 		# There is nothing to do here, or it is taking too long.
-		_walk_time = minf(_walk_time, WALK_SECONDS)
+		_walk_time = minf(_walk_time, walk)
 		_choose_way()
 	if _next >= _way.size():
 		_turn_towards(player.global_position, TURN_SPEED, delta)
@@ -463,7 +462,7 @@ func _walk(delta: float) -> void:
 func _take_aim(delta: float) -> void:
 	_stand(delta)
 	_turn_towards(player.global_position, TURN_SPEED, delta)
-	var seconds: float = WARNING_SECONDS * warning
+	var seconds: float = _warned(WARNING_SECONDS)
 	if not can_fire:
 		_enter(State.WALKING)
 		return
@@ -509,11 +508,11 @@ func _lob() -> void:
 	_is_lob = false
 	_kick_back()
 	fired.emit(_muzzle(), (Vector3.UP * 3.0 - global_basis.z).normalized())
-	strike_aimed.emit(player.global_position, LOB_RADIUS, LOB_SECONDS * warning, LOB_DAMAGE)
+	strike_aimed.emit(player.global_position, LOB_RADIUS, _warned(LOB_SECONDS, Difficulty.LEAST_ESCAPE), LOB_DAMAGE)
 	var ahead: Vector3 = Vector3(player.velocity.x, 0.0, player.velocity.z) * LOB_LEAD
 	# Two in the same place would only be one.
 	if warning < DOUBLE_LOB_WARNING and ahead.length() > LOB_RADIUS:
-		strike_aimed.emit(player.global_position + ahead, LOB_RADIUS, LOB_SECONDS * warning, LOB_DAMAGE)
+		strike_aimed.emit(player.global_position + ahead, LOB_RADIUS, _warned(LOB_SECONDS, Difficulty.LEAST_ESCAPE), LOB_DAMAGE)
 	_stop_charging()
 	_enter(State.WALKING)
 

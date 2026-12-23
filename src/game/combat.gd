@@ -103,6 +103,7 @@ func play(step: Dictionary) -> void:
 	if step.has("boss"):
 		_waves.append([step["boss"]])
 	session.is_harmless = false
+	session.take_difficulty()
 	session.health.enter_combat()
 	if step.has("boss"):
 		# As when it is tried again.

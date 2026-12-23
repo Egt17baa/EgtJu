@@ -138,11 +138,11 @@ func _move(delta: float) -> void:
 func _update_gun(delta: float) -> void:
 	if not can_fire:
 		return
-	var warning_seconds: float = WARNING_SECONDS * warning
+	var warning_seconds: float = _warned(WARNING_SECONDS)
 	_reload += delta
 	if not _is_charging:
 		# It is not fair to shoot from where it cannot be seen.
-		var wait: float = FIRE_INTERVAL - WARNING_SECONDS - (HASTE_SECONDS if is_bare() else 0.0)
+		var wait: float = (FIRE_INTERVAL - WARNING_SECONDS - (HASTE_SECONDS if is_bare() else 0.0)) * difficulty.rest
 		if _reload >= wait - 0.001 and sees_player and _has_turn(warning_seconds):
 			_reload = 0.0
 			_start_charging(warning_seconds)

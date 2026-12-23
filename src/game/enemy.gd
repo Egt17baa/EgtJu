@@ -77,6 +77,12 @@ var max_health: float = 40.0
 var health: float = max_health
 ## Multiplies the time that it warns before each attack.
 var warning: float = 1.0
+## Of the fight that it comes to. Set it before anything touches it.
+var difficulty: Difficulty = Difficulty.new():
+	set(value):
+		max_health *= value.health / difficulty.health
+		health = max_health
+		difficulty = value
 var sees_player: bool = true
 ## If not, launching at it is up to the player: nothing does it for them. It can still be
 ## looked at. See Assist.is_valid_target().
@@ -281,6 +287,11 @@ func _has_turn(seconds: float) -> bool:
 		elif other._asked_at >= now - 1 and other._waited > _waited:
 			return false
 	return true
+
+
+## How long something that takes so many seconds warns in this fight.
+func _warned(seconds: float, least: float = Difficulty.LEAST_WARNING) -> float:
+	return difficulty.warned(seconds * warning, least)
 
 
 ## How well it guesses, from 0 to MOST_GUESSED.

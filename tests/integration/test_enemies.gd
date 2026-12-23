@@ -455,7 +455,7 @@ func test_two_at_most_aim_and_their_shots_come_apart() -> void:
 	for i: int in 1500:
 		await tree.physics_frame
 		most = maxi(most, _session.enemies.filter(func(one: Enemy) -> bool: return one.is_charging()).size())
-	check_eq(most, Walker.MAX_AIMING)
+	check_eq(most, Difficulty.AIMING[Difficulty.Level.MEDIUM])
 	due.sort()
 	check(due.size() > 8, "they shoot: %d" % due.size())
 	for i: int in range(1, due.size()):

@@ -68,6 +68,8 @@ const SUPPLY_HEIGHT: float = 8.0
 var health: HealthModel = HealthModel.new()
 var score: ScoreModel = ScoreModel.new()
 var director: WaveDirector = WaveDirector.new()
+## Of the fight that is going on, or of the whole run in the endless mode; see take_difficulty().
+var difficulty: Difficulty = Difficulty.new()
 ## Only live ones. The enemies hold on to this same array.
 var enemies: Array[Enemy] = []
 ## Only the ones in the air.
@@ -89,7 +91,12 @@ var point_of_interest: Vector3 = Vector3.INF
 var rumble: float = 0.0
 ## Enemies of this wave of the campaign that have not appeared yet.
 var reserves: int = 0
-var best: int = 0
+## The record in the level of this game.
+var best: int:
+	get:
+		return _records[difficulty.level]
+	set(value):
+		_records[difficulty.level] = value
 var is_new_record: bool = false
 ## About the last player_hurt.
 var hurt_cause: HurtCause = HurtCause.NONE
@@ -97,6 +104,8 @@ var hurt_cause: HurtCause = HurtCause.NONE
 var hurt_from: Vector3 = Vector3.ZERO
 var record_path: String = "user://record.cfg"
 
+## By level. The one that there was before the levels is that of MEDIUM.
+var _records: Array[int] = [0, 0, 0, 0, 0]
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _place: StringName = Place.resolve(&"")
 ## What an impact does around it: how far, and which part of its damage.
@@ -243,6 +252,8 @@ func restart() -> void:
 	# What was in the air belongs to the last game.
 	for piece: Debris in Debris.active:
 		piece.cancel_launch()
+	if is_endless:
+		take_difficulty()
 	health = HealthModel.new()
 	score = ScoreModel.new()
 	director = WaveDirector.new()
@@ -255,6 +266,11 @@ func restart() -> void:
 	restarted.emit()
 	if is_endless and not is_waiting:
 		wave_started.emit(director.wave)
+
+
+## A fight begins, or is tried again: from here to its end, it has the level of the settings.
+func take_difficulty() -> void:
+	difficulty = Difficulty.new(Settings.data.difficulty)
 
 
 func toggle_pause() -> void:
@@ -291,6 +307,7 @@ func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1
 		_:
 			enemy = Drone.new()
 	enemy.warning = warning
+	enemy.difficulty = difficulty
 	enemy.can_fire = not is_over
 	enemies.append(enemy)
 	if enemy is Guardian:
@@ -353,10 +370,19 @@ func aim_strike(at: Vector3, radius: float, seconds: float, damage: float) -> vo
 
 ## Any file that is missing, broken or absurd counts as no record.
 func load_record() -> void:
-	best = 0
-	var saved: Variant = SafeFile.read_config(record_path).get_value("record", "score", 0)
-	if saved is int and saved > 0 and saved <= MAX_RECORD:
-		best = saved
+	var file: ConfigFile = SafeFile.read_config(record_path)
+	for level: int in _records.size():
+		var saved: Variant = file.get_value("record", _record_key(level), 0)
+		_records[level] = saved if saved is int and saved > 0 and saved <= MAX_RECORD else 0
+
+
+func record_of(level: int) -> int:
+	return _records[level]
+
+
+## Without any level, the one that earlier versions read and wrote.
+static func _record_key(level: int) -> String:
+	return "score" if level == Difficulty.Level.MEDIUM else "score_%d" % level
 
 
 func _save_record() -> void:
@@ -365,13 +391,18 @@ func _save_record() -> void:
 	best = score.score
 	is_new_record = true
 	var file: ConfigFile = ConfigFile.new()
-	file.set_value("record", "score", best)
+	for level: int in _records.size():
+		if _records[level] > 0:
+			file.set_value("record", _record_key(level), _records[level])
 	var error: Error = SafeFile.save(record_path, file.encode_to_text())
 	if error != OK:
 		push_warning("Could not save the record: %s" % error_string(error))
 
 
 func _hurt(amount: float, cause: HurtCause, from: Vector3) -> void:
+	# The overload is nobody else's doing.
+	if cause != HurtCause.OVERLOAD:
+		amount *= difficulty.damage
 	# The burst is the price of the overload: a shot just before does not avoid it.
 	if is_over or is_harmless or not health.damage(amount, cause == HurtCause.OVERLOAD):
 		return
