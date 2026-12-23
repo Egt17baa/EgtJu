@@ -292,9 +292,13 @@ func test_too_many_pieces_at_once() -> void:
 		wreckage.throw(&"body", at, Vector3.ZERO)
 	await _ticks(1)
 	var kept: int = wreckage.count()
-	for i: int in 6:
+	# The oldest of all, which something has thrown up again.
+	var flying: Wreckage.Piece = (wreckage.get("_pieces") as Array)[0]
+	flying.speed = Vector3.UP * 5.0
+	for i: int in 5:
 		check(wreckage.throw(&"cannon", at, Vector3.ZERO) != null, "there is one for it")
-	check_eq(wreckage.count(), kept + 6, "nothing has vanished: only what lay still gave its body")
+	check_eq(flying.kind, &"tank", "not the one in the air")
+	check_eq(wreckage.count(), kept + 5, "nothing has vanished: only what lay still gave its body")
 	for i: int in Wreckage.BODIES:
 		wreckage.throw(&"body", at, Vector3.ZERO)
 	check(wreckage.throw(&"body", at, Vector3.ZERO) == null, "all of them are new")
