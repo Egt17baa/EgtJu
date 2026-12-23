@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 	elif _frames == TEXT_FRAMES + FRAMES + 1:
 		ended.emit()
 	elif _frames > TEXT_FRAMES + FRAMES + 1:
-		_screen.modulate.a -= FADE_RATE * delta / Engine.time_scale
+		_screen.modulate.a -= FADE_RATE * RealTime.of(delta)
 		if _screen.modulate.a <= 0.0:
 			hide()
 			set_process(false)

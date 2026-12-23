@@ -108,7 +108,6 @@ var falling: FallingDrones = FallingDrones.new()
 var _burst_rest: float = 0.0
 var _hold_rest: float = 0.0
 ## The slow motion of now is only that instant: any other can take its place.
-var _is_holding: bool = false
 ## What is still to come of what has begun, and in how many seconds.
 var _late: Array[Callable] = []
 var _late_times: PackedFloat32Array = []
@@ -175,7 +174,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var real: float = delta / Engine.time_scale
+	var real: float = RealTime.of(delta)
 	shake.least = session.rumble
 	if not is_warm:
 		return
@@ -481,8 +480,8 @@ func _on_scraped(at: Vector3, way: Vector3) -> void:
 func _on_multi_killed(_count: int, at: Vector3) -> void:
 	_ring(at, Vector3.UP, 7.0, CYAN, 0.5)
 	shake.add(0.4)
-	if not session.is_over and (_is_holding or not warp.is_active()):
-		_slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
+	if not session.is_over:
+		warp.slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
 
 
 func _on_guardian_staggered(at: Vector3) -> void:
@@ -491,7 +490,7 @@ func _on_guardian_staggered(at: Vector3) -> void:
 	shake.add(0.8)
 	remains.throw_metal(at, at.direction_to(vortex.global_position), 8.0, 30, 10, 1.3, 1.5)
 	remains.throw_oil(at, at.direction_to(vortex.global_position), 6.0, 24, 1.6)
-	_slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
+	warp.slow(STROKE_SLOW_SCALE, STROKE_SLOW_SECONDS)
 
 
 func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
@@ -499,7 +498,7 @@ func _on_phase_changed(_phase: int, guardian: Guardian) -> void:
 	_burst(at, 2.0, 14.0, CYAN, PALE, FLASH_SMALL)
 	_strike_around(at, 8, 9.0)
 	shake.add(1.0)
-	_slow(SLOW_SCALE, SLOW_SECONDS)
+	warp.slow(SLOW_SCALE, SLOW_SECONDS)
 
 
 ## The metal gives: chips fly on with the push, and more of them back from where it was
@@ -534,7 +533,7 @@ func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
 	if last_of_wave:
 		shake.add(0.75)
 		if not session.is_over:
-			_slow(SLOW_SCALE, SLOW_SECONDS)
+			warp.slow(SLOW_SCALE, SLOW_SECONDS)
 		_later(LATE_LIGHT_LAST, func() -> void:
 			_burst(at, 1.0, 9.0, CYAN, VIOLET, FLASH_SMALL)
 			_strike_around(at, 6, 7.0))
@@ -559,8 +558,8 @@ func _on_player_hurt(_amount: float) -> void:
 	player.show_hurt(session.hurt_from)
 	# The burst of the vortex is slow enough by itself.
 	if session.hurt_cause != GameSession.HurtCause.OVERLOAD and not Settings.data.reduce_flashes \
-			and not session.is_over and not warp.is_active():
-		_slow(HIT_SLOW_SCALE, HIT_SLOW_SECONDS)
+			and not session.is_over:
+		warp.slow(HIT_SLOW_SCALE, HIT_SLOW_SECONDS)
 	# It never starts again before it ends, so there are not more than two a second.
 	if _hurt_time >= PlayerModel.BURN_SECONDS:
 		_hurt_time = 0.0
@@ -569,7 +568,7 @@ func _on_player_hurt(_amount: float) -> void:
 func _on_game_over(_score: int, _best: int) -> void:
 	_death_time = 0.0
 	black_hole.swallow_player()
-	_slow(DEATH_SLOW_SCALE, DEATH_SLOW_SECONDS)
+	warp.slow(DEATH_SLOW_SCALE, DEATH_SLOW_SECONDS)
 
 
 func _on_restarted() -> void:
@@ -619,18 +618,12 @@ func _burst(at: Vector3, size: float, wave: float, color: Color, late_color: Col
 			_flash_screen(veil)
 
 
-func _slow(to_scale: float, seconds: float) -> void:
-	_is_holding = false
-	warp.slow(to_scale, seconds)
-
-
 ## Time almost stops for an instant, unless it is already slow.
 func _hold() -> void:
 	if _hold_rest > 0.0 or Settings.data.reduce_flashes or session.is_over or warp.is_active():
 		return
 	_hold_rest = HOLD_REST
 	warp.slow(HOLD_SCALE, HOLD_SECONDS)
-	_is_holding = true
 
 
 func _later(seconds: float, what: Callable) -> void:

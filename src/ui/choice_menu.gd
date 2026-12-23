@@ -70,7 +70,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if visible and modulate.a < 1.0:
-		_time += delta / Engine.time_scale
+		_time += RealTime.of(delta)
 		modulate.a = smoothstep(0.0, 1.0, _time / FADE_SECONDS)
 
 

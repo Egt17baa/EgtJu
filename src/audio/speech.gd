@@ -50,7 +50,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var real: float = delta / Engine.time_scale
+	var real: float = RealTime.of(delta)
 	_wait -= real
 	_quiet_time += real
 	is_talking = _quiet_time < 0.8 or _boxes.any(func(box: Control) -> bool: return box.call(&"has_text"))

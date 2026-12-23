@@ -40,7 +40,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_unsaved_time -= delta / Engine.time_scale
+	_unsaved_time -= RealTime.of(delta)
 	if _unsaved_time <= 0.0:
 		save_file()
 

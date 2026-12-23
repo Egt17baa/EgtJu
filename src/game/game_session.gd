@@ -250,7 +250,7 @@ func restart() -> void:
 	is_new_record = false
 	hurt_cause = HurtCause.NONE
 	place_player()
-	Engine.time_scale = 1.0
+	RealTime.set_scale(1.0)
 	set_paused(false)
 	restarted.emit()
 	if is_endless and not is_waiting:

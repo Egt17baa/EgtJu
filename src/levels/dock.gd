@@ -52,7 +52,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _going_time < LIGHT_CHANGES.back():
-		_going_time += delta / Engine.time_scale
+		_going_time += RealTime.of(delta)
 		var changes: int = LIGHT_CHANGES.filter(func(at: float) -> bool: return at <= _going_time).size()
 		_fallen_light.power = 1.0 if changes % 2 == 0 else 0.0
 

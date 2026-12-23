@@ -50,7 +50,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_left = maxf(_left - delta / Engine.time_scale, 0.0)
+	_left = maxf(_left - RealTime.of(delta), 0.0)
 
 
 func _notification(what: int) -> void:

@@ -31,7 +31,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var real: float = delta / Engine.time_scale
+	var real: float = RealTime.of(delta)
 	_time += real * FREQUENCY
 	_trauma = maxf(_trauma - RECOVERY * real * maxf(_trauma, 0.3), least)
 	_kick_time = minf(_kick_time + real, KICK_SECONDS)

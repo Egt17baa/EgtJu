@@ -79,7 +79,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var real: float = delta / Engine.time_scale
+	var real: float = RealTime.of(delta)
 	var smoothing: float = 1.0 - exp(-GROW_RATE * delta)
 	var ratio: float = vortex.model.load_ratio()
 	var is_pulling: bool = player.intent.absorb and vortex.can_absorb() and _death_time < 0.0

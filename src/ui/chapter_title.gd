@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 	if _phase == Phase.NONE:
 		return
 	# The frame in which the place was built took long, and is not to be seen.
-	_time += minf(delta / Engine.time_scale, 0.05)
+	_time += minf(RealTime.of(delta), 0.05)
 	match _phase:
 		Phase.IN:
 			modulate.a = minf(_time / FADE_IN, 1.0)

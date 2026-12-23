@@ -49,7 +49,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	var real: float = delta / Engine.time_scale
+	var real: float = RealTime.of(delta)
 	var before: int = int(_letters)
 	_letters += LETTERS_PER_SECOND * real
 	_text.visible_characters = int(_letters)

@@ -98,9 +98,9 @@ func poll(delta: float) -> PlayerIntent:
 	var intent: PlayerIntent = _next_intent()
 	for finger: Finger in _fingers.values() as Array[Finger]:
 		# Of real time: slow motion does not make a finger any slower.
-		finger.seconds += delta / Engine.time_scale
+		finger.seconds += RealTime.of(delta)
 	if is_one_handed:
-		_go_on(delta / Engine.time_scale)
+		_go_on(RealTime.of(delta))
 	if joystick_offset.length() > JOYSTICK_DEAD_ZONE:
 		intent.move = Vector2(joystick_offset.x, -joystick_offset.y)
 	elif _coast_seconds > 0.0:

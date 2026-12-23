@@ -92,7 +92,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	# In real time: a slow motion may still be ending.
-	var real: float = delta / Engine.time_scale
+	var real: float = RealTime.of(delta)
 	_time += real
 	_view_time += real
 	_bars = move_toward(_bars, 1.0 if _has_bars else 0.0, BAR_RATE * real)

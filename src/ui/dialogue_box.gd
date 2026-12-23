@@ -103,7 +103,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	var real: float = delta / Engine.time_scale
+	var real: float = RealTime.of(delta)
 	_time += real
 	_open_time += real
 	_skip.text = LastInput.with_key("SALTAR  »", LastInput.skip_key, "Y")

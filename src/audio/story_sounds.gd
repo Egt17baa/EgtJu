@@ -40,7 +40,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if not _motif.is_empty():
-		_motif_time -= delta / Engine.time_scale
+		_motif_time -= RealTime.of(delta)
 		if _motif_time <= 0.0:
 			audio.play_flat(_motif, MOTIF_DB)
 			_motif = &""

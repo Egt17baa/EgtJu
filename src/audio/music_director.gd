@@ -50,7 +50,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _is_held:
 		return
-	var real: float = delta / Engine.time_scale
+	var real: float = RealTime.of(delta)
 	if not _next.is_empty():
 		_wait -= real
 		if _wait <= 0.0:
