@@ -13,15 +13,17 @@ func test_defaults() -> void:
 	check(not data.is_one_handed() and not data.hands_asked and not data.auto_launch and not data.swap_sides and not data.vibration,
 			"the controls of 0.2.0")
 	check_eq(data.button_scale, 1.0)
+	check_eq(data.difficulty, Difficulty.Level.MEDIUM)
 
 
 func test_goes_through_a_dictionary() -> void:
 	var data: SettingsData = SettingsData.from_dict(
 			{"quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0,
-			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true, "vibration": true})
+			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true, "vibration": true,
+			"difficulty": 4})
 	check_eq(data.to_dict(), {"quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
 			"music_volume": 0.5, "voice_volume": 0.0, "hands": 2, "hands_asked": true, "auto_launch": true,
-			"button_scale": 1.5, "swap_sides": true, "vibration": true})
+			"button_scale": 1.5, "swap_sides": true, "vibration": true, "difficulty": 4})
 	check(data.is_one_handed(), "the right one")
 	check_eq(SettingsData.from_dict(data.to_dict()).to_dict(), data.to_dict())
 
@@ -32,11 +34,11 @@ func test_nonsense_becomes_the_default() -> void:
 		var data: SettingsData = SettingsData.from_dict(
 				{"quality": bad, "reduce_flashes": bad, "sensitivity": bad, "volume": bad,
 				"music_volume": bad, "voice_volume": bad, "hands": bad, "hands_asked": bad, "auto_launch": bad,
-				"button_scale": bad, "swap_sides": bad, "vibration": bad})
+				"button_scale": bad, "swap_sides": bad, "vibration": bad, "difficulty": bad})
 		check_eq(data.to_dict(), defaults, str(bad))
 	check_eq(SettingsData.from_dict({}).to_dict(), defaults)
 	check_eq(SettingsData.from_dict({"quality": 1.5}).to_dict(), defaults)
-	check_eq(SettingsData.from_dict({"reduce_flashes": 1, "hands": 3, "button_scale": 0.7}).to_dict(), defaults)
+	check_eq(SettingsData.from_dict({"reduce_flashes": 1, "hands": 3, "button_scale": 0.7, "difficulty": 5}).to_dict(), defaults)
 
 
 func test_setting_values_keeps_them_in_range() -> void:
@@ -51,6 +53,8 @@ func test_setting_values_keeps_them_in_range() -> void:
 	data.voice_volume = -0.1
 	check_eq(Vector2(data.music_volume, data.voice_volume), Vector2(1, 0))
 	data.hands = 9
+	data.difficulty = 9
+	check_eq(data.difficulty, Difficulty.Level.HARD)
 	data.button_scale = 9.0
 	check_eq(data.hands, SettingsData.Hands.RIGHT)
 	check_eq(data.button_scale, 1.5)

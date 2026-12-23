@@ -49,6 +49,10 @@ var button_scale: float = 1.0:
 var swap_sides: bool = false
 ## Of a phone. Not until they say so.
 var vibration: bool = false
+## A Difficulty.Level: the last one that they chose, in any mode.
+var difficulty: int = Difficulty.Level.MEDIUM:
+	set(value):
+		difficulty = clampi(value, Difficulty.Level.EASY, Difficulty.Level.HARD)
 
 
 static func default_quality() -> int:
@@ -82,6 +86,7 @@ func to_dict() -> Dictionary:
 		"button_scale": button_scale,
 		"swap_sides": swap_sides,
 		"vibration": vibration,
+		"difficulty": difficulty,
 	}
 
 
@@ -94,6 +99,9 @@ static func from_dict(d: Dictionary) -> SettingsData:
 	var saved_hands: Variant = d.get("hands")
 	if saved_hands is int and saved_hands >= Hands.BOTH and saved_hands <= Hands.RIGHT:
 		data.hands = saved_hands
+	var saved_difficulty: Variant = d.get("difficulty")
+	if saved_difficulty is int and saved_difficulty >= Difficulty.Level.EASY and saved_difficulty <= Difficulty.Level.HARD:
+		data.difficulty = saved_difficulty
 	for key: String in ["reduce_flashes", "hands_asked", "auto_launch", "swap_sides", "vibration"]:
 		if d.get(key) is bool:
 			data.set(key, d[key])
