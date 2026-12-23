@@ -48,6 +48,20 @@ func test_from_the_choice_to_the_credits() -> void:
 			await _teardown()
 
 
+## While they walk, so that the cut does not wait for it. The other ending goes on in the same
+## place.
+func test_the_place_of_the_next_scene_is_loaded_meanwhile() -> void:
+	await _setup(Mode.BOTH)
+	for ending: StringName in STRETCHES:
+		_jump_to_stretch(ending)
+		check_eq(_is_loading("outside"), ending == &"release", ending)
+		check(not _is_loading("reactor") and not _is_loading("dock"), "%s: nothing else" % ending)
+	await _follow(func() -> bool: return _step() != STRETCHES[&"release"], 90.0)
+	await _frames(4)
+	check(_session.is_at(&"outside") and not _is_loading("outside"), "and it is used")
+	await _teardown()
+
+
 ## Closed, retried or paused in the middle of each circle.
 func test_leaving_and_coming_back() -> void:
 	for mode: Mode in [Mode.BOTH, Mode.FINGER, Mode.KEYS] as Array[Mode]:
@@ -241,6 +255,11 @@ func _jump_to_stretch(ending: StringName) -> void:
 	if ending == &"release":
 		_campaign.box.skip()
 	check_eq(_step(), STRETCHES[ending])
+
+
+func _is_loading(level: String) -> bool:
+	return Level._paths(level).any(func(path: String) -> bool:
+		return ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
 
 
 func _step() -> StringName:
