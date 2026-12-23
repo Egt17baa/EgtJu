@@ -279,7 +279,7 @@ func test_the_chips_stay_on_this_side_of_a_wall() -> void:
 	_teardown()
 
 
-## The ones just thrown are never taken for others.
+## The ones just thrown are never taken for others, nor is one in the air before one at rest.
 func test_too_many_pieces_at_once() -> void:
 	await _setup()
 	var at: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0, 0.5, -9))
@@ -287,14 +287,20 @@ func test_too_many_pieces_at_once() -> void:
 	wreckage.clear()
 	for i: int in 4:
 		wreckage.throw(&"tank", at, Vector3.ZERO)
-	await _until(func() -> bool: return wreckage.moving() == 4 and _fastest(wreckage) < 0.5, 400)
+	await _ticks(3)
 	for i: int in Wreckage.BODIES - 6:
 		wreckage.throw(&"body", at, Vector3.ZERO)
-	await _ticks(1)
-	var kept: int = wreckage.count()
+	var tanks: Array = (wreckage.get("_pieces") as Array).filter(func(one: Wreckage.Piece) -> bool:
+			return one.age != INF and one.kind == &"tank")
+	check_eq(tanks.size(), 4)
+	for tank: Wreckage.Piece in tanks:
+		tank.speed = Vector3.ZERO
 	# The oldest of all, which something has thrown up again.
-	var flying: Wreckage.Piece = (wreckage.get("_pieces") as Array)[0]
+	var flying: Wreckage.Piece = tanks[0]
 	flying.speed = Vector3.UP * 5.0
+	flying.age += 0.5
+	var kept: int = wreckage.count()
+	# Two are free, and three lie still.
 	for i: int in 5:
 		check(wreckage.throw(&"cannon", at, Vector3.ZERO) != null, "there is one for it")
 	check_eq(flying.kind, &"tank", "not the one in the air")
@@ -390,14 +396,6 @@ func _check_low() -> void:
 		var pile: Wreckage.Pile = piles[kind]
 		check(pile.used <= Wreckage.RESTING_LOW, "%s: %d" % [kind, pile.used])
 		check_eq(pile.node.multimesh.visible_instance_count, pile.used)
-
-
-func _fastest(wreckage: Wreckage) -> float:
-	var most: float = 0.0
-	for piece: Wreckage.Piece in wreckage.get("_pieces"):
-		if piece.age != INF:
-			most = maxf(most, piece.speed.length())
-	return most
 
 
 ## Seconds that a chip is in the air, as its shader works them out.
