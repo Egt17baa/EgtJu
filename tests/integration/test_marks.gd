@@ -660,6 +660,8 @@ func _setup(id: StringName, hands: int = SettingsData.Hands.BOTH, is_touch: bool
 	_marks.story = (_main.get("campaign") as CampaignDirector).model.story
 	_marks.shown = _shown
 	(_main.get("campaign") as Node).add_child(_marks)
+	# The strikes fall in the same places each time: one more on the player would stop a circle.
+	(_marks.get("_rng") as RandomNumberGenerator).seed = 1
 	_marks.ended.connect(func() -> void: _ends += 1)
 	_hud.barks.line_shown.connect(func(_speaker: StringName, text: String) -> void: _said.append(text))
 	_bot = GoalPlayer.new()
