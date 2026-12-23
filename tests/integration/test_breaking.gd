@@ -124,6 +124,35 @@ func test_a_drone_falls_before_it_breaks() -> void:
 	_teardown()
 
 
+## Only what is seen can break it: what keeps the player inside turns it back.
+func test_a_drone_does_not_break_against_nothing() -> void:
+	await _setup()
+	_spawn(&"walker", 6.0)
+	var place: Array[Vector3] = []
+	_vfx.falling.crashed.connect(func(at: Transform3D, _speed: Vector3) -> void: place.append(at.origin))
+	for layer: int in [Level.LAYER_BARRIER, Level.LAYER_WORLD] as Array[int]:
+		var wall: StaticBody3D = StaticBody3D.new()
+		wall.collision_layer = layer
+		var shape: CollisionShape3D = CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		(shape.shape as BoxShape3D).size = Vector3(20, 20, 1)
+		wall.add_child(shape)
+		_main.add_child(wall)
+		wall.global_position = Vector3(0, 5, -10.6)
+		await _ticks(2)
+		place.clear()
+		_kill(_spawn(&"drone", 0.0))
+		await _until(func() -> bool: return not place.is_empty(), 200)
+		check_eq(place.size(), 1)
+		check(place[0].z > -10.1, "on this side of it")
+		if layer == Level.LAYER_BARRIER:
+			check(place[0].y < 0.9, "it goes on to the floor: %.2f" % place[0].y)
+		else:
+			check(place[0].y > 1.0, "but it does break against a wall: %.2f" % place[0].y)
+		wall.free()
+	_teardown()
+
+
 func test_what_is_left_stays_and_costs_nothing() -> void:
 	await _setup()
 	_spawn(&"walker", 6.0)
