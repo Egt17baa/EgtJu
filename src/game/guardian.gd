@@ -103,7 +103,8 @@ const RECOIL: float = 0.8
 const RECOIL_RATE: float = 6.0
 const RECOIL_TURN: float = 0.9
 const RECOIL_BEND: float = 0.6
-const SHOT_WEIGHT: float = 1.6
+## Any larger, the waves of the storm would not show the gaps between their shots.
+const SHOT_WEIGHT: float = 1.3
 
 const VOLLEY_WARNING: float = 1.0
 const VOLLEY_INTERVAL: float = 0.15
