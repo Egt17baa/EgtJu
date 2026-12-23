@@ -407,16 +407,18 @@ static func _wreck(samples: PackedFloat32Array) -> void:
 	_add_tearing(samples, 89, 0.03, 60.0, 2.6, 0.75)
 	var low: float = 0.0
 	var air: float = 0.0
+	var crack: float = 0.0
 	var rng: RandomNumberGenerator = _random(97)
 	for i: int in samples.size():
 		var t: float = float(i) / RATE
 		var noise: float = rng.randf_range(-1.0, 1.0)
 		low += (41.0 + 250.0 * exp(-t * 19.0)) / RATE
 		air += (noise - air) * (0.04 + 0.5 * exp(-t * 16.0))
+		crack += (noise - crack) * 0.24
 		var body: float = sin(TAU * low) + 0.5 * sin(TAU * low * 2.0) * exp(-t * 4.0)
 		var frame: float = sin(TAU * 139.0 * t) * exp(-t * 6.0) + 0.6 * sin(TAU * 211.0 * t) * exp(-t * 8.0) \
 				+ 0.4 * sin(TAU * 373.0 * t) * exp(-t * 11.0)
-		samples[i] = tanh(noise * 2.6 * exp(-t * 48.0) + tanh(body * 3.2) * 1.05 * exp(-t * 6.5) + air * 3.4 * exp(-t * 10.0)
+		samples[i] = tanh(crack * 4.6 * exp(-t * 48.0) + tanh(body * 3.2) * 1.05 * exp(-t * 6.5) + air * 2.6 * exp(-t * 9.0)
 				+ frame * 0.4 + samples[i] * 0.85)
 
 
