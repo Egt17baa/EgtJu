@@ -435,6 +435,11 @@ func test_the_menu_shows_the_record_of_the_last_level() -> void:
 		Settings.data.difficulty = one[0]
 		Settings.apply()
 		check_eq(said.call(), one[1])
+	menu.describe("Capítulo 2: La huida", true, 0)
+	Settings.data.difficulty = Difficulty.Level.MEDIUM_HARD
+	Settings.apply()
+	check_eq(((menu.get("_continue") as NeonButton).get("_note_label") as Label).text,
+			"Capítulo 2: La huida · Medio difícil", "the story goes on with it, chosen here or not")
 	menu.describe("", false, 0)
 	Settings.apply()
 	check_eq(said.call(), "Termina la historia para abrirlo", "still locked")

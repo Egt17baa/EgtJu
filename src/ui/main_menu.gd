@@ -23,6 +23,7 @@ var _difficulty: DifficultyMenu = DifficultyMenu.new()
 ## What comes once they have said which hands they play with, and how hard it should be.
 var _wanted: Signal
 var _can_continue: bool = false
+var _progress: String = ""
 var _is_endless_unlocked: bool = false
 
 
@@ -89,7 +90,7 @@ func _draw() -> void:
 func describe(progress: String, is_endless_unlocked: bool, best: int) -> void:
 	_can_continue = not progress.is_empty()
 	_continue.visible = _can_continue
-	_continue.set_note("Continuar", progress)
+	_progress = progress
 	_new.set_note("Nueva partida", "La historia desde el principio")
 	_new.set_primary(not _can_continue)
 	_is_endless_unlocked = is_endless_unlocked
@@ -97,8 +98,9 @@ func describe(progress: String, is_endless_unlocked: bool, best: int) -> void:
 	_endless.set_locked(not is_endless_unlocked)
 
 
-## The one of the level that they chose the last time.
+## With the level that they chose the last time, in either mode: the story goes on with it.
 func show_record(best: int) -> void:
+	_continue.set_note("Continuar", "%s · %s" % [_progress, Difficulty.NAMES[Settings.data.difficulty]])
 	_endless.set_note("Modo infinito", ("Récord en %s: %d" % [Difficulty.NAMES[Settings.data.difficulty], best]
 			if best > 0 else "Aguanta todo lo que puedas") if _is_endless_unlocked else "Termina la historia para abrirlo")
 
