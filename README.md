@@ -9,7 +9,7 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 **Estado:** versión 0.3.0, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
 
 - **Historia:** una campaña en tres capítulos, con mejoras a elegir, un jefe y dos finales. Dura entre 10 y 15 minutos y se guarda sola.
-- **Modo infinito:** oleadas sin fin y un récord que batir. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
+- **Modo infinito:** oleadas sin fin y un récord que batir en cada nivel de dificultad. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
 
 > **Sin destripes:** `data/campaign_es.json` y `docs/historia-biblia.md` contienen la historia entera, con los finales, y el resto de `docs/` cuenta partes. No los abras si quieres descubrirla jugando.
 
@@ -33,6 +33,23 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 
 En Android el mando solo sirve para los menús y los textos: se juega con la pantalla táctil.
 
+### Dificultad
+
+El juego la pregunta al empezar una partida nueva y al entrar en el modo infinito. «Continuar» no pregunta: sigue con la última que elegiste.
+
+| Nivel | Daño que recibes | Aviso antes de atacar | Descanso entre ataques | Aguante de los enemigos |
+|---|---|---|---|---|
+| Fácil | Mucho menos | Mucho más largo | Mucho más largo | Menos |
+| Medio fácil | Menos | Algo más largo | Algo más largo | Un poco menos |
+| **Medio** | Normal | Normal | Normal | Normal |
+| Medio difícil | Más | Algo más corto | Algo más corto | Un poco más |
+| Difícil | Mucho más | Más corto | Más corto, y te apuntan más a la vez | Más |
+
+- **En la historia** la cambias cuando quieras, en **Ajustes** o desde la pausa. Vale desde el próximo combate o intento. La historia y sus finales son los mismos en todos los niveles.
+- **En el modo infinito** no cambia hasta que acaba la partida, y cada nivel tiene su propio récord. El que ya tenías es el de Medio.
+- Si pierdes dos veces seguidas el mismo combate, puedes bajarla ahí mismo. Nunca baja sola.
+- La sobrecarga de tu vórtice hiere igual en todos.
+
 ### Con una sola mano
 
 Antes de la primera partida el juego pregunta si vas a jugar con las dos manos, solo con la izquierda o solo con la derecha. Con una sola, la vista gira y el guante absorbe por sí solos, y tú te mueves y lanzas:
@@ -47,7 +64,7 @@ Antes de la primera partida el juego pregunta si vas a jugar con las dos manos, 
 
 ### Ajustes
 
-En **Ajustes** cambias la calidad y los volúmenes, y reduces los destellos. En **Ajustes > Controles**, según con qué juegues:
+En **Ajustes** cambias la [dificultad](#dificultad), la calidad y los volúmenes, y reduces los destellos. En **Ajustes > Controles**, según con qué juegues:
 
 - **Manos**: las dos, solo la izquierda o solo la derecha.
 - **Lanzamiento automático**: el guante lanza por sí solo cuando tienes un enemigo a tiro. También con las dos manos.
