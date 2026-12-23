@@ -177,8 +177,7 @@ func test_tapping_until_the_warning_is_over_is_no_answer() -> void:
 			var ticks: int = 0
 			while _truce.is_active() and ticks < 6000:
 				if Engine.get_physics_frames() < over[0] - 7 or answer == &"fire":
-					if (_vortex.get("_orbiting") as Array).size() < 2:
-						_give_pieces()
+					_hold_in_front()
 					await _tap(hands)
 				else:
 					await _ticks(40)
@@ -187,7 +186,10 @@ func test_tapping_until_the_warning_is_over_is_no_answer() -> void:
 					check_eq(_launched, 0, "%s: nothing at first" % name)
 				if Engine.get_physics_frames() < over[0]:
 					check(not said.has(LAST_WORDS), "%s: not yet" % name)
-			check(blows[0] >= 4, "%s: %d blows" % [name, blows[0]])
+				if not said.has(LAST_WORDS):
+					check_eq(blows[0], _launched, "%s: each launch is a blow" % name)
+			check(blows[0] >= 7, "%s: %d blows" % [name, blows[0]])
+			_vortex.can_take = true
 			_check_over(answer)
 			_teardown()
 
@@ -201,13 +203,13 @@ func test_only_what_is_launched_after_the_warning_counts() -> void:
 	_truce.sentinel.provoked.connect(func(_at: Vector3) -> void: blows[0] += 1)
 	_hit()
 	await _ticks(roundi((BarkBox.seconds_for(WARNING) + 1.0) * 60.0) - 6)
-	_give_pieces()
+	_hold_in_front()
 	_vortex.call("_launch")
 	await _until(func() -> bool: return blows[0] > 1, 60)
 	check((_truce.get("_time") as float) > (_truce.get("_counts_from") as float), "it arrives later")
 	check(not said.has(LAST_WORDS), "but it does not count")
 	await _ticks(30)
-	_give_pieces()
+	_hold_in_front()
 	_vortex.call("_launch")
 	await _until(func() -> bool: return said.has(LAST_WORDS), 60)
 	check(said.has(LAST_WORDS), "the next one does")
@@ -220,11 +222,12 @@ func test_a_real_launch_hits_it() -> void:
 	var said: Array[String] = _listen()
 	var blows: Array[int] = [0]
 	_truce.sentinel.provoked.connect(func(_at: Vector3) -> void: blows[0] += 1)
-	_give_pieces()
 	for i: int in 2:
+		_hold_in_front()
 		_vortex.call("_launch")
 		await _ticks(300)
-	check(blows[0] >= 2, "%d blows" % blows[0])
+	check_eq(blows[0], 2, "blows")
+	_vortex.can_take = true
 	check(said.has(LAST_WORDS), "and they are an answer")
 	await _until(func() -> bool: return not _truce.is_active(), 1200)
 	_check_over(&"fire")
@@ -314,6 +317,24 @@ func _tap(hands: SettingsData.Hands) -> void:
 		else:
 			Input.action_release(&"launch")
 		await _ticks(5 if pressed else 35)
+
+
+## A single piece, between the player and the sentinel. The orbits go on turning while the game
+## loads, which never takes the same time, and from the sides of them the pillar and the crates
+## are in the way.
+func _hold_in_front() -> void:
+	# Nothing else gets in.
+	_vortex.can_take = false
+	var orbiting: Array[Debris] = _vortex.get("_orbiting")
+	if orbiting.is_empty():
+		var piece: Debris = Debris.create(Debris.Kind.CRATE)
+		_main.get_node("World/DebrisSpawner").add_child(piece)
+		_vortex.call("_capture", piece)
+	check_eq(orbiting.size(), 1, "only that one")
+	var time: float = -PI / 2.0 / VortexModel.RING_SPEEDS[0]
+	_vortex.set("_time", time)
+	orbiting[0].orbit_velocity = Vector3.ZERO
+	orbiting[0].global_position = _vortex.global_position + VortexModel.orbit_offset(0, 1, time)
 
 
 func _touch(pressed: bool) -> void:
