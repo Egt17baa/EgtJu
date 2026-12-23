@@ -9,7 +9,7 @@ const NAMES: Array[String] = ["Fácil", "Medio fácil", "Medio", "Medio difícil
 ## By level: what the damage that enemies do is multiplied by, the time that they warn, the
 ## time between two of their attacks, their health, and how many robots can aim at
 ## once: with 1, nothing else aims meanwhile; if not, the drones do not count.
-const DAMAGE: Array[float] = [0.4, 0.7, 1.0, 1.4, 1.8]
+const DAMAGE: Array[float] = [0.4, 0.7, 1.0, 1.3, 1.8]
 const WARNING: Array[float] = [1.5, 1.2, 1.0, 0.88, 0.75]
 const REST: Array[float] = [1.5, 1.2, 1.0, 0.8, 0.65]
 const HEALTH: Array[float] = [0.8, 0.9, 1.0, 1.1, 1.2]
