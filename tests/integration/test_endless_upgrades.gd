@@ -171,7 +171,7 @@ func test_everything_fits() -> void:
 				check(content.get_combined_minimum_size().y <= content.size.y + 0.5 and card.get_global_rect().encloses(content.get_global_rect()),
 						"%s %d: %s in %s" % [id, level, content.get_combined_minimum_size(), content.size])
 				var numbers: RichTextLabel = card.find_children("*", "RichTextLabel", true, false)[0]
-				check_eq(numbers.get_parsed_text().replace("\n", " "), UpgradeText.numbers(id, level, true))
+				check_eq(numbers.get_parsed_text().replace("\u00a0", " "), UpgradeText.numbers(id, level, true))
 				check(numbers.get_content_height() <= numbers.size.y + 0.5 and numbers.get_line_count() <= 2, "%s %d: two lines: %d, %d of %d" % [id, level, numbers.get_line_count(), numbers.get_content_height(), numbers.size.y])
 	menu.close()
 	var pause: PauseMenu = _main.get_node("UI/PauseMenu")

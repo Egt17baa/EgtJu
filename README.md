@@ -9,7 +9,7 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 **Estado:** versión 0.3.1, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
 
 - **Historia:** una campaña en tres capítulos, con mejoras a elegir, un jefe y dos finales. Dura entre 10 y 15 minutos y se guarda sola.
-- **Modo infinito:** oleadas sin fin y un récord que batir en cada nivel de dificultad. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
+- **Modo infinito:** oleadas sin fin y un récord que batir en cada nivel de dificultad. Cada dos oleadas eliges una mejora, que dura hasta que acaba la partida. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
 
 > **Sin destripes:** `data/campaign_es.json` y `docs/historia-biblia.md` contienen la historia entera, con los finales, y el resto de `docs/` cuenta partes. No los abras si quieres descubrirla jugando.
 

@@ -7,8 +7,9 @@ signal chosen(id: StringName)
 const CARD_SIZE: Vector2 = Vector2(350, 416)
 const ICON_SIZE: float = 80.0
 const MARK_SIZE: Vector2 = Vector2(44, 8)
-## A number with its sign and its unit, and the arrow that goes to the next one.
-const NUMBER: String = "\\+?\\d[\\d,]*( %| m/s| m\\b| s\\b)?|→"
+## A number with its sign and its unit, and the one that comes after an arrow.
+const NUMBER: String = "\\+?\\d[\\d,]*( %| m/s| m\\b| s\\b)?"
+const NO_BREAK: String = "\u00a0"
 
 var story: DialogueScript
 ## Some words are others there.
@@ -87,7 +88,6 @@ func _add_card(id: StringName, level: int) -> void:
 func _numbers(text: String) -> RichTextLabel:
 	var label: RichTextLabel = RichTextLabel.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.bbcode_enabled = true
 	label.scroll_active = false
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -95,6 +95,15 @@ func _numbers(text: String) -> RichTextLabel:
 	label.custom_minimum_size.y = 80.0
 	label.add_theme_font_size_override(&"normal_font_size", 22)
 	label.add_theme_color_override(&"default_color", NeonTheme.TEXT)
-	label.text = RegEx.create_from_string(NUMBER).sub(text,
-			"[font_size=28][color=#%s]$0[/color][/font_size]" % NeonTheme.CYAN.to_html(false), true)
+	var from: int = 0
+	for change: RegExMatch in RegEx.create_from_string("%s( → %s)?" % [NUMBER, NUMBER]).search_all(text):
+		label.add_text(text.substr(from, change.get_start() - from))
+		label.push_font_size(28)
+		label.push_color(NeonTheme.CYAN)
+		# Never cut in two lines.
+		label.add_text(change.get_string().replace(" ", NO_BREAK))
+		label.pop()
+		label.pop()
+		from = change.get_end()
+	label.add_text(text.substr(from))
 	return label
