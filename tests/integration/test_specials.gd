@@ -301,6 +301,66 @@ func test_a_hit_stops_its_aim() -> void:
 	_teardown()
 
 
+## As the level says: one at a time in Fácil, and never more than it lets in the rest.
+func test_the_level_says_how_many_of_them_aim_at_once() -> void:
+	for level: int in [Difficulty.Level.EASY, Difficulty.Level.MEDIUM] as Array[int]:
+		await _setup(level)
+		_session.is_harmless = true
+		for x: float in [-12.0, 0.0, 12.0] as Array[float]:
+			_session.spawn_enemy(&"hunter", Vector3(x, 1, -12))
+		var sniper: Sniper = _session.spawn_enemy(&"sniper", Vector3(0, 8, -18))
+		var most: int = 0
+		var charges: int = 0
+		var told: Array[float] = []
+		for enemy: Enemy in _session.enemies:
+			enemy.charging_started.connect(func(_one: Enemy, seconds: float) -> void: told.append(seconds))
+		for i: int in 60 * 25:
+			await tree.physics_frame
+			var now: int = 0
+			for one: Enemy in _session.enemies:
+				if one.is_charging() and (one is not Hunter or (one as Hunter).state == Hunter.State.AIMING):
+					now += 1
+			most = maxi(most, now)
+		check(sniper != null and told.size() >= 4, "they do attack: %d" % told.size())
+		check(most <= Difficulty.AIMING[level], "at most %d, saw %d" % [Difficulty.AIMING[level], most])
+		check(told.all(func(seconds: float) -> bool: return seconds >= Difficulty.LEAST_WARNING), "all warn")
+		_teardown()
+
+
+## The bot, which measures the endless mode, does what a person sees to do.
+func test_the_bot_steps_off_the_line_of_a_charge() -> void:
+	await _setup(Difficulty.Level.MEDIUM)
+	var hunter: Hunter = await _aiming_hunter(Vector3(0, 0, 8), Vector3(0, 0, -6))
+	var bot: BotInput = BotInput.new()
+	bot.player = _player
+	bot.vortex = _vortex
+	bot.session = _session
+	check(hunter.threatens(_player.global_position), "the player is on its line")
+	var move: Vector2 = bot.poll(1.0 / 60.0).move
+	check(absf(move.x) > 0.9 and absf(move.y) < 0.4, "it goes aside: %s" % move)
+	bot.free()
+	_teardown()
+
+
+func test_the_bot_leaves_for_later_what_a_dome_covers() -> void:
+	await _setup()
+	var escort: Escort = await _escort_with_two(Vector3(0, 0, -12))
+	_player.teleport(Vector3(0, 0, 4))
+	var alone: Drone = _session.spawn_enemy(&"drone", Vector3(14, 2, -18))
+	await _ticks(60)
+	var bot: BotInput = BotInput.new()
+	bot.player = _player
+	bot.vortex = _vortex
+	bot.session = _session
+	var covered: Enemy = escort.covered()[1]
+	check(Escort.cover_of(_session.enemies, covered, _player.global_position) == escort, "covered")
+	check(bot.choose([covered.aim_node(), alone.aim_node()] as Array[Node3D]) == alone.aim_node(),
+			"the open one, though further")
+	check(bot.choose([covered.aim_node()] as Array[Node3D]) == covered.aim_node(), "or what there is")
+	bot.free()
+	_teardown()
+
+
 ## Nothing moves the player but the test, at the pace of a full glove.
 func _take_the_controls() -> void:
 	_main.set_physics_process(false)

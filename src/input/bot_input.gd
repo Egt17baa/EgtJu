@@ -1,8 +1,8 @@
 class_name BotInput
 extends InputSource
 ## Plays on its own, for tests and screenshots (--bot): gathers debris, launches it
-## at the targets and starts again. With a session it also leaves the red circles and
-## saves its load for the moments in which the guardian is open.
+## at the targets and starts again. With a session it also leaves the red circles and the
+## lines of the hunters, goes for what no dome covers and saves its load for the moments in which the guardian is open.
 
 const TURN_SPEED: float = 4.0
 ## Starts launching with this load, well below the overload.
@@ -53,6 +53,7 @@ func poll(delta: float) -> PlayerIntent:
 	else:
 		_gather(intent, delta)
 	_leave_circles(intent)
+	_leave_lines(intent)
 	_avoid_obstacles(intent, delta)
 	return intent
 
@@ -100,13 +101,22 @@ func _leave_circles(intent: PlayerIntent) -> void:
 			return
 
 
+## Sideways off the line that a hunter has marked.
+func _leave_lines(intent: PlayerIntent) -> void:
+	if session == null:
+		return
+	for enemy: Enemy in session.enemies:
+		var hunter: Hunter = enemy as Hunter
+		if hunter != null and hunter.threatens(player.global_position):
+			var out: Vector3 = hunter.way_out(player.global_position).rotated(Vector3.UP, -player.look_yaw)
+			intent.move = Vector2(out.x, -out.z).normalized()
+			return
+
+
 func _attack(intent: PlayerIntent, delta: float) -> void:
 	var target: Node3D = null
 	if vortex.target_provider.is_valid():
-		var targets: Array[Node3D] = vortex.target_provider.call()
-		for candidate: Node3D in targets:
-			if target == null or _distance(candidate) < _distance(target):
-				target = candidate
+		target = choose(vortex.target_provider.call() as Array[Node3D])
 	intent.move = _weave()
 	if target == null:
 		_look_at(intent, player.global_position + player.aim_direction(), LAUNCH_PITCH, delta)
@@ -116,6 +126,21 @@ func _attack(intent: PlayerIntent, delta: float) -> void:
 	var direction: Vector3 = eye.direction_to(target.global_position)
 	_look_at(intent, target.global_position, asin(direction.y), delta)
 	intent.launch = player.aim_direction().angle_to(direction) < Vortex.AIM_CONE / 2.0
+
+
+## The nearest, leaving for later those that a dome covers from where it is.
+func choose(targets: Array[Node3D]) -> Node3D:
+	var best: Node3D = null
+	var best_covered: bool = true
+	for candidate: Node3D in targets:
+		var enemy: Enemy = Enemy.of(candidate)
+		var covered: bool = session != null and enemy != null \
+				and Escort.cover_of(session.enemies, enemy, player.global_position) != null
+		if best == null or (best_covered and not covered) \
+				or (covered == best_covered and _distance(candidate) < _distance(best)):
+			best = candidate
+			best_covered = covered
+	return best
 
 
 ## Keeps moving sideways, as a person would.

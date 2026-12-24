@@ -108,6 +108,24 @@ func charge_end() -> Vector3:
 	return global_position + _heading * (_length - _run)
 
 
+## The way out of its line, sideways, from a point that it is going to run over; ZERO
+## from anywhere else.
+func way_out(point: Vector3) -> Vector3:
+	if state != State.AIMING and state != State.CHARGING:
+		return Vector3.ZERO
+	var to: Vector3 = Vector3(point.x - global_position.x, 0.0, point.z - global_position.z)
+	var along: float = to.dot(_heading)
+	var aside: Vector3 = to - _heading * along
+	# A little wider than it, so as not to brush it.
+	if along < 0.0 or along > _length - _run + REACH_PLAYER or aside.length() > REACH_PLAYER + 0.5:
+		return Vector3.ZERO
+	return aside.normalized() if aside.length() > 0.05 else _heading.cross(Vector3.UP)
+
+
+func threatens(point: Vector3) -> bool:
+	return way_out(point) != Vector3.ZERO
+
+
 func _act(delta: float) -> void:
 	_time += delta
 	_state_time += delta
