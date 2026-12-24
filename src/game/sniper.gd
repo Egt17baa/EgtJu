@@ -10,7 +10,9 @@ const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/sniper.res")
 const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/sniper_shadow.res")
 const COLOR: Color = Color(0.95, 0.2, 0.75)
 const HEALTH: float = 35.0
-const HIT_RADIUS: float = 1.15
+const HIT_RADIUS: float = 1.4
+## It is far: it has to be told all the same.
+const SIZE: float = 1.5
 const FLY_HEIGHT: float = 7.0
 const SPEED: float = 9.0
 const ACCELERATION: float = 20.0
@@ -22,14 +24,14 @@ const WAIT_SECONDS: float = 1.6
 const DAMAGE: float = 24.0
 const SHOT_SPEED: float = 28.0
 ## Where it posts, from the player, and how far from the last post at least.
-const NEAREST: float = 20.0
-const FURTHEST: float = 32.0
+const NEAREST: float = 17.0
+const FURTHEST: float = 26.0
 const MOVE_AWAY: float = 9.0
 ## It gives up reaching a post after this long.
 const MOVE_SECONDS: float = 5.0
 const STAGGER_DAMAGE: float = 12.0
 const KNOCKBACK: float = 6.0
-const MUZZLE: Vector3 = Vector3(0, -0.35, -1.85)
+const MUZZLE: Vector3 = Vector3(0, -0.52, -2.75)
 const REACH: int = 8
 
 var state: State = State.MOVING
@@ -62,6 +64,7 @@ func _ready() -> void:
 	_add_shape(self, sphere, Transform3D.IDENTITY)
 	_model = _add_model(self, MESH, SHADOW)
 	_wear(COLOR)
+	_model.scale = Vector3.ONE * SIZE
 	_time = randf() * 10.0
 	_turn_towards(player.global_position, INF, 1.0)
 	_choose_post()
@@ -118,7 +121,7 @@ func _take_aim() -> void:
 	if left > LOCK_SECONDS:
 		_target = player.vortex_center()
 	if left > 0.001:
-		_show_charge(to_global(MUZZLE), _target, _state_time / seconds, 0.6)
+		_show_charge(to_global(MUZZLE), _target, _state_time / seconds, 0.9)
 		return
 	_stop_charging()
 	var from: Vector3 = to_global(MUZZLE)

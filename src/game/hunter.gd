@@ -12,6 +12,8 @@ enum State { FALLING, LANDING, STALKING, AIMING, CHARGING, STUNNED }
 const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/hunter.res")
 const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/hunter_shadow.res")
 const COLOR: Color = Color(1.0, 0.82, 0.08)
+## Low as it is, it has to be told from afar.
+const SIZE: float = 1.25
 const HEALTH: float = 45.0
 ## Height of its center, and the radius that moves it.
 const CENTER: float = 0.65
@@ -84,6 +86,7 @@ func _ready() -> void:
 	_add_shape(_add_hit_body(false), ball, Transform3D(Basis.IDENTITY, Vector3.UP * 0.1))
 	_model = _add_model(self, MESH, SHADOW)
 	_wear(COLOR)
+	_model.scale = Vector3.ONE * SIZE
 	_shadow = Look.contact_shadow(Vector2(2.6, 2.6))
 	_shadow.position.y = Look.CONTACT_HEIGHT - CENTER
 	_shadow.hide()
