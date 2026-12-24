@@ -20,5 +20,5 @@ normal_enabled = true
 normal_scale = 1.0
 emission_enabled = true
 emission_energy_multiplier = 3.0
-metallic = 0.5
+metallic = 1.0
 roughness = 1.0

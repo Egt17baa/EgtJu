@@ -6,6 +6,7 @@
     # and https://quaternius.com/packs/modularscifimegakit.html, unzipped
     python3 tools/import_assets.py --tps PATH --megakit PATH [--only props|characters|audio|LEVEL] [--draft]
     python3 tools/import_assets.py --only debris|wear --downloads PATH
+    python3 tools/import_assets.py --only finish --tps PATH       (only the finish of the character's textures)
 
 The last two take their sources from the network, from polyhaven.com and ambientcg.com, unless they are
 already in the folder of downloads, and check that they are still the same.
@@ -25,7 +26,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import audio, bake, cargo_deck, dock, fetch, gltf, mesh, outside, play, reactor, scans, surfaces, wear  # noqa: E402
+from assetlib import audio, bake, cargo_deck, dock, fetch, finish, gltf, mesh, outside, play, reactor, scans, surfaces, wear  # noqa: E402
 from assetlib.pieces import BACKING, FLOOR, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
@@ -37,7 +38,7 @@ From {TPS_URL}, commit {TPS_COMMIT}.
 Many original Substance Painter materials used to create them were kindly provided by GameTextures.com.
 
 They are not as the authors published them. For Vórtice, tools/import_assets.py picked some pieces, placed them
-in another way, simplified, cut and merged them, changed some colors, reduced the textures, left out the
+in another way, simplified, cut and merged them, changed some colors and finishes, reduced the textures, left out the
 animations that are not used and computed a new light for the rooms, which is in their vertices and in
 floor_light.png, floor_flow.png and surroundings.hdr. The robots in the folder enemies are made with parts
 of the red robot by tools/build_enemies.gd. No code of the demo is included.
@@ -475,6 +476,14 @@ def character_surface(material, textures, prefix):
     return surface
 
 
+def finish_player(tps):
+    """Over the textures of the character, a finer finish: see assetlib/finish.py."""
+    pictures = finish.character(tps / "player/textures", "player_robot",
+                                SCAN_OUT / "wear.png", SCAN_OUT / "wear_normal.png")
+    for kind, picture in pictures.items():
+        picture.save(TPS_OUT / "textures" / f"player_robot_{kind}.png", optimize=True)
+
+
 def standard(library, name):
     surface = library.all[name]
     target = library.out(surface) / "materials" / f"{name.lower()}.tres"
@@ -489,6 +498,9 @@ def build_characters(library):
             ("red_robot", "enemies/red_robot/model/red_robot.glb", "enemies/red_robot/textures", "red_robot",
              "EvilRobo", ROBOT_ANIMATIONS)):
         library.all[material] = character_surface(material, tps / textures, prefix)
+        if name == "player":
+            # Its metals are all metal: see finish_player.
+            library.all[material].metallic = 1.0
         materials = {material: standard(library, material)}
         plain = surfaces.Surface("robotemitter" if name == "player" else "ShadelessBlack")
         plain.color, plain.roughness = ((0.2, 0.39, 0.64), 0.1) if name == "player" else ((0.0, 0.0, 0.0), 0.6)
@@ -500,6 +512,7 @@ def build_characters(library):
         gltf.filter_animations(tps / model, path, animations)
         surfaces.model_import(path, materials)
         log(f"{name}: {path.stat().st_size / 1e6:.1f} MB")
+    finish_player(tps)
 
 
 def sources_of(name, tps, megakit):
@@ -512,7 +525,7 @@ def main():
     parser.add_argument("--tps", type=Path)
     parser.add_argument("--megakit", type=Path, help="the folder with Textures and glTF")
     parser.add_argument("--downloads", type=Path, help="a folder for what comes from polyhaven.com and ambientcg.com")
-    parser.add_argument("--only", choices=("props", "characters", "audio", "debris", "wear", *LEVELS))
+    parser.add_argument("--only", choices=("props", "characters", "finish", "audio", "debris", "wear", *LEVELS))
     parser.add_argument("--draft", action="store_true")
     options = parser.parse_args()
     for name, build in (("debris", build_debris), ("wear", build_wear)):
@@ -521,6 +534,11 @@ def main():
                 parser.error("--downloads is needed")
             build(options.downloads)
     if options.only in ("debris", "wear"):
+        return
+    if options.only == "finish":
+        if options.tps is None:
+            parser.error("--tps is needed")
+        finish_player(options.tps)
         return
     if options.tps is None or options.megakit is None:
         parser.error("--tps and --megakit are needed")

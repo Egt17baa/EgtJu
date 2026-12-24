@@ -61,7 +61,7 @@ From https://github.com/godotengine/tps-demo, commit a82f15448e9b015440d3bbdf5e1
 Many original Substance Painter materials used to create them were kindly provided by GameTextures.com.
 
 They are not as the authors published them. For Vórtice, tools/import_assets.py picked some pieces, placed them
-in another way, simplified, cut and merged them, changed some colors, reduced the textures, left out the
+in another way, simplified, cut and merged them, changed some colors and finishes, reduced the textures, left out the
 animations that are not used and computed a new light for the rooms, which is in their vertices and in
 floor_light.png, floor_flow.png and surroundings.hdr. The robots in the folder enemies are made with parts
 of the red robot by tools/build_enemies.gd. No code of the demo is included.

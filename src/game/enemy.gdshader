@@ -15,6 +15,10 @@ uniform vec3 alert_color : source_color = vec3(1.0, 0.05, 0.01);
 uniform vec3 rim_color : source_color = vec3(0.45, 0.68, 0.85);
 uniform vec3 dark_paint : source_color = vec3(0.2, 0.225, 0.27);
 uniform vec3 pale_paint : source_color = vec3(0.86, 0.84, 0.78);
+// Its own paint, new: what is painted loses the stains of its texture, and keeps its lines.
+uniform vec3 red_paint : source_color = vec3(0.62, 0.11, 0.09);
+// Metal with no paint: joints, pipes and what shows where the paint is gone.
+uniform vec3 bare_metal : source_color = vec3(0.66, 0.68, 0.72);
 // Closer than this to the camera, in metres, it is between it and the player, whom it must
 // not hide: see CameraRig. 0: nobody is hidden.
 global uniform float veil_depth;
@@ -132,15 +136,26 @@ void fragment() {
 #endif
 	vec3 base = texture(albedo_map, UV).rgb;
 	vec3 orm = texture(orm_map, UV).rgb;
-	// The red paint, new or worn, turns into the other one with its scratches.
 	float value = max(base.r, max(base.g, base.b));
 	float paint = smoothstep(0.1, 0.45, (base.r - max(base.g, base.b)) / max(value, 0.001));
-	vec3 repainted = mix(dark_paint, pale_paint, COLOR.g) * clamp(value * 7.0, 0.35, 1.25);
+	// From a far smaller copy of the texture: how light it is around here, without its fine lines.
+	vec3 around = textureLod(albedo_map, UV, 4.0).rgb;
+	float fine = clamp(value / max(max(around.r, max(around.g, around.b)), 0.02), 0.7, 1.25);
+	// White stripes and marks are paint too; what is dark and not red is bare.
+	// The pale plates of the guardian are painted all over, whatever their texture had.
+	float plate = paint_kind * COLOR.g;
+	paint = max(paint, plate);
+	fine = mix(fine, clamp(fine, 0.84, 1.1), plate);
+	float naked = (1.0 - paint) * (1.0 - smoothstep(0.12, 0.3, dot(base, vec3(0.2126, 0.7152, 0.0722))));
+	vec3 coat = mix(red_paint, mix(dark_paint, pale_paint, COLOR.g), paint_kind) * fine;
 	// The rooms are dark: without this they would only be seen when they turn red.
-	ALBEDO = mix(base * 1.7, repainted, paint * paint_kind);
+	ALBEDO = mix(base * 1.7, coat, paint);
+	ALBEDO = mix(ALBEDO, bare_metal * clamp(value * 3.0 + 0.2, 0.24, 0.62), naked);
 	AO = orm.r;
-	ROUGHNESS = mix(orm.g, 0.5, paint_kind * COLOR.g * paint);
-	METALLIC = orm.b * 0.6;
+	// Each with its own shine: glossy paint, duller metal in the joints.
+	ROUGHNESS = mix(orm.g, 0.26 + 0.18 * orm.g, paint);
+	ROUGHNESS = mix(ROUGHNESS, clamp(orm.g * 0.75, 0.24, 0.55), naked);
+	METALLIC = mix(mix(orm.b * 0.6, 0.15, paint), 0.85, naked);
 #ifndef WRECK
 	vec3 step_x = dFdx(place);
 	vec3 step_y = dFdy(place);
@@ -149,16 +164,18 @@ void fragment() {
 		vec4 wear = read_wear(lay(place, step_x, step_y, cross(step_x, step_y), WEAR_METRES));
 		vec2 bump = texture(normal_map, UV).rg * 2.0 - 1.0;
 		float edge = clamp(length(bump) * 1.6 - 0.12, 0.0, 1.0);
-		float chip = chipped(wear, 0.1 + 0.25 * edge) * near;
+		// Only its edges lose the paint.
+		float chip = chipped(wear, 0.55 * edge) * smoothstep(0.05, 0.3, edge) * near;
 		float dirt = clamp((1.0 - orm.r) * (0.3 + 0.5 * wear.a) + wear.a * 0.08, 0.0, 1.0) * near;
-		ALBEDO = mix(ALBEDO, vec3(0.3, 0.31, 0.33) * (0.7 + 0.6 * wear.g), chip * 0.85);
+		ALBEDO = mix(ALBEDO, bare_metal * (0.6 + 0.5 * wear.g), chip);
 		ALBEDO = mix(ALBEDO, ALBEDO * 1.5 + 0.03, wear.r * near * 0.45);
-		ALBEDO *= 1.0 - 0.6 * dirt;
+		ALBEDO *= 1.0 - 0.5 * dirt;
 		METALLIC = mix(METALLIC, 0.85, chip);
-		ROUGHNESS = clamp(mix(ROUGHNESS, 0.36, chip) * mix(1.0, 0.5 + wear.g, near) + dirt * 0.25, 0.1, 1.0);
+		ROUGHNESS = clamp(mix(ROUGHNESS, 0.3, chip) * mix(1.0, 0.65 + 0.7 * wear.g, near) + dirt * 0.25, 0.1, 1.0);
 	}
 #endif
 	NORMAL_MAP = texture(normal_map, UV).rgb;
+	NORMAL_MAP_DEPTH = 1.15;
 
 	float glow = texture(emission_map, UV).b;
 	float is_core = COLOR.r;
