@@ -61,6 +61,8 @@ const float WEAR_NEAR = 9.0;
 const float WEAR_FAR = 24.0;
 #ifdef RICH
 const float WEAR_RELIEF = 0.28;
+/// Its relief is only seen from nearer.
+const float RELIEF_FAR = 13.0;
 #endif
 const vec3 BARE_METAL = vec3(0.25, 0.255, 0.265);
 const vec3 GRIME = vec3(0.045, 0.04, 0.036);
@@ -91,7 +93,9 @@ vec3 use(inout vec3 albedo, inout vec3 orm, vec3 bump, vec3 place, vec3 plain, f
 	if (near > 0.0) {
 		wear = mix(wear, read_wear(laid), near);
 #ifdef RICH
-		relief = read_relief(laid) * near * used;
+		if (away < RELIEF_FAR) {
+			relief = read_relief(laid) * (1.0 - smoothstep(RELIEF_FAR * 0.5, RELIEF_FAR, away)) * used;
+		}
 #endif
 	}
 	// Paint chips where things hit it; a metal without paint only gets scratched.

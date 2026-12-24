@@ -5,10 +5,10 @@
 // With RICH, for the high quality, it has relief too.
 
 /// In its channels: scratches; how rough, around the middle; chips, that grow as their
-/// threshold comes down; and drips, upright.
-uniform sampler2D wear_map : filter_linear_mipmap_anisotropic, repeat_enable;
+/// threshold comes down; and drips, upright. Without anisotropy: it is faint, and it would cost much more.
+uniform sampler2D wear_map : filter_linear_mipmap, repeat_enable;
 #ifdef RICH
-uniform sampler2D wear_normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wear_normal_map : hint_normal, filter_linear_mipmap, repeat_enable;
 #endif
 
 /// Where the texture is read, and which way its u and its v (upwards) go.
