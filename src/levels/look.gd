@@ -29,7 +29,7 @@ const WEAR_NORMAL: Texture2D = preload("res://assets/ambientcg/wear_normal.png")
 # What all the levels share, so that they look like the same station. It is played on
 # phones, often in daylight: the middle of any view has to be around 70-110 of 255, with
 # less than 15% of it under 20. tools/luminance.py measures it on screenshots.
-const EXPOSURE: float = 1.9
+const EXPOSURE: float = 1.96
 ## Forward+ and its fog come out brighter than Mobile with the same light.
 const EXPOSURE_FORWARD_PLUS: float = 1.65
 const CONTRAST: float = 1.31
@@ -38,7 +38,7 @@ const SATURATION: float = 1.22
 ## The glowing parts were tuned with another exposure.
 const EMISSION: float = 0.6
 const FILL_COLOR: Color = Color(0.62, 0.8, 1.0)
-const FILL: float = 0.23
+const FILL: float = 0.26
 const AMBIENT: float = 1.15
 const FOG_COLOR: Color = Color(0.13, 0.2, 0.32)
 const FOG_DENSITY: float = 0.0022

@@ -31,6 +31,10 @@ instance uniform float alert = 0.0;
 instance uniform float flash = 0.0;
 // 1: the paint of the guardian instead of the red one.
 instance uniform float painted = 0.0;
+// For the robots that are not red: rgb, the color of some of their panels, over clean metal in
+// place of the red; a, from how far off the middle of the model, in metres, a panel takes it
+// (0.66: the shields of the sides). a = 0: it is red, as usual.
+instance uniform vec4 accent : source_color = vec4(0.0);
 // Of its eyes: 0 is off.
 instance uniform float power = 1.0;
 instance uniform float core_power = 0.0;
@@ -148,6 +152,13 @@ void fragment() {
 	fine = mix(fine, clamp(fine, 0.84, 1.1), plate);
 	float naked = (1.0 - paint) * (1.0 - smoothstep(0.12, 0.3, dot(base, vec3(0.2126, 0.7152, 0.0722))));
 	vec3 coat = mix(red_paint, mix(dark_paint, pale_paint, COLOR.g), paint_kind) * fine;
+	float steel = 0.0;
+#ifndef WRECK
+	if (accent.a > 0.0) {
+		steel = paint * step(abs(place.x), accent.a);
+		coat = mix(accent.rgb, bare_metal * 0.75, steel) * fine;
+	}
+#endif
 	// The rooms are dark: without this they would only be seen when they turn red.
 	ALBEDO = mix(base * 1.7, coat, paint);
 	ALBEDO = mix(ALBEDO, bare_metal * clamp(value * 3.0 + 0.2, 0.24, 0.62), naked);
@@ -155,7 +166,7 @@ void fragment() {
 	// Each with its own shine: glossy paint, duller metal in the joints.
 	ROUGHNESS = mix(orm.g, 0.26 + 0.18 * orm.g, paint);
 	ROUGHNESS = mix(ROUGHNESS, clamp(orm.g * 0.75, 0.24, 0.55), naked);
-	METALLIC = mix(mix(orm.b * 0.6, 0.15, paint), 0.85, naked);
+	METALLIC = mix(mix(orm.b * 0.6, 0.15, paint), 0.85, max(naked, steel));
 #ifndef WRECK
 	vec3 step_x = dFdx(place);
 	vec3 step_y = dFdy(place);

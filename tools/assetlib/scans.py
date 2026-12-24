@@ -1,5 +1,6 @@
 """The debris: models of real things by Poly Haven, with few triangles and all in a few atlases."""
 import ctypes
+from pathlib import Path
 
 import meshoptimizer
 import numpy as np
@@ -77,11 +78,13 @@ SOURCES = {
     PIPES + "/2": dict(author="Jorge Camacho", cell=(0, 3, 2, 1), texture="group02", erase=[], red=(0.62, 0.42, 0.14), fade=0.05),
 }
 #: Each kind of debris has a clear coat of paint of its own, in sRGB: crates are blue, barrels green, cargo yellow
-#: and the large ones orange; the hoops of the barrels are white. Red is left for danger, and violet for robot scrap.
-BLUE, GREEN, YELLOW, ORANGE, WHITE = (0.13, 0.37, 0.64), (0.22, 0.48, 0.31), (0.78, 0.59, 0.14), (0.78, 0.39, 0.10), (0.76, 0.78, 0.81)
+#: and the large ones orange; the hoops of the barrels are white. Pipes and ducts are bare steel, so that not all is
+#: painted and nothing long turns pinkish near the fire. Red is left for danger, and violet for robot scrap.
+BLUE, GREEN, YELLOW, ORANGE, WHITE = (0.13, 0.37, 0.64), (0.22, 0.48, 0.31), (0.76, 0.57, 0.13), (0.80, 0.47, 0.09), (0.76, 0.78, 0.81)
 #: Over which color, and what of it takes it: what is at least "least" bright, and at most "most" (trims, stripes,
-#: rubber and holes keep their own). "only": nothing but what was already of that warm color. "hoops": white bands,
-#: from and to which part of the height.
+#: rubber and holes keep their own). "only": nothing but what was already of that warm color. "steel": no paint, only
+#: the metal. "hoops": bands of "band" (white), from and to which part of the height, or of the longest side with
+#: "along".
 HOOPS = ((0.24, 0.31), (0.69, 0.76))
 COATS = {
     "metal_toolbox": dict(color=BLUE, least=0.16, most=0.62),
@@ -93,11 +96,15 @@ COATS = {
     "small_lpg_tank": dict(color=GREEN, least=0.12, most=1.0),
     "utility_box_02": dict(color=YELLOW, least=0.2, most=0.62),
     "portable_generator": dict(color=YELLOW, only=True),
-    "modular_airduct_circular_01": dict(color=YELLOW, least=0.3, most=0.62),
+    "modular_airduct_circular_01": dict(steel=True, hoops=((0.06, 0.13), (0.87, 0.94)), band=YELLOW, along=True),
     "utility_box_01": dict(color=ORANGE, least=0.2, most=0.6),
-    PIPES: dict(color=ORANGE, least=0.14, most=0.8),
-    PIPES + "/2": dict(color=ORANGE, least=0.14, most=0.8),
+    PIPES: dict(steel=True),
+    PIPES + "/2": dict(steel=True),
 }
+#: Clean steel.
+STEEL = (0.66, 0.69, 0.73)
+#: The fine scratches of every paint, from assetlib/wear.py.
+WEAR = Path(__file__).resolve().parents[2] / "assets/ambientcg/wear.png"
 #: Bare metal where the paint is gone, which is only at the edges.
 BARE = (0.70, 0.72, 0.75)
 LUMA = np.array([0.2126, 0.7152, 0.0722])
@@ -367,11 +374,11 @@ def _sharp_edges(mask, part, wide):
             _line(mask, uv[side], uv[(side + 1) % 3], wide)
 
 
-def _heights(out, part, top):
-    """Over the texture of a model, how high each point is, from 0 to 1."""
+def _heights(out, part, low_end, span, axis):
+    """Over the texture of a model, how far along an axis each point is, from 0 to 1."""
     size = out.shape[0]
     for tri in part.tris:
-        uv, y = np.clip(part.uv[tri], 0, 1) * size, part.p[tri, 1] / top
+        uv, y = np.clip(part.uv[tri], 0, 1) * size, (part.p[tri, axis] - low_end) / span
         low = np.maximum(np.floor(uv.min(0) - 1).astype(int), 0)
         high = np.minimum(np.ceil(uv.max(0) + 1).astype(int), size)
         (ax, ay), (bx, by), (cx, cy) = uv
@@ -391,26 +398,38 @@ def _marks(sources):
     cells, edges, heights = _cells(), {}, {}
     for make, matrix, _, _ in MODELS.values():
         parts = standing(placed(make(sources), matrix))
-        top = max(part.p[:, 1].max() for part in parts)
+        points = np.concatenate([part.p for part in parts])
         for part in parts:
             name = cells.get(part.material)
             if name is None or name not in COATS:
                 continue
             size = SOURCES[name]["cell"][3] * 512
             mask = edges.setdefault(name, np.zeros((size, size)))
-            _sharp_edges(mask, part, 4.0)
+            _sharp_edges(mask, part, 5.0)
             if "hoops" in COATS[name]:
-                _heights(heights.setdefault(name, np.full((size, size), -1.0)), part, top)
+                axis = int(np.ptp(points, axis=0).argmax()) if COATS[name].get("along") else 1
+                _heights(heights.setdefault(name, np.full((size, size), -1.0)), part, points[:, axis].min(),
+                         np.ptp(points[:, axis]), axis)
     return edges, heights
+
+
+def _clouds(size, grain, rng):
+    """Soft spots around 0, with a deviation of 1."""
+    noise = ndimage.gaussian_filter(rng.random((size, size)), grain, mode="wrap")
+    return (noise - noise.mean()) / (noise.std() + 1e-9)
 
 
 def _coated(pictures, how, edge, height, rng):
     """pictures: albedo and ORM, from 0 to 1. Paints them anew, with what the old ones had that is fine: scratches,
-    lines and shade, but no stains. Only the edges are worn down to the metal."""
+    lines and shade, but no stains. Only the edges are worn down to the metal. Neither its tone nor its shine are
+    even, or it would look like plastic."""
     albedo, orm = pictures["albedo"], pictures["orm"]
     size = albedo.shape[0]
     light = albedo @ LUMA
-    if how.get("only"):
+    steel = how.get("steel", False)
+    if steel:
+        paint = light > 0.12
+    elif how.get("only"):
         paint = ((albedo[..., 2] < albedo[..., 0] * 0.6) & (albedo[..., 0] > 0.3) & (albedo[..., 1] > albedo[..., 0] * 0.55))
     else:
         paint = (light > how["least"]) & (light < how["most"])
@@ -421,25 +440,34 @@ def _coated(pictures, how, edge, height, rng):
     fine = np.clip(light - ndimage.gaussian_filter(light, 2.5), -0.12, 0.12)
     usual = np.median(light[paint > 0.5]) if (paint > 0.5).any() else 0.4
     shade = np.clip((broad / max(usual, 0.05)) ** 0.35, 0.74, 1.12) + fine * 1.4
-    color = np.broadcast_to(np.array(how["color"]), albedo.shape).copy()
+    spots, speckle = _clouds(size, size / 45, rng), _clouds(size, 2.0, rng)
+    scratches = np.asarray(Image.open(WEAR).convert("RGB").resize((size, size), Image.LANCZOS), float)[..., 0] / 255
+    color = np.broadcast_to(np.array(STEEL if steel else how["color"]), albedo.shape).copy()
+    banded = np.zeros((size, size), bool)
     if height is not None:
         for low, high in how["hoops"]:
-            color[(height > low) & (height < high)] = WHITE
+            banded |= (height > low) & (height < high)
+        color[banded] = how.get("band", WHITE)
     # What is not painted keeps half of its rust.
     gray = light[..., None]
     rust = np.clip((albedo[..., 0] - albedo[..., 2]) / (albedo.max(2) + 1e-3) * 2.5 - 0.3, 0, 1)[..., None]
     albedo = albedo + (gray - albedo) * rust * 0.55
-    albedo = albedo + (color * shade[..., None] - albedo) * paint[..., None]
-    # Smooth paint, that shines; the metal that shows, too.
-    orm[..., 1] += (np.clip(0.34 - fine * 1.2, 0.2, 0.5) - orm[..., 1]) * paint
+    # Sun and use have faded it here and there.
+    tone = shade * (1.0 + spots * 0.07 + speckle * 0.018)
+    coat = color * tone[..., None]
+    coat += (coat @ LUMA)[..., None] * np.clip(spots - 0.5, 0, 1.5)[..., None] * 0.06
+    albedo = albedo + (coat - albedo) * paint[..., None]
+    rough = np.clip(0.36 - fine * 1.2 + spots * 0.085 + scratches * 0.22 + speckle * 0.015, 0.18, 0.62)
+    orm[..., 1] += (rough - orm[..., 1]) * paint
     orm[..., 1] *= 1.0 - (1.0 - paint) * 0.15
-    orm[..., 2] += (0.12 - orm[..., 2]) * paint
-    grain = ndimage.gaussian_filter(rng.random((size, size)), 2.0)
-    grain = (grain - grain.mean()) / (grain.std() + 1e-9)
-    worn = np.clip((edge * (0.7 + 0.45 * grain) - 0.42) * 3.5, 0, 1) * paint
+    bare_part = paint * ~banded if steel else 0.0 * paint
+    orm[..., 2] += ((0.12 + (0.48 * (bare_part > 0.5))) - orm[..., 2]) * paint
+    worn = np.clip((edge * (0.75 + 0.45 * speckle + 0.15 * spots) - 0.34) * 3.5, 0, 1)
+    # And some of the long scratches go through.
+    worn = np.maximum(worn, np.clip((scratches - 0.55) * 2.5, 0, 0.8)) * paint
     albedo += (np.array(BARE) * (0.9 + fine[..., None] * 2) - albedo) * worn[..., None]
-    orm[..., 1] += (0.3 - orm[..., 1]) * worn
-    orm[..., 2] += (0.7 - orm[..., 2]) * worn
+    orm[..., 1] += (0.28 - orm[..., 1]) * worn
+    orm[..., 2] += (0.8 - orm[..., 2]) * worn
     pictures["albedo"] = np.clip(albedo, 0, 1)
 
 

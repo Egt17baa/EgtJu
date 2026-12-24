@@ -36,6 +36,8 @@ uniform float lamp_energy = 1.0;
 uniform float fire_lost = 0.0;
 
 const float LIGHT_RANGE = 6.0;
+/// Of the fill light, what the upright parts get on top of the rest.
+const float WALL_LIFT = 3.6;
 const float LIGHT_GAMMA = 2.2;
 /// Under 1, the metals keep some of their own color: they reflect only a panorama.
 const float METAL_DARKNESS = 0.82;
@@ -180,7 +182,9 @@ vec3 baked(vec3 light, vec3 direction, float one_sided, vec3 plain_normal, vec3 
 	// Dark corners do not reflect the bright room.
 	float open = clamp(dot(arriving, vec3(0.4)) * 2.5, 0.0, 1.0);
 	vec3 mirrored = reflection(from, reflect(-view, normal), sqrt(orm.g)) * open * reflection_energy;
-	return arriving * albedo * (1.0 - orm.b * METAL_DARKNESS) * orm.r + mirrored * fresnel * orm.r;
+	// Walls and ceilings are lifted, metal too, so that the room is not dark. The floor is bright enough.
+	vec3 lifted = fill_light * albedo * WALL_LIFT * (1.0 - max(plain_normal.y, 0.0));
+	return (arriving * albedo * (1.0 - orm.b * METAL_DARKNESS) + lifted) * orm.r + mirrored * fresnel * orm.r;
 }
 
 #ifdef FLOOR
