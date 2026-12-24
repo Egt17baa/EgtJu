@@ -45,6 +45,9 @@ func _initialize() -> void:
 	var robot: Node3D = ROBOT.instantiate()
 	_cut(robot)
 	_build_walker()
+	_build_escort()
+	_build_hunter()
+	_build_sniper()
 	_build_drone()
 	_build_guardian()
 	_build_pieces()
@@ -126,6 +129,83 @@ func _build_walker() -> void:
 			tool.set_weights(part.weights.slice(i * 4, i * 4 + 4))
 			_add_vertex(tool, part, i, Transform3D.IDENTITY, PLAIN)
 	_save_robot(tool, "walker", 1.0, 0.1)
+
+
+## The one that guards: the robot with its shields much larger, and a ring of light on a
+## mast over its head, which tells it from afar.
+func _build_escort() -> void:
+	var tool: SurfaceTool = _start()
+	var body: int = _skeleton.find_bone("Body")
+	for name: StringName in _parts:
+		var part: Part = _parts[name]
+		var grow: float = 1.5 if name == &"shield_l" or name == &"shield_r" else 1.0
+		var middle: Vector3 = part.center()
+		var at: Transform3D = Transform3D(Basis.from_scale(Vector3.ONE * grow),
+				middle * (1.0 - grow) + Vector3(signf(middle.x) * (grow - 1.0) * 0.5, 0.0, 0.0))
+		for i: int in part.points.size():
+			tool.set_bones(part.bones.slice(i * 4, i * 4 + 4))
+			tool.set_weights(part.weights.slice(i * 4, i * 4 + 4))
+			_add_vertex(tool, part, i, at, PLAIN)
+	tool.set_bones([body, 0, 0, 0])
+	tool.set_weights([1.0, 0.0, 0.0, 0.0])
+	var head: AABB = _box(&"body")
+	var height: float = head.end.y
+	var back: float = head.get_center().z
+	var mast: CylinderMesh = CylinderMesh.new()
+	mast.top_radius = 0.07
+	mast.bottom_radius = 0.1
+	mast.height = 1.7
+	mast.radial_segments = 8
+	mast.rings = 0
+	_add_mesh(tool, mast, Transform3D(Basis.IDENTITY, Vector3(0, height + 0.75, back)), BLACK, PLAIN)
+	# Upright, to be seen as a ring from the front.
+	_add_torus(tool, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, height + 2.0, back)), 0.5, 0.82, GLOWING, PLAIN)
+	_save_robot(tool, "escort", 1.0, 0.1)
+
+
+## Low and wide, with its cannon ahead as a ram, its shields as blades along the floor and
+## its legs thrown back. It looks to -Z, and the floor is Hunter.CENTER under its origin.
+func _build_hunter() -> void:
+	var tool: SurfaceTool = _start()
+	var turned: Basis = Basis(Vector3.UP, PI)
+	var head: Transform3D = Transform3D(Basis(Vector3.RIGHT, -0.2) * turned * 0.46, Vector3(0, -0.02, -0.2))
+	_add(tool, &"body", head)
+	_add_eyes(tool, head, 1.5)
+	_add(tool, &"cannon", Transform3D(turned * Basis(Vector3.BACK, PI) * 0.5, Vector3(0, -0.33, -0.55)))
+	for side: float in LEFT_OR_RIGHT:
+		var swept: Basis = Basis(Vector3.UP, -side * 0.75) * Basis(Vector3.BACK, -side * 0.2)
+		_add(tool, &"shield_l" if side < 0.0 else &"shield_r",
+				Transform3D(swept * _lying(side) * 0.62, Vector3(side * 0.95, -0.2, 0.3)))
+		var leg: Basis = Basis(Vector3.UP, side * 0.5) * Basis(Vector3.RIGHT, -0.75) * turned * 0.5
+		_add(tool, &"leg_l" if side < 0.0 else &"leg_r", Transform3D(leg, Vector3(side * 0.55, -0.22, 0.75)))
+	_save_robot(tool, "hunter", 0.55, 0.1)
+
+
+## Thin and tall: a small head between two upright fins, and a very long barrel with a ring of
+## light at its end. It looks to -Z, and its center is at the origin.
+func _build_sniper() -> void:
+	var tool: SurfaceTool = _start()
+	var turned: Basis = Basis(Vector3.UP, PI)
+	var head: Transform3D = Transform3D(turned * 0.38, Vector3.ZERO)
+	_add(tool, &"body", head)
+	_add_eyes(tool, head, 1.4)
+	_add(tool, &"cannon", Transform3D(Basis.from_scale(Vector3(0.3, 0.3, 1.25)) * turned * Basis(Vector3.BACK, PI),
+			Vector3(0, -0.35, -1.0)))
+	_add_torus(tool, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, -0.35, -1.75)), 0.2, 0.34, GLOWING, PLAIN)
+	for side: float in LEFT_OR_RIGHT:
+		# One up and one down.
+		var upright: Basis = Basis(Vector3.BACK, PI / 2.0) * _lying(side)
+		_add(tool, &"shield_l" if side < 0.0 else &"shield_r",
+				Transform3D(upright * Basis.from_scale(Vector3.ONE * 0.6), Vector3(0, side * 1.15, 0.2)))
+		_add(tool, &"tank", Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * 0.55, Vector3(side * 0.55, 0.05, 0.25)))
+	_save_robot(tool, "sniper", 0.55, 0.1)
+
+
+func _box(name: StringName) -> AABB:
+	var box: AABB = AABB(_parts[name].points[0], Vector3.ZERO)
+	for point: Vector3 in _parts[name].points:
+		box = box.expand(point)
+	return box
 
 
 ## Its head with the shields for wings and the cannon underneath. It looks to -Z, unlike

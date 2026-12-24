@@ -38,6 +38,8 @@ const NEAR_DISTANCE: float = 30.0
 const HIDDEN_WORTH: float = -2.5
 const FRIENDLY_WORTH: float = -8.0
 const BEHIND_WORTH: float = -1.0
+## Under the dome of an escort, as seen from here, a launch is lost.
+const COVERED_WORTH: float = -2.0
 ## The view changes to another enemy only for this much more, after this long, and does not
 ## go back to the one that it left until later: so it never swings between two of them.
 const SWITCH_WORTH: float = 1.5
@@ -197,6 +199,8 @@ func _worth(enemy: Enemy) -> float:
 	var worth: float = NEAR_WORTH * maxf(1.0 - from.distance_to(at) / NEAR_DISTANCE, 0.0) + BEHIND_WORTH * angle / PI
 	if not enemy.sees_player:
 		worth += HIDDEN_WORTH
+	if Escort.cover_of(session.enemies, enemy, from) != null:
+		worth += COVERED_WORTH
 	if not enemy.is_hostile:
 		worth += FRIENDLY_WORTH
 	elif enemy.is_charging() and (_target == null or enemy == _target or angle > SEEN_ANGLE):

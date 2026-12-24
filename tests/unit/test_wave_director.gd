@@ -112,3 +112,32 @@ func test_it_tells_the_wave_that_is_over_as_its_break_begins() -> void:
 	director.tick(STEP, 0)
 	check_eq([director.cleared, director.wave], [1, 1])
 	check_eq(range(1, 7).filter(WaveDirector.gives_upgrade), [2, 4, 6])
+
+
+func test_the_special_ones_come_one_kind_at_a_time_and_two_at_most() -> void:
+	var seen: Dictionary = {}
+	for wave: int in range(1, 13):
+		var counts: Dictionary = {}
+		for place: int in WaveDirector.enemies_in_wave(wave):
+			var kind: StringName = WaveDirector.special_at(wave, place)
+			if kind != &"":
+				counts[kind] = counts.get(kind, 0) + 1
+				check(place % WaveDirector.WALKER_EVERY != 0, "never where a walker goes")
+		seen[wave] = counts
+	check_eq(seen[3], {}, "nothing before the fourth")
+	check_eq(seen[4], {&"hunter": 1})
+	check_eq(seen[6], {&"hunter": 2, &"escort": 1})
+	check_eq(seen[8], {&"hunter": 2, &"escort": 2, &"sniper": 1})
+	check_eq(seen[12], {&"hunter": 2, &"escort": 2, &"sniper": 2})
+
+
+func test_never_more_than_two_of_a_kind_alive() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	director.wave = 12
+	director.set("_to_spawn", WaveDirector.enemies_in_wave(12))
+	var kinds: Array[StringName] = []
+	for i: int in 3000:
+		if director.tick(STEP, 0, 0, {&"hunter": 2, &"escort": 1}) > 0:
+			kinds.append(director.next_kind)
+	check(&"hunter" not in kinds.slice(0, 20), "two of them are enough")
+	check(&"escort" in kinds.slice(0, 20), "one more escort")

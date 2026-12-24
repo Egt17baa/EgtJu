@@ -36,6 +36,9 @@ var direction: Vector3 = Vector3.FORWARD
 var vortex: Vortex
 ## How large it is seen: 1 is that of a walker. It touches the same, and flies as fast.
 var weight: float = 1.0
+## What it takes, before the level, and how fast it flies: whoever fires it says.
+var damage: float = 0.0
+var speed: float = SPEED
 ## Of what stopped it, or zero if it went out in the air.
 var normal: Vector3 = Vector3.ZERO
 
@@ -73,7 +76,7 @@ func _physics_process(delta: float) -> void:
 		_expire()
 		return
 	_query.from = position
-	_query.to = position + direction * SPEED * delta
+	_query.to = position + direction * speed * delta
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(_query)
 	position = hit["position"] if not hit.is_empty() else _query.to
 	_grow()

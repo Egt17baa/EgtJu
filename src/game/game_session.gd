@@ -168,10 +168,10 @@ func _physics_process(delta: float) -> void:
 		score.tick(delta)
 	var wave: int = director.wave
 	var cleared: int = director.cleared
-	if director.tick(delta, enemies.size(), _count_walkers()) > 0:
+	if director.tick(delta, enemies.size(), _count_walkers(), _count_specials()) > 0:
 		if director.wave != wave:
 			wave_started.emit(director.wave)
-		spawn_enemy(&"walker" if director.next_is_walker else &"drone")
+		spawn_enemy(director.next_kind)
 	if director.cleared != cleared:
 		wave_cleared.emit(director.cleared)
 
@@ -313,7 +313,7 @@ func spawn_drone(at: Vector3) -> Drone:
 	return spawn_enemy(&"drone", at) as Drone
 
 
-## kind: &"drone", &"walker" or &"guardian". The only function that knows what each one
+## kind: &"drone", &"walker", &"escort", &"hunter", &"sniper" or &"guardian". The only function that knows what each one
 ## is. warning multiplies the time that they warn before each attack. Without a position,
 ## it chooses one.
 func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1.0) -> Enemy:
@@ -325,6 +325,12 @@ func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1
 			enemy = _call_guardian()
 		&"walker":
 			enemy = Walker.new()
+		&"escort":
+			enemy = Escort.new()
+		&"hunter":
+			enemy = Hunter.new()
+		&"sniper":
+			enemy = Sniper.new()
 		_:
 			enemy = Drone.new()
 	enemy.warning = warning
@@ -372,15 +378,26 @@ func ground() -> WalkGrid:
 
 
 ## weight: how large it is seen.
-func fire(from: Vector3, direction: Vector3, weight: float = 1.0) -> Projectile:
+func fire(from: Vector3, direction: Vector3, weight: float = 1.0, damage: float = SHOT_DAMAGE,
+		speed: float = Projectile.SPEED) -> Projectile:
 	var free: int = _shots.find_custom(func(one: Projectile) -> bool: return not one.is_flying())
 	# With all of them in the air, the oldest one starts again.
 	var shot: Projectile = _shots[free] if free >= 0 else projectiles.pop_front()
 	shot.weight = weight
+	shot.damage = damage
+	shot.speed = speed
 	shot.launch(from, direction)
 	projectiles.append(shot)
 	shot_fired.emit(shot)
 	return shot
+
+
+func _on_enemy_fired(from: Vector3, direction: Vector3, enemy: Enemy) -> void:
+	fire(from, direction, enemy.shot_weight, enemy.shot_damage, enemy.shot_speed)
+
+
+func _on_rammed(from: Vector3, amount: float) -> void:
+	_hurt(amount, HurtCause.STRIKE, from)
 
 
 ## The floor turns red there, and bursts.
@@ -493,8 +510,10 @@ func _introduce(enemy: Enemy, floor_plan: WalkGrid) -> void:
 	enemy.ground = floor_plan
 	enemy.rng = _rng
 	enemy.died.connect(_on_enemy_died)
-	enemy.fired.connect(fire.bind(enemy.shot_weight))
+	enemy.fired.connect(_on_enemy_fired.bind(enemy))
 	enemy.strike_aimed.connect(aim_strike)
+	if enemy is Hunter:
+		(enemy as Hunter).rammed.connect(_on_rammed)
 
 
 func _call_guardian() -> Guardian:
@@ -576,6 +595,16 @@ func _count_walkers() -> int:
 	return count
 
 
+func _count_specials() -> Dictionary:
+	var count: Dictionary = {}
+	for enemy: Enemy in enemies:
+		var kind: StringName = &"escort" if enemy is Escort else &"hunter" if enemy is Hunter \
+				else &"sniper" if enemy is Sniper else &""
+		if kind != &"":
+			count[kind] = count.get(kind, 0) + 1
+	return count
+
+
 func _targets() -> Array[Node3D]:
 	var targets: Array[Node3D] = []
 	for enemy: Enemy in enemies:
@@ -595,7 +624,9 @@ func _on_impacted(piece: Debris, target: Node3D, position: Vector3) -> void:
 		return
 	# Before the hit: afterwards it may be gone.
 	var is_real: bool = enemy in enemies
+	enemy.is_heavy_blow = piece.kind == Debris.Kind.CARGO or piece.kind == Debris.Kind.CAR
 	enemy.hit(piece.damage, piece.global_position, position)
+	enemy.is_heavy_blow = false
 	if enemy is Guardian and is_real:
 		# It crushes whatever is thrown at it: otherwise it would bounce back to the
 		# glove of who stands next to it, again and again.
@@ -642,7 +673,7 @@ func _on_shot_arrived(shot: Projectile) -> void:
 		return
 	projectiles.erase(shot)
 	if not is_over and not vortex.try_shield():
-		_hurt(SHOT_DAMAGE, HurtCause.SHOT, shot.origin)
+		_hurt(shot.damage, HurtCause.SHOT, shot.origin)
 
 
 func _on_shot_expired(_position: Vector3, shot: Projectile) -> void:

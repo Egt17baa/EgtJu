@@ -58,6 +58,9 @@ const FLICKER_SECONDS: Vector2 = Vector2(0.17, 0.55)
 const LOWEST: float = -3.0
 const HIGHEST: float = 40.0
 
+const ENEMY_MATERIAL: String = "res://assets/godot_tps_demo/materials/enemy.tres"
+
+static var _accents: Dictionary[Color, ShaderMaterial] = {}
 static var _glare_mesh: Mesh
 static var _beam_mesh: Mesh
 
@@ -89,6 +92,15 @@ var sees_player: bool = true
 var is_hostile: bool = true
 ## How large its shots are seen.
 var shot_weight: float = 1.0
+## What its shots take, before the level, and how fast they fly.
+var shot_damage: float = GameSession.SHOT_DAMAGE
+var shot_speed: float = Projectile.SPEED
+## Its aim counts among the ones that the level lets aim at once.
+var takes_aim: bool = false
+## The piece that is hitting it now is a heavy one.
+var is_heavy_blow: bool = false
+## The paint of what is left of it: 1 for the ones that do not wear the red one.
+var wreck_paint: float = 0.0
 ## Where the last hit pushed it.
 var last_push: Vector3 = Vector3.ZERO
 ## And where it met its metal: a point that is seen, and not one of the solid around it.
@@ -149,6 +161,12 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 	var place: Vector3 = at if at.is_finite() else global_position
 	last_push = from.direction_to(global_position) * damage
 	_is_deflected = false
+	# Under the dome of an escort nothing gets to the metal.
+	var cover: Escort = Escort.cover_of(flock, self, from)
+	if cover != null:
+		cover.stop_piece(is_heavy_blow, place)
+		deflected.emit(self, place)
+		return
 	var taken: float = _weigh(damage, from, place)
 	if taken <= 0.0 and not _is_deflected:
 		return
@@ -288,6 +306,40 @@ func _has_turn(seconds: float) -> bool:
 		elif other._asked_at >= now - 1 and other._waited > _waited:
 			return false
 	return true
+
+
+## How many more can aim now: the ones that shoot with a flying eye do not count.
+func _count_aiming() -> int:
+	var count: int = 0
+	for other: Enemy in flock:
+		if other.takes_aim and other.is_charging():
+			count += 1
+	return count
+
+
+## If the level lets one more aim.
+func _may_aim() -> bool:
+	return difficulty.aiming == 1 or _count_aiming() < difficulty.aiming
+
+
+## The same metal as all, in its own color: the eyes and the outline with it. Red is only
+## for who attacks.
+static func accented(color: Color) -> ShaderMaterial:
+	if not _accents.has(color):
+		var material: ShaderMaterial = (load(ENEMY_MATERIAL) as ShaderMaterial).duplicate()
+		material.set_shader_parameter(&"dark_paint", color)
+		material.set_shader_parameter(&"pale_paint", color.lerp(Color.WHITE, 0.6))
+		material.set_shader_parameter(&"calm_color", color)
+		material.set_shader_parameter(&"rim_color", color)
+		_accents[color] = material
+	return _accents[color]
+
+
+## Its model wears a color of its own.
+func _wear(color: Color) -> void:
+	_skin.material_override = accented(color)
+	_skin.set_instance_shader_parameter(&"painted", 1.0)
+	wreck_paint = 1.0
 
 
 ## How long something that takes so many seconds warns in this fight.

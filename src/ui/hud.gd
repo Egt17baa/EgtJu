@@ -156,6 +156,11 @@ func announce(text: String, hint: String = "", seconds: float = BANNER_SECONDS) 
 	_banner_time = 0.0 if text.is_empty() else seconds
 
 
+## If a banner is on the screen.
+func is_announcing() -> bool:
+	return _banner_time > 0.0
+
+
 ## With the health of the boss on top. null when there is none.
 func show_boss(boss: Enemy, title: String = "") -> void:
 	_boss = boss

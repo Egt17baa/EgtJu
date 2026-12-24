@@ -350,6 +350,8 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 			guardian.died.connect(_on_guardian_fell)
 	else:
 		enemy.died.connect(_on_enemy_died)
+	if enemy is Escort:
+		(enemy as Escort).dome_broken.connect(_on_dome_broken)
 	if enemy is Walker:
 		(enemy as Walker).shield_lost.connect(_on_shield_lost.bind(enemy))
 		(enemy as Walker).toppled.connect(_on_toppled)
@@ -368,7 +370,7 @@ func _on_enemy_died(enemy: Enemy, _at: Vector3) -> void:
 
 func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
 	var middle: Vector3 = enemy.global_position
-	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch)
+	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch, 1.0, enemy.wreck_paint)
 	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 1.5)
 	shake.add(0.5 * _nearness(middle))
 	_crumble(func() -> void:
@@ -468,6 +470,14 @@ func _on_guardian_fell(enemy: Enemy, at: Vector3) -> void:
 			var out: Vector3 = ahead.rotated(Vector3.UP, TAU * i / 8.0)
 			remains.blow_smoke(_under(at) + out * 3.0 + Vector3.UP * 0.4, out * 1.4, 2, 1.2, 2.0, 0.15)
 		shake.add(1.0))
+
+
+## A heavy piece against the dome of an escort.
+func _on_dome_broken(at: Vector3) -> void:
+	_ring(at, at.direction_to(vortex.global_position), 4.0, Escort.COLOR, 0.4)
+	_sparks(at, at.direction_to(vortex.global_position), 1.5, Escort.COLOR)
+	_light(at, Escort.COLOR, 6.0, 9.0, 0.3)
+	shake.add(0.3 * _nearness(at) + 0.1)
 
 
 func _on_weak_hit(enemy: Enemy, at: Vector3) -> void:

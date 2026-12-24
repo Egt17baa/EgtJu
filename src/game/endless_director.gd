@@ -8,6 +8,14 @@ signal changed
 
 ## After the last enemy, so that its end is seen. The break is longer.
 const OFFER_SECONDS: float = 1.0
+## How long the banner of one that they have not met stays.
+const MEETING_SECONDS: float = 4.0
+## Its name and how to beat it.
+const MEETINGS: Dictionary[StringName, Array] = {
+	&"hunter": ["Cazador", "Marca su carga en el suelo: apártate. Si choca, aturdido, recibe el doble"],
+	&"escort": ["Escolta", "Su cúpula para lo de frente: rodéala, lanza algo pesado o derríbala antes"],
+	&"sniper": ["Tirador", "Apunta con una línea fina: no te quedes quieto, o guarda algo en órbita"],
+}
 ## Instead of an upgrade, once they have them all.
 const SPARE_HEALTH: float = 50.0
 
@@ -18,6 +26,9 @@ var menu: UpgradeMenu = UpgradeMenu.new()
 ## With nobody to ask: the first one of the offer.
 var answers_alone: bool = false
 
+## The kinds of this run that have been told, and those that wait to be.
+var _met: Array[StringName] = []
+var _waiting: Array[StringName] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Until the offer; 0 if there is none to come.
 var _offer_in: float = 0.0
@@ -28,16 +39,35 @@ func _ready() -> void:
 	menu.is_endless = true
 	menu.chosen.connect(_on_chosen)
 	session.wave_cleared.connect(_on_wave_cleared)
+	session.enemy_spawned.connect(_on_enemy_spawned)
 	session.restarted.connect(_on_restarted)
 	session.pause_changed.connect(func(paused: bool) -> void: menu.visible = session.is_held and not paused)
 
 
 func _physics_process(delta: float) -> void:
+	_tell()
 	if _offer_in <= 0.0 or session.is_over:
 		return
 	_offer_in -= delta
 	if _offer_in <= 0.0:
 		_offer()
+
+
+## The first one of each kind of a run.
+func _on_enemy_spawned(enemy: Enemy) -> void:
+	var kind: StringName = &"escort" if enemy is Escort else &"hunter" if enemy is Hunter \
+			else &"sniper" if enemy is Sniper else &""
+	if session.is_endless and kind != &"" and kind not in _met:
+		_met.append(kind)
+		_waiting.append(kind)
+
+
+## After whatever banner is on the screen.
+func _tell() -> void:
+	if _waiting.is_empty() or session.is_over or hud.is_announcing():
+		return
+	var about: Array = MEETINGS[_waiting.pop_front()]
+	hud.announce(about[0], about[1], MEETING_SECONDS)
 
 
 func _on_wave_cleared(wave: int) -> void:
@@ -76,6 +106,8 @@ func _take(id: StringName) -> void:
 ## Another run, or no run at all.
 func _on_restarted() -> void:
 	_offer_in = 0.0
+	_met.clear()
+	_waiting.clear()
 	menu.close()
 	upgrades = UpgradeModel.new()
 	if session.is_endless:

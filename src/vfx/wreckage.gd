@@ -117,11 +117,12 @@ func _process(delta: float) -> void:
 
 ## Breaks a robot into those parts. at: where its model stood; push: where the hit went;
 ## touch: where it was, as the parts of that side go the furthest.
-func break_up(parts: Array[StringName], at: Transform3D, push: Vector3, touch: Vector3 = Vector3.INF, power: float = 1.0) -> void:
+func break_up(parts: Array[StringName], at: Transform3D, push: Vector3, touch: Vector3 = Vector3.INF, power: float = 1.0,
+		paint: float = 0.0) -> void:
 	for kind: StringName in parts:
 		if few_pieces and kind in [&"leg_l", &"leg_r", &"tank"]:
 			continue
-		throw(kind, at, push, touch, power)
+		throw(kind, at, push, touch, power, paint)
 
 
 ## With fewer allowed, the ones that are too many sink.

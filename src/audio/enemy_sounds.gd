@@ -14,7 +14,8 @@ const HOVERS: int = 3
 const ALARM_DB: Vector2 = Vector2(-13.0, -5.0)
 const ALARM_PITCH: Vector2 = Vector2(0.85, 1.35)
 ## Speed of the warning of each kind, by the name of its class.
-const KINDS: Dictionary[StringName, float] = {&"Drone": 1.25, &"Walker": 1.0, &"Guardian": 0.72}
+const KINDS: Dictionary[StringName, float] = {&"Drone": 1.25, &"Walker": 1.0, &"Guardian": 0.72,
+		&"Escort": 0.85, &"Hunter": 1.5, &"Sniper": 0.6}
 const FLOOR_PITCH: float = 0.72
 const HOVER_DB: float = -19.0
 ## A drone further than this is not heard.
@@ -115,10 +116,12 @@ func _on_spawned(enemy: Enemy) -> void:
 	enemy.deflected.connect(_on_deflected)
 	# The rest of the burst has its own sound.
 	enemy.fired.connect(_on_fired.bind(enemy))
-	if enemy is Drone:
+	if enemy is Drone or enemy is Sniper:
 		_drones.append(enemy)
 	elif enemy is Walker:
 		(enemy as Walker).shield_lost.connect(_on_shield_lost)
+		if enemy is Escort:
+			(enemy as Escort).dome_broken.connect(_on_dome_broken)
 	elif enemy is Guardian:
 		var guardian: Guardian = enemy as Guardian
 		guardian.phase_changed.connect(_on_phase_changed)
@@ -150,7 +153,7 @@ func _on_charging_started(enemy: Enemy, seconds: float) -> void:
 	if enemy is not Drone:
 		_end_whine(enemy)
 		var voice: AudioStreamPlayer3D = audio.play(&"robot_charge", enemy.global_position, -9.0,
-				1.15 if enemy is Walker else 0.75)
+				1.15 if enemy is Walker else 1.5 if enemy is Hunter else 0.75)
 		if voice != null:
 			var other: Variant = _whines.find_key(voice)
 			if other != null:
@@ -188,6 +191,11 @@ func _on_torn(_piece: StringName, from: Transform3D, _count: int) -> void:
 func _on_fell(_enemy: Enemy, at: Vector3) -> void:
 	audio.play(&"wreck", at, 3.0, 0.55, true)
 	audio.play(&"roar", at, -3.0, 0.6, true)
+
+
+func _on_dome_broken(at: Vector3) -> void:
+	audio.play(&"burst", at, -2.0, 1.4)
+	audio.play(&"clang", at, 0.0, 0.7)
 
 
 ## Its armor: that is not the way.

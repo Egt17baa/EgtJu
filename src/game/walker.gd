@@ -140,6 +140,8 @@ var _has_shot: bool = false
 var _is_lob: bool = false
 var _aim: Vector3 = Vector3.ZERO
 var _shields_lost: int = 0
+## Shots of each burst.
+var _burst: int = BURST
 var _rig: Node3D
 var _skeleton: Skeleton3D
 var _animator: AnimationPlayer
@@ -155,6 +157,7 @@ var _topple_time: float = INF
 func _init() -> void:
 	max_health = HEALTH
 	health = HEALTH
+	takes_aim = true
 
 
 func _ready() -> void:
@@ -420,7 +423,7 @@ func _walk(delta: float) -> void:
 	var has_arrived: bool = _next >= _way.size()
 	var walk: float = WALK_SECONDS * difficulty.rest
 	if can_fire and has_view and _walk_time > REST_SECONDS * difficulty.rest and (has_arrived or not _has_shot or is_bare() or _walk_time > walk) \
-			and (difficulty.aiming == 1 or _count_aiming() < difficulty.aiming) and _has_turn(_warned(WARNING_SECONDS)):
+			and _may_aim() and _has_turn(_warned(WARNING_SECONDS)):
 		_enter(State.AIMING)
 		return
 	if has_arrived or _walk_time > walk * 2.0:
@@ -489,7 +492,7 @@ func _shoot(delta: float) -> void:
 	if not can_fire:
 		_enter(State.WALKING)
 	elif _state_time >= _shots * BURST_INTERVAL:
-		if _shots == BURST:
+		if _shots == _burst:
 			is_lesson = false
 			_is_lob = warning < GENTLE_WARNING
 			_stop_charging()
@@ -576,14 +579,6 @@ func _lose_shield() -> void:
 	_shields_lost += 1
 
 
-func _count_aiming() -> int:
-	var count: int = 0
-	for other: Enemy in flock:
-		if other is Walker and other.is_charging():
-			count += 1
-	return count
-
-
 func _muzzle() -> Vector3:
 	var turned: Basis = global_basis * Basis(Vector3.UP, _turret.yaw) * Basis(Vector3.RIGHT, _turret.pitch)
 	return global_position + global_basis * (TURRET + Vector3.DOWN * CENTER) + turned * MUZZLE
@@ -607,6 +602,14 @@ func _play(title: StringName, speed: float = 1.0) -> void:
 		_animator.play(title, 0.2)
 
 
+func _mesh() -> Mesh:
+	return MESH
+
+
+func _shadow_mesh() -> Mesh:
+	return SHADOW
+
+
 func _build_rig() -> void:
 	_rig = ROBOT.instantiate()
 	# The model looks at +Z and has its origin on the floor.
@@ -618,7 +621,7 @@ func _build_rig() -> void:
 		if part is MeshInstance3D:
 			# The same, in a single surface.
 			part.free()
-	_add_model(_skeleton, MESH, SHADOW)
+	_add_model(_skeleton, _mesh(), _shadow_mesh())
 	_skeleton.add_child(_turret)
 	_animator = _rig.get_node(^"AnimationPlayer")
 	# The game moves it, not its animation.
