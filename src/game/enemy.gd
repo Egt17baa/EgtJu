@@ -58,6 +58,9 @@ const FLICKER_SECONDS: Vector2 = Vector2(0.17, 0.55)
 const LOWEST: float = -3.0
 const HIGHEST: float = 40.0
 
+## The bare paint of the special ones, and the outline that all have.
+const STEEL: Color = Color(0.36, 0.38, 0.41)
+const RIM: Color = Color(0.45, 0.68, 0.85)
 const ENEMY_MATERIAL: String = "res://assets/godot_tps_demo/materials/enemy.tres"
 
 static var _accents: Dictionary[Color, ShaderMaterial] = {}
@@ -164,7 +167,7 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 	# Under the dome of an escort nothing gets to the metal.
 	var cover: Escort = Escort.cover_of(flock, self, from)
 	if cover != null:
-		cover.stop_piece(is_heavy_blow, place)
+		cover.stop_piece(is_heavy_blow, place, self)
 		deflected.emit(self, place)
 		return
 	var taken: float = _weigh(damage, from, place)
@@ -322,17 +325,21 @@ func _may_aim() -> bool:
 	return difficulty.aiming == 1 or _count_aiming() < difficulty.aiming
 
 
-## The same metal as all, in its own color: the eyes and the outline with it. Red is only
-## for who attacks.
+## The same worn metal as all: dark steel, and its color only on the panels that its mesh
+## marks, on its eyes and lights, and a little on its outline. Red is only for who attacks.
 static func accented(color: Color) -> ShaderMaterial:
 	if not _accents.has(color):
 		var material: ShaderMaterial = (load(ENEMY_MATERIAL) as ShaderMaterial).duplicate()
-		material.set_shader_parameter(&"dark_paint", color)
-		material.set_shader_parameter(&"pale_paint", color.lerp(Color.WHITE, 0.6))
-		material.set_shader_parameter(&"calm_color", color)
-		material.set_shader_parameter(&"rim_color", color)
+		paint(material, color)
 		_accents[color] = material
 	return _accents[color]
+
+
+static func paint(material: ShaderMaterial, color: Color) -> void:
+	material.set_shader_parameter(&"dark_paint", STEEL)
+	material.set_shader_parameter(&"pale_paint", color)
+	material.set_shader_parameter(&"calm_color", color)
+	material.set_shader_parameter(&"rim_color", RIM.lerp(color, 0.35))
 
 
 ## Its model wears a color of its own.

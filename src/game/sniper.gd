@@ -10,9 +10,9 @@ const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/sniper.res")
 const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/sniper_shadow.res")
 const COLOR: Color = Color(0.95, 0.2, 0.75)
 const HEALTH: float = 35.0
-const HIT_RADIUS: float = 1.4
+const HIT_RADIUS: float = 1.7
 ## It is far: it has to be told all the same.
-const SIZE: float = 1.5
+const SIZE: float = 2.0
 const FLY_HEIGHT: float = 7.0
 const SPEED: float = 9.0
 const ACCELERATION: float = 20.0
@@ -24,15 +24,28 @@ const WAIT_SECONDS: float = 1.6
 const DAMAGE: float = 24.0
 const SHOT_SPEED: float = 28.0
 ## Where it posts, from the player, and how far from the last post at least.
-const NEAREST: float = 17.0
-const FURTHEST: float = 26.0
+const NEAREST: float = 14.0
+const FURTHEST: float = 18.0
 const MOVE_AWAY: float = 9.0
 ## It gives up reaching a post after this long.
 const MOVE_SECONDS: float = 5.0
 const STAGGER_DAMAGE: float = 12.0
 const KNOCKBACK: float = 6.0
-const MUZZLE: Vector3 = Vector3(0, -0.52, -2.75)
+## The ring at the end of its barrel, as its mesh has it.
+const MUZZLE: Vector3 = Vector3(0, -0.35, -1.75) * SIZE
 const REACH: int = 8
+## It never gets between the player and less than this angle from the core, which would
+## hide it in its light.
+const CORE_CLEAR: float = deg_to_rad(24.0)
+## The flare of its lens when it starts to aim.
+const GLINT_SECONDS: float = 0.6
+const GLINT_SIZE: float = 4.0
+## How much thicker than any other its line is, and how it brightens until the shot.
+const BEAM_WIDTH: float = 2.0
+const BEAM_ENERGY: Vector2 = Vector2(0.8, 4.5)
+const BEAM_ALPHA: Vector2 = Vector2(0.4, 0.95)
+
+static var _glint_mesh: Mesh
 
 var state: State = State.MOVING
 
@@ -43,6 +56,8 @@ var _model: MeshInstance3D
 var _time: float = 0.0
 var _shaken: float = 0.0
 var _recoil: float = 0.0
+var _glint: MeshInstance3D
+var _beam_material: StandardMaterial3D
 
 
 func _init() -> void:
@@ -71,7 +86,7 @@ func _ready() -> void:
 
 
 func wreck_parts() -> Array[StringName]:
-	return [&"body", &"shield_l", &"shield_r", &"cannon", &"tank"]
+	return [&"sniper_body", &"sniper_shield_l", &"sniper_shield_r", &"sniper_cannon", &"sniper_tank"]
 
 
 func wreck_transform() -> Transform3D:
@@ -95,7 +110,11 @@ func _act(delta: float) -> void:
 			_fly(delta)
 			if can_fire and sees_player and _state_time >= WAIT_SECONDS * difficulty.rest - 0.001 \
 					and _may_aim() and _has_turn(_warned(WARNING_SECONDS)):
-				_enter(State.AIMING)
+				if hides_in_the_core(global_position):
+					_choose_post()
+					_enter(State.MOVING)
+				else:
+					_enter(State.AIMING)
 		State.AIMING:
 			velocity = velocity.move_toward(Vector3.ZERO, ACCELERATION * delta)
 			move_and_slide()
@@ -108,6 +127,7 @@ func _enter(next: State) -> void:
 	_state_time = 0.0
 	if next == State.AIMING:
 		_target = player.vortex_center()
+		_show_glint()
 		_start_charging(_warned(WARNING_SECONDS))
 
 
@@ -121,7 +141,7 @@ func _take_aim() -> void:
 	if left > LOCK_SECONDS:
 		_target = player.vortex_center()
 	if left > 0.001:
-		_show_charge(to_global(MUZZLE), _target, _state_time / seconds, 0.9)
+		_show_aim(_state_time / seconds)
 		return
 	_stop_charging()
 	var from: Vector3 = to_global(MUZZLE)
@@ -132,6 +152,57 @@ func _take_aim() -> void:
 	_enter(State.MOVING)
 
 
+## Whether, from where the player is, it would be seen against the core.
+func hides_in_the_core(at: Vector3) -> bool:
+	var eye: Vector3 = player.global_position + Vector3.UP * 2.0
+	return (at - eye).angle_to(Reactor.CORE_POSITION - eye) < CORE_CLEAR
+
+
+## The line, twice as thick as that of others, and brighter the nearer the shot.
+func _show_aim(progress: float) -> void:
+	_show_charge(to_global(MUZZLE), _target, progress, 0.9)
+	var beam: MeshInstance3D = _beams[0]
+	if _beam_material == null:
+		_beam_material = light_material(Color(1.0, 0.03, 0.01), BEAM_ENERGY.x, BEAM_ALPHA.x)
+		beam.material_override = _beam_material
+	beam.global_basis = beam.global_basis.scaled_local(Vector3(BEAM_WIDTH, BEAM_WIDTH, 1.0))
+	var near: float = progress * progress
+	_beam_material.emission_energy_multiplier = lerpf(BEAM_ENERGY.x, BEAM_ENERGY.y, near)
+	_beam_material.albedo_color.a = lerpf(BEAM_ALPHA.x, BEAM_ALPHA.y, near)
+
+
+func _show_glint() -> void:
+	if _glint == null:
+		_glint = MeshInstance3D.new()
+		_glint.mesh = _glint_cross()
+		_glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_glint.position = MUZZLE / SIZE
+		_model.add_child(_glint)
+	_glint.show()
+
+
+## Two thin flares across, always towards the camera.
+static func _glint_cross() -> Mesh:
+	if _glint_mesh == null:
+		var mesh: ArrayMesh = ArrayMesh.new()
+		var material: StandardMaterial3D = light_material(Color(1.0, 0.95, 0.9), 4.0, 0.9)
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		material.billboard_keep_scale = true
+		material.no_depth_test = true
+		var tool: SurfaceTool = SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# A four pointed star.
+		var tips: Array[Vector3] = [Vector3(0, 0.5, 0), Vector3(0.06, 0.06, 0), Vector3(0.5, 0, 0), Vector3(0.06, -0.06, 0),
+				Vector3(0, -0.5, 0), Vector3(-0.06, -0.06, 0), Vector3(-0.5, 0, 0), Vector3(-0.06, 0.06, 0)]
+		for i: int in tips.size():
+			for point: Vector3 in [Vector3.ZERO, tips[i], tips[(i + 1) % tips.size()]] as Array[Vector3]:
+				tool.add_vertex(point)
+		tool.set_material(material)
+		tool.commit(mesh)
+		_glint_mesh = mesh
+	return _glint_mesh
+
+
 ## Somewhere far with a view of the player, and away from where it was; else wherever there
 ## is room.
 func _choose_post() -> void:
@@ -139,10 +210,10 @@ func _choose_post() -> void:
 		_post = global_position
 		return
 	var place: Vector3 = Vector3.INF
-	for distance: Vector2 in [Vector2(NEAREST, FURTHEST), Vector2(13.0, NEAREST), Vector2(8.0, FURTHEST)] as Array[Vector2]:
+	for distance: Vector2 in [Vector2(NEAREST, FURTHEST), Vector2(11.0, 22.0), Vector2(8.0, 26.0)] as Array[Vector2]:
 		for attempt: int in 6:
 			var one: Vector3 = ground.sample(rng, player.global_position, distance.x, distance.y, FLY_HEIGHT)
-			if one.is_finite() and one.distance_to(Vector3(global_position.x, 0.0, global_position.z)) >= MOVE_AWAY:
+			if one.is_finite() and not hides_in_the_core(one + Vector3.UP * FLY_HEIGHT) and one.distance_to(Vector3(global_position.x, 0.0, global_position.z)) >= MOVE_AWAY:
 				place = one
 				break
 		if place.is_finite():
@@ -182,6 +253,10 @@ func _react(damage: float, from: Vector3) -> void:
 func _pose(delta: float) -> void:
 	_shaken = move_toward(_shaken, 0.0, 2.0 * delta)
 	_recoil *= exp(-6.0 * delta)
+	if _glint != null and _glint.visible:
+		var lit: float = _state_time / GLINT_SECONDS if state == State.AIMING else 1.0
+		_glint.visible = lit < 1.0
+		_glint.scale = Vector3.ONE * maxf(GLINT_SIZE * sin(PI * clampf(lit, 0.0, 1.0)) / SIZE, 0.01)
 	_model.rotation.x = _shaken * 0.5
 	_model.rotation.z = sin(_time * 30.0) * _shaken * _shaken * 0.15
 	_model.position = Vector3(0.0, sin(_time * 1.7) * 0.15, _recoil)

@@ -189,6 +189,11 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 	provoked.emit(at if at.is_finite() else global_position)
 
 
+## The name in pieces.res of one of its parts.
+func _piece(part: StringName) -> StringName:
+	return part
+
+
 func wreck_parts() -> Array[StringName]:
 	var parts: Array[StringName] = [&"body", &"arm_l", &"arm_r", &"leg_l", &"leg_r", &"cannon", &"tank"]
 	if _shields_lost < 1:
@@ -575,7 +580,7 @@ func _lose_shield() -> void:
 	var bone: int = _skeleton.find_bone(SHIELD_BONES[_shields_lost])
 	# There is no other way to hide a part of the mesh.
 	_skeleton.set_bone_pose_scale(bone, Vector3.ONE * 0.001)
-	shield_lost.emit([&"shield_l", &"shield_r"][_shields_lost], _rig.global_transform)
+	shield_lost.emit(_piece([&"shield_l", &"shield_r"][_shields_lost]), _rig.global_transform)
 	_shields_lost += 1
 
 

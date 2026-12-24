@@ -28,7 +28,10 @@ const BEHIND: float = 3.0
 ## How large the dome of each one is, around it.
 const DOME_LARGE: float = 2.3
 const DOME_SMALL: float = 1.6
-const FLASH: float = 0.3
+## How long a piece that it stops stays lit on it, and how long it takes to come apart.
+const HIT_SECONDS: float = 0.6
+const SHATTER_SECONDS: float = 0.5
+const DOME_SHADER: Shader = preload("res://src/game/dome.gdshader")
 
 static var _dome_mesh: Mesh
 static var _link_mesh: Mesh
@@ -41,6 +44,9 @@ var _choose_time: float = 0.0
 var _attack_time: float = 0.0
 var _domes: Array[MeshInstance3D] = []
 var _links: Array[MeshInstance3D] = []
+var _hit_times: Dictionary[MeshInstance3D, float] = {}
+var _hit_ways: Dictionary[MeshInstance3D, Vector3] = {}
+var _shatter: float = 0.0
 
 
 func _init() -> void:
@@ -57,6 +63,18 @@ func _ready() -> void:
 	_is_lob = false
 	_attack_time = ATTACK_SECONDS * 0.6
 	_front = _flat(player.global_position - global_position, Vector3.FORWARD)
+
+
+func wreck_parts() -> Array[StringName]:
+	var parts: Array[StringName] = []
+	for part: StringName in super():
+		parts.append(_piece(part))
+	return parts
+
+
+## Its pieces are its own: they keep its panels.
+func _piece(part: StringName) -> StringName:
+	return StringName("escort_" + part)
 
 
 func _mesh() -> Mesh:
@@ -97,9 +115,11 @@ func front() -> Vector3:
 	return _front
 
 
-func stop_piece(is_heavy: bool, at: Vector3) -> void:
+func stop_piece(is_heavy: bool, at: Vector3, enemy: Enemy = null) -> void:
+	_light_up(enemy if enemy != null else self, at)
 	if is_heavy:
 		_broken_time = BROKEN_SECONDS
+		_shatter = SHATTER_SECONDS
 		_show_domes()
 		dome_broken.emit(at)
 
@@ -111,6 +131,7 @@ func _act(delta: float) -> void:
 	var wanted: Vector3 = _flat(player.global_position - global_position, _front)
 	var angle: float = _front.signed_angle_to(wanted, Vector3.UP)
 	_front = _front.rotated(Vector3.UP, clampf(angle, -DOME_TURN * delta, DOME_TURN * delta))
+	_fade_hits(delta)
 	_choose_time -= delta
 	if _choose_time <= 0.0:
 		_choose_time = CHOOSE_SECONDS
@@ -134,8 +155,34 @@ func _choose_covered() -> void:
 		_covered.append_array(near)
 
 
+## The pattern of the dome of the one that was aimed at shows where.
+func _light_up(enemy: Enemy, at: Vector3) -> void:
+	var i: int = _covered.find(enemy)
+	if i < 0 or i >= _domes.size() or not _domes[i].visible:
+		return
+	var dome: MeshInstance3D = _domes[i]
+	_hit_times[dome] = HIT_SECONDS
+	_hit_ways[dome] = dome.to_local(at).normalized()
+
+
+func _fade_hits(delta: float) -> void:
+	for dome: MeshInstance3D in _hit_times.keys():
+		var left: float = maxf(_hit_times[dome] - delta, 0.0)
+		var way: Vector3 = _hit_ways[dome]
+		dome.set_instance_shader_parameter(&"hit", Vector4(way.x, way.y, way.z, left / HIT_SECONDS))
+		_hit_times[dome] = left
+		if left <= 0.0:
+			_hit_times.erase(dome)
+	if _shatter > 0.0:
+		_shatter = maxf(_shatter - delta, 0.0)
+		var gone: float = 1.0 - _shatter / SHATTER_SECONDS if _shatter > 0.0 else 0.0
+		for dome: MeshInstance3D in _domes:
+			dome.set_instance_shader_parameter(&"broken", gone)
+
+
 func _show_domes() -> void:
-	var shown: int = _covered.size() if is_up() else 0
+	# While it comes apart it is still seen.
+	var shown: int = _covered.size() if is_up() or _shatter > 0.0 else 0
 	while _domes.size() < shown:
 		_domes.append(_add_part(_dome()))
 		_links.append(_add_part(_link()))
@@ -143,7 +190,7 @@ func _show_domes() -> void:
 		var one: Enemy = _covered[i] if i < shown else null
 		var is_there: bool = is_instance_valid(one) and not one.is_queued_for_deletion()
 		_domes[i].visible = is_there
-		_links[i].visible = is_there and one != self
+		_links[i].visible = is_there and one != self and _shatter <= 0.0
 		if not is_there:
 			continue
 		var size: float = DOME_LARGE if one is Walker else DOME_SMALL
@@ -153,7 +200,7 @@ func _show_domes() -> void:
 			var way: Vector3 = one.global_position - global_position
 			if way.length() > 0.1:
 				_links[i].global_transform = Transform3D(Basis.looking_at(way) * Basis.from_scale(
-						Vector3(0.05, 0.05, way.length())), global_position)
+						Vector3(0.03, 0.03, way.length())), global_position)
 
 
 func _add_part(mesh: Mesh) -> MeshInstance3D:
@@ -235,42 +282,32 @@ static func _flat(way: Vector3, otherwise: Vector3) -> Vector3:
 	return flat.normalized() if flat.length() > 0.01 else otherwise
 
 
-## A part of a ball, towards -Z: a faint skin, and bright ribs that tell its shape.
+## A part of a ball, towards -Z. Its texture coordinates go from border to border.
 static func _dome() -> Mesh:
 	if _dome_mesh != null:
 		return _dome_mesh
-	var mesh: ArrayMesh = ArrayMesh.new()
-	var fill: SurfaceTool = SurfaceTool.new()
-	var ribs: SurfaceTool = SurfaceTool.new()
-	fill.begin(Mesh.PRIMITIVE_TRIANGLES)
-	ribs.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const ALONG: int = 12
-	const UP: int = 6
+	const ALONG: int = 16
+	const UP: int = 10
 	var low: float = deg_to_rad(-25.0)
 	var high: float = deg_to_rad(65.0)
-	var at: Callable = func(i: float, j: float) -> Vector3:
-		var turn: float = lerpf(-DOME_HALF, DOME_HALF, i / ALONG)
-		var tilt: float = lerpf(low, high, j / UP)
-		return Vector3(sin(turn) * cos(tilt), sin(tilt), -cos(turn) * cos(tilt))
-	var quad: Callable = func(tool: SurfaceTool, a: Vector2, b: Vector2) -> void:
-		var corners: Array[Vector3] = [at.call(a.x, a.y), at.call(b.x, a.y), at.call(b.x, b.y), at.call(a.x, b.y)]
-		for index: int in [0, 1, 2, 0, 2, 3] as Array[int]:
-			tool.set_normal(corners[index])
-			tool.add_vertex(corners[index])
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i: int in ALONG:
 		for j: int in UP:
-			quad.call(fill, Vector2(i, j), Vector2(i + 1, j + 1))
-	for i: int in ALONG:
-		for edge: float in [0.0, float(UP)] as Array[float]:
-			quad.call(ribs, Vector2(i, edge - 0.08), Vector2(i + 1, edge + 0.08))
-	for j: int in UP:
-		for edge: float in [0.0, ALONG / 2.0, float(ALONG)] as Array[float]:
-			quad.call(ribs, Vector2(edge - 0.1, j), Vector2(edge + 0.1, j + 1))
-	fill.set_material(Enemy.light_material(COLOR, 0.7, 0.12))
-	ribs.set_material(Enemy.light_material(COLOR, 1.8, 0.85))
-	fill.commit(mesh)
-	ribs.commit(mesh)
-	_dome_mesh = mesh
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)] as Array[Vector2i]:
+				var uv: Vector2 = Vector2(float(i + corner.x) / ALONG, float(j + corner.y) / UP)
+				var turn: float = lerpf(-DOME_HALF, DOME_HALF, uv.x)
+				var tilt: float = lerpf(low, high, uv.y)
+				var at: Vector3 = Vector3(sin(turn) * cos(tilt), sin(tilt), -cos(turn) * cos(tilt))
+				tool.set_uv(uv)
+				tool.set_normal(at)
+				tool.add_vertex(at)
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = DOME_SHADER
+	material.set_shader_parameter(&"color", COLOR)
+	material.render_priority = Projectile.SHOT_PRIORITY
+	tool.set_material(material)
+	_dome_mesh = tool.commit()
 	return _dome_mesh
 
 
@@ -281,6 +318,6 @@ static func _link() -> Mesh:
 		box.size = Vector3.ONE
 		var tool: SurfaceTool = SurfaceTool.new()
 		tool.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.5)))
-		tool.set_material(Enemy.light_material(COLOR, 1.4, 0.6))
+		tool.set_material(Enemy.light_material(COLOR, 1.0, 0.3))
 		_link_mesh = tool.commit()
 	return _link_mesh

@@ -13,7 +13,7 @@ const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/hunter.res")
 const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/hunter_shadow.res")
 const COLOR: Color = Color(1.0, 0.82, 0.08)
 ## Low as it is, it has to be told from afar.
-const SIZE: float = 1.25
+const SIZE: float = 1.45
 const HEALTH: float = 45.0
 ## Height of its center, and the radius that moves it.
 const CENTER: float = 0.65
@@ -96,7 +96,7 @@ func _ready() -> void:
 
 
 func wreck_parts() -> Array[StringName]:
-	return [&"body", &"shield_l", &"shield_r", &"cannon", &"leg_l", &"leg_r"]
+	return [&"hunter_body", &"hunter_shield_l", &"hunter_shield_r", &"hunter_cannon", &"hunter_leg_l", &"hunter_leg_r"]
 
 
 func wreck_transform() -> Transform3D:

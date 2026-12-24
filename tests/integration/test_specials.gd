@@ -361,6 +361,93 @@ func test_the_bot_leaves_for_later_what_a_dome_covers() -> void:
 	_teardown()
 
 
+func test_an_arrow_shows_each_of_them_behind_the_player() -> void:
+	for kind: StringName in [&"escort", &"hunter", &"sniper"] as Array[StringName]:
+		await _setup()
+		_player.teleport(Vector3(0, 0, 4))
+		_player.look_yaw = 0.0
+		var enemy: Enemy = _session.spawn_enemy(kind, Vector3(1, 3, 14))
+		enemy.can_fire = false
+		enemy.set_physics_process(false)
+		await _ticks(3)
+		await tree.process_frame
+		var hud: Hud = _main.get_node("UI/Hud")
+		var camera: Camera3D = tree.root.get_camera_3d()
+		check(enemy in _session.enemies, "%s is among those that get an arrow" % kind)
+		check(not hud.call("_is_seen", camera, enemy.global_position), "%s is out of sight" % kind)
+		check((hud.call("_radar_direction", enemy.global_position) as Vector2).y > 0.7,
+				"the arrow of %s points back" % kind)
+		_teardown()
+
+
+## With one hand the view turns by itself to whatever there is to fight.
+func test_the_view_of_one_hand_turns_to_each_of_them() -> void:
+	for kind: StringName in [&"escort", &"hunter", &"sniper"] as Array[StringName]:
+		await _setup(Difficulty.Level.MEDIUM, SettingsData.Hands.LEFT)
+		_player.teleport(Vector3(0, 0, 4))
+		_player.look_yaw = PI
+		var enemy: Enemy = _session.spawn_enemy(kind, Vector3(0, 3, -12))
+		enemy.can_fire = false
+		enemy.set_physics_process(false)
+		await _ticks(240)
+		var off: float = absf(angle_difference(_player.look_yaw,
+				Assist.angles_to(_player.global_position, enemy.global_position).x))
+		check(off < deg_to_rad(8.0), "%s: %.0f degrees off" % [kind, rad_to_deg(off)])
+		_teardown()
+
+
+func test_a_sniper_never_takes_a_post_against_the_core() -> void:
+	await _setup()
+	_player.teleport(Vector3(0, 0, 4))
+	var sniper: Sniper = _session.spawn_enemy(&"sniper", Vector3(10, 7, -6))
+	check(sniper.hides_in_the_core(Vector3(0, 7, -12)), "right below the core")
+	for i: int in 40:
+		sniper.call("_choose_post")
+		check(not sniper.hides_in_the_core(sniper.post()), "post %s" % sniper.post())
+		var far: float = Vector2(sniper.post().x, sniper.post().z - 4.0).length()
+		check(far < 19.0, "near enough to be seen: %.0f" % far)
+	_teardown()
+
+
+## A piece that the dome stops lights it up where it met it; a heavy one takes it apart,
+## which is seen for a moment although it no longer stops anything.
+func test_the_dome_shows_where_it_is_struck_and_how_it_breaks() -> void:
+	await _setup()
+	var escort: Escort = await _escort_with_two(Vector3(0, 0, -12))
+	var at: Vector3 = escort.global_position + escort.front() * 2.3
+	escort.hit(30.0, escort.global_position + escort.front() * 4.0, at)
+	await _ticks(3)
+	var domes: Array = escort.get("_domes")
+	var lit: Array = domes.filter(func(dome: MeshInstance3D) -> bool:
+		var hit: Variant = dome.get_instance_shader_parameter(&"hit")
+		return hit != null and (hit as Vector4).w > 0.5)
+	check_eq(lit.size(), 1, "one lights up")
+	var where: Vector4 = (lit[0] as MeshInstance3D).get_instance_shader_parameter(&"hit")
+	check(where.z < -0.9, "ahead, where the piece was: %s" % where)
+	escort.stop_piece(true, at)
+	await _ticks(5)
+	check(not escort.is_up() and (domes[0] as MeshInstance3D).visible, "coming apart")
+	await _ticks(40)
+	check(not (domes[0] as MeshInstance3D).visible, "gone")
+	_teardown()
+
+
+## What flies off one of them keeps its color.
+func test_its_pieces_are_painted_as_it_was() -> void:
+	await _setup()
+	for kind: StringName in [&"escort", &"hunter", &"sniper"] as Array[StringName]:
+		var enemy: Enemy = _session.spawn_enemy(kind, Vector3(0, 3, -10))
+		for part: StringName in enemy.wreck_parts():
+			check(part.begins_with(kind + "_") and Wreckage.PIECES.find_item_by_name(part) >= 0, part)
+		var arrays: Array = Wreckage.PIECES.get_item_mesh(Wreckage.PIECES.find_item_by_name(kind + "_shield_l")).surface_get_arrays(0)
+		var marked: int = 0
+		for color: Color in arrays[Mesh.ARRAY_COLOR] as PackedColorArray:
+			marked += int(color.g > 0.5)
+		check(marked > 0, "%s has panels" % kind)
+		enemy.queue_free()
+	_teardown()
+
+
 ## Nothing moves the player but the test, at the pace of a full glove.
 func _take_the_controls() -> void:
 	_main.set_physics_process(false)
@@ -385,7 +472,7 @@ func _aiming_hunter(to: Vector3, at: Vector3) -> Hunter:
 func _aiming_sniper() -> Sniper:
 	_player.teleport(Vector3(0, 0, 8))
 	_player.look_yaw = 0.0
-	var at: Vector3 = Vector3(0, Sniper.FLY_HEIGHT, -17)
+	var at: Vector3 = Vector3(13, Sniper.FLY_HEIGHT, -5)
 	var sniper: Sniper = _session.spawn_enemy(&"sniper", at)
 	sniper.set("_post", at)
 	sniper.set("_state_time", 0.0)
@@ -404,11 +491,12 @@ func _escort_with_two(at: Vector3) -> Escort:
 	return escort
 
 
-func _setup(level: int = Difficulty.Level.MEDIUM) -> void:
+func _setup(level: int = Difficulty.Level.MEDIUM, hands: int = SettingsData.Hands.BOTH) -> void:
 	_settings = Settings.data
 	Settings.data = SettingsData.new()
 	Settings.data.difficulty = level
 	Settings.data.hands_asked = true
+	Settings.data.hands = hands
 	DirAccess.remove_absolute(RECORD_PATH)
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", "user://test_specials_campaign.cfg")

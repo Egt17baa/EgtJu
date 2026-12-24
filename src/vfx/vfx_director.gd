@@ -421,7 +421,7 @@ func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 
 func _on_shield_lost(part: StringName, from: Transform3D, enemy: Enemy) -> void:
 	var push: Vector3 = enemy.last_push.normalized()
-	wreckage.throw(part, from, push * 0.6, enemy.last_touch)
+	wreckage.throw(part, from, push * 0.6, enemy.last_touch, 1.0, enemy.wreck_paint)
 	if enemy.health <= 0.0:
 		# All the rest comes with it.
 		return

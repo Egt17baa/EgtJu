@@ -56,6 +56,7 @@ class Shape:
 	var mesh: Mesh
 	var origin: Vector3
 	var size: Vector3
+	var material: ShaderMaterial
 
 
 class Piece:
@@ -120,7 +121,7 @@ func _process(delta: float) -> void:
 func break_up(parts: Array[StringName], at: Transform3D, push: Vector3, touch: Vector3 = Vector3.INF, power: float = 1.0,
 		paint: float = 0.0) -> void:
 	for kind: StringName in parts:
-		if few_pieces and kind in [&"leg_l", &"leg_r", &"tank"]:
+		if few_pieces and (kind.contains("leg_") or kind.ends_with("tank")):
 			continue
 		throw(kind, at, push, touch, power, paint)
 
@@ -157,6 +158,7 @@ func throw(kind: StringName, at: Transform3D, push: Vector3, touch: Vector3 = Ve
 	piece.body.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 	piece.box.size = shape.size * grown * FILL
 	piece.visual.mesh = shape.mesh
+	piece.visual.material_override = shape.material
 	piece.visual.scale = Vector3.ONE * grown
 	piece.visual.set_instance_shader_parameter(&"seed", piece.seed)
 	piece.visual.set_instance_shader_parameter(&"painted", paint)
@@ -361,7 +363,7 @@ func _add_pile(kind: StringName) -> Pile:
 	pile.node.multimesh.mesh = _shapes[kind].mesh
 	pile.node.multimesh.instance_count = RESTING
 	pile.node.multimesh.visible_instance_count = 0
-	pile.node.material_override = _material
+	pile.node.material_override = _shapes[kind].material
 	pile.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pile.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	# It grows as the pieces come.
@@ -382,3 +384,15 @@ static func _prepare() -> void:
 	var shader: Shader = Shader.new()
 	shader.code = whole.shader.code.replace("//VARIANT", "#define WRECK")
 	_material.shader = shader
+	# Those of the special ones have their own color on their panels.
+	var accents: Dictionary[String, Color] = {"escort_": Escort.COLOR, "hunter_": Hunter.COLOR, "sniper_": Sniper.COLOR}
+	var painted: Dictionary[String, ShaderMaterial] = {}
+	for start: String in accents:
+		var material: ShaderMaterial = _material.duplicate()
+		Enemy.paint(material, accents[start])
+		painted[start] = material
+	for kind: StringName in _shapes:
+		_shapes[kind].material = _material
+		for start: String in painted:
+			if kind.begins_with(start):
+				_shapes[kind].material = painted[start]

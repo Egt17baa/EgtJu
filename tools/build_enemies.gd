@@ -37,6 +37,9 @@ class Part:
 
 
 var _parts: Dictionary[StringName, Part] = {}
+## Of the parts banded since the last mesh was saved.
+var _all_area: float = 0.0
+var _accent_area: float = 0.0
 var _skeleton: Skeleton3D
 var _material: Material = load("res://assets/godot_tps_demo/materials/enemy.tres")
 
@@ -142,10 +145,14 @@ func _build_escort() -> void:
 		var middle: Vector3 = part.center()
 		var at: Transform3D = Transform3D(Basis.from_scale(Vector3.ONE * grow),
 				middle * (1.0 - grow) + Vector3(signf(middle.x) * (grow - 1.0) * 0.5, 0.0, 0.0))
-		for i: int in part.points.size():
-			tool.set_bones(part.bones.slice(i * 4, i * 4 + 4))
-			tool.set_weights(part.weights.slice(i * 4, i * 4 + 4))
-			_add_vertex(tool, part, i, at, PLAIN)
+		var box: AABB = _box(name)
+		var band: Callable = _band(&"escort", name)
+		for first: int in range(0, part.points.size(), 3):
+			var mark: Color = _mark_of(part, first, box, band)
+			for i: int in range(first, first + 3):
+				tool.set_bones(part.bones.slice(i * 4, i * 4 + 4))
+				tool.set_weights(part.weights.slice(i * 4, i * 4 + 4))
+				_add_vertex(tool, part, i, at, mark)
 	tool.set_bones([body, 0, 0, 0])
 	tool.set_weights([1.0, 0.0, 0.0, 0.0])
 	var head: AABB = _box(&"body")
@@ -169,15 +176,17 @@ func _build_hunter() -> void:
 	var tool: SurfaceTool = _start()
 	var turned: Basis = Basis(Vector3.UP, PI)
 	var head: Transform3D = Transform3D(Basis(Vector3.RIGHT, -0.2) * turned * 0.46, Vector3(0, -0.02, -0.2))
-	_add(tool, &"body", head)
+	_add_banded(tool, &"body", head, _band(&"hunter", &"body"))
 	_add_eyes(tool, head, 1.5)
-	_add(tool, &"cannon", Transform3D(turned * Basis(Vector3.BACK, PI) * 0.5, Vector3(0, -0.33, -0.55)))
+	_add_banded(tool, &"cannon", Transform3D(turned * Basis(Vector3.BACK, PI) * 0.5, Vector3(0, -0.33, -0.55)), _band(&"hunter", &"cannon"))
 	for side: float in LEFT_OR_RIGHT:
 		var swept: Basis = Basis(Vector3.UP, -side * 0.75) * Basis(Vector3.BACK, -side * 0.2)
-		_add(tool, &"shield_l" if side < 0.0 else &"shield_r",
-				Transform3D(swept * _lying(side) * 0.62, Vector3(side * 0.95, -0.2, 0.3)))
+		var shield: StringName = &"shield_l" if side < 0.0 else &"shield_r"
+		_add_banded(tool, shield, Transform3D(swept * _lying(side) * 0.62, Vector3(side * 0.95, -0.2, 0.3)),
+				_band(&"hunter", shield))
 		var leg: Basis = Basis(Vector3.UP, side * 0.5) * Basis(Vector3.RIGHT, -0.75) * turned * 0.5
-		_add(tool, &"leg_l" if side < 0.0 else &"leg_r", Transform3D(leg, Vector3(side * 0.55, -0.22, 0.75)))
+		var limb: StringName = &"leg_l" if side < 0.0 else &"leg_r"
+		_add_banded(tool, limb, Transform3D(leg, Vector3(side * 0.55, -0.22, 0.75)), _band(&"hunter", limb))
 	_save_robot(tool, "hunter", 0.55, 0.1)
 
 
@@ -187,18 +196,43 @@ func _build_sniper() -> void:
 	var tool: SurfaceTool = _start()
 	var turned: Basis = Basis(Vector3.UP, PI)
 	var head: Transform3D = Transform3D(turned * 0.38, Vector3.ZERO)
-	_add(tool, &"body", head)
+	_add_banded(tool, &"body", head, _band(&"sniper", &"body"))
 	_add_eyes(tool, head, 1.4)
-	_add(tool, &"cannon", Transform3D(Basis.from_scale(Vector3(0.3, 0.3, 1.25)) * turned * Basis(Vector3.BACK, PI),
-			Vector3(0, -0.35, -1.0)))
+	_add_banded(tool, &"cannon", Transform3D(Basis.from_scale(Vector3(0.3, 0.3, 1.25)) * turned * Basis(Vector3.BACK, PI),
+			Vector3(0, -0.35, -1.0)), _band(&"sniper", &"cannon"))
 	_add_torus(tool, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, -0.35, -1.75)), 0.2, 0.34, GLOWING, PLAIN)
 	for side: float in LEFT_OR_RIGHT:
 		# One up and one down.
 		var upright: Basis = Basis(Vector3.BACK, PI / 2.0) * _lying(side)
-		_add(tool, &"shield_l" if side < 0.0 else &"shield_r",
-				Transform3D(upright * Basis.from_scale(Vector3.ONE * 0.6), Vector3(0, side * 1.15, 0.2)))
-		_add(tool, &"tank", Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * 0.55, Vector3(side * 0.55, 0.05, 0.25)))
+		var shield: StringName = &"shield_l" if side < 0.0 else &"shield_r"
+		_add_banded(tool, shield, Transform3D(upright * Basis.from_scale(Vector3.ONE * 0.6), Vector3(0, side * 1.15, 0.2)),
+				_band(&"sniper", shield))
+		_add_banded(tool, &"tank", Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * 0.55, Vector3(side * 0.55, 0.05, 0.25)),
+				_band(&"sniper", &"tank"))
 	_save_robot(tool, "sniper", 0.55, 0.1)
+
+
+## Where each special one wears its color: stripes and plates, about a quarter of it.
+func _band(kind: StringName, name: StringName) -> Callable:
+	var part: String = String(name).trim_suffix("_l").trim_suffix("_r")
+	match [kind, StringName(part)]:
+		[&"escort", &"shield"]:
+			return func(at: Vector3) -> bool: return at.y > 0.62 or (at.y > 0.26 and at.y < 0.38)
+		[&"escort", &"body"]:
+			return func(at: Vector3) -> bool: return at.y > 0.72
+		[&"hunter", &"shield"]:
+			return func(at: Vector3) -> bool: return at.y > 0.45 and at.y < 0.85
+		[&"hunter", &"body"]:
+			return func(at: Vector3) -> bool: return absf(at.x - 0.5) < 0.16 and at.y > 0.4
+		[&"hunter", &"leg"]:
+			return func(at: Vector3) -> bool: return at.y > 0.6 and at.y < 0.8
+		[&"sniper", &"shield"]:
+			return func(at: Vector3) -> bool: return at.y > 0.55
+		[&"sniper", &"cannon"]:
+			return func(at: Vector3) -> bool: return (at.z > 0.2 and at.z < 0.32) or (at.z > 0.55 and at.z < 0.67)
+		[&"sniper", &"body"], [&"sniper", &"tank"]:
+			return func(at: Vector3) -> bool: return at.y > 0.75
+	return func(_at: Vector3) -> bool: return false
 
 
 func _box(name: StringName) -> AABB:
@@ -294,7 +328,27 @@ func _build_pieces() -> void:
 		# Where it was in the robot.
 		pieces.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, _parts[name].center()))
 	_add_plate(pieces)
+	for kind: StringName in [&"escort", &"hunter", &"sniper"] as Array[StringName]:
+		for name: StringName in _parts:
+			if name != &"eyes":
+				_add_painted_piece(pieces, kind, name)
 	_save(pieces, "pieces")
+
+
+## The part as that special one wears it.
+func _add_painted_piece(pieces: MeshLibrary, kind: StringName, name: StringName) -> void:
+	var tool: SurfaceTool = _start()
+	_add_banded(tool, name, Transform3D.IDENTITY, _band(kind, name))
+	if name == &"body":
+		_add_eyes(tool, Transform3D.IDENTITY, 1.0)
+	var id: int = pieces.get_item_count()
+	pieces.create_item(id)
+	pieces.set_item_name(id, "%s_%s" % [kind, name])
+	var piece: ArrayMesh = ArrayMesh.new()
+	piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _reduce(_arrays(tool), PIECE_DETAIL))
+	piece.surface_set_material(0, _material)
+	pieces.set_item_mesh(id, piece)
+	pieces.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, _parts[name].center()))
 
 
 ## A shield as the guardian wears them: with the pale paint.
@@ -337,6 +391,29 @@ func _add_eyes(tool: SurfaceTool, body: Transform3D, size: float) -> void:
 	var grown: Transform3D = Transform3D(Basis.from_scale(Vector3(1.0, size, 1.0)), middle - Basis.from_scale(Vector3(1.0, size, 1.0)) * middle)
 	for i: int in eyes.points.size():
 		_add_vertex(tool, eyes, i, body * Transform3D(Basis.IDENTITY, -_parts[&"body"].center()) * grown, PLAIN)
+
+
+## The panels of a special one that wear its color: whole triangles of the part, chosen by
+## where their middle is in the box of the part, from 0 to 1 along each of its axes.
+func _add_banded(tool: SurfaceTool, name: StringName, at: Transform3D, band: Callable) -> void:
+	var part: Part = _parts[name]
+	var box: AABB = _box(name)
+	var placed: Transform3D = at * Transform3D(Basis.IDENTITY, -part.center())
+	for i: int in range(0, part.points.size(), 3):
+		var mark: Color = _mark_of(part, i, box, band)
+		for corner: int in 3:
+			_add_vertex(tool, part, i + corner, placed, mark)
+
+
+func _mark_of(part: Part, first: int, box: AABB, band: Callable) -> Color:
+	var middle: Vector3 = (part.points[first] + part.points[first + 1] + part.points[first + 2]) / 3.0
+	var at: Vector3 = (middle - box.position) / box.size.max(Vector3.ONE * 0.001)
+	var area: float = (part.points[first + 1] - part.points[first]).cross(part.points[first + 2] - part.points[first]).length()
+	_all_area += area
+	if not band.call(at):
+		return PLAIN
+	_accent_area += area
+	return PLATE
 
 
 func _add_vertex(tool: SurfaceTool, part: Part, i: int, at: Transform3D, mark: Color) -> void:
@@ -388,6 +465,10 @@ func _add_mesh(tool: SurfaceTool, mesh: PrimitiveMesh, at: Transform3D, uv: Vect
 ## shadow: the shadow pass costs as many triangles as the picture. The details are the
 ## parts of the triangles to keep.
 func _save_robot(tool: SurfaceTool, title: String, detail: float, shadow_detail: float) -> void:
+	if _all_area > 0.0:
+		print("%s: accent on %.0f %% of its banded parts" % [title, 100.0 * _accent_area / _all_area])
+	_all_area = 0.0
+	_accent_area = 0.0
 	var arrays: Array = _arrays(tool)
 	var seen: Array = _reduce(arrays, detail) if detail < 1.0 else arrays
 	# Where each vertex is before any bone moves it.
