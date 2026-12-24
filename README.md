@@ -144,6 +144,8 @@ tools/play_campaign.sh       # un robot juega la historia entera; sin argumentos
 
 `build.sh` verifica cada paquete, crea su `.sha256` y borra el resultado si algo falla. Cada paquete lleva dentro el commit del que sale, y `verify_builds.sh` rechaza los que no son del commit actual.
 
+En cada *push* y *pull request*, [GitHub Actions](.github/workflows/checks.yml) comprueba las licencias de los recursos, pasa las pruebas y exporta la versión de Windows y el paquete de datos de Android, sin ninguna clave y sin publicar nada.
+
 Al publicar, sube junto a los paquetes sus `.sha256` y los archivos `LICENSE` y `THIRD_PARTY_LICENSES.txt`, que `build.sh` deja también en `build/`.
 
 ### Firma del APK
