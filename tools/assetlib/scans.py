@@ -74,6 +74,33 @@ SOURCES = {
     PIPES: dict(author="Jorge Camacho", cell=(0, 2, 2, 1), texture="group01", erase=[], red=(0.55, 0.42, 0.18), fade=0.05),
     PIPES + "/2": dict(author="Jorge Camacho", cell=(0, 3, 2, 1), texture="group02", erase=[], red=(0.62, 0.42, 0.14), fade=0.05),
 }
+#: Each kind of debris has a clear coat of paint of its own, in sRGB: crates are blue, barrels green, cargo yellow
+#: and the large ones orange; the hoops of the barrels are white. Red is left for danger, and violet for robot scrap.
+BLUE, GREEN, YELLOW, ORANGE, WHITE = (0.13, 0.37, 0.64), (0.22, 0.48, 0.31), (0.78, 0.59, 0.14), (0.78, 0.39, 0.10), (0.76, 0.78, 0.81)
+#: Over which color, and what of it takes it: what is at least "least" bright, and at most "most" (trims, stripes,
+#: rubber and holes keep their own). "only": nothing but what was already of that warm color. "hoops": white bands,
+#: from and to which part of the height.
+HOOPS = ((0.24, 0.31), (0.69, 0.76))
+COATS = {
+    "metal_toolbox": dict(color=BLUE, least=0.16, most=0.62),
+    "vintage_spacecraft_instrument": dict(color=BLUE, least=0.2, most=0.66),
+    "industrial_pastic_container": dict(color=BLUE, least=0.16, most=0.75),
+    "Barrel_01": dict(color=GREEN, least=0.3, most=1.0, hoops=HOOPS),
+    "Barrel_02": dict(color=GREEN, least=0.16, most=0.6, hoops=HOOPS),
+    "barrel_03": dict(color=GREEN, least=0.16, most=0.75, hoops=HOOPS),
+    "small_lpg_tank": dict(color=GREEN, least=0.12, most=1.0),
+    "utility_box_02": dict(color=YELLOW, least=0.2, most=0.62),
+    "portable_generator": dict(color=YELLOW, only=True),
+    "modular_airduct_circular_01": dict(color=YELLOW, least=0.3, most=0.62),
+    "utility_box_01": dict(color=ORANGE, least=0.2, most=0.6),
+    PIPES: dict(color=ORANGE, least=0.14, most=0.8),
+    PIPES + "/2": dict(color=ORANGE, least=0.14, most=0.8),
+}
+#: Bare metal where the paint is gone, which is only at the edges.
+BARE = (0.70, 0.72, 0.75)
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+#: Edges sharper than this, in degrees, get worn.
+SHARP = 38.0
 # The function of the package itself does not say the types of its arguments, and fails.
 _SIMPLIFY = ctypes.CDLL(meshoptimizer._loader.lib._name).meshopt_simplifyWithAttributes
 _SIMPLIFY.restype = ctypes.c_size_t
@@ -290,11 +317,138 @@ def texture_of(root, name, kind):
     return next(p for p in sorted(folder.iterdir()) if p.name.endswith(tail) and how.get("texture", "") in p.name)
 
 
-def atlases(root):
+def _cells():
+    """By material, its place in the atlases, as SOURCES names it."""
+    return {name.replace("/2", "_group02") if "/" in name else name: name for name in SOURCES} | {f"{PIPES}_group01": PIPES}
+
+
+def _line(mask, a, b, wide):
+    """Marks what is at most "wide" pixels away from the segment."""
+    size = mask.shape[0]
+    low = np.maximum(np.floor(np.minimum(a, b) - wide).astype(int), 0)
+    high = np.minimum(np.ceil(np.maximum(a, b) + wide).astype(int) + 1, size)
+    if (high <= low).any():
+        return
+    x, y = np.meshgrid(np.arange(low[0], high[0]) + 0.5, np.arange(low[1], high[1]) + 0.5)
+    along = b - a
+    t = np.clip(((x - a[0]) * along[0] + (y - a[1]) * along[1]) / max(along @ along, 1e-9), 0, 1)
+    near = np.clip(1.0 - np.hypot(x - a[0] - t * along[0], y - a[1] - t * along[1]) / wide, 0, 1)
+    area = mask[low[1]:high[1], low[0]:high[0]]
+    np.maximum(area, near, out=area)
+
+
+def _sharp_edges(mask, part, wide):
+    """Over the texture of a model, where its outer edges are."""
+    size = mask.shape[0]
+    _, where = np.unique(np.round(part.p, 4), axis=0, return_inverse=True)
+    corners = where.reshape(-1)[part.tris]
+    sides = part.p[part.tris]
+    normals = np.cross(sides[:, 1] - sides[:, 0], sides[:, 2] - sides[:, 0])
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-12
+    edges = {}
+    for triangle, three in enumerate(corners):
+        for k in range(3):
+            a, b = three[k], three[(k + 1) % 3]
+            if a != b:
+                edges.setdefault((min(a, b), max(a, b)), []).append((triangle, k))
+    cosine = np.cos(np.radians(SHARP))
+    for found in edges.values():
+        if len(found) != 2:
+            continue
+        (first, k), (second, j) = found
+        opposite = sides[second][(j + 2) % 3]
+        # Only those that stick out: paint does not wear inside a corner.
+        if normals[first] @ normals[second] > cosine or normals[first] @ (opposite - sides[first][k]) > 0:
+            continue
+        for triangle, side in found:
+            uv = np.clip(part.uv[part.tris[triangle]], 0, 1) * size
+            _line(mask, uv[side], uv[(side + 1) % 3], wide)
+
+
+def _heights(out, part, top):
+    """Over the texture of a model, how high each point is, from 0 to 1."""
+    size = out.shape[0]
+    for tri in part.tris:
+        uv, y = np.clip(part.uv[tri], 0, 1) * size, part.p[tri, 1] / top
+        low = np.maximum(np.floor(uv.min(0) - 1).astype(int), 0)
+        high = np.minimum(np.ceil(uv.max(0) + 1).astype(int), size)
+        (ax, ay), (bx, by), (cx, cy) = uv
+        area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+        if abs(area) < 1e-9 or (high <= low).any():
+            continue
+        x, yy = np.meshgrid(np.arange(low[0], high[0]) + 0.5, np.arange(low[1], high[1]) + 0.5)
+        v = ((x - ax) * (cy - ay) - (cx - ax) * (yy - ay)) / area
+        w = ((bx - ax) * (yy - ay) - (x - ax) * (by - ay)) / area
+        inside = (v >= -0.05) & (w >= -0.05) & (v + w <= 1.05)
+        value = y[0] + v * (y[1] - y[0]) + w * (y[2] - y[0])
+        out[low[1]:high[1], low[0]:high[0]][inside] = value[inside]
+
+
+def _marks(sources):
+    """By source, over its texture: where its edges are, and for the ones with hoops, how high each point is."""
+    cells, edges, heights = _cells(), {}, {}
+    for make, matrix, _, _ in MODELS.values():
+        parts = standing(placed(make(sources), matrix))
+        top = max(part.p[:, 1].max() for part in parts)
+        for part in parts:
+            name = cells.get(part.material)
+            if name is None or name not in COATS:
+                continue
+            size = SOURCES[name]["cell"][3] * 512
+            mask = edges.setdefault(name, np.zeros((size, size)))
+            _sharp_edges(mask, part, 4.0)
+            if "hoops" in COATS[name]:
+                _heights(heights.setdefault(name, np.full((size, size), -1.0)), part, top)
+    return edges, heights
+
+
+def _coated(pictures, how, edge, height, rng):
+    """pictures: albedo and ORM, from 0 to 1. Paints them anew, with what the old ones had that is fine: scratches,
+    lines and shade, but no stains. Only the edges are worn down to the metal."""
+    albedo, orm = pictures["albedo"], pictures["orm"]
+    size = albedo.shape[0]
+    light = albedo @ LUMA
+    if how.get("only"):
+        paint = ((albedo[..., 2] < albedo[..., 0] * 0.6) & (albedo[..., 0] > 0.3) & (albedo[..., 1] > albedo[..., 0] * 0.55))
+    else:
+        paint = (light > how["least"]) & (light < how["most"])
+        # Warning signs keep their yellow, and stripes their orange.
+        paint &= ~((albedo[..., 2] < albedo[..., 0] * 0.45) & (light > 0.45))
+    paint = ndimage.gaussian_filter(ndimage.binary_opening(paint).astype(float), 0.8)
+    broad = ndimage.gaussian_filter(light, size / 64)
+    fine = np.clip(light - ndimage.gaussian_filter(light, 2.5), -0.12, 0.12)
+    usual = np.median(light[paint > 0.5]) if (paint > 0.5).any() else 0.4
+    shade = np.clip((broad / max(usual, 0.05)) ** 0.35, 0.74, 1.12) + fine * 1.4
+    color = np.broadcast_to(np.array(how["color"]), albedo.shape).copy()
+    if height is not None:
+        for low, high in how["hoops"]:
+            color[(height > low) & (height < high)] = WHITE
+    # What is not painted keeps half of its rust.
+    gray = light[..., None]
+    rust = np.clip((albedo[..., 0] - albedo[..., 2]) / (albedo.max(2) + 1e-3) * 2.5 - 0.3, 0, 1)[..., None]
+    albedo = albedo + (gray - albedo) * rust * 0.55
+    albedo = albedo + (color * shade[..., None] - albedo) * paint[..., None]
+    # Smooth paint, that shines; the metal that shows, too.
+    orm[..., 1] += (np.clip(0.34 - fine * 1.2, 0.2, 0.5) - orm[..., 1]) * paint
+    orm[..., 1] *= 1.0 - (1.0 - paint) * 0.15
+    orm[..., 2] += (0.12 - orm[..., 2]) * paint
+    grain = ndimage.gaussian_filter(rng.random((size, size)), 2.0)
+    grain = (grain - grain.mean()) / (grain.std() + 1e-9)
+    worn = np.clip((edge * (0.7 + 0.45 * grain) - 0.42) * 3.5, 0, 1) * paint
+    albedo += (np.array(BARE) * (0.9 + fine[..., None] * 2) - albedo) * worn[..., None]
+    orm[..., 1] += (0.3 - orm[..., 1]) * worn
+    orm[..., 2] += (0.7 - orm[..., 2]) * worn
+    pictures["albedo"] = np.clip(albedo, 0, 1)
+
+
+def atlases(root, sources):
     """Two pictures of each kind."""
+    edges, heights = _marks(sources)
     result = {(index, kind): np.zeros((ATLAS, ATLAS, 3), np.uint8) for index in (0, 1) for kind in KINDS}
     for name, how in SOURCES.items():
         index, column, row, cells = how["cell"]
+        size, x, y = cells * 512, column * 512, row * 512
+        pictures = {}
         for kind in KINDS:
             pixels = np.asarray(Image.open(texture_of(root, name, kind)).convert("RGB").resize((1024, 1024)), float)
             pixels = _erase(pixels.copy(), how["erase"], np.random.default_rng(3))
@@ -306,9 +460,13 @@ def atlases(root):
                 pixels[..., 2] *= how.get("metal", 0.75)
             if kind == "albedo":
                 pixels = _paint(pixels / 255, how) * 255
-            size, x, y = cells * 512, column * 512, row * 512
             image = Image.fromarray(np.clip(np.round(pixels), 0, 255).astype(np.uint8))
-            result[index, kind][y:y + size, x:x + size] = np.asarray(image.resize((size, size), Image.LANCZOS))
+            pictures[kind] = np.asarray(image.resize((size, size), Image.LANCZOS), float) / 255
+        if name in COATS:
+            _coated(pictures, COATS[name], edges.get(name, np.zeros((size, size))), heights.get(name),
+                    np.random.default_rng(7))
+        for kind in KINDS:
+            result[index, kind][y:y + size, x:x + size] = np.clip(np.round(pictures[kind] * 255), 0, 255).astype(np.uint8)
     return result
 
 

@@ -38,7 +38,7 @@ uniform float fire_lost = 0.0;
 const float LIGHT_RANGE = 6.0;
 const float LIGHT_GAMMA = 2.2;
 /// Under 1, the metals keep some of their own color: they reflect only a panorama.
-const float METAL_DARKNESS = 0.88;
+const float METAL_DARKNESS = 0.82;
 #ifdef CHEAP
 // Without relief, they would shine all at once.
 const float MAX_REFLECTION = 0.8;
@@ -81,11 +81,11 @@ vec3 use(inout vec3 albedo, inout vec3 orm, vec3 bump, vec3 place, vec3 plain, f
 	float foot = 0.0;
 	float streaks = 0.0;
 	// People walk on it: it is polished rather than dirty.
-	const float DUST = 0.6;
+	const float DUST = 0.2;
 #else
-	float foot = exp(-max(place.y, 0.0) / FOOT) * (1.0 - abs(plain.y));
-	float streaks = stains.a * (1.0 - abs(plain.y));
-	const float DUST = 1.0;
+	float foot = exp(-max(place.y, 0.0) / FOOT) * (1.0 - abs(plain.y)) * 0.5;
+	float streaks = stains.a * (1.0 - abs(plain.y)) * 0.25;
+	const float DUST = 0.3;
 #endif
 	float near = 1.0 - smoothstep(WEAR_NEAR, WEAR_FAR, away);
 	vec4 wear = vec4(0.0, 0.5, 0.0, 0.3);
@@ -101,16 +101,17 @@ vec3 use(inout vec3 albedo, inout vec3 orm, vec3 bump, vec3 place, vec3 plain, f
 	// Paint chips where things hit it; a metal without paint only gets scratched.
 	float edge = clamp(length(bump.xy) * 1.6 - 0.12, 0.0, 1.0);
 	float paint = 1.0 - smoothstep(0.45, 0.8, orm.b);
-	float bare = (-0.04 + 0.3 * edge + 0.12 * foot + 0.45 * (patches - 0.4)) * used;
+	float bare = (-0.06 + 0.3 * edge + 0.06 * foot + 0.1 * (patches - 0.4)) * used;
 	float chip = chipped(wear, clamp(bare, 0.0, 0.6)) * paint * near;
 	float scratch = wear.r * (0.25 + 0.75 * patches);
-	float dirt = clamp(corner * (0.45 + 0.8 * wear.a) + foot * (0.3 + wear.a) + DUST * (1.0 - patches) * (0.15 + 0.6 * wear.g)
-			+ smoothstep(0.35, 1.0, wear.a) * 0.18 + streaks * 0.3, 0.0, 1.0);
+	// It is looked after: what is left is in the corners and at the foot of the walls, not in the open.
+	float dirt = clamp(corner * (0.25 + 0.4 * wear.a) + foot * (0.2 + wear.a) + DUST * (1.0 - patches) * (0.1 + 0.3 * wear.g)
+			+ smoothstep(0.5, 1.0, wear.a) * 0.04 + streaks * 0.2, 0.0, 1.0);
 	albedo = mix(albedo, BARE_METAL * (0.6 + 0.6 * wear.g), chip * 0.9);
 	albedo = mix(albedo, albedo * 1.5 + 0.03, scratch * 0.5);
 	albedo = mix(albedo, albedo * 0.3 + GRIME, dirt * 0.6 * (1.0 - chip * 0.6));
 	orm.b = mix(orm.b, 0.75, chip) * (1.0 - dirt * 0.6);
-	float rough = mix(orm.g, 0.38, chip * 0.8) * (0.5 + wear.g) * (1.25 - 0.5 * patches);
+	float rough = mix(orm.g, 0.3, chip * 0.8) * (0.8 + 0.3 * wear.g) * (1.0 - 0.12 * patches);
 	orm.g = clamp(mix(rough - scratch * 0.18, 0.88, dirt * 0.6), 0.08, 1.0);
 	return relief;
 }

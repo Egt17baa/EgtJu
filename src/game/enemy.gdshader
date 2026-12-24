@@ -150,7 +150,7 @@ void fragment() {
 		vec2 bump = texture(normal_map, UV).rg * 2.0 - 1.0;
 		float edge = clamp(length(bump) * 1.6 - 0.12, 0.0, 1.0);
 		float chip = chipped(wear, 0.1 + 0.25 * edge) * near;
-		float dirt = clamp((1.0 - orm.r) * (0.5 + wear.a) + wear.a * 0.3, 0.0, 1.0) * near;
+		float dirt = clamp((1.0 - orm.r) * (0.3 + 0.5 * wear.a) + wear.a * 0.08, 0.0, 1.0) * near;
 		ALBEDO = mix(ALBEDO, vec3(0.3, 0.31, 0.33) * (0.7 + 0.6 * wear.g), chip * 0.85);
 		ALBEDO = mix(ALBEDO, ALBEDO * 1.5 + 0.03, wear.r * near * 0.45);
 		ALBEDO *= 1.0 - 0.6 * dirt;

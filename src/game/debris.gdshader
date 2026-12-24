@@ -76,7 +76,7 @@ void fragment() {
 	}
 	vec3 color = texture(albedo_map, UV).rgb;
 	// Red is only for danger: here it becomes a dark steel.
-	float red = clamp((color.r - max(color.g * 2.6, color.b)) * 6.0, 0.0, 1.0);
+	float red = clamp((color.r - max(color.g * 4.5, color.b)) * 6.0, 0.0, 1.0);
 	color = mix(color, vec3(0.55, 0.62, 0.72) * (0.1 + color.r * 0.7), red);
 	// Clean and pale, as nothing of the wreck is.
 	color = mix(color, vec3(0.66, 0.69, 0.78) * (0.3 + 1.1 * max(color.r, max(color.g, color.b))), state.z * 0.8);
@@ -88,7 +88,7 @@ void fragment() {
 		// Their textures have the large marks; these are the ones that are seen from a step away.
 		vec4 wear = read_wear(lay(place, step_x, step_y, cross(step_x, step_y), WEAR_METRES));
 		color = mix(color, color * 1.5 + 0.03, wear.r * near * 0.4);
-		color *= 1.0 - 0.3 * wear.a * near;
+		color *= 1.0 - 0.12 * wear.a * near;
 		orm.g = clamp(orm.g * mix(1.0, 0.55 + 0.9 * wear.g, near) - wear.r * near * 0.12, 0.08, 1.0);
 	}
 	ALBEDO = color;

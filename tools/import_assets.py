@@ -410,7 +410,7 @@ def build_debris(downloads):
         writer.add_mesh(name, [(part, None) for part in parts])
         names |= {part.material for part in parts}
     materials = {}
-    for (index, kind), pixels in scans.atlases(downloads / "polyhaven").items():
+    for (index, kind), pixels in scans.atlases(downloads / "polyhaven", sources).items():
         path = HAVEN_OUT / "textures" / f"debris_{'ab'[index]}_{kind}.jpg"
         path.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(pixels).save(path, quality=92, subsampling=0, optimize=True)

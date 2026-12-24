@@ -29,19 +29,19 @@ const WEAR_NORMAL: Texture2D = preload("res://assets/ambientcg/wear_normal.png")
 # What all the levels share, so that they look like the same station. It is played on
 # phones, often in daylight: the middle of any view has to be around 70-110 of 255, with
 # less than 15% of it under 20. tools/luminance.py measures it on screenshots.
-const EXPOSURE: float = 2.1
+const EXPOSURE: float = 1.9
 ## Forward+ and its fog come out brighter than Mobile with the same light.
 const EXPOSURE_FORWARD_PLUS: float = 1.65
-const CONTRAST: float = 1.29
-const SATURATION: float = 1.16
+const CONTRAST: float = 1.31
+const SATURATION: float = 1.22
 ## Added to the light of the fixed parts, and strength of the panorama on what moves.
 ## The glowing parts were tuned with another exposure.
 const EMISSION: float = 0.6
 const FILL_COLOR: Color = Color(0.62, 0.8, 1.0)
-const FILL: float = 0.17
+const FILL: float = 0.23
 const AMBIENT: float = 1.15
-const FOG_COLOR: Color = Color(0.2, 0.25, 0.32)
-const FOG_DENSITY: float = 0.005
+const FOG_COLOR: Color = Color(0.13, 0.2, 0.32)
+const FOG_DENSITY: float = 0.0022
 const VOLUMETRIC_DENSITY: float = 0.0008
 
 static var _contact_mesh: QuadMesh
@@ -85,7 +85,7 @@ func _init(surroundings: Texture2D) -> void:
 	environment.glow_enabled = true
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	environment.glow_hdr_threshold = 1.0
-	environment.glow_bloom = 0.02
+	environment.glow_bloom = 0.025
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = SATURATION
 	var world: WorldEnvironment = WorldEnvironment.new()
@@ -172,7 +172,7 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	var is_high: bool = quality == SettingsData.Quality.HIGH
 	key.shadow_enabled = quality != SettingsData.Quality.LOW
 	environment.glow_enabled = quality != SettingsData.Quality.LOW
-	environment.glow_intensity = 0.7 if is_high else 0.6
+	environment.glow_intensity = 0.8 if is_high else 0.68
 	# The Mobile renderer has none of these.
 	var has_all: bool = is_high and _is_forward_plus()
 	environment.ssao_enabled = has_all
