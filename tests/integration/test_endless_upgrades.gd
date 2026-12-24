@@ -61,15 +61,12 @@ func test_it_is_worth_what_it_says_until_the_run_is_over() -> void:
 func test_the_story_keeps_its_own() -> void:
 	await _setup()
 	var campaign: CampaignDirector = _main.get("campaign")
-	campaign.upgrades.take(&"fast_legs")
-	campaign.data.record(campaign.model, campaign.upgrades)
 	_main.call("start_campaign")
 	campaign.model.restore({"step": &"cargo_2"})
 	campaign.upgrades.take(&"fast_legs")
 	campaign.data.record(campaign.model, campaign.upgrades)
 	campaign.retry()
 	check_eq(_player.base_speed, 10.0, "after a restart")
-	_session.wave_cleared.emit(2)
 	_teardown()
 
 
