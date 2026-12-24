@@ -63,6 +63,9 @@ const STEEL: Color = Color(0.36, 0.38, 0.41)
 const RIM: Color = Color(0.45, 0.68, 0.85)
 const ENEMY_MATERIAL: String = "res://assets/godot_tps_demo/materials/enemy.tres"
 
+## How fast whatever falls does it: less than 1 under low gravity. Of all of them.
+static var fall: float = 1.0
+
 static var _accents: Dictionary[Color, ShaderMaterial] = {}
 static var _glare_mesh: Mesh
 static var _beam_mesh: Mesh
@@ -83,6 +86,13 @@ var max_health: float = 40.0
 var health: float = max_health
 ## Multiplies the time that it warns before each attack.
 var warning: float = 1.0
+## How bright its eyes and outline are: more when the lamps are low. Set it once it is in
+## the tree.
+var lights: float = 1.0:
+	set(value):
+		lights = value
+		_is_faint = false
+		_skin.set_instance_shader_parameter(&"power", lights)
 ## Of the fight that it comes to. Set it before anything touches it.
 var difficulty: Difficulty = Difficulty.new():
 	set(value):
@@ -246,7 +256,7 @@ func _flicker(delta: float) -> void:
 		is_faint = false
 	if is_faint != _is_faint:
 		_is_faint = is_faint
-		_skin.set_instance_shader_parameter(&"power", FAINT if is_faint else 1.0)
+		_skin.set_instance_shader_parameter(&"power", lights * (FAINT if is_faint else 1.0))
 
 
 ## What a hit takes away.

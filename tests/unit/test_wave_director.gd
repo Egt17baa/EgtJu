@@ -111,7 +111,7 @@ func test_it_tells_the_wave_that_is_over_as_its_break_begins() -> void:
 	check_eq(director.cleared, 0, "somebody is left")
 	director.tick(STEP, 0)
 	check_eq([director.cleared, director.wave], [1, 1])
-	check_eq(range(1, 7).filter(WaveDirector.gives_upgrade), [2, 4, 6])
+	check_eq(range(1, 7).filter(WaveDirector.gives_upgrade), [2, 4, 5, 6])
 
 
 func test_the_special_ones_come_one_kind_at_a_time_and_two_at_most() -> void:

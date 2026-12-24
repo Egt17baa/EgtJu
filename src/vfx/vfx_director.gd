@@ -904,7 +904,13 @@ func _start_warm_up() -> void:
 	var mark: GoalMark = GoalMark.new()
 	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone, mark,
 			_light_outside()]
-	var enemies: Array[Enemy] = [Drone.new(), Walker.new(), Guardian.new()]
+	var enemies: Array[Enemy] = [Drone.new(), Walker.new(), Guardian.new(), Miniboss.new()]
+	# What the special waves draw: the halos of a blackout, and a piece of the rain on its own.
+	for mesh: Mesh in [WaveEvents.beacon_mesh(), Debris.variant_mesh(Debris.Kind.CARGO)] as Array[Mesh]:
+		var part: MeshInstance3D = MeshInstance3D.new()
+		part.mesh = mesh
+		part.position = at + Vector3.FORWARD * 3.0
+		dummies.append(part)
 	for enemy: Enemy in enemies:
 		enemy.player = player
 		enemy.position = at + Vector3.FORWARD * 6.0

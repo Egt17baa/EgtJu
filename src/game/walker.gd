@@ -103,6 +103,8 @@ const JOLT_DAMPING: float = 15.0
 const LOOSE: float = 0.55
 
 var state: State = State.FALLING
+## How large it is, from the usual one. Set it before it enters the tree.
+var size: float = 1.0
 ## The first one that the player ever meets: nothing stops it until it has shown how it
 ## warns and shoots.
 var is_lesson: bool = false
@@ -164,12 +166,12 @@ func _ready() -> void:
 	collision_layer = 0
 	collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 	var body: SphereShape3D = SphereShape3D.new()
-	body.radius = RADIUS
-	_add_shape(self, body, Transform3D(Basis.IDENTITY, Vector3.UP * (RADIUS - CENTER)))
+	body.radius = RADIUS * size
+	_add_shape(self, body, Transform3D(Basis.IDENTITY, Vector3.UP * (RADIUS * size - _height())))
 	_hit_body = _add_hit_body(false)
 	var torso: BoxShape3D = BoxShape3D.new()
-	torso.size = Vector3(3.3, 2.2, 1.9)
-	_add_shape(_hit_body, torso, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1)))
+	torso.size = Vector3(3.3, 2.2, 1.9) * size
+	_add_shape(_hit_body, torso, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.1 * size)))
 	_build_rig()
 	_turn_towards(player.global_position, INF, 1.0)
 	_play(&"Idle-cycle")
@@ -367,10 +369,10 @@ func _fall(delta: float) -> void:
 	var dodge: Vector3 = Vector3.ZERO
 	if away.length() < LANDING_SPACE:
 		dodge = (away.normalized() if away.length() > 0.01 else global_basis.z) * LANDING_DODGE
-	velocity = Vector3(dodge.x, maxf(velocity.y - GRAVITY * delta, -FALL_SPEED), dodge.z)
+	velocity = Vector3(dodge.x, maxf(velocity.y - GRAVITY * fall * delta, -FALL_SPEED * fall), dodge.z)
 	move_and_slide()
 	if is_on_floor():
-		stepped.emit(global_position + Vector3.DOWN * CENTER, 1.0)
+		stepped.emit(global_position + Vector3.DOWN * _height(), 1.0)
 		_enter(State.LANDING)
 
 
@@ -383,7 +385,7 @@ func _become_solid() -> void:
 		_hit_body.collision_layer = Debris.LAYER_TARGET
 	elif _hit_body.collision_layer & LAYER_BULK == 0:
 		var gap: Vector3 = player.global_position - global_position
-		if Vector2(gap.x, gap.z).length() > PERSONAL_SPACE:
+		if Vector2(gap.x, gap.z).length() > PERSONAL_SPACE * size:
 			_hit_body.collision_layer |= LAYER_BULK
 
 
@@ -427,9 +429,7 @@ func _walk(delta: float) -> void:
 	var has_view: bool = sees_player and distance < TOO_FAR
 	var has_arrived: bool = _next >= _way.size()
 	var walk: float = WALK_SECONDS * difficulty.rest
-	if can_fire and has_view and _walk_time > REST_SECONDS * difficulty.rest and (has_arrived or not _has_shot or is_bare() or _walk_time > walk) \
-			and _may_aim() and _has_turn(_warned(WARNING_SECONDS)):
-		_enter(State.AIMING)
+	if _try_attack(has_view, has_arrived):
 		return
 	if has_arrived or _walk_time > walk * 2.0:
 		# There is nothing to do here, or it is taking too long.
@@ -448,7 +448,7 @@ func _walk(delta: float) -> void:
 	var towards: Vector3 = offset.normalized()
 	# It walks as it turns, but not sideways.
 	var error: float = _turn_towards(global_position + towards, TURN_SPEED, delta)
-	var speed: float = SPEED * clampf(1.4 - error, 0.0, 1.0)
+	var speed: float = _walk_speed() * clampf(1.4 - error, 0.0, 1.0)
 	var to_player: Vector3 = player.global_position - global_position
 	to_player.y = 0.0
 	if to_player.length() < PERSONAL_SPACE and to_player.dot(towards) > 0.0:
@@ -465,6 +465,20 @@ func _walk(delta: float) -> void:
 		if _step_time > 1.0:
 			_step_time = 0.0
 			stepped.emit(global_position + Vector3.DOWN * CENTER, 0.12)
+
+
+## Starts to aim, if it is the time and its turn.
+func _try_attack(has_view: bool, has_arrived: bool) -> bool:
+	if not (can_fire and has_view and _walk_time > REST_SECONDS * difficulty.rest
+			and (has_arrived or not _has_shot or is_bare() or _walk_time > WALK_SECONDS * difficulty.rest)
+			and _may_aim() and _has_turn(_warned(WARNING_SECONDS))):
+		return false
+	_enter(State.AIMING)
+	return true
+
+
+func _walk_speed() -> float:
+	return SPEED
 
 
 func _take_aim(delta: float) -> void:
@@ -584,17 +598,22 @@ func _lose_shield() -> void:
 	_shields_lost += 1
 
 
+## Of its center, over the floor.
+func _height() -> float:
+	return CENTER * size
+
+
 func _muzzle() -> Vector3:
 	var turned: Basis = global_basis * Basis(Vector3.UP, _turret.yaw) * Basis(Vector3.RIGHT, _turret.pitch)
-	return global_position + global_basis * (TURRET + Vector3.DOWN * CENTER) + turned * MUZZLE
+	return global_position + global_basis * (TURRET * size + Vector3.DOWN * _height()) + turned * MUZZLE * size
 
 
 func _turn_turret(delta: float) -> void:
 	var target: Vector3 = _aim if _is_charging else player.vortex_center()
-	var local: Vector3 = (target - global_position) * global_basis - TURRET - Vector3.DOWN * CENTER
+	var local: Vector3 = (target - global_position) * global_basis - TURRET * size - Vector3.DOWN * _height()
 	var most: float = TURRET_SPEED * delta
 	_turret.yaw += clampf(angle_difference(_turret.yaw, atan2(-local.x, -local.z)), -most, most)
-	var up: float = atan2(local.y - MUZZLE.y, Vector2(local.x, local.z).length())
+	var up: float = atan2(local.y - MUZZLE.y * size, Vector2(local.x, local.z).length())
 	up = LOB_PITCH if _is_charging and _is_lob else clampf(up, -0.5, 0.6)
 	_turret.pitch = move_toward(_turret.pitch, up, most)
 
@@ -619,7 +638,9 @@ func _build_rig() -> void:
 	_rig = ROBOT.instantiate()
 	# The model looks at +Z and has its origin on the floor.
 	_rig.rotation.y = PI
-	_rig.position.y = -CENTER
+	_rig.position.y = -_height()
+	if size != 1.0:
+		_rig.scale = Vector3.ONE * size
 	add_child(_rig)
 	_skeleton = _rig.get_node(^"Armature/Skeleton3D")
 	for part: Node in _skeleton.get_children():
@@ -631,7 +652,7 @@ func _build_rig() -> void:
 	_animator = _rig.get_node(^"AnimationPlayer")
 	# The game moves it, not its animation.
 	_animator.root_motion_track = ^"Armature/Skeleton3D:MASTER"
-	_shadow = Look.contact_shadow(Vector2(3.6, 3.0))
-	_shadow.position.y = Look.CONTACT_HEIGHT - CENTER
+	_shadow = Look.contact_shadow(Vector2(3.6, 3.0) * size)
+	_shadow.position.y = Look.CONTACT_HEIGHT - _height()
 	_shadow.hide()
 	add_child(_shadow)

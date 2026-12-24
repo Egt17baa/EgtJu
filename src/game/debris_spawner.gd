@@ -63,6 +63,16 @@ func spawn_scrap(at: Vector3) -> void:
 	piece.angular_velocity = Vector3(_rng.randf_range(-9, 9), _rng.randf_range(-9, 9), _rng.randf_range(-9, 9))
 
 
+## A piece that is already on the floor there, at (x, z) of at. When the place is full it
+## takes the place of the loose piece farthest from the player.
+func drop_at(kind: Debris.Kind, at: Vector3) -> Debris:
+	if _count() >= max_count:
+		_remove_farthest_loose()
+	var piece: Debris = Debris.create(kind)
+	_place(piece, Vector3(at.x, piece.size.y / 2.0 + 0.02, at.z))
+	return piece
+
+
 ## All new, for a new place. The vortex must have let go of its pieces.
 func restock() -> void:
 	for piece: Node in get_children():

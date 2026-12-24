@@ -375,7 +375,7 @@ func _on_shot_fired(shot: Projectile) -> void:
 		&"Walker":
 			play(&"cannon", from, 2.0, 1.1, false, AudioMix.SHOTS)
 			play(&"robot_shot", from, -11.0, 1.0)
-		&"Guardian":
+		&"Guardian", &"Miniboss":
 			play(&"cannon", from, 1.0, 0.8, false, AudioMix.SHOTS)
 			play(&"robot_shot", from, -9.0, 0.7)
 		_:

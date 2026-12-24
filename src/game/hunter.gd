@@ -185,7 +185,7 @@ func _fall(delta: float) -> void:
 	var dodge: Vector3 = Vector3.ZERO
 	if away.length() < LANDING_SPACE:
 		dodge = (away.normalized() if away.length() > 0.01 else global_basis.z) * 10.0
-	velocity = Vector3(dodge.x, maxf(velocity.y - GRAVITY * delta, -FALL_SPEED), dodge.z)
+	velocity = Vector3(dodge.x, maxf(velocity.y - GRAVITY * fall * delta, -FALL_SPEED * fall), dodge.z)
 	move_and_slide()
 	if is_on_floor():
 		stepped.emit(global_position + Vector3.DOWN * CENTER, 0.5)

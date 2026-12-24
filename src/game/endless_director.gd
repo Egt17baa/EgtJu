@@ -16,6 +16,16 @@ const MEETINGS: Dictionary[StringName, Array] = {
 	&"escort": ["Escolta", "Su cúpula para lo de frente: rodéala, lanza algo pesado o derríbala antes"],
 	&"sniper": ["Tirador", "Apunta con una línea fina: no te quedes quieto, o guarda algo en órbita"],
 }
+## How long the banner of a special wave stays, and its name and one line of advice.
+const EVENT_SECONDS: float = 4.0
+const EVENTS: Dictionary[StringName, Array] = {
+	&"low_gravity": ["Gravedad baja", "La chatarra flota y vuela lejos, y todo cae despacio"],
+	&"blackout": ["Apagón parcial", "Las luces de los enemigos los delatan"],
+	&"rain": ["Lluvia de chatarra", "Sal de los círculos: lo que cae hiere a todos y es munición"],
+	&"swarm": ["Enjambre", "Muchos drones frágiles y rápidos: lanza sin parar"],
+}
+const BOSS_NAME: String = "Demoledor"
+const BOSS_ADVICE: String = "Arráncale las tres placas: debajo está su punto débil"
 ## Instead of an upgrade, once they have them all.
 const SPARE_HEALTH: float = 50.0
 
@@ -25,6 +35,7 @@ var upgrades: UpgradeModel = UpgradeModel.new()
 var menu: UpgradeMenu = UpgradeMenu.new()
 ## With nobody to ask: the first one of the offer.
 var answers_alone: bool = false
+var events: WaveEvents = WaveEvents.new()
 
 ## The kinds of this run that have been told, and those that wait to be.
 var _met: Array[StringName] = []
@@ -38,6 +49,9 @@ func _ready() -> void:
 	_rng.randomize()
 	menu.is_endless = true
 	menu.chosen.connect(_on_chosen)
+	events.session = session
+	add_child(events)
+	session.wave_started.connect(_on_wave_started)
 	session.wave_cleared.connect(_on_wave_cleared)
 	session.enemy_spawned.connect(_on_enemy_spawned)
 	session.restarted.connect(_on_restarted)
@@ -55,11 +69,22 @@ func _physics_process(delta: float) -> void:
 
 ## The first one of each kind of a run.
 func _on_enemy_spawned(enemy: Enemy) -> void:
+	if enemy is Miniboss and session.is_endless:
+		hud.show_boss(enemy, BOSS_NAME, Miniboss.COLOR.lightened(0.3))
 	var kind: StringName = &"escort" if enemy is Escort else &"hunter" if enemy is Hunter \
 			else &"sniper" if enemy is Sniper else &""
 	if session.is_endless and kind != &"" and kind not in _met:
 		_met.append(kind)
 		_waiting.append(kind)
+
+
+## In place of the banner of the wave.
+func _on_wave_started(_n: int) -> void:
+	var event: StringName = session.director.event
+	if session.is_endless and session.director.has_events and WaveDirector.is_boss_wave(session.director.wave):
+		hud.announce(BOSS_NAME, BOSS_ADVICE, EVENT_SECONDS)
+	elif session.is_endless and EVENTS.has(event):
+		hud.announce(EVENTS[event][0], EVENTS[event][1], EVENT_SECONDS)
 
 
 ## After whatever banner is on the screen.

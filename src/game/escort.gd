@@ -193,8 +193,8 @@ func _show_domes() -> void:
 		_links[i].visible = is_there and one != self and _shatter <= 0.0
 		if not is_there:
 			continue
-		var size: float = DOME_LARGE if one is Walker else DOME_SMALL
-		_domes[i].global_transform = Transform3D(Basis.looking_at(_front).scaled_local(Vector3.ONE * size),
+		var large: float = DOME_LARGE * (one as Walker).size if one is Walker else DOME_SMALL
+		_domes[i].global_transform = Transform3D(Basis.looking_at(_front).scaled_local(Vector3.ONE * large),
 				one.global_position)
 		if one != self:
 			var way: Vector3 = one.global_position - global_position

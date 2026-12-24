@@ -38,6 +38,10 @@ const KILL_POINTS: int = 100
 const MAX_RECORD: int = 1_000_000_000
 const SHOT_DAMAGE: float = 10.0
 const SCRAP_PER_ENEMY: int = 2
+## And heavy pieces, this far around where it broke.
+const BOSS_SCRAP: int = 8
+const BOSS_LOOT: Array[Debris.Kind] = [Debris.Kind.CARGO, Debris.Kind.BARREL, Debris.Kind.CAR, Debris.Kind.BARREL]
+const BOSS_LOOT_RING: float = 2.2
 ## Enemies come down from here, or from under the ceiling.
 const SPAWN_HEIGHT: float = 14.0
 const SPAWN_MIN_DISTANCE: float = 13.0
@@ -122,6 +126,7 @@ var _zones: Array[StrikeZone] = []
 ## Where the walkers and the guardian fit. Made when it is first needed in each place.
 var _ground: WalkGrid
 var _guardian_ground: WalkGrid
+var _boss_ground: WalkGrid
 ## Ticks until the physics knows the new place.
 var _settling: int = SETTLE_TICKS
 var _multi_kill: int = 0
@@ -203,6 +208,7 @@ func go_to(level: StringName) -> void:
 	arena = next
 	_ground = null
 	_guardian_ground = null
+	_boss_ground = null
 	_settling = SETTLE_TICKS
 	spawner.arena = next
 	spawner.restock()
@@ -266,6 +272,8 @@ func restart() -> void:
 	health = HealthModel.new()
 	score = ScoreModel.new()
 	director = WaveDirector.new()
+	director.has_events = is_endless
+	director.run_seed = _rng.randi()
 	is_over = false
 	is_new_record = false
 	hurt_cause = HurtCause.NONE
@@ -313,13 +321,14 @@ func spawn_drone(at: Vector3) -> Drone:
 	return spawn_enemy(&"drone", at) as Drone
 
 
-## kind: &"drone", &"walker", &"escort", &"hunter", &"sniper" or &"guardian". The only function that knows what each one
+## kind: &"drone", &"gnat" (a drone of a swarm), &"miniboss", &"walker", &"escort", &"hunter", &"sniper" or &"guardian". The only function that knows what each one
 ## is. warning multiplies the time that they warn before each attack. Without a position,
 ## it chooses one.
 func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1.0) -> Enemy:
 	var enemy: Enemy
 	# Before it is one of them.
-	var place: Vector3 = at if at.is_finite() or kind == &"guardian" else _spawn_place()
+	var place: Vector3 = at if at.is_finite() or kind == &"guardian" \
+			else _boss_place() if kind == &"miniboss" else _spawn_place()
 	match kind:
 		&"guardian":
 			enemy = _call_guardian()
@@ -331,6 +340,13 @@ func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1
 			enemy = Hunter.new()
 		&"sniper":
 			enemy = Sniper.new()
+		&"miniboss":
+			enemy = Miniboss.new()
+			@warning_ignore("integer_division")
+			(enemy as Miniboss).set_tier(director.wave / WaveDirector.BOSS_EVERY)
+		&"gnat":
+			enemy = Drone.new()
+			(enemy as Drone).make_gnat()
 		_:
 			enemy = Drone.new()
 	enemy.warning = warning
@@ -340,7 +356,7 @@ func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1
 	if enemy is Guardian:
 		(enemy as Guardian).fight()
 	else:
-		_introduce(enemy, ground())
+		_introduce(enemy, boss_ground() if enemy is Miniboss else ground())
 		enemy.position = place
 		add_child(enemy)
 	enemy_spawned.emit(enemy)
@@ -377,6 +393,20 @@ func ground() -> WalkGrid:
 	return _ground
 
 
+## The same for the miniboss, which needs more room.
+func boss_ground() -> WalkGrid:
+	if _boss_ground == null or _boss_ground.is_empty():
+		_boss_ground = _survey(arena.player_start().origin, Miniboss.BOSS_CLEARANCE)
+	return _boss_ground
+
+
+func _boss_place() -> Vector3:
+	var place: Vector3 = boss_ground().sample(_rng, player.global_position, SPAWN_MIN_DISTANCE, SPAWN_MAX_DISTANCE)
+	if not place.is_finite():
+		place = boss_ground().farthest(player.global_position)
+	return Place.below_ceiling(arena, place, SPAWN_HEIGHT)
+
+
 ## weight: how large it is seen.
 func fire(from: Vector3, direction: Vector3, weight: float = 1.0, damage: float = SHOT_DAMAGE,
 		speed: float = Projectile.SPEED) -> Projectile:
@@ -401,9 +431,11 @@ func _on_rammed(from: Vector3, amount: float) -> void:
 
 
 ## The floor turns red there, and bursts.
-func aim_strike(at: Vector3, radius: float, seconds: float, damage: float) -> void:
+func aim_strike(at: Vector3, radius: float, seconds: float, damage: float) -> StrikeZone:
 	var free: int = _zones.find_custom(func(one: StrikeZone) -> bool: return not one.is_active())
-	_zones[maxi(free, 0)].aim(at, radius, seconds, damage)
+	var zone: StrikeZone = _zones[maxi(free, 0)]
+	zone.aim(at, radius, seconds, damage)
+	return zone
 
 
 ## Any file that is missing, broken or absurd counts as no record.
@@ -511,7 +543,8 @@ func _introduce(enemy: Enemy, floor_plan: WalkGrid) -> void:
 	enemy.rng = _rng
 	enemy.died.connect(_on_enemy_died)
 	enemy.fired.connect(_on_enemy_fired.bind(enemy))
-	enemy.strike_aimed.connect(aim_strike)
+	enemy.strike_aimed.connect(func(at: Vector3, radius: float, seconds: float, damage: float) -> void:
+		aim_strike(at, radius, seconds, damage))
 	if enemy is Hunter:
 		(enemy as Hunter).rammed.connect(_on_rammed)
 
@@ -566,7 +599,9 @@ func _post() -> Vector3:
 
 ## The guardian can take a while: there must be something to launch at it.
 func _supply(delta: float) -> void:
-	if guardian == null or guardian not in enemies:
+	var is_boss_here: bool = (guardian != null and guardian in enemies) \
+			or enemies.any(func(enemy: Enemy) -> bool: return enemy is Miniboss)
+	if not is_boss_here:
 		return
 	_supply_time -= delta
 	if _supply_time > 0.0:
@@ -648,7 +683,11 @@ func _on_enemy_died(enemy: Enemy, position: Vector3) -> void:
 	var is_last: bool = director.is_last_enemy(enemies.size()) if is_endless \
 			else reserves == 0 and enemies.size() == 1
 	enemies.erase(enemy)
-	for i: int in SCRAP_PER_ENEMY:
+	if enemy is Miniboss:
+		for i: int in BOSS_LOOT.size():
+			var around: Vector3 = Vector3(BOSS_LOOT_RING, 0.0, 0.0).rotated(Vector3.UP, TAU * i / BOSS_LOOT.size())
+			spawner.drop_at.call_deferred(BOSS_LOOT[i], position + around)
+	for i: int in BOSS_SCRAP if enemy is Miniboss else SCRAP_PER_ENEMY:
 		# Later: in a full place it frees a piece, maybe the one now calling us.
 		spawner.spawn_scrap.call_deferred(position)
 	enemy_killed.emit(position, score.register_kill(KILL_POINTS), is_last)

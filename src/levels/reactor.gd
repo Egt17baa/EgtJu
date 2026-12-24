@@ -43,6 +43,8 @@ const SLEEP_SECONDS: float = 4.0
 const ASLEEP_LIGHT: float = 1.15
 const ASLEEP_KEY: Color = Color(0.8, 0.92, 1.0)
 const CORE_LAMP_ENERGY: float = 3.0
+## What is left of its lamps in a partial blackout. Never dark.
+const BLACKOUT_LIGHT: float = 0.5
 ## Where the sentinel stands before the cage, turned a little so that its light is seen, and
 ## who looks at it.
 const VISIT: Vector3 = Vector3(-1.5, 0.0, 4.6)
@@ -65,6 +67,13 @@ var dim: float = 0.0:
 	set(value):
 		if value != dim:
 			dim = value
+			_shine()
+
+## From 0 to 1, how far the partial blackout of the endless mode has gone.
+var blackout: float = 0.0:
+	set(value):
+		if value != blackout:
+			blackout = value
 			_shine()
 
 var _core_material: ShaderMaterial = ShaderMaterial.new()
@@ -283,11 +292,12 @@ func _shine() -> void:
 	_core_material.set_shader_parameter(&"asleep", _seen_sleep)
 	_dust_material.set_shader_parameter(&"asleep", _seen_sleep)
 	_halo_material.set_shader_parameter(&"strength", HALO_STRENGTH * fire)
-	_core_lamp.light_energy = CORE_LAMP_ENERGY * (1.0 - _seen_sleep)
+	var mains: float = lerpf(1.0, BLACKOUT_LIGHT, blackout)
+	_core_lamp.light_energy = CORE_LAMP_ENERGY * (1.0 - _seen_sleep) * mains
 	var light: float = 1.0 if _shot.is_empty() else FACE_LIGHT if _shot == &"vega_face" else SHOT_LIGHT
-	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep), 1.0 - 0.35 * weak)
+	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep) * mains, (1.0 - 0.35 * weak) * mains)
 	look.lose_fire(_seen_sleep)
-	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * weak)
+	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * weak) * mains
 	look.key.light_color = AMBER.lerp(Color.WHITE, 0.9).lerp(ASLEEP_KEY, _seen_sleep)
 
 

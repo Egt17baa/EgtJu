@@ -13,6 +13,10 @@ const BOSS_BAR_SIZE: Vector2 = Vector2(480, 12)
 const BACKING: float = 12.0
 const BARKS_GAP: float = 2.0
 const LOW_HEALTH: float = 30.0
+const NOTICE_TOP: float = 124.0
+## Where the bar of a boss goes under the score, and how much further down the banner then.
+const ENDLESS_BOSS_TOP: float = 132.0
+const BOSS_ROOM: float = 62.0
 
 const LOAD_RADIUS: float = 46.0
 ## The marks of where a hit came from, and of the enemies out of sight.
@@ -40,6 +44,9 @@ var objective: ObjectivePanel = ObjectivePanel.new()
 var goal: Vector3 = Vector3.INF
 
 var _boss: Enemy
+var _boss_color: Color = Color.WHITE
+## Under the score, in the endless mode.
+var _boss_top: float = MARGIN
 var _boss_name: Label
 var _area: SafeArea
 var _touch: TouchInput
@@ -162,8 +169,15 @@ func is_announcing() -> bool:
 
 
 ## With the health of the boss on top. null when there is none.
-func show_boss(boss: Enemy, title: String = "") -> void:
+func show_boss(boss: Enemy, title: String = "", color: Color = NeonTheme.speaker_color(&"guardian")) -> void:
 	_boss = boss
+	_boss_color = color
+	_boss_top = ENDLESS_BOSS_TOP if session.is_endless else MARGIN
+	_boss_name.add_theme_color_override(&"font_color", color)
+	_boss_name.offset_top = _boss_top + BOSS_BAR_SIZE.y + 2.0
+	# The banner goes under it.
+	_notice.offset_top = NOTICE_TOP + (BOSS_ROOM if boss != null and session.is_endless else 0.0)
+	_notice.offset_bottom = _notice.offset_top
 	_boss_name.text = title
 	_boss_name.visible = boss != null
 	barks.offset_top = MARGIN + (64.0 if boss != null else 0.0)
@@ -224,10 +238,10 @@ func _draw() -> void:
 		return
 	_draw_health_bar()
 	if _boss_name.visible and is_instance_valid(_boss):
-		var at: Vector2 = Vector2((_area.size.x - BOSS_BAR_SIZE.x) / 2.0, MARGIN)
+		var at: Vector2 = Vector2((_area.size.x - BOSS_BAR_SIZE.x) / 2.0, _boss_top)
 		_draw_backing(Rect2(at - Vector2(12, 12), BOSS_BAR_SIZE + Vector2(24, 48)))
 		_draw_bar(Rect2(_area.position + at, BOSS_BAR_SIZE), _boss.health / _boss.max_health,
-				NeonTheme.speaker_color(&"guardian"))
+				_boss_color)
 	_draw_crosshair()
 	_draw_enemies()
 	if _hurt_time > 0.0 and session.hurt_cause != GameSession.HurtCause.OVERLOAD:
@@ -348,7 +362,7 @@ func _add_notice() -> void:
 	_area.add_child(_notice)
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.offset_top = 124.0
+	_notice.offset_top = NOTICE_TOP
 	_notice.offset_bottom = _notice.offset_top
 	var column: VBoxContainer = VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE

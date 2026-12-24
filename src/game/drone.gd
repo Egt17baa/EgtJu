@@ -32,6 +32,13 @@ const MUZZLE: Vector3 = Vector3(0, -0.4, -0.75)
 ## It flies over the obstacles.
 const REACH: int = 5
 const BANK: float = 0.09
+## One of a swarm: smaller, weaker and faster than the usual one.
+const GNAT_HEALTH: float = 18.0
+const GNAT_SPEED: float = 1.5
+const GNAT_SIZE: float = 0.72
+const GNAT_DAMAGE: float = 0.6
+## Many shooting at once would be too much.
+const GNAT_REST: float = 1.5
 const WRECK_SCALE: float = 0.5
 const RECOIL: float = 0.55
 const RECOIL_RATE: float = 7.0
@@ -39,6 +46,8 @@ const RECOIL_RATE: float = 7.0
 const LOOSE: float = -0.55
 const LOOSE_SWING: float = 0.16
 
+## Set it with make_gnat().
+var is_gnat: bool = false
 var _reload: float = 0.0
 ## 1 or -1: which way it circles.
 var _side: float = 1.0
@@ -58,6 +67,15 @@ func _init() -> void:
 	shot_weight = 0.85
 
 
+## Before it gets its difficulty and enters the tree.
+func make_gnat() -> void:
+	is_gnat = true
+	max_health = GNAT_HEALTH
+	health = GNAT_HEALTH
+	shot_damage *= GNAT_DAMAGE
+	shot_weight = 0.6
+
+
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_layer = Debris.LAYER_TARGET
@@ -70,6 +88,8 @@ func _ready() -> void:
 	# So that those that come together do not shoot together.
 	_reload = randf() * 0.8
 	_model = _add_model(self, MESH, SHADOW)
+	if is_gnat:
+		_model.scale = Vector3.ONE * GNAT_SIZE
 	_turn_towards(player.global_position, INF, 1.0)
 
 
@@ -127,7 +147,7 @@ func _move(delta: float) -> void:
 	wanted += _separation(SEPARATION) * 1.5
 	wanted = wanted.limit_length()
 	wanted.y = clampf((HOVER_HEIGHT - global_position.y) * 1.5, -1.0, 1.0)
-	var speed: float = SPEED * (FLANKING if is_flanking else 1.0)
+	var speed: float = SPEED * (FLANKING if is_flanking else 1.0) * (GNAT_SPEED if is_gnat else 1.0)
 	velocity = velocity.move_toward(wanted.limit_length() * speed, ACCELERATION * delta)
 	move_and_slide()
 	# Blocked: turns around, unless it is already leaving.
@@ -142,7 +162,8 @@ func _update_gun(delta: float) -> void:
 	_reload += delta
 	if not _is_charging:
 		# It is not fair to shoot from where it cannot be seen.
-		var wait: float = (FIRE_INTERVAL - WARNING_SECONDS - (HASTE_SECONDS if is_bare() else 0.0)) * difficulty.rest
+		var wait: float = (FIRE_INTERVAL - WARNING_SECONDS - (HASTE_SECONDS if is_bare() else 0.0)) * difficulty.rest \
+				* (GNAT_REST if is_gnat else 1.0)
 		if _reload >= wait - 0.001 and sees_player and _has_turn(warning_seconds):
 			_reload = 0.0
 			_start_charging(warning_seconds)
