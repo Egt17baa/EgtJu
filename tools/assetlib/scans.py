@@ -1,4 +1,4 @@
-"""The debris: models of real things by Poly Haven, with few triangles and all in two atlases."""
+"""The debris: models of real things by Poly Haven, with few triangles and all in a few atlases."""
 import ctypes
 
 import meshoptimizer
@@ -10,7 +10,9 @@ from scipy.sparse import csgraph
 from . import bake, fetch, gltf, mesh
 from .gltf import Part, scaling, translation, turn
 
-ATLAS = 2048
+#: Side of each atlas. Not larger: the engine keeps, for each thread that loads, a buffer as large as the largest
+#: texture, and with atlases of 2048 those buffers took 24 MB of video memory.
+ATLAS = 1024
 KINDS = {"albedo": "diff", "normal": "nor_gl", "orm": "arm"}
 
 
@@ -38,7 +40,7 @@ LYING = pitch(-90)
 PIPES = "modular_industrial_pipes_01"
 
 #: What is made of each source: its author, the SHA-256 of what was downloaded, the texture, its
-#: place in the atlas (which one, column, row and size, in cells of 512), what is erased from it
+#: place in the atlases (which sheet, column, row and size, in cells of 512; each quarter of a sheet is an atlas), what is erased from it
 #: (labels, numbers and marks) its color and how much of a metal it is.
 #: Colors: "red" is what red paint becomes; "fade", how much color is lost; "tint" multiplies.
 SOURCES = {
@@ -441,10 +443,16 @@ def _coated(pictures, how, edge, height, rng):
     pictures["albedo"] = np.clip(albedo, 0, 1)
 
 
+def _atlas(how):
+    """The name of the atlas of a source, and its corner there, from 0 to 1."""
+    sheet, column, row, cells = how["cell"]
+    return f"debris_{'ab'[sheet]}{row // 2 * 2 + column // 2}", np.array([column % 2, row % 2]) / 2.0, cells / 2.0
+
+
 def atlases(root, sources):
-    """Two pictures of each kind."""
+    """By atlas and kind, its picture."""
     edges, heights = _marks(sources)
-    result = {(index, kind): np.zeros((ATLAS, ATLAS, 3), np.uint8) for index in (0, 1) for kind in KINDS}
+    result = {(index, kind): np.zeros((ATLAS * 2, ATLAS * 2, 3), np.uint8) for index in (0, 1) for kind in KINDS}
     for name, how in SOURCES.items():
         index, column, row, cells = how["cell"]
         size, x, y = cells * 512, column * 512, row * 512
@@ -467,26 +475,23 @@ def atlases(root, sources):
                     np.random.default_rng(7))
         for kind in KINDS:
             result[index, kind][y:y + size, x:x + size] = np.clip(np.round(pictures[kind] * 255), 0, 255).astype(np.uint8)
-    return result
+    return {(f"debris_{'ab'[index]}{quarter}", kind): sheet[quarter // 2 * ATLAS:][:ATLAS, quarter % 2 * ATLAS:][:, :ATLAS]
+            for (index, kind), sheet in result.items() for quarter in range(4)}
 
 
 def models(sources, log):
     """By name, the parts of each one, near and far. Their material is the atlas."""
-    cells = {}
-    for name, how in SOURCES.items():
-        index, column, row, size = how["cell"]
-        cells[name.replace("/2", "_group02") if "/" in name else name] = (index, np.array([column, row]) / 4.0, size / 4.0)
-    cells[f"{PIPES}_group01"] = cells[PIPES]
+    cells = {material: _atlas(SOURCES[name]) for material, name in _cells().items()}
     result = {}
     for name, (make, matrix, near, far) in MODELS.items():
         moved = []
         for part in standing(placed(make(sources), matrix)):
             if part.material in GLASS:
                 continue
-            index, corner, size = cells[part.material]
+            atlas, corner, size = cells[part.material]
             # A little inside, away from the neighbors in the atlas.
             uv = corner + (0.002 + np.clip(part.uv, 0, 1) * 0.996) * size
-            moved.append(Part(f"debris_{'ab'[index]}", part.p, part.n, uv, part.tris))
+            moved.append(Part(atlas, part.p, part.n, uv, part.tris))
         for kind, wanted in (("", near), ("_far", far)):
             joined = mesh.merge(moved)
             if len(joined) != 1:

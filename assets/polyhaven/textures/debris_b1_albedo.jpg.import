@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://08bic7ksmo8r"
-path.s3tc="res://.godot/imported/debris_a_albedo.jpg-cb88e7102c6f098b273f9be8c0502909.s3tc.ctex"
-path.etc2="res://.godot/imported/debris_a_albedo.jpg-cb88e7102c6f098b273f9be8c0502909.etc2.ctex"
+uid="uid://c0raf5qbl7fyg"
+path.s3tc="res://.godot/imported/debris_b1_albedo.jpg-a26eda54f83596ef4cc7baf704e579dd.s3tc.ctex"
+path.etc2="res://.godot/imported/debris_b1_albedo.jpg-a26eda54f83596ef4cc7baf704e579dd.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/polyhaven/textures/debris_a_albedo.jpg"
-dest_files=["res://.godot/imported/debris_a_albedo.jpg-cb88e7102c6f098b273f9be8c0502909.s3tc.ctex", "res://.godot/imported/debris_a_albedo.jpg-cb88e7102c6f098b273f9be8c0502909.etc2.ctex"]
+source_file="res://assets/polyhaven/textures/debris_b1_albedo.jpg"
+dest_files=["res://.godot/imported/debris_b1_albedo.jpg-a26eda54f83596ef4cc7baf704e579dd.s3tc.ctex", "res://.godot/imported/debris_b1_albedo.jpg-a26eda54f83596ef4cc7baf704e579dd.etc2.ctex"]
 
 [params]
 
@@ -41,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=2048
+process/size_limit=1024
 detect_3d/compress_to=0

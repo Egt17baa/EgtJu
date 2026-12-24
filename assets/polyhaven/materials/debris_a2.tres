@@ -1,11 +1,11 @@
 [gd_resource type="StandardMaterial3D" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/polyhaven/textures/debris_a_albedo.jpg" id="1"]
-[ext_resource type="Texture2D" path="res://assets/polyhaven/textures/debris_a_normal.jpg" id="2"]
-[ext_resource type="Texture2D" path="res://assets/polyhaven/textures/debris_a_orm.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/polyhaven/textures/debris_a2_albedo.jpg" id="1"]
+[ext_resource type="Texture2D" path="res://assets/polyhaven/textures/debris_a2_normal.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/polyhaven/textures/debris_a2_orm.jpg" id="3"]
 
 [resource]
-resource_name = "debris_a"
+resource_name = "debris_a2"
 albedo_texture = ExtResource("1")
 normal_texture = ExtResource("2")
 ao_texture = ExtResource("3")

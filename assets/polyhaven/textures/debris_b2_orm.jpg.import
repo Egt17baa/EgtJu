@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2kwo1uiqubuj"
-path.s3tc="res://.godot/imported/debris_a_normal.jpg-94d01dcf5c5a0480e00dfca1679ce42f.s3tc.ctex"
-path.etc2="res://.godot/imported/debris_a_normal.jpg-94d01dcf5c5a0480e00dfca1679ce42f.etc2.ctex"
+uid="uid://br8xmbbo36m1k"
+path.s3tc="res://.godot/imported/debris_b2_orm.jpg-b20f767b2c9961b5ee2145748aebf937.s3tc.ctex"
+path.etc2="res://.godot/imported/debris_b2_orm.jpg-b20f767b2c9961b5ee2145748aebf937.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/polyhaven/textures/debris_a_normal.jpg"
-dest_files=["res://.godot/imported/debris_a_normal.jpg-94d01dcf5c5a0480e00dfca1679ce42f.s3tc.ctex", "res://.godot/imported/debris_a_normal.jpg-94d01dcf5c5a0480e00dfca1679ce42f.etc2.ctex"]
+source_file="res://assets/polyhaven/textures/debris_b2_orm.jpg"
+dest_files=["res://.godot/imported/debris_b2_orm.jpg-b20f767b2c9961b5ee2145748aebf937.s3tc.ctex", "res://.godot/imported/debris_b2_orm.jpg-b20f767b2c9961b5ee2145748aebf937.etc2.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -41,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=2048
+process/size_limit=1024
 detect_3d/compress_to=0
