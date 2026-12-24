@@ -205,6 +205,9 @@ common/physics_interpolation=true
 
 [rendering]
 
+lights_and_shadows/contact_shadow/enabled=true
+lights_and_shadows/contact_shadow/shadow_length=2
+lights_and_shadows/multi_bounce_occlusion/enabled=true
 environment/defaults/default_clear_color=Color(0.02, 0.015, 0.06, 1)
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
@@ -216,4 +219,8 @@ anti_aliasing/quality/msaa_3d=1
 veil_depth={
 "type": "float",
 "value": 0.0
+}
+wear_near={
+"type": "float",
+"value": 9.0
 }

@@ -34,6 +34,14 @@ const SECTIONS: Array[Array] = [
 			+ "Licencia CC0 1.0, dominio público\n"
 			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
 			+ "Origen: https://quaternius.com/packs/modularscifimegakit.html"],
+	["Bidones, armarios, tuberías y demás objetos", "Modelos de Poly Haven, con licencia CC0 1.0, dominio público\n"
+			+ "Gracias a Mateusz Sadek, Michał Wiśniewski, Galo Benivegna, Jorge Camacho, Serhii Khromov, "
+			+ "Ulan Cabanilla, James Ray Cock y Riley Queen\n"
+			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
+			+ "Origen: https://polyhaven.com"],
+	["Arañazos, suciedad y desgaste", "Superficies de ambientCG, de Lennart Demes, con licencia CC0 1.0, dominio público\n"
+			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
+			+ "Origen: https://ambientcg.com"],
 	["Motor", "Godot Engine, licencia MIT\n"
 			+ "© 2014-presente, los colaboradores de Godot Engine\n"
 			+ "© 2007-2014, Juan Linietsky y Ariel Manzur\n"

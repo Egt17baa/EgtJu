@@ -1,0 +1,47 @@
+Models and textures of Poly Haven, dedicated to the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). See https://polyhaven.com/license
+From https://polyhaven.com, the glTF files with textures of 1K, on 24 December 2026.
+
+They are not as the authors published them. For Vórtice, tools/import_assets.py picked and joined some pieces,
+left them with fewer triangles, erased their labels, numbers and marks, changed their colors and put their
+textures together in two larger ones.
+
+What was taken. The SHA-256 is that of the list of the files, sorted by name, each with its SHA-256, as
+sha256sum writes it.
+
+- Metal Toolbox, by Mateusz Sadek
+  https://polyhaven.com/a/metal_toolbox
+  SHA-256: e87a2425164ee2dfc2c0df117f168a711dca22f2a6fe54f7b914a6b887820b89
+- Vintage Spacecraft Instrument, by Michał Wiśniewski
+  https://polyhaven.com/a/vintage_spacecraft_instrument
+  SHA-256: 71957eba4f6fcd1382f666b8af27f77a2f4b991ed1288ebc9d0ace14c61a6df1
+- Industrial Plastic Container, by Galo Benivegna
+  https://polyhaven.com/a/industrial_pastic_container
+  SHA-256: a7e0941a28125dc123f96d56813b642179f00497ceefd988f34fce42f01e7acf
+- Barrel_01, by Jorge Camacho
+  https://polyhaven.com/a/Barrel_01
+  SHA-256: 684b643da406f2022374bcfd9059829cdb19c935eb831a4132ff0f12d49ed332
+- Barrel 02, by Jorge Camacho
+  https://polyhaven.com/a/Barrel_02
+  SHA-256: 8eb27813c2f1d79a71ee9b1daa77d5e64086c8177601d58d1586e7d3d507745a
+- Barrel 03, by Serhii Khromov
+  https://polyhaven.com/a/barrel_03
+  SHA-256: 0355ba8103a391828a381e857dc231e729419aae604008e3e2ce05c8f3621065
+- Small Lpg Tank, by Ulan Cabanilla
+  https://polyhaven.com/a/small_lpg_tank
+  SHA-256: 116c5e67f78a41d16d5877bebcb011e7d6b6bc5ae558fdbb4b0c2e1719c7c516
+- Utility Box 01, by James Ray Cock
+  https://polyhaven.com/a/utility_box_01
+  SHA-256: 40d1222351b96d0b58452ab26d72d87a17e055db30fa0a30862e323f93c3468f
+- Utility Box 02, by James Ray Cock
+  https://polyhaven.com/a/utility_box_02
+  SHA-256: febf90489384c7d3a4f449aebf7ec1bf9b508a6849aa5984dad6a14c2a20945d
+- Portable Generator, by James Ray Cock
+  https://polyhaven.com/a/portable_generator
+  SHA-256: 2f5655cd78d6d501469922a41f159a9db9cdafdb5f903a4a0f03c81059a76b57
+- Modular Airduct Circular 01, by Riley Queen
+  https://polyhaven.com/a/modular_airduct_circular_01
+  SHA-256: 44a35bc83524e4d9c4c7b470d05469e40d8ac849d818ba62660f03e5e3efe7cc
+- Modular Industrial Pipes 01, by Jorge Camacho
+  https://polyhaven.com/a/modular_industrial_pipes_01
+  SHA-256: b8f0e8adb216623f7c6b2c1f6ee6ea24ff48c34b7a46613802b84a3c22965164

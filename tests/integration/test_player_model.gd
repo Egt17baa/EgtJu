@@ -421,6 +421,23 @@ func test_every_model_of_debris_fits_its_kind() -> void:
 	check(seen.values().min() >= 2, "each with more than one model")
 
 
+## They are real things, but there are many of them.
+func test_no_model_of_debris_is_heavy() -> void:
+	var materials: Dictionary[Material, bool] = {}
+	for index: int in Debris.VARIANTS.size():
+		var most: int = 3000 if Debris.VARIANTS[index]["kind"] == Debris.Kind.CAR else 1500
+		var near: Mesh = Debris.variant_mesh(index)
+		var far: Mesh = Debris.variant_mesh(index, true)
+		var title: String = Debris.VARIANTS[index]["model"]
+		check(near.get_faces().size() / 3 <= most, "%s: %d triangles" % [title, near.get_faces().size() / 3])
+		check(far.get_faces().size() <= near.get_faces().size(), "%s: no more of them from afar" % title)
+		check_eq(near.get_surface_count() + far.get_surface_count(), 2, "%s: one draw call each" % title)
+		check((near.get_aabb().size - far.get_aabb().size).abs()[(near.get_aabb().size - far.get_aabb().size).abs().max_axis_index()] < 0.12,
+				"%s: the same size from afar" % title)
+		materials[near.surface_get_material(0)] = true
+	check(materials.size() <= 3, "%d materials: two atlases and the robot" % materials.size())
+
+
 func test_all_the_debris_is_drawn_and_costs_little() -> void:
 	var view: DebrisView = DebrisView.new()
 	tree.root.add_child(view)
@@ -439,7 +456,7 @@ func test_all_the_debris_is_drawn_and_costs_little() -> void:
 	check(calls <= 31, "%d draw calls" % calls)
 	check_eq(_drawn_pieces(view), 40, "all of them")
 	var triangles: int = TriangleCount.whole(view)
-	check(triangles > 4000 and triangles <= 12000, "%d triangles with their shadows" % triangles)
+	check(triangles > 4000 and triangles <= 48000, "%d triangles with their shadows" % triangles)
 	Debris.active[7].free()
 	await _frames(2)
 	check_eq(_drawn_pieces(view), 39)

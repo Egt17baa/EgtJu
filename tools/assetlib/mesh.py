@@ -144,3 +144,16 @@ def bend(part, shift, squeeze):
     n = np.stack([part.n[:, 0] * np.cos(turned) + part.n[:, 2] * np.sin(turned), part.n[:, 1],
                   part.n[:, 2] * np.cos(turned) - part.n[:, 0] * np.sin(turned)], 1)
     return Part(part.material, p, n, part.uv, part.tris)
+
+
+def triangles(parts):
+    return sum(len(part.tris) for part in parts)
+
+
+def reduced(parts, wanted):
+    """With this many triangles at most. The simplifier can stop early, so it insists a bit more each time."""
+    for force in range(3, 11):
+        if wanted is None or triangles(parts) <= wanted:
+            break
+        parts = [simplify(part, 1.0 - wanted / triangles(parts), force) for part in parts]
+    return parts

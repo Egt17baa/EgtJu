@@ -11,6 +11,8 @@ const SECTION: String = "settings"
 const SAVE_SECONDS: float = 0.5
 ## By quality, from low to high.
 const RENDER_SCALES: Array[float] = [0.7, 0.85, 1.0]
+## How near the wear of what moves is seen, in metres: see wear.gdshaderinc.
+const WEAR_DEPTHS: Array[float] = [0.0, 7.0, 14.0]
 const SHADOW_SIZES: Array[int] = [1024, 2048, 4096]
 ## Not in medium, the one for phones: along with the effects that read the screen, it
 ## is the worst case for their GPUs. FXAA smooths the edges there.
@@ -101,6 +103,7 @@ func _apply_engine() -> void:
 	root.msaa_3d = MULTISAMPLING[data.quality]
 	root.screen_space_aa = SCREEN_SPACE_AA[data.quality]
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[data.quality], true)
+	RenderingServer.global_shader_parameter_set(&"wear_near", WEAR_DEPTHS[data.quality])
 	_apply_volume()
 
 

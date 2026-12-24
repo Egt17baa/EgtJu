@@ -6,6 +6,9 @@ const OWN: String = "vortice"
 ## What each folder holds, with the name that its authors gave it.
 const NAMES: Dictionary[String, Array] = {
 	"godot_tps_demo": ["Juan Linietsky", "Fernando Miguel Calabró", "Christian Fernando Perucchi", "GameTextures.com", "CC-BY 3.0"],
+	"polyhaven": ["Mateusz Sadek", "Michał Wiśniewski", "Galo Benivegna", "Jorge Camacho", "Serhii Khromov", "Ulan Cabanilla",
+			"James Ray Cock", "Riley Queen", "CC0 1.0"],
+	"ambientcg": ["Lennart Demes", "CC0 1.0"],
 	"quaternius": ["Quaternius", "Modular SciFi MegaKit", "CC0 1.0"],
 }
 

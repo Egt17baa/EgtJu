@@ -18,6 +18,8 @@ uniform vec3 pale_paint : source_color = vec3(0.86, 0.84, 0.78);
 // Closer than this to the camera, in metres, it is between it and the player, whom it must
 // not hide: see CameraRig. 0: nobody is hidden.
 global uniform float veil_depth;
+// Closer than this its paint is worn: see Settings. 0: never.
+global uniform float wear_near;
 
 // From 0 to 1: it is about to attack.
 instance uniform float alert = 0.0;
@@ -64,6 +66,9 @@ float clouds(vec3 at) {
 }
 
 #ifndef WRECK
+#include "res://src/levels/wear.gdshaderinc"
+const float WEAR_METRES = 1.5;
+
 // The metal gives inwards.
 vec3 dent(vec4 mark, vec3 from) {
 	float near = smoothstep(mark.w, 0.0, distance(from, mark.xyz));
@@ -135,7 +140,24 @@ void fragment() {
 	ALBEDO = mix(base * 1.7, repainted, paint * paint_kind);
 	AO = orm.r;
 	ROUGHNESS = mix(orm.g, 0.5, paint_kind * COLOR.g * paint);
-	METALLIC = orm.b * 0.5;
+	METALLIC = orm.b * 0.6;
+#ifndef WRECK
+	vec3 step_x = dFdx(place);
+	vec3 step_y = dFdy(place);
+	float near = 1.0 - smoothstep(wear_near * 0.5, wear_near, -VERTEX.z);
+	if (near > 0.0 && wear_near > 0.0) {
+		vec4 wear = read_wear(lay(place, step_x, step_y, cross(step_x, step_y), WEAR_METRES));
+		vec2 bump = texture(normal_map, UV).rg * 2.0 - 1.0;
+		float edge = clamp(length(bump) * 1.6 - 0.12, 0.0, 1.0);
+		float chip = chipped(wear, 0.1 + 0.25 * edge) * near;
+		float dirt = clamp((1.0 - orm.r) * (0.5 + wear.a) + wear.a * 0.3, 0.0, 1.0) * near;
+		ALBEDO = mix(ALBEDO, vec3(0.3, 0.31, 0.33) * (0.7 + 0.6 * wear.g), chip * 0.85);
+		ALBEDO = mix(ALBEDO, ALBEDO * 1.5 + 0.03, wear.r * near * 0.45);
+		ALBEDO *= 1.0 - 0.6 * dirt;
+		METALLIC = mix(METALLIC, 0.85, chip);
+		ROUGHNESS = clamp(mix(ROUGHNESS, 0.36, chip) * mix(1.0, 0.5 + wear.g, near) + dirt * 0.25, 0.1, 1.0);
+	}
+#endif
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 
 	float glow = texture(emission_map, UV).b;
@@ -146,7 +168,9 @@ void fragment() {
 	ALBEDO *= 1.0 - is_core * 0.8;
 	// Before it shoots all of it burns red, most of all its outline.
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION += rim_color * 0.55 * rim * rim * rim * power * (1.0 - alert);
+	// It tells it from the room from afar; up close it would be the outline of a drawing.
+	float outline = mix(0.12, 0.55, smoothstep(3.0, 14.0, -VERTEX.z));
+	EMISSION += rim_color * outline * rim * rim * rim * power * (1.0 - alert);
 	EMISSION += alert_color * alert * alert * (0.1 + 1.4 * rim * rim) * (1.0 - is_core);
 	EMISSION += vec3(0.75, 0.9, 1.0) * flash * (0.03 + 0.4 * rim * rim);
 #ifdef WRECK

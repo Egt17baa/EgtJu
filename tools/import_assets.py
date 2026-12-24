@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Rebuilds assets/ from its sources: takes only what the game uses, and makes it lighter.
 
-    python3 -m pip install numpy pillow scipy embreex fast-simplification
+    python3 -m pip install numpy pillow scipy embreex fast-simplification meshoptimizer
     git clone https://github.com/godotengine/tps-demo       (at the commit in TPS_COMMIT)
     # and https://quaternius.com/packs/modularscifimegakit.html, unzipped
     python3 tools/import_assets.py --tps PATH --megakit PATH [--only props|characters|audio|LEVEL] [--draft]
+    python3 tools/import_assets.py --only debris|wear --downloads PATH
+
+The last two take their sources from the network, from polyhaven.com and ambientcg.com, unless they are
+already in the folder of downloads, and check that they are still the same.
 
 It needs ffmpeg too, for the audio.
 It writes the models, the reduced textures, the materials, the light baked for each level
@@ -21,7 +25,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import audio, bake, cargo_deck, dock, gltf, mesh, outside, play, reactor, surfaces  # noqa: E402
+from assetlib import audio, bake, cargo_deck, dock, fetch, gltf, mesh, outside, play, reactor, scans, surfaces, wear  # noqa: E402
 from assetlib.pieces import BACKING, FLOOR, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
@@ -53,6 +57,62 @@ tools/import_assets.py reduced them for Vórtice.
 ROOT = Path(__file__).resolve().parent.parent
 TPS_OUT = ROOT / "assets/godot_tps_demo"
 KIT_OUT = ROOT / "assets/quaternius"
+HAVEN_OUT = ROOT / "assets/polyhaven"
+SCAN_OUT = ROOT / "assets/ambientcg"
+DOWNLOADED = "24 December 2026"
+HAVEN_SOURCE = """Models and textures of Poly Haven, dedicated to the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). See https://polyhaven.com/license
+From https://polyhaven.com, the glTF files with textures of 1K, on {date}.
+
+They are not as the authors published them. For Vórtice, tools/import_assets.py picked and joined some pieces,
+left them with fewer triangles, erased their labels, numbers and marks, changed their colors and put their
+textures together in two larger ones.
+
+What was taken. The SHA-256 is that of the list of the files, sorted by name, each with its SHA-256, as
+sha256sum writes it.
+
+"""
+SCAN_SOURCE = """Textures of ambientCG, by Lennart Demes, dedicated to the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). See https://docs.ambientcg.com/license/
+From https://ambientcg.com, the packages 1K-JPG, on {date}.
+
+wear.png and wear_normal.png are made out of them for Vórtice by tools/import_assets.py: scratches, dirt,
+chips of paint and drips, one in each channel, and their relief.
+
+What was taken, with the SHA-256 of each zip:
+
+"""
+CC0 = """CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+
+The person who associated a work with this deed has dedicated the work to the public domain by waiving all of his
+or her rights to the work worldwide under copyright law, including all related and neighboring rights, to the
+extent allowed by law. You can copy, modify, distribute and perform the work, even for commercial purposes, all
+without asking permission.
+
+The full text is at https://creativecommons.org/publicdomain/zero/1.0/legalcode
+"""
+#: SHA-256 of what was downloaded, by its name at the source.
+SUMS = {
+    "metal_toolbox": "e87a2425164ee2dfc2c0df117f168a711dca22f2a6fe54f7b914a6b887820b89",
+    "vintage_spacecraft_instrument": "71957eba4f6fcd1382f666b8af27f77a2f4b991ed1288ebc9d0ace14c61a6df1",
+    "industrial_pastic_container": "a7e0941a28125dc123f96d56813b642179f00497ceefd988f34fce42f01e7acf",
+    "Barrel_01": "684b643da406f2022374bcfd9059829cdb19c935eb831a4132ff0f12d49ed332",
+    "Barrel_02": "8eb27813c2f1d79a71ee9b1daa77d5e64086c8177601d58d1586e7d3d507745a",
+    "barrel_03": "0355ba8103a391828a381e857dc231e729419aae604008e3e2ce05c8f3621065",
+    "small_lpg_tank": "116c5e67f78a41d16d5877bebcb011e7d6b6bc5ae558fdbb4b0c2e1719c7c516",
+    "utility_box_01": "40d1222351b96d0b58452ab26d72d87a17e055db30fa0a30862e323f93c3468f",
+    "utility_box_02": "febf90489384c7d3a4f449aebf7ec1bf9b508a6849aa5984dad6a14c2a20945d",
+    "portable_generator": "2f5655cd78d6d501469922a41f159a9db9cdafdb5f903a4a0f03c81059a76b57",
+    "modular_airduct_circular_01": "44a35bc83524e4d9c4c7b470d05469e40d8ac849d818ba62660f03e5e3efe7cc",
+    "modular_industrial_pipes_01": "b8f0e8adb216623f7c6b2c1f6ee6ea24ff48c34b7a46613802b84a3c22965164",
+    "Fingerprints002": "7fe5718d9cf635479e3220aed0bcedc2c1cbd71a40f20ae0c206b24d8b081497",
+    "PaintedMetal001": "3e766388832357cdb472102368ef4a237c7ce38a540eec7eb415869c7825d0db",
+    "PaintedMetal002": "9ab8bf4f8b9246e075804f582ad2da9d6a10188f78e749bd0d078e1c17e39154",
+    "PaintedMetal006": "2d142c777379f913d2b819dd33fb8b6999f5ec06dff9aeb1d0557c26c836554d",
+    "Scratches002": "4b20f9a08798c00fc01787c176a28de06896a77c5cf2ad7f3093a4fd18ab1091",
+    "SurfaceImperfections003": "9b3e0a617c6514da0bb3fd41e3be0a46a4261badad1d5b6d66e8a8594777df5d",
+    "SurfaceImperfections015": "c5e80884a2dbfa155b86aded24444dac186215f477161d1fde1ca305308f6a74",
+}
 
 PLAYER_ANIMATIONS = ("Idle-cycle", "Idlecombat-cycle", "running_nogun-cycle", "running_gun-cycle", "walking_nogun-cycle",
                      "strafe_left-cycle", "strafe_right-cycle", "strafe_front-cycle", "strafe_back-cycle",
@@ -62,37 +122,11 @@ PLAYER_ANIMATIONS = ("Idle-cycle", "Idlecombat-cycle", "running_nogun-cycle", "r
 ROBOT_ANIMATIONS = ("Idle-cycle", "Idle-Eyes", "Walk-cycle", "TurnLeft-cycle", "TurnRight-cycle", "Damage_heavy",
                     "Damage_take1", "Damage_take2", "Cannon_Fire_Recoil", "Cannon-D", "Cannon-L", "Cannon-N",
                     "Cannon-R", "Cannon-U")
-#: What can be lifted: the name in props.glb and the pieces of the demo. All stand on y = 0.
-#: The red ones stay out: in the game, only what is dangerous is red.
-PROPS = {
-    "crate_blue": ("prop_cargobox5a.019",),
-    "crate_dark": ("prop_cargobox3.021",),
-    "crate_green": ("prop_cargobox4.019", "prop_cargobox3lid.020"),
-    "case_yellow": ("prop_smallbox1.002",), "case_white": ("prop_smallbox4.010",),
-    "barrel_blue": ("prop_barrel3.013",), "barrel_green": ("prop_barrel2.006",),
-    "tank_orange": ("prop_gastank3.020",), "tank_gray": ("prop_gastank1.018",),
-    "light_stick": ("prop_lightstick.008",),
-    "crate_small": ("prop_cargobox2.009", "prop_cargobox2door1.010", "prop_cargobox2door2.013"),
-    "lift": ("prop_cargolift.002",), "panel": ("prop_cargobox2door1.010",),
-}
-#: More of them, from other files of the demo.
-MORE_PROPS = {
-    "forklift": ("level/forklift/flying_forklift.glb", "BlueFlyingForklift"),
-    "robot_plate": ("enemies/red_robot/parts/part_shield.glb", "EvilRoboShield"),
-}
-#: Triangles left in the props. Up to 40 of them are seen at once.
-PROP_TRIANGLES = {
-    "crate_blue": 380, "crate_dark": 500, "crate_green": 380, "crate_small": 340, "case_yellow": 300,
-    "barrel_blue": 240, "barrel_green": 240, "tank_orange": 220, "tank_gray": 220, "lift": 560, "forklift": 820,
-    "robot_plate": 260,
-}
-#: The debris has another version of these, "_far", for what is far from the camera. With fewer than
-#: this, the textures of the ones with many small parts get scrambled.
-FAR_TRIANGLES = 110
-FAR_TRIANGLES_OF = {
-    "case_yellow": 230, "crate_small": 200, "crate_dark": 300, "crate_blue": 240, "lift": 340, "forklift": 420,
-}
-NOT_DEBRIS = ("light_stick",)
+#: What can be lifted and is a piece of a robot: the name in props.glb, and the file and the node of the
+#: demo. The rest of the debris comes from tools/assetlib/scans.py.
+PROPS = {"robot_plate": ("enemies/red_robot/parts/part_shield.glb", "EvilRoboShield")}
+#: Triangles left in it, and in its other version, "_far", for what is far from the camera.
+PROP_TRIANGLES, FAR_TRIANGLES = 260, 110
 PALETTE_SIZE = 32
 #: Places of the camera of the game from where what can be seen is decided.
 EYES = 500
@@ -153,6 +187,10 @@ class Library:
                 "tile_simple_floor": dict(tint=(0.57, 0.63, 0.71), metallic=0.55, roughness=0.8),
                 "tile_scifi_floor_panel": dict(tint=(0.75, 0.86, 1.0)),
                 "MI_Trim_02": dict(tint=(0.72, 0.93, 0.95)),
+                # Flat colors, the ones of a toy: here they have been used for years.
+                "mid_cargo_box": dict(faded=0.5, used=1.8),
+                "container2": dict(faded=0.3, used=1.4), "container3": dict(faded=0.3, used=1.4),
+                "container4": dict(faded=0.3, used=1.4), "tile_tech_panels_color": dict(faded=0.35),
                 "set_asphalt": dict(tint=(1.32, 1.6, 2.1)),
                 "trim_pipes": dict(color=(0.16, 0.15, 0.17), metallic=0.4, roughness=0.45),
                 "tile_black_plastic": dict(color=(0.12, 0.125, 0.16), roughness=0.4),
@@ -356,18 +394,57 @@ def save_panorama(folder, layout, parts, plain, tracer, look_up, draft):
 
 
 def build_props(library):
-    source = gltf.Source(library.tps / "level/geometry/models/props.glb")
-    props = {name: loose(source, pieces) for name, pieces in PROPS.items()}
-    props |= {name: loose(gltf.Source(library.tps / path), (node,)) for name, (path, node) in MORE_PROPS.items()}
     library.all["EvilRobo"] = robot_surface(library.tps)
-    library.all["flying_forklift"] = forklift_surface(library.tps)
-    models, wanted = {}, dict(PROP_TRIANGLES)
-    for name, pieces in props.items():
-        models[name] = pieces
-        if name not in NOT_DEBRIS:
-            models[f"{name}_far"] = pieces
-            wanted[f"{name}_far"] = FAR_TRIANGLES_OF.get(name, FAR_TRIANGLES)
+    models, wanted = {}, {}
+    for name, (path, node) in PROPS.items():
+        models[name] = models[f"{name}_far"] = loose(gltf.Source(library.tps / path), (node,))
+        wanted[name], wanted[f"{name}_far"] = PROP_TRIANGLES, FAR_TRIANGLES
     save_loose("props", models, library, wanted)
+
+
+def build_debris(downloads):
+    """Real things, scanned or modelled after them, by the artists of Poly Haven."""
+    sources, sums = scans.read(downloads / "polyhaven", SUMS)
+    writer, names = gltf.Writer(), set()
+    for name, parts in scans.models(sources, log).items():
+        writer.add_mesh(name, [(part, None) for part in parts])
+        names |= {part.material for part in parts}
+    materials = {}
+    for (index, kind), pixels in scans.atlases(downloads / "polyhaven").items():
+        path = HAVEN_OUT / "textures" / f"debris_{'ab'[index]}_{kind}.jpg"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(pixels).save(path, quality=92, subsampling=0, optimize=True)
+        surfaces.texture_import(path, compressed=True, normal=kind == "normal", limit=scans.ATLAS)
+    for name in sorted(names):
+        surface = surfaces.Surface(name)
+        surface.metallic = 1.0
+        target = HAVEN_OUT / "materials" / f"{name}.tres"
+        files = {kind: res(HAVEN_OUT / "textures" / f"{name}_{kind}.jpg") for kind in scans.KINDS}
+        surfaces.save_standard_material(surface, files, target)
+        materials[name] = res(target)
+    path = HAVEN_OUT / "debris.glb"
+    writer.save(path)
+    surfaces.model_import(path, materials, lods=False)
+    log(f"debris: {path.stat().st_size / 1e6:.1f} MB")
+    rows = [f"- {scans.TITLES[name]}, by {scans.SOURCES[name]['author']}\n  https://polyhaven.com/a/{name}\n  SHA-256: {sums[name]}"
+            for name in sums]
+    (HAVEN_OUT / "SOURCE.txt").write_text(HAVEN_SOURCE.format(date=DOWNLOADED) + "\n".join(rows) + "\n")
+    (HAVEN_OUT / "LICENSE").write_text(CC0)
+
+
+def build_wear(downloads):
+    """Scratches, dirt and chipped paint for everything, from the surfaces of ambientCG."""
+    folders, rows = {}, []
+    for name in wear.SOURCES:
+        folders[name], found = fetch.ambientcg(downloads / "ambientcg", name, SUMS.get(name))
+        rows.append(f"- {name}\n  https://ambientcg.com/a/{name}\n  SHA-256: {found}")
+    SCAN_OUT.mkdir(parents=True, exist_ok=True)
+    for name, picture in zip(("wear", "wear_normal"), wear.build(folders)):
+        picture.save(SCAN_OUT / f"{name}.png", optimize=True)
+        surfaces.texture_import(SCAN_OUT / f"{name}.png", compressed=True, normal=name == "wear_normal")
+    (SCAN_OUT / "SOURCE.txt").write_text(SCAN_SOURCE.format(date=DOWNLOADED) + "\n".join(rows) + "\n")
+    (SCAN_OUT / "LICENSE").write_text(CC0)
+    log("wear")
 
 
 def save_loose(title, models, library, wanted):
@@ -375,35 +452,14 @@ def save_loose(title, models, library, wanted):
     writer, used = gltf.Writer(), set()
     for name, pieces in models.items():
         whole = mesh.merge(pieces)
-        parts = reduced(whole, wanted.get(name))
-        log(f"{name}: {triangles(whole)} triangles, now {triangles(parts)}")
+        parts = mesh.reduced(whole, wanted.get(name))
+        log(f"{name}: {mesh.triangles(whole)} triangles, now {mesh.triangles(parts)}")
         writer.add_mesh(name, [(mesh.weld(part), None) for part in parts])
         used |= {part.material for part in parts}
     path = TPS_OUT / f"{title}.glb"
     writer.save(path)
     surfaces.model_import(path, {name: standard(library, name) for name in used})
     log(f"{title}: {path.stat().st_size / 1e6:.1f} MB")
-
-
-def triangles(parts):
-    return sum(len(part.tris) for part in parts)
-
-
-def reduced(parts, wanted):
-    """With this many triangles at most. The simplifier can stop early, so it insists a bit more each time."""
-    for force in range(3, 11):
-        if wanted is None or triangles(parts) <= wanted:
-            break
-        parts = [mesh.simplify(part, 1.0 - wanted / triangles(parts), force) for part in parts]
-    return parts
-
-
-def forklift_surface(tps):
-    surface = surfaces.Surface("flying_forklift")
-    for kind in ("albedo", "orm", "normal"):
-        setattr(surface, kind, tps / "level/forklift" / f"flying_forklift_{kind}.png")
-    surface.metallic = 1.0
-    return surface
 
 
 def robot_surface(tps):
@@ -422,9 +478,7 @@ def character_surface(material, textures, prefix):
 def standard(library, name):
     surface = library.all[name]
     target = library.out(surface) / "materials" / f"{name.lower()}.tres"
-    # Only seen on small things.
-    size = 512 if name == "flying_forklift" else 1024
-    surfaces.save_standard_material(surface, library.textures(surface, size), target)
+    surfaces.save_standard_material(surface, library.textures(surface), target)
     return res(target)
 
 
@@ -455,11 +509,21 @@ def sources_of(name, tps, megakit):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--tps", type=Path, required=True)
-    parser.add_argument("--megakit", type=Path, required=True, help="the folder with Textures and glTF")
-    parser.add_argument("--only", choices=("props", "characters", "audio", *LEVELS))
+    parser.add_argument("--tps", type=Path)
+    parser.add_argument("--megakit", type=Path, help="the folder with Textures and glTF")
+    parser.add_argument("--downloads", type=Path, help="a folder for what comes from polyhaven.com and ambientcg.com")
+    parser.add_argument("--only", choices=("props", "characters", "audio", "debris", "wear", *LEVELS))
     parser.add_argument("--draft", action="store_true")
     options = parser.parse_args()
+    for name, build in (("debris", build_debris), ("wear", build_wear)):
+        if options.only in (None, name):
+            if options.downloads is None:
+                parser.error("--downloads is needed")
+            build(options.downloads)
+    if options.only in ("debris", "wear"):
+        return
+    if options.tps is None or options.megakit is None:
+        parser.error("--tps and --megakit are needed")
     commit = subprocess.run(["git", "-C", options.tps, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     if commit != TPS_COMMIT:
         sys.exit(f"import_assets.py: {options.tps} is at '{commit}', not at {TPS_COMMIT}")

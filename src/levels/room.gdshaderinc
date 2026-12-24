@@ -3,8 +3,9 @@
 // add to it. The reflections come from a panorama of the room, seen from its center.
 //
 // Shaders that include it can define, before: FLOOR, for the floor, whose light is in a
-// texture seen from above, with sharp shadows; and CHEAP, for the low quality: no relief,
-// and reflections that do not depend on the place.
+// texture seen from above, with sharp shadows; CHEAP, for the low quality: no relief, no wear
+// and reflections that do not depend on the place; and RICH, for the high one: the wear has
+// relief, and changes from one place to another.
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -16,6 +17,10 @@ uniform float roughness = 1.0;
 uniform float normal_scale = 1.0;
 /// 0 if nothing glows in it: then its texture is not even read.
 uniform float emission_energy = 0.0;
+
+/// How much color it has lost, from 0 to 1, and how used it is: 1 is as the rest of the station.
+uniform float faded = 0.15;
+uniform float used = 1.0;
 
 /// Set for the whole level by Look.
 uniform sampler2D surroundings : filter_linear_mipmap, repeat_enable;
@@ -33,7 +38,7 @@ uniform float fire_lost = 0.0;
 const float LIGHT_RANGE = 6.0;
 const float LIGHT_GAMMA = 2.2;
 /// Under 1, the metals keep some of their own color: they reflect only a panorama.
-const float METAL_DARKNESS = 0.75;
+const float METAL_DARKNESS = 0.88;
 #ifdef CHEAP
 // Without relief, they would shine all at once.
 const float MAX_REFLECTION = 0.8;
@@ -45,6 +50,67 @@ const float SURROUNDINGS_LODS = 6.0;
 const vec3 FIRE = vec3(1.0, 0.4, 0.08);
 /// What comes in its place, so that what only had the fire is not left in the dark.
 const vec3 AFTER_FIRE = vec3(0.09, 0.15, 0.2);
+
+#ifndef CHEAP
+#include "res://src/levels/wear.gdshaderinc"
+/// Side of the square of wear that repeats, and of the one that says where there is more of it.
+const float WEAR_METRES = 2.3;
+const float WEAR_PATCHES = 13.0;
+/// From here on, in metres from the camera, it fades until nothing is left.
+const float WEAR_NEAR = 9.0;
+const float WEAR_FAR = 24.0;
+#ifdef RICH
+const float WEAR_RELIEF = 0.28;
+#endif
+const vec3 BARE_METAL = vec3(0.25, 0.255, 0.265);
+const vec3 GRIME = vec3(0.045, 0.04, 0.036);
+/// How high on the walls the dirt of the floor climbs.
+const float FOOT = 0.9;
+
+/// Leaves the surface used: rougher and smoother in patches, chipped at its edges, and dirty
+/// where nobody cleans. bump: the relief of its texture. Returns what to add to the normal.
+vec3 use(inout vec3 albedo, inout vec3 orm, vec3 bump, vec3 place, vec3 plain, float away) {
+	Laid laid = lay(place, dFdx(place), dFdy(place), plain, WEAR_METRES);
+	// From afar only the large stains are left: the same texture, much larger.
+	vec4 stains = textureLod(wear_map, laid.at * (WEAR_METRES / WEAR_PATCHES) + 0.37, 2.0);
+	float patches = clamp((stains.g - 0.5) * 1.5 + 0.5, 0.0, 1.0);
+	float corner = clamp((1.0 - orm.r) * 1.7, 0.0, 1.0);
+#ifdef FLOOR
+	float foot = 0.0;
+	float streaks = 0.0;
+	// People walk on it: it is polished rather than dirty.
+	const float DUST = 0.6;
+#else
+	float foot = exp(-max(place.y, 0.0) / FOOT) * (1.0 - abs(plain.y));
+	float streaks = stains.a * (1.0 - abs(plain.y));
+	const float DUST = 1.0;
+#endif
+	float near = 1.0 - smoothstep(WEAR_NEAR, WEAR_FAR, away);
+	vec4 wear = vec4(0.0, 0.5, 0.0, 0.3);
+	vec3 relief = vec3(0.0);
+	if (near > 0.0) {
+		wear = mix(wear, read_wear(laid), near);
+#ifdef RICH
+		relief = read_relief(laid) * near * used;
+#endif
+	}
+	// Paint chips where things hit it; a metal without paint only gets scratched.
+	float edge = clamp(length(bump.xy) * 1.6 - 0.12, 0.0, 1.0);
+	float paint = 1.0 - smoothstep(0.45, 0.8, orm.b);
+	float bare = (-0.04 + 0.3 * edge + 0.12 * foot + 0.45 * (patches - 0.4)) * used;
+	float chip = chipped(wear, clamp(bare, 0.0, 0.6)) * paint * near;
+	float scratch = wear.r * (0.25 + 0.75 * patches);
+	float dirt = clamp(corner * (0.45 + 0.8 * wear.a) + foot * (0.3 + wear.a) + DUST * (1.0 - patches) * (0.15 + 0.6 * wear.g)
+			+ smoothstep(0.35, 1.0, wear.a) * 0.18 + streaks * 0.3, 0.0, 1.0);
+	albedo = mix(albedo, BARE_METAL * (0.6 + 0.6 * wear.g), chip * 0.9);
+	albedo = mix(albedo, albedo * 1.5 + 0.03, scratch * 0.5);
+	albedo = mix(albedo, albedo * 0.3 + GRIME, dirt * 0.6 * (1.0 - chip * 0.6));
+	orm.b = mix(orm.b, 0.75, chip) * (1.0 - dirt * 0.6);
+	float rough = mix(orm.g, 0.38, chip * 0.8) * (0.5 + wear.g) * (1.25 - 0.5 * patches);
+	orm.g = clamp(mix(rough - scratch * 0.18, 0.88, dirt * 0.6), 0.08, 1.0);
+	return relief;
+}
+#endif
 
 vec3 decode_light(vec3 stored) {
 	return pow(stored, vec3(LIGHT_GAMMA)) * LIGHT_RANGE;
@@ -132,6 +198,7 @@ void vertex() {
 
 void fragment() {
 	vec3 albedo = texture(albedo_map, UV).rgb * tint;
+	albedo = mix(albedo, vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), faded);
 	vec3 orm = texture(orm_map, UV).rgb * vec3(1.0, roughness, metallic);
 	vec3 normal = NORMAL;
 #ifndef CHEAP
@@ -141,6 +208,12 @@ void fragment() {
 	normal = safe_normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z, VIEW);
 #endif
 	mat3 to_world = mat3(INV_VIEW_MATRIX);
+#ifndef CHEAP
+	vec3 relief = use(albedo, orm, bump, world_position, to_world * NORMAL, -VERTEX.z);
+#ifdef RICH
+	normal = safe_normalize(normal + (relief * to_world) * WEAR_RELIEF, VIEW);
+#endif
+#endif
 #ifdef FLOOR
 	vec2 place = world_position.xz / (floor_half * 2.0) + 0.5;
 	vec3 light = texture(floor_light, place).rgb;

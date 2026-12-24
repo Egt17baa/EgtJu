@@ -8,7 +8,7 @@ extends Node3D
 
 const PLAYER: PackedScene = preload("res://assets/godot_tps_demo/player.glb")
 const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
-const PROPS: PackedScene = preload("res://assets/godot_tps_demo/props.glb")
+const PROPS: PackedScene = preload("res://assets/polyhaven/debris.glb")
 ## The model of the player is bigger than a person.
 const PLAYER_SCALE: float = 0.8
 ## In the reactor room. In the other levels, the player is at the start.
@@ -17,14 +17,14 @@ const PLAYER_AT: Vector3 = Vector3(0.0, 0.0, 17.0)
 const SHOT_OFFSET: Vector3 = Vector3(3.6, 1.6, -4.4)
 const FOV: float = 72.0
 
-## Name in props.glb, place and turn in degrees.
+## Name in debris.glb, place and turn in degrees.
 const LOOSE: Array[Array] = [
-	["crate_dark", Vector3(-4.2, 0.0, 8.6), 25.0], ["crate_blue", Vector3(3.6, 0.0, 10.4), -20.0],
-	["barrel_blue", Vector3(-2.6, 0.0, 8.2), 0.0], ["barrel_green", Vector3(5.6, 0.0, 9.0), 60.0],
-	["crate_green", Vector3(6.4, 0.0, 13.6), 40.0], ["tank_orange", Vector3(-6.2, 0.0, 12.6), 0.0],
-	["tank_gray", Vector3(-6.7, 0.0, 12.2), 0.0], ["case_yellow", Vector3(2.2, 0.0, 13.4), 15.0],
-	["crate_dark", Vector3(-9.0, 0.0, 14.2), 80.0], ["tank_gray", Vector3(9.4, 0.0, 9.8), -50.0],
-	["barrel_blue", Vector3(-3.4, 0.0, 13.2), -30.0], ["case_white", Vector3(4.6, 0.0, 15.4), 70.0],
+	["switchgear", Vector3(-4.2, 0.0, 8.6), 25.0], ["cabinet", Vector3(3.6, 0.0, 10.4), -20.0],
+	["drum_blue", Vector3(-2.6, 0.0, 8.2), 0.0], ["drum_white", Vector3(5.6, 0.0, 9.0), 60.0],
+	["generator", Vector3(6.4, 0.0, 13.6), 40.0], ["gas_bottle", Vector3(-6.2, 0.0, 12.6), 0.0],
+	["drum_steel", Vector3(-6.7, 0.0, 12.2), 0.0], ["tote", Vector3(2.2, 0.0, 13.4), 15.0],
+	["switchgear", Vector3(-9.0, 0.0, 14.2), 80.0], ["drum_steel", Vector3(9.4, 0.0, 9.8), -50.0],
+	["drum_blue", Vector3(-3.4, 0.0, 13.2), -30.0], ["instrument", Vector3(4.6, 0.0, 15.4), 70.0],
 ]
 const ROBOTS: Array[Vector3] = [Vector3(-3.2, 0.0, 4.6), Vector3(5.4, 0.0, 2.6), Vector3(12.5, 0.0, 9.5)]
 ## Where each camera is and what it looks at. The first one is what CameraRig does with

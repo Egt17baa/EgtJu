@@ -18,6 +18,13 @@ const ROOM_SHADER: Shader = preload("res://src/levels/room.gdshader")
 const FLOOR_SHADER: Shader = preload("res://src/levels/room_floor.gdshader")
 const ROOM_SHADER_LOW: Shader = preload("res://src/levels/room_low.gdshader")
 const FLOOR_SHADER_LOW: Shader = preload("res://src/levels/room_floor_low.gdshader")
+const ROOM_SHADER_HIGH: Shader = preload("res://src/levels/room_high.gdshader")
+const FLOOR_SHADER_HIGH: Shader = preload("res://src/levels/room_floor_high.gdshader")
+## By quality, from low to high.
+const ROOM_SHADERS: Array[Shader] = [ROOM_SHADER_LOW, ROOM_SHADER, ROOM_SHADER_HIGH]
+const FLOOR_SHADERS: Array[Shader] = [FLOOR_SHADER_LOW, FLOOR_SHADER, FLOOR_SHADER_HIGH]
+const WEAR: Texture2D = preload("res://assets/ambientcg/wear.png")
+const WEAR_NORMAL: Texture2D = preload("res://assets/ambientcg/wear_normal.png")
 
 # What all the levels share, so that they look like the same station. It is played on
 # phones, often in daylight: the middle of any view has to be around 70-110 of 255, with
@@ -25,8 +32,8 @@ const FLOOR_SHADER_LOW: Shader = preload("res://src/levels/room_floor_low.gdshad
 const EXPOSURE: float = 2.1
 ## Forward+ and its fog come out brighter than Mobile with the same light.
 const EXPOSURE_FORWARD_PLUS: float = 1.65
-const CONTRAST: float = 1.32
-const SATURATION: float = 1.3
+const CONTRAST: float = 1.29
+const SATURATION: float = 1.16
 ## Added to the light of the fixed parts, and strength of the panorama on what moves.
 ## The glowing parts were tuned with another exposure.
 const EMISSION: float = 0.6
@@ -78,7 +85,7 @@ func _init(surroundings: Texture2D) -> void:
 	environment.glow_enabled = true
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	environment.glow_hdr_threshold = 1.0
-	environment.glow_bloom = 0.04
+	environment.glow_bloom = 0.02
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = SATURATION
 	var world: WorldEnvironment = WorldEnvironment.new()
@@ -132,8 +139,8 @@ func dress(model: Node3D, values: Dictionary[StringName, Variant]) -> void:
 			if material == null:
 				push_error("%s has no level material" % part.name)
 				continue
-			# As it was made, or as a lower quality left it.
-			if material.shader in [FLOOR_SHADER, FLOOR_SHADER_LOW]:
+			# As it was made, or as another quality left it.
+			if material.shader in FLOOR_SHADERS:
 				part.layers = LAYER_FLOOR
 				if material not in _floors:
 					_floors.append(material)
@@ -141,6 +148,8 @@ func dress(model: Node3D, values: Dictionary[StringName, Variant]) -> void:
 				_materials.append(material)
 				material.set_shader_parameter(&"fill_light", FILL_COLOR * FILL)
 				material.set_shader_parameter(&"lamp_energy", EMISSION)
+				material.set_shader_parameter(&"wear_map", WEAR)
+				material.set_shader_parameter(&"wear_normal_map", WEAR_NORMAL)
 				for value: StringName in values:
 					material.set_shader_parameter(value, values[value])
 
@@ -163,19 +172,17 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	var is_high: bool = quality == SettingsData.Quality.HIGH
 	key.shadow_enabled = quality != SettingsData.Quality.LOW
 	environment.glow_enabled = quality != SettingsData.Quality.LOW
-	environment.glow_intensity = 0.9 if is_high else 0.75
+	environment.glow_intensity = 0.7 if is_high else 0.6
 	# The Mobile renderer has none of these.
 	var has_all: bool = is_high and _is_forward_plus()
 	environment.ssao_enabled = has_all
 	environment.volumetric_fog_enabled = has_all
+	key.shadow_contact_shadows_allow = has_all
 	var is_low: bool = quality == SettingsData.Quality.LOW
 	for detail: MeshInstance3D in _details:
 		detail.visible = not is_low
 	for material: ShaderMaterial in _materials:
-		if material in _floors:
-			material.shader = FLOOR_SHADER_LOW if is_low else FLOOR_SHADER
-		else:
-			material.shader = ROOM_SHADER_LOW if is_low else ROOM_SHADER
+		material.shader = (FLOOR_SHADERS if material in _floors else ROOM_SHADERS)[quality]
 	for lamp: OmniLight3D in _lamps:
 		lamp.light_volumetric_fog_energy = 0.35 if has_all else 0.0
 

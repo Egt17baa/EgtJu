@@ -28,24 +28,24 @@ const ORBIT_SCALES: Array[float] = [0.62, 0.62, 0.55, 0.48, 0.7]
 const COLORS: Array[Color] = [Color(0.05, 0.75, 1.0), Color(0.3, 1.0, 0.25),
 		Color(0.5, 0.22, 1.0), Color(0.85, 0.2, 1.0), Color(0.75, 0.9, 1.0)]
 
-## What each piece can be: the name in props.glb and how much it is reduced.
+## What each piece can be: the name in one of the models and how much it is reduced.
 const VARIANTS: Array[Dictionary] = [
-	{"kind": Kind.CRATE, "model": "case_yellow", "scale": 1.3, "round": false},
-	{"kind": Kind.CRATE, "model": "case_white", "scale": 1.7, "round": false},
-	{"kind": Kind.CRATE, "model": "crate_small", "scale": 0.45, "round": false},
-	{"kind": Kind.BARREL, "model": "barrel_blue", "scale": 1.1, "round": true},
-	{"kind": Kind.BARREL, "model": "barrel_green", "scale": 1.1, "round": true},
-	{"kind": Kind.BARREL, "model": "tank_orange", "scale": 1.05, "round": true},
-	{"kind": Kind.BARREL, "model": "tank_gray", "scale": 1.05, "round": true},
-	{"kind": Kind.CARGO, "model": "crate_green", "scale": 0.7, "round": false},
-	{"kind": Kind.CARGO, "model": "crate_dark", "scale": 0.6, "round": false},
-	{"kind": Kind.CARGO, "model": "crate_blue", "scale": 0.5, "round": false},
-	{"kind": Kind.CAR, "model": "lift", "scale": 0.48, "round": false},
-	{"kind": Kind.CAR, "model": "forklift", "scale": 0.32, "round": false},
+	{"kind": Kind.CRATE, "model": "toolbox", "scale": 1.0, "round": false},
+	{"kind": Kind.CRATE, "model": "instrument", "scale": 1.0, "round": false},
+	{"kind": Kind.CRATE, "model": "tote", "scale": 1.0, "round": false},
+	{"kind": Kind.BARREL, "model": "drum_white", "scale": 1.0, "round": true},
+	{"kind": Kind.BARREL, "model": "drum_blue", "scale": 1.0, "round": true},
+	{"kind": Kind.BARREL, "model": "drum_steel", "scale": 1.0, "round": true},
+	{"kind": Kind.BARREL, "model": "gas_bottle", "scale": 1.0, "round": true},
+	{"kind": Kind.CARGO, "model": "duct", "scale": 1.0, "round": false},
+	{"kind": Kind.CARGO, "model": "switchgear", "scale": 1.0, "round": false},
+	{"kind": Kind.CARGO, "model": "generator", "scale": 1.0, "round": false},
+	{"kind": Kind.CAR, "model": "cabinet", "scale": 1.0, "round": false},
+	{"kind": Kind.CAR, "model": "pipework", "scale": 1.0, "round": false},
 	{"kind": Kind.SCRAP, "model": "robot_plate", "scale": 0.4, "round": false},
-	{"kind": Kind.SCRAP, "model": "panel", "scale": 0.5, "round": false},
+	{"kind": Kind.SCRAP, "model": "pipe", "scale": 1.0, "round": false},
 ]
-const MODELS: PackedScene = preload("res://assets/godot_tps_demo/props.glb")
+const MODELS: Array[PackedScene] = [preload("res://assets/polyhaven/debris.glb"), preload("res://assets/godot_tps_demo/props.glb")]
 ## The physics needs some body.
 const THINNEST: float = 0.25
 
@@ -259,19 +259,23 @@ static func _build_shape(for_variant: Dictionary, box_size: Vector3) -> Shape3D:
 
 ## Takes the models from their file, once.
 static func _load_variants() -> void:
-	var library: Node = MODELS.instantiate()
+	var found: Dictionary[StringName, Mesh] = {}
+	for models: PackedScene in MODELS:
+		var library: Node = models.instantiate()
+		for model: Node in library.get_children():
+			found[model.name] = (model as MeshInstance3D).mesh
+		library.free()
 	for index: int in VARIANTS.size():
 		var variant: Dictionary = VARIANTS[index]
-		var mesh: Mesh = (library.get_node(variant["model"] as String) as MeshInstance3D).mesh
+		var mesh: Mesh = found[StringName(variant["model"] as String)]
 		var bounds: AABB = mesh.get_aabb()
 		var model_scale: float = variant["scale"]
 		_meshes.append(mesh)
-		_far_meshes.append((library.get_node("%s_far" % variant["model"]) as MeshInstance3D).mesh)
+		_far_meshes.append(found[StringName("%s_far" % variant["model"])])
 		# Its middle goes to the middle of the body.
 		_placements.append(Transform3D(Basis.from_scale(Vector3.ONE * model_scale), bounds.get_center() * -model_scale))
 		_sizes.append((bounds.size * model_scale).max(Vector3.ONE * THINNEST))
 		_shapes.append(_build_shape(variant, _sizes[index]))
-	library.free()
 
 
 ## The one with fewest copies around, so that there is always some of each.

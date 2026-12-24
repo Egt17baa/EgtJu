@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfnea8qqn68k3"
-path.s3tc="res://.godot/imported/flying_forklift_normal.png-f3c9b44706b83f121891638d08b273ba.s3tc.ctex"
-path.etc2="res://.godot/imported/flying_forklift_normal.png-f3c9b44706b83f121891638d08b273ba.etc2.ctex"
+uid="uid://ddgwrc4wsqwpl"
+path.s3tc="res://.godot/imported/wear_normal.png-86eda7317a392087397e75cc6d8f1ce2.s3tc.ctex"
+path.etc2="res://.godot/imported/wear_normal.png-86eda7317a392087397e75cc6d8f1ce2.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/godot_tps_demo/textures/flying_forklift_normal.png"
-dest_files=["res://.godot/imported/flying_forklift_normal.png-f3c9b44706b83f121891638d08b273ba.s3tc.ctex", "res://.godot/imported/flying_forklift_normal.png-f3c9b44706b83f121891638d08b273ba.etc2.ctex"]
+source_file="res://assets/ambientcg/wear_normal.png"
+dest_files=["res://.godot/imported/wear_normal.png-86eda7317a392087397e75cc6d8f1ce2.s3tc.ctex", "res://.godot/imported/wear_normal.png-86eda7317a392087397e75cc6d8f1ce2.etc2.ctex"]
 
 [params]
 

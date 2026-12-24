@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwjyciphucocs"
-path.s3tc="res://.godot/imported/flying_forklift_orm.png-f4c69ddf3999cb42c84dcd484095d629.s3tc.ctex"
-path.etc2="res://.godot/imported/flying_forklift_orm.png-f4c69ddf3999cb42c84dcd484095d629.etc2.ctex"
+uid="uid://cw2meh0fdyyt"
+path.s3tc="res://.godot/imported/debris_b_albedo.jpg-c2e7c2d15893d8f32fcfd11173095e19.s3tc.ctex"
+path.etc2="res://.godot/imported/debris_b_albedo.jpg-c2e7c2d15893d8f32fcfd11173095e19.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/godot_tps_demo/textures/flying_forklift_orm.png"
-dest_files=["res://.godot/imported/flying_forklift_orm.png-f4c69ddf3999cb42c84dcd484095d629.s3tc.ctex", "res://.godot/imported/flying_forklift_orm.png-f4c69ddf3999cb42c84dcd484095d629.etc2.ctex"]
+source_file="res://assets/polyhaven/textures/debris_b_albedo.jpg"
+dest_files=["res://.godot/imported/debris_b_albedo.jpg-c2e7c2d15893d8f32fcfd11173095e19.s3tc.ctex", "res://.godot/imported/debris_b_albedo.jpg-c2e7c2d15893d8f32fcfd11173095e19.etc2.ctex"]
 
 [params]
 
@@ -41,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=1024
+process/size_limit=2048
 detect_3d/compress_to=0

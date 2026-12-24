@@ -25,6 +25,8 @@ class Surface:
         self.energy = 1.0
         #: Changes the color of the texture, in the materials of the levels.
         self.tint = (1.0, 1.0, 1.0)
+        #: How much of its color is lost, and how worn it is, in the materials of the levels.
+        self.faded, self.used = 0.15, 1.0
         # How much light it gives in the bake, compared with how bright it looks.
         self.power = 1.0
         self._images = {}
@@ -136,10 +138,10 @@ def save_texture(source, target, size=1024, normal=False, gray=False, cooler=Fal
     texture_import(target, compressed=True, normal=normal)
 
 
-def texture_import(path, compressed, normal=False, mipmaps=True):
+def texture_import(path, compressed, normal=False, mipmaps=True, limit=1024):
     _import_file(path, [f"compress/mode={2 if compressed else 0}", f"compress/normal_map={1 if normal else 2}",
                         "compress/high_quality=false", f"mipmaps/generate={'true' if mipmaps else 'false'}",
-                        "process/size_limit=1024", "detect_3d/compress_to=0"])
+                        f"process/size_limit={limit}", "detect_3d/compress_to=0"])
 
 
 def music_import(path):
@@ -187,7 +189,8 @@ def save_room_material(surface, files, target, floor):
     lines += [f"shader_parameter/metallic = {surface.metallic}", f"shader_parameter/roughness = {surface.roughness}",
               f"shader_parameter/normal_scale = {surface.normal_scale}",
               "shader_parameter/tint = Color(%s, 1)" % ", ".join(str(v) for v in surface.tint),
-              f"shader_parameter/emission_energy = {surface.energy if surface.emission else 0.0}"]
+              f"shader_parameter/emission_energy = {surface.energy if surface.emission else 0.0}",
+              f"shader_parameter/faded = {surface.faded}", f"shader_parameter/used = {surface.used}"]
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(_resource("ShaderMaterial", external, [], lines))
 

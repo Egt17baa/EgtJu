@@ -17,7 +17,13 @@ const int MAX_TARGETS = 6;
 uniform vec4 targets[MAX_TARGETS];
 uniform int target_count = 0;
 
+global uniform float wear_near;
+
+#include "res://src/levels/wear.gdshaderinc"
+const float WEAR_METRES = 0.9;
+
 varying flat vec3 state;
+varying vec3 place;
 
 const float LEAST = 0.14;
 // Half length and radius of the character, with some air around it.
@@ -26,6 +32,7 @@ const float BODY_RADIUS = 0.42;
 
 void vertex() {
 	state = INSTANCE_CUSTOM.xyz;
+	place = VERTEX;
 }
 
 // Ordered 4x4 pattern, from 1/32 to 31/32.
@@ -73,9 +80,19 @@ void fragment() {
 	color = mix(color, vec3(0.55, 0.62, 0.72) * (0.1 + color.r * 0.7), red);
 	// Clean and pale, as nothing of the wreck is.
 	color = mix(color, vec3(0.66, 0.69, 0.78) * (0.3 + 1.1 * max(color.r, max(color.g, color.b))), state.z * 0.8);
+	vec3 orm = texture(orm_map, UV).rgb;
+	vec3 step_x = dFdx(place);
+	vec3 step_y = dFdy(place);
+	float near = 1.0 - smoothstep(wear_near * 0.35, wear_near * 0.7, -VERTEX.z);
+	if (near > 0.0 && wear_near > 0.0) {
+		// Their textures have the large marks; these are the ones that are seen from a step away.
+		vec4 wear = read_wear(lay(place, step_x, step_y, cross(step_x, step_y), WEAR_METRES));
+		color = mix(color, color * 1.5 + 0.03, wear.r * near * 0.4);
+		color *= 1.0 - 0.3 * wear.a * near;
+		orm.g = clamp(orm.g * mix(1.0, 0.55 + 0.9 * wear.g, near) - wear.r * near * 0.12, 0.08, 1.0);
+	}
 	ALBEDO = color;
 	NORMAL_MAP = texture(normal_map, UV).rgb;
-	vec3 orm = texture(orm_map, UV).rgb;
 	AO = orm.r;
 	ROUGHNESS = orm.g;
 	METALLIC = orm.b * metallic;

@@ -16,3 +16,5 @@ shader_parameter/roughness = 1.0
 shader_parameter/normal_scale = 1.0
 shader_parameter/tint = Color(0.72, 0.93, 0.95, 1)
 shader_parameter/emission_energy = 0.0
+shader_parameter/faded = 0.15
+shader_parameter/used = 1.0

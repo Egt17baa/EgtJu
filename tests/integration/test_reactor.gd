@@ -3,8 +3,10 @@ extends TestCase
 
 const ASSETS: String = "res://assets"
 const MAX_FILE: int = 50_000_000
-const MAX_ASSETS: int = 120_000_000
+const MAX_ASSETS: int = 135_000_000
 const MAX_TEXTURE: int = 1024
+## What holds the textures of many things.
+const MAX_ATLAS: int = 2048
 
 var _level: Reactor
 
@@ -193,9 +195,10 @@ func _check_files(dir: String) -> int:
 		var size: int = FileAccess.get_size(path)
 		total += size
 		check(size < MAX_FILE, "%s has %d bytes" % [path, size])
-		if file.get_extension() in ["png", "hdr"]:
+		if file.get_extension() in ["png", "jpg", "hdr"]:
 			var texture: Texture2D = load(path)
-			check(texture != null and maxi(texture.get_width(), texture.get_height()) <= MAX_TEXTURE,
+			check(texture != null and maxi(texture.get_width(), texture.get_height())
+					<= (MAX_ATLAS if file.begins_with("debris_") else MAX_TEXTURE),
 					"%s is too big or cannot be loaded" % path)
 	for subdir: String in DirAccess.get_directories_at(dir):
 		total += _check_files(dir.path_join(subdir))

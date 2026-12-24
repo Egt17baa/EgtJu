@@ -203,5 +203,6 @@ static func _material_like(source: Material) -> ShaderMaterial:
 	material.set_shader_parameter(&"normal_map", plain.normal_texture)
 	material.set_shader_parameter(&"orm_map", plain.ao_texture)
 	material.set_shader_parameter(&"metallic", plain.metallic)
+	material.set_shader_parameter(&"wear_map", Look.WEAR)
 	_materials[source] = material
 	return material

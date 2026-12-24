@@ -225,7 +225,7 @@ func test_only_the_floor_is_lit_as_a_floor() -> void:
 					continue
 				var is_floor: bool = FileAccess.get_file_as_string(material.resource_path).contains("room_floor.gdshader")
 				floors += 1 if is_floor else 0
-				check_eq(material.shader in [Look.FLOOR_SHADER, Look.FLOOR_SHADER_LOW], is_floor,
+				check_eq(material.shader in Look.FLOOR_SHADERS, is_floor,
 						"%s: %s" % [title, material.resource_path.get_file()])
 			check(floors > 0, "%s has a floor" % title)
 			_teardown()
@@ -423,6 +423,21 @@ func test_low_quality_is_cheaper() -> void:
 	_level.apply_quality(SettingsData.Quality.MEDIUM)
 	check(_level.look.key.shadow_enabled and _level.look.environment.glow_enabled, "both in medium")
 	check(not _level.look.environment.volumetric_fog_enabled, "no volumetric fog in medium")
+	_teardown()
+
+
+## The low one goes without wear, and only the high one has its relief.
+func test_the_wear_depends_on_the_quality() -> void:
+	await _setup(&"reactor")
+	for quality: SettingsData.Quality in SettingsData.Quality.values() as Array[SettingsData.Quality]:
+		_level.apply_quality(quality)
+		for node: Node in _level.find_children("*", "MeshInstance3D", true, false):
+			var material: ShaderMaterial = (node as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial
+			if material == null or not material.resource_path.contains("/reactor/materials/"):
+				continue
+			check_eq(material.shader.code.contains("#define CHEAP"), quality == SettingsData.Quality.LOW, "%s: cheap in %d" % [material.resource_path.get_file(), quality])
+			check_eq(material.shader.code.contains("#define RICH"), quality == SettingsData.Quality.HIGH, "%s: rich in %d" % [material.resource_path.get_file(), quality])
+			check(material.get_shader_parameter(&"wear_map") == Look.WEAR, "it has the wear")
 	_teardown()
 
 
