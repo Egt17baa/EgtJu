@@ -14,6 +14,8 @@ signal game_over(score: int, best: int)
 ## wave_started comes next.
 signal restarted
 signal pause_changed(paused: bool)
+## Of the endless mode: nobody is left, and its break begins.
+signal wave_cleared(wave: int)
 signal enemy_spawned(enemy: Enemy)
 signal shot_fired(projectile: Projectile)
 ## An impact hurt everything around it.
@@ -80,6 +82,10 @@ var is_over: bool = false
 ## Nothing happens while the loading screen hides the game, nor
 ## behind the main menu.
 var is_waiting: bool = false
+## The pause that they asked for, with its menu.
+var is_paused: bool = false
+## Everything has stopped for an answer. There can be a pause on top of it.
+var is_held: bool = false
 ## With its own waves, and a record. In the campaign, others ask for the enemies.
 var is_endless: bool = true
 ## Outside the combats of the campaign nothing hurts the player.
@@ -161,10 +167,13 @@ func _physics_process(delta: float) -> void:
 	if not enemies.is_empty():
 		score.tick(delta)
 	var wave: int = director.wave
+	var cleared: int = director.cleared
 	if director.tick(delta, enemies.size(), _count_walkers()) > 0:
 		if director.wave != wave:
 			wave_started.emit(director.wave)
 		spawn_enemy(&"walker" if director.next_is_walker else &"drone")
+	if director.cleared != cleared:
+		wave_cleared.emit(director.cleared)
 
 
 func _notification(what: int) -> void:
@@ -262,7 +271,10 @@ func restart() -> void:
 	hurt_cause = HurtCause.NONE
 	place_player()
 	RealTime.set_scale(1.0)
+	hold(false)
 	set_paused(false)
+	# Whoever stopped it.
+	get_tree().paused = false
 	restarted.emit()
 	if is_endless and not is_waiting:
 		wave_started.emit(director.wave)
@@ -274,18 +286,27 @@ func take_difficulty() -> void:
 
 
 func toggle_pause() -> void:
-	set_paused(not get_tree().paused)
+	set_paused(not is_paused)
 
 
 ## There is nothing to pause once the game is over.
 func set_paused(paused: bool) -> void:
-	if get_tree().paused == paused or (paused and is_over):
+	if is_paused == paused or (paused and is_over):
 		return
 	if paused:
 		# The game may be closed, or restarted, from here.
 		_save_record()
-	get_tree().paused = paused
+	is_paused = paused
+	get_tree().paused = is_paused or is_held
 	pause_changed.emit(paused)
+
+
+## Stops everything, or lets it go on, without the menu of the pause.
+func hold(is_on: bool) -> void:
+	if is_held == is_on:
+		return
+	is_held = is_on
+	get_tree().paused = is_paused or is_held
 
 
 func spawn_drone(at: Vector3) -> Drone:

@@ -59,8 +59,13 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	# It was hidden for a moment, by a pause or by another menu on top.
-	if what == NOTIFICATION_VISIBILITY_CHANGED and is_node_ready() and is_visible_in_tree() \
-			and is_instance_valid(_last_focus) and _last_focus.is_visible_in_tree():
+	# Its buttons know that they are seen again only after it does.
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_node_ready() and is_visible_in_tree():
+		_focus_again.call_deferred()
+
+
+func _focus_again() -> void:
+	if get_viewport().gui_get_focus_owner() == null and is_instance_valid(_last_focus) and _last_focus.is_visible_in_tree():
 		_focus(_last_focus)
 
 

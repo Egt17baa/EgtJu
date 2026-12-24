@@ -48,8 +48,9 @@ func upgrade_name(id: StringName) -> String:
 	return _upgrades[String(id)]["name"]
 
 
-func upgrade_text(id: StringName) -> String:
-	return _upgrades[String(id)]["text"]
+func upgrade_text(id: StringName, is_endless: bool = false) -> String:
+	var texts: Dictionary = _upgrades[String(id)]
+	return texts.get("endless", texts["text"]) if is_endless else texts["text"]
 
 
 ## How to do a goal of the training with some controls. "touch" and "desktop" are always

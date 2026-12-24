@@ -103,3 +103,12 @@ func test_walkers_join_from_the_third_wave() -> void:
 	check(seen.get(3, 0) >= 2, "in the third: %s" % seen)
 	check(most_walkers <= 4 and most_walkers >= 2, "%d at once" % most_walkers)
 	check_eq(fullest, WaveDirector.MAX_ALIVE, "each one takes the room of two")
+
+
+func test_it_tells_the_wave_that_is_over_as_its_break_begins() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	_spawn_ticks(director, 300, 1)
+	check_eq(director.cleared, 0, "somebody is left")
+	director.tick(STEP, 0)
+	check_eq([director.cleared, director.wave], [1, 1])
+	check_eq(range(1, 7).filter(WaveDirector.gives_upgrade), [2, 4, 6])

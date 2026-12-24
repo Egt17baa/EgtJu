@@ -15,10 +15,14 @@ const WALKER_EVERY: int = 3
 const WALKER_ROOM: int = 2
 
 const MAX_ENEMIES: int = 20
+## After one of every so many waves there is an upgrade.
+const UPGRADE_EVERY: int = 2
 ## Absorbs the rounding error of adding up many deltas.
 const TIME_EPSILON: float = 0.000001
 
 var wave: int = 1
+## The last wave of which nobody is left.
+var cleared: int = 0
 ## About the enemy of the last tick() that asked for one.
 var next_is_walker: bool = false
 
@@ -31,6 +35,10 @@ static func enemies_in_wave(n: int) -> int:
 	return mini(1 + 2 * n, MAX_ENEMIES)
 
 
+static func gives_upgrade(n: int) -> bool:
+	return n % UPGRADE_EVERY == 0
+
+
 ## Returns how many enemies to create now: 0 or 1; next_is_walker says which. `alive` must
 ## include the ones created after previous calls, and `walkers` says how many of them walk.
 func tick(delta: float, alive: int, walkers: int = 0) -> int:
@@ -39,6 +47,7 @@ func tick(delta: float, alive: int, walkers: int = 0) -> int:
 		if alive > 0:
 			_break_time = 0.0
 			return 0
+		cleared = wave
 		_break_time += delta
 		if _break_time < BREAK_SECONDS - TIME_EPSILON:
 			return 0

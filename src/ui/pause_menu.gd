@@ -17,6 +17,7 @@ const KEYS: Array[String] = [
 @export var session: GameSession
 
 var _title: Label
+var _upgrades: UpgradeRow = UpgradeRow.new()
 var _retry: NeonButton
 var _skip: NeonButton
 ## Not on a phone.
@@ -26,6 +27,7 @@ var _keys: Label
 func _ready() -> void:
 	super()
 	_title = add_title("Pausa")
+	column.add_child(_upgrades)
 	add_button("Continuar", session.set_paused.bind(false), NeonButton.PRIMARY)
 	_retry = add_button("Reiniciar", retry_pressed.emit)
 	_skip = add_button("Saltar el entrenamiento", skip_pressed.emit)
@@ -39,7 +41,8 @@ func _ready() -> void:
 
 
 ## What can be done depends on what is going on.
-func describe(place: String, can_retry: bool, can_skip: bool) -> void:
+func describe(place: String, can_retry: bool, can_skip: bool, upgrades: UpgradeModel = UpgradeModel.new()) -> void:
+	_upgrades.show_upgrades(upgrades)
 	_title.text = place.to_upper()
 	_retry.text = "Reiniciar" if session.is_endless else "Volver al último punto"
 	_retry.visible = can_retry

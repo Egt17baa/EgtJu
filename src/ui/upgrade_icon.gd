@@ -2,13 +2,14 @@ class_name UpgradeIcon
 extends Control
 ## The drawing of each upgrade, with a few lines on a square of 2x2 around the center.
 
-const LINE: float = 4.0
 
 var upgrade: StringName = &"":
 	set(value):
 		upgrade = value
 		queue_redraw()
 var color: Color = NeonTheme.CYAN
+## How thick the lines are.
+var line: float = 4.0
 
 
 func _init() -> void:
@@ -59,14 +60,14 @@ func _circle(at: Vector2, radius: float, is_filled: bool) -> void:
 	if is_filled:
 		draw_circle(at, radius, color, true, -1.0, true)
 	else:
-		draw_arc(at, radius, 0.0, TAU, 48, color, LINE, true)
+		draw_arc(at, radius, 0.0, TAU, 48, color, line, true)
 
 
 func _arc(at: Vector2, radius: float, from: float, to: float) -> void:
-	draw_arc(at, radius, from, to, 24, color, LINE, true)
+	draw_arc(at, radius, from, to, 24, color, line, true)
 
 
 func _line(points: PackedVector2Array, unit: float, thickness: float = 1.0) -> void:
 	for i: int in points.size():
 		points[i] *= unit
-	draw_polyline(points, color, LINE * thickness, true)
+	draw_polyline(points, color, line * thickness, true)

@@ -644,7 +644,7 @@
 		"double_launch": {"name": "Lanzamiento doble", "text": "Lanzas dos piezas a la vez."},
 		"blast": {"name": "Impacto explosivo", "text": "Tus golpes también dañan a los enemigos cercanos."},
 		"tough_shield": {"name": "Escudo resistente", "text": "Cada pieza para dos disparos antes de romperse."},
-		"repair": {"name": "Reparación", "text": "Te repara ahora y cada vez que ganas un combate."},
+		"repair": {"name": "Reparación", "text": "Te repara ahora y cada vez que ganas un combate.", "endless": "Te repara ahora y cada vez que acabas una oleada."},
 		"fast_legs": {"name": "Piernas rápidas", "text": "Corres más, incluso con carga."},
 		"late_overload": {"name": "Sobrecarga tardía", "text": "Tienes más tiempo para soltar carga antes de reventar."}
 	}

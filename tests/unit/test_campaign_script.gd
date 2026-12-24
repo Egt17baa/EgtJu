@@ -261,7 +261,7 @@ func test_every_upgrade_has_its_texts() -> void:
 	check_eq(texts.size(), UpgradeModel.IDS.size())
 	for id: StringName in UpgradeModel.IDS:
 		check(texts.has(String(id)), "texts of %s" % id)
-		_check_fields(texts.get(String(id), {}), ["name", "text"], [], id)
+		_check_fields(texts.get(String(id), {}), ["name", "text"], ["endless"], id)
 
 
 func test_loading_gives_typed_steps() -> void:

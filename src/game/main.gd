@@ -22,6 +22,7 @@ var uses_touch: bool = OS.has_feature("mobile") or OS.get_cmdline_user_args().ha
 var bot_plays_story: bool = OS.get_cmdline_user_args().has(STORY_ARG)
 var mode: Mode = Mode.MENU
 var campaign: CampaignDirector = CampaignDirector.new()
+var endless: EndlessDirector = EndlessDirector.new()
 var menu: MainMenu = MainMenu.new()
 ## The loading screen is gone.
 var is_loaded: bool = false
@@ -55,6 +56,7 @@ func _ready() -> void:
 		_input_source.assist = _assist
 	ControlsMenu.has_touch = _touch_controls != null
 	_add_campaign()
+	_add_endless()
 	_ui.add_child(menu)
 	_add_spectacle()
 	Settings.changed.connect(_on_settings_changed)
@@ -63,6 +65,7 @@ func _ready() -> void:
 	_session.restarted.connect(_refresh)
 	_session.pause_changed.connect(_on_pause_changed)
 	campaign.changed.connect(_refresh)
+	endless.changed.connect(_refresh)
 	campaign.finished.connect(go_to_menu)
 	menu.continue_pressed.connect(continue_campaign)
 	menu.new_pressed.connect(start_campaign)
@@ -172,7 +175,7 @@ func _start(next: Mode) -> void:
 func _go_back() -> void:
 	if mode == Mode.MENU:
 		menu.go_back()
-	elif get_tree().paused:
+	elif _session.is_paused:
 		_pause_menu.go_back()
 	elif _session.is_over:
 		_game_over.go_back()
@@ -186,12 +189,13 @@ func _go_back() -> void:
 
 ## There is nothing to stop in the menu nor in the credits.
 func _pause() -> void:
-	if mode == Mode.MENU or campaign.is_in_credits() or get_tree().paused:
+	if mode == Mode.MENU or campaign.is_in_credits() or _session.is_paused:
 		return
 	if mode == Mode.ENDLESS:
-		_pause_menu.describe("Pausa", true, false)
+		_pause_menu.describe("Pausa", true, false, endless.upgrades)
 	else:
-		_pause_menu.describe(campaign.place_text(), campaign.can_retry(), campaign.tutorial.is_active())
+		_pause_menu.describe(campaign.place_text(), campaign.can_retry(), campaign.tutorial.is_active(),
+				campaign.upgrades)
 		_prepare_way_back()
 	_session.set_paused(true)
 
@@ -225,7 +229,7 @@ func _on_pause_changed(paused: bool) -> void:
 ## touch buttons and the mouse.
 func _refresh() -> void:
 	var can_play: bool = mode != Mode.MENU and not _session.is_over \
-			and (mode == Mode.ENDLESS or campaign.has_control())
+			and (not _session.is_held if mode == Mode.ENDLESS else campaign.has_control())
 	SettingsMenu.is_level_fixed = mode == Mode.ENDLESS and not _session.is_over
 	var is_shown: bool = can_play and not get_tree().paused
 	_hud.visible = is_shown
@@ -256,6 +260,17 @@ func _add_campaign() -> void:
 	_world.add_child(campaign)
 	_ui.add_child(campaign.ui)
 	_ui.move_child(campaign.ui, _hud.get_index() + 1)
+
+
+func _add_endless() -> void:
+	endless.name = "Endless"
+	endless.session = _session
+	endless.hud = _hud
+	endless.menu.story = campaign.model.story
+	endless.answers_alone = _input_source is BotInput
+	_ui.add_child(endless.menu)
+	_ui.move_child(endless.menu, campaign.ui.get_index() + 1)
+	_world.add_child(endless)
 
 
 ## They only listen, but not all is for show: the slow motion of Vfx, through
