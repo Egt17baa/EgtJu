@@ -108,8 +108,8 @@ func test_the_bar_remembers_the_last_blow() -> void:
 	_session.health.current = 60.0
 	await _frames(1)
 	check(_hud.get("_ghost") > 0.9, "still seen")
-	await _frames(120)
-	check_near(_hud.get("_ghost"), 0.6, 0.001, "gone")
+	await _frames(50)
+	check_near(_hud.get("_ghost"), 0.6, 0.001, "gone in less than a second: it could be taken for health")
 	_session.health.current = 80.0
 	await _frames(1)
 	check_near(_hud.get("_ghost"), 0.8, 0.001, "and it never stays behind")

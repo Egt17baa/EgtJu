@@ -14,7 +14,9 @@ const BAR_SLANT: float = 8.0
 const BAR_GAP: float = 4.0
 const BAR_PARTS: int = 10
 ## How fast the white that a blow leaves in the bar goes, in parts of the whole per second.
-const GHOST_RATE: float = 0.35
+const GHOST_RATE: float = 0.6
+## It is only a line at the foot of its lamps, this part of their height: whole and white, they would look full.
+const GHOST_HEIGHT: float = 0.3
 ## The row under the bar: the sign of the health, its number and, at the other end, the wave.
 const ROW_TOP: float = MARGIN + 22.0
 const SIGN_SIZE: float = 13.0
@@ -328,7 +330,7 @@ func _draw_sign(at: Vector2, color: Color) -> void:
 
 
 ## In ten parts, so that it can be read at a glance, each one a small lamp. What the last blow
-## took away, up to ghost, stays white for a moment.
+## took away, up to ghost, keeps a white line for a moment.
 func _draw_bar(bar: Rect2, ratio: float, color: Color, ghost: float = 0.0) -> void:
 	var lit: float = clampf(ratio, 0.0, 1.0)
 	if lit > 0.0:
@@ -340,12 +342,12 @@ func _draw_bar(bar: Rect2, ratio: float, color: Color, ghost: float = 0.0) -> vo
 	var width: float = bar.size.x / BAR_PARTS
 	for i: int in BAR_PARTS:
 		var from: float = bar.position.x + width * i
-		_add_lamp(points, colors, bar, from, width - BAR_GAP, Color(NeonTheme.INK, 0.78), 2.0)
-		_add_lamp(points, colors, bar, from, width - BAR_GAP, Color(color, 0.2))
+		_add_lamp(points, colors, bar, from, width - BAR_GAP, Color(NeonTheme.INK, 0.88), 2.0)
+		_add_lamp(points, colors, bar, from, width - BAR_GAP, Color(color, 0.16))
 		var white: float = clampf(ghost * BAR_PARTS - i, 0.0, 1.0)
 		var full: float = clampf(lit * BAR_PARTS - i, 0.0, 1.0)
 		if white > full:
-			_add_lamp(points, colors, bar, from, (width - BAR_GAP) * white, Color(1.0, 1.0, 1.0, 0.85))
+			_add_lamp(points, colors, bar, from, (width - BAR_GAP) * white, Color(1.0, 1.0, 1.0, 0.75), 0.0, GHOST_HEIGHT)
 		if full > 0.0:
 			_add_lamp(points, colors, bar, from, (width - BAR_GAP) * full, color)
 	var indices: PackedInt32Array = []
@@ -355,13 +357,14 @@ func _draw_bar(bar: Rect2, ratio: float, color: Color, ghost: float = 0.0) -> vo
 	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, points, colors)
 
 
-## Lighter at the top, like a lit glass. grown: how much it sticks out.
+## Lighter at the top, like a lit glass. grown: how much it sticks out. height: of the whole lamp, from its foot.
 func _add_lamp(points: PackedVector2Array, colors: PackedColorArray, bar: Rect2, x: float, width: float, color: Color,
-		grown: float = 0.0) -> void:
-	var top: float = bar.position.y - grown
+		grown: float = 0.0, height: float = 1.0) -> void:
+	var slant: float = BAR_SLANT * height
+	var top: float = bar.end.y - bar.size.y * height - grown
 	var bottom: float = bar.end.y + grown
 	var light: Color = color.lerp(Color(1.0, 1.0, 1.0, color.a), 0.45) if grown <= 0.0 else color
-	points.append_array([Vector2(x + BAR_SLANT - grown, top), Vector2(x + BAR_SLANT + width + grown, top),
+	points.append_array([Vector2(x + slant - grown, top), Vector2(x + slant + width + grown, top),
 			Vector2(x + width + grown, bottom), Vector2(x - grown, bottom)])
 	colors.append_array([light, light, color, color])
 
