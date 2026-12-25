@@ -121,8 +121,10 @@ def main():
         simplify(parts, work)
         columns, triangles, names = finish(parts)
         with open(work / name, "wb") as file:
-            for column in columns[:-1]:
+            for column in columns[:-2]:
                 file.write(column.astype(np.float32).tobytes())
+            # Where it was at rest: to the millimetre is enough.
+            file.write(columns[-2].astype(np.float16).tobytes())
             file.write(columns[-1].astype(np.int32).tobytes() + triangles.astype(np.int32).tobytes())
         listed.append({"name": name, "file": name, "points": len(columns[0]), "triangles": len(triangles), "skeleton": skeleton,
                        "bones": names if skeleton else [], "material": MATERIALS + material, "shadow": has_shadow})

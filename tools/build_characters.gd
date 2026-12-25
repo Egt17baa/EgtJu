@@ -64,13 +64,13 @@ func _save_machines() -> void:
 		arrays[Mesh.ARRAY_COLOR] = file.get_buffer(count * 16).to_color_array()
 		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
 		arrays[Mesh.ARRAY_TEX_UV2] = file.get_buffer(count * 8).to_vector2_array()
-		arrays[Mesh.ARRAY_CUSTOM0] = file.get_buffer(count * 16).to_float32_array()
+		arrays[Mesh.ARRAY_CUSTOM0] = file.get_buffer(count * 8)
 		var bones: PackedInt32Array = file.get_buffer(count * 4).to_int32_array()
 		arrays[Mesh.ARRAY_INDEX] = file.get_buffer((machine["triangles"] as int) * 12).to_int32_array()
 		if machine["bones"]:
 			_rig(arrays, bones, machine["bones"] as Array, machine["skeleton"] as String)
 		var material: Material = load(machine["material"] as String)
-		var flags: int = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		var flags: int = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		var whole: ImporterMesh = _with_details(arrays, material, flags)
 		var title: String = machine["name"]
 		_save(whole.get_mesh(), OUT + title)
