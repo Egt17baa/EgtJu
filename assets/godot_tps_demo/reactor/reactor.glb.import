@@ -52,6 +52,21 @@ _subresources={
 "use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/container3.tres",
 "use_external/path": "res://assets/godot_tps_demo/reactor/materials/container3.tres"
 },
+"deck_dark_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/deck_dark_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/reactor/materials/deck_dark_floor.tres"
+},
+"deck_plate_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/deck_plate_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/reactor/materials/deck_plate_floor.tres"
+},
+"deck_trim_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/deck_trim_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/reactor/materials/deck_trim_floor.tres"
+},
 "door_reactor": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/door_reactor.tres",
@@ -61,11 +76,6 @@ _subresources={
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/flat.tres",
 "use_external/path": "res://assets/godot_tps_demo/reactor/materials/flat.tres"
-},
-"flat_floor": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/flat_floor.tres",
-"use_external/path": "res://assets/godot_tps_demo/reactor/materials/flat_floor.tres"
 },
 "floor_grate_wholes": {
 "use_external/enabled": true,
@@ -77,15 +87,15 @@ _subresources={
 "use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/mi_trim_01.tres",
 "use_external/path": "res://assets/godot_tps_demo/reactor/materials/mi_trim_01.tres"
 },
-"mi_trim_01_floor": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/mi_trim_01_floor.tres",
-"use_external/path": "res://assets/godot_tps_demo/reactor/materials/mi_trim_01_floor.tres"
-},
 "mid_cargo_box": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/mid_cargo_box.tres",
 "use_external/path": "res://assets/godot_tps_demo/reactor/materials/mid_cargo_box.tres"
+},
+"neon": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/neon.tres",
+"use_external/path": "res://assets/godot_tps_demo/reactor/materials/neon.tres"
 },
 "reactor_cylinder": {
 "use_external/enabled": true,
@@ -137,20 +147,10 @@ _subresources={
 "use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/tile_scifi_floor_panel.tres",
 "use_external/path": "res://assets/godot_tps_demo/reactor/materials/tile_scifi_floor_panel.tres"
 },
-"tile_scifi_floor_panel_floor": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/tile_scifi_floor_panel_floor.tres",
-"use_external/path": "res://assets/godot_tps_demo/reactor/materials/tile_scifi_floor_panel_floor.tres"
-},
 "tile_simple_floor": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/tile_simple_floor.tres",
 "use_external/path": "res://assets/godot_tps_demo/reactor/materials/tile_simple_floor.tres"
-},
-"tile_simple_floor_floor": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/tile_simple_floor_floor.tres",
-"use_external/path": "res://assets/godot_tps_demo/reactor/materials/tile_simple_floor_floor.tres"
 },
 "tile_tech_panels": {
 "use_external/enabled": true,
@@ -171,11 +171,6 @@ _subresources={
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/trim_misc_1.tres",
 "use_external/path": "res://assets/godot_tps_demo/reactor/materials/trim_misc_1.tres"
-},
-"trim_misc_1_floor": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/reactor/materials/trim_misc_1_floor.tres",
-"use_external/path": "res://assets/godot_tps_demo/reactor/materials/trim_misc_1_floor.tres"
 },
 "trim_misc_2": {
 "use_external/enabled": true,

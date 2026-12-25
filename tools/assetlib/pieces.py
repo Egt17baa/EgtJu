@@ -7,6 +7,8 @@ from .gltf import Part, scaling, translation, turn  # noqa: F401
 FLOOR = "@floor"
 #: Of the plain walls behind the ones that are seen.
 BACKING = "@backing"
+#: The lines of light of a level, that src/levels/neon.gdshader draws: a tube set into a dark channel. See ribbon().
+NEON = "neon"
 #: Where the disc of the black hole is, seen from the station (see src/levels/space_sky.gd), and its light.
 DISC = np.array([0.78, 0.24, -0.58]) / np.linalg.norm([0.78, 0.24, -0.58])
 DISC_LIGHT = np.array([1.0, 0.74, 0.42])
@@ -95,6 +97,19 @@ def sheet(material, corner, along, across, metres, box=None):
     first = np.arange(count)[:, None] * 4
     return Part(material, p, np.tile(normal, (len(p), 1)), np.tile([(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (count, 1)).astype(float),
                 np.concatenate([first + [0, 1, 2], first + [0, 2, 3]]))
+
+
+def ribbon(points, normals, width):
+    """A line of light: a strip along some points of a surface, that faces where it does. u goes across, and v along, in metres."""
+    along = np.gradient(points, axis=0)
+    across = np.cross(normals, along)
+    across *= width / 2 / np.linalg.norm(across, axis=1, keepdims=True)
+    length = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))])
+    i = np.arange(len(points) - 1)[:, None] * 2
+    # BACKING: it is not looked for what is hidden, nor split for the light.
+    return Part(NEON + BACKING, np.stack([points - across, points + across], 1).reshape(-1, 3), np.repeat(normals, 2, axis=0),
+                np.stack([np.tile([0.0, 1.0], len(points)), np.repeat(length, 2)], 1),
+                np.concatenate([i + [0, 3, 1], i + [0, 2, 3]]))
 
 
 def beam(material, start, end, width, height, metres, box=None, up=(0, 1, 0)):

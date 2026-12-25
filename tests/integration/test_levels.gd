@@ -13,6 +13,8 @@ const ENEMY_RADIUS: float = 1.7
 const VIEWS: int = 1500
 const MOST_HIDDEN: float = 0.01
 const MOST_CLOSE: float = 0.04
+## Of all the surface of a level, how much its lines of light can have.
+const MOST_NEON: float = 0.05
 const RAYS: int = 20_000
 ## A layer of its own for what is seen.
 const LAYER_VISIBLE: int = 1 << 20
@@ -435,10 +437,41 @@ func test_the_wear_depends_on_the_quality() -> void:
 			var material: ShaderMaterial = (node as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial
 			if material == null or not material.resource_path.contains("/reactor/materials/"):
 				continue
+			if material.shader == Look.NEON_SHADER:
+				# Light does not wear.
+				continue
 			check_eq(material.shader.code.contains("#define CHEAP"), quality == SettingsData.Quality.LOW, "%s: cheap in %d" % [material.resource_path.get_file(), quality])
 			check_eq(material.shader.code.contains("#define RICH"), quality == SettingsData.Quality.HIGH, "%s: rich in %d" % [material.resource_path.get_file(), quality])
 			check(material.get_shader_parameter(&"wear_map") == Look.WEAR, "it has the wear")
 	_teardown()
+
+
+## Neon is a line in the edge of something, not a wall of light, and it goes with the lamps.
+func test_the_lines_of_light_are_thin_and_go_out() -> void:
+	for title: StringName in PLAYABLE:
+		await _setup(title)
+		var lit: float = 0.0
+		var all: float = 0.0
+		var neons: Array[ShaderMaterial] = []
+		for node: Node in _level.find_children("*", "MeshInstance3D", true, false):
+			var part: MeshInstance3D = node as MeshInstance3D
+			var material: ShaderMaterial = part.mesh.surface_get_material(0) as ShaderMaterial
+			if material == null or not material.resource_path.contains("/materials/") or part.material_override != null:
+				continue
+			var area: float = _area(part.mesh)
+			all += area
+			if material.shader == Look.NEON_SHADER:
+				lit += area
+				neons.append(material)
+				neons.append((part.get_node("Spill") as MeshInstance3D).material_override as ShaderMaterial)
+				_level.apply_quality(SettingsData.Quality.LOW)
+				check(not (part.get_node("Spill") as Node3D).visible, "%s: only the lines in low" % title)
+		check(lit <= all * MOST_NEON, "%s: %.0f of %.0f m2" % [title, lit, all])
+		check(title != &"reactor" or not neons.is_empty(), "the reactor has them")
+		_level.look.dim(1.0, 0.0)
+		for neon: ShaderMaterial in neons:
+			check_eq(neon.get_shader_parameter(&"lamp_energy"), 0.0, "%s: out with the lamps" % title)
+		_teardown()
 
 
 func test_a_level_leaves_the_memory_when_it_goes() -> void:
@@ -459,6 +492,14 @@ func test_nothing_appears_outside() -> void:
 	await _setup(&"outside")
 	check(not _level.random_point(RandomNumberGenerator.new(), 1.0).is_finite(), "there is no place for debris")
 	_teardown()
+
+
+func _area(mesh: Mesh) -> float:
+	var faces: PackedVector3Array = mesh.get_faces()
+	var area: float = 0.0
+	for i: int in range(0, faces.size(), 3):
+		area += (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length() / 2.0
+	return area
 
 
 ## If none of five points of the body can be seen.

@@ -129,6 +129,7 @@ func _check_out() -> void:
 	check_eq((_level.get("_halo_material") as ShaderMaterial).get_shader_parameter(&"strength"), 0.0, "no halo")
 	check_eq(_fire_lost(), 1.0, "nor its light on the room")
 	check_eq((_level.get("_core_lamp") as OmniLight3D).light_energy, 0.0, "nor on who is there")
+	check(_mirrored().is_equal_approx(Color(0.0, 0.0, 0.0, _mirrored().a)), "nor in the shine of the floor")
 	check(_level.look.key.light_energy >= Reactor.KEY_ENERGY, "but it is not dark")
 
 
@@ -136,6 +137,7 @@ func _check_awake() -> void:
 	check_eq(_asleep(), 0.0, "awake")
 	check_near(_core(&"energy"), Reactor.CORE_ENERGY, 0.001, "its fire")
 	check_eq(_fire_lost(), 0.0, "its light")
+	check(_mirrored().r > 1.0, "the floor shows it")
 	check_near((_level.get("_core_lamp") as OmniLight3D).light_energy, Reactor.CORE_LAMP_ENERGY, 0.001)
 
 
@@ -147,10 +149,17 @@ func _core(value: StringName) -> float:
 	return (_level.get("_core_material") as ShaderMaterial).get_shader_parameter(value)
 
 
-## The same in all the materials of the room.
+func _mirrored() -> Color:
+	return (_level.look.get("_floors") as Array[ShaderMaterial])[0].get_shader_parameter(&"ball_light")
+
+
+## The same in all the materials of the room and in its lines of light.
 func _fire_lost() -> float:
 	var found: Array = []
-	for material: ShaderMaterial in _level.look.get("_materials") as Array[ShaderMaterial]:
+	var materials: Array[ShaderMaterial] = []
+	materials.append_array(_level.look.get("_materials") as Array[ShaderMaterial])
+	materials.append_array(_level.look.get("_neons") as Array[ShaderMaterial])
+	for material: ShaderMaterial in materials:
 		if material.get_shader_parameter(&"fire_lost") not in found:
 			found.append(material.get_shader_parameter(&"fire_lost"))
 	check_eq(found.size(), 1, "all the same")
