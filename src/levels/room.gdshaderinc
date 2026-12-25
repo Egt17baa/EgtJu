@@ -64,8 +64,8 @@ const float WEAR_NEAR = 8.0;
 const float WEAR_FAR = 18.0;
 // Little: on what is smooth, more of it breaks each highlight into specks, and shimmers.
 const float WEAR_RELIEF = 0.04;
-/// Its relief is only seen from nearer.
-const float RELIEF_FAR = 10.0;
+/// Its relief is only seen from nearer, and further away it is not even read.
+const float RELIEF_FAR = 6.0;
 #else
 const float WEAR_NEAR = 6.0;
 const float WEAR_FAR = 13.0;
