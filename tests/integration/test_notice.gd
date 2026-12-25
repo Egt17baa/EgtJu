@@ -32,7 +32,7 @@ func test_it_keeps_to_the_top_edge() -> void:
 				await tree.process_frame
 				var box: Rect2 = notice.get_global_rect()
 				var about: String = "%s, hands %d, %s: %s" % [text[0], hands, screen, box]
-				check(box.end.y <= Hud.ENDLESS_BOSS_TOP - Hud.BACKING, "over the bar of the boss: " + about)
+				check(box.end.y <= _boss_box().position.y - Hud.BACKING, "over the bar of the boss: %s, %s" % [about, _boss_box()])
 				check(box.position.x >= screen.position.x and box.end.x <= screen.end.x, "on the screen: " + about)
 				check(not box.intersects(_hud.pause_button.get_global_rect()), "beside the pause: " + about)
 				check(not box.intersects(_health_box(area)), "beside the health: " + about)
@@ -52,6 +52,23 @@ func test_the_score_steps_aside_meanwhile() -> void:
 	check(not score.visible, "not both in the same place")
 	_hud.call("_process", 3.0)
 	check(score.visible and not (_hud.get("_notice") as Control).visible, "back again")
+	_teardown()
+
+
+## The score, the multiplier and the health of the boss can all be read at once.
+func test_the_bar_of_the_boss_is_under_the_score() -> void:
+	await _setup()
+	var boss: Enemy = _session.spawn_enemy(&"miniboss", Vector3(0, 3, -12))
+	boss.set_physics_process(false)
+	for i: int in 30:
+		_session.score.register_kill(100)
+	_hud.announce("")
+	await tree.process_frame
+	await tree.process_frame
+	for title: String in ["_score", "_multiplier"] as Array[String]:
+		var label: Label = _hud.get(title)
+		check(label.is_visible_in_tree(), "%s is there" % title)
+		check(label.get_global_rect().end.y <= _boss_box().position.y, "%s: %s over %s" % [title, label.get_global_rect(), _boss_box()])
 	_teardown()
 
 
@@ -77,6 +94,15 @@ func _texts() -> Array[Array]:
 	for about: Array in EndlessDirector.MEETINGS.values() + EndlessDirector.EVENTS.values():
 		texts.append(about)
 	return texts
+
+
+## Its bar, as it is drawn, and its name under it.
+func _boss_box() -> Rect2:
+	var title: Label = _hud.get("_boss_name")
+	check(title.is_visible_in_tree() and not title.text.is_empty(), "there is a boss")
+	var area: SafeArea = _hud.get("_area")
+	var top: float = area.global_position.y + float(_hud.get("_boss_top"))
+	return Rect2(title.global_position.x, top, title.size.x, title.get_global_rect().end.y - top)
 
 
 func _health_box(area: SafeArea) -> Rect2:

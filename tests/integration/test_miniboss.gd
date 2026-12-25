@@ -212,6 +212,31 @@ func test_its_ground_is_known_from_the_start() -> void:
 	_teardown()
 
 
+## Between pillars where the others fit and it does not, it never comes.
+func test_it_comes_where_it_has_room() -> void:
+	await _setup()
+	for x: int in range(-28, 29, 4):
+		for z: int in range(-28, -5, 4):
+			_session.arena.call("_add_collider", Vector3(x, 2, z), Vector3(1, 4, 1), Level.LAYER_WORLD)
+	await _ticks(2)
+	_session.set("_ground", null)
+	_session.set("_boss_ground", null)
+	check(_session.ground().is_free(Vector3(2, 0, -18)), "a walker fits there")
+	var room: CylinderShape3D = CylinderShape3D.new()
+	room.radius = Miniboss.BOSS_CLEARANCE - 0.1
+	room.height = 2.0
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = room
+	query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+	for i: int in 12:
+		var boss: Enemy = _session.spawn_enemy(&"miniboss")
+		query.transform.origin = Vector3(boss.global_position.x, 1.3, boss.global_position.z)
+		check(_player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty(),
+				"against something at %s" % boss.global_position)
+		_session.clear_enemies()
+	_teardown()
+
+
 ## In a corner, with it as near as it gets, there is a way out along the wall.
 func test_it_locks_nobody_in_a_corner() -> void:
 	for way: Vector2 in [Vector2(-1, 0), Vector2(0, 1)]:
@@ -252,6 +277,99 @@ func test_the_sweep_goes_from_one_side_to_the_other() -> void:
 			if tier >= 3:
 				check(signf(sides[Miniboss.SWEEP_SHOTS]) == signf(first[-1]), "and back")
 		_teardown()
+
+
+## The line tells where it will shoot: in the last instant it no longer follows who moves away.
+func test_the_sweep_does_not_follow_who_moves_at_the_end() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var shots: Array[Array] = []
+	boss.fired.connect(func(from: Vector3, way: Vector3) -> void: shots.append([from, way]))
+	await _attack(boss, Miniboss.Attack.SWEEP)
+	_player.teleport(Vector3(5, 0, 0))
+	var aimed: Vector3 = _player.vortex_center()
+	await _until(func() -> bool: return float(boss.get("_shot_in")) <= 0.12, 200)
+	check(shots.is_empty(), "it still warns")
+	_player.teleport(Vector3(-5, 0, 0))
+	await _until(func() -> bool: return boss.state == Walker.State.WALKING, 300)
+	check_eq(shots.size(), Miniboss.SWEEP_SHOTS)
+	if shots.size() == Miniboss.SWEEP_SHOTS:
+		@warning_ignore("integer_division")
+		var middle: Array = shots[shots.size() / 2]
+		var off: Array[float] = []
+		for place: Vector3 in [aimed, _player.vortex_center()] as Array[Vector3]:
+			off.append(((place - middle[0]) * Vector3(1, 0, 1)).angle_to((middle[1] as Vector3) * Vector3(1, 0, 1)))
+		check(off[0] < off[1] * 0.5, "%.2f from where they were, %.2f from where they are" % off)
+	_teardown()
+
+
+func test_each_sweep_begins_on_the_other_side() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var sides: Array[float] = []
+	boss.fired.connect(func(from: Vector3, way: Vector3) -> void:
+		var to_player: Vector3 = _player.vortex_center() - from
+		sides.append(Vector2(to_player.x, to_player.z).angle_to(Vector2(way.x, way.z))))
+	var begun: Array[float] = []
+	for i: int in 2:
+		sides.clear()
+		await _attack(boss, Miniboss.Attack.SWEEP)
+		await _until(func() -> bool: return boss.state == Walker.State.WALKING, 300)
+		check_eq(sides.size(), Miniboss.SWEEP_SHOTS)
+		begun.append(0.0 if sides.is_empty() else sides[0])
+	check(absf(begun[0]) > 0.3 and absf(begun[1]) > 0.3 and signf(begun[0]) != signf(begun[1]), "%s" % [begun])
+	_teardown()
+
+
+## Behind a wall nothing begins; once it is gone, it does.
+func test_it_does_not_attack_through_a_wall() -> void:
+	await _setup()
+	# With the wall there it would not know the other half.
+	_session.boss_ground()
+	var others: Array[Node] = _session.arena.get_children()
+	_session.arena.call("_add_collider", Vector3(0, 10, -6), Vector3(64, 20, 1), Level.LAYER_WORLD)
+	var wall: Node = _session.arena.get_children().filter(func(one: Node) -> bool: return one not in others)[0]
+	var boss: Miniboss = _boss(Vector3(0, 3, -14))
+	boss.can_fire = true
+	boss.set_physics_process(true)
+	var told: Array[int] = [0]
+	boss.charging_started.connect(func(_enemy: Enemy, _seconds: float) -> void: told[0] += 1)
+	await _until(func() -> bool: return boss.state == Walker.State.WALKING, 240)
+	await _ticks(240)
+	check(boss.global_position.z < -6.0, "it is on the other side")
+	check_eq(told[0], 0, "nobody could see it coming")
+	wall.free()
+	await _until(func() -> bool: return told[0] > 0, 240)
+	check_eq(told[0], 1, "it was only waiting to see them")
+	_teardown()
+
+
+## Whatever it was doing: the end of the game has to be seen in peace.
+func test_it_stops_at_once_when_the_game_is_over() -> void:
+	for attack: Miniboss.Attack in [Miniboss.Attack.SLAM, Miniboss.Attack.SWEEP] as Array[Miniboss.Attack]:
+		for moment: Walker.State in [Walker.State.AIMING, Walker.State.SHOOTING] as Array[Walker.State]:
+			await _setup()
+			_session.director.wave = 20
+			var about: String = "attack %d, state %d" % [attack, moment]
+			var boss: Miniboss = _boss()
+			await _attack(boss, attack)
+			await _until(func() -> bool: return boss.state == moment, 200)
+			await _ticks(5)
+			check_eq(boss.state, moment, about)
+			var after: Array[int] = [0]
+			boss.strike_aimed.connect(func(_a: Vector3, _r: float, _s: float, _d: float) -> void: after[0] += 1)
+			boss.fired.connect(func(_from: Vector3, _way: Vector3) -> void: after[0] += 1)
+			_session.health.damage(1000.0, true)
+			_session.call("_end")
+			var lit: int = 0
+			for i: int in 150:
+				await tree.physics_frame
+				var lights: Array = (boss.get("_glares") as Array) + (boss.get("_beams") as Array)
+				if boss.is_charging() or lights.any(func(light: Node3D) -> bool: return light.visible):
+					lit += 1
+			check_eq(after[0], 0, "circles and shots, " + about)
+			check_eq(lit, 0, "ticks with its light or its line, " + about)
+			_teardown()
 
 
 func test_scrap_in_orbit_stops_the_sweep() -> void:
@@ -367,6 +485,63 @@ func test_without_plates_it_chains_its_attacks() -> void:
 	boss.begin(Miniboss.Attack.SLAM)
 	await _until(func() -> bool: return not boss.is_guarding(), 900)
 	check_eq(told, [Miniboss.SLAM_RED, Miniboss.SWEEP_RED] as Array[float])
+	_teardown()
+
+
+## It does not matter what came next when it lost them: what comes after it can be learnt.
+func test_without_plates_it_always_begins_with_the_slam() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	# After this one, the sweep would be next.
+	await _attack(boss, Miniboss.Attack.SLAM)
+	await _until(func() -> bool: return boss.state == Walker.State.WALKING, 400)
+	_strip(boss)
+	var done: Array[String] = []
+	boss.strike_aimed.connect(func(_a: Vector3, _r: float, _s: float, _d: float) -> void: done.append("circle"))
+	boss.fired.connect(func(_from: Vector3, _way: Vector3) -> void: done.append("shot"))
+	await _until(func() -> bool: return not boss.is_guarding(), 1200)
+	check_eq(done.slice(0, 2), ["circle", "shot"] as Array[String])
+	_teardown()
+
+
+## With others that never let it aim, it opens all the same: it can always be broken.
+func test_it_opens_even_if_its_turn_never_comes() -> void:
+	await _setup(Difficulty.Level.EASY)
+	var boss: Miniboss = _boss()
+	_strip(boss)
+	var told: Array[int] = [0]
+	boss.charging_started.connect(func(_enemy: Enemy, _seconds: float) -> void: told[0] += 1)
+	await _attack(boss, Miniboss.Attack.SLAM)
+	var other: Drone = _session.spawn_enemy(&"drone", Vector3(8, 3, -12))
+	other.set_physics_process(false)
+	other.call("_start_charging", 1.0)
+	await _until(func() -> bool: return not boss.is_guarding(), 60 * 12)
+	check(other.is_charging(), "the other one is still at it")
+	check(not boss.is_guarding(), "it opens")
+	check_eq(told[0], 1, "without the sweep")
+	_teardown()
+
+
+## What has to be hit is there to be seen, and larger when it is the moment.
+func test_its_weak_point_is_seen_and_grows_when_it_opens() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var core: MeshInstance3D = boss.get("_core")
+	var wide: Callable = func() -> float: return (core.global_transform * core.get_aabb()).size.x
+	await _attack(boss, Miniboss.Attack.SLAM)
+	await _until(func() -> bool: return boss.state == Walker.State.WALKING, 400)
+	_strip(boss)
+	await _ticks(2)
+	var usual: float = wide.call()
+	check(core.is_visible_in_tree() and usual > 0.5, "%.2f m, covered" % usual)
+	await _until(func() -> bool: return not boss.is_guarding(), 1200)
+	await _ticks(2)
+	for i: int in 60:
+		await tree.physics_frame
+		if not core.is_visible_in_tree() or wide.call() < usual * 1.05:
+			check(false, "%.2f m, open" % wide.call())
+			break
+	check(not boss.is_guarding(), "open all that time")
 	_teardown()
 
 

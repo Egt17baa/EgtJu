@@ -128,6 +128,21 @@ func test_a_pause_on_top_of_the_question() -> void:
 	_teardown()
 
 
+## Between the last enemy and the question: what the old run earned is not asked in the new one.
+func test_another_go_forgets_the_question_that_was_coming() -> void:
+	await _setup()
+	await _clear(2)
+	await _ticks(10)
+	check(_endless.get("_offer_in") > 0.0 and not _endless.menu.visible, "it is about to ask")
+	_main.call("retry")
+	for i: int in 150:
+		await tree.physics_frame
+		if _endless.menu.visible or tree.paused:
+			break
+	check(not _endless.menu.visible and not tree.paused and not _session.is_held, "nobody asks")
+	_teardown()
+
+
 func test_the_pause_shows_the_ones_they_have() -> void:
 	await _setup()
 	var pause: PauseMenu = _main.get_node("UI/PauseMenu")

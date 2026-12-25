@@ -185,6 +185,59 @@ func test_the_lamps_and_the_halos_go_back_to_normal() -> void:
 		_teardown()
 
 
+## A pause shows everything as it always is, and after it they can be found again.
+func test_the_halos_go_out_in_a_pause() -> void:
+	await _setup()
+	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(0, 3, -10))
+	_begin(&"blackout")
+	await _ticks(3)
+	var halo: Node3D = drone.get_node("beacon")
+	for paused: bool in [false, true, false] as Array[bool]:
+		_session.set_paused(paused)
+		check_eq(halo.is_visible_in_tree(), not paused, "halo, paused %s" % paused)
+		check_eq(drone.lights > 1.0, not paused, "lights, paused %s" % paused)
+	_teardown()
+
+
+## The rain is also a help: it takes turns between the player and the enemies.
+func test_the_rain_falls_on_the_enemies_too() -> void:
+	await _setup()
+	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(0, 3, -22))
+	drone.set_physics_process(false)
+	drone.health = 1e6
+	var near: Dictionary[String, int] = {"player": 0, "enemy": 0}
+	_session.drop_aimed.connect(func(at: Vector3, radius: float, _seconds: float, _damage: float) -> void:
+		if Vector2(at.x, at.z).length() < 6.0:
+			near["player"] += 1
+		if Vector2(at.x - drone.global_position.x, at.z - drone.global_position.z).length() < radius:
+			near["enemy"] += 1)
+	_begin(&"rain")
+	await _until(func() -> bool: return near["player"] + near["enemy"] >= 4, 60 * 20)
+	await _ticks(120)
+	check(near["player"] >= 2 and near["enemy"] >= 2, "%s" % near)
+	check(drone.health < 1e6, "and it hurts them")
+	_teardown()
+
+
+## A heavy piece breaks a dome, whoever throws it.
+func test_the_rain_breaks_the_dome_of_an_escort() -> void:
+	await _setup()
+	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(0, 3, -12))
+	drone.set_physics_process(false)
+	var escort: Escort = _session.spawn_enemy(&"escort", Vector3(3, 1.2, -13))
+	escort.can_fire = false
+	await _ticks(90)
+	escort.set_physics_process(false)
+	check(escort.is_up() and drone in escort.covered(), "it covers it")
+	# On the side where the dome looks.
+	_events.drop(drone.global_position + escort.front())
+	await _ticks(30)
+	check(escort.is_up(), "not before it lands")
+	await _until(func() -> bool: return not escort.is_up(), 200)
+	check(not escort.is_up(), "broken")
+	_teardown()
+
+
 func test_the_rain_stops_with_the_wave() -> void:
 	for how: String in ["cleared", "death", "retry", "menu"]:
 		await _setup()
@@ -364,4 +417,11 @@ func _zones() -> Array[StrikeZone]:
 
 func _ticks(count: int) -> void:
 	for i: int in count:
+		await tree.physics_frame
+
+
+func _until(done: Callable, most: int) -> void:
+	for i: int in most:
+		if done.call():
+			return
 		await tree.physics_frame
