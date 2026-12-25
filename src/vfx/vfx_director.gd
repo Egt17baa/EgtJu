@@ -273,8 +273,9 @@ func _on_launched(piece: Debris) -> void:
 	_ring(piece.global_position, way, 0.9 + 0.8 * weight, color, 0.28)
 	# It goes that way, and the air and the dust of the floor go the other one.
 	_sparks(piece.global_position, way * 2.2, 0.8 + 0.5 * weight, ORCHID)
-	remains.blow_smoke(player.global_position + Vector3.UP * 0.25, -way * Vector3(1.6, 0.0, 1.6), 2 + roundi(3.0 * weight), 0.5,
-			0.8, DUST_DARK)
+	# Low, so that the robot is not lost in it.
+	remains.blow_smoke(player.global_position + Vector3.UP * 0.05, -way * Vector3(2.4, 0.0, 2.4), 2 + roundi(2.0 * weight), 0.26,
+			0.6, DUST_DARK)
 	_light(piece.global_position, ORCHID, 5.0 + 3.0 * weight, 8.0, 0.24)
 	shake.add(0.16 + 0.14 * weight)
 	# The same piece can be launched many times.
