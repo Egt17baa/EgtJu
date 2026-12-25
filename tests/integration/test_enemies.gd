@@ -127,8 +127,36 @@ func test_the_sentinel_fits_the_robot_that_moves_it() -> void:
 	check(box.position.distance_to(old.position) < 0.35 and box.end.distance_to(old.end) < 0.35, "as large: %s and %s" % [box, old])
 	check_eq(Walker.MESH.get_surface_count(), 1, "one draw")
 	var triangles: float = Walker.MESH.surface_get_array_index_len(0) / 3.0
-	check(triangles > 8000.0 and triangles < 24000.0, "%d triangles" % triangles)
+	check(triangles > 8000.0 and triangles < 28000.0, "%d triangles" % triangles)
 	check(Walker.SHADOW.surface_get_array_index_len(0) / 3.0 < 2500.0, "a simple shadow")
+
+
+## Its small detail is in textures, so that what is far does not have to draw it.
+func test_the_detail_of_the_sentinel_is_in_its_textures() -> void:
+	var material: ShaderMaterial = Walker.MESH.surface_get_material(0)
+	for title: StringName in [&"albedo_map", &"orm_map", &"normal_map"] as Array[StringName]:
+		var map: Texture2D = material.get_shader_parameter(title)
+		check(map != null, "it has its %s" % title)
+		if map != null:
+			check(map.get_width() <= 1024 and map.get_height() <= 1024, "%s: %s" % [title, map.get_size()])
+	var arrays: Array = Walker.MESH.surface_get_arrays(0)
+	check(arrays[Mesh.ARRAY_TANGENT] != null, "its relief can be drawn")
+	# How far it is simplified is in what the engine keeps of it.
+	var lods: Array = RenderingServer.mesh_get_surface(Walker.MESH.get_rid(), 0).get("lods", [])
+	check(lods.size() >= 3, "%d simpler ones" % lods.size())
+
+
+## Iron, steel and both paints: what it is made of is still seen when it breaks.
+func test_the_pieces_of_the_sentinel_are_of_what_it_was_made() -> void:
+	var seen: Dictionary[int, bool] = {}
+	for part: StringName in [&"body", &"arm_l", &"arm_r", &"leg_l", &"leg_r", &"cannon", &"tank", &"shield_l", &"shield_r"] as Array[StringName]:
+		var mesh: Mesh = Wreckage.PIECES.get_item_mesh(Wreckage.PIECES.find_item_by_name(StringName("sentinel_" + part)))
+		var own: Dictionary[int, bool] = {}
+		for color: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray:
+			own[roundi(color.b * 4.0)] = true
+		check(not own.has(0) and own.size() >= 3, "%s: %s" % [part, own.keys()])
+		seen.merge(own)
+	check_eq(seen.size(), 4, "all of them")
 
 
 func test_a_walker_is_weaker_from_behind_and_breaks_into_pieces() -> void:

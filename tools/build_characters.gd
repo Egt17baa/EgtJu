@@ -12,6 +12,8 @@ const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
 const SKELETONS: Dictionary[String, PackedScene] = {"vega": PLAYER, "sentinel": ROBOT}
 ## Of the triangles, what is left in what only casts the shadow.
 const SHADOW_DETAIL: float = 0.12
+## The same, of those that have their small detail in textures: only what is large is in it.
+const SKIN_SHADOW_DETAIL: float = 0.22
 
 var _work: String = ""
 
@@ -61,7 +63,10 @@ func _save_machines() -> void:
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = file.get_buffer(count * 12).to_vector3_array()
 		arrays[Mesh.ARRAY_NORMAL] = file.get_buffer(count * 12).to_vector3_array()
-		arrays[Mesh.ARRAY_COLOR] = file.get_buffer(count * 16).to_color_array()
+		if machine["has_skin"]:
+			arrays[Mesh.ARRAY_TANGENT] = file.get_buffer(count * 16).to_float32_array()
+		else:
+			arrays[Mesh.ARRAY_COLOR] = file.get_buffer(count * 16).to_color_array()
 		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
 		arrays[Mesh.ARRAY_TEX_UV2] = file.get_buffer(count * 8).to_vector2_array()
 		arrays[Mesh.ARRAY_CUSTOM0] = file.get_buffer(count * 8)
@@ -75,7 +80,12 @@ func _save_machines() -> void:
 		var title: String = machine["name"]
 		_save(whole.get_mesh(), OUT + title)
 		if machine["shadow"]:
-			_save(_shadow_of(whole, arrays), "%s%s_shadow" % [OUT, title])
+			var detail: float = SHADOW_DETAIL
+			if machine["has_skin"]:
+				detail = SKIN_SHADOW_DETAIL
+				arrays[Mesh.ARRAY_INDEX] = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, (machine["casting"] as int) * 3)
+				whole = _with_details(arrays, material, flags)
+			_save(_shadow_of(whole, arrays, detail), "%s%s_shadow" % [OUT, title])
 
 
 ## What the sentinel breaks into, each one around its own middle: tools/build_enemies.gd puts them with the others.
@@ -159,8 +169,8 @@ func _with_details(arrays: Array, material: Material, flags: int) -> ImporterMes
 
 
 ## Much simpler, without anything that a shadow does not need.
-func _shadow_of(whole: ImporterMesh, arrays: Array) -> ArrayMesh:
-	var most: float = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * SHADOW_DETAIL
+func _shadow_of(whole: ImporterMesh, arrays: Array, detail: float) -> ArrayMesh:
+	var most: float = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * detail
 	var lod: int = 0
 	while lod < whole.get_surface_lod_count(0) - 1 and whole.get_surface_lod_indices(0, lod).size() > most:
 		lod += 1
