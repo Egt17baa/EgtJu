@@ -1,0 +1,17 @@
+Models, textures, animations and sounds of the Godot TPS demo, by Juan Linietsky and Fernando Miguel
+Calabró, and its music, by Christian Fernando Perucchi. All of them are under the Creative Commons Attribution
+3.0 license (https://creativecommons.org/licenses/by/3.0/).
+From https://github.com/godotengine/tps-demo, commit a82f15448e9b015440d3bbdf5e10801b260c4e9f.
+Many original Substance Painter materials used to create them were kindly provided by GameTextures.com.
+
+They are not as the authors published them. For Vórtice, tools/import_assets.py picked some pieces, placed them
+in another way, simplified, cut and merged them, changed some colors and finishes, reduced the textures, left out the
+animations that are not used and computed a new light for the rooms, which is in their vertices and in
+floor_light.png, floor_flow.png and surroundings.hdr. The robots in the folder enemies are made with parts
+of the red robot by tools/build_enemies.gd. Those that move the player, in the folder characters, are its joints and
+its hands, that tools/build_characters.py took out of the robot of the player. No code of the demo is included.
+
+audio/menu_music.ogg is menu/menu_intro_music.ogg as it was published. The other .ogg files are parts of it (menu_*)
+and of level/level_music.ogg (level_*), cut on the bar so that they can be repeated, a little quieter and encoded
+again. The .wav files are sounds of the door, the red robot and the player: cut, in mono, without what is under
+45 Hz and with another volume. The game plays some of them at other speeds and through filters.

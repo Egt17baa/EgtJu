@@ -1,0 +1,78 @@
+class_name DialogueScript
+extends RefCounted
+## The story: its steps in order, and the visible texts that go with them. It comes
+## from a file of the package, which the tests check, so it is trusted here.
+
+const PATH: String = "res://data/campaign_es.json"
+## Texts with these names are ids, and become StringName. The rest are to be read.
+const ID_FIELDS: Array[String] = ["id", "type", "level", "speaker", "at", "boss", "ending",
+		"if", "shot", "act", "ends"]
+## JSON does not tell whole numbers apart. All are whole except these.
+const DECIMAL_FIELDS: Array[String] = ["seconds", "warning", "start", "place", "look", "radius",
+		"pull", "strikes", "dims"]
+
+## Each with its id, type, chapter (from 1) and whatever its type needs.
+var steps: Array[Dictionary] = []
+
+var _chapters: Array[Dictionary] = []
+var _speakers: Dictionary = {}
+var _upgrades: Dictionary = {}
+
+
+static func load_default() -> DialogueScript:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var script: DialogueScript = DialogueScript.new()
+	script._speakers = data["speakers"]
+	script._upgrades = data["upgrades"]
+	script._chapters.assign(_typed(data["chapters"], "chapters"))
+	for i: int in script._chapters.size():
+		for step: Dictionary in script._chapters[i]["steps"] as Array:
+			step["chapter"] = i + 1
+			script.steps.append(step)
+	return script
+
+
+func chapter_title(chapter: int) -> String:
+	return _chapters[chapter - 1]["title"]
+
+
+func chapter_level(chapter: int) -> StringName:
+	return _chapters[chapter - 1]["level"]
+
+
+func speaker_name(speaker: StringName) -> String:
+	return _speakers[String(speaker)]
+
+
+func upgrade_name(id: StringName) -> String:
+	return _upgrades[String(id)]["name"]
+
+
+func upgrade_text(id: StringName, is_endless: bool = false) -> String:
+	var texts: Dictionary = _upgrades[String(id)]
+	return texts.get("endless", texts["text"]) if is_endless else texts["text"]
+
+
+## How to do a goal of the training with some controls. "touch" and "desktop" are always
+## there. With one hand, "one_hand" is for any of them: "one_finger", "keys_left" and
+## "keys_right". "touch_swapped" only is where the sides matter.
+static func hint(goal: Dictionary, controls: String) -> String:
+	if goal.has(controls):
+		return goal[controls]
+	return goal["touch"] if controls == "touch_swapped" else goal["one_hand"]
+
+
+## A copy with ids and numbers of their own types. `field` is the name of the value.
+static func _typed(value: Variant, field: String) -> Variant:
+	if value is Dictionary:
+		var fields: Dictionary = {}
+		for key: String in value as Dictionary:
+			fields[key] = _typed(value[key], key)
+		return fields
+	if value is Array:
+		return (value as Array).map(func(item: Variant) -> Variant: return _typed(item, field))
+	if value is String and field in ID_FIELDS:
+		return StringName(value as String)
+	if value is float or value is int:
+		return float(value) if field in DECIMAL_FIELDS else int(value)
+	return value

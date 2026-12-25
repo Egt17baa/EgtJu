@@ -1,0 +1,30 @@
+Textures of ambientCG, by Lennart Demes, dedicated to the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). See https://docs.ambientcg.com/license/
+From https://ambientcg.com, the packages 1K-JPG, on 24 December 2026.
+
+wear.png and wear_normal.png are made out of them for Vórtice by tools/import_assets.py: scratches, dirt,
+chips of paint and drips, one in each channel, and their relief.
+
+What was taken, with the SHA-256 of each zip:
+
+- Fingerprints002
+  https://ambientcg.com/a/Fingerprints002
+  SHA-256: 7fe5718d9cf635479e3220aed0bcedc2c1cbd71a40f20ae0c206b24d8b081497
+- PaintedMetal001
+  https://ambientcg.com/a/PaintedMetal001
+  SHA-256: 3e766388832357cdb472102368ef4a237c7ce38a540eec7eb415869c7825d0db
+- PaintedMetal002
+  https://ambientcg.com/a/PaintedMetal002
+  SHA-256: 9ab8bf4f8b9246e075804f582ad2da9d6a10188f78e749bd0d078e1c17e39154
+- PaintedMetal006
+  https://ambientcg.com/a/PaintedMetal006
+  SHA-256: 2d142c777379f913d2b819dd33fb8b6999f5ec06dff9aeb1d0557c26c836554d
+- Scratches002
+  https://ambientcg.com/a/Scratches002
+  SHA-256: 4b20f9a08798c00fc01787c176a28de06896a77c5cf2ad7f3093a4fd18ab1091
+- SurfaceImperfections003
+  https://ambientcg.com/a/SurfaceImperfections003
+  SHA-256: 9b3e0a617c6514da0bb3fd41e3be0a46a4261badad1d5b6d66e8a8594777df5d
+- SurfaceImperfections015
+  https://ambientcg.com/a/SurfaceImperfections015
+  SHA-256: c5e80884a2dbfa155b86aded24444dac186215f477161d1fde1ca305308f6a74

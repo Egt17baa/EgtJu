@@ -1,0 +1,134 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://d14xpchim1sr1"
+path="res://.godot/imported/outside.glb-a0854075f90db0ea1efa2b10af777f7e.scn"
+
+[deps]
+
+source_file="res://assets/godot_tps_demo/outside/outside.glb"
+dest_files=["res://.godot/imported/outside.glb-a0854075f90db0ea1efa2b10af777f7e.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+mesh_library/create_categories_from_hierarchy=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=false
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
+meshes/light_baking=0
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"container2": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/container2.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/container2.tres"
+},
+"container3": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/container3.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/container3.tres"
+},
+"container4": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/container4.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/container4.tres"
+},
+"flat": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/flat.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/flat.tres"
+},
+"mi_paddedwall": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/mi_paddedwall.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/mi_paddedwall.tres"
+},
+"mi_trim_01": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/mi_trim_01.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/mi_trim_01.tres"
+},
+"mi_trim_02": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/mi_trim_02.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/mi_trim_02.tres"
+},
+"mi_trim_02_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/mi_trim_02_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/mi_trim_02_floor.tres"
+},
+"mi_trim_03": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/mi_trim_03.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/mi_trim_03.tres"
+},
+"solar_panel": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/solar_panel.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/solar_panel.tres"
+},
+"tile_painted_gun_metal": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/tile_painted_gun_metal.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/tile_painted_gun_metal.tres"
+},
+"tile_rivet_panels": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/tile_rivet_panels.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/tile_rivet_panels.tres"
+},
+"tile_tech_panels": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/tile_tech_panels.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/tile_tech_panels.tres"
+},
+"tile_tech_panels_color": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/tile_tech_panels_color.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/tile_tech_panels_color.tres"
+},
+"trim_emission_lights": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/trim_emission_lights.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/trim_emission_lights.tres"
+},
+"trim_misc_1": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/trim_misc_1.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/trim_misc_1.tres"
+},
+"trim_misc_2": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/trim_misc_2.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/trim_misc_2.tres"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=0

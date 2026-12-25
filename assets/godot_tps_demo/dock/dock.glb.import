@@ -1,0 +1,119 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://cs4ge8b3hdxy1"
+path="res://.godot/imported/dock.glb-c17b3b99729a349b81d4f9d467ffa584.scn"
+
+[deps]
+
+source_file="res://assets/godot_tps_demo/dock/dock.glb"
+dest_files=["res://.godot/imported/dock.glb-c17b3b99729a349b81d4f9d467ffa584.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+mesh_library/create_categories_from_hierarchy=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=false
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
+meshes/light_baking=0
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"door": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/door.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/door.tres"
+},
+"flat": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/flat.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/flat.tres"
+},
+"mi_paddedwall": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_paddedwall.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_paddedwall.tres"
+},
+"mi_trim_01": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_trim_01.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_trim_01.tres"
+},
+"mi_trim_01_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_trim_01_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_trim_01_floor.tres"
+},
+"mi_trim_02": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_trim_02.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_trim_02.tres"
+},
+"mi_trim_02_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_trim_02_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_trim_02_floor.tres"
+},
+"mi_trim_03": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_trim_03.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_trim_03.tres"
+},
+"mi_trim_03_cables": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_trim_03_cables.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_trim_03_cables.tres"
+},
+"mid_cargo_box": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mid_cargo_box.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/mid_cargo_box.tres"
+},
+"scifi_car": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/scifi_car.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/scifi_car.tres"
+},
+"tile_painted_gun_metal": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/tile_painted_gun_metal.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/tile_painted_gun_metal.tres"
+},
+"tile_rivet_panels": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/tile_rivet_panels.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/tile_rivet_panels.tres"
+},
+"trim_misc_1": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/trim_misc_1.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/trim_misc_1.tres"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=0

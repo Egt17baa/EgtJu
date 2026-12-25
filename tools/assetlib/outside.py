@@ -1,0 +1,138 @@
+"""What the endings show out of the levels: a cabin with a window, at the origin, and the
+station seen from space, much smaller than it is, at STATION."""
+import numpy as np
+
+from . import dock
+from .bake import Emitters
+from .gltf import scaling, translation, turn
+from .pieces import (DISC, DISC_LIGHT, FLOOR, add_glowing, beam, block, lighter, loose, panel, placed, room_boxes, sheet, size_of,
+                     sky_light, window_light)
+
+FLOOR_HALF = 6.0
+PANORAMA_EYE = (0.5, 1.6, 0.0)
+#: The cabin, from wall to wall. Its window is to the east.
+HALF_X, HALF_Z, CEILING = 4.0, 2.0, 3.0
+STATION = np.array([0.0, 0.0, 300.0])
+RING_RADIUS, RING_PIECES = 24.0, 36
+#: What was up looks at +Z.
+TIP_AHEAD = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]])
+TRIM = dock.TRIM
+
+
+def _cabin(kit_root):
+    pieces, parts = dock.Kit(kit_root), []
+    for side, depth, along, name in ((180, HALF_X, 0, "WallWindow_Straight"), (0, HALF_X, 0, "WallAstra_Straight_Divided"),
+                                     (90, HALF_Z, -0.5, "WallAstra_Straight"), (90, HALF_Z, 0.5, "WallBand_Straight"),
+                                     (-90, HALF_Z, -0.5, "WallBand_Straight"), (-90, HALF_Z, 0.5, "WallAstra_Straight_Flat")):
+        parts += placed(pieces(name), turn(side) @ translation(2 - depth, 0, along * 4))
+    parts = [part for part in parts if not (part.material == "kit_glass" and part.p[:, 0].min() > HALF_X - 1.0)]
+    # Where two different panels meet there is a gap.
+    for z in (-HALF_Z - 0.05, HALF_Z + 0.05):
+        parts += beam("trim_misc_1", (0, 0, z), (0, CEILING, z), 0.5, 0.6, 4.0, TRIM, up=(1, 0, 0))
+    for x in (-HALF_X + 0.1, HALF_X - 0.1):
+        for z in (-HALF_Z + 0.1, HALF_Z - 0.1):
+            parts += beam("trim_misc_1", (x, 0, z), (x, CEILING, z), 0.7, 0.7, 4.0, TRIM, up=(1, 0, 0))
+    for x in (-2, 2):
+        for part in placed(pieces("Platform_Metal2"), translation(x, 0, 0)):
+            part.p[:, 1] = 0.0
+            part.material += FLOOR
+            parts.append(part)
+    parts.append(sheet("tile_rivet_panels", (-HALF_X - 0.3, CEILING, -HALF_Z - 0.3), (2 * HALF_X + 0.6, 0, 0),
+                       (0, 0, 2 * HALF_Z + 0.6), 3.0))
+    for z in (-1.0, 1.0):
+        parts += beam("trim_misc_1", (-3.6, CEILING - 0.06, z), (3.6, CEILING - 0.06, z), 0.6, 0.12, 4.0, TRIM)
+        parts.append(sheet("kit_light", (-3.4, CEILING - 0.13, z - 0.12), (6.8, 0, 0), (0, 0, 0.24), 1.0))
+    parts += placed(pieces("Prop_Computer"), translation(-1.2, 0, -1.55))
+    parts += placed(pieces("Prop_Chest"), translation(-2.9, 0, 1.5) @ turn(180))
+    return parts
+
+
+def _station(structure, props):
+    parts = []
+    tower = lighter(loose(structure, ("Circle.008",)), 0.3)
+    parts += placed(tower, translation(0, -26.6, 0) @ scaling(1.55))
+    parts += placed(tower, translation(0, 26.6, 0) @ np.diag([1.0, -1.0, -1.0, 1.0]) @ scaling(1.55))
+    # The light behind its windows.
+    parts += beam("kit_light", (0, -17, 0), (0, 17, 0), 7.0, 7.0, 5.0, up=(1, 0, 0))
+    angles = np.arange(RING_PIECES + 1) / RING_PIECES * 2 * np.pi
+    ring = np.stack([np.cos(angles), 0 * angles, np.sin(angles)], 1) * RING_RADIUS
+    for i, (start, end) in enumerate(zip(ring, ring[1:])):
+        out = (start + end) / np.linalg.norm(start + end)
+        parts += beam("tile_tech_panels_color" if i % 3 else "tile_tech_panels", start, end, 5.0, 3.4, 5.0)
+        parts += beam("trim_misc_1", start - out * 2.9, start + out * 2.9, 0.7, 4.1, 5.0, TRIM)
+        if i % 6 != 5:
+            for y in (-0.55, 0.55):
+                parts += beam("kit_light", start + (end - start) * 0.18 + out * 2.52 + (0, y, 0),
+                              start + (end - start) * 0.82 + out * 2.52 + (0, y, 0), 0.1, 0.34, 1.0)
+    for i in range(4):
+        way = np.array([np.cos(i * np.pi / 2 + 0.4), 0, np.sin(i * np.pi / 2 + 0.4)])
+        parts += beam("tile_painted_gun_metal", way * 5, way * (RING_RADIUS - 2), 2.2, 2.2, 3.0)
+        parts += beam("floor_light", way * 6 + (0, 1.15, 0), way * (RING_RADIUS - 3) + (0, 1.15, 0), 0.25, 0.1, 3.0)
+    # The solar panels, over and under the ring.
+    for y in (-15.0, 15.0):
+        for side in (-1, 1):
+            parts += beam("trim_misc_1", (side * 5, y, 0), (side * 47, y, 0), 0.7, 0.7, 5.0, TRIM)
+            for k in range(4):
+                x = side * (14.0 + k * 10.0)
+                parts += block("solar_panel", (x - 4.6, y - 0.12, -6.5), (x + 4.6, y + 0.12, 6.5), 4.6)
+                parts += beam("trim_misc_1", (x - 4.8, y, -6.7), (x - 4.8, y, 6.7), 0.3, 0.4, 5.0, TRIM)
+    # The docks: containers under the ring.
+    for i, name in enumerate(("prop_container2.010", "prop_container4topbottom.004", "prop_container3.015")):
+        box = lighter(loose(props, (name,)), 0.7)
+        for k in range(2):
+            angle = 150 + i * 14 + k * 180
+            parts += placed(box, turn(angle) @ translation(0, 1.7, RING_RADIUS))
+    return placed(parts, translation(*STATION))
+
+
+def compose(structure, props, kit_root):
+    return [part for part in _cabin(kit_root) + _station(structure, props) if len(part.tris)]
+
+
+def vessels(structure, props):
+    """What flies around, by name: they look at -Z, with their middle at the origin."""
+    ship = loose(props, ("Scifitrain_locomotive.001", "Scifitrain_locomotive_glass.001"))
+    low, high = size_of(ship)
+    along = turn(90) if high[0] - low[0] > high[2] - low[2] else np.eye(4)
+    ship = placed(lighter(ship, 0.55), along @ translation(0, -high[1] / 2, 0))
+    capsule = placed(lighter(loose(structure, ("Circle.008",)), 0.45), turn(180) @ TIP_AHEAD @ scaling(0.36) @ translation(0, -8.5, 0))
+    return {"ship": ship, "capsule": capsule}
+
+
+def solids(_structure, _props, _kit_root):
+    return room_boxes((-HALF_X, 0, -HALF_Z), (HALF_X, CEILING, HALF_Z))
+
+
+def emitters(parts, surfaces):
+    lamps = Emitters()
+    far = DISC * 900.0
+    side = np.cross(DISC, (0, 1, 0))
+    lamps.add(window_light(far - side * 60 - np.array([0, 20, 0]), side * 120, (0, 40, 0))[:, ::-1], DISC_LIGHT * 1100.0, 24)
+    lamps.add(window_light((HALF_X - 0.4, 1.1, -HALF_Z), (0, 0, 2 * HALF_Z), (0, 1.9, 0))[:, ::-1],
+              np.array([0.62, 0.8, 1.0]) * 1.1, 24)
+    lamps.add(panel((0, CEILING - 0.2, 0), 3.4, 1.4), np.array([1.0, 0.95, 0.86]) * 1.75, 24)
+    # The stars and the clouds, from the other side of the station.
+    lamps.add(panel(STATION - DISC * 200 + (0, 160, 0), 90, 90), np.array([0.45, 0.65, 1.0]) * 8.0, 24)
+    add_glowing(lamps, parts, surfaces)
+    return lamps
+
+
+def can_walk(x, _z):
+    """Nobody plays here."""
+    return np.zeros(len(x), bool)
+
+
+def eyes():
+    rng = np.random.default_rng(3)
+    inside = np.array([(rng.uniform(-3.4, 3.2), rng.uniform(0.6, 2.6), rng.uniform(-1.6, 1.6)) for _ in range(50)])
+    around = rng.normal(size=(60, 3))
+    around[:, 1] = around[:, 1] * 0.7 + 0.2
+    return np.concatenate([inside, STATION + around / np.linalg.norm(around, axis=1, keepdims=True) * 95.0])
+
+
+def edge_limit(points):
+    return np.where(np.linalg.norm(points - STATION, axis=1) < 100.0, 2.4, 0.6)
+
+
+def seen_outside(_eye, directions, distances):
+    return sky_light(directions) * (distances > 1e8)[:, None]
