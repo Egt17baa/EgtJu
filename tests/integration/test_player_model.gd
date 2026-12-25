@@ -435,7 +435,7 @@ func test_no_model_of_debris_is_heavy() -> void:
 		check((near.get_aabb().size - far.get_aabb().size).abs()[(near.get_aabb().size - far.get_aabb().size).abs().max_axis_index()] < 0.12,
 				"%s: the same size from afar" % title)
 		materials[near.surface_get_material(0)] = true
-	check(materials.size() <= 3, "%d materials: two atlases and the robot" % materials.size())
+	check(materials.size() <= 9, "%d materials: eight small atlases, which cost less video memory than two large, and the robot" % materials.size())
 
 
 func test_all_the_debris_is_drawn_and_costs_little() -> void:
