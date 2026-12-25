@@ -1,7 +1,7 @@
 extends Node3D
 ## Development aid: a level with the characters in it, seen from fixed cameras. It is how
 ## the look of the game is judged and measured. Arguments, after --:
-## --level=reactor|cargo_deck|dock|outside --quality=low|medium|high --shot=FILE.png --shot-after=SECONDS
+## --level=reactor|cargo_deck|dock|outside|hangar --quality=low|medium|high --shot=FILE.png --shot-after=SECONDS
 ## --cast=no leaves the room alone, to measure it,
 ## and what to look at: --view=NUMBER, --at=X,Y,Z --to=X,Y,Z, or --framing=ID --ending=close|release
 ## for a shot of the story.
@@ -40,6 +40,15 @@ const VIEWS: Dictionary[StringName, Array] = {
 	],
 	&"dock": [
 		[Vector3(0.0, 3.0, 6.0), Vector3(0.0, 2.0, 0.0)],
+	],
+	&"hangar": [
+		[Vector3(1.35, 4.02, 28.92), Vector3(1.35, 3.6, 22.5)],
+		[Vector3(-3.0, 3.6, -16.0), Vector3(0.6, 4.4, -40.0)],
+		[Vector3(-3.0, 3.2, -28.0), Vector3(3.0, 4.0, 10.0)],
+		[Vector3(-19.0, 3.4, -4.0), Vector3(8.0, 3.6, -8.0)],
+		[Vector3(18.0, 3.2, 12.0), Vector3(-12.0, 3.0, 4.0)],
+		[Vector3(9.0, 2.6, -1.0), Vector3(-6.0, 3.6, -30.0)],
+		[Vector3(0.0, 13.0, 30.0), Vector3(0.0, 2.0, -8.0)],
 	],
 	&"outside": [
 		[Vector3(0.0, 3.0, 6.0), Vector3(0.0, 2.0, 0.0)],

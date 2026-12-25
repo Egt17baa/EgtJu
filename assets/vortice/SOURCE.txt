@@ -1,3 +1,4 @@
 Sounds made for Vórtice, by its own code: tools/bake_audio.gd writes them from the formulas in tools/synth.
+The textures of the hangar, hull_* and deck_*, are also made by its own code: tools/assetlib/paint.py draws them.
 They are part of the game and under its license, the GNU AGPL-3.0: see LICENSE at the root of the repository
 (https://www.gnu.org/licenses/agpl-3.0.html). Nothing by anyone else is in them.

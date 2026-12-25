@@ -26,7 +26,8 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import audio, bake, cargo_deck, dock, fetch, finish, gltf, mesh, outside, play, reactor, scans, surfaces, wear  # noqa: E402
+from assetlib import (audio, bake, cargo_deck, dock, fetch, finish, gltf, hangar, mesh, outside, paint, play, reactor, scans, surfaces,  # noqa: E402
+                      wear)
 from assetlib.pieces import BACKING, FLOOR, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
@@ -60,6 +61,8 @@ TPS_OUT = ROOT / "assets/godot_tps_demo"
 KIT_OUT = ROOT / "assets/quaternius"
 HAVEN_OUT = ROOT / "assets/polyhaven"
 SCAN_OUT = ROOT / "assets/ambientcg"
+#: What is made by the code of the game.
+OWN_OUT = ROOT / "assets/vortice"
 DOWNLOADED = "24 December 2026"
 HAVEN_SOURCE = """Models and textures of Poly Haven, dedicated to the public domain under CC0 1.0
 (https://creativecommons.org/publicdomain/zero/1.0/). See https://polyhaven.com/license
@@ -143,7 +146,7 @@ WHOLE = ("reactor_cylinder",)
 #: The levels, and the models of the demo that each one is made of.
 LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ("structure", "props")),
           "dock": (dock, ("structure", "props", "megakit")),
-          "outside": (outside, ("structure", "props", "megakit"))}
+          "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ("props",))}
 
 
 def log(text):
@@ -169,6 +172,7 @@ class Library:
             setattr(solar, kind, getattr(self.all["tile_tech_panels"], kind))
         solar.tint, solar.metallic, solar.roughness = (0.22, 0.5, 1.25), 0.3, 0.45
         self.all["solar_panel"] = solar
+        self.all.update(paint.surfaces(OWN_OUT / "textures"))
         self._adjust()
 
     def _adjust(self):
@@ -201,6 +205,8 @@ class Library:
                 setattr(self.all[name], field, value)
 
     def out(self, surface):
+        if surface.name in paint.SHEET_OF:
+            return OWN_OUT
         return KIT_OUT if surface.name.startswith("MI_") else TPS_OUT
 
     def textures(self, surface, size=1024):
@@ -293,11 +299,12 @@ def build_level(name, layout, library, sources, draft):
     for part in parts:
         extras[part.material] = part, color[start:start + len(part.p)], uv2[start:start + len(part.p)]
         start += len(part.p)
-    save_room(name, folder, extras, library, solids)
+    save_room(name, folder, extras, library, solids, getattr(layout, "left_out", None))
 
 
-def save_room(name, folder, extras, library, solids):
-    """The model, by material and by quarter of the room, so that what is behind is not drawn."""
+def save_room(name, folder, extras, library, solids, left_out=None):
+    """The model, by material and by quarter of the room, so that what is behind is not drawn.
+    left_out: says which triangles of a part the low quality does without, besides the small things."""
     names = sorted(m for m in extras if library.all[m.replace(FLOOR, "")].is_flat)
     flat, flat_files = save_palette(names, library, folder)
     writer, groups, materials = gltf.Writer(), {}, {}
@@ -319,6 +326,8 @@ def save_room(name, folder, extras, library, solids):
         materials[clean] = res(target)
         centers = whole.centers()
         small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat")) & (base not in WHOLE)
+        if left_out is not None:
+            small |= left_out(whole)
         quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
         # Few triangles are not worth more draw calls.
         if len(whole.tris) < 2500:

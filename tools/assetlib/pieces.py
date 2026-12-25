@@ -188,11 +188,11 @@ def backing(material, low, high, sides, metres=5.0):
     return [sheet(material + BACKING, *faces[side], metres) for side in sides]
 
 
-def sky_light(directions):
+def sky_light(directions, hole=DISC):
     """What the reflections find through the windows: the sky, and the disc in it."""
-    facing = directions @ DISC
+    facing = directions @ hole
     sky = np.array([0.10, 0.14, 0.26]) + np.clip(facing, 0, 1)[:, None] ** 6 * np.array([0.5, 0.34, 0.2])
-    disc = (np.abs(directions[:, 1] - DISC[1]) < 0.05) & (facing > 0.88)
+    disc = (np.abs(directions[:, 1] - hole[1]) < 0.05) & (facing > 0.88)
     return sky + disc[:, None] * DISC_LIGHT * 14.0
 
 

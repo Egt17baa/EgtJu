@@ -8,6 +8,8 @@ const OBSTACLE_CLEARANCE: float = 1.0
 ## Free space under what is overhead, for what appears in the air.
 const CEILING_GAP: float = 2.0
 const CLEAR_ATTEMPTS: int = 20
+## Of what appears in the air: what is overhead beside it stops it too.
+const FALLING_RADIUS: float = 1.1
 ## The shots of the story that do not happen in the level of their chapter. The ones that
 ## depend on how it ended have the ending behind.
 const SHOT_LEVELS: Dictionary[StringName, StringName] = {
@@ -29,7 +31,7 @@ const SHOT_LEVELS: Dictionary[StringName, StringName] = {
 }
 
 ## The other level is the reactor room.
-const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside"]
+const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside", &"hangar"]
 
 var environment: Environment
 
@@ -44,6 +46,8 @@ static func create(level: StringName) -> Place:
 			return CargoDeck.new()
 		&"outside":
 			return Outside.new()
+		&"hangar":
+			return Hangar.new()
 	return Reactor.new()
 
 
@@ -83,12 +87,16 @@ func is_inside(point: Vector3) -> bool:
 ## Where something can appear over a point of the floor: at that height, or lower if there
 ## is something overhead.
 static func below_ceiling(node: Node3D, at: Vector3, height: float) -> Vector3:
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP,
-			at + Vector3.UP * (height + CEILING_GAP), Level.LAYER_WORLD | Level.LAYER_BARRIER | Level.LAYER_CAMERA)
-	var hit: Dictionary = node.get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return at + Vector3.UP * height
-	return at + Vector3.UP * maxf((hit["position"] as Vector3).y - at.y - CEILING_GAP, CEILING_GAP)
+	var free: float = height
+	for i: int in 9:
+		# In the middle and around it.
+		var from: Vector3 = at + Vector3.UP + (Vector3.ZERO if i == 0 else Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0) * FALLING_RADIUS)
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from,
+				from + Vector3.UP * (height + CEILING_GAP - 1.0), Level.LAYER_WORLD | Level.LAYER_BARRIER | Level.LAYER_CAMERA)
+		var hit: Dictionary = node.get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			free = minf(free, maxf((hit["position"] as Vector3).y - at.y - CEILING_GAP, CEILING_GAP))
+	return at + Vector3.UP * free
 
 
 ## Prepares what a shot of the story shows, before shot() and stand() are asked about it.

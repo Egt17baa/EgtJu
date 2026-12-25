@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://src/levels/room_floor.gdshader" id="0"]
+[ext_resource type="Texture2D" path="res://assets/vortice/textures/deck_albedo.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/vortice/textures/deck_normal.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/vortice/textures/deck_orm.png" id="3"]
+
+[resource]
+resource_name = "deck_plate_floor"
+shader = ExtResource("0")
+shader_parameter/albedo_map = ExtResource("1")
+shader_parameter/normal_map = ExtResource("2")
+shader_parameter/orm_map = ExtResource("3")
+shader_parameter/metallic = 0.6
+shader_parameter/roughness = 0.9
+shader_parameter/normal_scale = 1.0
+shader_parameter/tint = Color(0.78, 0.84, 0.95, 1)
+shader_parameter/emission_energy = 0.0
+shader_parameter/faded = 0.0
+shader_parameter/used = 0.35
