@@ -310,8 +310,11 @@ func _aimed_enemy() -> Enemy:
 	return null
 
 
-## A dome would stop whatever it holds: throwing by itself would never end.
+## A dome would stop whatever it holds: throwing by itself would never end. So would the
+## arms of the miniboss, which it soon lets down.
 func _is_useless(aimed: Enemy) -> bool:
+	if aimed is Miniboss and (aimed as Miniboss).is_guarding():
+		return true
 	return not vortex.holds_heavy() and Escort.cover_of(session.enemies, aimed, player.vortex_center()) != null
 
 

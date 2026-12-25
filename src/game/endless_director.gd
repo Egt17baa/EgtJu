@@ -26,6 +26,9 @@ const EVENTS: Dictionary[StringName, Array] = {
 }
 const BOSS_NAME: String = "Demoledor"
 const BOSS_ADVICE: String = "Arráncale las tres placas: debajo está su punto débil"
+## Once, when its last plate comes off.
+const CORNERED_NAME: String = "Sin placas"
+const CORNERED_ADVICE: String = "Se cubre: dale en cuanto acabe de atacar"
 ## Instead of an upgrade, once they have them all.
 const SPARE_HEALTH: float = 50.0
 
@@ -71,6 +74,8 @@ func _physics_process(delta: float) -> void:
 func _on_enemy_spawned(enemy: Enemy) -> void:
 	if enemy is Miniboss and session.is_endless:
 		hud.show_boss(enemy, BOSS_NAME, Miniboss.COLOR.lightened(0.3))
+		(enemy as Miniboss).cornered.connect(func() -> void:
+			hud.announce(CORNERED_NAME, CORNERED_ADVICE, EVENT_SECONDS))
 	var kind: StringName = &"escort" if enemy is Escort else &"hunter" if enemy is Hunter \
 			else &"sniper" if enemy is Sniper else &""
 	if session.is_endless and kind != &"" and kind not in _met:

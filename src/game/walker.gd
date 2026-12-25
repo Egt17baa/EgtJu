@@ -229,7 +229,7 @@ func _act(delta: float) -> void:
 		State.SHOOTING:
 			_shoot(delta)
 		State.STAGGERED:
-			if _state_time >= STAGGER_SECONDS:
+			if _state_time >= _stagger_seconds():
 				_enter(State.WALKING)
 			_stand(delta)
 		State.CALM:
@@ -478,6 +478,10 @@ func _try_attack(has_view: bool, has_arrived: bool) -> bool:
 
 func _walk_speed() -> float:
 	return SPEED
+
+
+func _stagger_seconds() -> float:
+	return STAGGER_SECONDS
 
 
 ## Turns for a step that way, and says how much of its speed it can give meanwhile.

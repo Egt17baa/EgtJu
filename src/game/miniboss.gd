@@ -4,6 +4,13 @@ extends Walker
 ## what hits it until they are torn off, and under them is its weak point. Nothing stops it.
 ## It slams the floor, which rings under the player, and it sweeps the place with shots,
 ## which scrap in orbit stops. Each time it comes back it does one thing more.
+## Once it has no plates left it covers its weak point with its arms, and does one attack
+## right after the other. Then it has to let them down for a while: that is the moment.
+
+## Its last plate has come off.
+signal cornered
+## It lets its arms down, after attacking.
+signal opened(at: Vector3)
 
 enum Attack { SLAM, SWEEP }
 
@@ -17,6 +24,19 @@ const PLATE_HEALTH: float = 55.0
 ## Of a hit on a plate, what gets to the metal behind.
 const PLATE_SHARE: float = 0.3
 const WEAK_FACTOR: float = 1.6
+## Of a hit on its arms, what gets through.
+const GUARD_SHARE: float = 0.12
+## How long its arms stay down after its attacks, at least that in any level, and how long
+## they take to move.
+const OPEN_SECONDS: float = 2.8
+const LEAST_OPEN: float = 2.0
+const GUARD_SECONDS: float = 0.25
+## How much its weak point grows meanwhile, beating.
+const OPEN_CORE: Vector2 = Vector2(1.2, 0.12)
+## Between the last circle, once it has burst, and the first shot of the sweep that comes
+## next, and how long it waits for its turn to aim before it gives that up.
+const LINK_GAP: float = 0.3
+const LINK_PATIENCE: float = 2.0
 const COLOR: Color = Color(0.3, 0.45, 1.0)
 ## Pale against the rest, to be told apart from afar.
 const PLATE_COLOR: Color = Color(0.92, 0.9, 0.82)
@@ -24,7 +44,8 @@ const CORE_COLOR: Color = Color(1.0, 0.72, 0.18)
 const BOSS_SPEED: float = 2.2
 ## Between two attacks, in MEDIUM.
 const ATTACK_SECONDS: float = 2.4
-## Once it has no plates, from the fifth time on.
+## Without plates, until it attacks again, and how much less from the fifth time on.
+const CORNERED_SECONDS: float = 1.4
 const BARE_HASTE: float = 0.6
 ## How long it is red before it slams, the circle that it leaves and how long that warns.
 const SLAM_RED: float = 0.7
@@ -68,6 +89,8 @@ var _done: int = 0
 ## Where the sweep is centered, and the side that it starts from.
 var _sweep_way: Vector3 = Vector3.FORWARD
 var _sweep_side: float = 1.0
+## When the sweep that follows the slam can shoot, in the time of its state; INF if none does.
+var _link_at: float = INF
 
 
 func _init() -> void:
@@ -123,6 +146,11 @@ func plates_left() -> int:
 	return _plates.size()
 
 
+## If its arms cover its weak point.
+func is_guarding() -> bool:
+	return _plates.is_empty() and state != State.STAGGERED
+
+
 ## Straight into that attack. The one after it is the other.
 func begin(attack: Attack) -> void:
 	_attack = attack
@@ -131,6 +159,9 @@ func begin(attack: Attack) -> void:
 
 
 func _weigh(damage: float, _from: Vector3, _at: Vector3) -> float:
+	if is_guarding():
+		_is_deflected = true
+		return damage * GUARD_SHARE
 	if _plates.is_empty():
 		weak_hit.emit(self, _core.global_position)
 		return damage * WEAK_FACTOR
@@ -147,6 +178,10 @@ func _tear_off() -> void:
 	shield_lost.emit(&"plate", plate.global_transform)
 	plate.queue_free()
 	_plate_health = PLATE_HEALTH * difficulty.health
+	if _plates.is_empty():
+		if state != State.FALLING:
+			stepped.emit(global_position + Vector3.DOWN * _height(), 1.0)
+		cornered.emit()
 
 
 ## It only shakes a little: nothing stops it.
@@ -156,9 +191,12 @@ func _react(damage: float, _from: Vector3) -> void:
 
 
 func _try_attack(_has_view: bool, _has_arrived: bool) -> bool:
-	var wait: float = ATTACK_SECONDS * difficulty.rest
-	if tier >= 5 and _plates.is_empty():
-		wait *= BARE_HASTE
+	var has_none: bool = _plates.is_empty()
+	var wait: float = (CORNERED_SECONDS if has_none else ATTACK_SECONDS) * difficulty.rest
+	if has_none:
+		# It always begins the same way: what comes after it can be learnt.
+		next_attack = Attack.SLAM
+		wait *= BARE_HASTE if tier >= 5 else 1.0
 	if not can_fire or not sees_player or _attack_time < wait or not _may_aim() \
 			or not _has_turn(_warned(_red(next_attack))):
 		return false
@@ -184,6 +222,15 @@ func _act(delta: float) -> void:
 	super(delta)
 	if state == State.WALKING:
 		_attack_time += delta
+	elif state == State.STAGGERED:
+		_turn_towards(player.global_position, TURN_SPEED, delta)
+	_turret.guard = move_toward(_turret.guard, 1.0 if is_guarding() else 0.0, delta / GUARD_SECONDS)
+	var is_open: bool = _plates.is_empty() and state == State.STAGGERED
+	_core.scale = Vector3.ONE * (OPEN_CORE.x + OPEN_CORE.y * sin(_state_time * TAU * 1.5) if is_open else 1.0)
+
+
+func _stagger_seconds() -> float:
+	return _warned(OPEN_SECONDS, LEAST_OPEN)
 
 
 func _red(attack: Attack) -> float:
@@ -191,6 +238,7 @@ func _red(attack: Attack) -> float:
 
 
 func _enter(next: State) -> void:
+	_link_at = INF
 	if next != State.AIMING:
 		super(next)
 		return
@@ -228,7 +276,10 @@ func _take_aim(delta: float) -> void:
 func _shoot(delta: float) -> void:
 	_stand(delta)
 	if not can_fire:
-		_finish()
+		_stop_charging()
+		_enter(State.WALKING)
+	elif _link_at < INF:
+		_link()
 	elif _attack == Attack.SLAM:
 		_slam()
 	else:
@@ -236,9 +287,32 @@ func _shoot(delta: float) -> void:
 
 
 func _finish() -> void:
-	_sweep_side = -_sweep_side
 	_stop_charging()
-	_enter(State.WALKING)
+	if _attack == Attack.SWEEP:
+		_sweep_side = -_sweep_side
+	if not _plates.is_empty():
+		_enter(State.WALKING)
+	elif _attack == Attack.SLAM:
+		_link_at = _state_time + _warned(SLAM_SECONDS, Difficulty.LEAST_RETREAT) + LINK_GAP
+	else:
+		_open()
+
+
+## The sweep that follows the slam. It waits for the last circle to burst: nobody has to
+## leave one and stop shots at the same time.
+func _link() -> void:
+	_turn_towards(player.global_position, TURN_SPEED, get_physics_process_delta_time())
+	var seconds: float = _warned(_red(Attack.SWEEP))
+	if _state_time >= _link_at - seconds and _may_aim() and _has_turn(seconds):
+		begin(Attack.SWEEP)
+	elif _state_time > _link_at + LINK_PATIENCE:
+		_open()
+
+
+## Tired out: its arms go down.
+func _open() -> void:
+	_enter(State.STAGGERED)
+	opened.emit(_core.global_position)
 
 
 ## Each circle is under where the player is when it is drawn.

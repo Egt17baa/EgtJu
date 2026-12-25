@@ -125,6 +125,8 @@ func _on_spawned(enemy: Enemy) -> void:
 		(enemy as Walker).shield_lost.connect(_on_shield_lost)
 		if enemy is Escort:
 			(enemy as Escort).dome_broken.connect(_on_dome_broken)
+		elif enemy is Miniboss:
+			(enemy as Miniboss).opened.connect(_on_arms_down)
 	elif enemy is Guardian:
 		var guardian: Guardian = enemy as Guardian
 		guardian.phase_changed.connect(_on_phase_changed)
@@ -136,7 +138,7 @@ func _on_spawned(enemy: Enemy) -> void:
 
 ## One of those that only the endless mode has.
 static func _is_special(enemy: Node) -> bool:
-	return enemy is Hunter or enemy is Sniper or enemy is Escort
+	return enemy is Hunter or enemy is Sniper or enemy is Escort or enemy is Miniboss
 
 
 ## The warning is over.
@@ -209,6 +211,11 @@ func _on_dome_broken(at: Vector3) -> void:
 ## Its armor: that is not the way.
 func _on_deflected(_enemy: Enemy, at: Vector3) -> void:
 	audio.play(&"clang", at, -3.0, 0.95)
+
+
+## The arms of the miniboss go down.
+func _on_arms_down(at: Vector3) -> void:
+	audio.play(&"servo", at, 0.0, 0.6)
 
 
 func _on_shield_lost(_part: StringName, from: Transform3D) -> void:

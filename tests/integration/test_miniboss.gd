@@ -37,6 +37,7 @@ func test_the_plates_take_the_hits_and_under_them_it_is_weak() -> void:
 	boss.hit(Miniboss.PLATE_HEALTH, from)
 	check_eq(boss.plates_left(), 0)
 	check_eq(weak[0], 0)
+	boss.state = Walker.State.STAGGERED
 	health = boss.health
 	boss.hit(20.0, from)
 	check_near(boss.health, health - 20.0 * Miniboss.WEAK_FACTOR, 0.01, "the weak point")
@@ -190,10 +191,7 @@ func test_from_the_fifth_time_on_it_hurries_without_plates() -> void:
 		_session.director.wave = 25
 		var boss: Miniboss = _boss()
 		if is_bare:
-			for i: int in 3:
-				boss.is_heavy_blow = true
-				boss.hit(1.0, _player.global_position)
-				boss.is_heavy_blow = false
+			_strip(boss)
 		await _attack(boss, Miniboss.Attack.SLAM)
 		await _until(func() -> bool: return boss.state == Walker.State.WALKING, 600)
 		var from: int = Engine.get_physics_frames()
@@ -287,9 +285,14 @@ func test_the_sweep_takes_one_hit_at_most_from_who_runs() -> void:
 
 
 func test_it_attacks_on_its_own_in_turns_and_waits_for_its_turn() -> void:
-	for level: int in [Difficulty.Level.EASY, Difficulty.Level.MEDIUM]:
+	var is_bare: bool = true
+	for level: int in [Difficulty.Level.EASY, Difficulty.Level.MEDIUM, Difficulty.Level.MEDIUM]:
 		await _setup(level)
 		var boss: Miniboss = _session.spawn_enemy(&"miniboss", Vector3(0, 8, -14))
+		# In one of them, without its plates.
+		if is_bare:
+			_strip(boss)
+		is_bare = not is_bare
 		_session.spawn_enemy(&"sniper", Vector3(8, 8, -18))
 		_session.spawn_enemy(&"hunter", Vector3(-10, 1, -12))
 		var rings: Array[int] = [0]
@@ -311,6 +314,181 @@ func test_it_attacks_on_its_own_in_turns_and_waits_for_its_turn() -> void:
 		check(most <= Difficulty.AIMING[level], "level %d: %d at once" % [level, most])
 		check(told.all(func(seconds: float) -> bool: return seconds >= Difficulty.LEAST_WARNING), "all warn")
 		_teardown()
+
+
+# ---- Without its plates
+
+## Its arms take what hits it, but for a while after each of its attacks.
+func test_without_plates_it_covers_itself_and_opens_after_attacking() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var turret: TurretAim = boss.get("_turret")
+	check(not boss.is_guarding(), "its plates do it")
+	_strip(boss)
+	check(boss.is_guarding(), "at once")
+	var clanks: Array[int] = [0]
+	boss.deflected.connect(func(_enemy: Enemy, _at: Vector3) -> void: clanks[0] += 1)
+	var health: float = boss.health
+	boss.hit(20.0, _player.global_position)
+	check_near(boss.health, health - 20.0 * Miniboss.GUARD_SHARE, 0.01, "its arms")
+	check_eq(clanks[0], 1, "and it is heard")
+	var opened: Array[int] = [0]
+	boss.opened.connect(func(_at: Vector3) -> void: opened[0] += 1)
+	await _attack(boss, Miniboss.Attack.SLAM)
+	await _ticks(20)
+	check(boss.is_guarding() and turret.guard > 0.95, "also while it attacks: %.2f" % turret.guard)
+	await _until(func() -> bool: return not boss.is_guarding(), 900)
+	check_eq(opened[0], 1)
+	health = boss.health
+	boss.hit(20.0, _player.global_position)
+	check_near(boss.health, health - 20.0 * Miniboss.WEAK_FACTOR, 0.01, "the weak point")
+	var ticks: int = 0
+	while not boss.is_guarding() and ticks < 600:
+		ticks += 1
+		await tree.physics_frame
+		if ticks == 30:
+			check(turret.guard < 0.05, "its arms are down: %.2f" % turret.guard)
+	check(ticks >= 60 * 2.0 and ticks < 60 * 4, "open for %.1f s" % (ticks / 60.0))
+	_teardown()
+
+
+## Slam and sweep, one after the other, with the same warnings; before that, one at a time.
+func test_without_plates_it_chains_its_attacks() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var told: Array[float] = []
+	boss.charging_started.connect(func(_enemy: Enemy, seconds: float) -> void: told.append(seconds))
+	await _attack(boss, Miniboss.Attack.SLAM)
+	await _until(func() -> bool: return boss.state != Walker.State.AIMING and boss.state != Walker.State.SHOOTING, 400)
+	check_eq(told.size(), 1, "with them it does one thing")
+	check_eq(boss.state, Walker.State.WALKING, "and goes on")
+	_strip(boss)
+	told.clear()
+	boss.begin(Miniboss.Attack.SLAM)
+	await _until(func() -> bool: return not boss.is_guarding(), 900)
+	check_eq(told, [Miniboss.SLAM_RED, Miniboss.SWEEP_RED] as Array[float])
+	_teardown()
+
+
+## In every level each one of the chain warns as much as by itself, and the shots do not
+## come before the circle has burst.
+func test_the_chain_warns_as_much_in_the_five_levels() -> void:
+	for level: int in Difficulty.NAMES.size():
+		await _setup(level)
+		_session.director.wave = 20
+		var boss: Miniboss = _boss()
+		_strip(boss)
+		var told: Array[float] = []
+		var last_circle: Array[float] = [0.0]
+		var first_shot: Array[float] = [0.0]
+		var now: Callable = func() -> float: return Engine.get_physics_frames() / 60.0
+		boss.charging_started.connect(func(_enemy: Enemy, seconds: float) -> void: told.append(seconds))
+		boss.strike_aimed.connect(func(_at: Vector3, _radius: float, seconds: float, _damage: float) -> void:
+			check(seconds >= Difficulty.LEAST_RETREAT, "time to leave")
+			last_circle[0] = now.call() + seconds)
+		boss.fired.connect(func(_from: Vector3, _way: Vector3) -> void:
+			if first_shot[0] == 0.0:
+				first_shot[0] = now.call())
+		await _attack(boss, Miniboss.Attack.SLAM)
+		await _until(func() -> bool: return not boss.is_guarding(), 1200)
+		check_eq(told.size(), 2, "level %d" % level)
+		for i: int in told.size():
+			check(told[i] >= Difficulty.LEAST_WARNING, "level %d: %.2f" % [level, told[i]])
+			check_near(told[i], boss.difficulty.warned([Miniboss.SLAM_RED, Miniboss.SWEEP_RED][i] as float), 0.001)
+		check(first_shot[0] >= last_circle[0] + 0.1, "level %d: %.2f s after it" % [level, first_shot[0] - last_circle[0]])
+		_teardown()
+
+
+## With one finger, a full glove, and a third of a second to see it.
+func test_the_chain_can_be_left_in_the_five_levels() -> void:
+	for level: int in Difficulty.NAMES.size():
+		for way: Vector2 in [Vector2(-1, 0), Vector2(0, -1)]:
+			await _setup(level)
+			_session.is_harmless = false
+			_session.director.wave = 20
+			await _fill_the_glove()
+			var boss: Miniboss = _boss(Vector3(18, 3, -18))
+			_strip(boss)
+			await _attack(boss, Miniboss.Attack.SLAM)
+			await _until(func() -> bool: return boss.state != Walker.State.AIMING, 300)
+			await _ticks(20)
+			_player.intent.move = way
+			await _until(func() -> bool: return not boss.is_guarding(), 1200)
+			await _ticks(60)
+			check_near(_session.health.current, HealthModel.MAX, 0.001, "level %d, running %s" % [level, way])
+			_teardown()
+
+
+## Without anything in orbit either, a chain costs two hits at most, and never the slam.
+func test_the_chain_forgives_who_has_nothing_in_orbit() -> void:
+	for level: int in [Difficulty.Level.EASY, Difficulty.Level.HARD]:
+		for way: Vector2 in [Vector2(1, 0), Vector2(0, -1)]:
+			await _setup(level)
+			_session.is_harmless = false
+			var boss: Miniboss = _boss()
+			_strip(boss)
+			await _attack(boss, Miniboss.Attack.SLAM)
+			_player.intent.move = way
+			await _until(func() -> bool: return not boss.is_guarding(), 1200)
+			await _ticks(60)
+			check(_session.health.current >= HealthModel.MAX - 2.0 * boss.shot_damage * Difficulty.DAMAGE[level] - 0.01,
+					"level %d, running %s: %.0f" % [level, way, _session.health.current])
+			_teardown()
+
+
+## Its shields come together in front of its weak point.
+func test_its_arms_cover_the_weak_point() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var skeleton: Skeleton3D = boss.get("_skeleton")
+	var turret: TurretAim = boss.get("_turret")
+	var core: Node3D = boss.get("_core")
+	var sides: Array[Array] = []
+	var places: Array[Vector3] = []
+	# Only then are the bones where they are drawn.
+	turret.modification_processed.connect(func() -> void:
+		places.clear()
+		for bone: StringName in Walker.SHIELD_BONES:
+			var at: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone))
+			places.append(boss.to_local(at.origin) - core.position))
+	for guard: float in [0.0, 1.0] as Array[float]:
+		turret.guard = guard
+		await _ticks(3)
+		sides.append(places.duplicate())
+	var open: Array = sides[0]
+	var closed: Array = sides[1]
+	for i: int in 2:
+		check(absf(closed[i].x) < absf(open[i].x) * 0.5, "from %s to %s" % [open[i], closed[i]])
+		check(closed[i].z < 0.0, "in front of it: %s" % closed[i])
+	_teardown()
+
+
+## Who does not aim must not throw all that they have against its arms.
+func test_the_assist_waits_until_it_opens() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var assist: Assist = _main.get("_assist")
+	check(not assist.call("_is_useless", boss), "its plates have to be hit")
+	_strip(boss)
+	check(assist.call("_is_useless", boss), "covered")
+	boss.state = Walker.State.STAGGERED
+	check(not assist.call("_is_useless", boss), "open")
+	_teardown()
+
+
+func test_it_is_told_once_that_it_covers_itself() -> void:
+	await _setup()
+	var hud: Hud = _main.get_node("UI/Hud")
+	var banner: Label = hud.get("_banner")
+	var boss: Miniboss = _boss()
+	_strip(boss)
+	check_eq(banner.text, EndlessDirector.CORNERED_NAME.to_upper())
+	hud.announce("")
+	await _attack(boss, Miniboss.Attack.SLAM)
+	await _until(func() -> bool: return not boss.is_guarding(), 900)
+	await _until(func() -> bool: return boss.is_guarding(), 900)
+	check_eq(banner.text, "", "only once")
+	_teardown()
 
 
 func test_it_leaves_good_scrap() -> void:
@@ -405,6 +583,14 @@ func _boss(at: Vector3 = Vector3(0, 3, -12)) -> Miniboss:
 	boss.set_physics_process(false)
 	boss.can_fire = false
 	return boss
+
+
+## All of its plates, with heavy pieces.
+func _strip(boss: Miniboss) -> void:
+	for i: int in 3:
+		boss.is_heavy_blow = true
+		boss.hit(1.0, _player.global_position)
+		boss.is_heavy_blow = false
 
 
 ## Lets it go, on the floor, straight into that attack.
