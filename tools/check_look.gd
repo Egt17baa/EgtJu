@@ -1,0 +1,220 @@
+extends Node3D
+## Development aid: draws things alone, before a plain background, and measures them. See tools/check_look.sh.
+
+## Pure green and nothing like it in what is drawn, to know what is seen through.
+const BACKGROUND: Color = Color(0.0, 1.0, 0.0)
+const AWAY: float = 4.2
+const ORBIT_AWAY: float = 1.7
+## One of so many pixels is measured. Not an even number: what thins out does it in squares of four.
+const STEP: int = 3
+const RED: Color = Color(0.8, 0.06, 0.03)
+
+var _camera: Camera3D = Camera3D.new()
+var _shots: String = ""
+var _failed: int = 0
+
+
+func _ready() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			_shots = arg.trim_prefix("--shots=")
+	Settings.path = "user://check_look_%d.cfg" % OS.get_process_id()
+	Settings.data = SettingsData.new()
+	Settings.data.quality = SettingsData.Quality.HIGH
+	Settings.apply()
+	_light_up()
+	await _check_quality()
+	await _check_robot()
+	await _check_debris()
+	Settings.set_process(false)
+	print("LOOK: OK" if _failed == 0 else "LOOK: %d FAILED" % _failed)
+	AppExit.quit(get_tree(), 0 if _failed == 0 else 1)
+
+
+func _light_up() -> void:
+	var world: WorldEnvironment = WorldEnvironment.new()
+	world.environment = Environment.new()
+	world.environment.background_mode = Environment.BG_COLOR
+	world.environment.background_color = BACKGROUND
+	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world.environment.ambient_light_color = Color.WHITE
+	world.environment.ambient_light_energy = 0.7
+	world.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	add_child(world)
+	var sun: DirectionalLight3D = DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.6, 0.5, 0.0)
+	add_child(sun)
+	_camera.fov = 50.0
+	add_child(_camera)
+	_camera.make_current()
+
+
+## The real value that the shaders get, which only they can read: as the brightness of a square.
+func _check_quality() -> void:
+	var square: MeshInstance3D = MeshInstance3D.new()
+	square.mesh = QuadMesh.new()
+	var probe: ShaderMaterial = ShaderMaterial.new()
+	probe.shader = Shader.new()
+	probe.shader.code = "shader_type spatial; render_mode unshaded; global uniform float wear_near;" \
+			+ "void fragment() { ALBEDO = vec3(wear_near / 20.0); }"
+	square.material_override = probe
+	add_child(square)
+	_camera.look_at_from_position(Vector3(0.0, 0.0, 0.5), Vector3.ZERO)
+	for quality: SettingsData.Quality in [SettingsData.Quality.LOW, SettingsData.Quality.MEDIUM, SettingsData.Quality.HIGH] as Array[SettingsData.Quality]:
+		Settings.data.quality = quality
+		Settings.apply()
+		var image: Image = await _draw("wear_%d" % quality)
+		@warning_ignore("integer_division")
+		var depth: float = image.get_pixel(image.get_width() / 2, image.get_height() / 2).srgb_to_linear().r * 20.0
+		_check(absf(depth - Settings.WEAR_DEPTHS[quality]) < 0.6, "quality %d: what moves is worn up to %.1f m" % [quality, depth])
+	square.free()
+
+
+func _check_robot() -> void:
+	var robot: MeshInstance3D = MeshInstance3D.new()
+	robot.mesh = Walker.MESH
+	add_child(robot)
+	var middle: Vector3 = robot.get_aabb().get_center()
+	# It looks to its +Z.
+	_camera.look_at_from_position(middle + Vector3(1.2, 0.5, AWAY), middle)
+	RenderingServer.global_shader_parameter_set(&"veil_depth", 0.0)
+	var calm: Image = await _draw("robot")
+	var solid: float = _part(calm, _is_solid)
+	_check(solid > 0.08, "the robot is drawn: %.3f of the picture" % solid)
+	var red: float = _part(calm, _is_red) / solid
+	_check(red > 0.12, "it is painted red: %.2f of it" % red)
+
+	robot.set_instance_shader_parameter(&"alert", 1.0)
+	var alert: Image = await _draw("alert")
+	var hotter: float = (_mean(alert).r - _mean(calm).r) / solid
+	_check(hotter > 0.12, "it turns red before it attacks: %.2f more" % hotter)
+	robot.set_instance_shader_parameter(&"alert", 0.0)
+
+	robot.set_instance_shader_parameter(&"accent", Color(0.1, 0.2, 1.0, 0.0001))
+	var blue: Image = await _draw("accent")
+	_check(_part(blue, _is_blue) / solid > 0.12, "its accent paints it: %.2f of it" % (_part(blue, _is_blue) / solid))
+	_check(_part(blue, _is_red) / solid < red * 0.25, "and nothing is left in red: %.2f of it" % (_part(blue, _is_red) / solid))
+	robot.set_instance_shader_parameter(&"accent", Color(0.0, 0.0, 0.0, 0.0))
+
+	Settings.data.quality = SettingsData.Quality.LOW
+	Settings.apply()
+	# The size of what is drawn changes with the quality, and only the wear is wanted here.
+	get_window().scaling_3d_scale = 1.0
+	get_window().msaa_3d = Viewport.MSAA_2X
+	var plain: Image = await _draw("no_wear")
+	Settings.data.quality = SettingsData.Quality.HIGH
+	Settings.apply()
+	var worn: float = _difference(calm, plain) / solid
+	_check(worn > 0.008, "from near its paint is worn: %.3f" % worn)
+
+	RenderingServer.global_shader_parameter_set(&"veil_depth", AWAY * 3.0)
+	var veiled: float = _part(await _draw("veil"), _is_solid) / solid
+	_check(veiled > 0.03 and veiled < 0.3, "in front of the player it is seen through: %.2f of it is left" % veiled)
+	RenderingServer.global_shader_parameter_set(&"veil_depth", 0.0)
+	robot.free()
+
+
+func _check_debris() -> void:
+	var piece: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	piece.multimesh = MultiMesh.new()
+	piece.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	piece.multimesh.use_custom_data = true
+	piece.multimesh.instance_count = 1
+	piece.multimesh.mesh = BoxMesh.new()
+	piece.multimesh.set_instance_transform(0, Transform3D(Basis.from_euler(Vector3(0.4, 0.6, 0.0)), Vector3.ZERO))
+	piece.multimesh.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, 0.0))
+	add_child(piece)
+	_camera.look_at_from_position(Vector3(0.0, 0.0, 2.6), Vector3.ZERO)
+	var paint: StandardMaterial3D = StandardMaterial3D.new()
+	paint.albedo_texture = _plain(RED)
+	paint.normal_texture = _plain(Color(0.5, 0.5, 1.0))
+	paint.ao_texture = _plain(Color(1.0, 0.6, 0.1))
+	piece.material_override = DebrisView._material_like(paint)
+	var steel: Image = await _draw("red_debris")
+	_check(_part(steel, _is_solid) > 0.1 and _part(steel, _is_red) < 0.005, "what is red in the debris turns to steel: %.3f" % _part(steel, _is_red))
+
+	for index: int in Debris.VARIANTS.size():
+		var mesh: Mesh = Debris.variant_mesh(index)
+		piece.multimesh.mesh = mesh
+		piece.material_override = DebrisView._material_like(mesh.surface_get_material(0))
+		var bounds: AABB = mesh.get_aabb()
+		var eye: Vector3 = bounds.get_center() + Vector3(0.5, 0.6, 1.0).normalized() * bounds.size.length() * 1.3
+		piece.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+		piece.multimesh.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, 0.0))
+		_camera.look_at_from_position(eye, bounds.get_center())
+		var title: String = Debris.VARIANTS[index]["model"]
+		var seen: Image = await _draw(title)
+		var warm: float = _part(seen, _is_warning) / maxf(_part(seen, _is_solid), 0.001)
+		_check(warm < 0.2, "%s does not look like a warning: %.2f of it" % [title, warm])
+
+	# In orbit, in the middle of the view and closer than the character.
+	piece.multimesh.mesh = BoxMesh.new()
+	piece.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.5), Vector3.ZERO))
+	_camera.look_at_from_position(Vector3(0.0, 0.0, ORBIT_AWAY), Vector3.ZERO)
+	var whole: float = _part(await _draw("loose"), _is_solid)
+	piece.multimesh.set_instance_custom_data(0, Color(1.0, 0.0, 0.0, 0.0))
+	var thin: float = _part(await _draw("orbit"), _is_solid) / whole
+	_check(thin < 0.4, "in orbit it does not hide what is aimed at: %.2f of it is left" % thin)
+	piece.free()
+
+
+func _plain(color: Color) -> ImageTexture:
+	var image: Image = Image.create_empty(4, 4, true, Image.FORMAT_RGB8)
+	image.fill(color)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+func _draw(title: String) -> Image:
+	for i: int in 3:
+		await RenderingServer.frame_post_draw
+	var image: Image = get_viewport().get_texture().get_image()
+	if not _shots.is_empty():
+		image.save_png("%s/look_%s.png" % [_shots, title])
+	return image
+
+
+func _check(is_right: bool, text: String) -> void:
+	print("%s %s" % ["ok  " if is_right else "FAIL", text])
+	_failed += int(not is_right)
+
+
+func _part(image: Image, test: Callable) -> float:
+	var found: int = 0
+	for y: int in range(0, image.get_height(), STEP):
+		for x: int in range(0, image.get_width(), STEP):
+			found += int(test.call(image.get_pixel(x, y)) as bool)
+	return found * float(STEP * STEP) / (image.get_width() * image.get_height())
+
+
+func _mean(image: Image) -> Color:
+	var sum: Color = Color(0.0, 0.0, 0.0)
+	for y: int in range(0, image.get_height(), STEP):
+		for x: int in range(0, image.get_width(), STEP):
+			sum += image.get_pixel(x, y)
+	return sum * (float(STEP * STEP) / (image.get_width() * image.get_height()))
+
+
+func _difference(a: Image, b: Image) -> float:
+	var sum: float = 0.0
+	for y: int in range(0, a.get_height(), STEP):
+		for x: int in range(0, a.get_width(), STEP):
+			sum += absf(a.get_pixel(x, y).get_luminance() - b.get_pixel(x, y).get_luminance())
+	return sum * float(STEP * STEP) / (a.get_width() * a.get_height())
+
+
+func _is_solid(c: Color) -> bool:
+	return c.g < 0.8 or c.r > 0.35 or c.b > 0.35
+
+
+func _is_red(c: Color) -> bool:
+	return c.r > 0.2 and c.r > maxf(c.g, c.b) * 1.7
+
+
+func _is_blue(c: Color) -> bool:
+	return c.b > 0.2 and c.b > maxf(c.r, c.g) * 1.5
+
+
+## Red to orange and bright, as the ring on the floor and the glow of an attack.
+func _is_warning(c: Color) -> bool:
+	return c.s > 0.6 and c.v > 0.35 and (c.h < 35.0 / 360.0 or c.h > 0.95)

@@ -135,6 +135,7 @@ Necesitas Linux, [Godot 4.8-stable](https://godotengine.org/download/archive/) c
 
 ```sh
 tools/test.sh               # pruebas
+tools/check_look.sh         # dibuja robots y piezas sueltas y mide lo que hay que ver en ellos (necesita xvfb)
 tools/build.sh windows      # build/vortice.exe
 tools/build.sh android      # build/vortice.apk
 tools/verify_builds.sh      # comprueba los dos paquetes
