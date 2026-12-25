@@ -11,7 +11,8 @@ enum State { FALLING, LANDING, STALKING, AIMING, CHARGING, STUNNED }
 
 const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/hunter.res")
 const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/hunter_shadow.res")
-const COLOR: Color = Color(1.0, 0.82, 0.08)
+## Violet: the yellow of before was that of the switchgear lying on the same floor.
+const COLOR: Color = Color(0.72, 0.16, 1.0)
 ## Low as it is, it has to be told from afar.
 const SIZE: float = 1.45
 const HEALTH: float = 45.0
