@@ -168,7 +168,7 @@ func show_line(line: Dictionary, is_caption: bool = false) -> void:
 	_text.add_theme_color_override(&"font_color", NeonTheme.TEXT.lerp(color, 0.25))
 	_more.visible = not is_caption
 	_more.modulate = color
-	var style: StyleBoxFlat = NeonTheme.tab(color, Color(NeonTheme.INK, 0.8) if is_caption else NeonTheme.PANEL)
+	var style: NeonPlate = NeonTheme.tab(color, Color(NeonTheme.INK, 0.8) if is_caption else NeonTheme.PANEL)
 	style.content_margin_left = 24
 	_panel.add_theme_stylebox_override(&"panel", style)
 	_panel.set_meta(&"height", CAPTION_HEIGHT if is_caption else HEIGHT)

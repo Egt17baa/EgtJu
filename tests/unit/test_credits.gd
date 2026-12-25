@@ -9,6 +9,7 @@ const NAMES: Dictionary[String, Array] = {
 	"polyhaven": ["Mateusz Sadek", "Michał Wiśniewski", "Galo Benivegna", "Jorge Camacho", "Serhii Khromov", "Ulan Cabanilla",
 			"James Ray Cock", "Riley Queen", "CC0 1.0"],
 	"ambientcg": ["Lennart Demes", "CC0 1.0"],
+	"chakra_petch": ["Chakra Petch", "Cadson Demak", "SIL Open Font License 1.1"],
 	"quaternius": ["Quaternius", "Modular SciFi MegaKit", "CC0 1.0"],
 }
 

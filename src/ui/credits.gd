@@ -42,6 +42,11 @@ const SECTIONS: Array[Array] = [
 	["Arañazos, suciedad y desgaste", "Superficies de ambientCG, de Lennart Demes, con licencia CC0 1.0, dominio público\n"
 			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
 			+ "Origen: https://ambientcg.com"],
+	["Letra", "Chakra Petch, de Cadson Demak\n"
+			+ "© 2018, los autores del proyecto Chakra Petch\n"
+			+ "Licencia SIL Open Font License 1.1\n"
+			+ "https://openfontlicense.org\n"
+			+ "Origen: https://github.com/google/fonts"],
 	["Motor", "Godot Engine, licencia MIT\n"
 			+ "© 2014-presente, los colaboradores de Godot Engine\n"
 			+ "© 2007-2014, Juan Linietsky y Ariel Manzur\n"

@@ -7,11 +7,22 @@ extends Control
 ## corner, and the health in the other one.
 
 const MARGIN: float = 26.0
-const BAR_SIZE: Vector2 = Vector2(300, 14)
-const BOSS_BAR_SIZE: Vector2 = Vector2(480, 12)
+const BAR_SIZE: Vector2 = Vector2(300, 20)
+const BOSS_BAR_SIZE: Vector2 = Vector2(500, 14)
+## The parts of a bar lean, and leave this much between them.
+const BAR_SLANT: float = 8.0
+const BAR_GAP: float = 4.0
+const BAR_PARTS: int = 10
+## How fast the white that a blow leaves in the bar goes, in parts of the whole per second.
+const GHOST_RATE: float = 0.35
+## The row under the bar: the sign of the health, its number and, at the other end, the wave.
+const ROW_TOP: float = MARGIN + 22.0
+const SIGN_SIZE: float = 13.0
+const SIGN_WIDTH: float = 38.0
 ## How much the dark behind the health sticks out, and what is left between it and the voices.
 const BACKING: float = 12.0
 const BARKS_GAP: float = 2.0
+const BACKING_COLOR: Color = Color(0.012, 0.02, 0.06)
 const LOW_HEALTH: float = 30.0
 ## The banner takes the place of the score at the top edge, between the health and the
 ## pause, so that it never hides what lands or comes. What it leaves at each side of its text.
@@ -69,6 +80,8 @@ var _overload: Label
 var _banner_time: float = 0.0
 var _gain_time: float = 0.0
 var _hurt_time: float = 0.0
+## The health that is still seen in white: it was there before the blow.
+var _ghost: float = 1.0
 var _backing: StyleBoxFlat = _create_backing(0.0, 0.0)
 
 
@@ -81,13 +94,14 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_area = SafeArea.new()
 	add_child(_area)
-	_health = _add_label(26, HORIZONTAL_ALIGNMENT_LEFT, MARGIN + BAR_SIZE.y + 6.0)
-	_wave = _add_label(24, HORIZONTAL_ALIGNMENT_LEFT, MARGIN + BAR_SIZE.y + 42.0, NeonTheme.DIM_TEXT)
-	_score = _add_label(56, HORIZONTAL_ALIGNMENT_CENTER, 6.0)
-	_multiplier = _add_label(34, HORIZONTAL_ALIGNMENT_CENTER, 74.0, NeonTheme.GOLD)
+	_health = _add_label(40, HORIZONTAL_ALIGNMENT_LEFT, ROW_TOP)
+	_wave = _add_label(24, HORIZONTAL_ALIGNMENT_RIGHT, ROW_TOP + 13.0)
+	_score = _add_label(56, HORIZONTAL_ALIGNMENT_CENTER, 2.0)
+	_multiplier = _add_label(34, HORIZONTAL_ALIGNMENT_CENTER, 70.0, NeonTheme.GOLD)
 	_add_notice()
 	_boss_name = _add_label(24, HORIZONTAL_ALIGNMENT_CENTER, MARGIN + BOSS_BAR_SIZE.y + 2.0,
 			NeonTheme.speaker_color(&"guardian"))
+	_boss_name.uppercase = true
 	_boss_name.hide()
 	_area.add_child(objective)
 	# As high as their text needs, and no more.
@@ -109,7 +123,8 @@ func _ready() -> void:
 	_place_around_center(_overload, LOAD_RADIUS + 14.0)
 	_place_around_center(_gain, -LOAD_RADIUS - 58.0)
 
-	pause_button = NeonButton.new("II", NeonButton.QUIET)
+	pause_button = NeonButton.new("", NeonButton.QUIET)
+	pause_button.set_sign(NeonButton.Sign.PAUSE)
 	pause_button.custom_minimum_size = Vector2.ONE * NeonTheme.TOUCH_SIZE
 	pause_button.focus_mode = Control.FOCUS_NONE
 	pause_button.pressed.connect(session.toggle_pause)
@@ -138,7 +153,16 @@ func _arrange() -> void:
 	_is_mirrored = data.hands == SettingsData.Hands.LEFT
 	SafeArea.place_on_top(pause_button, _is_mirrored, MARGIN)
 	for label: Label in [_health, _wave] as Array[Label]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _is_mirrored else HORIZONTAL_ALIGNMENT_LEFT
+		label.anchor_left = 1.0 if _is_mirrored else 0.0
+		label.anchor_right = label.anchor_left
+		label.offset_left = -MARGIN - BAR_SIZE.x if _is_mirrored else MARGIN
+		label.offset_right = label.offset_left + BAR_SIZE.x
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _is_mirrored == (label == _health) else HORIZONTAL_ALIGNMENT_LEFT
+	# Next to its sign.
+	if _is_mirrored:
+		_health.offset_right -= SIGN_WIDTH
+	else:
+		_health.offset_left += SIGN_WIDTH
 	_place_barks()
 	_place_notice()
 	# Large buttons on the left would reach it.
@@ -236,6 +260,7 @@ func _process(delta: float) -> void:
 	_hurt_time = maxf(_hurt_time - delta, 0.0)
 	var health: float = session.health.current
 	_health.text = str(ceili(health))
+	_ghost = maxf(move_toward(_ghost, 0.0, GHOST_RATE * delta), health / HealthModel.MAX)
 	var is_low: bool = health <= LOW_HEALTH
 	if is_low != _is_health_low:
 		# Only then: it makes the label shape its text again.
@@ -264,9 +289,8 @@ func _draw() -> void:
 	_draw_health_bar()
 	if _boss_name.visible and is_instance_valid(_boss):
 		var at: Vector2 = Vector2((_area.size.x - BOSS_BAR_SIZE.x) / 2.0, _boss_top)
-		_draw_backing(Rect2(at - Vector2(12, 12), BOSS_BAR_SIZE + Vector2(24, 48)))
-		_draw_bar(Rect2(_area.position + at, BOSS_BAR_SIZE), _boss.health / _boss.max_health,
-				_boss_color)
+		_draw_backing(Rect2(at - Vector2(2, 2), BOSS_BAR_SIZE + Vector2(4, 32)))
+		_draw_bar(Rect2(_area.position + at, BOSS_BAR_SIZE), _boss.health / _boss.max_health, _boss_color)
 	_draw_crosshair()
 	_draw_enemies()
 	if _hurt_time > 0.0 and session.hurt_cause != GameSession.HurtCause.OVERLOAD:
@@ -280,27 +304,66 @@ func _draw_backing(rect: Rect2) -> void:
 
 func _draw_health_bar() -> void:
 	var x: float = _area.size.x - MARGIN - BAR_SIZE.x if _is_mirrored else MARGIN
-	_draw_backing(Rect2(x - BACKING, MARGIN - BACKING, BAR_SIZE.x + 2.0 * BACKING, 72.0 if _wave.text.is_empty() else 102.0))
+	_draw_backing(Rect2(x, MARGIN, BAR_SIZE.x, 70.0))
 	if session.is_endless and _score.visible:
-		var width: float = _score.get_minimum_size().x + 48.0
-		_draw_backing(Rect2((_area.size.x - width) / 2.0, 8.0, width, 110.0 if _multiplier.visible else 72.0))
-	var bar: Rect2 = Rect2(_area.position + Vector2(x, MARGIN), BAR_SIZE)
-	var ratio: float = session.health.current / HealthModel.MAX
+		var width: float = _score.get_minimum_size().x + 8.0
+		_draw_backing(Rect2((_area.size.x - width) / 2.0, 12.0, width, 92.0 if _multiplier.visible else 54.0))
 	var color: Color = NeonTheme.ALERT if _is_health_low else NeonTheme.CYAN
-	_draw_bar(bar, ratio, color)
-	# What the last hit took away stays white for a moment.
-	if _hurt_time > 0.0:
-		draw_rect(bar.grow(4.0), Color(1, 1, 1, _hurt_time / HURT_SECONDS), false, 3.0)
+	_draw_bar(Rect2(_area.position + Vector2(x, MARGIN), BAR_SIZE), session.health.current / HealthModel.MAX, color, _ghost)
+	var sign_x: float = x + BAR_SIZE.x - SIGN_SIZE - 4.0 if _is_mirrored else x + SIGN_SIZE + 4.0
+	_draw_sign(_area.position + Vector2(sign_x, ROW_TOP + 27.0), color)
 
 
-## In ten parts, so that it can be read at a glance.
-func _draw_bar(bar: Rect2, ratio: float, color: Color) -> void:
-	draw_rect(bar.grow(4.0), Color(NeonTheme.INK, 0.72))
-	draw_rect(bar, Color(color, 0.16))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(ratio, 0.0, 1.0), bar.size.y)), color)
-	for i: int in range(1, 10):
-		var x: float = bar.position.x + bar.size.x * i / 10.0
-		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(NeonTheme.INK, 0.8), 2.0)
+## A cross, or a warning when there is little left: the color alone does not tell it.
+func _draw_sign(at: Vector2, color: Color) -> void:
+	if _is_health_low:
+		var triangle: PackedVector2Array = [at + Vector2(0, -1.05) * SIGN_SIZE, at + Vector2(1.1, 0.85) * SIGN_SIZE,
+				at + Vector2(-1.1, 0.85) * SIGN_SIZE]
+		draw_colored_polygon(triangle, color)
+		draw_line(at + Vector2(0, -6), at + Vector2(0, 3), NeonTheme.INK, 3.5)
+		draw_line(at + Vector2(0, 5.5), at + Vector2(0, 9), NeonTheme.INK, 3.5)
+		return
+	draw_rect(Rect2(at - Vector2(1.0, 0.34) * SIGN_SIZE, Vector2(2.0, 0.68) * SIGN_SIZE), color)
+	draw_rect(Rect2(at - Vector2(0.34, 1.0) * SIGN_SIZE, Vector2(0.68, 2.0) * SIGN_SIZE), color)
+
+
+## In ten parts, so that it can be read at a glance, each one a small lamp. What the last blow
+## took away, up to ghost, stays white for a moment.
+func _draw_bar(bar: Rect2, ratio: float, color: Color, ghost: float = 0.0) -> void:
+	var lit: float = clampf(ratio, 0.0, 1.0)
+	if lit > 0.0:
+		var middle: float = bar.get_center().y
+		NeonDraw.halo(get_canvas_item(), [Vector2(bar.position.x + 6.0, middle),
+				Vector2(bar.position.x + maxf(bar.size.x * lit - 6.0, 7.0), middle)], Color(color, 0.5), bar.size.y * 1.5)
+	var points: PackedVector2Array = []
+	var colors: PackedColorArray = []
+	var width: float = bar.size.x / BAR_PARTS
+	for i: int in BAR_PARTS:
+		var from: float = bar.position.x + width * i
+		_add_lamp(points, colors, bar, from, width - BAR_GAP, Color(NeonTheme.INK, 0.78), 2.0)
+		_add_lamp(points, colors, bar, from, width - BAR_GAP, Color(color, 0.2))
+		var white: float = clampf(ghost * BAR_PARTS - i, 0.0, 1.0)
+		var full: float = clampf(lit * BAR_PARTS - i, 0.0, 1.0)
+		if white > full:
+			_add_lamp(points, colors, bar, from, (width - BAR_GAP) * white, Color(1.0, 1.0, 1.0, 0.85))
+		if full > 0.0:
+			_add_lamp(points, colors, bar, from, (width - BAR_GAP) * full, color)
+	var indices: PackedInt32Array = []
+	for i: int in range(0, points.size(), 4):
+		indices.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
+	# All of them in one go: apart, each one would be a draw call.
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, points, colors)
+
+
+## Lighter at the top, like a lit glass. grown: how much it sticks out.
+func _add_lamp(points: PackedVector2Array, colors: PackedColorArray, bar: Rect2, x: float, width: float, color: Color,
+		grown: float = 0.0) -> void:
+	var top: float = bar.position.y - grown
+	var bottom: float = bar.end.y + grown
+	var light: Color = color.lerp(Color(1.0, 1.0, 1.0, color.a), 0.45) if grown <= 0.0 else color
+	points.append_array([Vector2(x + BAR_SLANT - grown, top), Vector2(x + BAR_SLANT + width + grown, top),
+			Vector2(x + width + grown, bottom), Vector2(x - grown, bottom)])
+	colors.append_array([light, light, color, color])
 
 
 ## The ring fills up with the load. Overloaded, it turns red and shows the time left.
@@ -309,19 +372,31 @@ func _draw_crosshair() -> void:
 	draw_circle(center, 5.0, Color(NeonTheme.INK, 0.7))
 	draw_circle(center, 3.0, Color.WHITE)
 	var model: VortexModel = vortex.model
-	draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.INK, 0.5), 11.0, true)
-	draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.TEXT, 0.18), 6.0, true)
+	draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.INK, 0.42), 9.0, true)
+	draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.TEXT, 0.34), 2.5, true)
+	for i: int in 4:
+		var way: Vector2 = Vector2.from_angle(i * PI / 2.0)
+		draw_line(center + way * (LOAD_RADIUS + 7.0), center + way * (LOAD_RADIUS + 14.0), Color(NeonTheme.TEXT, 0.75), 2.5, true)
 	if model.load_ratio() > 1.0:
 		draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.ALERT, 0.45), 9.0, true)
-		_draw_ring_part(center, 1.0 - model.overload_progress(), NeonTheme.ALERT, 11.0)
+		_draw_ring_part(center, 1.0 - model.overload_progress(), NeonTheme.ALERT, NeonTheme.ALERT, 11.0)
 	elif model.load_mass() > 0.0:
-		_draw_ring_part(center, model.load_ratio(), NeonTheme.VIOLET, 7.0)
+		_draw_ring_part(center, model.load_ratio(), NeonTheme.VIOLET, NeonTheme.MAGENTA, 7.0)
 
 
-## Clockwise from the top.
-func _draw_ring_part(center: Vector2, ratio: float, color: Color, width: float) -> void:
-	if ratio > 0.0:
-		draw_arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + TAU * ratio, 64, color, width, true)
+## Clockwise from the top, from one color to the other one of a whole turn, with a bright end.
+func _draw_ring_part(center: Vector2, ratio: float, from: Color, to: Color, width: float) -> void:
+	if ratio <= 0.0:
+		return
+	var reach: float = TAU * ratio
+	var path: PackedVector2Array = NeonDraw.arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + reach, 3 + ceili(45.0 * ratio))
+	var colors: PackedColorArray = []
+	for i: int in path.size():
+		colors.append(from.lerp(to, ratio * i / (path.size() - 1)))
+	draw_arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + reach, 64, Color(colors[-1], 0.16), width * 3.0, true)
+	draw_arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + reach, 64, Color(colors[-1], 0.2), width * 1.9, true)
+	draw_polyline_colors(path, colors, width, true)
+	draw_circle(path[-1], width * 0.75, colors[-1].lerp(Color.WHITE, 0.6), true, -1.0, true)
 
 
 ## An arrow for each enemy out of sight, and for the goal, as on a radar: up is ahead, down is behind.
@@ -348,17 +423,19 @@ func _draw_arrow(at: Vector3, radius: float, scale_up: float, color: Color) -> v
 	var out: Vector2 = _radar_direction(at)
 	var tip: Vector2 = size / 2.0 + out * radius
 	var side: Vector2 = out.orthogonal()
-	var arrow: PackedVector2Array = [tip + out * 34.0 * scale_up,
-			tip + (side * 17.0 - out * 8.0) * scale_up, tip - (side * 17.0 + out * 8.0) * scale_up]
+	# A dart: its notch tells the way better than a triangle.
+	var arrow: PackedVector2Array = [tip + out * 34.0 * scale_up, tip + (side * 18.0 - out * 10.0) * scale_up,
+			tip + out * 2.0 * scale_up, tip - (side * 18.0 + out * 10.0) * scale_up]
+	NeonDraw.halo(get_canvas_item(), arrow, Color(color, 0.4), 13.0 * scale_up, true)
+	NeonDraw.line(get_canvas_item(), arrow, Color(NeonTheme.INK, 0.9), 6.0, true)
 	draw_colored_polygon(arrow, color)
-	arrow.append(arrow[0])
-	draw_polyline(arrow, NeonTheme.INK, 4.0, true)
 
 
 ## A thick arc on the side the shot came from.
 func _draw_hurt() -> void:
 	var angle: float = _radar_direction(session.hurt_from).angle()
 	var color: Color = Color(NeonTheme.DANGER, minf(_hurt_time / HURT_SECONDS * 1.5, 1.0))
+	draw_arc(size / 2.0, HURT_RADIUS, angle - 0.5, angle + 0.5, 24, Color(color, color.a * 0.3), HURT_WIDTH * 1.9, true)
 	draw_arc(size / 2.0, HURT_RADIUS, angle - 0.45, angle + 0.45, 24, color, HURT_WIDTH, true)
 
 
@@ -382,7 +459,12 @@ func _add_label(font_size: int, alignment: HorizontalAlignment, y: float,
 
 func _add_notice() -> void:
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_notice.add_theme_stylebox_override(&"panel", _create_backing(NOTICE_SIDE, 3.0))
+	var plate: NeonPlate = NeonTheme.panel(NeonTheme.CYAN, Color(NeonTheme.PANEL, 0.72))
+	plate.content_margin_left = NOTICE_SIDE
+	plate.content_margin_right = NOTICE_SIDE
+	plate.content_margin_top = 3.0
+	plate.content_margin_bottom = 3.0
+	_notice.add_theme_stylebox_override(&"panel", plate)
 	_notice.hide()
 	_area.add_child(_notice)
 	var column: VBoxContainer = VBoxContainer.new()
@@ -397,10 +479,13 @@ func _add_notice() -> void:
 		column.add_child(label)
 
 
-## The dark behind a text, with its corners cut like everything else.
+## The dark behind a text. It has no edges: it only takes light away from the place there.
 static func _create_backing(side: float, above: float) -> StyleBoxFlat:
-	var backing: StyleBoxFlat = NeonTheme.panel(NeonTheme.CYAN, Color(NeonTheme.INK, 0.62))
-	backing.set_border_width_all(0)
+	var backing: StyleBoxFlat = StyleBoxFlat.new()
+	backing.bg_color = Color(BACKING_COLOR, 0.5)
+	backing.set_corner_radius_all(14)
+	backing.shadow_color = Color(BACKING_COLOR, 0.38)
+	backing.shadow_size = 26
 	backing.content_margin_left = side
 	backing.content_margin_right = side
 	backing.content_margin_top = above
@@ -440,6 +525,7 @@ func _on_wave_started(n: int) -> void:
 
 
 func _on_restarted() -> void:
+	_ghost = 0.0
 	_gain_time = 0.0
 	_hurt_time = 0.0
 	_banner_time = 0.0

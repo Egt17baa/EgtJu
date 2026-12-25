@@ -29,6 +29,8 @@ const SWAY: float = 0.11
 const SWAY_SECONDS: float = 14.0
 ## Where the camera points in a conversation: low, to leave them above the texts.
 const HOLD_HEIGHT: float = 0.8
+## From where, when nobody asks for anything else: the angle, the height and what it looks at.
+const HOLD_FROM: Vector3 = Vector3(0.62, 1.2, 1.05)
 const PROBE_GAP: float = 0.35
 ## A text is there at least this long after its last letter.
 const TEXT_REST: float = 1.2
@@ -67,6 +69,7 @@ var _has_settled: bool = false
 var _is_pointing: bool = false
 var _hold_side: float = 0.0
 var _hold_distance: float = 0.0
+var _hold_from: Vector3 = HOLD_FROM
 var _bars: float = 0.0
 var _has_bars: bool = false
 var _black: float = 0.0
@@ -155,8 +158,8 @@ func darken(seconds: float) -> void:
 
 
 ## Stays on the player until it stops. side is where they are on the screen: from
-## -1, on the left, to 1.
-func hold(side: float, distance: float, has_bars: bool) -> void:
+## -1, on the left, to 1. from: as HOLD_FROM.
+func hold(side: float, distance: float, has_bars: bool, from: Vector3 = HOLD_FROM) -> void:
 	_is_playing = false
 	_has_bars = has_bars
 	if not _is_holding:
@@ -165,6 +168,7 @@ func hold(side: float, distance: float, has_bars: bool) -> void:
 	_is_holding = true
 	_hold_side = side
 	_hold_distance = distance
+	_hold_from = from
 	camera.make_current()
 	_show_hold()
 
@@ -311,8 +315,9 @@ func _show_shot(progress: float) -> void:
 
 
 func _show_hold() -> void:
-	var angle: float = 0.62 + SWAY * sin(_time * TAU / SWAY_SECONDS)
-	camera.global_transform = _in_front(angle, _hold_distance, 1.2, HOLD_HEIGHT if _has_bars else 1.05, _hold_side)
+	var angle: float = _hold_from.x + SWAY * sin(_time * TAU / SWAY_SECONDS)
+	camera.global_transform = _in_front(angle, _hold_distance, _hold_from.y,
+			HOLD_HEIGHT if _has_bars else _hold_from.z, _hold_side)
 
 
 ## The view that the place has for this shot, or one made up from its name.

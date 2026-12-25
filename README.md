@@ -187,8 +187,9 @@ Los shaders y muchos de los sonidos se generan con código de este repositorio. 
 - **Paredes, suelos y puertas:** [Modular SciFi MegaKit](https://quaternius.com/packs/modularscifimegakit.html), de Quaternius, con licencia CC0 1.0.
 - **Bidones, armarios, tuberías y demás objetos:** modelos de [Poly Haven](https://polyhaven.com), con licencia CC0 1.0.
 - **Arañazos, suciedad y desgaste:** superficies de [ambientCG](https://ambientcg.com), de Lennart Demes, con licencia CC0 1.0.
+- **Letra:** [Chakra Petch](https://github.com/google/fonts/tree/main/ofl/chakrapetch), de Cadson Demak, con licencia [SIL Open Font License 1.1](https://openfontlicense.org).
 
-Todos están modificados para Vórtice. El origen exacto y los cambios están en el `SOURCE.txt` de cada carpeta de `assets/`, y los créditos, también dentro del juego.
+Todos menos la letra están modificados para Vórtice. El origen exacto y los cambios están en el `SOURCE.txt` de cada carpeta de `assets/`, y los créditos, también dentro del juego.
 
 Los paquetes incluyen el motor [Godot](https://godotengine.org/license), con licencia MIT, y componentes de terceros con las suyas. Todos los avisos están en [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), que también va dentro de cada paquete. Si cambian la versión de Godot o los recursos, se regenera con:
 

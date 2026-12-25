@@ -5,23 +5,30 @@ extends RefCounted
 ## The canvas is 720 units high, and a phone held sideways some 420 dp: 1 dp is about
 ## 1.7 units. So a finger needs 84 units (48 dp), and a text to be read, 24 or more.
 
-const CYAN: Color = Color(0.42, 0.88, 1.0)
-const MINT: Color = Color(0.5, 1.0, 0.74)
+const CYAN: Color = Color(0.32, 0.88, 1.0)
+const MINT: Color = Color(0.45, 1.0, 0.72)
 const VIOLET: Color = Color(0.75, 0.55, 1.0)
+## The other end of the light of the vortex, from violet.
+const MAGENTA: Color = Color(1.0, 0.45, 0.9)
 const AMBER: Color = Color(1.0, 0.8, 0.42)
 const TEXT: Color = Color(0.93, 0.97, 1.0)
-const DIM_TEXT: Color = Color(0.66, 0.75, 0.86)
+const DIM_TEXT: Color = Color(0.72, 0.8, 0.92)
 const GOLD: Color = Color(1.0, 0.88, 0.45)
 ## The vortex about to burst, and low health.
 const ALERT: Color = Color(1.0, 0.2, 0.3)
 ## The same as the enemy shots.
 const DANGER: Color = Color(1.0, 0.36, 0.08)
 const INK: Color = Color(0.012, 0.024, 0.045)
-const PANEL: Color = Color(0.025, 0.05, 0.085, 0.88)
+const PANEL: Color = Color(0.035, 0.06, 0.135, 0.9)
+## How much of the light above the upper edge of the glass takes.
+const GLASS_LIGHT: float = 0.13
+const GLASS_TINT: Color = Color(0.45, 0.65, 1.0)
+
+const MEDIUM: Font = preload("res://assets/chakra_petch/ChakraPetch-Medium.ttf")
+const SEMIBOLD: Font = preload("res://assets/chakra_petch/ChakraPetch-SemiBold.ttf")
+const BOLD: Font = preload("res://assets/chakra_petch/ChakraPetch-Bold.ttf")
 
 const TOUCH_SIZE: float = 84.0
-## Cut off two opposite corners of every panel.
-const CUT: int = 16
 
 static var _theme: Theme
 static var _text_font: Font
@@ -83,59 +90,49 @@ static func speaker_font(speaker: StringName) -> Font:
 	return _mono_font if speaker in [&"log", &"sentinel", &"guardian", &"vega", &"vega_4"] else _text_font
 
 
-static func panel(accent: Color = CYAN, fill: Color = PANEL) -> StyleBoxFlat:
-	return _box(fill, Color(accent, 0.38), 2)
+static func panel(accent: Color = CYAN, fill: Color = PANEL) -> NeonPlate:
+	return NeonPlate.new(_lit(fill), fill, accent, NeonPlate.Seam.BOTTOM)
 
 
-## With a thick edge on the left.
-static func tab(accent: Color, fill: Color = PANEL) -> StyleBoxFlat:
-	var box: StyleBoxFlat = _box(fill, accent, 0)
-	box.border_width_left = 5
-	box.corner_radius_top_left = 0
-	return box
+## With the light on the left.
+static func tab(accent: Color, fill: Color = PANEL) -> NeonPlate:
+	return NeonPlate.new(_lit(fill), fill, accent, NeonPlate.Seam.LEFT)
+
+
+## The upper end of a glass of this color.
+static func _lit(fill: Color) -> Color:
+	return Color(fill.lerp(GLASS_TINT, GLASS_LIGHT), fill.a)
 
 
 static func _build() -> Theme:
-	var font: FontVariation = FontVariation.new()
-	font.base_font = ThemeDB.fallback_font
-	font.variation_embolden = 0.35
-	_text_font = font
-	var wide: FontVariation = FontVariation.new()
-	wide.base_font = ThemeDB.fallback_font
-	wide.variation_embolden = 0.9
-	wide.spacing_glyph = 3
-	# Narrower letters, further apart.
-	wide.variation_transform = Transform2D(Vector2(0.9, 0.0), Vector2(0.0, 1.0), Vector2.ZERO)
-	_title_font = wide
-	var heavy: FontVariation = FontVariation.new()
-	heavy.base_font = ThemeDB.fallback_font
-	heavy.variation_embolden = 0.75
-	heavy.spacing_glyph = 1
-	_button_font = heavy
+	_text_font = _font(MEDIUM, 0)
+	_title_font = _font(BOLD, 2)
+	_button_font = _font(SEMIBOLD, 0)
 	var mono: SystemFont = SystemFont.new()
 	mono.font_names = ["monospace", "Consolas", "Courier New"]
 	mono.fallbacks = [ThemeDB.fallback_font]
 	_mono_font = mono
 
 	var theme: Theme = Theme.new()
-	theme.default_font = font
+	theme.default_font = _text_font
 	# The shadow keeps the texts readable over any background.
 	theme.set_color(&"font_outline_color", &"Label", Color(INK, 0.85))
 	theme.set_constant(&"outline_size", &"Label", 8)
 
 	theme.set_font_size(&"font_size", &"Button", 28)
-	theme.set_font(&"font", &"Button", heavy)
+	theme.set_font(&"font", &"Button", _button_font)
 	theme.set_color(&"icon_normal_color", &"Button", TEXT)
-	_add_button(theme, &"Button", TEXT, Color(0.05, 0.095, 0.15, 0.9), Color(CYAN, 0.34),
-			Color(0.08, 0.17, 0.25, 0.95), Color(0.13, 0.36, 0.46, 0.96))
-	# The one that most people want.
+	_add_button(theme, &"Button", TEXT, NeonPlate.new(Color(0.12, 0.2, 0.36, 0.9), Color(0.04, 0.07, 0.16, 0.92),
+			CYAN, NeonPlate.Seam.LEFT))
+	# The one that most people want: all of it is light.
 	theme.set_type_variation(&"PrimaryButton", &"Button")
-	_add_button(theme, &"PrimaryButton", INK, Color(CYAN, 0.94), Color(CYAN, 0.0),
-			Color(0.66, 0.95, 1.0), Color(1, 1, 1))
+	var primary: NeonPlate = NeonPlate.new(Color(0.66, 0.97, 1.0), Color(0.2, 0.74, 0.98), CYAN, NeonPlate.Seam.ALL)
+	primary.halo = 26.0
+	primary.sheen = 0.3
+	_add_button(theme, &"PrimaryButton", INK, primary)
 	theme.set_type_variation(&"QuietButton", &"Button")
 	theme.set_font_size(&"font_size", &"QuietButton", 24)
-	_add_button(theme, &"QuietButton", TEXT, Color(INK, 0.7), Color(TEXT, 0.2),
-			Color(0.08, 0.17, 0.25, 0.8), Color(0.13, 0.36, 0.46, 0.96))
+	_add_button(theme, &"QuietButton", TEXT, NeonPlate.new(Color(0.12, 0.17, 0.3, 0.74), Color(0.04, 0.06, 0.13, 0.78), CYAN))
 
 	var rail: StyleBoxFlat = StyleBoxFlat.new()
 	rail.bg_color = Color(CYAN, 0.18)
@@ -148,7 +145,7 @@ static func _build() -> Theme:
 	theme.set_stylebox(&"grabber_area_highlight", &"HSlider", filled)
 	theme.set_icon(&"grabber", &"HSlider", _knob(TEXT))
 	theme.set_icon(&"grabber_highlight", &"HSlider", _knob(Color.WHITE))
-	theme.set_stylebox(&"focus", &"HSlider", _focus())
+	theme.set_stylebox(&"focus", &"HSlider", focus())
 	theme.set_stylebox(&"panel", &"PanelContainer", panel())
 	var bar: StyleBoxFlat = rail.duplicate()
 	theme.set_stylebox(&"scroll", &"VScrollBar", bar)
@@ -157,25 +154,46 @@ static func _build() -> Theme:
 	return theme
 
 
-static func _add_button(theme: Theme, kind: StringName, ink: Color, fill: Color, border: Color,
-		hovered: Color, pressed: Color) -> void:
+static func _font(base: Font, spacing: int) -> FontVariation:
+	var font: FontVariation = FontVariation.new()
+	font.base_font = base
+	font.spacing_glyph = spacing
+	font.fallbacks = [ThemeDB.fallback_font]
+	return font
+
+
+## The other states come from the normal one: more light under the pointer, and full of it
+## when it is pressed.
+static func _add_button(theme: Theme, kind: StringName, ink: Color, normal: NeonPlate) -> void:
 	for state: StringName in [&"font_color", &"font_hover_color", &"font_focus_color",
 			&"font_pressed_color", &"font_hover_pressed_color", &"font_disabled_color"] as Array[StringName]:
 		theme.set_color(state, kind, ink)
 	# Disabled looks normal: menus only disable their buttons for an instant.
-	theme.set_stylebox(&"normal", kind, _box(fill, border, 2))
-	theme.set_stylebox(&"disabled", kind, _box(fill, border, 2))
-	theme.set_stylebox(&"hover", kind, _box(hovered, Color(CYAN, 0.8), 2))
-	theme.set_stylebox(&"pressed", kind, _box(pressed, CYAN, 2))
-	theme.set_stylebox(&"focus", kind, _focus())
+	theme.set_stylebox(&"normal", kind, normal)
+	theme.set_stylebox(&"disabled", kind, normal)
+	var light: Color = CYAN if ink == TEXT else Color.WHITE
+	theme.set_stylebox(&"hover", kind, _brighter(normal, light, 0.16))
+	theme.set_stylebox(&"pressed", kind, _brighter(normal, light, 0.4))
+	theme.set_stylebox(&"focus", kind, focus())
+
+
+static func _brighter(plate: NeonPlate, light: Color, amount: float) -> NeonPlate:
+	var made: NeonPlate = NeonPlate.new(plate.top.lerp(light, amount), plate.bottom.lerp(light, amount),
+			plate.accent, NeonPlate.Seam.ALL)
+	made.halo = plate.halo
+	made.sheen = plate.sheen
+	return made
 
 
 ## Drawn on top of the others, and a bit outside.
-static func _focus() -> StyleBoxFlat:
-	var focus: StyleBoxFlat = _box(Color.TRANSPARENT, Color.WHITE, 3)
-	focus.draw_center = false
-	focus.set_expand_margin_all(5)
-	return focus
+static func focus(accent: Color = CYAN) -> NeonPlate:
+	var ring: NeonPlate = NeonPlate.new(Color.TRANSPARENT, Color.TRANSPARENT, accent.lerp(Color.WHITE, 0.5), NeonPlate.Seam.ALL)
+	ring.is_filled = false
+	ring.seam_width = 4.0
+	ring.halo = 18.0
+	ring.grown = 6.0
+	ring.cut = 18.0
+	return ring
 
 
 static func _knob(color: Color) -> GradientTexture2D:
@@ -190,19 +208,3 @@ static func _knob(color: Color) -> GradientTexture2D:
 	texture.fill_from = Vector2(0.5, 0.5)
 	texture.fill_to = Vector2(1.0, 0.5)
 	return texture
-
-
-static func _box(fill: Color, border: Color, width: int) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = border
-	box.set_border_width_all(width)
-	# A corner with a single step is a straight cut.
-	box.corner_detail = 1
-	box.corner_radius_top_left = CUT
-	box.corner_radius_bottom_right = CUT
-	box.content_margin_left = 20
-	box.content_margin_right = 20
-	box.content_margin_top = 10
-	box.content_margin_bottom = 10
-	return box

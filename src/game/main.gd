@@ -24,6 +24,7 @@ var mode: Mode = Mode.MENU
 var campaign: CampaignDirector = CampaignDirector.new()
 var endless: EndlessDirector = EndlessDirector.new()
 var menu: MainMenu = MainMenu.new()
+var stage: MenuStage = MenuStage.new()
 ## The loading screen is gone.
 var is_loaded: bool = false
 
@@ -58,6 +59,11 @@ func _ready() -> void:
 	_add_campaign()
 	_add_endless()
 	_ui.add_child(menu)
+	stage.name = "Stage"
+	stage.player = _player
+	stage.vortex = _vortex
+	stage.spawner = $World/DebrisSpawner
+	_world.add_child(stage)
 	_add_spectacle()
 	Settings.changed.connect(_on_settings_changed)
 	_on_settings_changed()
@@ -159,6 +165,7 @@ func _prepare_menu() -> void:
 	_session.equip(UpgradeModel.new())
 	_session.go_to(HOME_LEVEL)
 	_session.restart()
+	stage.enter()
 	campaign.show_backdrop()
 	menu.describe(campaign.progress_text(), campaign.data.is_endless_unlocked,
 			_session.record_of(Settings.data.difficulty))
@@ -167,6 +174,7 @@ func _prepare_menu() -> void:
 func _start(next: Mode) -> void:
 	mode = next
 	_session.is_waiting = false
+	stage.leave()
 	menu.close()
 
 

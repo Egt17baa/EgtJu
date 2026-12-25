@@ -202,10 +202,21 @@ func _attract(piece: Debris, offset: Vector3, distance: float, delta: float) -> 
 func _capture(piece: Debris) -> void:
 	if not model.try_absorb(piece.get_instance_id(), piece.mass_value):
 		return
+	_begin_orbit(piece)
+	absorbed.emit(piece)
+
+
+func _begin_orbit(piece: Debris) -> void:
 	_orbiting.append(piece)
 	piece.tree_exiting.connect(_on_piece_exiting.bind(piece))
 	piece.capture(_spin_axis(piece) * CAPTURE_SPIN)
-	absorbed.emit(piece)
+
+
+## These are already in orbit, only to be seen: nobody is told.
+func carry(pieces: Array[Debris]) -> void:
+	for piece: Debris in pieces:
+		if model.try_absorb(piece.get_instance_id(), piece.mass_value):
+			_begin_orbit(piece)
 
 
 func _move_orbits(delta: float) -> void:

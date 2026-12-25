@@ -2,7 +2,7 @@ class_name UpgradeRow
 extends HBoxContainer
 ## The upgrades that they have, small: the drawing of each one, with a mark for each level.
 
-const ICON_SIZE: float = 34.0
+const ICON_SIZE: float = 44.0
 const MARK_SIZE: Vector2 = Vector2(16, 5)
 
 
@@ -24,16 +24,16 @@ func show_upgrades(upgrades: UpgradeModel) -> void:
 		one.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var icon: UpgradeIcon = UpgradeIcon.new()
 		icon.upgrade = id
-		icon.line = 2.5
 		icon.custom_minimum_size = Vector2.ONE * ICON_SIZE
 		one.add_child(icon)
-		one.add_child(marks(upgrades.level(id), UpgradeModel.max_level(id), MARK_SIZE))
+		one.add_child(marks(upgrades.level(id), UpgradeModel.max_level(id), MARK_SIZE, icon.color))
 		add_child(one)
 	visible = get_child_count() > 0
 
 
-## A mark for each level: the ones that the player has, the next one, and the rest.
-static func marks(level: int, most: int, mark_size: Vector2) -> HBoxContainer:
+## A lamp for each level: lit, the ones that the player has; with its edge lit, the next one;
+## and off, the rest.
+static func marks(level: int, most: int, mark_size: Vector2, color: Color) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -42,7 +42,14 @@ static func marks(level: int, most: int, mark_size: Vector2) -> HBoxContainer:
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mark.custom_minimum_size = mark_size
 		var style: StyleBoxFlat = StyleBoxFlat.new()
-		style.bg_color = NeonTheme.CYAN if i < level else Color(NeonTheme.CYAN, 0.55 if i == level else 0.15)
+		style.bg_color = color if i < level else Color(color, 0.16)
+		style.skew = Vector2(0.4, 0.0)
+		if i < level:
+			style.shadow_color = Color(color, 0.35)
+			style.shadow_size = roundi(mark_size.y * 0.8)
+		elif i == level:
+			style.border_color = color
+			style.set_border_width_all(2 if mark_size.y >= 8.0 else 1)
 		mark.add_theme_stylebox_override(&"panel", style)
 		row.add_child(mark)
 	return row
