@@ -123,7 +123,7 @@ func _show_next() -> void:
 	_letters = 0.0
 	_text.visible_characters = 0
 	_time_left = seconds_for(_text.text)
-	var style: StyleBoxFlat = NeonTheme.tab(color, Color(NeonTheme.INK, 0.8))
+	var style: NeonPlate = NeonTheme.tab(color, Color(NeonTheme.INK, 0.8))
 	style.content_margin_top = 6
 	style.content_margin_bottom = 8
 	add_theme_stylebox_override(&"panel", style)

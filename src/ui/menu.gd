@@ -8,7 +8,7 @@ extends Control
 ## the menu appeared does not press one by accident.
 var opening_seconds: float = 0.3
 const GAP: int = 12
-const VEIL: Color = Color(NeonTheme.INK, 0.7)
+const VEIL: Color = Color(0.012, 0.022, 0.075, 0.66)
 
 var buttons: Array[NeonButton] = []
 ## If the B button of a gamepad goes back from it.
@@ -36,7 +36,7 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area.add_child(center)
-	var style: StyleBoxFlat = NeonTheme.panel()
+	var style: NeonPlate = NeonTheme.panel()
 	style.set_content_margin_all(26)
 	panel.add_theme_stylebox_override(&"panel", style)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

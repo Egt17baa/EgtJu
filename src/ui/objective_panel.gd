@@ -68,4 +68,9 @@ func complete() -> void:
 
 func _draw_bar() -> void:
 	_bar.draw_rect(Rect2(Vector2.ZERO, _bar.size), Color(NeonTheme.CYAN, 0.2))
+	if _shown_ratio <= 0.0:
+		return
+	var middle: float = _bar.size.y / 2.0
+	NeonDraw.halo(_bar.get_canvas_item(), [Vector2(middle, middle), Vector2(maxf(_bar.size.x * _shown_ratio - middle, middle + 1.0), middle)],
+			Color(NeonTheme.CYAN, 0.45), 10.0)
 	_bar.draw_rect(Rect2(0.0, 0.0, _bar.size.x * _shown_ratio, _bar.size.y), NeonTheme.CYAN)

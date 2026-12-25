@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="168" viewBox="-10 0 600 168">
+  <!-- The letters of the title, without the O: TitleLogo draws the hole there. Strokes of steel with a tube of light set into them. -->
+  <defs>
+    <linearGradient id="steel" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="150">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="0.56" stop-color="#e3ecfa"/>
+      <stop offset="0.6" stop-color="#a9bbd8"/><stop offset="1" stop-color="#eef4ff"/>
+    </linearGradient>
+    <linearGradient id="light" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="580" y2="0">
+      <stop offset="0" stop-color="#19d3ff"/><stop offset="0.45" stop-color="#7a6bff"/><stop offset="1" stop-color="#ff3fd0"/>
+    </linearGradient>
+    <g id="letters" fill="none" stroke-linejoin="miter" stroke-miterlimit="6">
+      <path d="M10 46 L38 136 H54 L82 46"/>
+      <path d="M151 36 L172 10"/>
+      <path d="M220 150 V58 H268 L284 72 V88 L268 102 H220 M250 102 L282 150"/>
+      <path d="M300 58 H370 M335 58 V150"/>
+      <path d="M394 46 V150"/>
+      <path d="M488 58 H446 L432 72 V124 L446 138 H488"/>
+      <path d="M578 58 H529 L515 72 V124 L529 138 H578 M515 98 H566"/>
+    </g>
+  </defs>
+  <g opacity="0.1"><use xlink:href="#letters" stroke="url(#light)" stroke-width="50"/></g>
+  <g opacity="0.16"><use xlink:href="#letters" stroke="url(#light)" stroke-width="40"/></g>
+  <use xlink:href="#letters" stroke="#0a0f26" stroke-width="31"/>
+  <use xlink:href="#letters" stroke="url(#steel)" stroke-width="24"/>
+  <use xlink:href="#letters" stroke="#232c66" stroke-width="6.5"/>
+  <use xlink:href="#letters" stroke="url(#light)" stroke-width="3.6"/>
+</svg>

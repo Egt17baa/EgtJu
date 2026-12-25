@@ -10,7 +10,9 @@ signal endless_pressed
 const WIDTH: float = 500.0
 const MARGIN: float = 56.0
 ## How far the dark side reaches.
-const SHADE: float = 0.62
+const SHADE: float = 0.6
+const SHADE_COLOR: Color = Color(0.02, 0.03, 0.1)
+const PRIMARY_HEIGHT: float = 100.0
 
 var credits: Credits = Credits.new()
 
@@ -37,16 +39,18 @@ func _ready() -> void:
 	panel.offset_left = MARGIN
 	panel.offset_right = MARGIN + WIDTH
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	var title: Label = add_title("Vórtice", 92)
-	var tagline: Label = add_text("Estación Horizonte, a un paso del agujero negro", 24, NeonTheme.DIM_TEXT)
-	for label: Label in [title, tagline] as Array[Label]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.add_theme_constant_override(&"line_spacing", 0)
+	column.add_child(TitleLogo.new(WIDTH))
+	var tagline: Label = add_text("Estación Horizonte, a un paso del agujero negro", 23, NeonTheme.TEXT)
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_continue = add_button("", _start.bind(continue_pressed), NeonButton.PRIMARY)
 	_new = add_button("", _on_new_pressed)
 	_endless = add_button("", _start.bind(endless_pressed))
 	for button: NeonButton in buttons:
 		button.size_flags_horizontal = Control.SIZE_FILL
+	_continue.custom_minimum_size.y = PRIMARY_HEIGHT
+	_continue.set_sign(NeonButton.Sign.PLAY)
+	_new.set_sign(NeonButton.Sign.NEW)
+	_endless.set_sign(NeonButton.Sign.ENDLESS)
 	var gap: Control = Control.new()
 	gap.custom_minimum_size.y = 10.0
 	column.add_child(gap)
@@ -75,8 +79,8 @@ func _ready() -> void:
 ## Dark on the side of the buttons, and clear where the character is.
 func _draw() -> void:
 	var edge: float = size.x * SHADE
-	var dark: Color = Color(NeonTheme.INK, 0.94)
-	var clear: Color = Color(NeonTheme.INK, 0.0)
+	var dark: Color = Color(SHADE_COLOR, 0.8)
+	var clear: Color = Color(SHADE_COLOR, 0.0)
 	if has_submenu():
 		draw_rect(Rect2(Vector2.ZERO, size), VEIL)
 		return

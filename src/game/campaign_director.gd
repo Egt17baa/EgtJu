@@ -16,7 +16,9 @@ const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat", &"truce", &"ma
 const TALK_SIDE: float = 0.0
 const TALK_DISTANCE: float = 3.4
 const MENU_SIDE: float = 0.62
-const MENU_DISTANCE: float = 4.4
+const MENU_DISTANCE: float = 4.6
+## From below: see Cutscene.HOLD_FROM.
+const MENU_FROM: Vector3 = Vector3(0.4, 0.6, 1.5)
 ## Of the speed that a burst gives to each piece, what is left when it is only let go.
 const LET_GO: float = 0.15
 
@@ -174,7 +176,7 @@ func can_retry() -> bool:
 
 ## The live scene behind the main menu.
 func show_backdrop() -> void:
-	cutscene.hold(MENU_SIDE, MENU_DISTANCE, false)
+	cutscene.hold(MENU_SIDE, MENU_DISTANCE, false, MENU_FROM)
 
 
 func _chapter_text(at: CampaignModel) -> String:
