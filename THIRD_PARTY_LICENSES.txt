@@ -122,7 +122,7 @@ From https://polyhaven.com, the glTF files with textures of 1K, on 24 December 2
 
 They are not as the authors published them. For Vórtice, tools/import_assets.py picked and joined some pieces,
 left them with fewer triangles, erased their labels, numbers and marks, changed their colors and put their
-textures together in two larger ones.
+textures together in seven of 1024.
 
 What was taken. The SHA-256 is that of the list of the files, sorted by name, each with its SHA-256, as
 sha256sum writes it.

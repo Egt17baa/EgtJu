@@ -57,11 +57,6 @@ _subresources={
 "use_external/fallback_path": "res://assets/polyhaven/materials/debris_a2.tres",
 "use_external/path": "res://assets/polyhaven/materials/debris_a2.tres"
 },
-"debris_a3": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/polyhaven/materials/debris_a3.tres",
-"use_external/path": "res://assets/polyhaven/materials/debris_a3.tres"
-},
 "debris_b0": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/polyhaven/materials/debris_b0.tres",

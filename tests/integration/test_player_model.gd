@@ -1,6 +1,10 @@
 extends TestCase
 ## What is seen of the character and of the debris.
 
+## By kind, in metres, how large the bodies of the first debris were: see _mean_radius().
+const HIT_RADII: Array[float] = [0.477, 0.387, 0.607, 0.779, 0.336]
+
+
 ## Remembers what it drew in the last frame.
 class RecordedView extends DebrisView:
 	var drawn: Array[Array] = []
@@ -421,6 +425,36 @@ func test_every_model_of_debris_fits_its_kind() -> void:
 	check(seen.values().min() >= 2, "each with more than one model")
 
 
+## How easy it is to hit with a piece is how large its body is seen, from any side. When the models change, each
+## kind has to stay as it was, or the game would be another: see MODELS in tools/assetlib/scans.py.
+func test_the_bodies_of_debris_are_as_large_as_ever() -> void:
+	var sums: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	var counts: Array[int] = [0, 0, 0, 0, 0]
+	for index: int in Debris.VARIANTS.size():
+		var kind: Debris.Kind = Debris.VARIANTS[index]["kind"]
+		var piece: Debris = Debris.create(kind, index)
+		var radius: float = _mean_radius(piece.shape())
+		check(radius > HIT_RADII[kind] * 0.8, "%s: %.3f m, too small" % [Debris.VARIANTS[index]["model"], radius])
+		sums[kind] += radius
+		counts[kind] += 1
+		piece.free()
+	for kind: int in Debris.Kind.values():
+		var mean: float = sums[kind] / counts[kind]
+		check(absf(mean / HIT_RADII[kind] - 1.0) <= 0.05, "kind %d: %.3f m, and it was %.3f" % [kind, mean, HIT_RADII[kind]])
+
+
+## Of the disc as large as its shadow, on average over all the directions: a quarter of its surface.
+func _mean_radius(shape: Shape3D) -> float:
+	var surface: float
+	if shape is CylinderShape3D:
+		var cylinder: CylinderShape3D = shape
+		surface = TAU * cylinder.radius * (cylinder.radius + cylinder.height)
+	else:
+		var size: Vector3 = (shape as BoxShape3D).size
+		surface = 2.0 * (size.x * size.y + size.y * size.z + size.z * size.x)
+	return sqrt(surface / 4.0 / PI)
+
+
 ## They are real things, but there are many of them.
 func test_no_model_of_debris_is_heavy() -> void:
 	var materials: Dictionary[Material, bool] = {}
@@ -435,7 +469,7 @@ func test_no_model_of_debris_is_heavy() -> void:
 		check((near.get_aabb().size - far.get_aabb().size).abs()[(near.get_aabb().size - far.get_aabb().size).abs().max_axis_index()] < 0.12,
 				"%s: the same size from afar" % title)
 		materials[near.surface_get_material(0)] = true
-	check(materials.size() <= 9, "%d materials: eight small atlases, which cost less video memory than two large, and the robot" % materials.size())
+	check(materials.size() <= 8, "%d materials: seven small atlases, which cost less video memory than two large, and the robot" % materials.size())
 
 
 func test_all_the_debris_is_drawn_and_costs_little() -> void:

@@ -74,13 +74,14 @@ SOURCES = {
                                       (310, 881, 352, 898), (570, 879, 607, 898), (712, 556, 768, 598), (658, 424, 712, 446),
                                       (3, 426, 50, 448), (783, 456, 814, 488)]),
     "modular_airduct_circular_01": dict(author="Riley Queen", cell=(1, 1, 3, 1), erase=[], fade=0.0, tint=(1.0, 1.0, 1.0), metal=0.35),
-    PIPES: dict(author="Jorge Camacho", cell=(0, 2, 2, 1), texture="group01", erase=[], red=(0.55, 0.42, 0.18), fade=0.05),
-    PIPES + "/2": dict(author="Jorge Camacho", cell=(0, 3, 2, 1), texture="group02", erase=[], red=(0.62, 0.42, 0.14), fade=0.05),
+    PIPES: dict(author="Jorge Camacho", cell=(1, 2, 3, 1), texture="group01", erase=[], red=(0.55, 0.42, 0.18), fade=0.05),
+    PIPES + "/2": dict(author="Jorge Camacho", cell=(1, 3, 3, 1), texture="group02", erase=[], red=(0.62, 0.42, 0.14), fade=0.05),
 }
 #: Each kind of debris has a clear coat of paint of its own, in sRGB: crates are blue, barrels green, cargo yellow
-#: and the large ones orange; the hoops of the barrels are white. Pipes and ducts are bare steel, so that not all is
-#: painted and nothing long turns pinkish near the fire. Red is left for danger, and violet for robot scrap.
-BLUE, GREEN, YELLOW, ORANGE, WHITE = (0.13, 0.37, 0.64), (0.22, 0.48, 0.31), (0.76, 0.57, 0.13), (0.80, 0.47, 0.09), (0.76, 0.78, 0.81)
+#: and the large ones turquoise, as in orange they were taken for the ring of a warning; the hoops of the barrels are
+#: white. Pipes and ducts are bare steel, so that not all is painted and nothing long turns pinkish near the fire. Red
+#: is left for danger, and violet for robot scrap.
+BLUE, GREEN, YELLOW, TURQUOISE, WHITE = (0.13, 0.37, 0.64), (0.22, 0.48, 0.31), (0.76, 0.57, 0.13), (0.07, 0.55, 0.56), (0.76, 0.78, 0.81)
 #: Over which color, and what of it takes it: what is at least "least" bright, and at most "most" (trims, stripes,
 #: rubber and holes keep their own). "only": nothing but what was already of that warm color. "steel": no paint, only
 #: the metal. "hoops": bands of "band" (white), from and to which part of the height, or of the longest side with
@@ -97,7 +98,7 @@ COATS = {
     "utility_box_02": dict(color=YELLOW, least=0.2, most=0.62),
     "portable_generator": dict(color=YELLOW, only=True),
     "modular_airduct_circular_01": dict(steel=True, hoops=((0.06, 0.13), (0.87, 0.94)), band=YELLOW, along=True),
-    "utility_box_01": dict(color=ORANGE, least=0.2, most=0.6),
+    "utility_box_01": dict(color=TURQUOISE, least=0.2, most=0.6, hoops=((0.30, 0.40),), along=True),
     PIPES: dict(steel=True),
     PIPES + "/2": dict(steel=True),
 }
@@ -186,18 +187,20 @@ def placed(parts, matrix):
 
 
 #: The models: what they are made of, the matrix that puts them in place, and the most triangles near and far.
+#: Their boxes are the bodies that hit things: as large, on average for each kind, as in the game before these models
+#: (tests/integration/test_player_model.gd measures it), and never over Debris.SIZES. The cargo is stretched for it.
 MODELS = {
-    "toolbox": (closed_toolbox, scaling(1.95), 1450, 520),
+    "toolbox": (closed_toolbox, scaling(2.44), 1450, 520),
     "instrument": (whole("vintage_spacecraft_instrument"), scaling(2.3), 1450, 1450),
     "tote": (tote, scaling(1.5), 1450, 600),
-    "drum_white": (whole("Barrel_01"), scaling(1.09), 900, 420),
-    "drum_blue": (whole("Barrel_02"), scaling(1.18), 1000, 460),
-    "drum_steel": (whole("barrel_03"), scaling(0.96), 800, 380),
-    "gas_bottle": (whole("small_lpg_tank"), scaling(1.45), 1450, 560),
+    "drum_white": (whole("Barrel_01"), scaling(1.01), 900, 420),
+    "drum_blue": (whole("Barrel_02"), scaling(1.1), 1000, 460),
+    "drum_steel": (whole("barrel_03"), scaling(0.89), 800, 380),
+    "gas_bottle": (whole("small_lpg_tank"), scaling(1.24), 1450, 1000),
     "duct": (lambda sources: sources["modular_airduct_circular_01"].parts("modular_airduct_circular_triple"),
-             scaling(1.48, 1.48, 1.0), 512, 300),
-    "switchgear": (whole("utility_box_02"), scaling(0.9) @ LYING, 1450, 560),
-    "generator": (whole("portable_generator"), scaling(0.96) @ turn(90), 1500, 1000),
+             scaling(2.22, 1.5, 1.05), 512, 300),
+    "switchgear": (whole("utility_box_02"), scaling(0.905, 1.27, 1.25) @ LYING, 1450, 560),
+    "generator": (whole("portable_generator"), scaling(1.15, 0.99, 1.2) @ turn(90), 1500, 1000),
     "cabinet": (whole("utility_box_01"), scaling(1.88) @ LYING, 2000, 640),
     "pipework": (pipework, scaling(0.93), 2900, 1300),
     "pipe": (lambda sources: piece(sources, 1), scaling(1.22) @ LYING, 500, 240),
@@ -439,8 +442,8 @@ def _coated(pictures, how, edge, height, rng):
     broad = ndimage.gaussian_filter(light, size / 64)
     fine = np.clip(light - ndimage.gaussian_filter(light, 2.5), -0.12, 0.12)
     usual = np.median(light[paint > 0.5]) if (paint > 0.5).any() else 0.4
-    shade = np.clip((broad / max(usual, 0.05)) ** 0.35, 0.74, 1.12) + fine * 1.4
-    spots, speckle = _clouds(size, size / 45, rng), _clouds(size, 2.0, rng)
+    shade = np.clip((broad / max(usual, 0.05)) ** 0.12, 0.74, 1.12) + fine * 1.4
+    spots, speckle, runs = _clouds(size, size / 45, rng), _clouds(size, 2.0, rng), _clouds(size, size / 110, rng)
     scratches = np.asarray(Image.open(WEAR).convert("RGB").resize((size, size), Image.LANCZOS), float)[..., 0] / 255
     color = np.broadcast_to(np.array(STEEL if steel else how["color"]), albedo.shape).copy()
     banded = np.zeros((size, size), bool)
@@ -452,17 +455,17 @@ def _coated(pictures, how, edge, height, rng):
     gray = light[..., None]
     rust = np.clip((albedo[..., 0] - albedo[..., 2]) / (albedo.max(2) + 1e-3) * 2.5 - 0.3, 0, 1)[..., None]
     albedo = albedo + (gray - albedo) * rust * 0.55
-    # Sun and use have faded it here and there.
-    tone = shade * (1.0 + spots * 0.07 + speckle * 0.018)
+    # Hardly any spots: more of them, in the tone or in the shine, look like clouds on the paint.
+    tone = shade * (1.0 + spots * 0.015 + speckle * 0.018)
     coat = color * tone[..., None]
-    coat += (coat @ LUMA)[..., None] * np.clip(spots - 0.5, 0, 1.5)[..., None] * 0.06
     albedo = albedo + (coat - albedo) * paint[..., None]
-    rough = np.clip(0.36 - fine * 1.2 + spots * 0.085 + scratches * 0.22 + speckle * 0.015, 0.18, 0.62)
+    rough = np.clip(0.36 - fine * 1.2 + spots * 0.03 + scratches * 0.22 + speckle * 0.015, 0.18, 0.62)
     orm[..., 1] += (rough - orm[..., 1]) * paint
     orm[..., 1] *= 1.0 - (1.0 - paint) * 0.15
     bare_part = paint * ~banded if steel else 0.0 * paint
     orm[..., 2] += ((0.12 + (0.48 * (bare_part > 0.5))) - orm[..., 2]) * paint
-    worn = np.clip((edge * (0.75 + 0.45 * speckle + 0.15 * spots) - 0.34) * 3.5, 0, 1)
+    # Long stretches of an edge are worn, and others are not: even wear would look like a dashed line.
+    worn = np.clip((edge * (0.55 + 0.18 * speckle + 0.42 * runs) - 0.40) * 3.5, 0, 1)
     # And some of the long scratches go through.
     worn = np.maximum(worn, np.clip((scratches - 0.55) * 2.5, 0, 0.8)) * paint
     albedo += (np.array(BARE) * (0.9 + fine[..., None] * 2) - albedo) * worn[..., None]
@@ -503,8 +506,10 @@ def atlases(root, sources):
                     np.random.default_rng(7))
         for kind in KINDS:
             result[index, kind][y:y + size, x:x + size] = np.clip(np.round(pictures[kind] * 255), 0, 255).astype(np.uint8)
-    return {(f"debris_{'ab'[index]}{quarter}", kind): sheet[quarter // 2 * ATLAS:][:ATLAS, quarter % 2 * ATLAS:][:, :ATLAS]
-            for (index, kind), sheet in result.items() for quarter in range(4)}
+    used = {_atlas(how)[0] for how in SOURCES.values()}
+    quarters = {(f"debris_{'ab'[index]}{quarter}", kind): sheet[quarter // 2 * ATLAS:][:ATLAS, quarter % 2 * ATLAS:][:, :ATLAS]
+                for (index, kind), sheet in result.items() for quarter in range(4)}
+    return {key: pixels for key, pixels in quarters.items() if key[0] in used}
 
 
 def models(sources, log):
