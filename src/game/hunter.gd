@@ -400,6 +400,13 @@ func _react(damage: float, from: Vector3) -> void:
 		_enter(State.STALKING)
 
 
+## For the loading screen: its line too.
+func show_warning(target: Vector3) -> void:
+	super(target)
+	_line_length = CHARGE_LEAST
+	_show_line(0.5)
+
+
 ## It crouches before it charges, and hangs its head while it is stunned.
 func _pose() -> void:
 	var pitch: float = 0.0

@@ -152,6 +152,14 @@ func _take_aim() -> void:
 	_enter(State.MOVING)
 
 
+## For the loading screen: its glint and its own line.
+func show_warning(target: Vector3) -> void:
+	_target = target
+	_show_glint()
+	_glint.scale = Vector3.ONE
+	_show_aim(0.5)
+
+
 ## Whether, from where the player is, it would be seen against the core.
 func hides_in_the_core(at: Vector3) -> bool:
 	var eye: Vector3 = player.global_position + Vector3.UP * 2.0
