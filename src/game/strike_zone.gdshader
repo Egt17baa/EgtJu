@@ -7,8 +7,12 @@ instance uniform float progress = 0.0;
 // Linear.
 instance uniform vec3 color = vec3(1.0, 0.01, 0.0);
 
+/// How much larger than the circle the square is: a dark edge goes around it, so that it stands out over any
+/// floor, also one that shines.
+uniform float grown = 1.0;
+
 void fragment() {
-	vec2 at = UV * 2.0 - 1.0;
+	vec2 at = (UV * 2.0 - 1.0) * grown;
 	float radius = length(at);
 	float smooth_edge = fwidth(radius) * 1.5;
 	float inside = 1.0 - smoothstep(1.0 - smooth_edge, 1.0, radius);
@@ -19,6 +23,7 @@ void fragment() {
 	float marks = step(0.8, fract(atan(at.y, at.x) / TAU * 16.0)) * step(0.72, radius) * (1.0 - rim);
 	float light = max(max(rim, front), marks * 0.7);
 	// Dark where it does not shine: red light alone would turn salmon over a bright floor.
-	ALBEDO = mix(color * 0.3, color * 0.85, light);
-	ALPHA = inside * clamp(0.62 + 0.15 * full + light, 0.0, 0.95);
+	ALBEDO = mix(color * 0.3, color * 0.85, light) * inside;
+	float edge = (1.0 - inside) * (1.0 - smoothstep(1.04, max(grown, 1.05), radius)) * 0.8;
+	ALPHA = inside * clamp(0.86 + 0.06 * full + light, 0.0, 0.95) + edge;
 }

@@ -8,6 +8,8 @@ signal struck(zone: StrikeZone)
 const SHADER: Shader = preload("res://src/game/strike_zone.gdshader")
 ## Over the floor and over the shadows on it.
 const HEIGHT: float = 0.05
+## The square that it is drawn on, over the circle: what is left is a dark edge.
+const GROWN: float = 1.16
 
 static var _mesh: PlaneMesh
 
@@ -35,14 +37,15 @@ func _physics_process(delta: float) -> void:
 		struck.emit(self)
 
 
-## A circle of radius 1, for whoever draws one. Its color and progress belong to each instance.
+## A circle of radius 1 and its dark edge, for whoever draws one. Its color and progress belong to each instance.
 static func circle() -> Mesh:
 	if _mesh == null:
 		var material: ShaderMaterial = ShaderMaterial.new()
 		material.shader = SHADER
+		material.set_shader_parameter(&"grown", GROWN)
 		material.render_priority = Projectile.SHOT_PRIORITY - 1
 		_mesh = PlaneMesh.new()
-		_mesh.size = Vector2.ONE * 2.0
+		_mesh.size = Vector2.ONE * 2.0 * GROWN
 		_mesh.material = material
 	return _mesh
 
