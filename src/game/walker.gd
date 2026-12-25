@@ -3,7 +3,7 @@ extends Enemy
 ## The robot that walks: it lands, goes around the obstacles to somewhere with a view,
 ## stops, turns red and shoots a burst, or lobs a shot that bursts on the floor: what
 ## turns around the player stops the first, and only moving saves from the second. A hard
-## hit while it aims stops it. The model and
+## hit while it aims stops it. Its body is made by tools/build_characters.py. The skeleton and
 ## its animations are those of the red robot of the Godot TPS demo; the code is not.
 
 ## A shield came off: which one, and where the robot was.
@@ -16,8 +16,8 @@ signal toppled(at: Vector3)
 enum State { FALLING, LANDING, WALKING, AIMING, SHOOTING, STAGGERED, CALM }
 
 const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
-const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/walker.res")
-const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/walker_shadow.res")
+const MESH: Mesh = preload("res://assets/vortice/characters/sentinel.res")
+const SHADOW: Mesh = preload("res://assets/vortice/characters/sentinel_shadow.res")
 const HEALTH: float = 75.0
 ## Height of its center.
 const CENTER: float = 1.15
@@ -35,6 +35,8 @@ const LANDING_SECONDS: float = 0.55
 const WARNING_SECONDS: float = 0.95
 ## The end of the warning, when it no longer follows the player: moving then dodges it.
 const LOCK_SECONDS: float = 0.22
+## Of its cannon, while it shoots.
+const SHOOTING_CHARGE: float = 0.7
 const BURST: int = 4
 const BURST_INTERVAL: float = 0.17
 ## How fast the burst follows the player, in radians per second.
@@ -193,7 +195,7 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 
 ## The name in pieces.res of one of its parts.
 func _piece(part: StringName) -> StringName:
-	return part
+	return StringName("sentinel_" + part)
 
 
 func wreck_parts() -> Array[StringName]:
@@ -202,6 +204,7 @@ func wreck_parts() -> Array[StringName]:
 		parts.append(&"shield_l")
 	if _shields_lost < 2:
 		parts.append(&"shield_r")
+	parts.assign(parts.map(_piece))
 	return parts
 
 
@@ -535,7 +538,7 @@ func _shoot(delta: float) -> void:
 		var part: float = LEADS[_shots - 1] * _skill()
 		fired.emit(muzzle, muzzle.direction_to(_ahead(muzzle, _aim, part)))
 	if _is_charging:
-		_show_charge(muzzle, Vector3.INF, 0.7)
+		_show_charge(muzzle, Vector3.INF, SHOOTING_CHARGE)
 
 
 ## Up it goes, and the floor tells where it will come down.
@@ -550,6 +553,19 @@ func _lob() -> void:
 		strike_aimed.emit(player.global_position + ahead, LOB_RADIUS, _warned(LOB_SECONDS, Difficulty.LEAST_DODGE), LOB_DAMAGE)
 	_stop_charging()
 	_enter(State.WALKING)
+
+
+## Its cannon lights up with it.
+func _show_charge(muzzle: Vector3, target: Vector3, progress: float, scale_of_it: float = 1.0, cannon: int = 0) -> void:
+	super(muzzle, target, progress, scale_of_it, cannon)
+	_skin.set_instance_shader_parameter(&"charge", progress)
+
+
+func _stop_charging() -> void:
+	# It can be told not to fire before it is built.
+	if _is_charging:
+		_skin.set_instance_shader_parameter(&"charge", 0.0)
+	super()
 
 
 ## The shot throws the cannon back, and the whole body leans with it. Only what is seen.

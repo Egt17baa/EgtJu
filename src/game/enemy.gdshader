@@ -6,6 +6,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // of the drone that comes loose. CUSTOM0 is where each vertex was before any bone moved it:
 // what a hit leaves goes with the metal. With WRECK it is a piece torn from one of them.
 
+#include "res://src/game/robot.gdshaderinc"
+
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap;
 uniform sampler2D emission_map : source_color, filter_linear_mipmap;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap;
@@ -17,11 +19,10 @@ uniform vec3 dark_paint : source_color = vec3(0.2, 0.225, 0.27);
 uniform vec3 pale_paint : source_color = vec3(0.86, 0.84, 0.78);
 // Its own paint, new: what is painted loses the stains of its texture, and keeps its lines.
 uniform vec3 red_paint : source_color = vec3(0.62, 0.11, 0.09);
+// Of the sentinel: its pieces have no texture, but a mark in the blue of their vertices.
+uniform vec3 sentinel_paint : source_color = vec3(0.84, 0.97, 0.06);
 // Metal with no paint: joints, pipes and what shows where the paint is gone.
 uniform vec3 bare_metal : source_color = vec3(0.66, 0.68, 0.72);
-// Closer than this to the camera, in metres, it is between it and the player, whom it must
-// not hide: see CameraRig. 0: nobody is hidden.
-global uniform float veil_depth;
 // Closer than this its paint is worn: see Settings. 0: never.
 global uniform float wear_near;
 
@@ -44,15 +45,6 @@ instance uniform float core_power = 0.0;
 instance uniform float heat = 0.0;
 instance uniform float seed = 0.0;
 #else
-// From 0 to 1: how much of its health it has lost.
-instance uniform float wound = 0.0;
-// The last hits: where, as in CUSTOM0, and how large.
-instance uniform vec4 mark_0 = vec4(0.0);
-instance uniform vec4 mark_1 = vec4(0.0);
-instance uniform vec4 mark_2 = vec4(0.0);
-instance uniform vec4 mark_3 = vec4(0.0);
-// Of the last one, from 1 to 0.
-instance uniform float mark_heat = 0.0;
 // Angle of its loose wing.
 instance uniform float loose = 0.0;
 const vec2 HINGE = vec2(0.66, 0.2);
@@ -62,26 +54,9 @@ varying vec3 place;
 varying float paint_kind;
 varying float grain;
 
-// Soft spots from 0 to 1, with no seams wherever the texture has them.
-float clouds(vec3 at) {
-	vec3 cell = floor(at);
-	vec3 part = fract(at);
-	part = part * part * (3.0 - 2.0 * part);
-	vec4 corners = vec4(0.0, 57.0, 113.0, 170.0) + dot(cell, vec3(1.0, 57.0, 113.0));
-	vec4 near = mix(fract(sin(corners) * 43758.55), fract(sin(corners + 1.0) * 43758.55), part.x);
-	vec2 level = mix(near.xz, near.yw, part.y);
-	return mix(level.x, level.y, part.z);
-}
-
 #ifndef WRECK
 #include "res://src/levels/wear.gdshaderinc"
 const float WEAR_METRES = 1.5;
-
-// The metal gives inwards.
-vec3 dent(vec4 mark, vec3 from) {
-	float near = smoothstep(mark.w, 0.0, distance(from, mark.xyz));
-	return normalize(vec3(mark.x, 0.0, mark.z) + 0.001) * near * mark.w * -0.4;
-}
 #endif
 
 void vertex() {
@@ -96,7 +71,7 @@ void vertex() {
 	place = CUSTOM0.xyz;
 	grain = 0.0;
 	if (wound > 0.0) {
-		VERTEX += dent(mark_0, place) + dent(mark_1, place) + dent(mark_2, place) + dent(mark_3, place);
+		VERTEX += dents(place);
 	}
 	if (loose != 0.0 && COLOR.b > 0.5) {
 		vec2 arm = VERTEX.xy - HINGE;
@@ -107,34 +82,9 @@ void vertex() {
 #endif
 }
 
-#ifndef WRECK
-// Of a robot that is on top of the camera, what is still seen, and in how many metres it
-// becomes whole.
-const float LEAST = 0.1;
-const float VEIL_EDGE = 1.4;
-
-// Ordered 4x4 pattern, from 1/32 to 31/32, as in debris.gdshader.
-float dither(vec2 pixel) {
-	uvec2 p = uvec2(pixel) & uvec2(3u);
-	uint x = p.x ^ p.y;
-	uint rank = ((x & 1u) << 3u) | ((p.y & 1u) << 2u) | (x & 2u) | (p.y >> 1u);
-	return (float(rank) + 0.5) / 16.0;
-}
-
-// How burnt it is there, and how scraped around it.
-vec2 look_at(vec4 mark, float rough) {
-	if (mark.w <= 0.0) {
-		return vec2(0.0);
-	}
-	float r = distance(place, mark.xyz) / mark.w + (rough - 0.5) * 0.5;
-	return vec2(1.0 - smoothstep(0.35, 1.0, r), smoothstep(0.5, 0.62, r) * (1.0 - smoothstep(0.7, 0.86, r)));
-}
-#endif
-
 void fragment() {
 #ifndef WRECK
-	if (-VERTEX.z < veil_depth
-			&& dither(FRAGCOORD.xy) > mix(LEAST, 1.0, smoothstep(veil_depth - VEIL_EDGE, veil_depth, -VERTEX.z))) {
+	if (is_veiled(FRAGCOORD.xy, -VERTEX.z)) {
 		discard;
 	}
 #endif
@@ -154,6 +104,11 @@ void fragment() {
 	float naked = (1.0 - paint) * (1.0 - smoothstep(0.12, 0.3, dot(base, vec3(0.2126, 0.7152, 0.0722))));
 	vec3 coat = mix(red_paint, mix(dark_paint, pale_paint, COLOR.g), paint_kind) * fine;
 	float steel = 0.0;
+#ifdef WRECK
+	paint = max(paint, COLOR.b);
+	naked *= 1.0 - COLOR.b;
+	coat = mix(coat, sentinel_paint, COLOR.b);
+#endif
 #ifndef WRECK
 	if (accent.a > 0.0) {
 		steel = paint * step(abs(place.x), accent.a);
@@ -216,17 +171,6 @@ void fragment() {
 	// Only its torn edges are hot, and not for long.
 	EMISSION = vec3(1.0, 0.66, 0.22) * heat * smoothstep(0.55, 0.95, clouds(place * 1.4 + grain * 31.0)) * 1.4;
 #else
-	if (wound > 0.0) {
-		float rough = clouds(place * 9.0);
-		vec2 last = look_at(mark_0, rough);
-		vec2 all = max(max(last, look_at(mark_1, rough)), max(look_at(mark_2, rough), look_at(mark_3, rough)));
-		float soot = smoothstep(1.0 - 0.75 * wound, 1.2 - 0.75 * wound, clouds(place * 2.2) + rough * 0.4);
-		ALBEDO = mix(ALBEDO, vec3(0.5, 0.5, 0.52), all.y * (1.0 - all.x) * 0.85);
-		ALBEDO *= (1.0 - 0.93 * all.x) * (1.0 - 0.8 * soot);
-		METALLIC = mix(METALLIC, 0.7, all.y * (1.0 - all.x));
-		ROUGHNESS = mix(ROUGHNESS, 0.9, max(all.x, soot));
-		EMISSION *= 1.0 - all.x * (1.0 - alert);
-		EMISSION += vec3(1.0, 0.72, 0.28) * mark_heat * last.y * 1.6;
-	}
+	show_wounds(place, alert, ALBEDO, METALLIC, ROUGHNESS, EMISSION);
 #endif
 }

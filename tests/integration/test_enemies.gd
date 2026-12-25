@@ -73,8 +73,62 @@ func test_a_hard_hit_stops_the_shot_and_shields_fall_off() -> void:
 	walker.hit(26.0, _player.global_position)
 	check(not walker.is_charging(), "stopped")
 	check_eq(walker.state, Walker.State.STAGGERED)
-	check_eq(lost, [&"shield_l"] as Array[StringName])
+	check_eq(lost, [&"sentinel_shield_l"] as Array[StringName])
 	_teardown()
+
+
+## Its cannon lights up from its breech to its end while it warns, and goes dark if it is stopped.
+func test_the_cannon_of_a_walker_tells_when_it_shoots() -> void:
+	await _setup()
+	_session.is_harmless = true
+	var walker: Walker = _session.spawn_enemy(&"walker", Vector3(0, 3, 6))
+	var skin: MeshInstance3D = walker.get("_skin")
+	await _until(func() -> bool: return walker.state == Walker.State.AIMING, 900)
+	var last: float = 0.0
+	var most: float = 0.0
+	while walker.state == Walker.State.AIMING:
+		await tree.physics_frame
+		var charge: float = skin.get_instance_shader_parameter(&"charge")
+		check(charge >= last or walker.state != Walker.State.AIMING, "it only grows, %.2f after %.2f" % [charge, last])
+		last = charge
+		most = maxf(most, charge)
+	check(most > 0.95, "all of it, %.2f" % most)
+	await _until(func() -> bool: return walker.state == Walker.State.WALKING, 300)
+	check_near(skin.get_instance_shader_parameter(&"charge") as float, 0.0, 0.001, "dark after the burst")
+	await _until(func() -> bool: return walker.state == Walker.State.AIMING, 900)
+	await _ticks(20)
+	walker.hit(26.0, _player.global_position)
+	check_near(skin.get_instance_shader_parameter(&"charge") as float, 0.0, 0.001, "and if a hit stops it")
+	_teardown()
+
+
+## The robots that share its skeleton keep their own look, and each one breaks into what it is made of.
+func test_each_robot_that_walks_has_its_own_body_and_pieces() -> void:
+	await _setup()
+	var starts: Dictionary[StringName, String] = {&"walker": "sentinel_", &"escort": "escort_", &"miniboss": ""}
+	var meshes: Array[Mesh] = []
+	for kind: StringName in starts:
+		var robot: Walker = _session.spawn_enemy(kind, Vector3(0, 6, 6))
+		var skin: MeshInstance3D = robot.get("_skin")
+		check(skin.mesh not in meshes, "%s: its own mesh" % kind)
+		meshes.append(skin.mesh)
+		check_eq(robot.wreck_parts().size(), 9, "%s: all of its parts" % kind)
+		for part: StringName in robot.wreck_parts():
+			check(Wreckage.PIECES.find_item_by_name(part) >= 0, "%s: there is a piece %s" % [kind, part])
+			check(String(part).trim_prefix(starts[kind]) in ["body", "arm_l", "arm_r", "leg_l", "leg_r", "cannon", "tank", "shield_l", "shield_r"],
+					"%s: %s is one of its own" % [kind, part])
+	_teardown()
+
+
+## The game counts on where its parts are: see Walker.
+func test_the_sentinel_fits_the_robot_that_moves_it() -> void:
+	var box: AABB = Walker.MESH.get_aabb()
+	var old: AABB = Miniboss.ROBOT_MESH.get_aabb()
+	check(box.position.distance_to(old.position) < 0.35 and box.end.distance_to(old.end) < 0.35, "as large: %s and %s" % [box, old])
+	check_eq(Walker.MESH.get_surface_count(), 1, "one draw")
+	var triangles: float = Walker.MESH.surface_get_array_index_len(0) / 3.0
+	check(triangles > 8000.0 and triangles < 24000.0, "%d triangles" % triangles)
+	check(Walker.SHADOW.surface_get_array_index_len(0) / 3.0 < 2500.0, "a simple shadow")
 
 
 func test_a_walker_is_weaker_from_behind_and_breaks_into_pieces() -> void:
