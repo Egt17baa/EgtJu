@@ -24,7 +24,9 @@ func _ready() -> void:
 	Settings.apply()
 	_light_up()
 	await _check_quality()
-	await _check_robot()
+	# The one of the texture, that the special ones and the large one share, and the one that walks.
+	await _check_robot("robot", Miniboss.ROBOT_MESH, _is_red)
+	await _check_robot("sentinel", Walker.MESH, _is_acid)
 	await _check_debris()
 	Settings.set_process(false)
 	print("LOOK: OK" if _failed == 0 else "LOOK: %d FAILED" % _failed)
@@ -70,45 +72,47 @@ func _check_quality() -> void:
 	square.free()
 
 
-func _check_robot() -> void:
+func _check_robot(title: String, mesh: Mesh, is_painted: Callable) -> void:
 	var robot: MeshInstance3D = MeshInstance3D.new()
-	robot.mesh = Walker.MESH
+	robot.mesh = mesh
 	add_child(robot)
 	var middle: Vector3 = robot.get_aabb().get_center()
 	# It looks to its +Z.
 	_camera.look_at_from_position(middle + Vector3(1.2, 0.5, AWAY), middle)
 	RenderingServer.global_shader_parameter_set(&"veil_depth", 0.0)
-	var calm: Image = await _draw("robot")
+	var calm: Image = await _draw(title)
 	var solid: float = _part(calm, _is_solid)
-	_check(solid > 0.08, "the robot is drawn: %.3f of the picture" % solid)
-	var red: float = _part(calm, _is_red) / solid
-	_check(red > 0.12, "it is painted red: %.2f of it" % red)
+	_check(solid > 0.08, "the %s is drawn: %.3f of the picture" % [title, solid])
+	var painted: float = _part(calm, is_painted) / solid
+	_check(painted > 0.12, "it wears its color: %.2f of it" % painted)
 
 	robot.set_instance_shader_parameter(&"alert", 1.0)
-	var alert: Image = await _draw("alert")
+	var alert: Image = await _draw(title + "_alert")
 	var hotter: float = (_mean(alert).r - _mean(calm).r) / solid
 	_check(hotter > 0.12, "it turns red before it attacks: %.2f more" % hotter)
 	robot.set_instance_shader_parameter(&"alert", 0.0)
 
-	robot.set_instance_shader_parameter(&"accent", Color(0.1, 0.2, 1.0, 0.0001))
-	var blue: Image = await _draw("accent")
-	_check(_part(blue, _is_blue) / solid > 0.12, "its accent paints it: %.2f of it" % (_part(blue, _is_blue) / solid))
-	_check(_part(blue, _is_red) / solid < red * 0.25, "and nothing is left in red: %.2f of it" % (_part(blue, _is_red) / solid))
-	robot.set_instance_shader_parameter(&"accent", Color(0.0, 0.0, 0.0, 0.0))
+	# Only the first one can be painted in another color.
+	if is_painted == _is_red:
+		robot.set_instance_shader_parameter(&"accent", Color(0.1, 0.2, 1.0, 0.0001))
+		var blue: Image = await _draw("accent")
+		_check(_part(blue, _is_blue) / solid > 0.12, "its accent paints it: %.2f of it" % (_part(blue, _is_blue) / solid))
+		_check(_part(blue, _is_red) / solid < painted * 0.25, "and nothing is left in red: %.2f of it" % (_part(blue, _is_red) / solid))
+		robot.set_instance_shader_parameter(&"accent", Color(0.0, 0.0, 0.0, 0.0))
 
 	Settings.data.quality = SettingsData.Quality.LOW
 	Settings.apply()
 	# The size of what is drawn changes with the quality, and only the wear is wanted here.
 	get_window().scaling_3d_scale = 1.0
 	get_window().msaa_3d = Viewport.MSAA_2X
-	var plain: Image = await _draw("no_wear")
+	var plain: Image = await _draw(title + "_no_wear")
 	Settings.data.quality = SettingsData.Quality.HIGH
 	Settings.apply()
 	var worn: float = _difference(calm, plain) / solid
 	_check(worn > 0.008, "from near its paint is worn: %.3f" % worn)
 
 	RenderingServer.global_shader_parameter_set(&"veil_depth", AWAY * 3.0)
-	var veiled: float = _part(await _draw("veil"), _is_solid) / solid
+	var veiled: float = _part(await _draw(title + "_veil"), _is_solid) / solid
 	_check(veiled > 0.03 and veiled < 0.3, "in front of the player it is seen through: %.2f of it is left" % veiled)
 	RenderingServer.global_shader_parameter_set(&"veil_depth", 0.0)
 	robot.free()
@@ -205,6 +209,10 @@ func _difference(a: Image, b: Image) -> float:
 
 func _is_solid(c: Color) -> bool:
 	return c.g < 0.8 or c.r > 0.35 or c.b > 0.35
+
+
+func _is_acid(c: Color) -> bool:
+	return _is_solid(c) and c.r > c.b * 2.0 and c.g > c.b * 2.0
 
 
 func _is_red(c: Color) -> bool:

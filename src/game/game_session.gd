@@ -159,6 +159,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	player.show_health(health.current / HealthModel.MAX)
 	_settling -= 1
 	if _settling == 0:
 		# Now, behind the title, and not when the first enemy comes.

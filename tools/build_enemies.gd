@@ -1,9 +1,9 @@
 extends SceneTree
 ## Builds the meshes of the enemies in assets/godot_tps_demo/enemies/ out of the red robot
 ## of the Godot TPS demo. It cuts the robot into the parts that its bones move, and puts
-## them together again: as they were but in a single surface (walker), as something that
+## them together again: as they were but in a single surface (walker, for the miniboss), as something that
 ## flies (drone), as something much bigger (guardian), and one by one (pieces, for when a
-## robot breaks). Run it again when the robot or the parts below change:
+## robot breaks, with those of the sentinel). Run it again when the robot, the sentinel or the parts below change:
 ##   godot --headless --path . -s res://tools/build_enemies.gd
 
 const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
@@ -332,7 +332,30 @@ func _build_pieces() -> void:
 		for name: StringName in _parts:
 			if name != &"eyes":
 				_add_painted_piece(pieces, kind, name)
+	_add_sentinel(pieces)
 	_save(pieces, "pieces")
+
+
+## Those of the robot that walks, which tools/build_characters.py makes. Without a texture: bare
+## metal, or its paint if their blue says so.
+func _add_sentinel(pieces: MeshLibrary) -> void:
+	var made: MeshLibrary = load("res://tools/assetlib/sentinel_pieces.res")
+	for source: int in made.get_item_list():
+		var arrays: Array = made.get_item_mesh(source).surface_get_arrays(0)
+		var tool: SurfaceTool = _start()
+		for i: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			tool.set_color((arrays[Mesh.ARRAY_COLOR] as PackedColorArray)[i])
+			tool.set_uv(BLACK)
+			tool.set_normal((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i])
+			tool.add_vertex((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
+		var id: int = pieces.get_item_count()
+		pieces.create_item(id)
+		pieces.set_item_name(id, "sentinel_%s" % made.get_item_name(source))
+		var piece: ArrayMesh = ArrayMesh.new()
+		piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(tool))
+		piece.surface_set_material(0, _material)
+		pieces.set_item_mesh(id, piece)
+		pieces.set_item_mesh_transform(id, made.get_item_mesh_transform(source))
 
 
 ## The part as that special one wears it.

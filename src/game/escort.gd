@@ -65,13 +65,6 @@ func _ready() -> void:
 	_front = _flat(player.global_position - global_position, Vector3.FORWARD)
 
 
-func wreck_parts() -> Array[StringName]:
-	var parts: Array[StringName] = []
-	for part: StringName in super():
-		parts.append(_piece(part))
-	return parts
-
-
 ## Its pieces are its own: they keep its panels.
 func _piece(part: StringName) -> StringName:
 	return StringName("escort_" + part)

@@ -148,7 +148,8 @@ func test_the_glove_changes_the_silhouette() -> void:
 	await _setup()
 	var glove: Gauntlet = _model.get("_glove")
 	var triangles: int = TriangleCount.whole(glove)
-	check(triangles > 600 and triangles <= 1800, "%d triangles" % triangles)
+	# It is what is looked at the most: as many as a small enemy, and fewer from far away.
+	check(triangles > 3000 and triangles <= 14000, "%d triangles" % triangles)
 	var width: float = (glove.get_child(0) as MeshInstance3D).get_aabb().size.x * PlayerModel.SCALE
 	# The forearm of the robot is 0.22 m wide.
 	check(width > 0.4, "%.2f m wide" % width)
@@ -379,7 +380,7 @@ func test_the_orbit_is_told_what_to_keep_clear() -> void:
 
 func test_the_glove_tells_the_load_and_the_overload() -> void:
 	await _setup()
-	var glow: StandardMaterial3D = (_model.get("_glove") as Gauntlet).glow
+	var glow: Gauntlet.Glow = (_model.get("_glove") as Gauntlet).glow
 	var reduced: bool = Settings.data.reduce_flashes
 	_player.show_load(0.0, 0.0)
 	await _frames(40)
@@ -407,6 +408,75 @@ func test_the_glove_tells_the_load_and_the_overload() -> void:
 		# Three flashes a second is the limit.
 		check(beats <= 1 if soft else (beats >= 4 and beats <= 6), "%d beats in 2 s, soft %s" % [beats, soft])
 	Settings.data.reduce_flashes = reduced
+	_teardown()
+
+
+## Its petals open and light up with what it carries, and the overload comes down each one from its tip.
+func test_the_petals_of_the_glove_open_with_the_load() -> void:
+	await _setup()
+	var glove: Gauntlet = _model.get("_glove")
+	var reduced: bool = Settings.data.reduce_flashes
+	var last: float = -1.0
+	for load_ratio: float in [0.0, 0.5, 1.0] as Array[float]:
+		_player.show_load(load_ratio, 0.0)
+		await _frames(60)
+		check(glove.opening > last + 0.2, "with %.1f they are open %.2f, after %.2f" % [load_ratio, glove.opening, last])
+		check_near(glove.glow.get_shader_parameter(&"load") as float, load_ratio, 0.02, "and lit as much")
+		check_near(glove.glow.get_shader_parameter(&"danger") as float, 0.0, 0.001, "nothing to fear")
+		last = glove.opening
+	for soft: bool in [false, true] as Array[bool]:
+		Settings.data.reduce_flashes = soft
+		_player.show_load(1.2, 0.5)
+		await _frames(60)
+		check_near(glove.glow.get_shader_parameter(&"danger") as float, 0.5, 0.001, "half of the way to the overload")
+		check(glove.opening > last + 0.05 and glove.opening <= 1.0, "they open more, %.2f" % glove.opening)
+	_player.has_glove = false
+	_player.show_load(0.0, 0.0)
+	await _frames(60)
+	check(glove.opening < 0.2, "and close, %.2f" % glove.opening)
+	Settings.data.reduce_flashes = reduced
+	_teardown()
+
+
+## They go out from the feet up, and turn red when there are few left.
+func test_the_lines_of_its_body_tell_its_health() -> void:
+	await _setup()
+	var armour: ShaderMaterial = _model.get("_armour")
+	var reduced: bool = Settings.data.reduce_flashes
+	for soft: bool in [false, true] as Array[bool]:
+		Settings.data.reduce_flashes = soft
+		for ratio: float in [1.0, 0.6, 0.2, 1.0] as Array[float]:
+			_player.show_health(ratio)
+			await _frames(90)
+			check_near(armour.get_shader_parameter(&"health") as float, ratio, 0.01, "what is lit")
+			var least: float = 1.0
+			var most: float = 0.0
+			for frame: int in 90:
+				await _frames(1)
+				least = minf(least, armour.get_shader_parameter(&"need") as float)
+				most = maxf(most, armour.get_shader_parameter(&"need") as float)
+			if ratio > PlayerModel.LOW_HEALTH.y:
+				check_near(most, 0.0, 0.001, "with %.1f they are not red" % ratio)
+			else:
+				check(most > 0.9 and least > 0.5, "with %.1f they are, from %.2f to %.2f" % [ratio, least, most])
+				check_eq(most - least < 0.01, soft, "and beat unless flashes are reduced")
+	Settings.data.reduce_flashes = reduced
+	_teardown()
+
+
+## The skeleton is the one of its animations: what covers it must hang from bones that are there.
+func test_its_armour_hangs_from_its_skeleton() -> void:
+	await _setup()
+	var skeleton: Skeleton3D = _model.get_node("Robot").get_node(PlayerModel.SKELETON)
+	for i: int in PlayerModel.SKIN.get_bind_count():
+		check(skeleton.find_bone(PlayerModel.SKIN.get_bind_name(i)) >= 0, "there is a bone %s" % PlayerModel.SKIN.get_bind_name(i))
+	for mesh: Mesh in [PlayerModel.CORE, PlayerModel.ARMOUR, PlayerModel.SHADOW] as Array[Mesh]:
+		check_eq(mesh.get_surface_count(), 1, "one draw each")
+	var armour: Mesh = PlayerModel.ARMOUR
+	var triangles: float = armour.surface_get_array_index_len(0) / 3.0
+	check(triangles > 20000.0 and triangles < 45000.0, "%d triangles" % triangles)
+	# The scenes of the story are framed for its height: 2.09 with the aerial, 1.91 without it.
+	check_near(armour.get_aabb().end.y, 2.09, 0.02, "as tall as it was")
 	_teardown()
 
 

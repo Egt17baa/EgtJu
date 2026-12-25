@@ -14,6 +14,8 @@ signal opened(at: Vector3)
 
 enum Attack { SLAM, SWEEP }
 
+const ROBOT_MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/walker.res")
+const ROBOT_SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/walker_shadow.res")
 const SIZE: float = 1.9
 ## What it needs around it to pass.
 const BOSS_CLEARANCE: float = 2.4
@@ -99,6 +101,18 @@ func _init() -> void:
 	max_health = BOSS_HEALTH
 	health = BOSS_HEALTH
 	shot_weight = 1.3
+
+
+func _mesh() -> Mesh:
+	return ROBOT_MESH
+
+
+func _shadow_mesh() -> Mesh:
+	return ROBOT_SHADOW
+
+
+func _piece(part: StringName) -> StringName:
+	return part
 
 
 ## Before it gets its difficulty.
