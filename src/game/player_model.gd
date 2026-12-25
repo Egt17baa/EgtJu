@@ -5,7 +5,13 @@ extends Node3D
 ## The legs go where the robot goes, at the pace of the floor, and the waist, the arm
 ## and the head turn to where the player looks.
 
+## Its skeleton and its animations, and what it keeps of the model that came with them.
 const SCENE: PackedScene = preload("res://assets/godot_tps_demo/player.glb")
+const CORE: Mesh = preload("res://assets/godot_tps_demo/characters/vega_core.res")
+const SKIN: Skin = preload("res://assets/godot_tps_demo/characters/vega_skin.res")
+## All that covers it. See tools/build_characters.py.
+const ARMOUR: Mesh = preload("res://assets/vortice/characters/vega.res")
+const SHADOW: Mesh = preload("res://assets/vortice/characters/vega_shadow.res")
 const SCALE: float = 0.8
 const SKELETON: String = "Robot_Skeleton/Skeleton3D"
 const HURT_COLOR: Color = Color(1.0, 0.1, 0.06)
@@ -64,6 +70,23 @@ const NECK_REACH: float = 1.1
 const STANDING_TWIST: float = 0.7
 const FEET_TURN_SPEED: float = 7.0
 
+## Of the light of the glove as the overload comes.
+const DANGER_COLOR: Color = Color(1.0, 0.35, 0.12)
+## Of the petals of the glove, over how open they are: near the overload, and when it launches.
+const PETAL_SHAKE: float = 0.08
+const PETAL_KICK: float = 0.4
+## With less of its health than the second its lines turn red, whole at the first.
+const LOW_HEALTH: Vector2 = Vector2(0.25, 0.42)
+## The lines beat slowly then: times per second, and how much of their light.
+const LOW_BEAT: Vector2 = Vector2(0.8, 0.35)
+const HEALTH_RATE: float = 5.0
+## Of its eyes: how open they are when it aims and when it is hurt, and the seconds between
+## two blinks and of each one.
+const EYES_AIMING: float = 0.68
+const EYES_HURT: float = 0.3
+const BLINK_EVERY: Vector2 = Vector2(2.4, 6.0)
+const BLINK_SECONDS: float = 0.16
+
 # Of the animation tree.
 const STAND: StringName = &"parameters/stand/blend_amount"
 const ARM: StringName = &"parameters/arm/blend_amount"
@@ -85,12 +108,16 @@ var has_glove: bool = true:
 ## From 0 to 1, of what the glove can hold, and of the time left to burst.
 var load_ratio: float = 0.0
 var overload: float = 0.0
+## What its lines tell, from 0 to 1.
+var health: float = 1.0
 
 var _robot: Node3D
 var _tree: AnimationTree = AnimationTree.new()
 var _pose: Pose = Pose.new()
 var _glove: Gauntlet = Gauntlet.new()
 var _light: OmniLight3D = OmniLight3D.new()
+## Of its armour: its own, as its lines change.
+var _armour: ShaderMaterial
 var _lamps: Array[StandardMaterial3D] = []
 var _lamp_energies: Array[float] = []
 var _lamp_colors: Array[Color] = []
@@ -127,6 +154,12 @@ var _push: Vector3 = Vector3.ZERO
 ## Seconds since it started to burn.
 var _burn_time: float = BURN_SECONDS
 var _dying: float = 0.0
+var _shown_health: float = 1.0
+var _beat: float = 0.0
+var _eyes: float = 1.0
+var _blink_time: float = BLINK_EVERY.x
+## Of its own: what is only seen must not change what the game draws lots for.
+var _whim: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _init() -> void:
@@ -137,9 +170,9 @@ func _init() -> void:
 	# The model looks at +Z.
 	robot.rotation.y = PI
 	add_child(robot)
-	_own_the_lamps(robot)
-	_build_tree(robot)
 	var skeleton: Skeleton3D = robot.get_node(SKELETON)
+	_dress(skeleton)
+	_build_tree(robot)
 	skeleton.add_child(_pose)
 	_add_glove(skeleton)
 
@@ -188,6 +221,7 @@ func snap(look_yaw: float) -> void:
 	_cycle = 0.0
 	_kick = 0.0
 	_shown_load = minf(load_ratio, 1.0)
+	_shown_health = health
 	_pulse = 0.0
 	_hurt = 0.0
 	_burn_time = BURN_SECONDS
@@ -264,6 +298,8 @@ func _process(delta: float) -> void:
 	_pose.recoil = move_toward(_pose.recoil, _kick, KICK_RATE * delta)
 	_show_blow(delta)
 	_shine(smoothing, delta)
+	_tell_health(delta)
+	_look_alive(delta)
 
 
 ## The waist goes to the aim and the neck does the rest, or all of it without aiming.
@@ -352,7 +388,9 @@ func _shine(smoothing: float, delta: float) -> void:
 		_pulse = 0.0
 	_glove.glow.emission = color
 	_glove.glow.emission_energy_multiplier = energy
-	_light.light_color = color
+	var shake: float = 0.0 if Settings.data.reduce_flashes else overload * PETAL_SHAKE * sin(_pulse * TAU)
+	_glove.show_load(_shown_load, minf(overload, 1.0), shake + _pose.recoil * PETAL_KICK, delta)
+	_light.light_color = color.lerp(DANGER_COLOR, minf(overload, 1.0))
 	_light.light_energy = (energy - 1.0) * 0.5
 	# A hit makes its lamps fail for a moment, and they go out with it.
 	var fault: float = maxf(_hurt * 0.8, smoothstep(0.1, 0.5, _dying))
@@ -367,24 +405,62 @@ func _shine(smoothing: float, delta: float) -> void:
 		_lamps[i].emission = _lamp_colors[i] + HURT_COLOR * (shine / power)
 		# Over its white, more light would only look pink.
 		_lamps[i].albedo_color = _lamp_albedos[i].lerp(HURT_COLOR, burn * 0.9)
+	_armour.set_shader_parameter(&"power", 1.0 - fault * 0.92)
+	_armour.set_shader_parameter(&"burn", burn)
+	_armour.set_shader_parameter(&"shine", shine * 0.4)
 
 
-## Materials of its own, because its lamps change.
-func _own_the_lamps(robot: Node3D) -> void:
-	var copies: Dictionary[Material, StandardMaterial3D] = {}
-	for node: Node in robot.find_children("*", "MeshInstance3D", true, false):
-		var part: MeshInstance3D = node as MeshInstance3D
-		part.lod_bias = LOD_BIAS
-		part.layers |= LAYER_GLOVE
-		for surface: int in part.mesh.get_surface_count():
-			var shared: Material = part.mesh.surface_get_material(surface)
-			if not copies.has(shared):
-				copies[shared] = shared.duplicate()
-				_lamps.append(copies[shared])
-				_lamp_energies.append(copies[shared].emission_energy_multiplier)
-				_lamp_colors.append(copies[shared].emission)
-				_lamp_albedos.append(copies[shared].albedo_color)
-			part.set_surface_override_material(surface, copies[shared])
+## Its lines go out from the feet up, and those that are left turn red when they are few.
+func _tell_health(delta: float) -> void:
+	_shown_health = lerpf(_shown_health, health, 1.0 - exp(-HEALTH_RATE * delta))
+	var need: float = 1.0 - smoothstep(LOW_HEALTH.x, LOW_HEALTH.y, _shown_health)
+	_beat = fposmod(_beat + delta * LOW_BEAT.x, 1.0) if need > 0.0 and not Settings.data.reduce_flashes else 0.0
+	var dimmed: float = need * LOW_BEAT.y * (0.5 - 0.5 * cos(_beat * TAU))
+	_armour.set_shader_parameter(&"health", _shown_health)
+	_armour.set_shader_parameter(&"need", need * (1.0 - dimmed))
+
+
+## It blinks, and it narrows its eyes to aim and when something hurts.
+func _look_alive(delta: float) -> void:
+	_blink_time -= delta
+	if _blink_time <= -BLINK_SECONDS:
+		_blink_time = _whim.randf_range(BLINK_EVERY.x, BLINK_EVERY.y)
+	var open: float = lerpf(1.0, EYES_AIMING, _aim)
+	open = lerpf(open, EYES_HURT, clampf(_hurt * 1.5, 0.0, 1.0))
+	if _blink_time < 0.0:
+		open *= absf(1.0 + 2.0 * _blink_time / BLINK_SECONDS)
+	_eyes = lerpf(_eyes, open, 1.0 - exp(-30.0 * delta))
+	_armour.set_shader_parameter(&"eyes", _eyes)
+
+
+## Takes off what the robot of the demo wore: only its joints and its hands stay.
+func _dress(skeleton: Skeleton3D) -> void:
+	for part: Node in skeleton.get_children():
+		if part is MeshInstance3D:
+			part.free()
+	# Materials of its own, because its lamps change.
+	var core: StandardMaterial3D = CORE.surface_get_material(0).duplicate()
+	_lamps.append(core)
+	_lamp_energies.append(core.emission_energy_multiplier)
+	_lamp_colors.append(core.emission)
+	_lamp_albedos.append(core.albedo_color)
+	_armour = ARMOUR.surface_get_material(0).duplicate()
+	_add_part(skeleton, CORE, core)
+	_add_part(skeleton, ARMOUR, _armour)
+	_add_part(skeleton, SHADOW, null).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+func _add_part(skeleton: Skeleton3D, mesh: Mesh, material: Material) -> MeshInstance3D:
+	var part: MeshInstance3D = MeshInstance3D.new()
+	part.mesh = mesh
+	part.material_override = material
+	part.lod_bias = LOD_BIAS
+	part.layers |= LAYER_GLOVE
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	skeleton.add_child(part)
+	part.skin = SKIN
+	part.skeleton = ^".."
+	return part
 
 
 func _add_glove(skeleton: Skeleton3D) -> void:

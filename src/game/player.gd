@@ -147,6 +147,11 @@ func show_load(ratio: float, overload: float) -> void:
 	_body.overload = overload
 
 
+## Only what is seen, from 0 to 1.
+func show_health(ratio: float) -> void:
+	_body.health = ratio
+
+
 ## Where the light of the glove is, in world space: everything the vortex does comes from it.
 func glove_position() -> Vector3:
 	return _body.glove_position()
