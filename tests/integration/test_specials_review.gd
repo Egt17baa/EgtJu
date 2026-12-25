@@ -423,9 +423,11 @@ func test_an_escort_bursts_as_a_walker_does() -> void:
 ## What draws for the first time stutters: all of it is drawn once while loading.
 func test_the_warm_up_draws_what_they_add() -> void:
 	await _setup()
+	var bare: Dictionary[StringName, int] = {}
 	for kind: StringName in [&"escort", &"hunter", &"sniper"] as Array[StringName]:
 		var enemy: Enemy = _parked(kind, Vector3(0, 3, -12))
 		var before: int = _seen_parts(enemy).size()
+		bare[EnemySounds.kind_of(enemy)] = before
 		enemy.show_warning(Vector3.ZERO)
 		var seen: Array[Material] = _seen_parts(enemy)
 		check(seen.size() > before, "%s shows more: %d" % [kind, seen.size()])
@@ -438,6 +440,10 @@ func test_the_warm_up_draws_what_they_add() -> void:
 	vfx.call("_start_warm_up")
 	var classes: Array = (vfx.get("_dummies") as Array).map(func(one: Node) -> Variant: return one.get_script())
 	check(Escort in classes and Hunter in classes and Sniper in classes, "in the warm-up")
+	for dummy: Node in vfx.get("_dummies") as Array[Node]:
+		if dummy is Escort or dummy is Hunter or dummy is Sniper:
+			var kind: StringName = EnemySounds.kind_of(dummy)
+			check(_seen_parts(dummy as Enemy).size() >= bare[kind] + 2, "%s with all that it shows" % kind)
 	_teardown()
 
 

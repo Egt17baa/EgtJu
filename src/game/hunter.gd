@@ -316,8 +316,7 @@ func _charge(delta: float) -> void:
 			else:
 				_enter(State.STUNNED)
 			return
-	# Not at the end of the line, which is measured a little short: it has to get to the wall.
-	if _run >= _length or _state_time > CHARGE_MOST / CHARGE_SPEED + 0.5:
+	if _run >= _line_length - REACH_PLAYER or _state_time > CHARGE_MOST / CHARGE_SPEED + 0.5:
 		_end_charge()
 		velocity *= 0.3
 		_enter(State.STALKING)
