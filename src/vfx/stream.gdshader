@@ -48,7 +48,8 @@ void vertex() {
 }
 
 void fragment() {
-	float off = abs(UV.x - 0.5) * 2.0;
+	// With several samples by pixel it can be a little beyond its edge, and a power of that is not a number.
+	float off = min(abs(UV.x - 0.5) * 2.0, 1.0);
 	// Strands that run towards the hole, faster than the eye follows one but never as a blink.
 	float strands = textureLod(noise, vec2(UV.x * 0.35 + seed, along * 0.5 - flow + seed * 7.0), 0.0).r;
 	float body = pow(1.0 - off, 1.5) * smoothstep(0.3, 0.75, strands + along * 0.25);
