@@ -65,10 +65,10 @@ func spawn_scrap(at: Vector3) -> void:
 
 ## A piece that is already on the floor there, at (x, z) of at. When the place is full it
 ## takes the place of the loose piece farthest from the player.
-func drop_at(kind: Debris.Kind, at: Vector3) -> Debris:
+func drop_at(kind: Debris.Kind, at: Vector3, variant: int = -1) -> Debris:
 	if _count() >= max_count:
 		_remove_farthest_loose()
-	var piece: Debris = Debris.create(kind)
+	var piece: Debris = Debris.create(kind, variant)
 	_place(piece, Vector3(at.x, piece.size.y / 2.0 + 0.02, at.z))
 	return piece
 

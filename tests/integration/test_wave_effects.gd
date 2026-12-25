@@ -88,6 +88,27 @@ func test_the_rain_warns_hurts_all_and_leaves_ammunition() -> void:
 		_teardown()
 
 
+func test_what_lands_is_what_was_seen_falling() -> void:
+	await _setup()
+	_clear_scrap()
+	var models: Dictionary[int, bool] = {}
+	for i: int in 10:
+		var before: Array[Debris] = Debris.active.duplicate()
+		_events.drop(Vector3(0, 0, -10))
+		var falling: WaveEvents.Falling = _events.get("_falling")[0]
+		var seen: Mesh = falling.view.mesh
+		var left: int = 240
+		while Debris.active.size() == before.size() and left > 0:
+			await _ticks(1)
+			left -= 1
+		var landed: Array[Debris] = Debris.active.filter(func(one: Debris) -> bool: return one not in before)
+		check_eq(landed.size(), 1)
+		check(Debris.variant_mesh(landed[0].variant) == seen, "the same piece, not a %s" % Debris.VARIANTS[landed[0].variant]["model"])
+		models[landed[0].variant] = true
+	check(models.size() >= 4, "and of every kind of heavy piece: %d" % models.size())
+	_teardown()
+
+
 func test_the_rain_can_be_left_running_any_way() -> void:
 	for way: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0)]:
 		await _setup(Difficulty.Level.HARD)

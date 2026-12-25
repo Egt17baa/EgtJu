@@ -43,6 +43,7 @@ class Falling:
 	var view: MeshInstance3D
 	var zone: StrikeZone
 	var kind: Debris.Kind
+	var variant: int
 	var at: Vector3
 	var seconds: float
 	var time: float = 0.0
@@ -235,12 +236,12 @@ func drop(at: Vector3) -> void:
 	one.at = Vector3(at.x, 0.0, at.z)
 	one.seconds = session.difficulty.warned(RAIN_WARNING, Difficulty.LEAST_DODGE)
 	one.height = Place.below_ceiling(session.arena, one.at, RAIN_HEIGHT).y
-	var variant: int = variant_of(one.kind)
-	var model: Debris = Debris.create(one.kind, variant)
+	var model: Debris = Debris.create(one.kind)
+	one.variant = model.variant
 	one.placement = model.placement()
 	model.free()
 	one.view = MeshInstance3D.new()
-	one.view.mesh = Debris.variant_mesh(variant)
+	one.view.mesh = Debris.variant_mesh(one.variant)
 	one.view.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(one.view)
 	_pose(one)
@@ -263,7 +264,7 @@ func _fall(delta: float) -> void:
 				enemy.is_heavy_blow = true
 				enemy.hit(RAIN_ENEMY_DAMAGE, one.at + Vector3.UP * (gap.y + 3.0))
 				enemy.is_heavy_blow = false
-		session.spawner.drop_at(one.kind, one.at)
+		session.spawner.drop_at(one.kind, one.at, one.variant)
 
 
 ## Faster and faster.
