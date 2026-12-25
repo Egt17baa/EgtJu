@@ -335,26 +335,35 @@ func _draw_bar(bar: Rect2, ratio: float, color: Color, ghost: float = 0.0) -> vo
 		var middle: float = bar.get_center().y
 		NeonDraw.halo(get_canvas_item(), [Vector2(bar.position.x + 6.0, middle),
 				Vector2(bar.position.x + maxf(bar.size.x * lit - 6.0, 7.0), middle)], Color(color, 0.5), bar.size.y * 1.5)
+	var points: PackedVector2Array = []
+	var colors: PackedColorArray = []
 	var width: float = bar.size.x / BAR_PARTS
 	for i: int in BAR_PARTS:
 		var from: float = bar.position.x + width * i
-		_draw_lamp(bar, from, width - BAR_GAP, Color(NeonTheme.INK, 0.78), 2.0)
-		_draw_lamp(bar, from, width - BAR_GAP, Color(color, 0.2))
+		_add_lamp(points, colors, bar, from, width - BAR_GAP, Color(NeonTheme.INK, 0.78), 2.0)
+		_add_lamp(points, colors, bar, from, width - BAR_GAP, Color(color, 0.2))
 		var white: float = clampf(ghost * BAR_PARTS - i, 0.0, 1.0)
 		var full: float = clampf(lit * BAR_PARTS - i, 0.0, 1.0)
 		if white > full:
-			_draw_lamp(bar, from, (width - BAR_GAP) * white, Color(1.0, 1.0, 1.0, 0.85))
+			_add_lamp(points, colors, bar, from, (width - BAR_GAP) * white, Color(1.0, 1.0, 1.0, 0.85))
 		if full > 0.0:
-			_draw_lamp(bar, from, (width - BAR_GAP) * full, color)
+			_add_lamp(points, colors, bar, from, (width - BAR_GAP) * full, color)
+	var indices: PackedInt32Array = []
+	for i: int in range(0, points.size(), 4):
+		indices.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
+	# All of them in one go: apart, each one would be a draw call.
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, points, colors)
 
 
 ## Lighter at the top, like a lit glass. grown: how much it sticks out.
-func _draw_lamp(bar: Rect2, x: float, width: float, color: Color, grown: float = 0.0) -> void:
+func _add_lamp(points: PackedVector2Array, colors: PackedColorArray, bar: Rect2, x: float, width: float, color: Color,
+		grown: float = 0.0) -> void:
 	var top: float = bar.position.y - grown
 	var bottom: float = bar.end.y + grown
 	var light: Color = color.lerp(Color(1.0, 1.0, 1.0, color.a), 0.45) if grown <= 0.0 else color
-	draw_polygon([Vector2(x + BAR_SLANT - grown, top), Vector2(x + BAR_SLANT + width + grown, top),
-			Vector2(x + width + grown, bottom), Vector2(x - grown, bottom)], [light, light, color, color])
+	points.append_array([Vector2(x + BAR_SLANT - grown, top), Vector2(x + BAR_SLANT + width + grown, top),
+			Vector2(x + width + grown, bottom), Vector2(x - grown, bottom)])
+	colors.append_array([light, light, color, color])
 
 
 ## The ring fills up with the load. Overloaded, it turns red and shows the time left.
