@@ -15,7 +15,7 @@ const HOLE: Vector3 = Vector3(-0.03, 0.088, -0.995)
 const HOLE_AXIS: Vector3 = Vector3(0.26, 0.96, 0.0)
 const HOLE_SIZE: float = 0.04
 ## Its walls are the whitest ones: with the light of the other places they would dazzle.
-const EXPOSURE: float = 0.84
+const EXPOSURE: float = 0.73
 ## The ship that stands on its legs: one goes under it.
 const HAULER: Vector2 = Vector2(14.0, -7.5)
 ## The inner edge of the frame of the opening, from the floor to the middle of the top.

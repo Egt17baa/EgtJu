@@ -18,3 +18,4 @@ shader_parameter/tint = Color(0.34, 0.38, 0.46, 1)
 shader_parameter/emission_energy = 0.0
 shader_parameter/faded = 0.0
 shader_parameter/used = 0.35
+shader_parameter/far_blur = 2.5

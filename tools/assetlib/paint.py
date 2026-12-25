@@ -178,6 +178,8 @@ MATERIALS = {
     "slope_lamp": (None, dict(color=(0.8, 0.85, 0.9), glow=(0.86, 0.95, 1.0), energy=1.7, power=1.6)),
     "booth": (None, dict(color=(0.6, 0.45, 0.3), glow=(1.0, 0.72, 0.42), energy=0.8, power=2.0)),
 }
+#: Of the panels of the walls and the ships.
+FAR_BLUR = 2.5
 SHEET_OF = {name: sheet for name, (sheet, _) in MATERIALS.items() if sheet}
 
 
@@ -187,6 +189,7 @@ def surfaces(folder):
     for name, (sheet, values) in MATERIALS.items():
         surface = Surface(name)
         surface.faded, surface.used = 0.0, 0.35
+        surface.far_blur = FAR_BLUR if sheet == "hull" else 0.0
         for field, value in values.items():
             setattr(surface, field, value)
         if sheet:
