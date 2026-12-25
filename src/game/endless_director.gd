@@ -9,23 +9,23 @@ signal changed
 ## After the last enemy, so that its end is seen. The break is longer.
 const OFFER_SECONDS: float = 1.0
 ## How long the banner of one that they have not met stays.
-const MEETING_SECONDS: float = 4.0
+const MEETING_SECONDS: float = 3.0
 ## Its name and how to beat it.
 const MEETINGS: Dictionary[StringName, Array] = {
-	&"hunter": ["Cazador", "Marca su carga en el suelo: apártate. Si choca, aturdido, recibe el doble"],
-	&"escort": ["Escolta", "Su cúpula para lo de frente: rodéala, lanza algo pesado o derríbala antes"],
-	&"sniper": ["Tirador", "Apunta con una línea fina: no te quedes quieto, o guarda algo en órbita"],
+	&"hunter": ["Cazador", "Apártate de su línea: si choca, queda aturdido"],
+	&"escort": ["Escolta", "Rodéala, o rompe su cúpula con algo pesado"],
+	&"sniper": ["Tirador", "No te quedes quieto, o guarda algo en órbita"],
 }
 ## How long the banner of a special wave stays, and its name and one line of advice.
-const EVENT_SECONDS: float = 4.0
+const EVENT_SECONDS: float = 3.0
 const EVENTS: Dictionary[StringName, Array] = {
-	&"low_gravity": ["Gravedad baja", "Todo flota y cae despacio: caza la chatarra en el aire"],
+	&"low_gravity": ["Gravedad baja", "Todo flota: caza la chatarra en el aire"],
 	&"blackout": ["Apagón parcial", "Los enemigos brillan: busca sus luces"],
-	&"rain": ["Lluvia de chatarra", "Sal de los círculos: lo que cae hiere a todos y es munición"],
-	&"swarm": ["Enjambre", "Muchos drones frágiles y rápidos: lanza sin parar"],
+	&"rain": ["Lluvia de chatarra", "Sal de los círculos: lo que cae hiere a todos"],
+	&"swarm": ["Enjambre", "Drones frágiles y rápidos: lanza sin parar"],
 }
 const BOSS_NAME: String = "Demoledor"
-const BOSS_ADVICE: String = "Arráncale las tres placas: debajo está su punto débil"
+const BOSS_ADVICE: String = "Arráncale las placas: tapan su punto débil"
 ## Once, when its last plate comes off.
 const CORNERED_NAME: String = "Sin placas"
 const CORNERED_ADVICE: String = "Se cubre: dale en cuanto acabe de atacar"

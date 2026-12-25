@@ -13,10 +13,12 @@ const BOSS_BAR_SIZE: Vector2 = Vector2(480, 12)
 const BACKING: float = 12.0
 const BARKS_GAP: float = 2.0
 const LOW_HEALTH: float = 30.0
-const NOTICE_TOP: float = 124.0
-## Where the bar of a boss goes under the score, and how much further down the banner then.
+## The banner takes the place of the score at the top edge, between the health and the
+## pause, so that it never hides what lands or comes. What it leaves at each side of its text.
+const NOTICE_TOP: float = 8.0
+const NOTICE_SIDE: float = 24.0
+## Where the bar of a boss goes, under the score.
 const ENDLESS_BOSS_TOP: float = 132.0
-const BOSS_ROOM: float = 62.0
 
 const LOAD_RADIUS: float = 46.0
 ## The marks of where a hit came from, and of the enemies out of sight.
@@ -27,6 +29,8 @@ const ENEMY_RADIUS: float = 225.0
 const ARROW_REACH: float = 51.0
 const HURT_SECONDS: float = 1.2
 const BANNER_SECONDS: float = 2.2
+## With something to read.
+const HINT_SECONDS: float = 3.0
 const GAIN_SECONDS: float = 0.9
 const FIRST_HINT: String = "Absorbe chatarra y lánzala contra los drones"
 const FIRST_HINT_ONE_HAND: String = "Acércate a la chatarra y lánzala contra los drones"
@@ -91,6 +95,7 @@ func _ready() -> void:
 	objective.offset_bottom = objective.offset_top
 	_area.add_child(barks)
 	_area.resized.connect(_place_barks)
+	_area.resized.connect(_place_notice)
 	barks.offset_top = MARGIN
 	barks.offset_bottom = MARGIN
 	# These two follow the crosshair, in the middle of the canvas.
@@ -135,6 +140,7 @@ func _arrange() -> void:
 	for label: Label in [_health, _wave] as Array[Label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _is_mirrored else HORIZONTAL_ALIGNMENT_LEFT
 	_place_barks()
+	_place_notice()
 	# Large buttons on the left would reach it.
 	var is_right: bool = _touch != null and data.swap_sides and not data.is_one_handed()
 	objective.anchor_left = 1.0 if is_right else 0.0
@@ -143,16 +149,36 @@ func _arrange() -> void:
 	objective.offset_right = objective.offset_left + ObjectivePanel.WIDTH
 
 
-## In the middle, unless a notch leaves no room there between the health and the pause.
-func _place_barks() -> void:
+## From where to where there is room at the top, between the health and the pause.
+func _top_room() -> Vector2:
 	var health: float = MARGIN + BAR_SIZE.x + BACKING + BARKS_GAP
 	var pause: float = MARGIN + (pause_button.size.x + BARKS_GAP if pause_button.visible else 0.0)
-	var left: float = pause if _is_mirrored else health
-	var right: float = _area.size.x - (health if _is_mirrored else pause)
-	var width: float = minf(BarkBox.WIDTH, right - left)
+	return Vector2(pause if _is_mirrored else health, _area.size.x - (health if _is_mirrored else pause))
+
+
+## In the middle, unless a notch leaves no room there.
+func _place_barks() -> void:
+	var room: Vector2 = _top_room()
+	var width: float = minf(BarkBox.WIDTH, room.y - room.x)
 	barks.custom_minimum_size.x = width
-	barks.offset_left = clampf((_area.size.x - width) / 2.0, left, right - width)
+	barks.offset_left = clampf((_area.size.x - width) / 2.0, room.x, room.y - width)
 	barks.offset_right = barks.offset_left + width
+
+
+## The same for the banner, as wide as its text. A long one takes two lines if it has to.
+func _place_notice() -> void:
+	var room: Vector2 = _top_room()
+	var most: float = room.y - room.x - 2.0 * NOTICE_SIDE
+	var line: float = _hint.get_theme_font(&"font").get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			_hint.get_theme_font_size(&"font_size")).x + 2.0
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if line > most else TextServer.AUTOWRAP_OFF
+	_hint.custom_minimum_size.x = minf(line, most)
+	_notice.reset_size()
+	var width: float = _notice.get_combined_minimum_size().x
+	_notice.offset_left = clampf((_area.size.x - width) / 2.0, room.x, maxf(room.y - width, room.x))
+	_notice.offset_right = _notice.offset_left + width
+	_notice.offset_top = NOTICE_TOP
+	_notice.offset_bottom = NOTICE_TOP
 
 
 ## The banner of a wave, or of whatever comes.
@@ -161,6 +187,7 @@ func announce(text: String, hint: String = "", seconds: float = BANNER_SECONDS) 
 	_hint.text = hint
 	_hint.visible = not hint.is_empty()
 	_banner_time = 0.0 if text.is_empty() else seconds
+	_place_notice()
 
 
 ## If a banner is on the screen.
@@ -175,9 +202,6 @@ func show_boss(boss: Enemy, title: String = "", color: Color = NeonTheme.speaker
 	_boss_top = ENDLESS_BOSS_TOP if session.is_endless else MARGIN
 	_boss_name.add_theme_color_override(&"font_color", color)
 	_boss_name.offset_top = _boss_top + BOSS_BAR_SIZE.y + 2.0
-	# The banner goes under it.
-	_notice.offset_top = NOTICE_TOP + (BOSS_ROOM if boss != null and session.is_endless else 0.0)
-	_notice.offset_bottom = _notice.offset_top
 	_boss_name.text = title
 	_boss_name.visible = boss != null
 	barks.offset_top = MARGIN + (64.0 if boss != null else 0.0)
@@ -217,9 +241,10 @@ func _process(delta: float) -> void:
 		# Only then: it makes the label shape its text again.
 		_is_health_low = is_low
 		_health.add_theme_color_override(&"font_color", NeonTheme.ALERT if is_low else NeonTheme.TEXT)
-	_score.visible = session.is_endless
+	# The banner is in their place.
+	_score.visible = session.is_endless and not is_announcing()
 	var multiplier: int = session.score.multiplier()
-	_multiplier.visible = session.is_endless and multiplier > 1
+	_multiplier.visible = _score.visible and multiplier > 1
 	if session.is_endless:
 		_wave.text = "OLEADA %d" % session.director.wave
 		_score.text = str(session.score.score)
@@ -256,7 +281,7 @@ func _draw_backing(rect: Rect2) -> void:
 func _draw_health_bar() -> void:
 	var x: float = _area.size.x - MARGIN - BAR_SIZE.x if _is_mirrored else MARGIN
 	_draw_backing(Rect2(x - BACKING, MARGIN - BACKING, BAR_SIZE.x + 2.0 * BACKING, 72.0 if _wave.text.is_empty() else 102.0))
-	if session.is_endless:
+	if session.is_endless and _score.visible:
 		var width: float = _score.get_minimum_size().x + 48.0
 		_draw_backing(Rect2((_area.size.x - width) / 2.0, 8.0, width, 110.0 if _multiplier.visible else 72.0))
 	var bar: Rect2 = Rect2(_area.position + Vector2(x, MARGIN), BAR_SIZE)
@@ -357,19 +382,15 @@ func _add_label(font_size: int, alignment: HorizontalAlignment, y: float,
 
 func _add_notice() -> void:
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_notice.add_theme_stylebox_override(&"panel", _create_backing(30.0, 4.0))
+	_notice.add_theme_stylebox_override(&"panel", _create_backing(NOTICE_SIDE, 3.0))
 	_notice.hide()
 	_area.add_child(_notice)
-	_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.offset_top = NOTICE_TOP
-	_notice.offset_bottom = _notice.offset_top
 	var column: VBoxContainer = VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override(&"separation", -4)
+	column.add_theme_constant_override(&"separation", -6)
 	_notice.add_child(column)
-	_banner = NeonTheme.title("", 46, NeonTheme.CYAN)
-	_hint = NeonTheme.label("", 25)
+	_banner = NeonTheme.title("", 28, NeonTheme.CYAN)
+	_hint = NeonTheme.label("", 23)
 	_hint.add_theme_font_override(&"font", NeonTheme.button_font())
 	for label: Label in [_banner, _hint] as Array[Label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -415,7 +436,7 @@ func _on_player_hurt(_amount: float) -> void:
 func _on_wave_started(n: int) -> void:
 	var hint: String = FIRST_HINT_ONE_HAND if Settings.data.is_one_handed() else FIRST_HINT
 	announce("Oleada %d" % n, hint if n == 1 else "",
-			BANNER_SECONDS * (1.6 if n == 1 else 1.0))
+			HINT_SECONDS if n == 1 else BANNER_SECONDS)
 
 
 func _on_restarted() -> void:
