@@ -44,6 +44,7 @@ func test_the_game_waits_for_the_loading_screen() -> void:
 	_main.set_physics_process(true)
 	var cover: WarmUpCover = _vfx.find_children("*", "WarmUpCover", true, false)[0]
 	check(tree.root.disable_3d, "only the text at first")
+	check_eq(cover.find_children("*", "TitleLogo", true, false).size(), 1, "with the title of the menu")
 	_action(&"move_forward", true)
 	for i: int in 60:
 		if not cover.visible:
@@ -174,6 +175,14 @@ func test_dying_and_leaving_in_slow_motion() -> void:
 	check_eq(Engine.time_scale, 1.0, "the scene was freed")
 
 
+## Its dark edge is outside: what burns still ends where the red does.
+func test_a_red_circle_is_as_large_as_what_it_burns() -> void:
+	var mesh: PlaneMesh = StrikeZone.circle() as PlaneMesh
+	var grown: float = (mesh.material as ShaderMaterial).get_shader_parameter(&"grown")
+	check(grown > 1.05, "there is an edge")
+	check_near(mesh.size.x / 2.0 / grown, 1.0, 0.001, "around a circle of radius 1")
+
+
 func test_reduced_flashes() -> void:
 	await _setup()
 	_vfx.shake.set("_trauma", 1.0)
@@ -197,6 +206,7 @@ func test_reduced_flashes() -> void:
 	_vortex.overloaded.emit(_player.vortex_center())
 	check(_vfx.bolts.playing() > 0, "with lightning")
 	check((_vfx.get("_flash") as ColorRect).visible, "with a flash")
+	check((_vfx.get("_flash") as ColorRect).color.a < VfxDirector.FLASH_SMALL + 0.001, "a small one: its wave already takes much of the screen")
 	_teardown()
 
 

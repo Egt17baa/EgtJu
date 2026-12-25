@@ -79,6 +79,8 @@ const FLASH_FADE: float = 3.2
 ## the blast, which only takes a part of it.
 const FLASH_LARGE: float = 0.22
 const FLASH_SMALL: float = 0.1
+## How much the wave of an overload shines, of what any other one does.
+const OVERLOAD_WAVE: float = 0.3
 ## After a big burst, the next one is dimmer for this many real seconds.
 const BURST_REST: float = 1.0
 const REPEATED_LIGHT: float = 0.15
@@ -316,9 +318,9 @@ func _on_shielded(at: Vector3) -> void:
 
 
 func _on_overloaded(at: Vector3) -> void:
-	# Behind the player, who has to stay in view. One wave only: with a second ring,
-	# a third of the screen would flash more than three times in a second.
-	_burst(black_hole.center(), 1.3, 15.0, ORCHID, VIOLET, FLASH_LARGE)
+	# Behind the player, who has to stay in view. One wave only, and dim: it passes over most of the screen, and
+	# no more than a fifth of it may flash. What shines is the ball, and its bolts.
+	_burst(black_hole.center(), 1.3, 15.0, ORCHID, VIOLET, FLASH_SMALL, OVERLOAD_WAVE)
 	_strike_around(at, 9, 9.0)
 	shake.add(1.0)
 
@@ -669,15 +671,17 @@ func _pools() -> Array[EffectPool]:
 
 
 ## Everything that a destroyed thing gives off, layer by layer.
-func _blast(at: Vector3, size: float, wave: float, color: Color, late_color: Color, bends: bool) -> void:
+func _blast(at: Vector3, size: float, wave: float, color: Color, late_color: Color, bends: bool,
+		wave_light: float = 1.0) -> void:
 	(explosions.next() as Explosion).play_blast(at, size, color, late_color)
-	(shockwaves.next() as Shockwave).play_blast(at, wave, color, 0.5 + wave * 0.03, bends)
+	(shockwaves.next() as Shockwave).play_blast(at, wave, color * wave_light, 0.5 + wave * 0.03, bends)
 
 
 ## One of the great moments: it lights the whole room up and whitens the view, both at
 ## most once a second. Its ball and its wave are always whole.
-func _burst(at: Vector3, size: float, wave: float, color: Color, late_color: Color, veil: float) -> void:
-	_blast(at, size, wave, color, late_color, true)
+func _burst(at: Vector3, size: float, wave: float, color: Color, late_color: Color, veil: float,
+		wave_light: float = 1.0) -> void:
+	_blast(at, size, wave, color, late_color, true, wave_light)
 	var is_first: bool = _burst_rest <= 0.0
 	_light(at, color, 9.0 * (1.0 if is_first else REPEATED_LIGHT), 8.0 + size * 5.0, 0.5)
 	if is_first:

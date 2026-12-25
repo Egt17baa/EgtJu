@@ -14,6 +14,8 @@ signal gone
 const TEXT_FRAMES: int = 3
 const FRAMES: int = 4
 const FADE_RATE: float = 4.0
+## The one of the menu, a little larger.
+const TITLE_WIDTH: float = 640.0
 ## The same as the splash of the engine, in the project settings.
 const BACKGROUND: Color = Color(0.02, 0.015, 0.06)
 
@@ -34,8 +36,10 @@ func _ready() -> void:
 	_screen.add_child(center)
 	var column: VBoxContainer = VBoxContainer.new()
 	center.add_child(column)
-	for label: Label in [NeonTheme.title("Vórtice", 112),
-			NeonTheme.label("Cargando…", 30, NeonTheme.CYAN),
+	var title: TitleLogo = TitleLogo.new(TITLE_WIDTH)
+	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(title)
+	for label: Label in [NeonTheme.label("Cargando…", 30, NeonTheme.CYAN),
 			NeonTheme.label("La primera vez puede tardar un poco", 22, NeonTheme.DIM_TEXT)] as Array[Label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(label)
