@@ -193,7 +193,7 @@ func test_an_escort_covers_two_close_ones_and_never_another_escort() -> void:
 	await _setup()
 	var escort: Escort = _parked(&"escort", Vector3(0, 2, -12))
 	var other: Enemy = _parked(&"escort", Vector3(1.5, 2, -12))
-	var far: Enemy = _parked(&"drone", Vector3(Escort.COVER_RADIUS + 3.0, 2, -12))
+	var far: Enemy = _parked(&"drone", Vector3(9.5, 2, -12))
 	escort.call("_choose_covered")
 	check_eq(escort.covered().size(), 0, "another escort and one far away: nobody")
 	var near: Enemy = _parked(&"drone", Vector3(-3, 2, -12))
@@ -283,12 +283,15 @@ func test_a_heavy_piece_breaks_every_dome_in_its_way() -> void:
 ## One finger, standing still: it does not throw for ever at what the dome covers.
 func test_it_does_not_throw_by_itself_at_a_covered_enemy() -> void:
 	await _setup(Difficulty.Level.MEDIUM, SettingsData.Hands.LEFT)
+	# Where they will throw from, so that the dome looks that way.
+	_player.teleport(Vector3(0, 0, 6))
 	var escort: Escort = await _escorting(Vector3(0, 0, -12))
 	var covered: Enemy = escort.covered()[1]
 	var assist: Assist = _main.get("_assist")
 	_main.set_physics_process(false)
 	_vortex.set_physics_process(false)
-	_player.teleport(Vector3(0, 0, 6))
+	# One hand gathers on its own: nothing that it may have picked up on the way.
+	_vortex.release_all()
 	var at: Vector2 = Assist.angles_to(CameraRig.aim_origin(_player), covered.global_position)
 	_player.look_yaw = at.x
 	_player.look_pitch = at.y

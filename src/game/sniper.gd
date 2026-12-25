@@ -80,7 +80,8 @@ func _ready() -> void:
 	_model = _add_model(self, MESH, SHADOW)
 	_wear(COLOR)
 	_model.scale = Vector3.ONE * SIZE
-	_time = randf() * 10.0
+	# Each one floats in its own way, without drawing on the dice of the fight.
+	_time = fposmod(global_position.x * 7.3 + global_position.z, 10.0)
 	_turn_towards(player.global_position, INF, 1.0)
 	_choose_post()
 

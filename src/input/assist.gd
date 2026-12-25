@@ -321,8 +321,8 @@ func _is_time_to_launch(delta: float) -> bool:
 	var held: float = vortex.model.load_mass()
 	_load_time = _load_time + delta if held == _last_load else 0.0
 	_last_load = held
-	var aimed: Enemy = _aimed_enemy()
-	var has_target: bool = held > 0.0 and is_valid_target(aimed) and not _is_useless(aimed)
+	var aimed: Enemy = _aimed_enemy() if held > 0.0 else null
+	var has_target: bool = is_valid_target(aimed) and not _is_useless(aimed)
 	_sight_time = _sight_time + delta if has_target else 0.0
 	var pieces: int = vortex.model.item_ids().size()
 	if pieces <= 1:

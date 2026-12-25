@@ -915,8 +915,8 @@ func _start_warm_up() -> void:
 	for enemy: Enemy in enemies:
 		enemy.player = player
 		enemy.position = at + Vector3.FORWARD * 6.0
-		# It must not roll the dice while loading: the story would change.
-		if enemy is Miniboss:
+		# These must not roll the dice while loading: the story would change.
+		if enemy is Escort or enemy is Miniboss:
 			enemy.warning = Enemy.GENTLE_WARNING
 		dummies.append(enemy)
 	for dummy: Node3D in dummies:
