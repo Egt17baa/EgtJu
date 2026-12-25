@@ -222,6 +222,20 @@ func test_scrap_does_not_get_out() -> void:
 		_teardown()
 
 
+## A piece that flies up to the ceiling comes back: there is no room between it and the top of the invisible walls.
+func test_the_ceiling_is_not_over_the_invisible_walls() -> void:
+	for title: StringName in PLAYABLE:
+		await _setup(title)
+		var middle: Vector3 = _level.bounds.get_center()
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(middle, middle + Vector3.UP * 60.0,
+				Debris.LOOSE_MASK & ~Debris.LAYER_DEBRIS)
+		var hit: Dictionary = _level.get_world_3d().direct_space_state.intersect_ray(query)
+		check(not hit.is_empty(), "%s: it has a ceiling" % title)
+		if not hit.is_empty():
+			check((hit["position"] as Vector3).y < Level.LIMIT_HEIGHT + 0.05, "%s: it is at %s" % [title, hit["position"]])
+		_teardown()
+
+
 ## Dropped on any place where they can walk, at the height at which they appear: nothing
 ## overhead may keep them, and nobody starts above the ceiling.
 func test_what_appears_reaches_the_floor() -> void:

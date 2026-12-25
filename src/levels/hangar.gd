@@ -35,6 +35,9 @@ func _ready() -> void:
 	_add_outside()
 	_add_floor_and_limits()
 	_add_solids_of_model()
+	# The one of the model is higher than the invisible walls: scrap would stay on them.
+	_add_limit(Transform3D(Basis.IDENTITY, Vector3(0.0, LIMIT_HEIGHT + 0.5, bounds.get_center().z)),
+			Vector3(bounds.size.x + 4.0, 1.0, bounds.size.z + 4.0))
 	_add_markers()
 	apply_quality(SettingsData.Quality.MEDIUM)
 
