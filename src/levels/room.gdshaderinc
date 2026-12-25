@@ -218,6 +218,8 @@ vec3 polished(vec3 from, vec3 view, vec3 normal, float rough) {
 	float shine = polish * (0.06 + 0.42 * pow(1.0 - facing, 3.0)) * clamp(1.6 - rough * 1.4, 0.15, 1.0);
 	vec3 ray = reflect(-view, normal);
 	vec3 seen = min(reflection(from, ray, 0.16 + 0.2 * rough), vec3(1.6)) * reflection_energy;
+	// Without the fire, what is left of it in the panorama would be the brightest thing of the room.
+	seen *= 1.0 - 0.65 * fire_lost;
 	// How near the ray goes to the ball. It is longer than it is wide, as on any floor that is not a mirror.
 	vec3 path = ball.xyz - from;
 	vec3 side = normalize(vec3(-path.z, 0.001, path.x));

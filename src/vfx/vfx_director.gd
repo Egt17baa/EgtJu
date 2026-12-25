@@ -390,12 +390,11 @@ func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
 	var middle: Vector3 = enemy.global_position
 	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch, 1.0, enemy.wreck_paint)
 	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 2.2)
-	_light(middle, GRIND, 11.0, 11.0, 0.45)
 	shake.add(0.5 * _nearness(middle))
 	_crumble(func() -> void:
 		# Through it, and back from where it was hit.
-		remains.throw_metal(middle, push * 0.7 + Vector3.UP * 0.3, 8.5, 60, 14, 1.4)
-		remains.throw_metal(touch, Vector3.UP * 0.4 - push * 0.5, 6.0, 34, 8, 1.6)
+		remains.throw_metal(middle, push * 0.7 + Vector3.UP * 0.3, 8.5, 45, 14, 1.4)
+		remains.throw_metal(touch, Vector3.UP * 0.4 - push * 0.5, 6.0, 26, 8, 1.6)
 		remains.throw_cables(middle, push * 0.5 + Vector3.UP * 0.4, 6.5, 7))
 	_crumble(func() -> void:
 		remains.throw_oil(middle, push * 0.6 + Vector3.UP * 0.2, 6.5, 44, 1.2)
@@ -426,7 +425,6 @@ func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 	var place: Vector3 = at.origin
 	wreckage.break_up([&"body", &"shield_l", &"cannon", &"tank"] as Array[StringName], Drone.wreck_of(at), way, place, 0.7)
 	_grind(place, way + Vector3.UP * 0.8, 1.7)
-	_light(place, GRIND, 8.0, 9.0, 0.35)
 	wreckage.touched.emit(place, 1.0)
 	shake.add(0.3 * _nearness(place))
 	_crumble(func() -> void:
