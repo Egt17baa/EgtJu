@@ -1,29 +1,33 @@
 #!/usr/bin/env python3
 """Models the characters that are made for the game and saves them in assets/vortice/characters.
 
-    python3 -m pip install numpy embreex
+    python3 -m pip install numpy embreex pillow scipy xatlas
     python3 tools/build_characters.py [--only vega,gauntlet,...] [--draft] [--work DIR]
 
 They are solids (tools/assetlib/solid.py) that vega.py, gauntlet.py and sentinel.py describe. Here they become
 triangles; tools/build_characters.gd takes away those that are not needed; and here again each vertex gets its normal
-and how much light reaches it, which is what a phone has no time to find out. --draft is faster, and rougher."""
+and how much light reaches it, which is what a phone has no time to find out. Of the sentinel all of that, and its small
+detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
 import argparse
 import json
 import os
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 from embreex import mesh_construction, rtcore_scene
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import gauntlet, machine, sentinel, vega  # noqa: E402
+from assetlib import gauntlet, machine, sentinel, skins, vega  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Of what breaks: how far each piece can be from what it was, in metres, and the triangles of the least part that is kept.
 PIECE_ERROR, PIECE_LEAST = 0.012, 8
+#: Of each side of the textures of a machine that has them.
+SKIN_SIZE = 1024
 MATERIALS = "res://assets/vortice/characters/"
 #: What builds each one, the skeleton that moves it, its material and whether it has a mesh for its shadow.
 MACHINES = {
@@ -41,6 +45,7 @@ def engine(step, work):
 def simplify(parts, work):
     """Leaves in every part only the triangles that it needs. What has not changed is not done again."""
     listed = []
+    parts = [part for part in parts if not getattr(part, "is_ready", False)]
     for part in parts:
         if (work / (part.key() + ".few")).exists():
             continue
@@ -57,10 +62,15 @@ def simplify(parts, work):
         part.points, part.triangles, part.order = part.points[used], back.reshape(-1, 3), part.order[used]
 
 
+def scene_of(triangles):
+    scene = rtcore_scene.EmbreeScene()
+    mesh_construction.TriangleMesh(scene, triangles.astype(np.float32))
+    return scene
+
+
 def finish(parts):
     """All the parts in one: points, normals, colors, uv, uv2, places, bones and triangles."""
-    scene = rtcore_scene.EmbreeScene()
-    mesh_construction.TriangleMesh(scene, np.concatenate([p.points[p.triangles] for p in parts]).astype(np.float32))
+    scene = scene_of(np.concatenate([p.points[p.triangles] for p in parts]))
 
     def light(points, normals):
         return machine.shade(points, normals, scene)
@@ -82,16 +92,19 @@ def finish(parts):
 
 
 def break_up(parts, work):
-    """The pieces of a machine that breaks: far simpler, as they fly, and with only one paint: that of their blue."""
+    """The pieces of the sentinel when it breaks: far simpler, as they fly, and with a few plain coats, told by their blue."""
     listed = []
+    parts = [p for p in parts if p.stamp != "bolt"]
     for part in parts:
         part.error = PIECE_ERROR
     simplify(parts, work)
+    parts = [replace(p, points=p.points * flip + by, triangles=p.triangles[:, ::int(flip[0])], bone=bone, piece=piece)
+             for p in parts for bone, piece, flip, by in p.everywhere()]
     for name in sorted({p.piece for p in parts}):
         columns, triangles, count = [], [], 0
         for part in [p for p in parts if p.piece == name and len(p.triangles) >= PIECE_LEAST]:
             points, tris, normals, _ = machine.soften(part.points, part.triangles)
-            columns.append((points, normals, np.tile([0.0, 0.0, float(part.paint == "acid"), 1.0], (len(points), 1))))
+            columns.append((points, normals, np.tile([0.0, 0.0, sentinel.WRECK_COATS[part.paint] / 4.0, 1.0], (len(points), 1))))
             triangles.append(tris + count)
             count += len(points)
         points, normals, colors = (np.concatenate(c) for c in zip(*columns))
@@ -117,9 +130,14 @@ def main():
     listed = []
     for name in options.only.split(","):
         build, skeleton, material, has_shadow = MACHINES[name]
-        parts = build(1.7 if options.draft else 1.0).parts
-        simplify(parts, work)
-        columns, triangles, names = finish(parts)
+        made = build(1.7 if options.draft else 1.0)
+        simplify(made.parts, work)
+        has_skin = isinstance(made, skins.SkinnedMachine)
+        if has_skin:
+            columns, triangles, names, casting = skins.finish(made, SKIN_SIZE, scene_of, str(ROOT / "assets/vortice/characters" / name))
+        else:
+            columns, triangles, names = finish(made.parts)
+            casting = len(triangles)
         with open(work / name, "wb") as file:
             for column in columns[:-2]:
                 file.write(column.astype(np.float32).tobytes())
@@ -127,7 +145,11 @@ def main():
             file.write(columns[-2].astype(np.float16).tobytes())
             file.write(columns[-1].astype(np.int32).tobytes() + triangles.astype(np.int32).tobytes())
         listed.append({"name": name, "file": name, "points": len(columns[0]), "triangles": len(triangles), "skeleton": skeleton,
-                       "bones": names if skeleton else [], "material": MATERIALS + material, "shadow": has_shadow})
+                       "bones": names if skeleton else [], "material": MATERIALS + material, "shadow": has_shadow,
+                       "has_skin": has_skin, "casting": casting})
+    if any(machine["has_skin"] for machine in listed):
+        # Its material needs the textures, that have just changed.
+        subprocess.run(["godot", "--headless", "--path", str(ROOT), "--import"], check=True)
     (work / "machines.json").write_text(json.dumps(listed))
     engine("save", work)
     if "sentinel" in options.only.split(","):

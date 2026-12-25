@@ -6,12 +6,14 @@ extends Node3D
 ##   --bench=FRAMES  times each picture instead of saving it
 
 const READY_TICKS: int = 50
+## When a robot breaks in the picture of its pieces.
+const BREAK_TICK: int = 15
 const FACE_FOV: float = 40.0
 ## Where the player stands, and which way they look, in degrees.
 const HERE: Vector3 = Vector3(0.0, 0.0, 17.0)
-const NEAR_WALKERS: Array[Vector3] = [Vector3(3.6, 0.0, 6.5), Vector3(-3.4, 0.0, 3.0)]
+const NEAR_WALKERS: Array[Vector3] = [Vector3(3.6, 0.0, 6.5), Vector3(-3.4, 0.0, 3.0), Vector3(-6.4, 0.0, 8.0), Vector3(8.4, 0.0, 3.5)]
 
-## Of each picture: what the player does (load, overload, absorbs, moves), who is there,
+## Of each picture: what the player does (load, overload, absorbs, moves), who is there and who breaks,
 ## and the camera, from the player. Without one, that of the game.
 const PICTURES: Dictionary[StringName, Dictionary] = {
 	&"back": {"load": 0.0},
@@ -27,6 +29,8 @@ const PICTURES: Dictionary[StringName, Dictionary] = {
 	&"walker": {"walkers": 1, "at": Vector3(1.6, 1.7, -4.6), "to": Vector3(3.6, 1.35, -10.5), "fov": 45.0},
 	&"walker_back": {"walkers": 1, "turned": true, "at": Vector3(1.6, 2.1, -4.6), "to": Vector3(3.6, 1.35, -10.5), "fov": 45.0},
 	&"walker_charging": {"walkers": 1, "charge": true, "at": Vector3(1.6, 1.7, -4.6), "to": Vector3(3.6, 1.35, -10.5), "fov": 45.0},
+	&"walker_broken": {"walkers": 1, "breaks": true, "ticks": 150, "at": Vector3(1.6, 1.7, -4.6), "to": Vector3(3.6, 1.0, -10.5), "fov": 45.0},
+	&"four": {"load": 0.7, "absorb": true, "walkers": 4, "charge": true},
 	&"walker_far": {"walkers": 2, "at": Vector3(0.0, 2.2, 3.2), "to": Vector3(0.0, 1.5, -9.0)},
 	&"fight": {"walkers": 2, "charge": true, "load": 0.8, "absorb": true, "yaw": -6.0},
 }
@@ -77,7 +81,8 @@ func _take(title: String, picture: Dictionary) -> void:
 	_walkers.clear()
 	_session.clear_enemies()
 	for debris: Debris in Debris.active:
-		if debris.global_position.distance_to(HERE) < 5.0:
+		var near_camera: float = debris.global_position.distance_to(HERE + (picture.get("at", Vector3.INF) as Vector3))
+		if debris.global_position.distance_to(HERE) < 5.0 or near_camera < 4.5:
 			debris.global_position += Vector3(9.0, 0.0, 4.0)
 	_player.look_yaw = deg_to_rad(picture.get("yaw", 0.0) as float)
 	_player.look_pitch = Player.START_PITCH
@@ -90,7 +95,7 @@ func _take(title: String, picture: Dictionary) -> void:
 	_picture = picture
 	_walkers = walkers
 	_tick = 0
-	while _tick < READY_TICKS:
+	while _tick < (picture.get("ticks", READY_TICKS) as int):
 		await get_tree().physics_frame
 	if picture.has("at"):
 		_camera.fov = picture["fov"] if picture.has("fov") else CameraRig.FOV
@@ -124,6 +129,10 @@ func _physics_process(_delta: float) -> void:
 	_player.intent = intent
 	_player.show_load(_picture.get("load", 0.0) as float, _picture.get("overload", 0.0) as float)
 	_session.health.current = HealthModel.MAX * (_picture.get("health", 1.0) as float)
+	if _tick == BREAK_TICK and _picture.has("breaks"):
+		for walker: Walker in _walkers:
+			walker.hit(1000.0, _player.global_position)
+		_walkers.clear()
 	for i: int in _walkers.size():
 		var walker: Walker = _walkers[i]
 		walker.global_position = NEAR_WALKERS[i] + Vector3.UP * Walker.CENTER

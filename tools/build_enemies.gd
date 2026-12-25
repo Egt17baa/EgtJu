@@ -336,8 +336,8 @@ func _build_pieces() -> void:
 	_save(pieces, "pieces")
 
 
-## Those of the robot that walks, which tools/build_characters.py makes. Without a texture: bare
-## metal, or its paint if their blue says so.
+## Those of the robot that walks, which tools/build_characters.py makes. Without a texture: their
+## blue says what each thing is made of, see enemy.gdshader.
 func _add_sentinel(pieces: MeshLibrary) -> void:
 	var made: MeshLibrary = load("res://tools/assetlib/sentinel_pieces.res")
 	for source: int in made.get_item_list():

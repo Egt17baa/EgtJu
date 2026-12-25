@@ -26,7 +26,7 @@ func _ready() -> void:
 	await _check_quality()
 	# The one of the texture, that the special ones and the large one share, and the one that walks.
 	await _check_robot("robot", Miniboss.ROBOT_MESH, _is_red)
-	await _check_robot("sentinel", Walker.MESH, _is_acid)
+	await _check_robot("sentinel", Walker.MESH, _is_amber)
 	await _check_debris()
 	Settings.set_process(false)
 	print("LOOK: OK" if _failed == 0 else "LOOK: %d FAILED" % _failed)
@@ -90,6 +90,11 @@ func _check_robot(title: String, mesh: Mesh, is_painted: Callable) -> void:
 	var alert: Image = await _draw(title + "_alert")
 	var hotter: float = (_mean(alert).r - _mean(calm).r) / solid
 	_check(hotter > 0.12, "it turns red before it attacks: %.2f more" % hotter)
+	if is_painted == _is_amber:
+		var quiet: float = _part(calm, _is_alarm) / solid
+		var loud: float = _part(alert, _is_alarm) / solid
+		_check(quiet < 0.02 and loud > 0.4, "it only looks like a warning when it is one: %.3f of it, and then %.2f" % [quiet, loud])
+		_check(_part(alert, _is_amber) / solid < painted * 0.2, "and then nothing is left of its color: %.2f of it" % (_part(alert, _is_amber) / solid))
 	robot.set_instance_shader_parameter(&"alert", 0.0)
 
 	# Only the first one can be painted in another color.
@@ -211,8 +216,14 @@ func _is_solid(c: Color) -> bool:
 	return c.g < 0.8 or c.r > 0.35 or c.b > 0.35
 
 
-func _is_acid(c: Color) -> bool:
-	return _is_solid(c) and c.r > c.b * 2.0 and c.g > c.b * 2.0
+## Between yellow and red.
+func _is_amber(c: Color) -> bool:
+	return c.s > 0.45 and c.v > 0.3 and c.h > 15.0 / 360.0 and c.h < 55.0 / 360.0
+
+
+## As bright and as red as what warns: the ring on the floor, a shot, a robot that is about to attack.
+func _is_alarm(c: Color) -> bool:
+	return c.s > 0.65 and c.v > 0.6 and (c.h < 14.0 / 360.0 or c.h > 0.95)
 
 
 func _is_red(c: Color) -> bool:
