@@ -3,6 +3,15 @@ extends TestCase
 const PATH: String = "user://test_settings.cfg"
 
 
+## Remembers what it told to the shaders.
+class RecordedSettings extends "res://src/game/settings.gd":
+	var wear: Array[float] = []
+
+
+	func _show_wear(depth: float) -> void:
+		wear.append(depth)
+
+
 func test_defaults() -> void:
 	var data: SettingsData = SettingsData.new()
 	check_eq(data.quality, 1 if OS.has_feature("mobile") else 2)
@@ -101,3 +110,21 @@ func test_the_name_of_the_controls() -> void:
 	check_eq(data.controls(false), "keys_left")
 	data.hands = SettingsData.Hands.RIGHT
 	check_eq(data.controls(false), "keys_right")
+
+
+## Low has none at all, and what moves is worn from further away in high.
+func test_the_quality_says_how_near_the_wear_is_seen() -> void:
+	var settings: RecordedSettings = RecordedSettings.new()
+	settings.path = PATH
+	tree.root.add_child(settings)
+	settings.wear.clear()
+	for quality: SettingsData.Quality in [SettingsData.Quality.LOW, SettingsData.Quality.MEDIUM, SettingsData.Quality.HIGH] as Array[SettingsData.Quality]:
+		settings.data.quality = quality
+		settings.apply()
+	check_eq(settings.wear, [0.0, 7.0, 14.0] as Array[float])
+	settings.set_process(false)
+	settings.free()
+	# It had added one more limiter to the sound.
+	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+	DirAccess.remove_absolute(PATH)
+	Settings.apply()

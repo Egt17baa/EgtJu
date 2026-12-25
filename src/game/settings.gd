@@ -103,8 +103,13 @@ func _apply_engine() -> void:
 	root.msaa_3d = MULTISAMPLING[data.quality]
 	root.screen_space_aa = SCREEN_SPACE_AA[data.quality]
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[data.quality], true)
-	RenderingServer.global_shader_parameter_set(&"wear_near", WEAR_DEPTHS[data.quality])
+	_show_wear(WEAR_DEPTHS[data.quality])
 	_apply_volume()
+
+
+## Alone, so that the tests can see it: without a screen the engine keeps none of it.
+func _show_wear(depth: float) -> void:
+	RenderingServer.global_shader_parameter_set(&"wear_near", depth)
 
 
 ## Silent in the background, even where the game does not pause.
