@@ -16,6 +16,7 @@ It writes the models, the reduced textures, the materials, the light baked for e
 and the .import files; Godot does the rest when it opens the project. --draft bakes a
 rough light in much less time."""
 import argparse
+import copy
 import shutil
 import subprocess
 import sys
@@ -27,7 +28,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assetlib import audio, bake, cargo_deck, dock, fetch, finish, gltf, mesh, outside, play, reactor, scans, surfaces, wear  # noqa: E402
-from assetlib.pieces import BACKING, FLOOR, loose  # noqa: E402
+from assetlib.pieces import BACKING, FLOOR, NEON, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
 TPS_COMMIT = "a82f15448e9b015440d3bbdf5e10801b260c4e9f"
@@ -169,6 +170,10 @@ class Library:
             setattr(solar, kind, getattr(self.all["tile_tech_panels"], kind))
         solar.tint, solar.metallic, solar.roughness = (0.22, 0.5, 1.25), 0.3, 0.45
         self.all["solar_panel"] = solar
+        neon = surfaces.Surface(NEON)
+        # Of the whole channel, of which the tube is a third.
+        neon.color, neon.glow, neon.energy, neon.power = (0.05, 0.06, 0.08), (0.1, 0.78, 1.0), 1.4, 1.2
+        self.all[NEON] = neon
         self._adjust()
 
     def _adjust(self):
@@ -199,6 +204,17 @@ class Library:
         for name, values in tune.items():
             for field, value in values.items():
                 setattr(self.all[name], field, value)
+
+    def restyled(self, layout):
+        """The same, with what a level changes in the materials that all share, and with its own ones."""
+        result = copy.copy(self)
+        result.all = dict(self.all)
+        changes = {name: (name, values) for name, values in getattr(layout, "RESTYLED", {}).items()}
+        for name, (base, values) in (changes | getattr(layout, "OWN", {})).items():
+            result.all[name] = copy.copy(self.all[base])
+            for field, value in values.items():
+                setattr(result.all[name], field, value)
+        return result
 
     def out(self, surface):
         return KIT_OUT if surface.name.startswith("MI_") else TPS_OUT
@@ -242,6 +258,7 @@ def build_level(name, layout, library, sources, draft):
     folder = TPS_OUT / name
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(11)
+    library = library.restyled(layout)
     parts = mesh.merge(layout.compose(*sources))
     log(f"{name}: {sum(len(p.tris) for p in parts)} triangles")
     corners = np.concatenate([p.p[p.tris] for p in parts])
@@ -249,7 +266,7 @@ def build_level(name, layout, library, sources, draft):
     feet = play.places(layout, solids, 6000, rng)
     if len(feet):
         shoulder, back = play.views(feet, rng)
-        blocker = play.camera_blockers(parts, solids, shoulder, back)
+        blocker = play.camera_blockers([p for p in parts if not p.material.startswith(NEON)], solids, shoulder, back)
         surfaces.save_shape(blocker, folder / "blocker.tres")
         log(f"{name}: {len(blocker.tris)} triangles stop the camera")
         cameras = play.camera_eyes(bake.Tracer(np.concatenate([blocker.p[blocker.tris], play.box_triangles(solids)])), shoulder, back)
@@ -298,7 +315,7 @@ def build_level(name, layout, library, sources, draft):
 
 def save_room(name, folder, extras, library, solids):
     """The model, by material and by quarter of the room, so that what is behind is not drawn."""
-    names = sorted(m for m in extras if library.all[m.replace(FLOOR, "")].is_flat)
+    names = sorted(m for m in extras if library.all[m.replace(FLOOR, "")].is_flat and m != NEON)
     flat, flat_files = save_palette(names, library, folder)
     writer, groups, materials = gltf.Writer(), {}, {}
     for material, (part, color, uv2) in extras.items():
@@ -312,13 +329,16 @@ def save_room(name, folder, extras, library, solids):
         color, uv2 = np.concatenate([c for _, c, _ in pieces]), np.concatenate([u for _, _, u in pieces])
         base = material.replace(FLOOR, "")
         surface, files = (flat, flat_files) if base == "flat" else (library.all[base], None)
-        files = files or library.textures(surface)
         clean = material.replace(FLOOR, "_floor").lower()
         target = folder / "materials" / f"{clean}.tres"
-        surfaces.save_room_material(surface, files, target, floor=material.endswith(FLOOR))
+        if material == NEON:
+            surfaces.save_neon_material(target)
+        else:
+            files = files or library.textures(surface)
+            surfaces.save_room_material(surface, files, target, floor=material.endswith(FLOOR))
         materials[clean] = res(target)
         centers = whole.centers()
-        small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat")) & (base not in WHOLE)
+        small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat")) & (base not in (*WHOLE, NEON))
         quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
         # Few triangles are not worth more draw calls.
         if len(whole.tris) < 2500:

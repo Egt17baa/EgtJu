@@ -23,6 +23,9 @@ const FLOOR_SHADER_HIGH: Shader = preload("res://src/levels/room_floor_high.gdsh
 ## By quality, from low to high.
 const ROOM_SHADERS: Array[Shader] = [ROOM_SHADER_LOW, ROOM_SHADER, ROOM_SHADER_HIGH]
 const FLOOR_SHADERS: Array[Shader] = [FLOOR_SHADER_LOW, FLOOR_SHADER, FLOOR_SHADER_HIGH]
+## Of the lines of light: the same one in all the qualities.
+const NEON_SHADER: Shader = preload("res://src/levels/neon.gdshader")
+const SHAFT_SHADER: Shader = preload("res://src/levels/shaft.gdshader")
 const WEAR: Texture2D = preload("res://assets/ambientcg/wear.png")
 const WEAR_NORMAL: Texture2D = preload("res://assets/ambientcg/wear_normal.png")
 
@@ -45,6 +48,7 @@ const FOG_DENSITY: float = 0.0022
 const VOLUMETRIC_DENSITY: float = 0.0008
 
 static var _contact_mesh: QuadMesh
+static var _spill_shader: Shader
 
 var environment: Environment = Environment.new()
 var key: DirectionalLight3D = DirectionalLight3D.new()
@@ -52,7 +56,9 @@ var key: DirectionalLight3D = DirectionalLight3D.new()
 var _lamps: Array[OmniLight3D] = []
 var _materials: Array[ShaderMaterial] = []
 var _floors: Array[ShaderMaterial] = []
-var _details: Array[MeshInstance3D] = []
+var _neons: Array[ShaderMaterial] = []
+var _shafts: Array[ShaderMaterial] = []
+var _details: Array[GeometryInstance3D] = []
 
 
 ## surroundings: a panorama of the level, which lights what moves and shines on the metals.
@@ -139,6 +145,9 @@ func dress(model: Node3D, values: Dictionary[StringName, Variant]) -> void:
 			if material == null:
 				push_error("%s has no level material" % part.name)
 				continue
+			if material.shader == NEON_SHADER:
+				_light_lines(part, material, values)
+				continue
 			# As it was made, or as another quality left it.
 			if material.shader in FLOOR_SHADERS:
 				part.layers = LAYER_FLOOR
@@ -152,6 +161,61 @@ func dress(model: Node3D, values: Dictionary[StringName, Variant]) -> void:
 				material.set_shader_parameter(&"wear_normal_map", WEAR_NORMAL)
 				for value: StringName in values:
 					material.set_shader_parameter(value, values[value])
+
+
+## Adds to the lines of light what they light around them: the same strips, wider and fainter. A detail: the low
+## quality has none of it.
+func _light_lines(lines: MeshInstance3D, material: ShaderMaterial, values: Dictionary[StringName, Variant]) -> void:
+	if _spill_shader == null:
+		_spill_shader = Shader.new()
+		_spill_shader.code = NEON_SHADER.code.replace("//VARIANT", "#define SPILL") \
+				.replace("unshaded", "unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled")
+	var light: ShaderMaterial = ShaderMaterial.new()
+	light.shader = _spill_shader
+	var spill: MeshInstance3D = MeshInstance3D.new()
+	spill.name = "Spill"
+	spill.mesh = lines.mesh
+	spill.material_override = light
+	spill.layers = LAYER_ROOM
+	spill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lines.add_child(spill)
+	_details.append(spill)
+	for neon: ShaderMaterial in [material, light] as Array[ShaderMaterial]:
+		_neons.append(neon)
+		neon.set_shader_parameter(&"lamp_energy", EMISSION)
+		for value: StringName in values:
+			neon.set_shader_parameter(value, values[value])
+
+
+## The air under some lamps, that is seen. Each one is where the lamp is, with its -Y towards what it lights and as
+## long as that, and the radiuses of its ends. It is a detail too, and it lights nothing: see add_lamp().
+func add_shafts(places: Array[Transform3D], radiuses: Vector2, color: Color) -> void:
+	var cone: CylinderMesh = CylinderMesh.new()
+	cone.top_radius = radiuses.x
+	cone.bottom_radius = radiuses.y
+	cone.height = 1.0
+	cone.radial_segments = 24
+	cone.rings = 0
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = SHAFT_SHADER
+	material.set_shader_parameter(&"color", color)
+	cone.material = material
+	var cones: MultiMesh = MultiMesh.new()
+	cones.transform_format = MultiMesh.TRANSFORM_3D
+	cones.mesh = cone
+	cones.instance_count = places.size()
+	for i: int in places.size():
+		cones.set_instance_transform(i, places[i].translated_local(Vector3.DOWN / 2.0))
+	var shafts: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	shafts.name = "Shafts"
+	shafts.multimesh = cones
+	shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shafts.layers = LAYER_ROOM
+	add_child(shafts)
+	_shafts.append(material)
+	_details.append(shafts)
 
 
 ## A light without shadows, only for what moves.
@@ -179,12 +243,18 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	environment.volumetric_fog_enabled = has_all
 	key.shadow_contact_shadows_allow = has_all
 	var is_low: bool = quality == SettingsData.Quality.LOW
-	for detail: MeshInstance3D in _details:
+	for detail: GeometryInstance3D in _details:
 		detail.visible = not is_low
 	for material: ShaderMaterial in _materials:
 		material.shader = (FLOOR_SHADERS if material in _floors else ROOM_SHADERS)[quality]
 	for lamp: OmniLight3D in _lamps:
 		lamp.light_volumetric_fog_energy = 0.35 if has_all else 0.0
+
+
+## Tells the shaders of the fixed parts something that changes while playing.
+func set_value(title: StringName, value: Variant) -> void:
+	for material: ShaderMaterial in _materials:
+		material.set_shader_parameter(title, value)
 
 
 ## Turns the fixed parts and their lamps down, from 1, as usual, to 0.
@@ -193,12 +263,18 @@ func dim(light: float, lamps: float) -> void:
 		material.set_shader_parameter(&"light_energy", light)
 		material.set_shader_parameter(&"reflection_energy", light)
 		material.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
+	for neon: ShaderMaterial in _neons:
+		neon.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
+	for shaft: ShaderMaterial in _shafts:
+		shaft.set_shader_parameter(&"lamps", lamps)
 
 
 ## Takes away the orange light that a fire left on the fixed parts, from 0, none of it, to 1.
 func lose_fire(part: float) -> void:
 	for material: ShaderMaterial in _materials:
 		material.set_shader_parameter(&"fire_lost", part)
+	for neon: ShaderMaterial in _neons:
+		neon.set_shader_parameter(&"fire_lost", part)
 
 
 func _is_forward_plus() -> bool:

@@ -8,6 +8,7 @@ from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 ROOM_SHADER = "res://src/levels/room.gdshader"
 FLOOR_SHADER = "res://src/levels/room_floor.gdshader"
+NEON_SHADER = "res://src/levels/neon.gdshader"
 FLAT = "flat"
 
 
@@ -171,6 +172,13 @@ def save_shape(part, target):
     text = ", ".join(f"{value:g}" for value in points)
     target.write_text('[gd_resource type="ConcavePolygonShape3D" format=3]\n\n[resource]\n'
                       f"data = PackedVector3Array({text})\nbackface_collision = true\n")
+
+
+def save_neon_material(target):
+    """The lines of light of a level. Their colors are the ones of the shader."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(_resource("ShaderMaterial", [("Shader", NEON_SHADER, "0")], [],
+                                [f'resource_name = "{target.stem}"', 'shader = ExtResource("0")']))
 
 
 def _resource(kind, external, sub, lines):

@@ -206,6 +206,30 @@ uniform sampler2D floor_light : filter_linear, repeat_disable;
 uniform sampler2D floor_flow : filter_linear, repeat_disable;
 /// Half of the side of the square that the textures cover.
 uniform float floor_half = 36.0;
+/// A floor that somebody polishes, from 0 to 1: over its own shine, a clear one, that shows the room upside down.
+uniform float polish = 0.0;
+/// A ball of light inside the room, its radius and its color: a panorama puts it in another place.
+uniform vec4 ball = vec4(0.0, 10.0, 0.0, 1.0);
+uniform vec3 ball_light = vec3(0.0);
+
+/// The clear layer on it. rough: how matt the floor is there, around 0.5.
+vec3 polished(vec3 from, vec3 view, vec3 normal, float rough) {
+	float facing = clamp(dot(normal, view), 0.0, 1.0);
+	float shine = polish * (0.06 + 0.42 * pow(1.0 - facing, 3.0)) * clamp(1.6 - rough * 1.4, 0.15, 1.0);
+	vec3 ray = reflect(-view, normal);
+	vec3 seen = min(reflection(from, ray, 0.16 + 0.2 * rough), vec3(1.6)) * reflection_energy;
+	// Without the fire, what is left of it in the panorama would be the brightest thing of the room.
+	seen *= 1.0 - 0.65 * fire_lost;
+	// How near the ray goes to the ball. It is longer than it is wide, as on any floor that is not a mirror.
+	vec3 path = ball.xyz - from;
+	vec3 side = normalize(vec3(-path.z, 0.001, path.x));
+	vec3 miss = path - ray * dot(path, ray);
+	float across = dot(miss, side);
+	float upright = length(miss - side * across);
+	float off = length(vec2(across, upright * 0.62)) / ball.w;
+	float hit = smoothstep(1.25, 0.55, off) + 0.22 * smoothstep(3.4, 0.8, off);
+	return (seen + ball_light * hit * (1.0 - fire_lost) * light_energy) * shine;
+}
 #else
 varying vec3 light_direction;
 #endif
@@ -262,5 +286,11 @@ void fragment() {
 	AO = orm.r;
 	EMISSION = glow + baked(without_fire(decode_light(light)), flow, one_sided, plain, to_world * normal, to_world * VIEW,
 			world_position, albedo, orm);
+#if defined(FLOOR) && !defined(CHEAP)
+	if (polish > 0.0) {
+		// Smoother than the floor under it.
+		EMISSION += polished(world_position, to_world * VIEW, to_world * safe_normalize(mix(NORMAL, normal, 0.35), VIEW), orm.g) * orm.r;
+	}
+#endif
 	NORMAL = normal;
 }

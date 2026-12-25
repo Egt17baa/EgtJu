@@ -8,9 +8,9 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 
 uniform float phase = 0.0;
 uniform float strength = 0.0;
-uniform float reach = 7.0;
-uniform vec3 far_color : source_color = vec3(0.45, 0.2, 1.0);
-uniform vec3 near_color : source_color = vec3(0.4, 0.8, 1.0);
+uniform float reach = 5.0;
+uniform vec3 far_color : source_color = vec3(0.5, 0.14, 1.0);
+uniform vec3 near_color : source_color = vec3(1.0, 0.55, 1.0);
 
 varying float glow;
 varying float closeness;
@@ -29,11 +29,11 @@ void vertex() {
 	float t = fract(phase * (0.55 + UV2.x * 0.5) + UV2.y);
 	float start = reach * (0.45 + 0.55 * UV2.x);
 	vec3 head = (MODELVIEW_MATRIX * vec4(place(NORMAL, t, start), 1.0)).xyz;
-	vec3 tail = (MODELVIEW_MATRIX * vec4(place(NORMAL, max(t - 0.075, 0.0), start), 1.0)).xyz;
+	vec3 tail = (MODELVIEW_MATRIX * vec4(place(NORMAL, max(t - 0.06, 0.0), start), 1.0)).xyz;
 	vec3 along = head - tail;
 	vec3 side = cross(along, head);
 	side = length(side) > 0.0001 ? normalize(side) : vec3(1.0, 0.0, 0.0);
-	float width = 0.011 + 0.0012 * -head.z;
+	float width = 0.007 + 0.0011 * -head.z;
 	VERTEX = mix(tail, head, UV.y) + side * (UV.x - 0.5) * 2.0 * width;
 	closeness = t;
 	glow = smoothstep(0.0, 0.25, t) * smoothstep(1.0, 0.93, t) * strength;

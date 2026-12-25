@@ -301,7 +301,8 @@ func _add_sentinel(to: Node3D, stands: Transform3D, power: float) -> Node3D:
 
 ## What is seen, already lit, and what stops the camera. room: the radius and the height of a round room like this one,
 ## for the reflections. eye: where the panorama was seen from.
-func _add_model(title: String, floor_half: float, eye: Vector3, room: Vector2) -> void:
+func _add_model(title: String, floor_half: float, eye: Vector3, room: Vector2,
+		more: Dictionary[StringName, Variant] = {}) -> void:
 	_forget_others(title)
 	var paths: Array[String] = _paths(title)
 	var surroundings: Texture2D = _take(paths[1])
@@ -310,14 +311,16 @@ func _add_model(title: String, floor_half: float, eye: Vector3, room: Vector2) -
 	environment = look.environment
 	_model = (_take(paths[0]) as PackedScene).instantiate()
 	add_child(_model)
-	look.dress(_model, {
+	var values: Dictionary[StringName, Variant] = {
 		&"surroundings": surroundings,
 		&"surroundings_eye": eye,
 		&"room_size": room,
 		&"floor_light": _take(paths[2]),
 		&"floor_flow": _take(paths[3]),
 		&"floor_half": floor_half,
-	})
+	}
+	values.merge(more, true)
+	look.dress(_model, values)
 	if ResourceLoader.exists(paths[4]):
 		var blocker: CollisionShape3D = CollisionShape3D.new()
 		blocker.shape = _take(paths[4])

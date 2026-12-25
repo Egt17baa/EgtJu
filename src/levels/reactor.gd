@@ -11,6 +11,17 @@ const CORE_NOISE_B: Texture2D = preload("res://assets/godot_tps_demo/textures/co
 
 const CORE_POSITION: Vector3 = Vector3(0.0, 12.54, -19.0)
 const CORE_RADIUS: float = 4.2
+## The floor is polished, and shows the core. See room.gdshaderinc.
+const POLISH: float = 1.0
+const CORE_MIRRORED: Color = Color(1.0, 0.52, 0.14)
+## From the middle of the core, where its gold ends in the lines of the floor.
+const WARM_LINES: Vector2 = Vector2(20.0, 33.0)
+## The lamp over the fight, and what is seen of its light.
+const WORK_LAMP: Vector3 = Vector3(0.0, 22.0, 11.0)
+const WORK_SHAFT: Color = Color(0.05, 0.085, 0.11)
+const WALL_SHAFT: Color = Color(0.03, 0.13, 0.2)
+## The bays of the walls that have a lamp, in degrees from the south, on both sides.
+const LIT_BAYS: Array[float] = [11.0, 32.0, 87.5, 109.0, 131.0]
 const AMBER: Color = Color(1.0, 0.55, 0.22)
 const CYAN: Color = Color(0.3, 0.85, 1.0)
 
@@ -89,7 +100,12 @@ var _shot: StringName = &""
 
 func _ready() -> void:
 	bounds = AABB(Vector3(-ROOM_RADIUS, -1.0, -ROOM_RADIUS), Vector3(ROOM_RADIUS * 2.0, HEIGHT, ROOM_RADIUS * 2.0))
-	_add_model("reactor", 36.0, Vector3(0.0, 3.0, 6.0), Vector2(33.0, 28.0))
+	_add_model("reactor", 36.0, Vector3(0.0, 3.0, 6.0), Vector2(33.0, 28.0), {
+		&"polish": POLISH,
+		&"ball": Vector4(CORE_POSITION.x, CORE_POSITION.y, CORE_POSITION.z, CORE_RADIUS),
+		&"source": Vector2(CORE_POSITION.x, CORE_POSITION.z),
+		&"warm_reach": WARM_LINES,
+	})
 	_add_lights()
 	_add_core()
 	_add_dust()
@@ -132,8 +148,14 @@ func _add_lights() -> void:
 	# From the core, a little higher than it really is, so that shadows are not endless.
 	look.key.look_at_from_position(Vector3(0.0, 19.0, -19.0), Vector3(0.0, 0.0, 6.0))
 	_core_lamp = look.add_lamp(CORE_POSITION + Vector3(0.0, 0.0, 3.0), AMBER.lerp(Color.WHITE, 0.25), CORE_LAMP_ENERGY, 48.0)
+	var bays: Array[Transform3D] = []
 	for side: float in [-1.0, 1.0] as Array[float]:
+		for degrees: float in LIT_BAYS:
+			var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(side * degrees))
+			bays.append(Transform3D(Basis.from_scale(Vector3(1.0, 12.5, 1.0)), out * 34.5 + Vector3.UP * 16.6))
 		look.add_lamp(Vector3(side * 21.0, 9.0, -9.0), CYAN, 3.0, 30.0)
+	look.add_shafts(bays, Vector2(0.7, 2.3), WALL_SHAFT)
+	look.add_shafts([Transform3D(Basis.from_scale(Vector3(1.0, WORK_LAMP.y, 1.0)), WORK_LAMP)], Vector2(3.0, 9.0), WORK_SHAFT)
 	# Behind the player when looking at the core, to tell the characters from the dark.
 	look.add_lamp(Vector3(0.0, 14.0, 26.0), Color(0.9, 0.95, 1.0), 8.0, 50.0)
 
@@ -157,7 +179,9 @@ func _add_core() -> void:
 	add_child(core)
 
 	_halo_material.shader = HALO_SHADER
+	_halo_material.set_shader_parameter(&"noise", CORE_NOISE_A)
 	_halo_material.set_shader_parameter(&"core_radius", CORE_RADIUS)
+	_halo_material.set_shader_parameter(&"size", HALO_SIZE)
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2.ONE * CORE_RADIUS * HALO_SIZE
 	quad.material = _halo_material
@@ -297,6 +321,7 @@ func _shine() -> void:
 	var light: float = 1.0 if _shot.is_empty() else FACE_LIGHT if _shot == &"vega_face" else SHOT_LIGHT
 	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep) * mains, (1.0 - 0.35 * weak) * mains)
 	look.lose_fire(_seen_sleep)
+	look.set_value(&"ball_light", CORE_MIRRORED * CORE_ENERGY * fire)
 	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * weak) * mains
 	look.key.light_color = AMBER.lerp(Color.WHITE, 0.9).lerp(ASLEEP_KEY, _seen_sleep)
 

@@ -6,9 +6,10 @@ around the room, but its core, which was in the middle, moves to CORE_Z."""
 import numpy as np
 
 from . import mesh
-from .bake import Emitters
+from .bake import Emitters, Tracer
 from .gltf import Part, scaling, translation, turn
-from .pieces import BACKING, FLOOR, add_glowing, block, box_around, kit, loose, panel, placed, sheet, sphere, standing, wall_light
+from .pieces import (BACKING, FLOOR, add_glowing, block, box_around, kit, loose, panel, placed, ribbon, sheet, sphere,
+                     standing, wall_light)
 
 CORE_Z = -19.0
 #: The arms and their sphere are bigger than in the demo, from this height.
@@ -30,8 +31,8 @@ PANORAMA_EYE = (0.0, 3.0, 6.0)
 #: Where lamps out of sight light the walls, in degrees from the south, and how much. Next to the
 #: core the machines are darker and have their back to it.
 WASHED = ((20, 1.0), (42, 1.0), (64, 1.0), (86, 1.3), (108, 2.0), (130, 2.2), (150, 2.0))
-WASH_LIGHT = np.array([0.55, 0.85, 1.0]) * 3.0
-CORE_LIGHT = np.array([1.0, 0.40, 0.08]) * 30.0
+WASH_LIGHT = np.array([0.28, 0.74, 1.0]) * 13.0
+CORE_LIGHT = np.array([1.0, 0.47, 0.10]) * 40.0
 
 ARM_PIECES = ("Reactor_emitter_", "reactor_smallemitter", "reactor_120_UpperEmitterCeilingHousing")
 CORE_PIECES = ("REACTOR_CENTER", "core_120_innercore", "FLOOR_core_120",
@@ -47,18 +48,49 @@ LIGHTER = {"Reactor_emitter_lower": 0.45, "Reactor_emitter_upper": 0.4, "prop_re
 LEFT_OUT = ("FLOOR_120_ReactorEntrancePlatform.002", "reactor_120_entranceplatform_decopipes.003",
             "prop_reactorcylinderextended.001", "prop_reactorcylinder.003", "reactor_ReactorPillar.001")
 
+#: What changes here from the finish of the same materials in the other levels: cleaner paint, that shines more.
+RESTYLED = {
+    "tile_painted_gun_metal": dict(tint=(0.70, 0.84, 1.0), used=0.35, roughness=0.72),
+    "trim_misc_1": dict(tint=(0.74, 0.86, 1.0), used=0.4), "trim_misc_2": dict(tint=(0.74, 0.86, 1.0), used=0.4),
+    "tile_tech_panels": dict(tint=(0.70, 0.82, 1.0), used=0.25), "tile_default_metal": dict(tint=(0.74, 0.86, 1.0), used=0.4),
+    "tile_tech_panels_color": dict(tint=(0.78, 0.9, 1.0), used=0.15, faded=0.1), "reactor_emitter": dict(used=0.4),
+    "reactor_cylinder": dict(used=0.4, faded=0.05), "tile_rivet_panels": dict(used=0.2, faded=0.5),
+    "MI_Trim_02": dict(tint=(0.66, 0.86, 1.0), used=0.4),
+}
+#: Materials of this room alone: which one they come from, and what changes.
+OWN = {
+    "deck_plate": ("tile_simple_floor", dict(tint=(0.47, 0.50, 0.55), metallic=0.35, roughness=0.6, used=0.5)),
+    "deck_dark": ("tile_simple_floor", dict(tint=(0.30, 0.33, 0.38), metallic=0.3, roughness=0.5, used=0.4)),
+    "deck_trim": ("trim_misc_1", dict(tint=(0.42, 0.50, 0.62), used=0.5)),
+}
+
 #: From the pit outwards: width, material, part of the texture (u0, v0, u1, v1) and length of each panel.
 FLOOR_BANDS = (
-    (0.30, "trim_misc_1", (0.0, 0.885, 1.0, 0.915), 6.0),
-    (3.60, "MI_Trim_01", (0.0, 0.512, 1.0, 0.925), 8.6),
-    (0.30, "trim_misc_1", (0.0, 0.885, 1.0, 0.915), 6.0),
-    (1.10, "tile_scifi_floor_panel", (0.0, 0.0, 1.0, 0.5), 2.2),
-    (0.30, "trim_misc_1", (0.0, 0.885, 1.0, 0.915), 6.0),
-    (4.20, "tile_simple_floor", (0.0, 0.0, 1.0, 1.0), 4.2),
-    (0.22, "trim_misc_1", (0.0, 0.885, 1.0, 0.905), 6.0),
-    (0.12, "floor_light", None, 6.0),
-    (0.22, "trim_misc_1", (0.0, 0.885, 1.0, 0.905), 6.0),
+    (0.30, "deck_trim", (0.0, 0.885, 1.0, 0.915), 6.0),
+    (3.60, "deck_dark", (0.0, 0.0, 1.0, 1.0), 3.6),
+    (0.30, "deck_trim", (0.0, 0.885, 1.0, 0.915), 6.0),
+    (1.10, "deck_plate", (0.0, 0.0, 1.0, 0.3), 4.2),
+    (0.30, "deck_trim", (0.0, 0.885, 1.0, 0.915), 6.0),
+    (4.20, "deck_plate", (0.0, 0.0, 1.0, 1.0), 4.2),
+    (0.20, "deck_trim", (0.0, 0.885, 1.0, 0.905), 6.0),
+    (0.16, "deck_dark", (0.0, 0.0, 1.0, 0.04), 3.6),
+    (0.20, "deck_trim", (0.0, 0.885, 1.0, 0.905), 6.0),
 )
+BANDS_WIDTH = sum(band[0] for band in FLOOR_BANDS)
+
+#: Of the channel of the lines of light, on the walls and on the floor.
+WALL_CHANNEL, FLOOR_CHANNEL, COLLAR_CHANNEL = 0.30, 0.17, 0.24
+#: Where the pillars of the walls are, in degrees from the south, on both sides,
+#: and how far their lines are from their middle.
+PILLARS = (0.0, 22.0, 42.0, 78.0, 97.5, 142.0, 162.0)
+PILLAR_HALF = 3.1
+#: Where the arms that hold the core point from it, and how far from its middle they wear a collar of light.
+ARM_WAYS = ((0.74, -0.52, 0.43), (-0.74, -0.52, 0.43), (0.0, -0.52, -0.86), (0.0, 0.46, 0.89), (0.77, 0.46, -0.45),
+            (-0.77, 0.46, -0.45))
+COLLARS = (4.75, 6.8)
+#: The ones on the floor that go to the core, in degrees around it, and from where to where.
+SPOKES = (4.6, 19.0, 36.0, 53.0)
+SPOKES_FROM, SPOKES_TO = 18.3, 48.0
 
 #: Low cover: the pieces of the props file, then x, y, z and the turn in degrees.
 COVER = (
@@ -109,6 +141,66 @@ def _floor():
             parts.append(part.keep(np.hypot(centers[:, 0], centers[:, 2]) < WALL_RADIUS))
             radius += width
     return parts
+
+
+def _neon(parts):
+    """The lines of light: they frame the walls, and on the floor they go round the core and to it."""
+    tracer = Tracer(np.concatenate([part.p[part.tris] for part in parts]))
+    lines = []
+
+    def wall(degrees, heights):
+        angle, heights = np.broadcast_arrays(np.radians(degrees), np.asarray(heights, float))
+        out = np.stack([np.sin(angle), 0 * angle, np.cos(angle)], 1)
+        found = tracer.hit(out * 29.5 + np.outer(heights, [0, 1, 0]), out)
+        far = np.where(found["primID"] >= 0, 29.5 + found["tfar"], 99.0)
+        return out * (far - 0.04)[:, None] + np.outer(heights, [0, 1, 0]), -out, far
+
+    # Up both edges of each pillar.
+    heights = np.linspace(6.7, 15.7, 10)
+    for middle in PILLARS:
+        for side in {1, -1} if middle else {1}:
+            for edge in (-1, 1):
+                p, n, far = wall(side * middle + edge * PILLAR_HALF, heights)
+                if np.ptp(far) < 0.8:
+                    lines.append(ribbon(p, n, WALL_CHANNEL))
+    # Along the top of the low wall, where nothing is in front of it.
+    degrees = np.arange(-180.0, 180.0, 0.5)
+    p, n, far = wall(degrees, np.full(len(degrees), 5.05))
+    good = np.abs(far - np.median(far)) < 0.25
+    for run in np.split(np.arange(len(degrees)), np.flatnonzero(np.diff(good.astype(int))) + 1):
+        if good[run[0]] and len(run) > 6:
+            lines.append(ribbon(p[run], n[run], WALL_CHANNEL * 0.8))
+
+    # Around the arms, close to what they hold.
+    turns = np.linspace(0.0, 2 * np.pi, 25)
+    for way in ARM_WAYS:
+        way = np.array(way) / np.linalg.norm(way)
+        side = np.cross(way, (0.0, 1.0, 0.0))
+        side /= np.linalg.norm(side)
+        out = np.outer(np.cos(turns), side) + np.outer(np.sin(turns), np.cross(way, side))
+        for far in COLLARS:
+            middle = np.array([0.0, CORE_HEIGHT, CORE_Z]) + way * far
+            found = tracer.hit(middle + out * 3.0, -out)
+            radius = np.percentile(3.0 - found["tfar"][found["primID"] >= 0], 80) + 0.04
+            lines.append(ribbon(middle + out * radius, out, COLLAR_CHANNEL))
+
+    up, center = np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.008, CORE_Z])
+    inside = lambda points: np.hypot(points[:, 0], points[:, 2]) < 32.0
+    for degrees in SPOKES:
+        for side in (-1, 1):
+            way = np.array([np.sin(np.radians(side * degrees)), 0.0, np.cos(np.radians(degrees))])
+            points = center + np.outer(np.arange(SPOKES_FROM, SPOKES_TO, 1.0), way)
+            points = points[inside(points)]
+            lines.append(ribbon(points, np.tile(up, (len(points), 1)), FLOOR_CHANNEL))
+    for ring in range(3):
+        radius = PIT_RADIUS + 0.6 + BANDS_WIDTH * (ring + 1) - 0.28
+        angles = np.radians(np.arange(-180.0, 180.5, 1.5))
+        points = center + np.stack([np.sin(angles), 0 * angles, np.cos(angles)], 1) * radius
+        keep = inside(points)
+        for run in np.split(np.arange(len(points)), np.flatnonzero(np.diff(keep.astype(int))) + 1):
+            if keep[run[0]] and len(run) > 2:
+                lines.append(ribbon(points[run], np.tile(up, (len(run), 1)), FLOOR_CHANNEL * 1.25))
+    return lines
 
 
 def _backing(parts):
@@ -192,7 +284,7 @@ def compose(core, props, kit_root):
     for names, x, y, z, degrees in COVER:
         parts += [part.transformed(translation(x, y, z) @ turn(degrees)) for part in _cover(props, names)]
     return (parts + placed(standing(kit(kit_root, "Prop_ItemHolder")), PEDESTAL)
-            + block("tile_painted_gun_metal", (-0.32, 0, 0.58), (0.32, 0.7, 1.22), 2.0))
+            + block("tile_painted_gun_metal", (-0.32, 0, 0.58), (0.32, 0.7, 1.22), 2.0) + _neon(parts))
 
 
 def solids(_core, props, _kit_root):
@@ -211,20 +303,20 @@ def solids(_core, props, _kit_root):
 def emitters(parts, surfaces):
     """What lights the bake: the core, lamps out of sight and everything that glows."""
     result = Emitters()
-    result.add(sphere(np.array([0, CORE_HEIGHT, CORE_Z]), CORE_RADIUS), CORE_LIGHT, 40)
-    # Work lamps over the floor: neutral light, so that the fight can be read.
-    result.add(panel((0, 24, 12), 10, 8), np.array([0.86, 0.95, 1.0]) * 7.5, 24)
-    # Each side of the room has the blue of its column, against the orange of the core.
+    result.add(sphere(np.array([0, CORE_HEIGHT, CORE_Z]), CORE_RADIUS), CORE_LIGHT, 48)
+    # One work lamp over the fight, smaller and stronger: it leaves the walls out, and its pool of light has an end.
+    result.add(panel((0, 23, 11), 6, 5), np.array([0.80, 0.93, 1.0]) * 24.0, 32)
+    # Each side of the room has the blue of its column, against the gold of the core.
     for side in (-1, 1):
-        result.add(panel((side * 24, 19, -9), 4, 4), np.array([0.12, 0.72, 1.0]) * 26.0, 24)
-        result.add(panel((side * 22, 21, 12), 5, 6), np.array([0.40, 0.78, 1.0]) * 11.0, 16)
-    # The far side, which only had the orange light of the core.
-    result.add(panel((0, 21, 27), 13, 2.5), np.array([0.30, 0.72, 1.0]) * 14.0, 24)
-    # The walls of both sides, which only had what fell from above, and the machines before them.
+        result.add(panel((side * 24, 19, -9), 3, 3), np.array([0.16, 0.64, 1.0]) * 34.0, 24)
+        result.add(panel((side * 24, 20, 13), 3, 5), np.array([0.24, 0.52, 1.0]) * 24.0, 20)
+    # The far side, which only had the light of the core.
+    result.add(panel((0, 21, 28), 12, 2.0), np.array([0.12, 0.46, 1.0]) * 26.0, 24)
+    # The walls, from above and between their pillars: light at their top, and calm behind the fight.
     for side in (-1, 1):
         for degrees, strength in WASHED:
             out = np.array([side * np.sin(np.radians(degrees)), 0.0, np.cos(np.radians(degrees))])
-            result.add(wall_light(out * 21.0 + np.array([0, 9.0, 0]), out, 7.0, 9.0), WASH_LIGHT * strength, 12)
+            result.add(wall_light(out * 25.0 + np.array([0, 13.0, 0]), out, 3.5, 4.0), WASH_LIGHT * strength, 12)
     add_glowing(result, parts, surfaces)
     return result
 

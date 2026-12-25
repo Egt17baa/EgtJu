@@ -19,7 +19,14 @@ const ARMOR_SPARKS: Color = Color(0.85, 0.72, 0.35)
 ## Of metal against metal: yellow, as nothing that attacks.
 const GRIND: Color = Color(1.0, 0.72, 0.28)
 
-const EXPLOSIONS: int = 10
+## How much of the color of a piece there is in what the vortex does to it.
+const LAUNCH_TINT: float = 0.25
+## Of the dust of the station: far from the smoke of the oil, that is 1.
+const DUST_DARK: float = 0.1
+## What hits something lower than this leaves its mark on the floor.
+const LOW_HIT: float = 0.9
+
+const EXPLOSIONS: int = 12
 const SHOCKWAVES: int = 10
 const BOLTS: int = 16
 const TRAILS: int = 8
@@ -253,36 +260,47 @@ func _on_absorbed(piece: Debris) -> void:
 
 
 func _on_launched(piece: Debris) -> void:
-	var color: Color = _tint(piece)
+	# Of the vortex, with something of the piece that it throws.
+	var color: Color = ORCHID.lerp(_tint(piece), LAUNCH_TINT)
 	var weight: float = piece.mass_value / Debris.MASSES[Debris.Kind.CAR]
-	(trails.next() as Trail).play(piece, color, 0.3 + 0.4 * weight)
+	(trails.next() as Trail).play(piece, color, 0.34 + 0.4 * weight)
 	var way: Vector3 = piece.linear_velocity.normalized()
 	if player.has_glove:
 		# The shot comes from the glove.
 		_ring(player.glove_position(), way, 0.55, color, 0.22)
 		if not Settings.data.reduce_flashes:
 			(bolts.next() as Lightning).play(player.glove_position(), piece.global_position, color, 0.03, 0.16)
-	_ring(piece.global_position, way, 0.8 + 0.7 * weight, color, 0.25)
-	_light(piece.global_position, color, 3.0, 6.0, 0.18)
+	_ring(piece.global_position, way, 0.9 + 0.8 * weight, color, 0.28)
+	# It goes that way, and the air and the dust of the floor go the other one.
+	_sparks(piece.global_position, way * 2.2, 0.8 + 0.5 * weight, ORCHID)
+	# Low, so that the robot is not lost in it.
+	remains.blow_smoke(player.global_position + Vector3.UP * 0.05, -way * Vector3(2.4, 0.0, 2.4), 2 + roundi(2.0 * weight), 0.26,
+			0.6, DUST_DARK)
+	_light(piece.global_position, ORCHID, 5.0 + 3.0 * weight, 8.0, 0.24)
 	shake.add(0.16 + 0.14 * weight)
 	# The same piece can be launched many times.
 	if not piece.impacted.is_connected(_on_impacted):
 		piece.impacted.connect(_on_impacted)
 
 
+## Matter first: hot metal that flies back, bounces and cools, dust, and the light of the sparks. The energy of the
+## vortex is only the ring around it.
 func _on_impacted(piece: Debris, target: Node3D, at: Vector3) -> void:
-	var color: Color = _tint(piece)
 	var weight: float = piece.mass_value / Debris.MASSES[Debris.Kind.CAR]
 	var back: Vector3 = at.direction_to(vortex.global_position)
 	shake.add((0.2 + 0.25 * weight) * _nearness(at))
+	_light(at, GRIND, 7.0 + 5.0 * weight, 8.0 + 3.0 * weight, 0.32)
+	_ring(at, back, 1.3 + 1.5 * weight, ORCHID.lerp(_tint(piece), LAUNCH_TINT), 0.32)
+	_sparks(at, back * 0.6 + Vector3.UP * 0.4, 1.0 + 0.8 * weight, GRIND)
 	if Enemy.of(target) != null:
 		# What matters is what it does to the metal: see _on_enemy_damaged().
-		_light(at, color, 2.0, 5.0, 0.15)
-		_ring(at, back, 0.7 + 0.5 * weight, color, 0.2)
 		return
-	_sparks(at, back * 0.7 + Vector3.UP * 0.4, 0.7 + 0.5 * weight, color)
-	_light(at, color, 5.0, 8.0, 0.25)
-	_ring(at, back, 1.6 + 1.6 * weight, color, 0.38)
+	remains.throw_metal(at, back * 0.5 + Vector3.UP * 0.5, 5.5 + 3.0 * weight, 8 + roundi(18.0 * weight), 2 + roundi(5.0 * weight),
+			1.5, 0.8 + 0.4 * weight)
+	remains.blow_smoke(at, back * 0.5, 2 + roundi(3.0 * weight), 0.4 + 0.35 * weight, 1.0, DUST_DARK)
+	var floor_at: Vector3 = _under(at)
+	if at.y - floor_at.y < LOW_HIT:
+		remains.burn(floor_at, Vector3.UP, 0.7 + 0.7 * weight, 1.0)
 	if weight > 0.5:
 		_strike_around(at, 2, 3.0)
 
@@ -371,12 +389,12 @@ func _on_enemy_died(enemy: Enemy, _at: Vector3) -> void:
 func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
 	var middle: Vector3 = enemy.global_position
 	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch, 1.0, enemy.wreck_paint)
-	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 1.5)
+	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 2.2)
 	shake.add(0.5 * _nearness(middle))
 	_crumble(func() -> void:
 		# Through it, and back from where it was hit.
-		remains.throw_metal(middle, push * 0.7 + Vector3.UP * 0.3, 8.5, 45, 14, 1.0)
-		remains.throw_metal(touch, Vector3.UP * 0.4 - push * 0.5, 6.0, 26, 8, 1.4)
+		remains.throw_metal(middle, push * 0.7 + Vector3.UP * 0.3, 8.5, 45, 14, 1.4)
+		remains.throw_metal(touch, Vector3.UP * 0.4 - push * 0.5, 6.0, 26, 8, 1.6)
 		remains.throw_cables(middle, push * 0.5 + Vector3.UP * 0.4, 6.5, 7))
 	_crumble(func() -> void:
 		remains.throw_oil(middle, push * 0.6 + Vector3.UP * 0.2, 6.5, 44, 1.2)
@@ -406,7 +424,7 @@ func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 	var way: Vector3 = Vector3(speed.x, 0.0, speed.z).limit_length(4.0) / 4.0
 	var place: Vector3 = at.origin
 	wreckage.break_up([&"body", &"shield_l", &"cannon", &"tank"] as Array[StringName], Drone.wreck_of(at), way, place, 0.7)
-	_grind(place, way + Vector3.UP * 0.8, 1.3)
+	_grind(place, way + Vector3.UP * 0.8, 1.7)
 	wreckage.touched.emit(place, 1.0)
 	shake.add(0.3 * _nearness(place))
 	_crumble(func() -> void:

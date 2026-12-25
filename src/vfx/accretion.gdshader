@@ -9,8 +9,8 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float strength = 0.0;
 uniform float spin = 0.0;
 uniform float heat = 0.0;
-uniform vec3 near_color : source_color = vec3(0.35, 0.85, 1.0);
-uniform vec3 far_color : source_color = vec3(0.45, 0.12, 1.0);
+uniform vec3 near_color : source_color = vec3(0.85, 0.35, 1.0);
+uniform vec3 far_color : source_color = vec3(0.36, 0.1, 1.0);
 
 void fragment() {
 	vec2 at = UV * 2.0 - 1.0;
@@ -23,6 +23,9 @@ void fragment() {
 	float arms = textureLod(noise, vec2(turn * 2.0 - wound + spin * 0.10, wound * 0.5 + spin * 0.22), 1.0).r;
 	float threads = textureLod(noise, vec2(turn * 5.0 - wound * 2.4 + spin * 0.2, wound + spin * 0.4), 0.0).r;
 	float gas = pow(smoothstep(0.42, 0.95, arms * 0.6 + threads * 0.52), 1.6);
+	// Fine lines in it, as of iron filings.
+	float lines = textureLod(noise, vec2(turn * 4.0 - wound * 4.2 + spin * 0.16, wound * 0.6 + spin * 0.3), 0.0).r;
+	gas = gas * 0.55 + pow(1.0 - abs(lines * 2.0 - 1.0), 7.0) * smoothstep(0.3, 0.7, arms) * 0.8;
 	float body = smoothstep(1.0, 0.55, r) * smoothstep(0.08, 0.3, r);
 	// A thin line marks the reach.
 	float reach = smoothstep(0.015, 0.0, abs(r - 0.985)) * 0.6 * (0.5 + arms);
