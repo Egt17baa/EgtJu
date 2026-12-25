@@ -10,9 +10,9 @@ enum Attack { SLAM, SWEEP }
 const SIZE: float = 1.9
 ## What it needs around it to pass.
 const BOSS_CLEARANCE: float = 2.4
-const BOSS_HEALTH: float = 320.0
+const BOSS_HEALTH: float = 460.0
 ## More for each time that it comes back.
-const TIER_HEALTH: float = 0.25
+const TIER_HEALTH: float = 0.12
 const PLATE_HEALTH: float = 55.0
 ## Of a hit on a plate, what gets to the metal behind.
 const PLATE_SHARE: float = 0.3

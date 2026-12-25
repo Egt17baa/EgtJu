@@ -62,7 +62,8 @@ func test_its_health_comes_from_the_level_and_grows_with_each_one() -> void:
 	_session.director.wave = 15
 	var third: Miniboss = _boss()
 	check_eq(third.tier, 3)
-	check(third.max_health > Miniboss.BOSS_HEALTH * 1.3, "%.0f" % third.max_health)
+	check_near(third.max_health, Miniboss.BOSS_HEALTH * (1.0 + 2.0 * Miniboss.TIER_HEALTH), 0.01)
+	check(third.max_health > Miniboss.BOSS_HEALTH * 1.2, "%.0f" % third.max_health)
 	_teardown()
 
 

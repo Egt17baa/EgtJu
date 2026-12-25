@@ -34,6 +34,8 @@ func test_the_blackout_halves_the_lamps_and_lights_up_the_enemies() -> void:
 	_begin(&"blackout")
 	await _ticks(int(WaveEvents.BLACKOUT_SECONDS * 60.0) + 10)
 	check_near(drone.lights, WaveEvents.ENEMY_LIGHTS)
+	var seen: Variant = (drone.get("_skin") as GeometryInstance3D).get_instance_shader_parameter(&"power")
+	check_eq(seen, WaveEvents.ENEMY_LIGHTS, "on its metal too")
 	var later: Drone = _session.spawn_enemy(&"drone", Vector3(3, 3, -10))
 	check_near(later.lights, WaveEvents.ENEMY_LIGHTS, 0.001, "also the ones that come later")
 	var halos: Array = [drone, later].map(func(one: Drone) -> Node3D: return one.get_node_or_null("beacon"))
@@ -258,8 +260,12 @@ func test_a_gnat_is_weak_and_fast() -> void:
 	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(4, 3, -10))
 	check(gnat.is_gnat and gnat.max_health < drone.max_health * 0.5, "weak")
 	check(gnat.shot_damage < drone.shot_damage, "and hits less")
+	# From far away, with nobody aiming: straight to the player, as fast as they go.
+	for one: Drone in [gnat, drone] as Array[Drone]:
+		one.can_fire = false
+		one.global_position += Vector3(0, 0, -17)
 	var fastest: Array[float] = [0.0, 0.0]
-	for i: int in 240:
+	for i: int in 90:
 		await tree.physics_frame
 		fastest = [maxf(fastest[0], gnat.velocity.length()), maxf(fastest[1], drone.velocity.length())]
 	check(fastest[0] > fastest[1] * 1.2, "fast: %s" % [fastest])
