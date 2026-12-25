@@ -36,7 +36,10 @@ func test_the_blackout_halves_the_lamps_and_lights_up_the_enemies() -> void:
 	check_near(drone.lights, WaveEvents.ENEMY_LIGHTS)
 	var later: Drone = _session.spawn_enemy(&"drone", Vector3(3, 3, -10))
 	check_near(later.lights, WaveEvents.ENEMY_LIGHTS, 0.001, "also the ones that come later")
+	var halos: Array = [drone, later].map(func(one: Drone) -> Node3D: return one.get_node_or_null("beacon"))
+	check(halos.all(func(halo: Node3D) -> bool: return halo != null and halo.visible), "a halo on each")
 	_events.finish()
+	check(halos.all(func(halo: Node3D) -> bool: return halo != null and not halo.visible), "gone")
 	check_near(drone.lights, 1.0)
 	_teardown()
 

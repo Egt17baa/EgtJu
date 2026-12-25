@@ -31,6 +31,8 @@ const RAIN_ENEMY_DAMAGE: float = 40.0
 ## How far from the player the ones that are meant for them fall, at most.
 const RAIN_NEAR: float = 3.0
 const RAIN_HEIGHT: float = 14.0
+## Seen larger on its way than it is, to be seen coming.
+const RAIN_SEEN: float = 2.0
 const RAIN_KINDS: Array[Debris.Kind] = [Debris.Kind.CARGO, Debris.Kind.CAR]
 
 
@@ -52,7 +54,6 @@ var session: GameSession
 ## What is on now: one of WaveDirector.EVENTS, or nothing.
 var current: StringName = &""
 
-var _is_suspended: bool = false
 var _gravity: float = 0.0
 var _is_light: bool = false
 var _rain_time: float = 0.0
@@ -89,7 +90,6 @@ func _physics_process(delta: float) -> void:
 func finish(is_at_once: bool = false) -> void:
 	_set_gravity(false)
 	current = &""
-	_is_suspended = false
 	for enemy: Enemy in session.enemies:
 		_light_up(enemy, false)
 	for one: Falling in _falling:
@@ -117,7 +117,7 @@ func _on_wave_started(_n: int) -> void:
 
 
 func _on_enemy_spawned(enemy: Enemy) -> void:
-	if current == &"blackout" and not _is_suspended:
+	if current == &"blackout":
 		_light_up(enemy, true)
 
 
@@ -168,7 +168,6 @@ static func beacon_mesh() -> Mesh:
 func _on_pause_changed(paused: bool) -> void:
 	if current.is_empty():
 		return
-	_is_suspended = paused
 	if current == &"low_gravity":
 		_set_gravity(not paused)
 	elif current == &"blackout":
@@ -195,8 +194,7 @@ func _fade_lamps(delta: float) -> void:
 	var reactor: Reactor = session.arena as Reactor
 	if reactor == null:
 		return
-	var is_dim: bool = current == &"blackout" and not _is_suspended
-	reactor.blackout = move_toward(reactor.blackout, 1.0 if is_dim else 0.0, delta / BLACKOUT_SECONDS)
+	reactor.blackout = move_toward(reactor.blackout, 1.0 if current == &"blackout" else 0.0, delta / BLACKOUT_SECONDS)
 
 
 func _rain(delta: float) -> void:
@@ -255,5 +253,6 @@ func _fall(delta: float) -> void:
 func _pose(one: Falling) -> void:
 	var part: float = minf(one.time / one.seconds, 1.0)
 	var basis: Basis = Basis(Vector3(1, 0, 1).normalized(), (1.0 - part) * 2.0)
+	basis = basis.scaled(Vector3.ONE * lerpf(RAIN_SEEN, 1.0, part * part * part))
 	one.view.global_transform = Transform3D(basis,
 			one.at + Vector3.UP * (one.height * (1.0 - part * part) + 0.5)) * one.placement
