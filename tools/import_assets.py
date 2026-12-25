@@ -43,7 +43,8 @@ They are not as the authors published them. For Vórtice, tools/import_assets.py
 in another way, simplified, cut and merged them, changed some colors and finishes, reduced the textures, left out the
 animations that are not used and computed a new light for the rooms, which is in their vertices and in
 floor_light.png, floor_flow.png and surroundings.hdr. The robots in the folder enemies are made with parts
-of the red robot by tools/build_enemies.gd. No code of the demo is included.
+of the red robot by tools/build_enemies.gd. Those that move the player, in the folder characters, are its joints and
+its hands, that tools/build_characters.py took out of the robot of the player. No code of the demo is included.
 
 audio/menu_music.ogg is menu/menu_intro_music.ogg as it was published. The other .ogg files are parts of it (menu_*)
 and of level/level_music.ogg (level_*), cut on the bar so that they can be repeated, a little quieter and encoded
