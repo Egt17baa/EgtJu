@@ -4,6 +4,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 // of light while gravity bends it: that gives the shadow, the ring of light around
 // it, the disc folded over the top and the bent background, all at once.
 // Lengths are measured in radii of the event horizon.
+// With little load it is a lens with a thin ring; the disc, its filaments and the jets of its poles come with it.
 // Without DISTORTION it does not read the screen, and the background stays as is.
 //VARIANT
 
@@ -22,10 +23,12 @@ uniform float disk_outer = 6.0;
 uniform float spin = 0.0;
 // 0 calm, 1 about to burst.
 uniform float heat = 0.0;
+// How much of the load that it can hold it has, from 0 to 1.
+uniform float charge = 0.0;
 uniform vec3 disk_normal = vec3(0.0, 1.0, 0.0);
-uniform vec3 inner_color : source_color = vec3(0.75, 0.93, 1.0);
-uniform vec3 middle_color : source_color = vec3(0.75, 0.25, 1.0);
-uniform vec3 outer_color : source_color = vec3(0.25, 0.12, 1.0);
+uniform vec3 inner_color : source_color = vec3(0.86, 0.9, 1.0);
+uniform vec3 middle_color : source_color = vec3(0.62, 0.16, 1.0);
+uniform vec3 outer_color : source_color = vec3(1.0, 0.08, 0.62);
 
 varying flat vec3 center;
 
@@ -45,18 +48,34 @@ vec4 disk(vec3 at, vec3 normal, vec3 side, vec3 ray) {
 	float across = (r - DISK_INNER) / (disk_outer - DISK_INNER);
 	vec3 front = cross(normal, side);
 	float turn = atan(dot(at, front), dot(at, side)) / TAU;
-	// Arms wound into a spiral, in two layers that turn at different speeds.
+	// Arms wound into a spiral, in two layers that turn at different speeds. The fine one is stretched into filaments.
 	float arms = textureLod(noise, vec2(turn * 2.0 + log(r) * 0.55 + spin * 0.32, r * 0.17), 0.0).r;
-	float threads = textureLod(noise, vec2(turn * 3.0 + log(r) * 0.8 + spin * 0.55, r * 0.62), 0.0).r;
-	float gas = smoothstep(0.22, 0.78, arms * 0.55 + threads * 0.6);
-	float edge = smoothstep(0.0, 0.06, across) * pow(1.0 - across, 1.4);
-	vec3 color = mix(inner_color, middle_color, smoothstep(0.0, 0.3, across));
-	color = mix(color, outer_color, smoothstep(0.35, 0.8, across));
-	color = mix(color, vec3(1.0, 0.75, 0.95), heat * 0.6);
+	float threads = textureLod(noise, vec2(turn * 1.0 + log(r) * 0.8 + spin * 0.55, r * 1.15), 0.0).r;
+	float gas = smoothstep(0.25, 0.8, arms * 0.55 + threads * 0.55);
+	float filament = pow(1.0 - abs(threads * 2.0 - 1.0), 5.0);
+	float edge = smoothstep(0.0, 0.05, across) * pow(1.0 - across, 1.3);
+	vec3 color = mix(inner_color, middle_color, smoothstep(0.0, 0.24, across));
+	color = mix(color, outer_color, smoothstep(0.35, 0.95, across));
+	color = mix(color, vec3(1.0, 0.7, 0.95), heat * 0.5 * (1.0 - across));
 	// The side that comes towards the camera shines more.
 	float approach = dot(normalize(cross(normal, at)), -ray);
-	float power = edge * (0.25 + gas * 1.5) * (1.0 + approach * 0.65) * (1.0 + heat * 0.3);
-	return vec4(color * power * mix(1.7, 0.9, across), clamp(edge * (0.2 + gas) * 1.5, 0.0, 0.94));
+	float power = edge * (0.08 + gas * 1.1 + filament * 1.5) * (1.0 + approach * 0.7) * (0.35 + 0.65 * charge) * (1.0 + heat * 0.3);
+	return vec4(color * power * mix(1.9, 1.15, across), clamp(edge * (0.15 + gas) * 1.6 * (0.35 + 0.65 * charge), 0.0, 0.96));
+}
+
+// What leaves by the poles: two thin beams, that end in nothing.
+vec3 jets(vec3 eye, vec3 ray, vec3 normal) {
+	vec3 across = cross(ray, normal);
+	float miss = abs(dot(eye, across)) / max(length(across), 0.05);
+	// Where the ray passes nearest to the axis, on the axis.
+	float b = dot(ray, normal);
+	float height = (dot(eye, normal) - b * dot(eye, ray)) / max(1.0 - b * b, 0.05);
+	float far = abs(height);
+	float wide = 0.16 + far * 0.05;
+	float beam = exp(-miss * miss / (wide * wide)) + 0.22 * exp(-miss / (wide * 3.0));
+	float knots = 0.65 + 0.35 * sin(far * 2.4 - spin * 9.0);
+	return mix(inner_color, middle_color, smoothstep(1.5, 5.0, far)) * beam * knots
+			* smoothstep(1.2, 2.6, far) * smoothstep(EXTENT * 0.92, 3.0, far);
 }
 
 void fragment() {
@@ -104,7 +123,13 @@ void fragment() {
 	// The last orbit of light, right at the edge of the shadow.
 	float past = impact - SHADOW;
 	float ring = exp(-abs(past - 0.12) * 7.0) + 0.16 * exp(-past * 1.3) * step(0.0, past);
-	light += mix(inner_color, middle_color, 0.35) * ring * (1.5 + heat * 0.7) * (1.0 - cover);
+	light += mix(inner_color, middle_color, 0.3) * ring * (0.8 + 0.8 * charge + heat * 0.7) * (1.0 - cover);
+	float blow = smoothstep(0.45, 1.0, charge);
+	if (blow > 0.0 && !fell) {
+		vec3 jet = jets(eye, ray, normal) * blow * (1.1 + heat * 0.5);
+		light += jet;
+		cover = clamp(cover + max(jet.r, jet.b) * 0.7, 0.0, 1.0);
+	}
 
 	float fade = 1.0 - smoothstep(0.34, 0.8, impact / EXTENT);
 	if (fell) {
@@ -118,8 +143,8 @@ void fragment() {
 					* vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * 0.5;
 			back = textureLod(screen, clamp(SCREEN_UV + vec2(shift.x, -shift.y), 0.0, 1.0), 0.0).rgb;
 		}
-		// Light bent this much is stretched thin.
-		back *= mix(1.0, 0.55, smoothstep(5.0, SHADOW, impact));
+		// Light bent this much is stretched thin. With a load, less of it gets out from further.
+		back *= mix(1.0, 0.45, smoothstep(5.0, SHADOW, impact)) * mix(1.0, 0.5, charge * smoothstep(7.0, 3.0, impact));
 		light += back * (1.0 - cover) * fade;
 		cover = max(cover, fade);
 #else

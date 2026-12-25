@@ -24,10 +24,16 @@ void vertex() {
 }
 
 void fragment() {
-	float off = clamp(abs(UV.x - 0.5) * 2.0, 0.0, 1.0);
+	float off = (UV.x - 0.5) * 2.0;
+	float edge = clamp(abs(off), 0.0, 1.0);
 	float strands = texture(noise, vec2(UV.x * 0.55, UV.y * 0.25 - slide)).r;
-	float halo = pow(1.0 - off, 1.6) * smoothstep(0.25, 0.75, strands + UV.y * 0.35);
-	float core = smoothstep(0.3, 0.0, off) * UV.y;
-	ALBEDO = (color * halo * 1.5 + vec3(0.9, 0.95, 1.0) * core) * UV.y * UV.y * power * seen;
+	float halo = pow(1.0 - edge, 1.8) * smoothstep(0.25, 0.75, strands + UV.y * 0.35);
+	float core = smoothstep(0.24, 0.0, edge) * UV.y;
+	// Two threads that wind around it: it was in orbit.
+	float turn = UV.y * 15.0 - slide * 9.0;
+	float wide = 0.62 * (1.0 - 0.45 * UV.y);
+	float threads = smoothstep(0.13, 0.0, abs(off - sin(turn) * wide)) * (0.65 + 0.35 * cos(turn))
+			+ smoothstep(0.13, 0.0, abs(off + sin(turn) * wide)) * (0.65 - 0.35 * cos(turn));
+	ALBEDO = (color * (halo * 1.7 + threads * 0.9) + vec3(1.0, 0.94, 1.0) * core * 1.3) * UV.y * UV.y * power * seen;
 	ALPHA = cover(ALBEDO, 0.6);
 }

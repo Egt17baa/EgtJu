@@ -91,8 +91,9 @@ void vertex() {
 	size *= step(clock, about.y);
 	VERTEX = (VIEW_MATRIX * vec4(at + local * size, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
-	hot = more.z * exp(-t * 9.0);
 	tone = fract(seed * 13.7);
+	// The small ones and the thin ones cool first.
+	hot = min(more.z, 1.6) * exp(-t * (1.5 + 3.0 * tone));
 }
 
 void fragment() {
@@ -110,7 +111,7 @@ void fragment() {
 	METALLIC = 0.6;
 	ROUGHNESS = 0.42;
 #endif
-	// Yellow and dim: only what attacks is red.
-	EMISSION = vec3(1.0, 0.66, 0.22) * hot * 0.5;
+	// It comes out white-hot, turns to gold and goes out as amber: only what attacks is red.
+	EMISSION = mix(vec3(1.0, 0.5, 0.1), vec3(1.0, 0.86, 0.55), min(hot, 1.0)) * hot * hot * 2.4;
 #endif
 }

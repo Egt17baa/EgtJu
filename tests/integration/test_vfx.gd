@@ -28,7 +28,7 @@ func test_everything_is_drawn_while_loading() -> void:
 	await _setup(false)
 	for frame: int in 3:
 		check(not _vfx.is_warm, "still loading")
-		for part: String in ["_core", "_threads", "_swirl", "_light"] as Array[String]:
+		for part: String in ["_core", "_threads", "_swirl", "_streams", "_light"] as Array[String]:
 			check((_vfx.black_hole.get(part) as Node3D).is_visible_in_tree(), "frame %d: %s" % [frame, part])
 		for pool: EffectPool in _vfx.call("_pools") as Array[EffectPool]:
 			check(pool.playing() > 0, "frame %d: every kind of effect" % frame)
@@ -464,6 +464,75 @@ func test_the_hole_grows_with_the_load_and_clears_the_crosshair() -> void:
 		var size: float = camera.unproject_position(at).distance_to(
 				camera.unproject_position(at + camera.global_basis.x * full))
 		check(seen - size > Hud.LOAD_RADIUS, "at %.1f: %.0f px away, %.0f px large" % [pitch, seen, size])
+	_teardown()
+
+
+## Quiet with little in it, and a pleasure to fill.
+func test_the_hole_shows_its_load() -> void:
+	await _setup()
+	_player.intent.absorb = true
+	await _ticks(40)
+	var core: ShaderMaterial = _vfx.black_hole.get("_core_material")
+	var disc: float = core.get_shader_parameter(&"disk_outer")
+	var light: float = (_vfx.black_hole.get("_light") as OmniLight3D).light_energy
+	check((core.get_shader_parameter(&"charge") as float) < 0.1, "empty")
+	for i: int in 5:
+		_give(Debris.Kind.CAR)
+	await _ticks(90)
+	check((core.get_shader_parameter(&"charge") as float) > 0.9, "full")
+	check((core.get_shader_parameter(&"disk_outer") as float) > disc * 1.6, "a wider disc")
+	check((_vfx.black_hole.get("_light") as OmniLight3D).light_energy > light * 1.6, "and more light")
+	_teardown()
+
+
+func test_threads_of_light_reach_what_the_hole_holds() -> void:
+	await _setup()
+	var streams: Streams = _vfx.black_hole.get("_streams")
+	check(not streams.visible, "nothing at rest")
+	var pieces: Array[Debris] = []
+	for i: int in 3:
+		pieces.append(_give(Debris.Kind.SCRAP))
+	await _ticks(30)
+	check(streams.visible, "they are seen")
+	check_eq(streams.count(), 3, "one for each piece")
+	for i: int in 3:
+		var thread: Vector4 = streams.thread(i)
+		var at: Vector3 = Vector3(thread.x, thread.y, thread.z)
+		check(pieces.any(func(piece: Debris) -> bool: return piece.global_position.distance_to(at) < 0.5), "from the piece itself")
+	pieces[0].free()
+	await _ticks(30)
+	check_eq(streams.count(), 2, "a piece that is gone has none")
+	for i: int in Streams.MAX:
+		_give(Debris.Kind.SCRAP)
+	await _ticks(30)
+	check_eq(streams.count(), Streams.MAX, "there is a limit")
+	_vfx.black_hole.reset()
+	check(not streams.visible, "and they all go")
+	_teardown()
+
+
+func test_reduced_flashes_dim_the_threads() -> void:
+	await _setup()
+	_give(Debris.Kind.SCRAP)
+	var streams: Streams = _vfx.black_hole.get("_streams")
+	var powers: Array[float] = []
+	for soft: bool in [false, true] as Array[bool]:
+		_vfx.black_hole.is_soft = soft
+		await _ticks(40)
+		powers.append(streams.thread(0).w)
+	check(powers[1] < powers[0] * 0.6, "got %s" % [powers])
+	_teardown()
+
+
+## Matter first: a hit throws hot metal and lights the room, and its ring has the color of the vortex.
+func test_a_hit_throws_metal_and_light() -> void:
+	await _setup()
+	var piece: Debris = _give(Debris.Kind.CAR)
+	_vfx.lights.stop()
+	var splinters: int = _vfx.remains.splinters.count()
+	_vfx.call("_on_impacted", piece, null, Vector3(0, 1, -6))
+	check(_vfx.remains.splinters.count() > splinters, "metal")
+	check(_light_power() > 5.0, "light")
 	_teardown()
 
 

@@ -7,8 +7,8 @@ extends Node3D
 ## Radius of the event horizon, in metres, empty and full. The dark part looks
 ## 2.6 times larger, and the disc up to DISK_OUTER times.
 const EMPTY_RADIUS: float = 0.1
-const FULL_RADIUS: float = 0.2
-const DISK_OUTER: Vector2 = Vector2(5.0, 7.6)
+const FULL_RADIUS: float = 0.215
+const DISK_OUTER: Vector2 = Vector2(3.6, 7.8)
 ## Half the side of the quad, in radii: the same as in the shader.
 const EXTENT: float = 9.0
 ## From the center of the vortex, as the camera sees it: right, up and ahead.
@@ -20,6 +20,12 @@ const LEAN: float = 0.34
 const TILT: float = 0.03
 const GROW_RATE: float = 7.0
 const SPARK_COUNT: int = 150
+## Of its light, in the room and on the pieces: with a radius of 1 m, calm, and what the overload adds.
+const LIGHT: Vector2 = Vector2(16.0, 9.0)
+## Of the threads that reach the pieces, empty and full.
+const STREAM_POWER: Vector2 = Vector2(0.45, 1.0)
+## Where they end, in its disc, in radiuses.
+const STREAM_END: float = 3.2
 ## Turns of the floor swirl. It covers much of the screen, so it never spins fast
 ## enough to flicker: the hole itself shows the overload.
 const SWIRL_SPIN: float = 0.9
@@ -57,6 +63,7 @@ var _threads: MeshInstance3D
 var _thread_material: ShaderMaterial = VfxKit.material("inflow")
 var _swirl: MeshInstance3D
 var _swirl_material: ShaderMaterial = VfxKit.material("accretion")
+var _streams: Streams = Streams.new()
 var _light: OmniLight3D = OmniLight3D.new()
 
 
@@ -71,8 +78,9 @@ func _ready() -> void:
 	add_child(_threads)
 	_swirl = VfxKit.instance(VfxKit.plane(), _swirl_material)
 	add_child(_swirl)
-	_light.light_color = Color(0.62, 0.35, 1.0)
-	_light.omni_range = 9.0
+	add_child(_streams)
+	_light.light_color = Color(0.66, 0.24, 1.0)
+	_light.omni_range = 10.0
 	add_child(_light)
 	apply_quality(SettingsData.Quality.HIGH)
 	reset()
@@ -116,7 +124,9 @@ func swallow_player() -> void:
 func warm_up() -> void:
 	_presence = 1.0
 	_pull = 1.0
+	_load = 1.0
 	_update()
+	_streams.warm_up(center() + Vector3(1.5, 0.3, 0.0))
 	set_process(false)
 
 
@@ -128,6 +138,7 @@ func reset() -> void:
 	_gulp = 0.0
 	_death_time = -1.0
 	_update()
+	_streams.clear()
 
 
 func apply_quality(quality: SettingsData.Quality) -> void:
@@ -178,12 +189,16 @@ func _update() -> void:
 		_core_material.set_shader_parameter(&"radius", radius)
 		_core_material.set_shader_parameter(&"spin", _spin)
 		_core_material.set_shader_parameter(&"heat", heat)
+		_core_material.set_shader_parameter(&"charge", minf(_load, 1.0) if _death_time < 0.0 else 1.0)
 		_core_material.set_shader_parameter(&"disk_normal", normal)
 		_core_material.set_shader_parameter(&"disk_outer", lerpf(DISK_OUTER.x, DISK_OUTER.y, minf(_load, 1.0)))
 	_light.global_position = at + Vector3.UP * 0.6 - ahead * 0.4
-	_light.light_energy = radius * (7.0 + 6.0 * heat)
+	_light.light_energy = radius * (LIGHT.x + LIGHT.y * heat)
 	_light.visible = _core.visible
 
+	if is_processing():
+		var power: float = lerpf(STREAM_POWER.x, STREAM_POWER.y, minf(_load, 1.0)) * _presence if _death_time < 0.0 else 0.0
+		_streams.follow(at, radius * STREAM_END, power * (0.5 if is_soft else 1.0), get_process_delta_time())
 	_threads.visible = _pull > 0.02
 	if _threads.visible:
 		_threads.global_position = at

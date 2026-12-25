@@ -31,16 +31,16 @@ void vertex() {
 	vec3 velocity = normalize(NORMAL + aim) * speed * (0.25 + 0.75 * UV2.x);
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	vec3 head = (VIEW_MATRIX * vec4(place(origin, velocity, t), 1.0)).xyz;
-	vec3 tail = (VIEW_MATRIX * vec4(place(origin, velocity, max(t - 0.045, 0.0)), 1.0)).xyz;
+	vec3 tail = (VIEW_MATRIX * vec4(place(origin, velocity, max(t - 0.03 - 0.04 * UV2.x, 0.0)), 1.0)).xyz;
 	vec3 side = cross(head - tail, head);
 	side = length(side) > 0.0001 ? normalize(side) : vec3(1.0, 0.0, 0.0);
 	heat = 1.0 - t / life;
-	float width = (0.018 + 0.0017 * -head.z) * smoothstep(0.0, 0.3, heat);
+	float width = (0.013 + 0.0016 * -head.z) * smoothstep(0.0, 0.3, heat);
 	VERTEX = mix(tail, head, UV.y) + side * (UV.x - 0.5) * 2.0 * width;
 }
 
 void fragment() {
 	float across = 1.0 - abs(UV.x - 0.5) * 2.0;
-	ALBEDO = mix(color, vec3(1.0), heat * across * 0.8 * whitening(color)) * across * UV.y * heat * 3.0;
+	ALBEDO = mix(color, vec3(1.0), heat * across * 0.8 * whitening(color)) * across * UV.y * heat * 4.2;
 	ALPHA = cover(ALBEDO, 1.2);
 }
