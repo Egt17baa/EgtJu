@@ -443,6 +443,24 @@ func test_the_bodies_of_debris_are_as_large_as_ever() -> void:
 		check(absf(mean / HIT_RADII[kind] - 1.0) <= 0.05, "kind %d: %.3f m, and it was %.3f" % [kind, mean, HIT_RADII[kind]])
 
 
+## None of them floats nor sinks: what is seen of each one ends where its body does.
+func test_the_debris_rests_on_the_floor() -> void:
+	await _setup()
+	for index: int in Debris.VARIANTS.size():
+		var piece: Debris = Debris.create(Debris.VARIANTS[index]["kind"] as Debris.Kind, index)
+		# As the spawner leaves them, over the floor by a little.
+		piece.position = Vector3(index % 7 * 3.0 - 9.0, piece.size.y / 2.0 + 0.02, -6.0 - 3.0 * float(index > 6))
+		tree.root.add_child(piece)
+	await _frames(90)
+	for piece: Debris in Debris.active:
+		var title: String = Debris.VARIANTS[piece.variant]["model"]
+		for is_far: bool in [false, true] as Array[bool]:
+			var seen: AABB = piece.global_transform * piece.placement() * Debris.variant_mesh(piece.variant, is_far).get_aabb()
+			check(absf(seen.position.y) < 0.04, "%s: its lowest point is at %.3f m, far %s" % [title, seen.position.y, is_far])
+	_free_debris()
+	_teardown()
+
+
 ## Of the disc as large as its shadow, on average over all the directions: a quarter of its surface.
 func _mean_radius(shape: Shape3D) -> float:
 	var surface: float
