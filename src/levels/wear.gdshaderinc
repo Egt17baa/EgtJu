@@ -35,7 +35,8 @@ Laid lay(vec3 spot, vec3 normal, float metres) {
 }
 
 /// How small the texture is from there is told by the distance alone, in metres, and not by how it changes from
-/// a pixel to the next ones: much cheaper, and no line is seen where the axis changes.
+/// a pixel to the next ones: much cheaper, and no line is seen where the axis changes. What is seen edgeways has to
+/// say that it is further.
 float wear_lod(float away) {
 	return log2(max(away, 1.0)) + 0.5;
 }

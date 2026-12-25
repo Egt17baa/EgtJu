@@ -62,21 +62,24 @@ const float WEAR_PATCHES = 13.0;
 #ifdef RICH
 const float WEAR_NEAR = 8.0;
 const float WEAR_FAR = 18.0;
-const float WEAR_RELIEF = 0.28;
+// Little: on what is smooth, more of it breaks each highlight into specks, and shimmers.
+const float WEAR_RELIEF = 0.04;
 /// Its relief is only seen from nearer.
 const float RELIEF_FAR = 10.0;
 #else
 const float WEAR_NEAR = 6.0;
 const float WEAR_FAR = 13.0;
 #endif
+const float LEAST_FACING = 0.15;
 const vec3 BARE_METAL = vec3(0.25, 0.255, 0.265);
 const vec3 GRIME = vec3(0.045, 0.04, 0.036);
 /// How high on the walls the dirt of the floor climbs.
 const float FOOT = 0.9;
 
 /// Leaves the surface used: rougher and smoother in patches, chipped at its edges, and dirty
-/// where nobody cleans. bump: the relief of its texture. Returns what to add to the normal.
-vec3 use(inout vec3 albedo, inout vec3 orm, vec3 bump, vec3 place, vec3 plain, float away) {
+/// where nobody cleans. bump: the relief of its texture. facing: 1 if it is seen from the front, and 0 edgeways.
+/// Returns what to add to the normal.
+vec3 use(inout vec3 albedo, inout vec3 orm, vec3 bump, vec3 place, vec3 plain, float away, float facing) {
 	Laid laid = lay(place, plain, WEAR_METRES);
 #ifdef RICH
 	// From afar only the large stains are left: the same texture, much larger.
@@ -102,10 +105,12 @@ vec3 use(inout vec3 albedo, inout vec3 orm, vec3 bump, vec3 place, vec3 plain, f
 	vec4 wear = vec4(0.0, 0.5, 0.0, 0.3);
 	vec3 relief = vec3(0.0);
 	if (near > 0.0) {
-		wear = mix(wear, read_wear(laid.at, away), near);
+		// The floor is seen edgeways, where its marks are as tight as from further: sharper, it shimmers with each step.
+		float seen_from = away / max(facing, LEAST_FACING);
+		wear = mix(wear, read_wear(laid.at, seen_from), near);
 #ifdef RICH
 		if (away < RELIEF_FAR) {
-			relief = read_relief(laid, away) * (1.0 - smoothstep(RELIEF_FAR * 0.5, RELIEF_FAR, away)) * used;
+			relief = read_relief(laid, seen_from) * (1.0 - smoothstep(RELIEF_FAR * 0.5, RELIEF_FAR, away)) * used;
 		}
 #endif
 	}
@@ -227,7 +232,7 @@ void fragment() {
 #endif
 	mat3 to_world = mat3(INV_VIEW_MATRIX);
 #ifndef CHEAP
-	vec3 relief = use(albedo, orm, bump, world_position, to_world * NORMAL, -VERTEX.z);
+	vec3 relief = use(albedo, orm, bump, world_position, to_world * NORMAL, -VERTEX.z, dot(NORMAL, VIEW));
 #ifdef RICH
 	normal = safe_normalize(normal + (relief * to_world) * WEAR_RELIEF, VIEW);
 #endif
