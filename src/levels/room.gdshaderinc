@@ -59,12 +59,15 @@ const vec3 AFTER_FIRE = vec3(0.09, 0.15, 0.2);
 const float WEAR_METRES = 2.3;
 const float WEAR_PATCHES = 13.0;
 /// From here on, in metres from the camera, it fades until nothing is left.
-const float WEAR_NEAR = 9.0;
-const float WEAR_FAR = 24.0;
 #ifdef RICH
+const float WEAR_NEAR = 8.0;
+const float WEAR_FAR = 18.0;
 const float WEAR_RELIEF = 0.28;
 /// Its relief is only seen from nearer.
-const float RELIEF_FAR = 13.0;
+const float RELIEF_FAR = 10.0;
+#else
+const float WEAR_NEAR = 6.0;
+const float WEAR_FAR = 13.0;
 #endif
 const vec3 BARE_METAL = vec3(0.25, 0.255, 0.265);
 const vec3 GRIME = vec3(0.045, 0.04, 0.036);
@@ -74,10 +77,16 @@ const float FOOT = 0.9;
 /// Leaves the surface used: rougher and smoother in patches, chipped at its edges, and dirty
 /// where nobody cleans. bump: the relief of its texture. Returns what to add to the normal.
 vec3 use(inout vec3 albedo, inout vec3 orm, vec3 bump, vec3 place, vec3 plain, float away) {
-	Laid laid = lay(place, dFdx(place), dFdy(place), plain, WEAR_METRES);
+	Laid laid = lay(place, plain, WEAR_METRES);
+#ifdef RICH
 	// From afar only the large stains are left: the same texture, much larger.
 	vec4 stains = textureLod(wear_map, laid.at * (WEAR_METRES / WEAR_PATCHES) + 0.37, 2.0);
 	float patches = clamp((stains.g - 0.5) * 1.5 + 0.5, 0.0, 1.0);
+#else
+	// Medium, for phones, reads the texture only once, and only from near.
+	vec4 stains = vec4(0.0);
+	float patches = 0.5;
+#endif
 	float corner = clamp((1.0 - orm.r) * 1.7, 0.0, 1.0);
 #ifdef FLOOR
 	float foot = 0.0;
@@ -93,10 +102,10 @@ vec3 use(inout vec3 albedo, inout vec3 orm, vec3 bump, vec3 place, vec3 plain, f
 	vec4 wear = vec4(0.0, 0.5, 0.0, 0.3);
 	vec3 relief = vec3(0.0);
 	if (near > 0.0) {
-		wear = mix(wear, read_wear(laid), near);
+		wear = mix(wear, read_wear(laid.at, away), near);
 #ifdef RICH
 		if (away < RELIEF_FAR) {
-			relief = read_relief(laid) * (1.0 - smoothstep(RELIEF_FAR * 0.5, RELIEF_FAR, away)) * used;
+			relief = read_relief(laid, away) * (1.0 - smoothstep(RELIEF_FAR * 0.5, RELIEF_FAR, away)) * used;
 		}
 #endif
 	}

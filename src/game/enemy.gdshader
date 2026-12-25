@@ -168,11 +168,10 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS, clamp(orm.g * 0.75, 0.24, 0.55), naked);
 	METALLIC = mix(mix(orm.b * 0.6, 0.15, paint), 0.85, max(naked, steel));
 #ifndef WRECK
-	vec3 step_x = dFdx(place);
-	vec3 step_y = dFdy(place);
 	float near = 1.0 - smoothstep(wear_near * 0.5, wear_near, -VERTEX.z);
 	if (near > 0.0 && wear_near > 0.0) {
-		vec4 wear = read_wear(lay(place, step_x, step_y, cross(step_x, step_y), WEAR_METRES));
+		vec3 flat_normal = cross(dFdx(place), dFdy(place));
+		vec4 wear = read_wear(lay(place, flat_normal, WEAR_METRES).at, -VERTEX.z);
 		vec2 bump = texture(normal_map, UV).rg * 2.0 - 1.0;
 		float edge = clamp(length(bump) * 1.6 - 0.12, 0.0, 1.0);
 		// Only its edges lose the paint.
