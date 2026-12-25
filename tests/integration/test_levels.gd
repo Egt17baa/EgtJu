@@ -2,7 +2,7 @@ extends TestCase
 ## What every level of the campaign has to be: with room for everybody, without traps,
 ## with the shots of the story and light enough for a phone.
 
-const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor"]
+const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar"]
 ## The scene has to leave room for the characters: the budget of a view is 300 and 500,000.
 const MAX_SURFACES: int = 100
 const MAX_TRIANGLES: int = 340_000
@@ -36,6 +36,41 @@ func test_has_places_for_everybody() -> void:
 			check(not _hits_solid(marker.position, Level.BODY_RADIUS), "%s: %s is free" % [title, marker.position])
 			check(_level.can_reach(_ground(marker.position)), "%s: %s can be reached" % [title, marker.position])
 		_teardown()
+
+
+## The hangar is the largest place: there is room for more, and they come from everywhere.
+func test_the_hangar_is_larger_than_the_reactor() -> void:
+	const MORE: float = 1.6
+	const SECTORS: int = 8
+	await _setup(&"reactor")
+	var walkers: int = _free_places(Walker.CLEARANCE)
+	var boss: int = _free_places(Miniboss.BOSS_CLEARANCE)
+	_teardown()
+	await _setup(&"hangar")
+	check(_level is Hangar, "it is the hangar")
+	var wide: int = _free_places(Walker.CLEARANCE)
+	var widest: int = _free_places(Miniboss.BOSS_CLEARANCE)
+	print("free places, reactor and hangar: walkers %d and %d, the miniboss %d and %d" % [walkers, wide, boss, widest])
+	check(wide >= walkers * MORE, "walkers: %d places, and %d in the reactor" % [wide, walkers])
+	check(widest >= boss, "the miniboss: %d places, and %d in the reactor" % [widest, boss])
+	check(_level.enemy_spawns.size() >= 10, "%d places for enemies" % _level.enemy_spawns.size())
+	var middle: Vector2 = _ground(_level.bounds.get_center())
+	var sectors: Dictionary[int, bool] = {}
+	for marker: Marker3D in _level.enemy_spawns:
+		sectors[posmod(floori((_ground(marker.position) - middle).angle() / TAU * SECTORS), SECTORS)] = true
+	check(sectors.size() >= SECTORS - 1, "all around: in %d of %d sectors" % [sectors.size(), SECTORS])
+	_teardown()
+
+
+## Under the ship that stands on its legs one walks, fights and sees.
+func test_one_goes_under_the_hauler() -> void:
+	await _setup(&"hangar")
+	var under: Vector3 = Vector3(Hangar.HAULER.x, 0.0, Hangar.HAULER.y)
+	check(not _hits_solid(under, Miniboss.BOSS_CLEARANCE), "there is room")
+	check(_level.can_reach(_ground(under)), "it can be reached")
+	check(_level.is_inside(under + Vector3.UP), "scrap can be there")
+	check(not _level.is_inside(under + Vector3.UP * 6.0), "but not inside of the ship")
+	_teardown()
 
 
 func test_random_points_are_free_and_can_be_reached() -> void:
@@ -510,6 +545,10 @@ func _is_hidden(space: PhysicsDirectSpaceState3D, feet: Vector3, right: Vector3,
 		if space.intersect_ray(ray).is_empty():
 			return false
 	return true
+
+
+func _free_places(clearance: float) -> int:
+	return WalkGrid.new(_level.get_world_3d().direct_space_state, _level.player_start().origin, clearance).free_places.size()
 
 
 func _shown() -> int:

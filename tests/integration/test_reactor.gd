@@ -3,7 +3,8 @@ extends TestCase
 
 const ASSETS: String = "res://assets"
 const MAX_FILE: int = 50_000_000
-const MAX_ASSETS: int = 135_000_000
+## 135 MB, and the 25 more that the new designs can take.
+const MAX_ASSETS: int = 160_000_000
 const MAX_TEXTURE: int = 1024
 ## What holds the textures of many things.
 const MAX_ATLAS: int = 2048
