@@ -1,0 +1,317 @@
+extends TestCase
+## What the review of the special enemies found, and the rules that nothing held in place.
+
+const RECORD_PATH: String = "user://test_specials_review_record.cfg"
+## Somewhere out of everybody's way, to watch a charge without being in it.
+const AWAY: Vector3 = Vector3(0, 40, 0)
+
+var _main: Node
+var _session: GameSession
+var _player: Player
+var _vortex: Vortex
+var _settings: SettingsData
+
+
+# ---- The line of the hunter
+
+## The reviewer's: along the wall it went on far beyond its line, and ran into who was there.
+func test_it_is_not_carried_off_its_line_by_a_wall() -> void:
+	await _setup()
+	var hunter: Hunter = await _marked(Vector3(25, 0, -4), Vector3(29, 0, 6))
+	_player.teleport(Vector3(29, 0, 13))
+	check(not hunter.threatens(_player.global_position), "off the line")
+	await _until(func() -> bool: return hunter.state != Hunter.State.AIMING and hunter.state != Hunter.State.CHARGING, 300)
+	check_near(_session.health.current, HealthModel.MAX, 0.001, "nobody off the line is rammed")
+	check(hunter.global_position.z < 8.5, "it does not slide along the wall: %s" % hunter.global_position)
+	_teardown()
+
+
+## In every room, from many places and at many angles: it goes where the line says and no
+## further, and the line ends where it does.
+func test_the_line_is_where_it_goes_in_every_room() -> void:
+	for level: StringName in [&"reactor", &"dock", &"cargo_deck"] as Array[StringName]:
+		await _setup()
+		_session.go_to(level)
+		await _ticks(10)
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 5
+		var ground: WalkGrid = _session.ground()
+		var hunter: Hunter = _session.spawn_enemy(&"hunter", ground.nearest(Vector3.ZERO) + Vector3.UP)
+		await _until(func() -> bool: return hunter.state == Hunter.State.STALKING, 300)
+		var off: int = 0
+		var short: int = 0
+		for i: int in 80:
+			# Half of them from near a wall of the room, towards a place along it.
+			var from: Vector3 = ground.sample(rng, ground.nearest(Vector3(rng.randf_range(-40, 40), 0,
+					rng.randf_range(-40, 40))), 0.0, 6.0, Hunter.RADIUS)
+			if not from.is_finite():
+				continue
+			_player.teleport(AWAY)
+			hunter.state = Hunter.State.STALKING
+			hunter.velocity = Vector3.ZERO
+			hunter.global_position = from + Vector3.UP * Hunter.CENTER
+			hunter.reset_physics_interpolation()
+			var target: Vector3 = from + Vector3(rng.randf_range(-20, 20), 0, rng.randf_range(-20, 20))
+			_player.teleport(target)
+			hunter.call("_enter", Hunter.State.AIMING)
+			_player.teleport(AWAY)
+			var start: Vector3 = hunter.global_position
+			var way: Vector3 = hunter.get("_heading")
+			var reach: float = hunter.line_length()
+			var furthest: float = 0.0
+			var aside: float = 0.0
+			hunter.call("_enter", Hunter.State.CHARGING)
+			while hunter.state == Hunter.State.CHARGING:
+				await tree.physics_frame
+				# One that is lost comes back elsewhere: that is not its charge.
+				if hunter.state == Hunter.State.FALLING:
+					break
+				var gone: Vector3 = (hunter.global_position - start) * Vector3(1, 0, 1)
+				furthest = maxf(furthest, gone.dot(way))
+				aside = maxf(aside, (gone - way * gone.dot(way)).length())
+			off += int(aside > 0.5 or furthest + Hunter.RADIUS > reach + 0.3)
+			short += int(hunter.state != Hunter.State.FALLING and reach - furthest > Hunter.REACH_PLAYER + 1.2)
+		check_eq(off, 0, "%s: charges off their line" % level)
+		check_eq(short, 0, "%s: lines drawn beyond where it can go" % level)
+		_teardown()
+
+
+## Who is beside the line, behind where it starts or past its end is not run into, even if
+## the hunter itself goes by.
+func test_only_who_is_on_the_line_is_rammed() -> void:
+	await _setup()
+	var hunter: Hunter = await _marked(Vector3(0, 0, -20), Vector3(0, 0, -8))
+	var start: Vector3 = hunter.global_position
+	var reach: float = hunter.line_length()
+	var rams: Array[float] = []
+	hunter.rammed.connect(func(_at: Vector3, damage: float) -> void: rams.append(damage))
+	for place: Vector3 in [Vector3(Hunter.REACH_PLAYER + 0.1, 0, 6), Vector3(0, 0, -0.6),
+			Vector3(0, 0, reach + 0.2)] as Array[Vector3]:
+		_player.teleport(Vector3(start.x, 0, start.z) + place)
+		hunter.call("_ram", start + Vector3(0, 0, place.z - 0.3 if place.z > 0 else 0.0))
+		check_eq(rams.size(), 0, "not at %s" % place)
+	_teardown()
+
+
+# ---- Rules that no test held
+
+func test_the_game_keeps_two_of_each_at_most() -> void:
+	await _setup()
+	_session.is_endless = true
+	for kind: StringName in [&"hunter", &"hunter", &"escort", &"sniper", &"sniper"] as Array[StringName]:
+		_session.spawn_enemy(kind)
+	check_eq(_session.call("_count_specials"), {&"hunter": 2, &"escort": 1, &"sniper": 2} as Dictionary)
+	_session.director.wave = 12
+	_session.director.set("_to_spawn", WaveDirector.enemies_in_wave(12) - 1)
+	_session.director.set("_spawn_cooldown", 0.0)
+	_session.director.set("_rest", 0.0)
+	await _ticks(3)
+	var hunters: int = 0
+	for enemy: Enemy in _session.enemies:
+		hunters += int(enemy is Hunter)
+	check_eq(hunters, 2, "the place of a hunter goes to another")
+	check_eq(_session.enemies.size(), 6)
+	_teardown()
+
+
+func test_an_escort_needs_the_room_of_a_walker() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	director.wave = 6
+	director.set("_to_spawn", WaveDirector.enemies_in_wave(6) - 4)
+	director.set("_spawn_cooldown", 0.0)
+	director.set("_rest", 0.0)
+	check_eq(director.tick(0.1, WaveDirector.MAX_ALIVE - 1), 1)
+	check(director.next_kind != &"escort", "one place left is not enough: %s" % director.next_kind)
+
+
+func test_a_charge_runs_into_them_once() -> void:
+	await _setup()
+	var hunter: Hunter = await _marked(Vector3(0, 0, -18), Vector3(0, 0, -6))
+	var rams: Array[float] = []
+	hunter.rammed.connect(func(_at: Vector3, damage: float) -> void: rams.append(damage))
+	while hunter.state == Hunter.State.AIMING or hunter.state == Hunter.State.CHARGING:
+		# They stay against it all the way.
+		if hunter.state == Hunter.State.CHARGING:
+			_player.teleport(hunter.global_position - Vector3.UP * Hunter.CENTER + Vector3(0, 0, 0.3))
+		await tree.physics_frame
+	check_eq(rams.size(), 1)
+	_teardown()
+
+
+func test_it_is_stunned_only_by_missing_head_on_and_rests_after() -> void:
+	# Head on into the box at (11, -13): missed, and rammed on the way.
+	for hits: bool in [false, true] as Array[bool]:
+		await _setup()
+		var hunter: Hunter = await _marked(Vector3(11, 0, 4), Vector3(11, 0, -6))
+		_player.teleport(Vector3(11, 0, -9) if hits else Vector3(20, 0, -5))
+		await _until(func() -> bool: return hunter.state != Hunter.State.AIMING and hunter.state != Hunter.State.CHARGING, 300)
+		check_eq(hunter.state == Hunter.State.STUNNED, not hits, "rammed %s: %d" % [hits, hunter.state])
+		check_near(hunter.get("_cool"), Hunter.HUNT_SECONDS * _session.difficulty.rest, 0.05, "rests")
+		_teardown()
+	# A glancing contact with the wall ends the charge, but does not stun.
+	await _setup()
+	var glancing: Hunter = await _marked(Vector3(25, 0, -4), Vector3(29, 0, 6))
+	_player.teleport(Vector3(0, 0, 20))
+	await _until(func() -> bool: return glancing.state != Hunter.State.AIMING and glancing.state != Hunter.State.CHARGING, 300)
+	check_eq(glancing.state, Hunter.State.STALKING)
+	_teardown()
+
+
+func test_a_charge_stops_when_it_may_not_attack_and_its_line_goes() -> void:
+	await _setup()
+	var hunter: Hunter = await _marked(Vector3(0, 0, -18), Vector3(0, 0, -2))
+	_player.teleport(Vector3(20, 0, 0))
+	await _until(func() -> bool: return hunter.state == Hunter.State.CHARGING, 120)
+	check((hunter.get("_line") as Node3D).visible, "drawn while it charges")
+	hunter.can_fire = false
+	await _ticks(2)
+	check_eq(hunter.state, Hunter.State.STALKING)
+	check(not (hunter.get("_line") as Node3D).visible, "gone")
+	var at: Vector3 = hunter.global_position
+	await _ticks(2)
+	check(at.distance_to(hunter.global_position) < 1.0, "and it does not run on")
+	_teardown()
+	await _setup()
+	hunter = await _marked(Vector3(0, 0, -18), Vector3(0, 0, -2))
+	_player.teleport(Vector3(20, 0, 0))
+	await _until(func() -> bool: return hunter.state == Hunter.State.STALKING, 200)
+	check(not (hunter.get("_line") as Node3D).visible, "after a whole charge too")
+	_teardown()
+
+
+func test_only_a_hard_hit_stops_the_aim_of_a_sniper() -> void:
+	await _setup()
+	var sniper: Sniper = _session.spawn_enemy(&"sniper", Vector3(14, Sniper.FLY_HEIGHT, -6))
+	for damage: float in [Sniper.STAGGER_DAMAGE - 2.0, Sniper.STAGGER_DAMAGE] as Array[float]:
+		sniper.call("_enter", Sniper.State.AIMING)
+		sniper.hit(damage, _player.global_position)
+		check_eq(sniper.state == Sniper.State.AIMING, damage < Sniper.STAGGER_DAMAGE, "hit of %.0f" % damage)
+	_teardown()
+
+
+func test_an_escort_covers_two_close_ones_and_never_another_escort() -> void:
+	await _setup()
+	var escort: Escort = _parked(&"escort", Vector3(0, 2, -12))
+	var other: Enemy = _parked(&"escort", Vector3(1.5, 2, -12))
+	var far: Enemy = _parked(&"drone", Vector3(Escort.COVER_RADIUS + 3.0, 2, -12))
+	escort.call("_choose_covered")
+	check_eq(escort.covered().size(), 0, "another escort and one far away: nobody")
+	var near: Enemy = _parked(&"drone", Vector3(-3, 2, -12))
+	escort.call("_choose_covered")
+	check(near in escort.covered() and not other in escort.covered() and not far in escort.covered(), "%s" % [escort.covered()])
+	_teardown()
+
+
+func test_the_level_says_how_long_each_of_them_rests() -> void:
+	for level: int in [Difficulty.Level.EASY, Difficulty.Level.HARD] as Array[int]:
+		await _setup(level)
+		var rest: float = Difficulty.REST[level]
+		var hunter: Hunter = _parked(&"hunter", Vector3(0, 1, -12))
+		hunter.call("_enter", Hunter.State.STUNNED)
+		check_near(hunter.get("_cool"), Hunter.HUNT_SECONDS * rest, 0.001, "hunter")
+		var sniper: Sniper = _session.spawn_enemy(&"sniper", Vector3(14, Sniper.FLY_HEIGHT, -6))
+		var waited: int = 0
+		await _until(func() -> bool: return sniper.state == Sniper.State.WATCHING, 400)
+		while sniper.state == Sniper.State.WATCHING and waited < 600:
+			await tree.physics_frame
+			waited += 1
+		check_near(waited / 60.0, Sniper.WAIT_SECONDS * rest, 0.1, "sniper")
+		sniper.hit(500.0, _player.global_position)
+		var escort: Escort = _session.spawn_enemy(&"escort", Vector3(-4, 2, -8))
+		await _until(func() -> bool: return escort.is_charging(), 900)
+		check_near(escort.get("_attack_time"), Escort.ATTACK_SECONDS * rest, 0.05, "escort")
+		_teardown()
+
+
+func test_a_new_run_tells_about_them_again() -> void:
+	await _setup()
+	_session.is_endless = true
+	var endless: EndlessDirector = _main.get("endless")
+	_session.spawn_enemy(&"hunter")
+	check_eq(endless.get("_met"), [&"hunter"] as Array[StringName])
+	_session.restart()
+	check_eq(endless.get("_met"), [] as Array[StringName])
+	check_eq(endless.get("_waiting"), [] as Array[StringName])
+	_session.is_endless = true
+	_session.spawn_enemy(&"hunter")
+	check_eq(endless.get("_waiting").size() + int((_main.get_node("UI/Hud") as Hud).is_announcing()) > 0, true)
+	_teardown()
+
+
+func test_a_broken_dome_is_seen_and_heard() -> void:
+	await _setup()
+	var escort: Escort = _session.spawn_enemy(&"escort", Vector3(0, 3, -12))
+	check_eq(escort.dome_broken.get_connections().size(), 2, "the effects and the sounds")
+	var vfx: Node = _main.find_children("*", "VfxDirector", true, false)[0]
+	check(escort.dome_broken.is_connected(Callable(vfx, "_on_dome_broken")), "the effects")
+	_teardown()
+
+
+# ---- Helpers
+
+## A hunter at a place that has just marked its line to the player, who is at another.
+func _marked(from: Vector3, player_at: Vector3) -> Hunter:
+	_player.teleport(player_at)
+	var hunter: Hunter = _session.spawn_enemy(&"hunter", from + Vector3.UP * 0.7)
+	await _until(func() -> bool: return hunter.state == Hunter.State.STALKING, 200)
+	hunter.global_position = from + Vector3.UP * Hunter.CENTER
+	hunter.set("_cool", 0.0)
+	await _until(func() -> bool: return hunter.state == Hunter.State.AIMING, 10)
+	return hunter
+
+
+## One that stays where it is put.
+func _parked(kind: StringName, at: Vector3) -> Enemy:
+	var enemy: Enemy = _session.spawn_enemy(kind, at)
+	enemy.set_physics_process(false)
+	enemy.global_position = at
+	return enemy
+
+
+func _setup(level: int = Difficulty.Level.MEDIUM, hands: int = SettingsData.Hands.BOTH) -> void:
+	_settings = Settings.data
+	Settings.data = SettingsData.new()
+	Settings.data.difficulty = level
+	Settings.data.hands_asked = true
+	Settings.data.hands = hands
+	DirAccess.remove_absolute(RECORD_PATH)
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_main.set("campaign_path", "user://test_specials_review_campaign.cfg")
+	_session = _main.get_node("World/GameSession")
+	_player = _main.get_node("World/Player")
+	_vortex = _main.get_node("World/Vortex")
+	_session.record_path = RECORD_PATH
+	tree.root.add_child(_main)
+	await _until(func() -> bool: return _main.get("is_loaded"), 60)
+	_main.call("start_endless")
+	# Without waves of its own.
+	_session.is_endless = false
+	Arena.enter(_session)
+	await _ticks(3)
+	_session.spawner.restock()
+	_session.restart()
+	_session.difficulty = Difficulty.new(level)
+	await _ticks(3)
+
+
+func _teardown() -> void:
+	tree.paused = false
+	Engine.time_scale = 1.0
+	_main.free()
+	Settings.data = _settings
+	Settings.apply()
+	Settings.set_process(false)
+	DirAccess.remove_absolute(RECORD_PATH)
+
+
+func _until(condition: Callable, max_ticks: int) -> void:
+	for i: int in max_ticks:
+		if condition.call():
+			return
+		await tree.physics_frame
+
+
+func _ticks(count: int) -> void:
+	for i: int in count:
+		await tree.physics_frame
+	await tree.process_frame

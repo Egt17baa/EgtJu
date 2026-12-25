@@ -59,6 +59,9 @@ var _way: PackedVector3Array = []
 var _next: int = 0
 var _heading: Vector3 = Vector3.FORWARD
 var _length: float = 0.0
+## How long the line is: as far as it can get, and what it reaches from there.
+var _line_length: float = 0.0
+var _start: Vector3
 var _run: float = 0.0
 var _has_rammed: bool = false
 var _model: MeshInstance3D
@@ -103,9 +106,14 @@ func wreck_transform() -> Transform3D:
 	return Drone.wreck_of(_model.global_transform)
 
 
+## How long the line on the floor is, from where the charge starts.
+func line_length() -> float:
+	return _line_length
+
+
 ## Where the line that it has marked goes to.
 func charge_end() -> Vector3:
-	return global_position + _heading * (_length - _run)
+	return _start + _heading * _line_length
 
 
 ## The way out of its line, sideways, from a point that it is going to run over; ZERO
@@ -117,7 +125,7 @@ func way_out(point: Vector3) -> Vector3:
 	var along: float = to.dot(_heading)
 	var aside: Vector3 = to - _heading * along
 	# A little wider than it, so as not to brush it.
-	if along < 0.0 or along > _length - _run + REACH_PLAYER or aside.length() > REACH_PLAYER + 0.5:
+	if along < 0.0 or along > _line_length - _run or aside.length() > REACH_PLAYER + 0.5:
 		return Vector3.ZERO
 	return aside.normalized() if aside.length() > 0.05 else _heading.cross(Vector3.UP)
 
@@ -248,6 +256,21 @@ func _mark() -> void:
 	_run = 0.0
 	rotation.y = atan2(-_heading.x, -_heading.z)
 	velocity = Vector3.ZERO
+	_start = global_position
+	_line_length = minf(_length, _free_way()) + REACH_PLAYER
+
+
+## How far it can get that way before something solid turns it.
+func _free_way() -> float:
+	var ball: SphereShape3D = SphereShape3D.new()
+	# A little off the floor, which it must not count.
+	ball.radius = RADIUS - 0.05
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * (RADIUS - CENTER + 0.1))
+	query.motion = _heading * _length
+	query.collision_mask = collision_mask
+	return get_world_3d().direct_space_state.cast_motion(query)[0] * _length
 
 
 func _take_aim(delta: float) -> void:
@@ -275,15 +298,17 @@ func _charge(delta: float) -> void:
 	_ram(from)
 	for i: int in get_slide_collision_count():
 		var normal: Vector3 = get_slide_collision(i).get_normal()
-		if absf(normal.y) < 0.5 and normal.dot(_heading) < -0.55:
+		# Anything that turns it ends the charge: off its line nobody is warned.
+		if absf(normal.y) < 0.7 and normal.dot(_heading) < -0.02:
 			_end_charge()
 			stepped.emit(global_position, 0.9)
-			if _has_rammed:
+			# Only running into it head on stuns.
+			if _has_rammed or normal.dot(_heading) > -0.55:
 				_enter(State.STALKING)
 			else:
 				_enter(State.STUNNED)
 			return
-	if _run >= _length or _state_time > CHARGE_MOST / CHARGE_SPEED + 0.5:
+	if _run >= _line_length - REACH_PLAYER or _state_time > CHARGE_MOST / CHARGE_SPEED + 0.5:
 		_end_charge()
 		velocity *= 0.3
 		_enter(State.STALKING)
@@ -296,6 +321,11 @@ func _ram(from: Vector3) -> void:
 	var at: Vector3 = player.global_position
 	var near: Vector3 = Geometry3D.get_closest_point_to_segment(Vector3(at.x, global_position.y, at.z),
 			from, global_position)
+	# Only on the line that was drawn.
+	var on_line: Vector3 = Vector3(at.x - _start.x, 0.0, at.z - _start.z)
+	var along: float = on_line.dot(_heading)
+	if along < 0.0 or along > _line_length or (on_line - _heading * along).length() > REACH_PLAYER:
+		return
 	if Vector2(at.x - near.x, at.z - near.z).length() < REACH_PLAYER and absf(at.y - near.y) < 2.0:
 		_has_rammed = true
 		rammed.emit(from, DAMAGE)
@@ -313,18 +343,13 @@ func _stop_charging() -> void:
 		_line.hide()
 
 
-## A red strip on the floor as far as the charge, or as the first thing in its way; inside
-## it, one that grows with the warning.
+## A red strip on the floor as far as it can run into anybody; inside it, one that grows
+## with the warning.
 func _show_line(progress: float) -> void:
 	if _line == null:
 		_build_line()
-	var length: float = maxf(_length - _run, 0.1)
+	var length: float = maxf(_line_length - _run, 0.1)
 	var from: Vector3 = Vector3(global_position.x, global_position.y - CENTER + LINE_HEIGHT, global_position.z)
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.4,
-			from + Vector3.UP * 0.4 + _heading * length, Level.LAYER_WORLD | Level.LAYER_BARRIER)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty():
-		length = (hit["position"] as Vector3).distance_to(query.from)
 	_line.global_transform = Transform3D(Basis.looking_at(_heading), from)
 	_line.show()
 	for edge: int in 2:
