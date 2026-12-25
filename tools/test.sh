@@ -21,7 +21,7 @@ if [ "$import_code" -eq 124 ]; then
 	echo "test.sh: the import took more than $import_timeout s; run it again or raise IMPORT_TIMEOUT" >&2
 	exit 1
 fi
-if [ "$import_code" -ne 0 ] || grep -q 'SCRIPT ERROR' "$log"; then
+if [ "$import_code" -ne 0 ] || grep -qE 'SCRIPT ERROR|SHADER ERROR' "$log"; then
 	cat "$log"
 	echo "test.sh: import failed (exit code $import_code)" >&2
 	exit 1
@@ -61,8 +61,8 @@ if [ "$code" -ne 0 ]; then
 	echo "test.sh: tests failed (exit code $code)" >&2
 	exit 1
 fi
-if grep -q 'SCRIPT ERROR' "$log"; then
-	echo "test.sh: the output contains SCRIPT ERROR" >&2
+if grep -qE 'SCRIPT ERROR|SHADER ERROR' "$log"; then
+	echo "test.sh: the output contains SCRIPT ERROR or SHADER ERROR" >&2
 	exit 1
 fi
 # Godot can exit with 0 without having run anything, so require the summary too.
