@@ -81,14 +81,17 @@ void fragment() {
 	// Clean and pale, as nothing of the wreck is.
 	color = mix(color, vec3(0.66, 0.69, 0.78) * (0.3 + 1.1 * max(color.r, max(color.g, color.b))), state.z * 0.8);
 	vec3 orm = texture(orm_map, UV).rgb;
-	float near = 1.0 - smoothstep(wear_near * 0.35, wear_near * 0.7, -VERTEX.z);
-	if (near > 0.0 && wear_near > 0.0) {
-		// Their textures have the large marks; these are the ones that are seen from a step away.
+	// The same for the whole draw, as derivatives need: inside what depends on the pixel they are not defined.
+	if (wear_near > 0.0) {
 		vec3 flat_normal = cross(dFdx(place), dFdy(place));
-		vec4 wear = read_wear(lay(place, flat_normal, WEAR_METRES).at, -VERTEX.z);
-		color = mix(color, color * 1.5 + 0.03, wear.r * near * 0.4);
-		color *= 1.0 - 0.12 * wear.a * near;
-		orm.g = clamp(orm.g * mix(1.0, 0.55 + 0.9 * wear.g, near) - wear.r * near * 0.12, 0.08, 1.0);
+		float near = 1.0 - smoothstep(wear_near * 0.35, wear_near * 0.7, -VERTEX.z);
+		if (near > 0.0) {
+			// Their textures have the large marks; these are the ones that are seen from a step away.
+			vec4 wear = read_wear(lay(place, flat_normal, WEAR_METRES).at, -VERTEX.z);
+			color = mix(color, color * 1.5 + 0.03, wear.r * near * 0.4);
+			color *= 1.0 - 0.12 * wear.a * near;
+			orm.g = clamp(orm.g * mix(1.0, 0.55 + 0.9 * wear.g, near) - wear.r * near * 0.12, 0.08, 1.0);
+		}
 	}
 	ALBEDO = color;
 	NORMAL_MAP = texture(normal_map, UV).rgb;

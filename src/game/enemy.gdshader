@@ -140,6 +140,7 @@ void fragment() {
 #endif
 	vec3 base = texture(albedo_map, UV).rgb;
 	vec3 orm = texture(orm_map, UV).rgb;
+	vec3 relief = texture(normal_map, UV).rgb;
 	float value = max(base.r, max(base.g, base.b));
 	float paint = smoothstep(0.1, 0.45, (base.r - max(base.g, base.b)) / max(value, 0.001));
 	// From a far smaller copy of the texture: how light it is around here, without its fine lines.
@@ -168,23 +169,25 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS, clamp(orm.g * 0.75, 0.24, 0.55), naked);
 	METALLIC = mix(mix(orm.b * 0.6, 0.15, paint), 0.85, max(naked, steel));
 #ifndef WRECK
-	float near = 1.0 - smoothstep(wear_near * 0.5, wear_near, -VERTEX.z);
-	if (near > 0.0 && wear_near > 0.0) {
+	// The same for the whole draw, as derivatives need: inside what depends on the pixel they are not defined.
+	if (wear_near > 0.0) {
 		vec3 flat_normal = cross(dFdx(place), dFdy(place));
-		vec4 wear = read_wear(lay(place, flat_normal, WEAR_METRES).at, -VERTEX.z);
-		vec2 bump = texture(normal_map, UV).rg * 2.0 - 1.0;
-		float edge = clamp(length(bump) * 1.6 - 0.12, 0.0, 1.0);
-		// Only its edges lose the paint.
-		float chip = chipped(wear, 0.55 * edge) * smoothstep(0.05, 0.3, edge) * near;
-		float dirt = clamp((1.0 - orm.r) * (0.3 + 0.5 * wear.a) + wear.a * 0.08, 0.0, 1.0) * near;
-		ALBEDO = mix(ALBEDO, bare_metal * (0.6 + 0.5 * wear.g), chip);
-		ALBEDO = mix(ALBEDO, ALBEDO * 1.5 + 0.03, wear.r * near * 0.45);
-		ALBEDO *= 1.0 - 0.5 * dirt;
-		METALLIC = mix(METALLIC, 0.85, chip);
-		ROUGHNESS = clamp(mix(ROUGHNESS, 0.3, chip) * mix(1.0, 0.65 + 0.7 * wear.g, near) + dirt * 0.25, 0.1, 1.0);
+		float near = 1.0 - smoothstep(wear_near * 0.5, wear_near, -VERTEX.z);
+		if (near > 0.0) {
+			vec4 wear = read_wear(lay(place, flat_normal, WEAR_METRES).at, -VERTEX.z);
+			float edge = clamp(length(relief.rg * 2.0 - 1.0) * 1.6 - 0.12, 0.0, 1.0);
+			// Only its edges lose the paint.
+			float chip = chipped(wear, 0.55 * edge) * smoothstep(0.05, 0.3, edge) * near;
+			float dirt = clamp((1.0 - orm.r) * (0.3 + 0.5 * wear.a) + wear.a * 0.08, 0.0, 1.0) * near;
+			ALBEDO = mix(ALBEDO, bare_metal * (0.6 + 0.5 * wear.g), chip);
+			ALBEDO = mix(ALBEDO, ALBEDO * 1.5 + 0.03, wear.r * near * 0.45);
+			ALBEDO *= 1.0 - 0.5 * dirt;
+			METALLIC = mix(METALLIC, 0.85, chip);
+			ROUGHNESS = clamp(mix(ROUGHNESS, 0.3, chip) * mix(1.0, 0.65 + 0.7 * wear.g, near) + dirt * 0.25, 0.1, 1.0);
+		}
 	}
 #endif
-	NORMAL_MAP = texture(normal_map, UV).rgb;
+	NORMAL_MAP = relief;
 	NORMAL_MAP_DEPTH = 1.15;
 
 	float glow = texture(emission_map, UV).b;
