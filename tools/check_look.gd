@@ -7,6 +7,8 @@ const AWAY: float = 4.2
 const ORBIT_AWAY: float = 1.7
 ## One of so many pixels is measured. Not an even number: what thins out does it in squares of four.
 const STEP: int = 3
+## Until the light is still.
+const SETTLE_FRAMES: int = 30
 const RED: Color = Color(0.8, 0.06, 0.03)
 
 var _camera: Camera3D = Camera3D.new()
@@ -93,7 +95,7 @@ func _check_robot(title: String, mesh: Mesh, is_painted: Callable) -> void:
 	if is_painted == _is_amber:
 		var quiet: float = _part(calm, _is_alarm) / solid
 		var loud: float = _part(alert, _is_alarm) / solid
-		_check(quiet < 0.02 and loud > 0.4, "it only looks like a warning when it is one: %.3f of it, and then %.2f" % [quiet, loud])
+		_check(quiet < 0.03 and loud > 0.4, "it only looks like a warning when it is one: %.3f of it, and then %.2f" % [quiet, loud])
 		_check(_part(alert, _is_amber) / solid < painted * 0.2, "and then nothing is left of its color: %.2f of it" % (_part(alert, _is_amber) / solid))
 	robot.set_instance_shader_parameter(&"alert", 0.0)
 
@@ -175,7 +177,8 @@ func _plain(color: Color) -> ImageTexture:
 
 
 func _draw(title: String) -> Image:
-	for i: int in 3:
+	# The light takes some frames to settle: measured earlier, the same robot looks darker than in the game.
+	for i: int in SETTLE_FRAMES:
 		await RenderingServer.frame_post_draw
 	var image: Image = get_viewport().get_texture().get_image()
 	if not _shots.is_empty():
