@@ -28,6 +28,10 @@ class Surface:
         self.tint = (1.0, 1.0, 1.0)
         #: How much of its color is lost, and how worn it is, in the materials of the levels.
         self.faded, self.used = 0.15, 1.0
+        #: How many sizes smaller its textures are read from afar: see room.gdshaderinc.
+        self.far_blur = 0.0
+        #: How much of the room it mirrors: see there too.
+        self.mirror = 1.0
         # How much light it gives in the bake, compared with how bright it looks.
         self.power = 1.0
         self._images = {}
@@ -199,6 +203,10 @@ def save_room_material(surface, files, target, floor):
               "shader_parameter/tint = Color(%s, 1)" % ", ".join(str(v) for v in surface.tint),
               f"shader_parameter/emission_energy = {surface.energy if surface.emission else 0.0}",
               f"shader_parameter/faded = {surface.faded}", f"shader_parameter/used = {surface.used}"]
+    if surface.far_blur:
+        lines.append(f"shader_parameter/far_blur = {surface.far_blur}")
+    if surface.mirror != 1.0:
+        lines.append(f"shader_parameter/mirror = {surface.mirror}")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(_resource("ShaderMaterial", external, [], lines))
 

@@ -32,6 +32,9 @@ PANORAMA_EYE = (0.0, 3.0, 6.0)
 #: core the machines are darker and have their back to it.
 WASHED = ((20, 1.0), (42, 1.0), (64, 1.0), (86, 1.3), (108, 2.0), (130, 2.2), (150, 2.0))
 WASH_LIGHT = np.array([0.28, 0.74, 1.0]) * 13.0
+#: And lower, on the walls that face the core: with its light alone they would be plain orange.
+CALMED = ((0, 1.0), (21, 1.0), (42, 1.0), (63, 0.4), (84, 0.3))
+CALM_LIGHT = np.array([0.30, 0.76, 1.0]) * 14.0
 CORE_LIGHT = np.array([1.0, 0.47, 0.10]) * 40.0
 
 ARM_PIECES = ("Reactor_emitter_", "reactor_smallemitter", "reactor_120_UpperEmitterCeilingHousing")
@@ -50,11 +53,15 @@ LEFT_OUT = ("FLOOR_120_ReactorEntrancePlatform.002", "reactor_120_entranceplatfo
 
 #: What changes here from the finish of the same materials in the other levels: cleaner paint, that shines more.
 RESTYLED = {
-    "tile_painted_gun_metal": dict(tint=(0.70, 0.84, 1.0), used=0.35, roughness=0.72),
-    "trim_misc_1": dict(tint=(0.74, 0.86, 1.0), used=0.4), "trim_misc_2": dict(tint=(0.74, 0.86, 1.0), used=0.4),
-    "tile_tech_panels": dict(tint=(0.70, 0.82, 1.0), used=0.25), "tile_default_metal": dict(tint=(0.74, 0.86, 1.0), used=0.4),
-    "tile_tech_panels_color": dict(tint=(0.78, 0.9, 1.0), used=0.15, faded=0.1), "reactor_emitter": dict(used=0.4),
-    "reactor_cylinder": dict(used=0.4, faded=0.05), "tile_rivet_panels": dict(used=0.2, faded=0.5),
+    "tile_painted_gun_metal": dict(tint=(0.70, 0.84, 1.0), used=0.35, roughness=0.72, mirror=0.7),
+    # What is on the walls mirrors less: they face the core, and its gold in patches looked like rust.
+    "trim_misc_1": dict(tint=(0.74, 0.86, 1.0), used=0.4, faded=0.7, mirror=0.4),
+    "trim_misc_2": dict(tint=(0.74, 0.86, 1.0), used=0.4, mirror=0.5),
+    "tile_tech_panels": dict(tint=(0.70, 0.82, 1.0), used=0.25), "tile_default_metal": dict(tint=(0.74, 0.86, 1.0), used=0.3, mirror=0.4),
+    # The great panels of the walls, painted blue: their own texture is a very dark gray.
+    "tile_tech_panels_color": dict(tint=(0.62, 1.05, 1.45), used=0.15, faded=0.1, metallic=0.0, mirror=0.35),
+    "reactor_emitter": dict(used=0.4),
+    "reactor_cylinder": dict(used=0.4, faded=0.05), "tile_rivet_panels": dict(tint=(0.74, 0.86, 1.0), used=0.2, faded=0.7, mirror=0.4),
     "MI_Trim_02": dict(tint=(0.66, 0.86, 1.0), used=0.4),
 }
 #: Materials of this room alone: which one they come from, and what changes.
@@ -317,6 +324,9 @@ def emitters(parts, surfaces):
         for degrees, strength in WASHED:
             out = np.array([side * np.sin(np.radians(degrees)), 0.0, np.cos(np.radians(degrees))])
             result.add(wall_light(out * 25.0 + np.array([0, 13.0, 0]), out, 3.5, 4.0), WASH_LIGHT * strength, 12)
+        for degrees, strength in CALMED if side > 0 else CALMED[1:]:
+            out = np.array([side * np.sin(np.radians(degrees)), 0.0, np.cos(np.radians(degrees))])
+            result.add(wall_light(out * 24.0 + np.array([0, 7.0, 0]), out, 5.0, 3.0), CALM_LIGHT * strength, 12)
     add_glowing(result, parts, surfaces)
     return result
 

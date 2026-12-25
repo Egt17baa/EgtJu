@@ -21,6 +21,10 @@ uniform float emission_energy = 0.0;
 /// How much color it has lost, from 0 to 1, and how used it is: 1 is as the rest of the station.
 uniform float faded = 0.15;
 uniform float used = 1.0;
+/// How much of the room it mirrors: dark paint in front of a fire would be the color of the fire.
+uniform float mirror = 1.0;
+/// How many sizes smaller its textures are read from afar: joints that are thin and dark would look drawn with a pen.
+uniform float far_blur = 0.0;
 
 /// Set for the whole level by Look.
 uniform sampler2D surroundings : filter_linear_mipmap, repeat_enable;
@@ -35,6 +39,9 @@ uniform float lamp_energy = 1.0;
 /// From 0 to 1, how much of the orange fire that was baked with the rest is gone.
 uniform float fire_lost = 0.0;
 
+/// Metres from the camera at which that starts, and at which it is whole.
+const float BLUR_NEAR = 7.0;
+const float BLUR_FAR = 24.0;
 const float LIGHT_RANGE = 6.0;
 /// Of the fill light, what the upright parts get on top of the rest.
 const float WALL_LIFT = 3.6;
@@ -195,7 +202,7 @@ vec3 baked(vec3 light, vec3 direction, float one_sided, vec3 plain_normal, vec3 
 	vec3 fresnel = f0 + (max(vec3(1.0 - orm.g), f0) - f0) * pow(1.0 - facing, 5.0);
 	// Dark corners do not reflect the bright room.
 	float open = clamp(dot(arriving, vec3(0.4)) * 2.5, 0.0, 1.0);
-	vec3 mirrored = reflection(from, reflect(-view, normal), sqrt(orm.g)) * open * reflection_energy;
+	vec3 mirrored = reflection(from, reflect(-view, normal), sqrt(orm.g)) * open * reflection_energy * mirror;
 	// Walls and ceilings are lifted, metal too, so that the room is not dark. The floor is bright enough.
 	vec3 lifted = fill_light * albedo * WALL_LIFT * (1.0 - max(plain_normal.y, 0.0));
 	return (arriving * albedo * (1.0 - orm.b * METAL_DARKNESS) + lifted) * orm.r + mirrored * fresnel * orm.r;
@@ -244,12 +251,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 albedo = texture(albedo_map, UV).rgb * tint;
+	float blur = far_blur * smoothstep(BLUR_NEAR, BLUR_FAR, -VERTEX.z);
+	vec3 albedo = texture(albedo_map, UV, blur).rgb * tint;
 	albedo = mix(albedo, vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), faded);
-	vec3 orm = texture(orm_map, UV).rgb * vec3(1.0, roughness, metallic);
+	vec3 orm = texture(orm_map, UV, blur).rgb * vec3(1.0, roughness, metallic);
 	vec3 normal = NORMAL;
 #ifndef CHEAP
-	vec3 bump = texture(normal_map, UV).rgb * 2.0 - 1.0;
+	vec3 bump = texture(normal_map, UV, blur).rgb * 2.0 - 1.0;
 	bump.xy *= normal_scale;
 	bump.z = sqrt(max(1.0 - dot(bump.xy, bump.xy), 0.0));
 	normal = safe_normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z, VIEW);
