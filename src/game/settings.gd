@@ -24,6 +24,12 @@ const CEILING_DB: float = -0.5
 
 var data: SettingsData = SettingsData.new()
 var path: String = PATH
+## Of the size in which the game is drawn, before it is made as large as the screen: less where there is little to
+## see but the picture stays there for long, as behind the menu.
+var view_share: float = 1.0:
+	set(value):
+		view_share = value
+		_scale_view()
 
 var _unsaved_time: float = -1.0
 var _in_background: bool = false
@@ -99,12 +105,16 @@ func _let_audio_finish() -> void:
 
 func _apply_engine() -> void:
 	var root: Window = get_tree().root
-	root.scaling_3d_scale = RENDER_SCALES[data.quality]
+	_scale_view()
 	root.msaa_3d = MULTISAMPLING[data.quality]
 	root.screen_space_aa = SCREEN_SPACE_AA[data.quality]
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[data.quality], true)
 	_show_wear(WEAR_DEPTHS[data.quality])
 	_apply_volume()
+
+
+func _scale_view() -> void:
+	get_tree().root.scaling_3d_scale = RENDER_SCALES[data.quality] * view_share
 
 
 ## Alone, so that the tests can see it: without a screen the engine keeps none of it.

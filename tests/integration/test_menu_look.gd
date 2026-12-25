@@ -27,6 +27,7 @@ func test_what_poses_behind_the_menu_is_not_in_the_game() -> void:
 		check_eq(_player.global_position, MenuStage.STAND)
 		_main.call(start)
 		check_eq(_vortex.model.load_mass(), 0.0, "%s: empty" % start)
+		check_near(tree.root.scaling_3d_scale, Settings.RENDER_SCALES[Settings.data.quality], 0.001, "as sharp as they asked for")
 		check(pieces.all(func(piece: Debris) -> bool: return not piece.is_inside_tree()), "%s: and they are gone" % start)
 		if start == "start_endless":
 			check(_player.global_position.distance_to(_session.arena.player_start().origin) < 0.01, "where every game begins")
@@ -34,6 +35,32 @@ func test_what_poses_behind_the_menu_is_not_in_the_game() -> void:
 		_main.call("go_to_menu")
 		await _frames(3)
 	check(told.is_empty(), "nobody hears that they were taken")
+	_teardown()
+
+
+## The camera goes around the robot, from its face to the light on its back. Nothing large gets in the way, and it
+## never turns to the heart of the reactor, which costs as much to draw as everything else.
+func test_the_robot_is_seen_well_behind_the_menu() -> void:
+	await _setup()
+	for piece: Debris in Debris.active:
+		if piece.state == Debris.State.ORBITING:
+			check_eq(piece.kind, Debris.Kind.SCRAP, "a small one")
+		else:
+			var apart: Vector3 = piece.global_position - MenuStage.STAND
+			check(Vector2(apart.x, apart.z).length() > CampaignDirector.MENU_DISTANCE + 1.0, "a loose one, in front of the camera")
+	var cutscene: Cutscene = (_main.get("campaign") as CampaignDirector).cutscene
+	var ahead: Vector3 = Basis(Vector3.UP, MenuStage.YAW) * Vector3.FORWARD
+	for reduced: bool in [false, true] as Array[bool]:
+		Settings.data.reduce_flashes = reduced
+		var sides: Array[float] = []
+		for part: int in 13:
+			cutscene.set("_time", Cutscene.TURN_SECONDS * part / 12.0)
+			cutscene.call("_show_hold")
+			var view: Transform3D = cutscene.camera.global_transform
+			sides.append((view.origin - _player.global_position).normalized().dot(ahead))
+			check((-view.basis.z).dot(view.origin.direction_to(Reactor.CORE_POSITION)) < 0.6, "away from the heart, at %d" % part)
+		check(sides[0] > 0.7, "it begins with its face")
+		check((sides.min() < -0.5) != reduced, "up to its back, or still: %.2f" % sides.min())
 	_teardown()
 
 

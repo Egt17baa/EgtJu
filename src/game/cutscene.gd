@@ -27,6 +27,8 @@ const FADE_GAME: float = 0.3
 ## Of the turn around the player while they talk or in the menu, in radians and seconds.
 const SWAY: float = 0.11
 const SWAY_SECONDS: float = 14.0
+## Of the way to the other side of them and back, when it is asked for.
+const TURN_SECONDS: float = 48.0
 ## Where the camera points in a conversation: low, to leave them above the texts.
 const HOLD_HEIGHT: float = 0.8
 ## From where, when nobody asks for anything else: the angle, the height and what it looks at.
@@ -70,6 +72,7 @@ var _is_pointing: bool = false
 var _hold_side: float = 0.0
 var _hold_distance: float = 0.0
 var _hold_from: Vector3 = HOLD_FROM
+var _hold_turn: float = 0.0
 var _bars: float = 0.0
 var _has_bars: bool = false
 var _black: float = 0.0
@@ -159,7 +162,9 @@ func darken(seconds: float) -> void:
 
 ## Stays on the player until it stops. side is where they are on the screen: from
 ## -1, on the left, to 1. from: as HOLD_FROM.
-func hold(side: float, distance: float, has_bars: bool, from: Vector3 = HOLD_FROM) -> void:
+## turn: how far around them it goes, slowly, before it comes back, in radians. Not with reduced flashes: that
+## setting is for whoever wants a quiet picture.
+func hold(side: float, distance: float, has_bars: bool, from: Vector3 = HOLD_FROM, turn: float = 0.0) -> void:
 	_is_playing = false
 	_has_bars = has_bars
 	if not _is_holding:
@@ -169,6 +174,7 @@ func hold(side: float, distance: float, has_bars: bool, from: Vector3 = HOLD_FRO
 	_hold_side = side
 	_hold_distance = distance
 	_hold_from = from
+	_hold_turn = turn
 	camera.make_current()
 	_show_hold()
 
@@ -316,6 +322,8 @@ func _show_shot(progress: float) -> void:
 
 func _show_hold() -> void:
 	var angle: float = _hold_from.x + SWAY * sin(_time * TAU / SWAY_SECONDS)
+	if not Settings.data.reduce_flashes:
+		angle += _hold_turn * (0.5 - 0.5 * cos(_time * TAU / TURN_SECONDS))
 	camera.global_transform = _in_front(angle, _hold_distance, _hold_from.y,
 			HOLD_HEIGHT if _has_bars else _hold_from.z, _hold_side)
 
