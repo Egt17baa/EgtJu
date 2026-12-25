@@ -45,6 +45,7 @@ static func enter(session: GameSession) -> void:
 	session.spawner.arena = room
 	session.set("_ground", null)
 	session.set("_guardian_ground", null)
+	session.set("_boss_ground", null)
 
 
 func random_point(rng: RandomNumberGenerator, margin: float, clearance: float = OBSTACLE_CLEARANCE) -> Vector3:

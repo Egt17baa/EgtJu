@@ -19,8 +19,8 @@ const MEETINGS: Dictionary[StringName, Array] = {
 ## How long the banner of a special wave stays, and its name and one line of advice.
 const EVENT_SECONDS: float = 4.0
 const EVENTS: Dictionary[StringName, Array] = {
-	&"low_gravity": ["Gravedad baja", "La chatarra flota y vuela lejos, y todo cae despacio"],
-	&"blackout": ["Apagón parcial", "Las luces de los enemigos los delatan"],
+	&"low_gravity": ["Gravedad baja", "Todo flota y cae despacio: caza la chatarra en el aire"],
+	&"blackout": ["Apagón parcial", "Los enemigos brillan: busca sus luces"],
 	&"rain": ["Lluvia de chatarra", "Sal de los círculos: lo que cae hiere a todos y es munición"],
 	&"swarm": ["Enjambre", "Muchos drones frágiles y rápidos: lanza sin parar"],
 }

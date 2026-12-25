@@ -80,6 +80,13 @@ func test_a_swarm_is_many_weak_drones_and_nothing_else() -> void:
 	for i: int in 4000:
 		alive += director.tick(STEP, alive)
 	check_eq(alive, WaveDirector.MAX_ALIVE, "no more at once")
+	director = _eventful(run_seed)
+	director.wave = 7
+	director.begin_wave()
+	alive = 0
+	for i: int in ceili((WaveDirector.MAX_ALIVE - 1) * WaveDirector.SWARM_INTERVAL * 60.0) + 2:
+		alive += director.tick(STEP, alive)
+	check_eq(alive, WaveDirector.MAX_ALIVE, "one after another, fast")
 
 
 func test_after_the_tenth_the_waves_keep_changing() -> void:
@@ -98,6 +105,24 @@ func test_after_the_tenth_the_waves_keep_changing() -> void:
 	for wave: int in [12, 13, 16, 17, 19, 21]:
 		waves[_come(_eventful(2), wave)] = true
 	check(waves.size() >= 5, "waves differ: %d" % waves.size())
+
+
+## Two of each special kind at most, and what is as large as a walker only if it fits.
+func test_a_changing_wave_keeps_the_limits() -> void:
+	for wave: int in [12, 13, 16, 17, 19]:
+		var full: WaveDirector = _eventful(5)
+		full.wave = wave
+		full.begin_wave()
+		var tight: WaveDirector = _eventful(5)
+		tight.wave = wave
+		tight.begin_wave()
+		for i: int in 3000:
+			if full.is_last_enemy(1):
+				break
+			if full.tick(STEP, 1, 0, {&"escort": 2, &"hunter": 2, &"sniper": 2}) > 0:
+				check(full.next_kind in [&"walker", &"drone"], "wave %d: %s" % [wave, full.next_kind])
+			if tight.tick(STEP, WaveDirector.MAX_ALIVE - 1, 0, {}) > 0:
+				check(tight.next_kind not in [&"walker", &"escort"], "wave %d: %s" % [wave, tight.next_kind])
 
 
 func test_without_events_it_is_as_before() -> void:

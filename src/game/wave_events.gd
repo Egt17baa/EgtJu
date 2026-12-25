@@ -30,6 +30,8 @@ const RAIN_DAMAGE: float = 14.0
 const RAIN_ENEMY_DAMAGE: float = 40.0
 ## How far from the player the ones that are meant for them fall, at most.
 const RAIN_NEAR: float = 3.0
+## How long one waits if it would fall next to another circle.
+const RAIN_WAIT: float = 0.3
 const RAIN_HEIGHT: float = 14.0
 ## Seen larger on its way than it is, to be seen coming.
 const RAIN_SEEN: float = 2.0
@@ -55,6 +57,7 @@ var session: GameSession
 var current: StringName = &""
 
 var _gravity: float = 0.0
+var _space: RID
 var _is_light: bool = false
 var _rain_time: float = 0.0
 var _rain_count: int = 0
@@ -122,6 +125,8 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 
 
 func _light_up(enemy: Enemy, is_on: bool) -> void:
+	if not is_on and enemy.lights == 1.0:
+		return
 	enemy.lights = ENEMY_LIGHTS if is_on else 1.0
 	var beacon: MeshInstance3D = enemy.get_node_or_null(NodePath(BEACON_NAME)) as MeshInstance3D
 	if beacon == null and is_on:
@@ -140,8 +145,9 @@ func _light_up(enemy: Enemy, is_on: bool) -> void:
 static func beacon_mesh() -> Mesh:
 	if _beacon_mesh == null:
 		var fade: Gradient = Gradient.new()
-		fade.set_color(0, Color.WHITE)
-		fade.set_color(1, Color(1, 1, 1, 0))
+		# Gone well before the floor, which would cut it.
+		fade.offsets = [0.0, 0.25, 0.55, 1.0]
+		fade.colors = [Color(1, 1, 1, 0.8), Color(1, 1, 1, 0.38), Color(1, 1, 1, 0.08), Color(1, 1, 1, 0)]
 		var texture: GradientTexture2D = GradientTexture2D.new()
 		texture.gradient = fade
 		texture.fill = GradientTexture2D.FILL_RADIAL
@@ -173,8 +179,9 @@ func _on_pause_changed(paused: bool) -> void:
 	elif current == &"blackout":
 		for enemy: Enemy in session.enemies:
 			_light_up(enemy, not paused)
-		if session.arena is Reactor:
-			(session.arena as Reactor).blackout = 0.0 if paused else 1.0
+		# After it they go down again little by little.
+		if paused and session.arena is Reactor:
+			(session.arena as Reactor).blackout = 0.0
 
 
 ## Of everything that the physics moves, and of the enemies, which fall by themselves.
@@ -182,10 +189,11 @@ func _set_gravity(is_low: bool) -> void:
 	if is_low == _is_light:
 		return
 	_is_light = is_low
-	var space: RID = session.player.get_world_3d().space
 	if is_low:
-		_gravity = PhysicsServer3D.area_get_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY)
-	PhysicsServer3D.area_set_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY, _gravity * (LOW_GRAVITY if is_low else 1.0))
+		# Kept: when it is undone the player may have left the tree.
+		_space = session.player.get_world_3d().space
+		_gravity = PhysicsServer3D.area_get_param(_space, PhysicsServer3D.AREA_PARAM_GRAVITY)
+	PhysicsServer3D.area_set_param(_space, PhysicsServer3D.AREA_PARAM_GRAVITY, _gravity * (LOW_GRAVITY if is_low else 1.0))
 	Enemy.fall = LOW_FALL if is_low else 1.0
 
 
@@ -201,15 +209,23 @@ func _rain(delta: float) -> void:
 	_rain_time -= delta
 	if _rain_time > 0.0 or session.enemies.is_empty():
 		return
-	_rain_time = RAIN_SECONDS * session.difficulty.rest
-	_rain_count += 1
 	# One for the player and the next one for one of the others.
 	var at: Vector3 = session.player.global_position
-	if _rain_count % 2 == 0:
+	if _rain_count % 2 == 1:
 		at = session.enemies[_rng.randi() % session.enemies.size()].global_position
 	else:
 		at += Vector3(_rng.randf_range(0.0, RAIN_NEAR), 0.0, 0.0).rotated(Vector3.UP, _rng.randf() * TAU)
-	drop(session.ground().nearest(Vector3(at.x, 0.0, at.z)))
+	at = session.ground().nearest(Vector3(at.x, 0.0, at.z))
+	if session.is_strike_near(at, RAIN_RADIUS):
+		_rain_time = RAIN_WAIT
+		return
+	_rain_time = RAIN_SECONDS * session.difficulty.rest
+	_rain_count += 1
+	drop(at)
+
+
+static func variant_of(kind: Debris.Kind) -> int:
+	return Debris.VARIANTS.find_custom(func(entry: Dictionary) -> bool: return entry["kind"] == kind)
 
 
 ## A heavy piece comes down there, and a circle tells it before.
@@ -219,7 +235,7 @@ func drop(at: Vector3) -> void:
 	one.at = Vector3(at.x, 0.0, at.z)
 	one.seconds = session.difficulty.warned(RAIN_WARNING, Difficulty.LEAST_DODGE)
 	one.height = Place.below_ceiling(session.arena, one.at, RAIN_HEIGHT).y
-	var variant: int = Debris.VARIANTS.find_custom(func(entry: Dictionary) -> bool: return entry["kind"] == one.kind)
+	var variant: int = variant_of(one.kind)
 	var model: Debris = Debris.create(one.kind, variant)
 	one.placement = model.placement()
 	model.free()
@@ -230,6 +246,7 @@ func drop(at: Vector3) -> void:
 	_pose(one)
 	one.zone = session.aim_strike(one.at, RAIN_RADIUS, one.seconds, RAIN_DAMAGE)
 	_falling.append(one)
+	session.drop_aimed.emit(one.at, RAIN_RADIUS, one.seconds, RAIN_DAMAGE)
 
 
 func _fall(delta: float) -> void:

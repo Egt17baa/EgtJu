@@ -93,7 +93,8 @@ func test_the_slam_can_be_left_running_any_way() -> void:
 			_session.is_harmless = false
 			_session.director.wave = 5 * tier
 			await _fill_the_glove()
-			var boss: Miniboss = _boss()
+			# Off the four ways: what happens next to its body is in the next one.
+			var boss: Miniboss = _boss(Vector3(18, 3, -18))
 			await _attack(boss, Miniboss.Attack.SLAM)
 			await _until(func() -> bool: return boss.state != Walker.State.AIMING, 200)
 			await _ticks(20)
@@ -101,6 +102,136 @@ func test_the_slam_can_be_left_running_any_way() -> void:
 			await _ticks(220)
 			check_near(_session.health.current, HealthModel.MAX, 0.001, "tier %d, running %s" % [tier, way])
 			_teardown()
+
+
+## Right in front of it, any way but through it: its body blocks no other.
+func test_the_slam_can_be_left_next_to_its_body() -> void:
+	for tier: int in [1, 4]:
+		for way: Vector2 in [Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0)]:
+			await _setup(Difficulty.Level.HARD)
+			_session.is_harmless = false
+			_session.director.wave = 5 * tier
+			await _fill_the_glove()
+			var boss: Miniboss = _boss(Vector3(0, 3, -Miniboss.PERSONAL_SPACE * Miniboss.SIZE - 0.3))
+			await _attack(boss, Miniboss.Attack.SLAM)
+			await _until(func() -> bool: return boss.state != Walker.State.AIMING, 200)
+			await _ticks(20)
+			_player.intent.move = way
+			await _ticks(220)
+			check_near(_session.health.current, HealthModel.MAX, 0.001, "tier %d, running %s" % [tier, way])
+			_teardown()
+
+
+## The chain gives the same way out in every level, with a full glove.
+func test_the_slam_can_be_left_in_the_five_levels() -> void:
+	for level: int in Difficulty.NAMES.size():
+		await _setup(level)
+		_session.is_harmless = false
+		_session.director.wave = 20
+		await _fill_the_glove()
+		var boss: Miniboss = _boss(Vector3(18, 3, -18))
+		await _attack(boss, Miniboss.Attack.SLAM)
+		await _until(func() -> bool: return boss.state != Walker.State.AIMING, 300)
+		await _ticks(20)
+		_player.intent.move = Vector2(-1, 0)
+		await _ticks(300)
+		check_near(_session.health.current, HealthModel.MAX, 0.001, "level %d" % level)
+		_teardown()
+
+
+## Even if its way goes through the player, it stops before its body reaches them.
+func test_it_does_not_walk_into_the_player() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	boss.set_physics_process(true)
+	await _until(func() -> bool: return boss.state == Walker.State.WALKING, 240)
+	var nearest: float = INF
+	for i: int in 60 * 6:
+		boss.set("_way", PackedVector3Array([Vector3(0, 0, 12)]))
+		boss.set("_next", 0)
+		boss.set("_walk_time", 0.0)
+		await tree.physics_frame
+		nearest = minf(nearest, Vector2(boss.global_position.x, boss.global_position.z).length())
+	check(nearest < 8.0, "it did come: %.1f" % nearest)
+	# Half of its width, and the player.
+	check(nearest > 3.3 / 2.0 * Miniboss.SIZE + 0.5, "%.1f m" % nearest)
+	check(_player.global_position.length() < 0.2, "and it pushed nobody: %s" % _player.global_position)
+	_teardown()
+
+
+## It lands off the player, and is no wall for them until they are out of its body.
+func test_it_does_not_land_on_the_player() -> void:
+	await _setup()
+	var boss: Miniboss = _boss(Vector3(1.0, 9, -1.0))
+	boss.set_physics_process(true)
+	await _until(func() -> bool: return boss.state == Walker.State.LANDING, 240)
+	var gap: float = Vector2(boss.global_position.x, boss.global_position.z).length()
+	check(gap > Miniboss.LANDING_SPACE * Miniboss.SIZE - 0.3, "it lands %.1f m away" % gap)
+	check(_player.global_position.length() < 0.2, "nobody is pushed")
+	_teardown()
+	await _setup()
+	boss = _boss(Vector3(0, Miniboss.CENTER * Miniboss.SIZE, -3.4))
+	boss.state = Walker.State.LANDING
+	var body: CollisionObject3D = boss.get("_hit_body")
+	boss.call("_become_solid")
+	check(body.collision_layer & Enemy.LAYER_BULK == 0, "not while they are in it")
+	_player.teleport(Vector3(0, 0, 8))
+	boss.call("_become_solid")
+	check(body.collision_layer & Enemy.LAYER_BULK != 0, "but once they are out")
+	_teardown()
+
+
+## The fifth time, without its plates it hurries.
+func test_from_the_fifth_time_on_it_hurries_without_plates() -> void:
+	var waits: Array[int] = []
+	for is_bare: bool in [false, true]:
+		await _setup()
+		_session.director.wave = 25
+		var boss: Miniboss = _boss()
+		if is_bare:
+			for i: int in 3:
+				boss.is_heavy_blow = true
+				boss.hit(1.0, _player.global_position)
+				boss.is_heavy_blow = false
+		await _attack(boss, Miniboss.Attack.SLAM)
+		await _until(func() -> bool: return boss.state == Walker.State.WALKING, 600)
+		var from: int = Engine.get_physics_frames()
+		await _until(func() -> bool: return boss.state == Walker.State.AIMING, 600)
+		waits.append(Engine.get_physics_frames() - from)
+		_teardown()
+	check(waits[1] < waits[0] * 0.8, "%s ticks" % [waits])
+
+
+## Where it can walk is known before it comes: finding it out takes a while.
+func test_its_ground_is_known_from_the_start() -> void:
+	await _setup()
+	_session.director.set("_to_spawn", 0)
+	_session.spawn_enemy(&"drone", Vector3(0, 5, -15)).can_fire = false
+	_session.set_physics_process(true)
+	await _ticks(40)
+	check(_session.get("_boss_ground") != null, "in the first wave")
+	_teardown()
+
+
+## In a corner, with it as near as it gets, there is a way out along the wall.
+func test_it_locks_nobody_in_a_corner() -> void:
+	for way: Vector2 in [Vector2(-1, 0), Vector2(0, 1)]:
+		await _setup()
+		_player.teleport(Vector3(28.8, 0, 28.8))
+		var gap: float = Miniboss.PERSONAL_SPACE * Miniboss.SIZE + 0.1
+		var boss: Miniboss = _boss(Vector3(28.8 - gap / sqrt(2.0), 3, 28.8 - gap / sqrt(2.0)))
+		boss.set_physics_process(true)
+		await _until(func() -> bool: return boss.state == Walker.State.WALKING, 240)
+		boss.can_fire = false
+		# Standing as when it attacks.
+		boss.set("ground", null)
+		await _ticks(5)
+		check(boss.global_position.distance_to(_player.global_position) < gap + 2.5, "it is there")
+		_player.intent.move = way
+		await _ticks(150)
+		var gone: Vector3 = _player.global_position
+		check(minf(gone.x, gone.z) < 20.0, "running %s it is left at %s" % [way, gone])
+		_teardown()
 
 
 func test_the_sweep_goes_from_one_side_to_the_other() -> void:
@@ -125,20 +256,22 @@ func test_the_sweep_goes_from_one_side_to_the_other() -> void:
 
 
 func test_scrap_in_orbit_stops_the_sweep() -> void:
-	for level: int in [Difficulty.Level.MEDIUM, Difficulty.Level.HARD]:
+	for tier: int in [1, 3, Miniboss.DENSE_TIER]:
+		var level: int = Difficulty.Level.MEDIUM if tier == 1 else Difficulty.Level.HARD
 		await _setup(level)
+		_session.director.wave = 5 * tier
 		_session.is_harmless = false
 		await _fill_the_glove()
 		var held: float = _vortex.model.load_mass()
 		var boss: Miniboss = _boss()
 		await _attack(boss, Miniboss.Attack.SWEEP)
 		await _ticks(300)
-		check_near(_session.health.current, HealthModel.MAX, 0.001, "level %d" % level)
+		check_near(_session.health.current, HealthModel.MAX, 0.001, "tier %d" % tier)
 		check(_vortex.model.load_mass() < held, "it cost pieces")
 		_teardown()
 
 
-## Without anything in orbit, running any way it costs one hit at most.
+## Without anything in orbit, running any way each pass costs one hit at most.
 func test_the_sweep_takes_one_hit_at_most_from_who_runs() -> void:
 	for way: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0)]:
 		await _setup(Difficulty.Level.HARD)
@@ -266,8 +399,8 @@ func test_its_name_and_health_are_on_top() -> void:
 	_teardown()
 
 
-func _boss() -> Miniboss:
-	var boss: Miniboss = _session.spawn_enemy(&"miniboss", Vector3(0, 3, -12))
+func _boss(at: Vector3 = Vector3(0, 3, -12)) -> Miniboss:
+	var boss: Miniboss = _session.spawn_enemy(&"miniboss", at)
 	boss.set_physics_process(false)
 	boss.can_fire = false
 	return boss

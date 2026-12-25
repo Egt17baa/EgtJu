@@ -30,6 +30,8 @@ signal sounded(kind: StringName, volume_db: float, pitch: float)
 signal scraped(position: Vector3, way: Vector3)
 ## The arena is another one.
 signal place_changed
+## Something falls from above, and the floor tells where.
+signal drop_aimed(at: Vector3, radius: float, seconds: float, damage: float)
 
 enum HurtCause { NONE, SHOT, OVERLOAD, STRIKE }
 
@@ -168,6 +170,9 @@ func _physics_process(delta: float) -> void:
 	_supply(delta)
 	if not is_endless:
 		return
+	if _boss_ground == null and _settling < 0:
+		# Now, and not in the middle of the fight.
+		boss_ground()
 	# With nobody to hit, the combo waits: the break is as long as its window.
 	if not enemies.is_empty():
 		score.tick(delta)
@@ -273,7 +278,9 @@ func restart() -> void:
 	score = ScoreModel.new()
 	director = WaveDirector.new()
 	director.has_events = is_endless
-	director.run_seed = _rng.randi()
+	if is_endless:
+		# The story does not touch the dice for it.
+		director.run_seed = _rng.randi()
 	is_over = false
 	is_new_record = false
 	hurt_cause = HurtCause.NONE
@@ -321,8 +328,8 @@ func spawn_drone(at: Vector3) -> Drone:
 	return spawn_enemy(&"drone", at) as Drone
 
 
-## kind: &"drone", &"gnat" (a drone of a swarm), &"miniboss", &"walker", &"escort", &"hunter", &"sniper" or &"guardian". The only function that knows what each one
-## is. warning multiplies the time that they warn before each attack. Without a position,
+## kind: &"drone", &"gnat" (a drone of a swarm), &"walker", &"escort", &"hunter", &"sniper",
+## &"miniboss" or &"guardian". The only function that knows what each one is. warning multiplies the time that they warn before each attack. Without a position,
 ## it chooses one.
 func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1.0) -> Enemy:
 	var enemy: Enemy
@@ -401,6 +408,8 @@ func boss_ground() -> WalkGrid:
 
 
 func _boss_place() -> Vector3:
+	if boss_ground().is_empty():
+		return _spawn_place()
 	var place: Vector3 = boss_ground().sample(_rng, player.global_position, SPAWN_MIN_DISTANCE, SPAWN_MAX_DISTANCE)
 	if not place.is_finite():
 		place = boss_ground().farthest(player.global_position)
@@ -436,6 +445,12 @@ func aim_strike(at: Vector3, radius: float, seconds: float, damage: float) -> St
 	var zone: StrikeZone = _zones[maxi(free, 0)]
 	zone.aim(at, radius, seconds, damage)
 	return zone
+
+
+## If something is about to burst that close to a point.
+func is_strike_near(at: Vector3, reach: float) -> bool:
+	return _zones.any(func(zone: StrikeZone) -> bool:
+		return zone.is_active() and Vector2(at.x - zone.position.x, at.z - zone.position.z).length() < zone.radius + reach)
 
 
 ## Any file that is missing, broken or absurd counts as no record.
@@ -543,8 +558,7 @@ func _introduce(enemy: Enemy, floor_plan: WalkGrid) -> void:
 	enemy.rng = _rng
 	enemy.died.connect(_on_enemy_died)
 	enemy.fired.connect(_on_enemy_fired.bind(enemy))
-	enemy.strike_aimed.connect(func(at: Vector3, radius: float, seconds: float, damage: float) -> void:
-		aim_strike(at, radius, seconds, damage))
+	enemy.strike_aimed.connect(aim_strike)
 	if enemy is Hunter:
 		(enemy as Hunter).rammed.connect(_on_rammed)
 

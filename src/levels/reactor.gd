@@ -43,8 +43,8 @@ const SLEEP_SECONDS: float = 4.0
 const ASLEEP_LIGHT: float = 1.15
 const ASLEEP_KEY: Color = Color(0.8, 0.92, 1.0)
 const CORE_LAMP_ENERGY: float = 3.0
-## What is left of its lamps in a partial blackout. Never dark.
-const BLACKOUT_LIGHT: float = 0.5
+## What is left of its lamps in a partial blackout: a median of 60 of 255 at least, also in LOW.
+const BLACKOUT_LIGHT: float = 0.58
 ## Where the sentinel stands before the cage, turned a little so that its light is seen, and
 ## who looks at it.
 const VISIT: Vector3 = Vector3(-1.5, 0.0, 4.6)

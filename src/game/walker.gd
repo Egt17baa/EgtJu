@@ -367,7 +367,7 @@ func _fall(delta: float) -> void:
 	var away: Vector3 = global_position - player.global_position
 	away.y = 0.0
 	var dodge: Vector3 = Vector3.ZERO
-	if away.length() < LANDING_SPACE:
+	if away.length() < LANDING_SPACE * size:
 		dodge = (away.normalized() if away.length() > 0.01 else global_basis.z) * LANDING_DODGE
 	velocity = Vector3(dodge.x, maxf(velocity.y - GRAVITY * fall * delta, -FALL_SPEED * fall), dodge.z)
 	move_and_slide()
@@ -450,7 +450,7 @@ func _walk(delta: float) -> void:
 	var speed: float = _walk_speed() * _turn_to_walk(towards, delta)
 	var to_player: Vector3 = player.global_position - global_position
 	to_player.y = 0.0
-	if to_player.length() < PERSONAL_SPACE and to_player.dot(towards) > 0.0:
+	if to_player.length() < PERSONAL_SPACE * size and to_player.dot(towards) > 0.0:
 		speed = 0.0
 		_choose_way()
 	var wanted: Vector3 = _walk_way(towards) * speed + _separation(SEPARATION * 0.7) * 1.5
@@ -463,7 +463,7 @@ func _walk(delta: float) -> void:
 		_step_time += delta * speed
 		if _step_time > 1.0:
 			_step_time = 0.0
-			stepped.emit(global_position + Vector3.DOWN * CENTER, 0.12)
+			stepped.emit(global_position + Vector3.DOWN * _height(), 0.12)
 
 
 ## Starts to aim, if it is the time and its turn.

@@ -57,6 +57,7 @@ func _ready() -> void:
 		_hovers.append(_add_player(1.0))
 		_hovering.append(null)
 	session.enemy_spawned.connect(_on_spawned)
+	session.drop_aimed.connect(_on_strike_aimed)
 
 
 func _process(delta: float) -> void:

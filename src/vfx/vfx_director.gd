@@ -906,7 +906,7 @@ func _start_warm_up() -> void:
 			_light_outside()]
 	var enemies: Array[Enemy] = [Drone.new(), Walker.new(), Guardian.new(), Miniboss.new()]
 	# What the special waves draw: the halos of a blackout, and a piece of the rain on its own.
-	for mesh: Mesh in [WaveEvents.beacon_mesh(), Debris.variant_mesh(Debris.Kind.CARGO)] as Array[Mesh]:
+	for mesh: Mesh in [WaveEvents.beacon_mesh(), Debris.variant_mesh(WaveEvents.variant_of(Debris.Kind.CARGO))] as Array[Mesh]:
 		var part: MeshInstance3D = MeshInstance3D.new()
 		part.mesh = mesh
 		part.position = at + Vector3.FORWARD * 3.0
@@ -914,6 +914,9 @@ func _start_warm_up() -> void:
 	for enemy: Enemy in enemies:
 		enemy.player = player
 		enemy.position = at + Vector3.FORWARD * 6.0
+		# It must not roll the dice while loading: the story would change.
+		if enemy is Miniboss:
+			enemy.warning = Enemy.GENTLE_WARNING
 		dummies.append(enemy)
 	for dummy: Node3D in dummies:
 		dummy.process_mode = Node.PROCESS_MODE_DISABLED

@@ -55,12 +55,14 @@ func test_the_lamps_only_go_one_way() -> void:
 		check(reactor.blackout >= last and reactor.blackout - last < 0.05, "tick %d: %.2f" % [i, reactor.blackout])
 		last = reactor.blackout
 	check_near(last, 1.0)
-	check(Reactor.BLACKOUT_LIGHT >= 0.45, "about half")
+	check(Reactor.BLACKOUT_LIGHT >= 0.55, "a little over half: never dark")
 	_session.set_paused(true)
 	check_near(reactor.blackout, 0.0, 0.001, "a pause shows it as usual")
 	_session.set_paused(false)
 	await _ticks(2)
-	check(reactor.blackout > 0.9, "and back")
+	check(reactor.blackout > 0.0 and reactor.blackout < 0.1, "down again without a jump: %.2f" % reactor.blackout)
+	await _ticks(int(WaveEvents.BLACKOUT_SECONDS * 60.0) + 5)
+	check_near(reactor.blackout, 1.0)
 	_teardown()
 
 
@@ -142,6 +144,103 @@ func test_it_all_goes_back_to_normal() -> void:
 		_teardown()
 
 
+func test_the_lamps_and_the_halos_go_back_to_normal() -> void:
+	for how: String in ["cleared", "death", "retry", "menu"]:
+		await _setup(Difficulty.Level.MEDIUM, false)
+		var reactor: Reactor = _session.arena as Reactor
+		var drone: Drone = _session.spawn_enemy(&"drone", Vector3(0, 3, -10))
+		_begin(&"blackout")
+		await _ticks(90)
+		check_near(reactor.blackout, 1.0, 0.001, how)
+		_leave(how)
+		if how == "cleared":
+			await _ticks(90)
+		check_near(reactor.blackout, 0.0, 0.001, how)
+		if is_instance_valid(drone) and not drone.is_queued_for_deletion():
+			check_near(drone.lights, 1.0, 0.001, how)
+			check(not (drone.get_node("beacon") as Node3D).visible, how)
+		_teardown()
+
+
+func test_the_rain_stops_with_the_wave() -> void:
+	for how: String in ["cleared", "death", "retry", "menu"]:
+		await _setup()
+		_begin(&"rain")
+		_events.drop(Vector3(0, 0, -5))
+		check_eq(_zones().size(), 1, how)
+		var before: int = Debris.active.size()
+		_leave(how)
+		check_eq(_zones().size(), 0, how)
+		check_eq(_events.current, &"" if how != "retry" else _session.director.event, how)
+		check((_events.get("_falling") as Array).is_empty(), how)
+		await _ticks(150)
+		check(Debris.active.size() <= before, "nothing lands: %s" % how)
+		_teardown()
+
+
+## The rain waits for its turn: two circles on top of the player have no way out.
+func test_the_rain_does_not_fall_next_to_another_circle() -> void:
+	await _setup()
+	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(0, 3, -25))
+	drone.set_physics_process(false)
+	_begin(&"rain")
+	_session.aim_strike(_player.global_position, 2.3, 4.0, 0.0)
+	await _ticks(int(WaveEvents.RAIN_FIRST * 60.0) + 60)
+	check_eq(_zones().size(), 1, "it waits")
+	await _ticks(100)
+	check_eq(_zones().size(), 1, "and comes after it")
+	check(_zones()[0].radius == WaveEvents.RAIN_RADIUS, "that one")
+	_teardown()
+
+
+func test_the_rain_is_heard_coming() -> void:
+	await _setup()
+	var sounds: EnemySounds = _main.find_children("*", "EnemySounds", true, false)[0]
+	var before: int = sounds.alarms_playing()
+	_events.drop(Vector3(0, 0, -5))
+	await _ticks(3)
+	check(sounds.alarms_playing() > before, "an alarm")
+	_teardown()
+
+
+## The gravity belongs to the world of the window, which outlives the game.
+func test_closing_the_game_gives_the_gravity_back() -> void:
+	await _setup()
+	var space: RID = _player.get_world_3d().space
+	var usual: float = _gravity()
+	_begin(&"low_gravity")
+	check(_gravity() < usual, "low")
+	_main.free()
+	check_near(PhysicsServer3D.area_get_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY), usual, 0.01)
+	check_near(Enemy.fall, 1.0)
+
+
+## In the story there are neither special waves nor dice for them.
+func test_the_story_has_none_of_it() -> void:
+	await _setup()
+	_session.is_endless = false
+	_session.restart()
+	check(not _session.director.has_events and _session.director.run_seed == 0, "no events")
+	_session.is_endless = true
+	_session.restart()
+	check(_session.director.has_events and _session.director.run_seed != 0, "but in the endless mode")
+	_teardown()
+
+
+## What a person does to end or leave a wave.
+func _leave(how: String) -> void:
+	match how:
+		"cleared":
+			_session.wave_cleared.emit(3)
+		"death":
+			_session.health.damage(1000.0, true)
+			_session.call("_end")
+		"retry":
+			_session.restart()
+		"menu":
+			_main.call("go_to_menu")
+
+
 func test_a_special_wave_is_told_with_a_banner() -> void:
 	await _setup()
 	var banner: Label = _hud.get("_banner")
@@ -159,6 +258,11 @@ func test_a_gnat_is_weak_and_fast() -> void:
 	var drone: Drone = _session.spawn_enemy(&"drone", Vector3(4, 3, -10))
 	check(gnat.is_gnat and gnat.max_health < drone.max_health * 0.5, "weak")
 	check(gnat.shot_damage < drone.shot_damage, "and hits less")
+	var fastest: Array[float] = [0.0, 0.0]
+	for i: int in 240:
+		await tree.physics_frame
+		fastest = [maxf(fastest[0], gnat.velocity.length()), maxf(fastest[1], drone.velocity.length())]
+	check(fastest[0] > fastest[1] * 1.2, "fast: %s" % [fastest])
 	_teardown()
 
 
