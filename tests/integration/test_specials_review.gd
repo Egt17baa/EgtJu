@@ -41,7 +41,6 @@ func test_the_line_is_where_it_goes_in_every_room() -> void:
 		var off: int = 0
 		var short: int = 0
 		for i: int in 80:
-			# Half of them from near a wall of the room, towards a place along it.
 			var from: Vector3 = ground.sample(rng, ground.nearest(Vector3(rng.randf_range(-40, 40), 0,
 					rng.randf_range(-40, 40))), 0.0, 6.0, Hunter.RADIUS)
 			if not from.is_finite():
@@ -74,6 +73,58 @@ func test_the_line_is_where_it_goes_in_every_room() -> void:
 		check_eq(off, 0, "%s: charges off their line" % level)
 		check_eq(short, 0, "%s: lines drawn beyond where it can go" % level)
 		_teardown()
+
+
+## Hits too light to stop it do not drag the line along with it.
+func test_the_line_stays_where_it_was_marked() -> void:
+	await _setup()
+	var hunter: Hunter = await _marked(Vector3(0, 0, -18), Vector3(0, 0, -6))
+	var at: Vector3 = hunter.global_position
+	var end: Vector3 = hunter.charge_end()
+	_player.teleport(Vector3(8, 0, -18))
+	for i: int in 3:
+		hunter.hit(3.0, _player.vortex_center())
+		await _ticks(5)
+	check_eq(hunter.state, Hunter.State.AIMING)
+	check_near(hunter.global_position.distance_to(at), 0.0, 0.02, "it does not move")
+	check_near((hunter.get("_line") as Node3D).global_position.x, at.x, 0.02, "nor what is drawn")
+	check_near(hunter.charge_end().distance_to(end), 0.0, 0.02, "nor its end")
+	_teardown()
+
+
+## However far the wall is, who makes it miss is paid: it does not stop a hand before it.
+func test_every_charge_against_a_wall_stuns_it() -> void:
+	await _setup()
+	var stunned: int = 0
+	const TRIES: int = 24
+	for i: int in TRIES:
+		var from: float = -20.0 - i * 0.17
+		_player.teleport(Vector3(0, 0, -29))
+		var hunter: Hunter = _parked(&"hunter", Vector3(i % 3 - 1, Hunter.CENTER, from))
+		hunter.call("_enter", Hunter.State.AIMING)
+		_player.teleport(Vector3(20, 0, 0))
+		hunter.set_physics_process(true)
+		await _until(func() -> bool: return hunter.state != Hunter.State.AIMING and hunter.state != Hunter.State.CHARGING, 200)
+		stunned += int(hunter.state == Hunter.State.STUNNED)
+		hunter.hit(1000.0, Vector3.ZERO)
+		await _ticks(2)
+	check_eq(stunned, TRIES)
+	_teardown()
+
+
+## Between two boxes, where nobody else fits, it stays stunned and does not go somewhere else.
+func test_it_is_not_taken_away_while_it_is_stunned() -> void:
+	await _setup()
+	var hunter: Hunter = _parked(&"hunter", Vector3(19.25, Hunter.CENTER, -20))
+	check(not _session.ground().is_near(hunter.global_position), "out of where one can walk")
+	hunter.call("_enter", Hunter.State.STUNNED)
+	hunter.set_physics_process(true)
+	await _ticks(int(Hunter.STUN_SECONDS * 60.0) - 5)
+	check_eq(hunter.state, Hunter.State.STUNNED)
+	check(hunter.global_position.distance_to(Vector3(19.25, Hunter.CENTER, -20)) < 0.2, "there: %s" % hunter.global_position)
+	await _ticks(60)
+	check(hunter.state != Hunter.State.STUNNED, "and then it goes on")
+	_teardown()
 
 
 ## Who is beside the line, behind where it starts or past its end is not run into, even if
@@ -308,6 +359,52 @@ func test_it_does_not_throw_by_itself_at_a_covered_enemy() -> void:
 	assist.set("_sight_time", 1.0)
 	assist.set("_is_launching", true)
 	check(assist.call("_is_time_to_launch", 0.02), "with a car, it can break it")
+	_teardown()
+
+
+## The same for real, for half a minute, with somebody who only stands there: what they gather
+## stays with them, and is not thrown again and again at the dome.
+func test_standing_still_with_one_finger_does_not_feed_the_dome() -> void:
+	await _setup(Difficulty.Level.MEDIUM, SettingsData.Hands.LEFT)
+	Settings.data.auto_launch = true
+	Settings.apply()
+	_player.teleport(Vector3(0, 0, 4))
+	_session.is_harmless = true
+	var escort: Escort = await _escorting(Vector3(0, 0, -10))
+	var bounced: Array[int] = [0]
+	for enemy: Enemy in escort.covered().duplicate() as Array[Enemy]:
+		enemy.can_fire = false
+		enemy.set_physics_process(enemy == escort)
+		enemy.deflected.connect(func(_enemy: Enemy, _at: Vector3) -> void: bounced[0] += 1)
+	var held: float = 0.0
+	for i: int in 30:
+		for piece: Debris in Debris.active.duplicate() as Array[Debris]:
+			if Escort.breaks(piece) and piece.state == Debris.State.LOOSE:
+				piece.queue_free()
+		for side: int in 2:
+			_piece(Debris.Kind.CRATE, _player.vortex_center() + Vector3(side * 4 - 2, 0, 1))
+		await _ticks(60)
+		held = maxf(held, _vortex.model.load_mass())
+	check(held > _vortex.model.capacity * Assist.LAUNCH_LOAD, "it had enough to throw: %.0f" % held)
+	# One or two go when the dome has just moved. Without the rule they are 25 or more.
+	check(bounced[0] <= 6, "thrown at the dome: %d" % bounced[0])
+	_teardown()
+
+
+## The charge does not end in a shot: its whine must not go on over its stun.
+func test_the_whine_of_a_charge_ends_with_it() -> void:
+	await _setup()
+	var sounds: EnemySounds = _main.find_children("*", "EnemySounds", true, false)[0]
+	var sniper: Sniper = _session.spawn_enemy(&"sniper", Vector3(14, Sniper.FLY_HEIGHT, -6))
+	sniper.call("_enter", Sniper.State.AIMING)
+	await _ticks(3)
+	check(sounds.get("_whines").has(sniper.get_instance_id()), "it whines")
+	sniper.hit(Sniper.STAGGER_DAMAGE, _player.global_position)
+	await _ticks(3)
+	check(not sounds.get("_whines").has(sniper.get_instance_id()), "until it is stopped")
+	sniper.call("_enter", Sniper.State.AIMING)
+	sniper.hit(500.0, _player.global_position)
+	check(not sounds.get("_whines").has(sniper.get_instance_id()), "or broken")
 	_teardown()
 
 

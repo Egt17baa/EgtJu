@@ -158,6 +158,14 @@ func _act(delta: float) -> void:
 	_pose()
 
 
+## It fits, and charges, where one cannot walk: it is not lost there while it is stunned, nor
+## taken elsewhere, which would take from the player what they have earned.
+func _look_out(delta: float) -> void:
+	if (state == State.CHARGING or state == State.STUNNED) and global_position.y > LOWEST:
+		return
+	super(delta)
+
+
 func _appear(at: Vector3) -> void:
 	velocity = Vector3.ZERO
 	global_position = Place.below_ceiling(self, at, Drone.APPEAR_HEIGHT)
@@ -308,7 +316,8 @@ func _charge(delta: float) -> void:
 			else:
 				_enter(State.STUNNED)
 			return
-	if _run >= _line_length - REACH_PLAYER or _state_time > CHARGE_MOST / CHARGE_SPEED + 0.5:
+	# Not at the end of the line, which is measured a little short: it has to get to the wall.
+	if _run >= _length or _state_time > CHARGE_MOST / CHARGE_SPEED + 0.5:
 		_end_charge()
 		velocity *= 0.3
 		_enter(State.STALKING)
@@ -394,10 +403,13 @@ func _react(damage: float, from: Vector3) -> void:
 	# Nothing stops its charge, nor wakes it up.
 	if state == State.CHARGING or state == State.STUNNED:
 		return
-	velocity += from.direction_to(global_position) * 5.0
-	if damage >= STAGGER_DAMAGE and state == State.AIMING:
+	if state == State.AIMING:
+		# It braces itself: a push would drag along the line that it has marked.
+		if damage < STAGGER_DAMAGE:
+			return
 		_end_charge()
 		_enter(State.STALKING)
+	velocity += from.direction_to(global_position) * 5.0
 
 
 ## For the loading screen: its line too.

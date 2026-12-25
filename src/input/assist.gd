@@ -310,12 +310,12 @@ func _aimed_enemy() -> Enemy:
 	return null
 
 
-## With a target in the crosshair, as a person would.
-## A dome stops whatever it holds: throwing by itself would never end.
+## A dome would stop whatever it holds: throwing by itself would never end.
 func _is_useless(aimed: Enemy) -> bool:
 	return not vortex.holds_heavy() and Escort.cover_of(session.enemies, aimed, player.vortex_center()) != null
 
 
+## With a target in the crosshair, as a person would.
 func _is_time_to_launch(delta: float) -> bool:
 	_launch_wait -= delta
 	var held: float = vortex.model.load_mass()

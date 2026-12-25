@@ -117,6 +117,8 @@ func _on_spawned(enemy: Enemy) -> void:
 	enemy.deflected.connect(_on_deflected)
 	# The rest of the burst has its own sound.
 	enemy.fired.connect(_on_fired.bind(enemy))
+	if _is_special(enemy):
+		enemy.died.connect(func(dead: Enemy, _at: Vector3) -> void: _end_whine(dead))
 	if enemy is Drone or enemy is Sniper:
 		_drones.append(enemy)
 	elif enemy is Walker:
@@ -130,6 +132,11 @@ func _on_spawned(enemy: Enemy) -> void:
 		guardian.staggered.connect(_on_staggered)
 		guardian.torn.connect(_on_torn)
 		guardian.died.connect(_on_fell)
+
+
+## One of those that only the endless mode has.
+static func _is_special(enemy: Node) -> bool:
+	return enemy is Hunter or enemy is Sniper or enemy is Escort
 
 
 ## The warning is over.
@@ -263,6 +270,9 @@ func _sound_alarm(alarm: Alarm, delta: float) -> void:
 		if not is_instance_valid(alarm.enemy) or alarm.enemy.is_queued_for_deletion() \
 				or not alarm.enemy.call(&"is_charging"):
 			alarm.player.stop()
+			if is_instance_valid(alarm.enemy) and _is_special(alarm.enemy):
+				# Of what does not end in a shot, nobody else says that it is over.
+				_end_whine(alarm.enemy as Enemy)
 			alarm.enemy = null
 			return
 		alarm.player.global_position = alarm.enemy.global_position
