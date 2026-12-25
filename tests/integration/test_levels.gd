@@ -282,6 +282,25 @@ func test_only_the_floor_is_lit_as_a_floor() -> void:
 			_teardown()
 
 
+## Reading every texture of a room in another size is dear: only what asks for it pays, and never in the low quality.
+func test_only_what_asks_for_it_is_blurred_from_afar() -> void:
+	for title: StringName in PLAYABLE:
+		for quality: SettingsData.Quality in SettingsData.Quality.values() as Array[SettingsData.Quality]:
+			await _setup(title)
+			_level.apply_quality(quality)
+			var blurred: int = 0
+			for node: Node in _level.find_children("*", "MeshInstance3D", true, false):
+				var material: ShaderMaterial = (node as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial
+				if material == null or not material.resource_path.contains("/materials/"):
+					continue
+				var asks: bool = FileAccess.get_file_as_string(material.resource_path).contains("/far_blur")
+				blurred += 1 if asks else 0
+				check_eq(material.shader.code.contains("#define FAR_BLUR"), asks and quality != SettingsData.Quality.LOW,
+						"%s, quality %d: %s" % [title, quality, material.resource_path.get_file()])
+			check_eq(blurred > 0, title == &"hangar", "%s: with parts that ask for it" % title)
+			_teardown()
+
+
 ## Scrap that is lost comes back when is_inside() says so, wherever it is.
 func test_inside_is_only_where_the_glove_gets() -> void:
 	for title: StringName in PLAYABLE:

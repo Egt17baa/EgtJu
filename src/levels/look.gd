@@ -20,9 +20,13 @@ const ROOM_SHADER_LOW: Shader = preload("res://src/levels/room_low.gdshader")
 const FLOOR_SHADER_LOW: Shader = preload("res://src/levels/room_floor_low.gdshader")
 const ROOM_SHADER_HIGH: Shader = preload("res://src/levels/room_high.gdshader")
 const FLOOR_SHADER_HIGH: Shader = preload("res://src/levels/room_floor_high.gdshader")
+const FAR_SHADER: Shader = preload("res://src/levels/room_far.gdshader")
+const FAR_SHADER_HIGH: Shader = preload("res://src/levels/room_far_high.gdshader")
 ## By quality, from low to high.
 const ROOM_SHADERS: Array[Shader] = [ROOM_SHADER_LOW, ROOM_SHADER, ROOM_SHADER_HIGH]
 const FLOOR_SHADERS: Array[Shader] = [FLOOR_SHADER_LOW, FLOOR_SHADER, FLOOR_SHADER_HIGH]
+## Of what has a far_blur.
+const FAR_SHADERS: Array[Shader] = [ROOM_SHADER_LOW, FAR_SHADER, FAR_SHADER_HIGH]
 ## Of the lines of light: the same one in all the qualities.
 const NEON_SHADER: Shader = preload("res://src/levels/neon.gdshader")
 const SHAFT_SHADER: Shader = preload("res://src/levels/shaft.gdshader")
@@ -246,7 +250,8 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	for detail: GeometryInstance3D in _details:
 		detail.visible = not is_low
 	for material: ShaderMaterial in _materials:
-		material.shader = (FLOOR_SHADERS if material in _floors else ROOM_SHADERS)[quality]
+		var is_blurred: bool = material.get_shader_parameter(&"far_blur") != null
+		material.shader = (FLOOR_SHADERS if material in _floors else FAR_SHADERS if is_blurred else ROOM_SHADERS)[quality]
 	for lamp: OmniLight3D in _lamps:
 		lamp.light_volumetric_fog_energy = 0.35 if has_all else 0.0
 

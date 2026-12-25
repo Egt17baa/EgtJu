@@ -24,6 +24,7 @@ uniform float used = 1.0;
 /// How much of the room it mirrors: dark paint in front of a fire would be the color of the fire.
 uniform float mirror = 1.0;
 /// How many sizes smaller its textures are read from afar: joints that are thin and dark would look drawn with a pen.
+/// Only with FAR_BLUR: when the whole room had it, it cost some 7 % of the frame.
 uniform float far_blur = 0.0;
 
 /// Set for the whole level by Look.
@@ -42,6 +43,11 @@ uniform float fire_lost = 0.0;
 /// Metres from the camera at which that starts, and at which it is whole.
 const float BLUR_NEAR = 7.0;
 const float BLUR_FAR = 24.0;
+#ifdef FAR_BLUR
+#define BLUR , far_blur * smoothstep(BLUR_NEAR, BLUR_FAR, -VERTEX.z)
+#else
+#define BLUR
+#endif
 const float LIGHT_RANGE = 6.0;
 /// Of the fill light, what the upright parts get on top of the rest.
 const float WALL_LIFT = 3.6;
@@ -251,13 +257,12 @@ void vertex() {
 }
 
 void fragment() {
-	float blur = far_blur * smoothstep(BLUR_NEAR, BLUR_FAR, -VERTEX.z);
-	vec3 albedo = texture(albedo_map, UV, blur).rgb * tint;
+	vec3 albedo = texture(albedo_map, UV BLUR).rgb * tint;
 	albedo = mix(albedo, vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), faded);
-	vec3 orm = texture(orm_map, UV, blur).rgb * vec3(1.0, roughness, metallic);
+	vec3 orm = texture(orm_map, UV BLUR).rgb * vec3(1.0, roughness, metallic);
 	vec3 normal = NORMAL;
 #ifndef CHEAP
-	vec3 bump = texture(normal_map, UV, blur).rgb * 2.0 - 1.0;
+	vec3 bump = texture(normal_map, UV BLUR).rgb * 2.0 - 1.0;
 	bump.xy *= normal_scale;
 	bump.z = sqrt(max(1.0 - dot(bump.xy, bump.xy), 0.0));
 	normal = safe_normalize(TANGENT * bump.x + BINORMAL * bump.y + NORMAL * bump.z, VIEW);
