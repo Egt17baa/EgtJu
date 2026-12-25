@@ -18,6 +18,8 @@ const PLATE_HEALTH: float = 55.0
 const PLATE_SHARE: float = 0.3
 const WEAK_FACTOR: float = 1.6
 const COLOR: Color = Color(0.3, 0.45, 1.0)
+## Pale against the rest, to be told apart from afar.
+const PLATE_COLOR: Color = Color(0.92, 0.9, 0.82)
 const CORE_COLOR: Color = Color(1.0, 0.72, 0.18)
 const BOSS_SPEED: float = 2.2
 ## Between two attacks, in MEDIUM.
@@ -44,12 +46,12 @@ const SWEEP_INTERVAL: float = 0.16
 const SWEEP_HALF: float = 0.5
 ## Where the plates are and how they lie, and where the weak point is, for a walker.
 const PLATES: Array[Transform3D] = [
-	Transform3D(Basis(Vector3(0.62, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, 0.62)), Vector3(-0.42, 0.3, -1.12)),
-	Transform3D(Basis(Vector3(-0.62, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, -0.62)), Vector3(0.42, 0.3, -1.12)),
-	Transform3D(Basis(Vector3(0, 0.62, 0), Vector3(-0.62, 0, 0), Vector3(0, 0, 0.62)), Vector3(0.0, -0.42, -1.18)),
+	Transform3D(Basis(Vector3(0.72, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, 0.72)), Vector3(-0.4, 0.28, -1.14)),
+	Transform3D(Basis(Vector3(-0.72, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, -0.72)), Vector3(0.4, 0.28, -1.14)),
+	Transform3D(Basis(Vector3(0, 0.72, 0), Vector3(-0.62, 0, 0), Vector3(0, 0, 0.72)), Vector3(0.0, -0.3, -1.22)),
 ]
-const CORE_AT: Vector3 = Vector3(0.0, 0.0, -0.98)
-const CORE_RADIUS: float = 0.3
+const CORE_AT: Vector3 = Vector3(0.0, 0.05, -0.86)
+const CORE_RADIUS: float = 0.26
 
 static var _plate_mesh: Mesh
 
@@ -92,7 +94,7 @@ func _ready() -> void:
 	for at: Transform3D in PLATES:
 		var plate: MeshInstance3D = MeshInstance3D.new()
 		plate.mesh = plate_mesh()
-		plate.material_override = Enemy.accented(COLOR)
+		plate.material_override = Enemy.accented(PLATE_COLOR)
 		plate.transform = Transform3D(at.basis * SIZE, at.origin * SIZE)
 		add_child(plate)
 		plate.set_instance_shader_parameter(&"painted", 1.0)
@@ -166,6 +168,16 @@ func _try_attack(_has_view: bool, _has_arrived: bool) -> bool:
 
 func _walk_speed() -> float:
 	return BOSS_SPEED
+
+
+## It never turns its front away: it walks sideways or backwards if need be.
+func _turn_to_walk(_towards: Vector3, delta: float) -> float:
+	_turn_towards(player.global_position, TURN_SPEED, delta)
+	return 1.0
+
+
+func _walk_way(towards: Vector3) -> Vector3:
+	return towards
 
 
 func _act(delta: float) -> void:

@@ -205,6 +205,27 @@ func test_there_is_always_something_to_throw_at_it() -> void:
 	_teardown()
 
 
+## Its plates and its weak point are on its front.
+func test_it_walks_facing_the_player() -> void:
+	await _setup()
+	var boss: Miniboss = _session.spawn_enemy(&"miniboss", Vector3(14, 3, -16))
+	boss.can_fire = false
+	await _until(func() -> bool: return boss.state == Walker.State.WALKING, 240)
+	var from: Vector3 = boss.global_position
+	await _ticks(90)
+	for i: int in 180:
+		await tree.physics_frame
+		var to_player: Vector3 = _player.global_position - boss.global_position
+		to_player.y = 0.0
+		var off: float = (-boss.global_basis.z).angle_to(to_player.normalized())
+		if off > 0.3:
+			check(false, "%.0f degrees away" % rad_to_deg(off))
+			break
+		check(true, "")
+	check(boss.global_position.distance_to(from) > 1.0, "and it does walk")
+	_teardown()
+
+
 func test_its_wave_is_told_with_a_banner() -> void:
 	await _setup()
 	var hud: Hud = _main.get_node("UI/Hud")

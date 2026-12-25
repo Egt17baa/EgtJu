@@ -447,14 +447,13 @@ func _walk(delta: float) -> void:
 		return
 	var towards: Vector3 = offset.normalized()
 	# It walks as it turns, but not sideways.
-	var error: float = _turn_towards(global_position + towards, TURN_SPEED, delta)
-	var speed: float = _walk_speed() * clampf(1.4 - error, 0.0, 1.0)
+	var speed: float = _walk_speed() * _turn_to_walk(towards, delta)
 	var to_player: Vector3 = player.global_position - global_position
 	to_player.y = 0.0
 	if to_player.length() < PERSONAL_SPACE and to_player.dot(towards) > 0.0:
 		speed = 0.0
 		_choose_way()
-	var wanted: Vector3 = -global_basis.z * speed + _separation(SEPARATION * 0.7) * 1.5
+	var wanted: Vector3 = _walk_way(towards) * speed + _separation(SEPARATION * 0.7) * 1.5
 	_slide(wanted, delta)
 	if speed < 0.6:
 		var turns_left: bool = angle_difference(rotation.y, atan2(-towards.x, -towards.z)) > 0.0
@@ -479,6 +478,16 @@ func _try_attack(has_view: bool, has_arrived: bool) -> bool:
 
 func _walk_speed() -> float:
 	return SPEED
+
+
+## Turns for a step that way, and says how much of its speed it can give meanwhile.
+func _turn_to_walk(towards: Vector3, delta: float) -> float:
+	var error: float = _turn_towards(global_position + towards, TURN_SPEED, delta)
+	return clampf(1.4 - error, 0.0, 1.0)
+
+
+func _walk_way(_towards: Vector3) -> Vector3:
+	return -global_basis.z
 
 
 func _take_aim(delta: float) -> void:
