@@ -96,7 +96,7 @@ func test_the_slam_can_be_left_running_any_way() -> void:
 			_session.director.wave = 5 * tier
 			await _fill_the_glove()
 			# Off the four ways: what happens next to its body is in the next one.
-			var boss: Miniboss = _boss(Vector3(18, 3, -18))
+			var boss: Miniboss = _boss_aside()
 			await _attack(boss, Miniboss.Attack.SLAM)
 			await _until(func() -> bool: return boss.state != Walker.State.AIMING, 200)
 			await _ticks(20)
@@ -131,7 +131,7 @@ func test_the_slam_can_be_left_in_the_five_levels() -> void:
 		_session.is_harmless = false
 		_session.director.wave = 20
 		await _fill_the_glove()
-		var boss: Miniboss = _boss(Vector3(18, 3, -18))
+		var boss: Miniboss = _boss_aside()
 		await _attack(boss, Miniboss.Attack.SLAM)
 		await _until(func() -> bool: return boss.state != Walker.State.AIMING, 300)
 		await _ticks(20)
@@ -407,7 +407,7 @@ func test_the_chain_can_be_left_in_the_five_levels() -> void:
 			_session.is_harmless = false
 			_session.director.wave = 20
 			await _fill_the_glove()
-			var boss: Miniboss = _boss(Vector3(18, 3, -18))
+			var boss: Miniboss = _boss_aside()
 			_strip(boss)
 			await _attack(boss, Miniboss.Attack.SLAM)
 			await _until(func() -> bool: return boss.state != Walker.State.AIMING, 300)
@@ -582,6 +582,13 @@ func _boss(at: Vector3 = Vector3(0, 3, -12)) -> Miniboss:
 	var boss: Miniboss = _session.spawn_enemy(&"miniboss", at)
 	boss.set_physics_process(false)
 	boss.can_fire = false
+	return boss
+
+
+## Far to one side, and it stays there: it would look for a better place, maybe in the way.
+func _boss_aside() -> Miniboss:
+	var boss: Miniboss = _boss(Vector3(18, 3, -18))
+	boss.ground = null
 	return boss
 
 
