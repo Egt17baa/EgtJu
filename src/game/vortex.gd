@@ -182,6 +182,11 @@ func _shove() -> void:
 			piece.apply_central_force(away * SHOVE_ACCELERATION * overlap * piece.mass)
 
 
+## Whether anything in orbit breaks the dome of an escort.
+func holds_heavy() -> bool:
+	return _orbiting.any(Escort.breaks)
+
+
 ## Steers the piece in a spiral towards the center. The heavy ones take longer.
 func _attract(piece: Debris, offset: Vector3, distance: float, delta: float) -> void:
 	var lightness: float = 1.0 - 0.4 * piece.mass_value / Debris.MASSES[Debris.Kind.CAR]

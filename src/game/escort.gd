@@ -77,12 +77,26 @@ func _piece(part: StringName) -> StringName:
 	return StringName("escort_" + part)
 
 
+## For the loading screen: its dome and its thread too.
+func show_warning(target: Vector3) -> void:
+	super(target)
+	for mesh: Mesh in [_dome(), _link()] as Array[Mesh]:
+		var part: MeshInstance3D = _add_part(mesh)
+		part.global_transform = Transform3D(Basis.IDENTITY, global_position)
+		part.visible = true
+
+
 func _mesh() -> Mesh:
 	return ESCORT_MESH
 
 
 func _shadow_mesh() -> Mesh:
 	return ESCORT_SHADOW
+
+
+## Whether that piece is heavy enough to break a dome.
+static func breaks(piece: Debris) -> bool:
+	return piece.kind == Debris.Kind.CARGO or piece.kind == Debris.Kind.CAR
 
 
 ## The one whose dome is between a hit from there and that enemy; null if none.

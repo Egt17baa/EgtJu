@@ -247,6 +247,133 @@ func test_a_broken_dome_is_seen_and_heard() -> void:
 	_teardown()
 
 
+# ---- What the review suspected
+
+## "Impacto explosivo": what a whole dome stops does not burst behind it.
+func test_no_blast_through_a_dome() -> void:
+	await _setup()
+	var escort: Escort = await _escorting(Vector3(0, 0, -12))
+	var hit: Enemy = escort.covered()[1]
+	var beside: Enemy = escort.covered()[2]
+	_session.set("_blast_radius", 6.0)
+	_session.set("_blast_ratio", 0.5)
+	var health: float = beside.health
+	var piece: Debris = _piece(Debris.Kind.CRATE, hit.global_position + escort.front() * 3.0)
+	_session.call("_on_impacted", piece, hit, hit.global_position + Vector3(1.0, 0, 0))
+	check_near(beside.health, health, 0.001, "held by the dome")
+	piece = _piece(Debris.Kind.CAR, hit.global_position + escort.front() * 3.0)
+	_session.call("_on_impacted", piece, hit, hit.global_position + Vector3(1.0, 0, 0))
+	check(beside.health < health, "the heavy one breaks it, and bursts")
+	_teardown()
+
+
+func test_a_heavy_piece_breaks_every_dome_in_its_way() -> void:
+	await _setup()
+	var one: Escort = await _escorting(Vector3(0, 0, -12))
+	var two: Escort = _session.spawn_enemy(&"escort", Vector3(0, 3, -15))
+	await _ticks(90)
+	var covered: Enemy = one.covered()[1]
+	check(two.stops(covered, covered.global_position + one.front() * 4.0), "two domes over it")
+	covered.is_heavy_blow = true
+	covered.hit(20.0, covered.global_position + one.front() * 4.0)
+	check(not one.is_up() and not two.is_up(), "both break")
+	_teardown()
+
+
+## One finger, standing still: it does not throw for ever at what the dome covers.
+func test_it_does_not_throw_by_itself_at_a_covered_enemy() -> void:
+	await _setup(Difficulty.Level.MEDIUM, SettingsData.Hands.LEFT)
+	var escort: Escort = await _escorting(Vector3(0, 0, -12))
+	var covered: Enemy = escort.covered()[1]
+	var assist: Assist = _main.get("_assist")
+	_main.set_physics_process(false)
+	_vortex.set_physics_process(false)
+	_player.teleport(Vector3(0, 0, 6))
+	var at: Vector2 = Assist.angles_to(CameraRig.aim_origin(_player), covered.global_position)
+	_player.look_yaw = at.x
+	_player.look_pitch = at.y
+	var crates: Array[Debris] = []
+	for i: int in 4:
+		crates.append(_hold_piece(Debris.Kind.CRATE))
+	assist.set("_sight_time", 1.0)
+	assist.set("_is_launching", true)
+	check_eq(assist.call("_aimed_enemy"), covered, "it aims at it")
+	assist.set("_launch_wait", 0.0)
+	check(not assist.call("_is_time_to_launch", 0.02), "covered, and only light pieces")
+	_hold_piece(Debris.Kind.CAR)
+	assist.set("_launch_wait", 0.0)
+	assist.set("_sight_time", 1.0)
+	assist.set("_is_launching", true)
+	check(assist.call("_is_time_to_launch", 0.02), "with a car, it can break it")
+	_teardown()
+
+
+## Kept: it is as large as a walker and ends as one, on those that it covered too.
+func test_an_escort_bursts_as_a_walker_does() -> void:
+	await _setup()
+	var escort: Escort = await _escorting(Vector3(0, 0, -12))
+	var near: Enemy = escort.covered()[1]
+	var health: float = near.health
+	escort.hit(500.0, escort.global_position - escort.front() * 4.0)
+	await _ticks(3)
+	check_near(near.health, health - Walker.BLAST_DAMAGE, 0.001)
+	_teardown()
+
+
+## What draws for the first time stutters: all of it is drawn once while loading.
+func test_the_warm_up_draws_what_they_add() -> void:
+	await _setup()
+	for kind: StringName in [&"escort", &"hunter", &"sniper"] as Array[StringName]:
+		var enemy: Enemy = _parked(kind, Vector3(0, 3, -12))
+		var before: int = _seen_parts(enemy).size()
+		enemy.show_warning(Vector3.ZERO)
+		var seen: Array[Material] = _seen_parts(enemy)
+		check(seen.size() > before, "%s shows more: %d" % [kind, seen.size()])
+		if kind == &"escort":
+			check(seen.any(func(m: Material) -> bool: return m is ShaderMaterial and (m as ShaderMaterial).shader == Escort.DOME_SHADER), "its dome")
+		if kind == &"sniper":
+			check(seen.any(func(m: Material) -> bool: return m is StandardMaterial3D \
+					and (m as StandardMaterial3D).billboard_mode == BaseMaterial3D.BILLBOARD_ENABLED), "its glint")
+	var vfx: VfxDirector = _main.find_children("*", "VfxDirector", true, false)[0]
+	vfx.call("_start_warm_up")
+	var classes: Array = (vfx.get("_dummies") as Array).map(func(one: Node) -> Variant: return one.get_script())
+	check(Escort in classes and Hunter in classes and Sniper in classes, "in the warm-up")
+	_teardown()
+
+
+func _seen_parts(enemy: Enemy) -> Array[Material]:
+	var seen: Array[Material] = []
+	for node: Node in enemy.find_children("*", "MeshInstance3D", true, false):
+		var part: MeshInstance3D = node as MeshInstance3D
+		if part.visible and part.mesh != null:
+			seen.append(part.material_override if part.material_override != null else part.mesh.surface_get_material(0))
+	return seen
+
+
+func _escorting(at: Vector3) -> Escort:
+	var escort: Escort = _session.spawn_enemy(&"escort", at + Vector3.UP * 3.0)
+	for side: float in [-1.2, 1.2] as Array[float]:
+		_parked(&"drone", at + Vector3(side, 2.0, 2.0))
+	await _ticks(90)
+	escort.set("_walk_time", 0.0)
+	return escort
+
+
+func _piece(kind: Debris.Kind, at: Vector3) -> Debris:
+	var piece: Debris = Debris.create(kind)
+	_main.get_node("World").add_child(piece)
+	piece.global_position = at
+	piece.damage = 30.0
+	return piece
+
+
+## Straight into the glove.
+func _hold_piece(kind: Debris.Kind) -> Debris:
+	var piece: Debris = _piece(kind, _player.vortex_center())
+	_vortex.call("_capture", piece)
+	return piece
+
+
 # ---- Helpers
 
 ## A hunter at a place that has just marked its line to the player, who is at another.

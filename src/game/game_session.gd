@@ -673,14 +673,16 @@ func _on_impacted(piece: Debris, target: Node3D, position: Vector3) -> void:
 		return
 	# Before the hit: afterwards it may be gone.
 	var is_real: bool = enemy in enemies
-	enemy.is_heavy_blow = piece.kind == Debris.Kind.CARGO or piece.kind == Debris.Kind.CAR
+	var held: Escort = Escort.cover_of(enemies, enemy, piece.global_position)
+	enemy.is_heavy_blow = Escort.breaks(piece)
 	enemy.hit(piece.damage, piece.global_position, position)
 	enemy.is_heavy_blow = false
 	if enemy is Guardian and is_real:
 		# It crushes whatever is thrown at it: otherwise it would bounce back to the
 		# glove of who stands next to it, again and again.
 		piece.queue_free()
-	if _blast_radius > 0.0 and is_real:
+	# What a whole dome stops does not burst behind it.
+	if _blast_radius > 0.0 and is_real and (held == null or not held.is_up()):
 		_blast(enemy, position, _blast_radius, piece.damage * _blast_ratio)
 
 

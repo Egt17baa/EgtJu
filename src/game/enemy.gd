@@ -177,7 +177,11 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 	# Under the dome of an escort nothing gets to the metal.
 	var cover: Escort = Escort.cover_of(flock, self, from)
 	if cover != null:
-		cover.stop_piece(is_heavy_blow, place, self)
+		# A heavy one breaks all of those in its way, not only the first.
+		for other: Enemy in flock:
+			var escort: Escort = other as Escort
+			if escort != null and escort.stops(self, from):
+				escort.stop_piece(is_heavy_blow, place, self)
 		deflected.emit(self, place)
 		return
 	var taken: float = _weigh(damage, from, place)
