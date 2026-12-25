@@ -502,6 +502,11 @@ func test_threads_of_light_reach_what_the_hole_holds() -> void:
 	pieces[0].free()
 	await _ticks(30)
 	check_eq(streams.count(), 2, "a piece that is gone has none")
+	# As the menu does with its own when a game begins, all in the same frame.
+	pieces[1].get_parent().remove_child(pieces[1])
+	_vfx.black_hole.call("_update")
+	check_eq(streams.count(), 1, "nor one that is not in the place any more")
+	pieces[1].free()
 	for i: int in Streams.MAX:
 		_give(Debris.Kind.SCRAP)
 	await _ticks(30)

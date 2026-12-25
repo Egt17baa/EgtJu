@@ -46,6 +46,8 @@ func follow(center: Vector3, radius: float, amount: float, delta: float) -> void
 	_threads.clear()
 	for id: int in _power.keys() as Array[int]:
 		var piece: Debris = instance_from_id(id) as Debris
+		if piece != null and not piece.is_inside_tree():
+			piece = null
 		var power: float = 0.0 if piece == null else move_toward(_power[id], _wanted(piece, tick), RATE * delta)
 		if piece == null or (power <= 0.0 and delta > 0.0):
 			_power.erase(id)
