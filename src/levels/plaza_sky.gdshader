@@ -13,9 +13,9 @@ uniform vec3 eye = vec3(0.0, 1.6, 0.0);
 uniform vec3 low_first : source_color = vec3(1.0, 0.60, 0.40);
 uniform vec3 middle_first : source_color = vec3(0.90, 0.52, 0.62);
 uniform vec3 high_first : source_color = vec3(0.42, 0.40, 0.72);
-uniform vec3 low_second : source_color = vec3(0.86, 0.93, 1.0);
-uniform vec3 middle_second : source_color = vec3(0.48, 0.72, 0.98);
-uniform vec3 high_second : source_color = vec3(0.20, 0.46, 0.88);
+uniform vec3 low_second : source_color = vec3(0.70, 0.88, 1.0);
+uniform vec3 middle_second : source_color = vec3(0.34, 0.64, 0.97);
+uniform vec3 high_second : source_color = vec3(0.12, 0.38, 0.84);
 
 /// Of a screen, in metres.
 const vec2 SCREEN = vec2(3.125, 2.5);
@@ -48,10 +48,10 @@ void fragment() {
 	float slow = TIME * 0.0016;
 	float wide = texture(clouds, far * 0.075 + vec2(slow, 0.0)).r;
 	float fine = texture(clouds, far * vec2(0.21, 0.28) + vec2(slow * 2.0, 0.31)).r;
-	float cloud = smoothstep(0.46, 0.80, wide * 0.68 + fine * 0.36) * smoothstep(0.02, 0.16, way.y);
+	float cloud = smoothstep(0.46 + 0.06 * day, 0.80, wide * 0.68 + fine * 0.36) * smoothstep(0.02, 0.16, way.y);
 	vec3 lit = mix(mix(vec3(0.86, 0.46, 0.55), vec3(1.0, 0.70, 0.46), smoothstep(-0.4, 0.9, dot(way, sun_way))), vec3(1.0, 0.99, 0.97), day);
 	vec3 shade = mix(vec3(0.50, 0.36, 0.60), vec3(0.72, 0.82, 0.95), day);
-	color = mix(color, mix(shade, lit, smoothstep(0.35, 0.75, fine)) * (1.0 + 0.5 * pow(facing, 5.0)), cloud * 0.85);
+	color = mix(color, mix(shade, lit, smoothstep(0.35, 0.75, fine)) * (1.0 + 0.5 * pow(facing, 5.0)), cloud * mix(0.85, 0.72, day));
 	color = mix(color, sun * 5.0, smoothstep(0.9984, 0.9990, dot(way, sun_way)) * (1.0 - cloud * 0.6));
 	// Hills, that never were there.
 	float turn = atan(way.x, -way.z);
