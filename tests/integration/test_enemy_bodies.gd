@@ -7,6 +7,8 @@ const KINDS: Array[StringName] = [&"drone", &"hunter", &"sniper", &"escort"]
 ## Near, each one draws at most so many triangles.
 const MOST_TRIANGLES: float = 22000.0
 const MOST_BYTES: int = 2_500_000
+## Of the escort: over this there is only its cannon, and what the cannon has to turn inside of.
+const OVER_SHELL: float = 1.82
 
 var _main: Node
 var _session: GameSession
@@ -65,38 +67,72 @@ func test_the_hunter_touches_the_floor_and_does_not_sink() -> void:
 	check_near(low, -Hunter.CENTER, 0.03, "its skates")
 
 
-## Each one is two bones that go away from each other as the arm moves: no pose can take the rod out of its sleeve.
-func test_the_pistons_of_the_walkers_never_come_apart() -> void:
+## What pushes their arms and what holds their shields goes between two bones that are up to a meter apart in some poses. It is
+## fixed to both, so none can take it out of its place.
+func test_the_joints_of_the_walkers_never_come_apart() -> void:
 	await _setup()
 	for kind: StringName in [&"walker", &"escort"] as Array[StringName]:
 		var walker: Walker = _spawn(kind)
-		var animator: AnimationPlayer = walker.get("_animator")
 		var skeleton: Skeleton3D = walker.get("_skeleton")
 		var skin: MeshInstance3D = walker.get("_skin")
-		animator.stop()
+		var movers: PackedInt32Array = _movers(skin, skeleton)
+		var points: PackedInt32Array = skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 		for side: String in ["L", "R"] as Array[String]:
-			for number: int in [1, 2] as Array[int]:
-				var sleeve: int = skeleton.find_bone("%s-PistonArm%da" % [side, number])
-				var rod: int = skeleton.find_bone("%s-PistonArm%db" % [side, number])
-				var of_sleeve: PackedVector3Array = _points_of(skin, skeleton, sleeve)
-				var of_rod: PackedVector3Array = _points_of(skin, skeleton, rod)
-				check(not of_sleeve.is_empty() and not of_rod.is_empty(), "%s: it has pistons" % kind)
-				var worst: float = -INF
-				for title: StringName in [&"Walk-cycle", &"Idle-cycle", &"TurnLeft-cycle", &"TurnRight-cycle", &"Damage_take1", &"Damage_heavy"] as Array[StringName]:
-					animator.play(title)
-					for step: int in 24:
-						animator.seek(animator.current_animation_length * step / 24.0, true)
-						var a: Transform3D = skeleton.get_bone_global_pose(sleeve) * skeleton.get_bone_global_rest(sleeve).affine_inverse()
-						var b: Transform3D = skeleton.get_bone_global_pose(rod) * skeleton.get_bone_global_rest(rod).affine_inverse()
-						var way: Vector3 = skeleton.get_bone_global_pose(sleeve).origin.direction_to(skeleton.get_bone_global_pose(rod).origin)
-						var end: float = -INF
-						for point: Vector3 in of_sleeve:
-							end = maxf(end, (a * point).dot(way))
-						var start: float = INF
-						for point: Vector3 in of_rod:
-							start = minf(start, (b * point).dot(way))
-						worst = maxf(worst, start - end)
-				check(worst < 0.0, "%s, %s %d: %.2f m out of its sleeve" % [kind, side, number, worst])
+			for joint: Array in [["PistonArm1a", "PistonArm1b"], ["PistonArm2a", "PistonArm2b"], ["Hand", "Shield"]] as Array[Array]:
+				var from: int = skeleton.find_bone("%s-%s" % [side, joint[0]])
+				var to: int = skeleton.find_bone("%s-%s" % [side, joint[1]])
+				var shared: int = 0
+				for at: int in range(0, points.size(), 3):
+					var bones: Array[int] = [movers[points[at]], movers[points[at + 1]], movers[points[at + 2]]]
+					shared += int(from in bones and to in bones)
+				check(shared >= 16, "%s, %s: %d triangles from %s to %s" % [kind, side, shared, joint[0], joint[1]])
+	_teardown()
+
+
+## It turns all around, and the arch that throws the dome is behind it. As all turns are looked at, only how far and how high
+## each point is matters.
+func test_the_cannon_of_the_escort_goes_through_nothing_over_its_shell() -> void:
+	await _setup()
+	var walker: Walker = _spawn(&"escort")
+	var skeleton: Skeleton3D = walker.get("_skeleton")
+	var skin: MeshInstance3D = walker.get("_skin")
+	var movers: PackedInt32Array = _movers(skin, skeleton)
+	var arrays: Array = skin.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var points: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var pivot: Vector3 = skeleton.get_bone_global_rest(skeleton.find_bone(&"Cannon-TrackTurret")).origin
+	var body: int = skeleton.find_bone(&"Body")
+	var cannon: PackedInt32Array = [skeleton.find_bone(&"Cannon_TrackElevation"), skeleton.find_bone(&"CannonAnimRecoil")]
+	# Its cannon, by how far from the pivot each step is: how low and how high it gets there.
+	var step: float = 0.04
+	var low: PackedFloat32Array = []
+	var high: PackedFloat32Array = []
+	low.resize(60)
+	high.resize(60)
+	low.fill(INF)
+	high.fill(-INF)
+	for at: int in range(0, points.size(), 3):
+		if movers[points[at]] in cannon:
+			for point: Vector3 in _spread(vertices[points[at]], vertices[points[at + 1]], vertices[points[at + 2]], step):
+				var part: int = floori((point.z - pivot.z) / step)
+				if part >= 0:
+					low[part] = minf(low[part], point.y - pivot.y)
+					high[part] = maxf(high[part], point.y - pivot.y)
+	var struck: Dictionary[float, Vector3] = {}
+	for at: int in range(0, points.size(), 3):
+		if movers[points[at]] != body:
+			continue
+		for point: Vector3 in _spread(vertices[points[at]], vertices[points[at + 1]], vertices[points[at + 2]], step):
+			if point.y < OVER_SHELL:
+				continue
+			var away: Vector2 = Vector2(Vector2(point.x, point.z - pivot.z).length(), point.y - pivot.y)
+			for pitch: float in [-0.5, -0.25, 0.0, 0.2, 0.4, 0.6] as Array[float]:
+				var there: Vector2 = away.rotated(-pitch)
+				var part: int = floori(there.x / step)
+				if part >= 0 and part < low.size() and there.y > low[part] and there.y < high[part]:
+					struck[pitch] = point
+	check(high[floori(1.2 / step)] > 0.0, "it has a cannon")
+	check(struck.is_empty(), "what it strikes at each height: %s" % struck)
 	_teardown()
 
 
@@ -201,17 +237,23 @@ func _shadow_of(skin: MeshInstance3D) -> MeshInstance3D:
 	return null
 
 
-## The points of the mesh that a bone moves, at rest.
-func _points_of(skin: MeshInstance3D, skeleton: Skeleton3D, bone: int) -> PackedVector3Array:
-	var arrays: Array = skin.mesh.surface_get_arrays(0)
+## The bone that moves each point of its mesh.
+func _movers(skin: MeshInstance3D, skeleton: Skeleton3D) -> PackedInt32Array:
+	var found: PackedInt32Array = []
+	var bones: PackedInt32Array = skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_BONES]
+	for i: int in range(0, bones.size(), 4):
+		var moves: int = skin.skin.get_bind_bone(bones[i]) if skin.skin != null else bones[i]
+		found.append(moves if moves >= 0 else skeleton.find_bone(skin.skin.get_bind_name(bones[i])))
+	return found
+
+
+## Points all over a triangle, no further from each other than that.
+func _spread(a: Vector3, b: Vector3, c: Vector3, step: float) -> PackedVector3Array:
 	var found: PackedVector3Array = []
-	for i: int in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
-		var bind: int = (arrays[Mesh.ARRAY_BONES] as PackedInt32Array)[i * 4]
-		var moves: int = skin.skin.get_bind_bone(bind) if skin.skin != null else bind
-		if moves < 0:
-			moves = skeleton.find_bone(skin.skin.get_bind_name(bind))
-		if moves == bone:
-			found.append((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
+	var count: int = maxi(1, ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / step))
+	for i: int in count + 1:
+		for k: int in count + 1 - i:
+			found.append(a + (b - a) * i / count + (c - a) * k / count)
 	return found
 
 

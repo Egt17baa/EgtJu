@@ -25,8 +25,9 @@ COATS = {
 }
 #: Of its legs: what is painted otherwise in the sentinel.
 REPAINTED = {"amber": "green", "red": "ivory", "brass": "gun", "bone": "ivory"}
-#: The arch, in x and y: its middle and its radius. It stands behind the cannon and leans over it.
-ARCH, ARCH_RADIUS, ARCH_Z, ARCH_LEAN = (0.0, 2.0), 1.36, -0.74, 9.0
+#: The arch, in x and y: its middle and its radius. It stands behind the cannon and leans over it, that has to turn all around inside it:
+#: nothing that is over its shell can be nearer to the turret than its muzzle.
+ARCH, ARCH_RADIUS, ARCH_Z, ARCH_LEAN = (0.0, 1.86), 1.66, -0.88, 9.0
 LENS_ANGLES = (8.0, 49.0, 90.0)
 LENS_SIZE = 1.22
 
@@ -132,18 +133,18 @@ def _rear(m):
     m.twins(drum(0.14, 0.3, 0.57, 0.015, "x").move(y=sentinel.KNEE[1], z=sentinel.KNEE[2]), bone, "gun", **more)
     more = {"piece": "tank", "cell": 0.007}
     at = {"y": 1.16, "z": -1.14}
-    m.add(lathe([(0, -0.42), (0.19, -0.42), (0.19, 0.42), (0, 0.42)], "x", 0.01).move(**at), "FuelTank", "neon", glow=1.4, order=FUEL, **more)
-    cap = lathe([(0, 0.36), (0.25, 0.36), (0.25, 0.5), (0.2, 0.56), (0.1, 0.56), (0.1, 0.6), (0, 0.6)], "x", 0.012)
-    m.twins(cap.move(**at), "FuelTank", "ivory", relief=seam(cap, box(0.06, 3, 3, at=(0.43, 0, 0)), 0.014).move(**at), **more)
+    m.add(lathe([(0, -0.34), (0.19, -0.34), (0.19, 0.34), (0, 0.34)], "x", 0.01).move(**at), "FuelTank", "neon", glow=1.4, order=FUEL, **more)
+    cap = lathe([(0, 0.28), (0.25, 0.28), (0.25, 0.41), (0.2, 0.47), (0.1, 0.47), (0.1, 0.51), (0, 0.51)], "x", 0.012)
+    m.twins(cap.move(**at), "FuelTank", "ivory", relief=seam(cap, box(0.06, 3, 3, at=(0.345, 0, 0)), 0.014).move(**at), **more)
     m.bolts(cap.move(**at), circle(0.155, 6, "x", (1.0, 1.16, -1.14)), (-1, 0, 0), 0.02, "FuelTank", piece="tank")
     for k in (-1, 0, 1):
-        band = lathe([(0.185, 0.2 * k - 0.028), (0.235, 0.2 * k - 0.028), (0.235, 0.2 * k + 0.028), (0.185, 0.2 * k + 0.028)], "x", 0.006)
+        band = lathe([(0.185, 0.16 * k - 0.028), (0.235, 0.16 * k - 0.028), (0.235, 0.16 * k + 0.028), (0.185, 0.16 * k + 0.028)], "x", 0.006)
         m.add(band.move(**at), "FuelTank", "gun", error=0.003, **more)
     for angle in (35.0, 100.0, 165.0):
         a = np.radians(angle)
-        m.add(box(0.78, 0.045, 0.045, 0.008).turn("x", angle).move(0.0, 1.16 + np.cos(a) * 0.235, -1.14 - np.sin(a) * 0.235), "FuelTank", "green", **more)
+        m.add(box(0.62, 0.045, 0.045, 0.008).turn("x", angle).move(0.0, 1.16 + np.cos(a) * 0.235, -1.14 - np.sin(a) * 0.235), "FuelTank", "green", **more)
     m.twins(box(0.1, 0.32, 0.3, 0.014, at=(0.3, 1.0, -0.98)), "FuelTank", "iron", **more)
-    m.rod(curve([(0.5, 1.2, -1.14), (0.7, 1.24, -1.1), (0.76, 1.45, -0.95), (0.66, 1.62, -0.84)], 10), 0.04, "FuelTank", "rubber", ribs=(0.01, 0.028), piece="tank")
+    m.rod(curve([(0.42, 1.2, -1.14), (0.62, 1.24, -1.12), (0.76, 1.45, -0.95), (0.66, 1.62, -0.84)], 10), 0.04, "FuelTank", "rubber", ribs=(0.01, 0.028), piece="tank")
 
 
 def _lean(solid):
@@ -197,12 +198,12 @@ def _arch(m):
         bulb = Solid(lambda p: np.maximum(np.linalg.norm(p - [0, 0, 0.0], axis=1) - 0.135, np.maximum(np.hypot(p[:, 0], p[:, 1]) - 0.099, 0.06 - p[:, 2])), [-0.1, -0.1, 0.06], [0.1, 0.1, 0.14])
         add(put(bulb), bone, "neon", glow=2.6, order=LENSES, error=0.005, piece="body", cell=0.006)
     # Its feet, on the shell, and the bars that hold it from behind.
-    foot = facets([((0, 1, 0), (0, 1.8, 0)), ((0, -1, 0), (0, 1.36, 0)), ((0, 0, 1), (0, 0, z + 0.15)), ((0, 0, -1), (0, 0, z - 0.15)), ((-1, 0.3, 0), (1.12, 1.5, 0)), ((1, 0.4, 0), (1.5, 1.5, 0))], 0.02,
-                  [0.9, 1.3, z - 0.2], [1.65, 1.9, z + 0.2])
-    m.twins(foot, bone, "gun", relief=seam(foot, box(3, 0.1, 3, at=(0, 1.62, 0))), **more)
-    m.rod([(0.5, 1.6, -0.86), (0.74, 2.34, -0.78)], 0.055, bone, "gun", sides=10, ribs=(0.004, 0.09), piece="body")
-    m.rod([(0.72, 2.28, -0.787), (0.93, 2.94, -0.62)], 0.034, bone, "steel", piece="body")
-    m.rod(curve([(0.24, 1.64, -0.84), (0.3, 2.15, -0.98), (0.44, 2.8, -0.86), (0.66, 3.17, -0.56)], 12), 0.032, bone, "rubber", ribs=(0.009, 0.026), piece="body")
+    foot = facets([((0, 1, 0), (0, 1.72, 0)), ((0, -1, 0), (0, 1.34, 0)), ((0, 0, 1), (0, 0, z + 0.15)), ((0, 0, -1), (0, 0, z - 0.17)), ((-1, 0.6, 0), (1.12, 1.36, 0)), ((1, -0.7, 0), (1.48, 1.36, 0))], 0.02,
+                  [0.9, 1.28, z - 0.2], [1.8, 1.8, z + 0.2])
+    m.twins(foot, bone, "gun", relief=seam(foot, box(3, 0.1, 3, at=(0, 1.55, 0))), **more)
+    m.rod([(1.42, 1.5, z - 0.12), (1.53, 2.1, z - 0.22)], 0.055, bone, "gun", sides=10, ribs=(0.004, 0.09), piece="body")
+    m.rod([(1.521, 2.05, z - 0.213), (1.46, 2.66, z + 0.05)], 0.034, bone, "steel", piece="body")
+    m.rod(curve([(0.92, 1.48, -0.86), (1.16, 1.7, -1.22), (1.25, 2.35, -1.16), (1.18, 3.02, -0.78)], 12), 0.032, bone, "rubber", ribs=(0.009, 0.026), piece="body")
 
 
 def _cannon(m):
@@ -222,14 +223,14 @@ def _cannon(m):
     m.rod([(0.0, 1.835, 0.6), (0.0, 1.835, 1.0)], 0.024, bone, "steel", alone=True, **more)
     sleeve = lathe([(0.05, 0.2), (0.115, 0.2), (0.125, 0.24), (0.125, 0.5), (0.1, 0.54), (0.05, 0.54)], "z", 0.008).move(y=1.95)
     m.add(sleeve, bone, "ivory", relief=seam(sleeve, box(3, 3, 0.2, at=(0, 0, 0.37)), 0.012), share=1.2, **more)
-    m.add(drum(0.05, 0.2, 1.3, 0.01, "z").move(y=1.95), bone, "steel", **more)
+    m.add(drum(0.05, 0.2, 1.22, 0.01, "z").move(y=1.95), bone, "steel", **more)
     for k in range(4):
-        z = 0.62 + 0.15 * k
+        z = 0.61 + 0.13 * k
         m.add(lathe([(0.03, z - 0.035), (0.085, z - 0.035), (0.085, z + 0.035), (0.03, z + 0.035)], "z", 0.0).move(y=1.95), bone, "neon", cell=0.006, error=0.005, glow=LINE * 1.2, order=(k + 0.5) / 4.5, **more)
-        m.add(lathe([(0.03, z + 0.05), (0.1, z + 0.05), (0.1, z + 0.09), (0.03, z + 0.09)], "z", 0.005).move(y=1.95), bone, "gun", cell=0.006, **more)
-    muzzle = lathe([(0.055, 1.16), (0.12, 1.16), (0.14, 1.2), (0.14, 1.36), (0.115, 1.41), (0.055, 1.41)], "z", 0.008).move(y=1.95)
-    m.add(muzzle, bone, "bright", relief=seam(muzzle, box(3, 3, 0.08, at=(0, 0, 1.28)), 0.014), cell=0.006, error=0.003, share=1.2, **more)
-    m.add(ring(0.085, 0.017, 1.41, "z").move(y=1.95), bone, "neon", cell=0.006, error=0.005, glow=LINE, order=0.98, **more)
+        m.add(lathe([(0.03, z + 0.045), (0.1, z + 0.045), (0.1, z + 0.085), (0.03, z + 0.085)], "z", 0.005).move(y=1.95), bone, "gun", cell=0.006, **more)
+    muzzle = lathe([(0.055, 1.08), (0.12, 1.08), (0.14, 1.12), (0.14, 1.28), (0.115, 1.33), (0.055, 1.33)], "z", 0.008).move(y=1.95)
+    m.add(muzzle, bone, "bright", relief=seam(muzzle, box(3, 3, 0.08, at=(0, 0, 1.2)), 0.014), cell=0.006, error=0.003, share=1.2, **more)
+    m.add(ring(0.085, 0.017, 1.33, "z").move(y=1.95), bone, "neon", cell=0.006, error=0.005, glow=LINE, order=0.98, **more)
 
 
 def _arms(m):
