@@ -21,7 +21,7 @@ const SCREEN_SPACE_AA: Array[Viewport.ScreenSpaceAA] = [Viewport.SCREEN_SPACE_AA
 		Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_DISABLED]
 ## What follows is what a computer does in another way. Its renderer draws in more passes than the one of a phone, and
 ## many have no graphics of their own: medium and low leave out what is not seen while playing. High is as it always was.
-const PC_RENDER_SCALES: Array[float] = [0.65, 0.77, 1.0]
+const PC_RENDER_SCALES: Array[float] = [0.65, 0.72, 1.0]
 ## The edge of a shadow is read once, as on a phone, or four times. With SOFT_VERY_LOW it is all grain.
 const PC_SHADOW_FILTERS: Array[RenderingServer.ShadowQuality] = [RenderingServer.SHADOW_QUALITY_HARD,
 		RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW]
