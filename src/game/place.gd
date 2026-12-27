@@ -33,12 +33,17 @@ const SHOT_LEVELS: Dictionary[StringName, StringName] = {
 ## The other level is the reactor room.
 const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside", &"hangar"]
 
+## Places that are not levels of the game, by their name: those of the tests.
+static var guests: Dictionary[StringName, GDScript] = {}
+
 var environment: Environment
 
 
 ## The place for each level of the story. This is the only function that knows which
 ## ones exist. What is not known is the reactor room.
 static func create(level: StringName) -> Place:
+	if guests.has(level):
+		return guests[level].new()
 	match resolve(level):
 		&"dock":
 			return Dock.new()
@@ -59,7 +64,7 @@ static func prepare(level: StringName, keeps_others: bool = false) -> void:
 
 ## Two levels with the same name here are the same place.
 static func resolve(level: StringName) -> StringName:
-	return level if level in LEVELS else &"reactor"
+	return level if level in LEVELS or guests.has(level) else &"reactor"
 
 
 ## Where a shot of the story is filmed. level: the one of its chapter.
@@ -117,6 +122,16 @@ func begin_act(_act: StringName) -> void:
 
 ## A game starts here, or goes back: nothing of what the story did remains.
 func forget() -> void:
+	pass
+
+
+## The story is played here, with all that only it uses, or the endless mode is, without it.
+func set_story(_is_on: bool) -> void:
+	pass
+
+
+## Leaves the place as those acts of the story left it, without seeing them happen.
+func restore_acts(_ids: Array[StringName]) -> void:
 	pass
 
 

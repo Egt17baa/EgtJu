@@ -1,9 +1,10 @@
 class_name GoalPlayer
 extends HandPlayer
-## Plays the stretches of Marks with one hand, as HandPlayer: it goes where the game says,
+## Plays what is walked in the story with one hand, as HandPlayer: it goes where the game says,
 ## leaves the red circles and, when it is told how, lets go of the glove.
 
 const BODY: float = 0.5
+const SURVEY_SECONDS: float = 0.5
 
 var hud: Hud
 var marks: Marks
@@ -13,15 +14,19 @@ var dodges: bool = true
 ## Where a person fits, which is more than where a robot does.
 var _ground: WalkGrid
 var _place: Place
+## Since it last looked at the ground around: in some places it changes from one step to the next.
+var _surveyed: float = 0.0
 
 
 func poll(delta: float) -> PlayerIntent:
 	var intent: PlayerIntent = PlayerIntent.new()
 	_time += delta
 	if hud.goal.is_finite():
-		if _place != session.arena:
+		_surveyed += delta
+		if _place != session.arena or (_surveyed > SURVEY_SECONDS and not _knows(player.global_position)):
 			_place = session.arena
-			_ground = WalkGrid.new(_place.get_world_3d().direct_space_state, _place.player_start().origin, BODY)
+			_surveyed = 0.0
+			_ground = WalkGrid.new(_place.get_world_3d().direct_space_state, player.global_position, BODY)
 		var way: PackedVector3Array = _ground.path(player.global_position, hud.goal)
 		var next: Vector3 = way[0] if not way.is_empty() else hud.goal
 		var yaw: float = Assist.angles_to(player.global_position, next).x
@@ -32,7 +37,13 @@ func poll(delta: float) -> PlayerIntent:
 	return intent
 
 
+func _knows(at: Vector3) -> bool:
+	return not _ground.is_empty() and _ground.nearest(at).distance_to(at * Vector3(1, 0, 1)) < 1.5
+
+
 ## The gesture is bright on the panel.
 func is_told_to_launch() -> bool:
+	if marks == null:
+		return false
 	var hint: Array = marks.get("_hint")
 	return marks.is_active() and not hint.is_empty() and hint[1] == NeonTheme.CYAN

@@ -27,6 +27,20 @@ var base_speed: float = BASE_SPEED
 ## What drags them along the floor, in m/s. It never takes more than half of the speed they
 ## walk with: any way that they go, they get there, and standing still they stay.
 var pull: Vector3 = Vector3.ZERO
+## What takes them along the floor, in m/s, walking or not: against this one they can lose.
+var drag: Vector3 = Vector3.ZERO
+## The same, of the place itself, whatever is going on in it.
+var tide: Vector3 = Vector3.ZERO
+## The fastest that they walk, in m/s, with any upgrade: in a step of the story, and in a place.
+var speed_limit: float = INF
+var ground_limit: float = INF
+## Off the floor: whoever set it moves them on every tick, and tells it with velocity. They only look around.
+var is_carried: bool = false:
+	set(value):
+		is_carried = value
+		if not value:
+			velocity = Vector3.ZERO
+			_walk = Vector3.ZERO
 ## Where the player looks, in radians. Yaw 0 is -Z, and grows to the left.
 var look_yaw: float = 0.0
 var look_pitch: float = START_PITCH
@@ -38,6 +52,8 @@ var has_glove: bool = true:
 
 ## Only what they walk, without the pull.
 var _walk: Vector3 = Vector3.ZERO
+## Nothing pulled at them in the last tick.
+var _is_free: bool = true
 var _shove: Vector3 = Vector3.ZERO
 var _shove_time: float = 0.0
 var _body: PlayerModel = PlayerModel.new()
@@ -65,13 +81,18 @@ func _physics_process(delta: float) -> void:
 	look_yaw = wrapf(look_yaw - intent.look.x, -PI, PI)
 	look_pitch = clampf(look_pitch + intent.look.y, MIN_PITCH, MAX_PITCH)
 
+	if is_carried:
+		_body.follow(velocity, look_yaw, look_pitch, intent.absorb, delta)
+		return
 	var move: Vector2 = intent.move.limit_length()
 	var wanted: Vector3 = Basis(Vector3.UP, look_yaw) * Vector3(move.x, 0.0, -move.y)
-	wanted *= base_speed * speed_multiplier
+	wanted *= minf(base_speed * speed_multiplier, minf(speed_limit, ground_limit))
 	# What the pull adds must not add up from one tick to the next.
-	var before: Vector3 = Vector3(velocity.x, 0.0, velocity.z) if pull == Vector3.ZERO else _walk
+	var was_free: bool = _is_free
+	_is_free = pull == Vector3.ZERO and drag == Vector3.ZERO and tide == Vector3.ZERO
+	var before: Vector3 = Vector3(velocity.x, 0.0, velocity.z) if was_free and _is_free else _walk
 	_walk = before.move_toward(wanted, ACCELERATION * delta)
-	var ground: Vector3 = _walk + pull.limit_length(_walk.length() / 2.0)
+	var ground: Vector3 = _walk + pull.limit_length(_walk.length() / 2.0) + drag + tide
 	velocity = Vector3(ground.x, velocity.y + get_gravity().y * delta, ground.z)
 	move_and_slide()
 	_give_way(delta)

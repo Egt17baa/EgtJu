@@ -28,6 +28,12 @@ signal multi_killed(count: int, position: Vector3)
 signal sounded(kind: StringName, volume_db: float, pitch: float)
 ## A piece starts to slide along the floor, that way.
 signal scraped(position: Vector3, way: Vector3)
+## Something heavy lands there. power: from 0 to 1.
+signal thudded(position: Vector3, power: float)
+## The dust of the floor goes that way, in m/s. amount: from 0 to 1.
+signal dusted(position: Vector3, way: Vector3, amount: float)
+## The story has changed something in the place.
+signal acted(id: StringName)
 ## The arena is another one.
 signal place_changed
 ## Something falls from above, and the floor tells where.
@@ -101,6 +107,8 @@ var is_harmless: bool = false
 var point_of_interest: Vector3 = Vector3.INF
 ## How much the whole place trembles, all the time, from 0 to 1. Only for show.
 var rumble: float = 0.0
+## There is always something to launch close by, as with a boss. See _supply().
+var is_supplied: bool = false
 ## Enemies of this wave of the campaign that have not appeared yet.
 var reserves: int = 0
 ## The record in the level of this game.
@@ -127,6 +135,8 @@ var _shots: Array[Projectile] = []
 var _zones: Array[StrikeZone] = []
 ## Where the walkers and the guardian fit. Made when it is first needed in each place.
 var _ground: WalkGrid
+## From where, if it is not from where the player starts. See survey_from().
+var _ground_from: Vector3 = Vector3.INF
 var _guardian_ground: WalkGrid
 var _boss_ground: WalkGrid
 ## Ticks until the physics knows the new place.
@@ -192,6 +202,12 @@ func _notification(what: int) -> void:
 		_save_record()
 
 
+## Something of the story happens in the place where the game is.
+func begin_act(id: StringName) -> void:
+	arena.begin_act(id)
+	acted.emit(id)
+
+
 ## Goes to a level of the story. Does nothing if it is the place where the game is.
 ## Restart after it, or place the player.
 func go_to(level: StringName) -> void:
@@ -213,6 +229,8 @@ func go_to(level: StringName) -> void:
 	world.move_child(next, index)
 	arena = next
 	_ground = null
+	_ground_from = Vector3.INF
+	is_supplied = false
 	_guardian_ground = null
 	_boss_ground = null
 	_settling = SETTLE_TICKS
@@ -397,8 +415,15 @@ func stage_guardian(pose: StringName) -> void:
 ## Where they can walk in this place, from where the player starts. The physics must have seen it.
 func ground() -> WalkGrid:
 	if _ground == null or _ground.is_empty():
-		_ground = _survey(arena.player_start().origin, Walker.CLEARANCE)
+		_ground = _survey(_ground_from if _ground_from.is_finite() else arena.player_start().origin, Walker.CLEARANCE)
 	return _ground
+
+
+## What can be walked is another part of the place, from that point on: Vector3.INF for where the
+## player starts. It is looked at when it is needed, once the physics knows about it.
+func survey_from(at: Vector3) -> void:
+	_ground_from = at
+	_ground = null
 
 
 ## The same for the miniboss, which needs more room.
@@ -616,7 +641,7 @@ func _post() -> Vector3:
 func _supply(delta: float) -> void:
 	var is_boss_here: bool = (guardian != null and guardian in enemies) \
 			or enemies.any(func(enemy: Enemy) -> bool: return enemy is Miniboss)
-	if not is_boss_here:
+	if not is_boss_here and not is_supplied:
 		return
 	_supply_time -= delta
 	if _supply_time > 0.0:

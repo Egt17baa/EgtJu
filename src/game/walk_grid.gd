@@ -42,6 +42,19 @@ func is_empty() -> bool:
 	return free_places.is_empty()
 
 
+## From here on, only what is within an outline, in x and z.
+func keep_within(outline: PackedVector2Array) -> void:
+	if outline.is_empty():
+		return
+	var kept: PackedVector3Array = []
+	for place: Vector3 in free_places:
+		if Geometry2D.is_point_in_polygon(Vector2(place.x, place.z), outline):
+			kept.append(place)
+		else:
+			_astar.set_point_solid(_cell(place), true)
+	free_places = kept
+
+
 func is_free(at: Vector3) -> bool:
 	return _is_free_cell(_cell(at))
 
