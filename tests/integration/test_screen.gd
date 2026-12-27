@@ -313,6 +313,32 @@ func test_two_hands_get_the_mouse_back() -> void:
 	input.free()
 
 
+## The bars and the crosshair took a tenth of the scripts of a wave, for the same picture.
+func test_the_hud_is_drawn_when_it_changes() -> void:
+	await _setup()
+	_main.call("start_endless")
+	_session.is_harmless = true
+	_session.set_physics_process(false)
+	var hud: Hud = _main.get_node("UI/Hud")
+	(_main.get_node("World/Vortex") as Vortex).set_physics_process(false)
+	await _frames(30)
+	var drawn: Array[int] = [0, 0, 0]
+	hud.draw.connect(func() -> void: drawn[0] += 1)
+	(hud.get("_crosshair") as Control).draw.connect(func() -> void: drawn[1] += 1)
+	(hud.get("_arrows") as Control).draw.connect(func() -> void: drawn[2] += 1)
+	await _frames(10)
+	check_eq(drawn.slice(0, 2), [0, 0], "nothing has changed")
+	check(drawn[2] >= 9, "the arrows turn with the view: %d" % drawn[2])
+	_session.health.current = 60.0
+	await _frames(3)
+	check(drawn[0] >= 2, "the bar, and what the blow took away: %d" % drawn[0])
+	check_eq(drawn[1], 0, "not the crosshair")
+	(_main.get_node("World/Vortex") as Vortex).model.try_absorb(1, 3.0)
+	await _frames(3)
+	check(drawn[1] >= 1, "it fills up")
+	_teardown()
+
+
 func _limit(wanted: int) -> int:
 	return FramePace.limit(wanted, DisplayServer.screen_get_refresh_rate())
 
