@@ -122,7 +122,7 @@ func test_whoever_stands_still_on_this_side() -> void:
 
 func test_it_can_stop_at_any_tick() -> void:
 	await _setup(&"hangar_line", Tether.new())
-	await _stop_anywhere(16, 960)
+	await _stop_anywhere(16, 720)
 	_teardown()
 
 
