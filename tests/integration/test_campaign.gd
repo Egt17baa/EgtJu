@@ -1684,8 +1684,6 @@ func _start_app() -> void:
 
 
 func _instantiate() -> void:
-	# What each new place has to give is in the tests of the levels.
-	TestLevel.enter()
 	# What it asks the first time has tests of its own.
 	Settings.data.hands_asked = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -1703,7 +1701,6 @@ func _teardown() -> void:
 	if _campaign.is_active():
 		_campaign.leave()
 	_main.free()
-	TestLevel.leave()
 	Settings.data.hands_asked = false
 	# Whoever waits for something half loaded draws meanwhile, and the next game may not
 	# be ready for that.

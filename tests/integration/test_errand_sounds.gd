@@ -1,6 +1,6 @@
 extends TestCase
 ## Each thing that happens in the steps that are walked has a sound of its own, and so do the arms
-## of the miniboss. In the plain places of the tests, inside the whole game.
+## of the miniboss. In the real places, inside the whole game.
 
 const TICK: float = 1.0 / 60.0
 
@@ -285,7 +285,6 @@ func _ticks(count: int) -> void:
 
 
 func _setup() -> void:
-	TestLevel.enter()
 	_settings_data = Settings.data
 	_settings_path = Settings.path
 	Settings.path = "user://test_errand_sounds_settings_%d.cfg" % OS.get_process_id()
@@ -331,7 +330,6 @@ func _teardown() -> void:
 		for path: String in Level._paths(level):
 			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				ResourceLoader.load_threaded_get(path)
-	TestLevel.leave()
 	Settings.data = _settings_data
 	Settings.apply()
 	Settings.set_process(false)

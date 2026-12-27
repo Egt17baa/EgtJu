@@ -10,8 +10,18 @@ func _check_done() -> void:
 	check_eq(_hurt, 0, "nothing hurts")
 
 
-func _plaza() -> Node:
-	return _session.arena
+func _plaza() -> Plaza:
+	return _session.arena as Plaza
+
+
+## The beds that shine.
+func _marked() -> Array[StringName]:
+	var marks: Array[MeshInstance3D] = _plaza().get("_marks")
+	var ids: Array[StringName] = []
+	for i: int in marks.size():
+		if marks[i].visible:
+			ids.append(StringName("flowers_%d" % (i + 1)))
+	return ids
 
 
 func _flower(number: int) -> Vector3:
@@ -29,14 +39,13 @@ func test_with_the_keys_of_the_right_hand() -> void:
 func test_each_group_comes_along() -> void:
 	await _setup(&"bees", Bees.new())
 	_errand.play(_step, true)
-	var cloud: BeeCloud = _plaza().get("bees")
+	var cloud: BeeCloud = _plaza().bees
 	await _ticks(5)
 	await _frames(5)
 	var first: int = cloud.count()
 	check(first > 0, "some of them come from the start")
 	check(not _vortex.can_take, "the glove leads them, and nothing else")
-	var marked: Array = _plaza().get("marked")
-	check_eq(marked.size(), 6, "the beds shine")
+	check_eq(_marked().size(), 6, "the beds shine")
 	var last: int = first
 	var taken: int = 0
 	# In any order.
@@ -45,7 +54,7 @@ func test_each_group_comes_along() -> void:
 		await _ticks(4)
 		taken += 1
 		check(cloud.count() > last, "more of them with %d" % number)
-		check(StringName("flowers_%d" % number) not in _plaza().get("marked"), "that bed no longer shines")
+		check(StringName("flowers_%d" % number) not in _marked(), "that bed no longer shines")
 		last = cloud.count()
 	check((_hud.goal - _level().point(&"hive")).length() < 2.0, "and then, home")
 	await _ticks(60 * 8)
@@ -60,7 +69,7 @@ func test_they_all_go_in() -> void:
 		_player.teleport(_flower(number))
 		await _ticks(4)
 	_player.teleport(_level().point(&"hive"))
-	var cloud: BeeCloud = _plaza().get("bees")
+	var cloud: BeeCloud = _plaza().bees
 	await _until(func() -> bool: return _acts.has(&"bees_home"), 600)
 	check(cloud.is_inside(), "none is left")
 	await _until(func() -> bool: return _ends > 0, 60 * 60)
@@ -131,7 +140,7 @@ func test_whoever_wanders() -> void:
 func test_it_can_stop_at_any_tick() -> void:
 	await _setup(&"bees", Bees.new())
 	await _stop_anywhere(14, 1800)
-	check((_plaza().get("marked") as Array).is_empty(), "no bed shines")
+	check(_marked().is_empty(), "no bed shines")
 	check((_errand.get("_guards") as Array).is_empty(), "nobody follows")
 	_teardown()
 

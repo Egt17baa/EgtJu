@@ -1,5 +1,9 @@
 extends ErrandCase
-## To take something heavy somewhere, behind them.
+## To take something heavy somewhere, behind them. The real hangar is played in test_errand_sounds and by the bot.
+
+func _init() -> void:
+	_is_plain = true
+
 
 func test_with_one_finger() -> void:
 	await _play_whole(&"tow_container", Tow.new(), SettingsData.Hands.LEFT, true, 120.0)

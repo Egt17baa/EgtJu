@@ -1,7 +1,7 @@
 class_name ErrandCase
 extends TestCase
 ## What the tests of the steps that are only walked share: one of them, as the story has it, in a
-## plain place that knows its names, played with real keys and fingers.
+## place of the real ones, played with real keys and fingers.
 
 const TICK: float = 1.0 / 60.0
 
@@ -9,6 +9,8 @@ var _settings_path: String
 var _settings_data: SettingsData
 var _path: String = "user://test_errand_%d.cfg" % OS.get_process_id()
 
+## In the plain places of the tests, which are measured for it, and not in the real ones.
+var _is_plain: bool = false
 var _main: Node
 var _session: GameSession
 var _player: Player
@@ -27,13 +29,14 @@ var _hurt: int = 0
 
 
 ## The place that is being played.
-func _level() -> TestLevel:
-	return _session.arena as TestLevel
+func _level() -> Level:
+	return _session.arena as Level
 
 
 ## A step of the story: with everything of its place as the ones before it left it.
 func _setup(id: StringName, errand: Errand, hands: int = SettingsData.Hands.BOTH, is_touch: bool = false) -> void:
-	TestLevel.enter()
+	if _is_plain:
+		TestLevel.enter()
 	_errand = errand
 	_ends = 0
 	_seconds = 0.0

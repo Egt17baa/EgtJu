@@ -417,11 +417,13 @@ func _watch_player() -> void:
 				_step, at.snappedf(0.1), _player.intent.move.snappedf(0.1)])
 
 
-## Between two obstacles, too close for a robot but not for the player.
+## Between two obstacles, too close for a robot but not for the player; or among the chairs of the
+## rock, where nothing else is left.
 func _is_in_a_nook(at: Vector3) -> bool:
 	var level: Level = _session.arena as Level
 	var ground: Vector2 = Vector2(at.x, at.z)
-	return level != null and level.edge_distance(ground) > 0.0 and level.obstacle_distance(ground) > 0.0
+	return level != null and level.edge_distance(ground) > 0.0 \
+			and (level.obstacle_distance(ground) > 0.0 or level is Beach and ground.distance_to(Beach.RING) < Beach.RING_RADIUS)
 
 
 func _fail_stuck(what: String) -> void:

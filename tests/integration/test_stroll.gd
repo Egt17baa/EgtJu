@@ -34,14 +34,14 @@ func test_they_drip_only_while_they_carry_water() -> void:
 		_ends = 0
 		_errand.play(_step, true)
 		await _follow(func() -> bool: return _errand.get("_index") == 1, 60.0)
-		check(_level().get("dripping") == null, "not yet")
+		check(_level().get("_dripping") == null, "not yet")
 		await _follow(func() -> bool: return _errand.get("_index") == 2, 60.0)
-		check(_level().get("dripping") == _player, "from the tree on")
+		check(_level().get("_dripping") == _player, "from the tree on")
 		if is_left:
 			_errand.stop()
 		else:
 			await _follow(func() -> bool: return _ends > 0, 60.0)
-		check(_level().get("dripping") == null, "and no more")
+		check(_level().get("_dripping") == null, "and no more")
 	_teardown()
 
 
