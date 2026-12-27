@@ -5,7 +5,7 @@ The floor is at y = 0 and north is -Z. Everything is made by code: see village.p
 of the vault are not here, but in src/levels/plaza.gd: their light is in emitters()."""
 import numpy as np
 
-from . import houses
+from . import houses, play
 from .bake import Emitters
 from .gltf import translation, turn
 from .hangar import Ground
@@ -809,7 +809,7 @@ def _sun(day):
 
 #: The light of each hour: of the sun, of the screens overhead, and of the ones low at each side (west, east, north, south).
 LIGHT = {False: ((1.0, 0.62, 0.36), 1100.0, (0.55, 0.56, 1.0), 0.17, ((1.0, 0.56, 0.42), 0.40), ((0.46, 0.50, 1.0), 0.20), ((0.80, 0.58, 0.78), 0.20), ((0.60, 0.54, 0.90), 0.20)),
-         True: ((1.0, 0.90, 0.68), 960.0, (0.62, 0.78, 1.0), 0.26, ((0.70, 0.84, 1.0), 0.24), ((1.0, 0.92, 0.80), 0.28), ((0.76, 0.86, 1.0), 0.28), ((0.74, 0.86, 1.0), 0.26))}
+         True: ((1.0, 0.84, 0.56), 1150.0, (0.72, 0.82, 1.0), 0.20, ((0.78, 0.88, 1.0), 0.20), ((1.0, 0.88, 0.70), 0.30), ((0.84, 0.90, 1.0), 0.24), ((0.82, 0.90, 1.0), 0.22))}
 
 
 def emitters(parts, surfaces, day=False):
@@ -847,13 +847,14 @@ def eyes():
 def edge_limit(points):
     ground = np.abs(points[:, 1]) < 0.001
     near = (points[:, 1] < 5.0) & (np.abs(points[:, 0]) < FRONT_X + 1.5) & (np.abs(points[:, 2]) < FRONT_Z + 1.5)
-    return np.where(ground, 6.0, np.where(near, 1.35, np.where(points[:, 1] < 9.0, 2.2, 3.5)))
+    return np.where(ground, 6.0, np.where(near, 1.5, np.where(points[:, 1] < 9.0, 2.2, 3.5)))
 
 
 def left_out(part):
-    """What the low quality does without: the strings of lamps and the clothes, up there."""
-    high = part.centers()[:, 1]
-    return (high > 7.0) & (part.material == "flat")
+    """What the low quality does without: the strings of lamps, the clothes and the beams from arch to arch, up there."""
+    if part.material != "flat":
+        return np.zeros(len(part.tris), bool)
+    return (part.centers()[:, 1] > 7.0) & (play.piece_sizes(part, play.pieces_of(part))[:, 1] < 3.0)
 
 
 #: The colors of the screens, from the horizon up. src/levels/plaza_sky.gdshader has the same.

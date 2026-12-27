@@ -353,7 +353,8 @@ def save_room(name, folder, extras, library, solids, left_out=None):
     left_out: says which triangles of a part the low quality does without, besides the small things."""
     names = sorted({m.split(THING)[0] for m in extras if library.all[plain_name(m)].is_flat and m != NEON})
     flat, flat_files = save_palette(names, library, folder)
-    writer, groups, things, materials = gltf.Writer(), {}, {}, {}
+    has_two = any("uv3" in light for _, light in extras.values())
+    writer, groups, things, materials = gltf.Writer(small=has_two), {}, {}, {}
     for material, (part, light) in extras.items():
         material, _, thing = material.partition(THING)
         if material in names:
