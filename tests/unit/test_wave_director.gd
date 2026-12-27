@@ -141,3 +141,41 @@ func test_never_more_than_two_of_a_kind_alive() -> void:
 			kinds.append(director.next_kind)
 	check(&"hunter" not in kinds.slice(0, 20), "two of them are enough")
 	check(&"escort" in kinds.slice(0, 20), "one more escort")
+
+
+func test_a_place_only_has_the_special_waves_that_suit_it() -> void:
+	for of_seed: int in 30:
+		var director: WaveDirector = WaveDirector.new()
+		director.has_events = true
+		director.run_seed = of_seed
+		director.suited = [&"rain", &"swarm"]
+		var seen: Array[StringName] = []
+		for n: int in range(1, 41):
+			director.wave = n
+			director.begin_wave()
+			check_eq(director.event == &"", WaveDirector.event_of(of_seed, n) == &"", "wave %d: when they come does not change" % n)
+			if director.event != &"":
+				check(director.event in director.suited, "wave %d: %s" % [n, director.event])
+				check(seen.is_empty() or seen.back() != director.event, "wave %d: not the same one twice in a row" % n)
+				seen.append(director.event)
+		check(seen.size() > 5, "some came")
+
+
+func test_a_place_only_lets_in_who_can_be_there() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	director.has_events = true
+	director.allowed = [&"drone", &"gnat"]
+	director.wave = 9
+	director.begin_wave()
+	var came: Dictionary[StringName, int] = {}
+	var last_wave: int = 9
+	for i: int in 30000:
+		var is_last: bool = director.wave > last_wave
+		if is_last:
+			last_wave = director.wave
+		if director.tick(STEP, 0) > 0:
+			came[director.next_kind] = came.get(director.next_kind, 0) + 1
+	check(last_wave > 12, "it goes on: %d" % last_wave)
+	check(came.has(&"miniboss") and came.has(&"drone"), "who comes: %s" % came)
+	for kind: StringName in came:
+		check(kind in [&"drone", &"gnat", &"miniboss"], "%s cannot be there" % kind)

@@ -15,6 +15,7 @@ const VERSION: int = 1
 const HEADER: String = "[campaign]"
 const UPGRADE_PREFIX: String = "upgrade_"
 const ANSWER_PREFIX: String = "answer_"
+const VISITED_PREFIX: String = "visited_"
 const MAX_BYTES: int = 4096
 const MAX_DIGITS: int = 9
 
@@ -23,6 +24,9 @@ var path: String = PATH
 var is_endless_unlocked: bool = false
 ## The last one that was seen to the end, for the next game; empty if none was.
 var ending: StringName = &""
+## The places of the story that they have been to, of those that would spoil it before. A new
+## game does not forget them. See visit().
+var visited: Array[StringName] = []
 
 ## {} if there is nothing to continue.
 var _checkpoint: Dictionary = {}
@@ -65,9 +69,17 @@ func resume(campaign: CampaignModel, upgrades: UpgradeModel) -> bool:
 	return upgrades.restore(_levels if is_valid else {}) and is_valid
 
 
+## They have been there. Saved at once: the next checkpoint may be far.
+func visit(place: StringName) -> void:
+	if place not in visited:
+		visited.append(place)
+		save_file()
+
+
 func load_file() -> void:
 	is_endless_unlocked = false
 	ending = &""
+	visited.clear()
 	_chosen = &""
 	_checkpoint = {}
 	_levels = {}
@@ -87,12 +99,17 @@ func load_file() -> void:
 		if values.has(ANSWER_PREFIX + question):
 			var answer: Variant = values[ANSWER_PREFIX + question]
 			answers[question] = StringName(answer as String) if answer is String else &""
-	var known: int = 4 + levels.size() + answers.size() + (1 if values.has("chosen") else 0)
+	var places: Array[StringName] = []
+	for key: String in values:
+		if key.begins_with(VISITED_PREFIX) and values[key] is bool:
+			places.append(StringName(key.trim_prefix(VISITED_PREFIX)))
+	var known: int = 4 + places.size() + levels.size() + answers.size() + (1 if values.has("chosen") else 0)
 	if values.size() != known or not UpgradeModel.new().restore(levels):
 		return
 	# A StringName, like the checkpoints of the model: record() compares them.
 	var checkpoint: Dictionary = {"step": StringName(values["step"] as String)}
 	is_endless_unlocked = values["endless_unlocked"]
+	visited.assign(places)
 	if StringName(values["ending"] as String) in campaign.endings():
 		ending = StringName(values["ending"] as String)
 	if values.get("chosen") is String and StringName(values["chosen"] as String) in campaign.endings():
@@ -123,6 +140,8 @@ func save_file() -> void:
 		lines.append("chosen=\"%s\"" % _chosen)
 	for question: StringName in _answers:
 		lines.append("%s%s=\"%s\"" % [ANSWER_PREFIX, question, _answers[question]])
+	for place: StringName in visited:
+		lines.append("%s%s=true" % [VISITED_PREFIX, place])
 	var text: String = "\n".join(lines) + "\n"
 	var error: Error = SafeFile.save(path, text, _store)
 	if error != OK:

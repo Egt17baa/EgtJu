@@ -50,6 +50,10 @@ const TIME_EPSILON: float = 0.000001
 
 ## Special waves and minibosses. Set it before the first tick.
 var has_events: bool = false
+## Of the place where it goes on: the special waves that suit it, and the kinds that can come,
+## as next_kind says them; none for all. A miniboss always can.
+var suited: Array[StringName] = EVENTS.duplicate()
+var allowed: Array[StringName] = []
 ## Of the run: what is not the same in all of them comes from it.
 var run_seed: int = 0
 ## Of the current wave: one of EVENTS, or nothing.
@@ -65,6 +69,8 @@ var next_kind: StringName = &"drone"
 var _to_spawn: int = enemies_in_wave(1)
 var _spawn_cooldown: float = 0.0
 var _break_time: float = 0.0
+## The latest special wave that there was.
+var _last_event: StringName = &""
 ## Who takes each place of the current wave, if it is not as in every run. Empty if it is.
 var _plan: Array[StringName] = []
 
@@ -111,7 +117,7 @@ static func special_at(n: int, place: int) -> StringName:
 ## The wave that `wave` says is about to come.
 func begin_wave() -> void:
 	_plan.clear()
-	event = event_of(run_seed, wave) if has_events else &""
+	event = _suited(event_of(run_seed, wave)) if has_events else &""
 	_to_spawn = enemies_in_wave(wave)
 	if not has_events:
 		return
@@ -153,12 +159,34 @@ func tick(delta: float, alive: int, walkers: int = 0, specials: Dictionary = {})
 		next_kind = _planned(_plan.size() - _to_spawn, room, specials)
 	else:
 		next_kind = _usual(enemies_in_wave(wave) - _to_spawn, room, specials)
+	next_kind = _let_in(next_kind)
 	next_is_walker = next_kind == &"walker"
-	if room < 1:
+	if room < (WALKER_ROOM if next_is_walker and not allowed.is_empty() else 1):
 		return 0
 	_to_spawn -= 1
 	_spawn_cooldown = SWARM_INTERVAL if event == &"swarm" else SPAWN_INTERVAL
 	return 1
+
+
+## The same one, or another one that the place takes and that is not the one before.
+func _suited(wanted: StringName) -> StringName:
+	if wanted == &"":
+		return &""
+	if wanted not in suited or wanted == _last_event:
+		var others: Array[StringName] = suited.filter(func(one: StringName) -> bool: return one != _last_event)
+		if others.is_empty():
+			others = suited
+		wanted = others[absi(hash([run_seed, wave, &"suited"])) % others.size()] if not others.is_empty() else &""
+	if wanted != &"":
+		_last_event = wanted
+	return wanted
+
+
+## Where that kind cannot come, a drone or, where they cannot either, the first that can.
+func _let_in(kind: StringName) -> StringName:
+	if allowed.is_empty() or kind in allowed or kind == &"miniboss":
+		return kind
+	return &"drone" if &"drone" in allowed else allowed[0]
 
 
 func _usual(place: int, room: int, specials: Dictionary) -> StringName:

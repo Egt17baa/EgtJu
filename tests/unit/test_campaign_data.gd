@@ -461,3 +461,21 @@ func _advance(campaign: CampaignModel, ending: StringName = &"close") -> void:
 		campaign.answer(campaign.questions()[campaign.current()["id"]][0])
 	else:
 		campaign.advance()
+
+
+func test_the_places_that_they_have_been_to_are_not_forgotten() -> void:
+	_remove()
+	var data: CampaignData = _loaded()
+	var campaign: CampaignModel = CampaignModel.new()
+	_advance(campaign)
+	data.record(campaign, UpgradeModel.new())
+	var before: String = FileAccess.get_file_as_string(_path)
+	check(not before.contains("visited"), "nothing is written about places that are no secret")
+	data.visit(&"garden")
+	data.visit(&"garden")
+	var saved: CampaignData = _loaded()
+	check_eq(saved.visited, [&"garden"] as Array[StringName])
+	check(saved.has_progress(), "with the rest as it was")
+	saved.record(CampaignModel.new(), UpgradeModel.new())
+	check_eq(_loaded().visited, [&"garden"] as Array[StringName], "nor with a new game")
+	_remove()

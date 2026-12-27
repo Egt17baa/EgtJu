@@ -57,9 +57,13 @@ var session: GameSession
 ## What is on now: one of WaveDirector.EVENTS, or nothing.
 var current: StringName = &""
 
+## Of the place, besides any wave: see settle().
+var _own_gravity: float = 1.0
+var _own_blackout: float = 0.0
 var _gravity: float = 0.0
 var _space: RID
-var _is_light: bool = false
+## How much of the usual gravity there is now.
+var _left: float = 1.0
 var _rain_time: float = 0.0
 var _rain_count: int = 0
 var _falling: Array[Falling] = []
@@ -78,6 +82,13 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	settle(1.0, 1.0)
+
+
+## How the place is on its own: which part it has of the usual gravity, and of its lamps.
+func settle(gravity: float, light: float) -> void:
+	_own_gravity = gravity
+	_own_blackout = 1.0 - light
 	finish(true)
 
 
@@ -100,8 +111,8 @@ func finish(is_at_once: bool = false) -> void:
 		one.zone.stop()
 		one.view.queue_free()
 	_falling.clear()
-	if is_at_once and session.arena is Reactor:
-		(session.arena as Reactor).blackout = 0.0
+	if is_at_once:
+		session.arena.blackout = _own_blackout
 
 
 func _on_wave_started(_n: int) -> void:
@@ -181,29 +192,28 @@ func _on_pause_changed(paused: bool) -> void:
 		for enemy: Enemy in session.enemies:
 			_light_up(enemy, not paused)
 		# After it they go down again little by little.
-		if paused and session.arena is Reactor:
-			(session.arena as Reactor).blackout = 0.0
+		if paused:
+			session.arena.blackout = _own_blackout
 
 
 ## Of everything that the physics moves, and of the enemies, which fall by themselves.
 func _set_gravity(is_low: bool) -> void:
-	if is_low == _is_light:
+	var part: float = minf(_own_gravity, LOW_GRAVITY) if is_low else _own_gravity
+	if part == _left:
 		return
-	_is_light = is_low
-	if is_low:
+	if _left == 1.0:
 		# Kept: when it is undone the player may have left the tree.
 		_space = session.player.get_world_3d().space
 		_gravity = PhysicsServer3D.area_get_param(_space, PhysicsServer3D.AREA_PARAM_GRAVITY)
-	PhysicsServer3D.area_set_param(_space, PhysicsServer3D.AREA_PARAM_GRAVITY, _gravity * (LOW_GRAVITY if is_low else 1.0))
-	Enemy.fall = LOW_FALL if is_low else 1.0
+	_left = part
+	PhysicsServer3D.area_set_param(_space, PhysicsServer3D.AREA_PARAM_GRAVITY, _gravity * part)
+	Enemy.fall = 1.0 if part == 1.0 else LOW_FALL if part == LOW_GRAVITY else remap(part, LOW_GRAVITY, 1.0, LOW_FALL, 1.0)
 
 
 ## Down and up little by little, never at once nor back and forth.
 func _fade_lamps(delta: float) -> void:
-	var reactor: Reactor = session.arena as Reactor
-	if reactor == null:
-		return
-	reactor.blackout = move_toward(reactor.blackout, 1.0 if current == &"blackout" else 0.0, delta / BLACKOUT_SECONDS)
+	session.arena.blackout = move_toward(session.arena.blackout, 1.0 if current == &"blackout" else _own_blackout,
+			delta / BLACKOUT_SECONDS)
 
 
 func _rain(delta: float) -> void:
@@ -233,9 +243,9 @@ static func variant_of(kind: Debris.Kind) -> int:
 func drop(at: Vector3) -> void:
 	var one: Falling = Falling.new()
 	one.kind = RAIN_KINDS[_rng.randi() % RAIN_KINDS.size()]
-	one.at = Vector3(at.x, 0.0, at.z)
+	one.at = Vector3(at.x, session.arena.floor_height(at), at.z)
 	one.seconds = session.difficulty.warned(RAIN_WARNING, Difficulty.LEAST_DODGE)
-	one.height = Place.below_ceiling(session.arena, one.at, RAIN_HEIGHT).y
+	one.height = Place.below_ceiling(session.arena, one.at, RAIN_HEIGHT).y - one.at.y
 	var model: Debris = Debris.create(one.kind)
 	one.variant = model.variant
 	one.placement = model.placement()
