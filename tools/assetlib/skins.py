@@ -55,6 +55,8 @@ class Skin(machine.Part):
     is_ready: bool = False
     #: The same thing again, moved by each of these.
     copies: tuple = ()
+    #: The bones, one for each side, of its points of order 1, if it goes from one bone to another: see SkinnedMachine.link().
+    tail: tuple = ()
 
     def everywhere(self):
         """Each time that it is there: bone, piece, how it is mirrored and how it is moved."""
@@ -92,6 +94,15 @@ class SkinnedMachine(machine.Machine):
     def rod(self, points, radius, bone, paint, sides=8, ribs=None, share=0.7, **more):
         """A bar along a line. ribs: (how deep, how far one is from the next)."""
         self.raw(*sweep(points, radius, sides), bone, paint, relief=ribbed(points, radius, *(ribs or (0.0, 1.0))), share=share, **more)
+
+    def link(self, points, radius, bone, tail, held, paint, **more):
+        """A rod between two bones, that gets as long as the way from one to the other: its first points, as many as held, go
+        with one, and the rest with the other. No pose can take it out of what holds it."""
+        sides = more.get("sides", 8)
+        self.rod(points, radius, bone, paint, **more)
+        part = self.parts[-1]
+        part.tail = (tail.replace("*", "L"), tail.replace("*", "R"))
+        part.order = (np.arange(len(part.points)) // sides >= held).astype(float)
 
     def bolts(self, solid, spots, way, radius, bone, paint="steel", high=None, **more):
         """Heads of bolts where a line from each spot meets a solid."""
@@ -252,14 +263,15 @@ def uncover(m, scene_of, far=0.7, rays=40):
     """Takes away the triangles that can never be seen, because others that move with them are all around, and gives
     less place in the textures to what hardly is."""
     around = {}
-    for part in m.parts:
+    # Nor what gets longer hides anything, nor is it known what will hide it.
+    for part in [p for p in m.parts if not p.tail]:
         for bone, _, flip, by in part.everywhere():
             around.setdefault(bone, []).append(part.points[part.triangles][:, ::int(flip[0])] * flip + by)
     scenes = {bone: scene_of(np.concatenate(corners)) for bone, corners in around.items()}
     i = np.arange(rays) + 0.5
     up, turn = 1.0 - i / rays, i * 2.399963
     side = np.sqrt(1.0 - up * up)
-    for part in [p for p in m.parts if not p.stamp]:
+    for part in [p for p in m.parts if not p.stamp and not p.tail]:
         c = part.points[part.triangles]
         normal = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
         size = np.linalg.norm(normal, axis=1)
@@ -275,9 +287,11 @@ def uncover(m, scene_of, far=0.7, rays=40):
             for b in range(steps + 1 - a):
                 w = (np.array([a, b, steps - a - b]) + 0.1) / (steps + 0.3)
                 spot = np.einsum("k,nkj->nj", w, c) + normal * 0.002
-                found = scenes[part.bone].run(np.repeat(spot, rays, 0).astype(np.float32), ways.reshape(-1, 3).astype(np.float32), output=True)
-                seen += ((found["primID"] < 0) | (found["tfar"] > far)).reshape(len(c), rays).mean(1)
-                tries += 1
+                # What is hidden of one of its copies can be in sight in another.
+                for by in ((0.0, 0.0, 0.0), *part.copies):
+                    found = scenes[part.bone].run(np.repeat(spot + by, rays, 0).astype(np.float32), ways.reshape(-1, 3).astype(np.float32), output=True)
+                    seen += ((found["primID"] < 0) | (found["tfar"] > far)).reshape(len(c), rays).mean(1)
+                    tries += 1
         part.share *= float(np.clip(0.25 + 1.1 * (seen * size).sum() / tries / size.sum(), 0.3, 1.1))
         part.triangles = part.triangles[seen > 0.0]
     m.parts = [part for part in m.parts if len(part.triangles)]
@@ -505,14 +519,17 @@ def _columns(parts, shapes):
     order = sorted(range(len(parts)), key=lambda i: not casts[i])
     parts, shapes = [parts[i] for i in order], [shapes[i] for i in order]
     casting = sum(len(shape.triangles) * len(list(part.everywhere())) for part, shape in zip(parts, shapes[:sum(casts)]))
-    names = sorted({bone for part in parts for bone, _, _, _ in part.everywhere()})
+    names = sorted({bone for part in parts for bone in (*(bone for bone, _, _, _ in part.everywhere()), *part.tail)})
     columns, triangles, count = [], [], 0
     for part, shape in zip(parts, shapes):
         for bone, _, flip, by in part.everywhere():
             n = len(shape.points)
             points = shape.points * flip + by
+            bones = np.full(n, names.index(bone))
+            if part.tail:
+                bones[shape.order > 0.5] = names.index(part.tail[int(flip[0] < 0.0)])
             columns.append((points, shape.normals * flip, shape.tangents * [*flip, flip[0]], shape.uv, np.column_stack([np.full(n, part.glow), shape.order]),
-                            np.column_stack([points, np.zeros(n)]), np.full(n, names.index(bone))))
+                            np.column_stack([points, np.zeros(n)]), bones))
             triangles.append(shape.triangles[:, ::int(flip[0])] + count)
             count += n
     return [np.concatenate(c) for c in zip(*columns)], np.concatenate(triangles)[:, ::-1], names, casting
