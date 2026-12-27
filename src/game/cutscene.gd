@@ -234,8 +234,15 @@ func _go_on() -> void:
 		_end()
 
 
-## The game goes on from the last shot, also if the rest have been skipped.
+## The game goes on from the last shot, also if the rest have been skipped: whatever they were going
+## to change in a place is changed there all the same.
 func _end() -> void:
+	for shot: Dictionary in _shots.slice(_index + 1):
+		var act: StringName = shot.get("act", &"")
+		if act.is_empty() or act == &"point":
+			continue
+		session.go_to(Place.level_of_shot(shot["id"], ending, level))
+		session.begin_act(act)
 	_index = _shots.size() - 1
 	_prepare(_shots[_index]["id"])
 	stop()

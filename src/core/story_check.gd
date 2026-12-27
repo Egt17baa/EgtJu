@@ -41,7 +41,7 @@ const STEPS: Dictionary[String, Dictionary] = {
 	"dialogue": {"lines": "lines"},
 	"tutorial": {"goals": "list"},
 	"combat": {"waves": "waves", "warning": "positive", "barks": "barks", "acts?": "acts", "boss?": "id", "area?": "area",
-		"from?": "places"},
+		"from?": "places", "stand?": "place"},
 	"upgrade": {"lines": "lines"},
 	"choice": {"prompt": "text", "options": "options"},
 	"credits": {"title": "text", "lines": "lines"},
@@ -217,6 +217,8 @@ func _check_held(jumps: Variant, id: String) -> void:
 
 ## Who already stands there is one of the first wave.
 func _check_waiting(step: Dictionary, id: String) -> void:
+	if step.has("stand") and not step.has("from"):
+		_found.append("%s: 'stand' is only for where somebody waits" % id)
 	var waves: Variant = step.get("waves")
 	if step.get("from") is not Array or waves is not Array or (waves as Array).is_empty() or waves[0] is not Dictionary:
 		return

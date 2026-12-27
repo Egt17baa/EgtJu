@@ -14,6 +14,8 @@ const PLACE_ATTEMPTS: int = 12
 ## A piece may go through a wall. After this long where nobody can take it, it comes back.
 const LOST_SECONDS: float = 2.0
 const LOST_CHECK_SECONDS: float = 0.5
+## Each time that it is looked at, how many come back at most: making them all at once is noticed.
+const MOST_BACK: int = 3
 ## Most pieces alive at the same time, in any state. The same with any graphics quality:
 ## they are ammunition, and how hard the game is cannot depend on that.
 const MAX_COUNT: int = 40
@@ -82,8 +84,11 @@ func restock() -> void:
 	_refill(0.0)
 
 
-## Another one like it falls on a free place. If there is none now, it is tried again.
+## Another one like it falls on a free place. If there is none now, it is tried again. Looking for a
+## place costs as well: a kind that finds none waits until the next time.
 func _bring_back_the_lost(delta: float) -> void:
+	var back: int = 0
+	var without_room: Array[Debris.Kind] = []
 	for child: Node in get_children():
 		var piece: Debris = child as Debris
 		if piece.is_queued_for_deletion():
@@ -92,10 +97,13 @@ func _bring_back_the_lost(delta: float) -> void:
 			piece.lost_time = 0.0
 			continue
 		piece.lost_time += delta
-		if piece.lost_time < LOST_SECONDS:
+		if piece.lost_time < LOST_SECONDS or back >= MOST_BACK or piece.kind in without_room:
 			continue
 		if _drop(piece.kind, DROP_HEIGHT):
 			piece.queue_free()
+			back += 1
+		else:
+			without_room.append(piece.kind)
 
 
 func _refill(height: float) -> void:

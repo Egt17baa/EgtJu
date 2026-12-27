@@ -54,6 +54,9 @@ var _speed: float = 0.0
 var _phase_time: float = 0.0
 var _settle_from: Vector3 = Vector3.ZERO
 var _settle_seconds: float = 1.0
+## The same, of how it is turned. NAN if it does not turn.
+var _settle_yaw: float = 0.0
+var _settle_turn: float = NAN
 var _scrape_time: float = 0.0
 var _groan_time: float = 0.0
 ## To which side they slide, 0 if to none, how long they have been stopped, and since they let go.
@@ -315,6 +318,10 @@ func _arrive() -> void:
 	_phase = Phase.SETTLING
 	_phase_time = 0.0
 	_settle_from = _load.global_position
+	_settle_yaw = _load.global_rotation.y
+	_settle_turn = NAN
+	if _step["to"] is not Array and session.arena is Level:
+		_settle_turn = (session.arena as Level).tow_turn(_step["load"], _step["to"])
 	_settle_seconds = maxf(SETTLE_SECONDS, _apart(_settle_from, _to) / SETTLE_SPEED)
 	player.speed_limit = INF
 	session.rumble = RUMBLE
@@ -324,8 +331,11 @@ func _arrive() -> void:
 
 func _settle() -> void:
 	var part: float = clampf(_phase_time / _settle_seconds, 0.0, 1.0)
-	var at: Vector3 = _settle_from.lerp(_to, smoothstep(0.0, 1.0, part))
+	var eased: float = smoothstep(0.0, 1.0, part)
+	var at: Vector3 = _settle_from.lerp(_to, eased)
 	_load.global_position = Vector3(at.x, _load.global_position.y, at.z)
+	if is_finite(_settle_turn):
+		_load.global_rotation.y = lerp_angle(_settle_yaw, _settle_turn, eased)
 	# Not on top of anybody.
 	if part < 1.0 or (player.drag != Vector3.ZERO and _phase_time < _settle_seconds + MOST_SETTLING):
 		return

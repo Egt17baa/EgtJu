@@ -119,6 +119,21 @@ func _far(a: Vector3, b: Vector3) -> float:
 
 # ---- Where a game goes on
 
+## Not in what they have just left there, nor pushed out of it.
+func test_whoever_comes_back_is_beside_what_they_towed() -> void:
+	await _setup()
+	for id: StringName in [&"tow_engine_1", &"hangar_1", &"tow_engine_2", &"hangar_2"] as Array[StringName]:
+		await _continue_at(id)
+		check_eq(_inside(), [] as Array[String], "%s: in nothing" % id)
+		var towed: Node3D = (_session.arena as Level).tow_load(_campaign.model.before().filter(func(past: Dictionary) -> bool: return past["type"] == &"tow")[0]["load"])
+		check(_far(_player.global_position, towed.global_position) > 4.0, "%s: beside it, at %.1f m" % [id, _far(_player.global_position, towed.global_position)])
+		var from: Vector3 = _player.global_position
+		_session.is_harmless = true
+		await _ticks(30)
+		check(_far(_player.global_position, from) < 0.1, "%s: nor pushed: %.2f" % [id, _far(_player.global_position, from)])
+	await _teardown()
+
+
 func test_each_step_goes_on_where_the_one_before_ended() -> void:
 	await _setup()
 	var stands: Dictionary[StringName, StringName] = {&"tow_container": &"gate_02", &"tow_engine_1": &"container_to",
@@ -127,7 +142,9 @@ func test_each_step_goes_on_where_the_one_before_ended() -> void:
 	for id: StringName in stands:
 		await _continue_at(id)
 		var at: Vector3 = _place().point(stands[id])
-		check(_far(_player.global_position, at) < 3.5, "%s: at %s, and not at %s" % [id, _player.global_position, at])
+		# Beside what they left there, and not in it.
+		var was_towing: bool = stands[id] in [&"container_to", &"engine_half", &"engine_to"]
+		check(_far(_player.global_position, at) < (6.5 if was_towing else 3.5), "%s: at %s, and not at %s" % [id, _player.global_position, at])
 		check(_place().is_story, "%s: the place knows that it is a story" % id)
 		check(_campaign.has_control(), "%s: they have the control" % id)
 	await _teardown()
@@ -330,10 +347,13 @@ func test_a_row_waits_where_it_was_seen() -> void:
 		check_eq(_session.enemies.size(), posts.size(), "%s: those and no others" % id)
 		for i: int in mini(posts.size(), _session.enemies.size()):
 			var at: Vector3 = _session.enemies[i].global_position
+			check(id != &"plaza_row" or _far(_player.global_position, at) < 18.5, "%s: %.0f m away" % [id, _far(_player.global_position, at)])
 			check(_far(at, Vector3(posts[i][0], 0.0, posts[i][1])) < 1.5, "%s: %s at %s" % [id, posts[i], at])
 			check(at.y < Walker.CENTER + 0.4, "%s: on its feet" % id)
 		var walked: Array = _campaign.model.before()[0].get("marks", [{}])
-		if walked.back().has("place"):
+		if _campaign.model.current().has("stand"):
+			check(_far(_player.global_position, _place_of(_campaign.model.current()["stand"])) < 1.0, "%s: where it says" % id)
+		elif walked.back().has("place"):
 			check(_far(_player.global_position, _place_of(walked.back()["place"])) < 1.0, "%s: whoever loses comes back in front of them, at %s" % [id, _player.global_position])
 		# They keep to it while they see who comes, and whoever stays away is found.
 		_session.is_harmless = true
@@ -342,6 +362,122 @@ func test_a_row_waits_where_it_was_seen() -> void:
 	await _continue_at(&"door_walk")
 	var watched: Array = (_campaign.model.current()["watchers"] as Array).map(func(one: Dictionary) -> Array: return one["place"])
 	check_eq(_campaign.model.next()["from"], watched, "the same row")
+	await _teardown()
+
+
+## Close enough to see them, and with room to get ready.
+func test_whoever_waits_is_in_view() -> void:
+	var count: int = 0
+	for step: Dictionary in DialogueScript.load_default().steps:
+		if step["type"] != &"combat" or not step.has("stand"):
+			continue
+		count += 1
+		var stand: Vector3 = _place_of(step["stand"])
+		for post: Array in step["from"] as Array:
+			var away: float = _far(stand, _place_of(post))
+			check(away >= 14.0 and away <= 18.0, "%s: %.1f m from %s" % [step["id"], away, post])
+	check(count > 0, "some")
+
+
+# ---- What is skipped
+
+## Whatever a scene changes is changed, also if it is skipped in its first shot: as a retry finds it.
+func test_a_skipped_scene_leaves_what_it_changes() -> void:
+	await _setup()
+	var count: int = 0
+	for turn: int in 2:
+		if turn == 1:
+			_answers = {&"farewell": &"go", &"seat": &"alone", &"suspicion": &"hide", &"truce": &"fire", &"name": &"other"}
+		var ending: StringName = &"close" if turn == 0 else &"release"
+		var story: DialogueScript = _campaign.model.story
+		for step: Dictionary in story.steps:
+			if step["type"] != &"cutscene" or step.get("ending", ending) != ending:
+				continue
+			await _reach(step["id"], ending)
+			# As if all before it had been played. What its first shot does is already done.
+			var acts: Array[StringName] = _campaign.model.acts_before()
+			var first: Dictionary = _campaign.model.shown(step["shots"])[0]
+			if first.get("act", &"point") != &"point":
+				check(first["act"] in _campaign.get("_acts"), "%s: %s" % [step["id"], first["act"]])
+				acts.append(first["act"])
+			_campaign.set("_acts", acts)
+			var chapter: int = _campaign.model.chapter
+			_campaign.box.skip()
+			await _pass_title()
+			if _campaign.model.is_finished or _campaign.model.chapter != chapter:
+				continue
+			var left: Array[StringName] = []
+			left.assign((_campaign.get("_acts") as Array).filter(func(id: StringName) -> bool: return id not in [&"speaker_on_seat", &"bees_aboard"]))
+			var wanted: Array[StringName] = []
+			wanted.assign(_campaign.model.acts_before().filter(func(id: StringName) -> bool: return id not in [&"speaker_on_seat", &"bees_aboard"]))
+			# The step that comes now may have begun with its own.
+			check_eq(left.slice(0, wanted.size()), wanted, "%s, %s" % [step["id"], ending])
+			count += 1
+	check(count > 15, "%d scenes" % count)
+	await _teardown()
+
+
+## To any step, also where nothing is saved: from the save before it.
+func _reach(id: StringName, ending: StringName) -> void:
+	var model: CampaignModel = CampaignModel.new()
+	var saved: StringName = &""
+	while model.current()["id"] != id:
+		if model.is_at_checkpoint():
+			saved = model.current()["id"]
+		var step: Dictionary = model.current()
+		if step["type"] == &"choice":
+			model.choose(ending)
+		elif step["type"] in CampaignModel.QUESTION_TYPES:
+			model.answer(_answers[step["id"]])
+		else:
+			model.advance()
+	if model.is_at_checkpoint():
+		saved = id
+	await _continue_at(saved, ending)
+	while _step() != id:
+		var step: Dictionary = _campaign.model.current()
+		if step["type"] == &"choice":
+			_campaign.call("_on_option_chosen", ending)
+		elif step["type"] in CampaignModel.QUESTION_TYPES:
+			_campaign.call("_on_answered", _answers[step["id"]])
+		else:
+			_campaign.call("_next")
+		await _pass_title()
+
+
+func _pass_title() -> void:
+	for i: int in 200:
+		if not _campaign.title.is_blocking():
+			break
+		_campaign.title.skip()
+		await tree.process_frame
+
+
+# ---- What there is to launch
+
+## All that is left out of a fight in a part of the place comes back, but a few at a time.
+func test_things_come_back_little_by_little() -> void:
+	await _setup()
+	await _continue_at(&"roof_2")
+	_session.is_harmless = true
+	var spawner: DebrisSpawner = _session.spawner
+	var came: Array[int] = [0]
+	spawner.child_entered_tree.connect(func(_piece: Node) -> void: came[0] += 1)
+	var out: Callable = func() -> int:
+		return spawner.get_children().filter(func(piece: Node) -> bool:
+			return not piece.is_queued_for_deletion() and not _session.arena.is_inside((piece as Debris).global_position)).size()
+	check(out.call() > 8, "most of them are out: %d" % out.call())
+	var most: int = 0
+	var all: int = 0
+	for i: int in 60 * 15:
+		came[0] = 0
+		# Only these, and not the ones that make up for what is spent.
+		spawner.set("_refill_time", 0.0)
+		await tree.physics_frame
+		most = maxi(most, came[0])
+		all += came[0]
+	check(most <= DebrisSpawner.MOST_BACK + 1, "%d in one tick, with the one that is brought closer" % most)
+	check(all > 8, "and they do come: %d, with %d still out" % [all, out.call()])
 	await _teardown()
 
 
@@ -508,7 +644,7 @@ func _push_stick(way: Vector2) -> void:
 
 # ---- Old games
 
-## A game of 0.4 goes on in its step, and everything new that comes after it can be played.
+## A game of 0.4 goes on in its step: on the floor, inside nothing, and in control wherever it has to be.
 func test_a_game_of_before_goes_on() -> void:
 	await _setup()
 	# All where it could be saved.
@@ -531,4 +667,32 @@ func test_a_game_of_before_goes_on() -> void:
 			_campaign.title.skip()
 			await tree.process_frame
 		check_eq(_step(), id)
+		await _ticks(20)
+		check_eq(_step(), id, "and it stays there")
+		check_eq(_inside(), [] as Array[String], "%s: inside nothing" % id)
+		if _campaign.model.current()["type"] in CampaignDirector.CONTROL_TYPES:
+			check(_campaign.has_control(), "%s: in control" % id)
+			check(_player.is_on_floor(), "%s: on the floor" % id)
+			var from: Vector3 = _player.global_position
+			_push_stick(Vector2(0.7, 0.7))
+			await _ticks(30)
+			_push_stick(Vector2.ZERO)
+			check(_far(_player.global_position, from) > 0.5, "%s: and they walk: %.2f" % [id, _far(_player.global_position, from)])
+		else:
+			check(not _campaign.has_control() and (_campaign.cutscene.is_active() or _campaign.box.visible), "%s: and something is going on" % id)
 	await _teardown()
+
+
+## What the body of the player is in.
+func _inside() -> Array[String]:
+	var body: CapsuleShape3D = CapsuleShape3D.new()
+	body.radius = 0.35
+	body.height = 1.7
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.transform.origin = _player.global_position + Vector3.UP * 0.95
+	query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+	var names: Array[String] = []
+	for hit: Dictionary in _session.arena.get_world_3d().direct_space_state.intersect_shape(query):
+		names.append((hit["collider"] as Node).name)
+	return names
