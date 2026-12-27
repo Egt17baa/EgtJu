@@ -14,7 +14,7 @@ const SKY_X: float = 10.6
 const MINT: Color = Color(0.10, 0.92, 0.78)
 const POLISH: float = 0.75
 ## Its walls are very white: less light for all, and they do not burn.
-const EXPOSURE: float = 0.87
+const EXPOSURE: float = 0.81
 ## How far one can walk from the middle, away from the walls.
 const REACH: Vector2 = Vector2(8.4, 6.0)
 ## Where the robot slept. The game starts further from the wall, so that the camera fits, but
