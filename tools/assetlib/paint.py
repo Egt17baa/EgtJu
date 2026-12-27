@@ -10,6 +10,9 @@ from .surfaces import Surface, texture_import
 SIZE = 1024
 #: Side in metres of the square of each one.
 HULL_METRES, DECK_METRES = 5.0, 6.0
+SHELL_METRES = 4.0
+#: Along each side, for plates with six equal ones.
+HEX_METRES = (6.0, 6.0 * np.sqrt(3) / 2)
 
 
 class Sheet:
@@ -153,7 +156,95 @@ def deck(seed=5):
     return sheet.save(2.0)
 
 
-SHEETS = {"hull": hull, "deck": deck}
+def _rounded(sheet, boxes, width, radius, lost):
+    """As _groove(), for panels with round corners. Returns what is inside of them."""
+    def draw(pen, scale):
+        for x0, y0, x1, y1 in boxes:
+            pen.rounded_rectangle([(x0 + width / 2) * scale, (y0 + width / 2) * scale, (x1 - width / 2) * scale, (y1 - width / 2) * scale],
+                                  radius * scale, fill=255)
+    panel = sheet.mask(draw)
+    # A soft edge: it catches the light before the joint.
+    sheet.height += panel * 0.6 + gaussian_filter(panel, 0.012 * sheet.scale, mode="wrap") * 1.6
+    soft = gaussian_filter(1.0 - panel, 0.03 * sheet.scale, mode="wrap")
+    sheet.open *= 1.0 - np.clip((1.0 - panel) * 0.55 + soft * 0.3, 0, 0.8)
+    sheet.color *= 1.0 - (1.0 - panel) * lost
+    return panel
+
+
+def shell(seed=8):
+    """Smooth paint over large plates with round corners, as of something that is touched every day: few joints, thin ones,
+    and small things in them."""
+    rng = np.random.default_rng(seed)
+    sheet = Sheet(SHELL_METRES, 0.84, 0.36)
+    boxes = [(0.0, 0.0, 2.5, 1.5), (2.5, 0.0, 4.0, 1.5), (0.0, 1.5, 1.25, 3.0), (1.25, 1.5, 4.0, 3.0), (0.0, 3.0, 2.75, 4.0), (2.75, 3.0, 4.0, 4.0)]
+    _rounded(sheet, boxes, 0.014, 0.05, 0.30)
+    for index, (x0, y0, x1, y1) in enumerate(boxes):
+        inside = sheet.mask(lambda pen, scale: pen.rounded_rectangle([v * scale for v in (x0 + 0.01, y0 + 0.01, x1 - 0.01, y1 - 0.01)], 0.05 * scale, fill=255))
+        sheet.color += inside * (0.0, -0.025, -0.02, 0.012, -0.012, 0.0)[index]
+        sheet.rough += inside * rng.uniform(-0.05, 0.05)
+        # What holds it: round caps, flush with it.
+        at = [(x, y) for x in (x0 + 0.13, x1 - 0.13) for y in (y0 + 0.13, y1 - 0.13)]
+        caps = sheet.mask(lambda pen, scale: [pen.ellipse([(x - 0.026) * scale, (y - 0.026) * scale, (x + 0.026) * scale, (y + 0.026) * scale], fill=255) for x, y in at])
+        heart = sheet.mask(lambda pen, scale: [pen.ellipse([(x - 0.018) * scale, (y - 0.018) * scale, (x + 0.018) * scale, (y + 0.018) * scale], fill=255) for x, y in at])
+        sheet.height -= (caps - heart) * 0.9
+        sheet.color = sheet.color * (1 - (caps - heart) * 0.25)
+        sheet.rough -= heart * 0.1
+    # A hand hold, a grille of round holes and a slot for the air.
+    hold = lambda grow: sheet.mask(lambda pen, scale: pen.rounded_rectangle([v * scale for v in (2.95 - grow, 2.05 - grow, 3.65 + grow, 2.23 + grow)], (0.09 + grow) * scale, fill=255))
+    sheet.height -= hold(0.0) * 1.6
+    sheet.color *= 1 - hold(0.0) * 0.35
+    sheet.open *= 1 - hold(0.0) * 0.4
+    holes = [(3.02 + 0.06 * i, 0.42 + 0.06 * j) for i in range(9) for j in range(11)]
+    grille = sheet.mask(lambda pen, scale: [pen.ellipse([(x - 0.017) * scale, (y - 0.017) * scale, (x + 0.017) * scale, (y + 0.017) * scale], fill=255) for x, y in holes])
+    slots = sheet.mask(lambda pen, scale: [pen.rounded_rectangle([v * scale for v in (0.4, 3.42 + 0.09 * i, 1.3, 3.45 + 0.09 * i)], 0.015 * scale, fill=255) for i in range(3)])
+    for hole in (grille, slots):
+        sheet.height -= hole * 1.2
+        sheet.color *= 1 - hole * 0.55
+        sheet.open *= 1 - hole * 0.6
+    # Thin lines pressed into it.
+    line = sheet.mask(lambda pen, scale: [pen.rounded_rectangle([v * scale for v in box], 0.006 * scale, fill=255)
+                                          for box in ((0.32, 0.72, 1.5, 0.732), (1.62, 0.72, 1.9, 0.732), (0.6, 1.85, 0.612, 2.65), (3.1, 3.7, 3.7, 3.712))])
+    sheet.height -= line * 0.8
+    sheet.color *= 1 - line * 0.3
+    stains = _clouds(rng, sheet.side, 110)
+    sheet.rough += stains * 0.06 + _clouds(rng, sheet.side, 24) * 0.02
+    sheet.color += stains * 0.012
+    return sheet.save(1.6)
+
+
+def hexes(seed=14):
+    """A polished floor of plates with six sides. The square stands for HEX_METRES, which is not a square."""
+    rng = np.random.default_rng(seed)
+    sheet = Sheet(1.0, 0.50, 0.26)
+    steps, rows = 4, 4
+    y, x = (np.mgrid[0:sheet.side, 0:sheet.side] + 0.5) / sheet.side
+    x, y = x * HEX_METRES[0], y * HEX_METRES[1]
+    wide, high = HEX_METRES[0] / steps, HEX_METRES[1] / rows
+    ways = np.radians((0.0, 60.0, 120.0))
+    edge, tone, soft = np.full(x.shape, -9.0), np.zeros(x.shape), np.zeros(x.shape)
+    for row in range(-1, rows + 1):
+        for step in range(-1, steps + 1):
+            shade = np.random.default_rng((seed, row % rows, step % steps)).uniform(-1, 1, 2)
+            dx, dy = x - (step + 0.5 * (row % 2) + 0.25) * wide, y - (row + 0.5) * high
+            inner = wide / 2 - np.max([np.abs(dx * np.cos(a) + dy * np.sin(a)) for a in ways], axis=0)
+            mine = inner > edge
+            edge = np.where(mine, inner, edge)
+            tone, soft = np.where(mine, shade[0], tone), np.where(mine, shade[1], soft)
+    joint = 1.0 - np.clip((edge - 0.006) / 0.006, 0, 1)
+    sheet.height = np.clip(edge / 0.035, 0, 1) ** 0.5 * 2.2
+    sheet.color += tone * 0.022
+    sheet.rough += soft * 0.05
+    sheet.color *= 1 - joint * 0.5
+    sheet.open *= 1 - joint * 0.5 - 0.12 * np.clip(1 - edge / 0.03, 0, 1)
+    # A line inside of each one, that is only seen when it shines.
+    line = np.clip(1 - np.abs(edge - 0.12) / 0.006, 0, 1)
+    sheet.rough += line * 0.22 + joint * 0.3
+    stains = _clouds(rng, sheet.side, 120)
+    sheet.rough += stains * 0.07 + _clouds(rng, sheet.side, 30) * 0.03
+    return sheet.save(1.5)
+
+
+SHEETS = {"hull": hull, "deck": deck, "shell": shell, "hexes": hexes}
 
 #: The materials that are made with each sheet, or with none: what changes in each one, as in surfaces.Surface.
 MATERIALS = {
@@ -165,6 +256,8 @@ MATERIALS = {
     "deck_plate": ("deck", dict(tint=(0.78, 0.84, 0.95), metallic=0.6, roughness=0.9)),
     "deck_lane": ("deck", dict(tint=(0.48, 0.55, 0.68), metallic=0.6, roughness=0.75)),
     "deck_grate": ("deck", dict(tint=(0.36, 0.41, 0.50), metallic=0.8, roughness=0.8)),
+    "shell_white": ("shell", dict(tint=(0.95, 0.93, 0.90), metallic=0.0, roughness=0.9)),
+    "hex_floor": ("hexes", dict(tint=(0.28, 0.43, 0.49), metallic=0.0, roughness=1.0)),
     "deck_channel": (None, dict(color=(0.07, 0.08, 0.10), metallic=0.4, roughness=0.45)),
     "deck_paint": (None, dict(color=(0.66, 0.69, 0.73), roughness=0.5)),
     "neon_line": (None, dict(color=(0.03, 0.20, 0.25), glow=(0.08, 0.76, 1.0), energy=1.9, power=1.1)),

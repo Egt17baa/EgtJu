@@ -7,6 +7,14 @@ extends Level
 const HALF_X: float = 10.0
 const HALF_Z: float = 7.5
 const CEILING: float = 6.25
+## Behind the frames of the windows.
+const SKY_X: float = 10.6
+## The lines of light of this room are of the green of the sea, and its floor is waxed. See neon.gdshader and
+## room.gdshaderinc.
+const MINT: Color = Color(0.10, 0.92, 0.78)
+const POLISH: float = 0.75
+## Its walls are very white: less light for all, and they do not burn.
+const EXPOSURE: float = 0.87
 ## How far one can walk from the middle, away from the walls.
 const REACH: Vector2 = Vector2(8.4, 6.0)
 ## Where the robot slept. The game starts further from the wall, so that the camera fits, but
@@ -39,10 +47,11 @@ var _going_time: float = INF
 
 func _ready() -> void:
 	bounds = AABB(Vector3(-REACH.x, -1.0, -REACH.y), Vector3(REACH.x * 2.0, 12.0, REACH.y * 2.0))
-	_add_model("dock", 12.0, Vector3(1.0, 2.2, 0.0), Vector2(9.0, CEILING))
+	_add_model("dock", 12.0, Vector3(1.0, 2.2, 0.0), Vector2(9.0, CEILING), {&"polish": POLISH, &"cold": MINT, &"brightness": 1.25})
+	look.environment.tonemap_exposure *= EXPOSURE
 	_add_lights()
-	add_child(SpaceSky.create_panes([PackedVector3Array([Vector3(HALF_X + 0.3, 1.0, -HALF_Z),
-			Vector3(0.0, 0.0, HALF_Z * 2.0), Vector3(0.0, 3.2, 0.0)])], SpaceSky.create_material(HOLE)))
+	add_child(SpaceSky.create_panes([PackedVector3Array([Vector3(SKY_X, 0.2, -HALF_Z),
+			Vector3(0.0, 0.0, HALF_Z * 2.0), Vector3(0.0, 5.0, 0.0)])], SpaceSky.create_material(HOLE)))
 	_add_floor_and_limits()
 	_add_solids_of_model()
 	_add_markers()
