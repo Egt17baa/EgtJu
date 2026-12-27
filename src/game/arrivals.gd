@@ -10,6 +10,10 @@ const SECTORS: int = 8
 const NEAREST: float = 13.0
 const FURTHEST: float = 26.0
 const CLOSEST: float = 9.0
+## The further the better, up to here; and what each metre is worth against the room around it.
+const FAR_ENOUGH: float = 21.0
+const FAR_WORTH: float = 1.0
+const CLOSE_EVERY: int = 3
 const SAMPLES: int = 96
 ## From where the last one came, and from those that are there.
 const APART: float = 7.0
@@ -85,11 +89,14 @@ func choose(rng: RandomNumberGenerator, ground: WalkGrid, from: Vector3, others:
 		if merit > merits[sector]:
 			merits[sector] = merit
 			best[sector] = place
+	# From a side without room, as in a narrow place, only now and then.
+	var least: float = NEAREST if _count % CLOSE_EVERY != 0 and best.any(func(place: Vector3) -> bool:
+		return place.is_finite() and _distance(from, place) >= NEAREST) else 0.0
 	var chosen: int = -1
 	var start: int = rng.randi() % SECTORS
 	for i: int in SECTORS:
 		var sector: int = (start + i) % SECTORS
-		if best[sector].is_finite() and (chosen < 0 or _turns[sector] < _turns[chosen]):
+		if best[sector].is_finite() and _distance(from, best[sector]) >= least and (chosen < 0 or _turns[sector] < _turns[chosen]):
 			chosen = sector
 	if chosen < 0:
 		return Vector3.INF
@@ -99,7 +106,7 @@ func choose(rng: RandomNumberGenerator, ground: WalkGrid, from: Vector3, others:
 	if kind not in FLYING and rng.randf() < DOOR_ODDS:
 		for door: Vector3 in doors:
 			var place: Vector3 = ground.nearest(door)
-			if sector_of(from, place) == chosen and _merit(place, from, others) > 0.0:
+			if sector_of(from, place) == chosen and _distance(from, place) >= least and _merit(place, from, others) > 0.0:
 				last = place
 	return last
 
@@ -124,10 +131,14 @@ static func grace_of(angle: float) -> float:
 
 ## -INF where nobody can come from. The more room around it, the better.
 func _merit(place: Vector3, from: Vector3, others: Array[Enemy]) -> float:
-	var distance: float = Vector2(place.x - from.x, place.z - from.z).length()
+	var distance: float = _distance(from, place)
 	if distance < CLOSEST or distance > FURTHEST or place.distance_to(last) < APART:
 		return -INF
-	var merit: float = APART * (2.0 if distance >= NEAREST else 1.0)
+	var merit: float = APART + minf(distance, FAR_ENOUGH) * FAR_WORTH
 	for other: Enemy in others:
 		merit -= maxf(APART - other.global_position.distance_to(place), 0.0)
 	return merit
+
+
+static func _distance(from: Vector3, at: Vector3) -> float:
+	return Vector2(at.x - from.x, at.z - from.z).length()

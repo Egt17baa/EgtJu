@@ -27,7 +27,7 @@ func test_they_come_from_everywhere() -> void:
 			last = at
 			if i % 5 == 4:
 				_session.clear_enemies()
-		check(shares.min() >= 14, "%s: in front, sides and behind: %s" % [level, shares])
+		check(shares.min() >= 6, "%s: in front, sides and behind: %s" % [level, shares])
 		heights.sort()
 		check(heights[100] - heights[16] > 2.0, "%s: from different heights: %.1f to %.1f" % [level, heights[16], heights[100]])
 		_teardown()
@@ -108,6 +108,22 @@ func test_the_story_does_not_know_about_it() -> void:
 	_teardown()
 
 
+## As far as they came from when they only came from the front.
+func test_coming_from_everywhere_does_not_bring_them_closer() -> void:
+	for level: StringName in [&"reactor", &"cargo_deck", &"hangar"] as Array[StringName]:
+		await _setup(level)
+		var distances: Array[float] = []
+		for i: int in 60:
+			var at: Vector3 = _session.spawn_enemy(&"drone").position - _player.position
+			distances.append(Vector2(at.x, at.z).length())
+			_session.clear_enemies()
+		distances.sort()
+		check(distances[21] >= Arrivals.NEAREST - 0.1, "%s: a third from closer, at most: %.1f" % [level, distances[21]])
+		# The cargo deck is so narrow that its sides are close.
+		check(distances[30] >= (14.0 if level == &"cargo_deck" else 17.0), "%s: as far as before: %.1f" % [level, distances[30]])
+		_teardown()
+
+
 func test_other_doors_on_each_visit() -> void:
 	var all: Array[Vector3] = []
 	for i: int in 6:
@@ -152,6 +168,7 @@ func _setup(level: StringName, hands: int = SettingsData.Hands.BOTH) -> void:
 		middle += place / _session.ground().free_places.size()
 	_player.teleport(_session.ground().nearest(middle))
 	_player.look_yaw = 0.0
+	(_session.get("_rng") as RandomNumberGenerator).seed = 5
 	await _ticks(2)
 
 
