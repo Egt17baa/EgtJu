@@ -47,10 +47,10 @@ const FRAMES_AFTER: int = 8
 ## The place is still being loaded: it waits so long with the way open, and no longer.
 const LOAD_PATIENCE: float = 6.0
 const WAY_NAME: String = "endless.way"
-## Of the light of the door: how wide, how long one has to stand in it, and how far from where the
-## player appears, at least, so that nobody goes in by chance.
+## Of the light of the door: how wide it is, how long one has to stand in it, and how far from
+## the player it appears, at least, so that nobody goes in by chance.
 const DOOR_RADIUS: float = 1.8
-const DOOR_SECONDS: float = 0.8
+const DOOR_SECONDS: float = 1.0
 const DOOR_DISTANCE: float = 12.0
 const DOOR_NAME: String = "endless.door"
 const DOOR_ADVICE: String = "endless.door_note"
@@ -134,6 +134,7 @@ func _ready() -> void:
 	session.wave_cleared.connect(_on_wave_cleared)
 	session.enemy_spawned.connect(_on_enemy_spawned)
 	session.restarted.connect(_on_restarted)
+	session.place_changed.connect(_close_the_door)
 	session.pause_changed.connect(func(paused: bool) -> void: menu.visible = session.is_held and not paused)
 
 
@@ -277,13 +278,13 @@ func _on_chosen(id: StringName) -> void:
 	changed.emit()
 
 
-## Far from where the player appears, and by one of the ways in of the place.
+## Far from the player, and by one of the ways in of the place.
 func _open_the_door() -> void:
 	_close_the_door()
 	if open_places().size() < 2:
 		return
-	var start: Vector3 = session.arena.player_start().origin
-	var far: Callable = func(at: Vector3) -> float: return Vector2(at.x - start.x, at.z - start.z).length()
+	var from: Vector3 = session.player.global_position
+	var far: Callable = func(at: Vector3) -> float: return Vector2(at.x - from.x, at.z - from.z).length()
 	var is_far: Callable = func(at: Vector3) -> bool: return far.call(at) >= DOOR_DISTANCE
 	var spots: Array[Vector3] = []
 	for way: Vector3 in session.arena.doors():
@@ -296,7 +297,13 @@ func _open_the_door() -> void:
 				spots.append(at)
 	if spots.is_empty():
 		return
-	var spot: Vector3 = spots[_rng.randi() % spots.size()]
+	# Out of the way of the fight, which is in the middle: one of the half that is nearest to the edges.
+	var middle: Vector3 = Vector3.ZERO
+	for at: Vector3 in session.ground().free_places:
+		middle += at / session.ground().free_places.size()
+	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool:
+		return a.distance_squared_to(middle) > b.distance_squared_to(middle))
+	var spot: Vector3 = spots[_rng.randi() % ceili(spots.size() / 2.0)]
 	door.present(spot, DOOR_RADIUS)
 	door.position.y += session.arena.floor_height(spot)
 	# Loaded while they fight, so that going in takes nothing.

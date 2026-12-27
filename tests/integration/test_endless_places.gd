@@ -143,6 +143,10 @@ func test_the_door_is_there_at_any_moment() -> void:
 		var far: Array = _session.arena.doors().map(func(way: Vector3) -> int:
 			var at: Vector3 = _session.ground().nearest(Vector3(way.x, 0.0, way.z))
 			return roundi(Vector2(at.x - start.x, at.z - start.z).length()))
+		var middle: Vector3 = Vector3.ZERO
+		for place: Vector3 in _session.ground().free_places:
+			middle += place / _session.ground().free_places.size()
+		check(middle.distance_to(_endless.door.position) > 5.0, "stop %d: not in the middle of the fight" % stop)
 		check(far.any(func(metres: int) -> bool: return metres >= 12), "stop %d: %s" % [stop, far])
 		await _go_in()
 		await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.NONE, 900)
@@ -423,6 +427,7 @@ func _choose() -> void:
 
 func _clear(wave: int) -> void:
 	_session.director.wave = wave
+	(_session.director.get("_returning") as Array).clear()
 	_session.director.set("_to_spawn", 0)
 	_session.director.set("_break_time", 0.0)
 	_session.clear_enemies()

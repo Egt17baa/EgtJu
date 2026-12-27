@@ -705,3 +705,14 @@ func _setup(title: StringName) -> void:
 
 func _teardown() -> void:
 	_level.free()
+
+
+## While it waits for a part, what was put off runs: also the tidying up of that same level.
+func test_what_is_being_taken_is_not_thrown_away() -> void:
+	for title: String in ["hangar", "cargo_deck", "hangar"] as Array[String]:
+		Level.load_ahead(title)
+		Level._forget_others("")
+		for path: String in Level._paths(title):
+			check(Level._take(path) != null, "%s is there" % path.get_file())
+		await tree.process_frame
+		check(Level.is_loaded_ahead(title), "and nothing is left behind")

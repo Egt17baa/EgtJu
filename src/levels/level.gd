@@ -39,6 +39,8 @@ const DAY_LEVELS: Array[String] = ["plaza"]
 
 ## The levels that load_ahead() was asked for, and nobody has used yet.
 static var _asked: Array[String] = []
+## What _take() is waiting for.
+static var _in_hand: String = ""
 
 ## Looking to where the player should look at the start.
 var start: Marker3D
@@ -116,7 +118,7 @@ static func _drop(title: String) -> void:
 	if title in _asked:
 		return
 	for path: String in _paths(title):
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		if path != _in_hand and ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_get(path)
 
 
@@ -137,7 +139,12 @@ static func is_loaded_ahead(title: String) -> bool:
 static func _take(path: String) -> Resource:
 	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		return load(path)
-	return ResourceLoader.load_threaded_get(path)
+	# While it waits, the engine runs what was put off, _drop() too: the same one taken twice at once
+	# makes the game crash.
+	_in_hand = path
+	var taken: Resource = ResourceLoader.load_threaded_get(path)
+	_in_hand = ""
+	return taken
 
 
 func player_start() -> Transform3D:

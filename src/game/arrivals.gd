@@ -116,6 +116,9 @@ func height(rng: RandomNumberGenerator, kind: StringName) -> float:
 	if kind not in FLYING and doors.any(func(door: Vector3) -> bool: return door.distance_to(last) < 1.5):
 		return DOOR_HEIGHT
 	var range_of_it: Vector2 = FLYING_HEIGHT if kind in FLYING else FALLING_HEIGHT
+	if kind == &"sniper":
+		# From higher up, what is on its way down to its post can stop it, too high to be reached.
+		range_of_it.y = Sniper.FLY_HEIGHT
 	return rng.randf_range(range_of_it.x, range_of_it.y)
 
 
