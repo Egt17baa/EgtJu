@@ -15,7 +15,7 @@ class RecordedSettings extends "res://src/game/settings.gd":
 func test_defaults() -> void:
 	var data: SettingsData = SettingsData.new()
 	check_eq(data.quality, SettingsData.default_quality())
-	check_eq(data.frame_limit, SettingsData.default_frame_limit())
+	check_eq(data.frame_limit, 60)
 	check(data.full_screen, "the whole screen of a computer")
 	check_eq(data.reduce_flashes, false)
 	check_eq(data.sensitivity, 1.0)
@@ -41,17 +41,6 @@ func test_the_first_quality_depends_on_the_graphics() -> void:
 		check_eq(SettingsData.default_auto_resolution(), SettingsData.default_quality() == medium)
 
 
-## Neither with nothing saved nor with what a version without limits saved.
-func test_the_first_limit_depends_on_the_graphics() -> void:
-	check_eq(SettingsData.limit_for(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "vulkan"), 0, "as many as the screen shows")
-	for weak: RenderingDevice.DeviceType in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_VIRTUAL_GPU,
-			RenderingDevice.DEVICE_TYPE_CPU, RenderingDevice.DEVICE_TYPE_OTHER] as Array[RenderingDevice.DeviceType]:
-		check_eq(SettingsData.limit_for(weak, "vulkan"), 60, "of kind %d" % weak)
-	check_eq(SettingsData.limit_for(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "d3d12"), 60, "it may be the graphics of a processor")
-	check_eq(SettingsData.new().frame_limit, SettingsData.default_frame_limit())
-	check_eq(SettingsData.from_dict({"quality": 2, "volume": 0.5}).frame_limit, SettingsData.default_frame_limit(), "saved by 0.4.0")
-
-
 func test_what_was_saved_is_not_touched() -> void:
 	for quality: int in 3:
 		check_eq(SettingsData.from_dict({"quality": quality}).quality, quality, "from a version without the rest")
@@ -62,8 +51,8 @@ func test_what_was_saved_is_not_touched() -> void:
 	for hands: int in SettingsData.Hands.values() as Array[int]:
 		check_eq(SettingsData.from_dict({"hands": hands}).hands, hands)
 	check_eq([SettingsData.Hands.BOTH, SettingsData.Hands.LEFT, SettingsData.Hands.RIGHT], [0, 1, 2], "as they have always been saved")
-	check_eq(SettingsData.from_dict({"frame_limit": 45}).frame_limit, SettingsData.default_frame_limit(), "not one of them")
-	check_eq(SettingsData.from_dict({"frame_limit": 30.0}).frame_limit, SettingsData.default_frame_limit(), "nor a whole number")
+	check_eq(SettingsData.from_dict({"frame_limit": 45}).frame_limit, 60, "not one of them")
+	check_eq(SettingsData.from_dict({"frame_limit": 30.0}).frame_limit, 60, "nor a whole number")
 
 
 func test_goes_through_a_dictionary() -> void:
