@@ -467,8 +467,9 @@ func test_the_places_that_they_have_been_to_are_not_forgotten() -> void:
 	_remove()
 	var data: CampaignData = _loaded()
 	var campaign: CampaignModel = CampaignModel.new()
-	_advance(campaign)
-	data.record(campaign, UpgradeModel.new())
+	while not data.has_progress():
+		_advance(campaign)
+		data.record(campaign, UpgradeModel.new())
 	var before: String = FileAccess.get_file_as_string(_path)
 	check(not before.contains("visited"), "nothing is written about places that are no secret")
 	data.visit(&"garden")

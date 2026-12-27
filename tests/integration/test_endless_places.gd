@@ -127,6 +127,22 @@ func test_another_go_from_far_away_begins_at_the_first_place() -> void:
 	_teardown()
 
 
+## A piece in the air when the place goes: its wake must not follow what is no longer there.
+func test_what_was_burning_stays_behind() -> void:
+	await _setup()
+	var vfx: VfxDirector = _main.get_node("World/Vfx")
+	_session.is_crossing = true
+	var piece: Debris = Debris.active[0]
+	piece.launch(Transform3D(Basis.IDENTITY, _player.global_position + Vector3.UP * 3.0), Vector3.UP, 1.0)
+	(vfx.trails.next() as Trail).play(piece, Color.WHITE, 0.5)
+	(vfx.explosions.next() as Explosion).play_sparks(_player.global_position, Vector3.UP, 1.0, Color.WHITE)
+	check(vfx.trails.playing() > 0 and vfx.explosions.playing() > 0, "something is going on")
+	_session.cross_to(&"cargo_deck")
+	check_eq([vfx.trails.playing(), vfx.explosions.playing(), vfx.lights.playing()], [0, 0, 0])
+	await _frames(3)
+	_teardown()
+
+
 func test_nothing_of_a_place_stays_in_the_next_one() -> void:
 	await _setup(true)
 	_endless.places = [EndlessDirector.PLACES[0], MOON]

@@ -660,6 +660,10 @@ func _on_restarted() -> void:
 ## Another place: nothing of the last one is there.
 func _on_place_changed() -> void:
 	_apply_settings()
+	if session.is_crossing:
+		# What was still burning or flying stays behind.
+		for pool: EffectPool in _pools():
+			pool.stop()
 	if is_warm:
 		_sweep()
 
