@@ -70,14 +70,14 @@ void fragment() {
 	float striker = 1.0 - step(0.5, abs(limb - 1.0 - weapon));
 	float value = dot(albedo, vec3(0.3, 0.59, 0.11));
 	vec3 burning = alert_color * mix(0.03 + 0.3 * value, 0.12 + 0.6 * value, striker);
-	albedo = mix(albedo, burning, alert * 0.94);
+	albedo = mix(albedo, burning, alert * 0.99);
 	vec3 color = mix(calm_color, alert_color, alert);
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float afar = smoothstep(6.0, 18.0, -VERTEX.z);
 	vec3 light = rim_color * mix(0.04, 0.55, afar) * rim * rim * rim * min(power, 1.0) * (1.0 - alert);
 	// Its upper faces burn more than those below.
 	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	light += alert_color * alert * alert * mix(0.02 + 0.07 * shade * (0.4 + 0.6 * up.y) + 0.9 * rim * rim, 0.3 + 0.9 * rim * rim, striker);
+	light += alert_color * alert * alert * mix(0.05 + 0.1 * shade * (0.4 + 0.6 * up.y) + 0.9 * rim * rim, 0.3 + 0.9 * rim * rim, striker);
 	if (is_lamp > 0.5) {
 		float lit = power;
 		if (order > VENTS) {
@@ -116,7 +116,7 @@ void fragment() {
 	ALBEDO = albedo;
 	METALLIC = metallic;
 	ROUGHNESS = roughness;
-	SPECULAR = 0.55;
+	SPECULAR = 0.55 * (1.0 - 0.6 * alert);
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.0 - is_lamp;
 	AO = shade;

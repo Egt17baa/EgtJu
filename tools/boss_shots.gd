@@ -4,6 +4,7 @@ extends Node3D
 ## godot --path . --rendering-method mobile --resolution 1600x900 res://tools/boss_shots.tscn --
 ##   --out=DIR  --only=front,back  --quality=low|medium|high
 ##   --level=cargo_deck  in another place, without what may be in the way there  --reduced  with fewer flashes
+##   --at=X,Z  the machine there, where a place has something in the middle
 ##   --bench=FRAMES  times each picture instead of saving it
 ##   --flash=TICKS  how much of the picture shines from the moment that it does what it does, instead of saving it
 
@@ -118,6 +119,9 @@ func _take(title: String, picture: Dictionary) -> void:
 	_player.teleport(HERE)
 	_place = PLACES[who]
 	_place.z = picture.get("z", _place.z)
+	if _args.has("--at"):
+		_place.x = float(_args["--at"].get_slice(",", 0))
+		_place.z = float(_args["--at"].get_slice(",", 1))
 	_boss = _session.spawn_enemy(who, _place + Vector3.UP * (Miniboss.CENTER * Miniboss.SIZE + 0.02) if who == &"miniboss" else Vector3.INF)
 	_boss.can_fire = false
 	_picture = picture

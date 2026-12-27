@@ -801,6 +801,7 @@ func test_it_stays_in_one_piece() -> void:
 	check(worst["short"] < 0.12, "and gets to the fist: %.2f m" % worst["short"])
 	for part: String in ["-Hand", "-Shield", "-RearFoot"] as Array[String]:
 		check(worst[part] > -0.05, "%s: %.2f m from the floor" % [part, worst[part]])
+	check(worst["apart"] > -0.02, "each ram on its own side, as they cannot go through each other: %.2f m" % worst["apart"])
 	_teardown()
 
 
@@ -831,6 +832,8 @@ func _measure(skeleton: Skeleton3D, points: Dictionary[int, PackedVector3Array],
 			var low: Transform3D = moved.call(side + part)
 			for point: Vector3 in points[skeleton.find_bone(side + part)]:
 				worst[part] = minf(worst.get(part, INF), (low * point).y)
+				if part != "-RearFoot":
+					worst["apart"] = minf(worst.get("apart", INF), (low * point).x * mirror.x)
 
 
 ## Of its vertices as they are at rest, those furthest out: the others cannot get further.
