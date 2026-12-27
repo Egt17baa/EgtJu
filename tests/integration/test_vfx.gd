@@ -563,7 +563,7 @@ func test_low_quality_is_lighter() -> void:
 	var root: Window = tree.root
 	Settings.data.quality = SettingsData.Quality.LOW
 	Settings.apply()
-	check_near(root.scaling_3d_scale, 0.7)
+	check_near(root.scaling_3d_scale, Settings.PC_RENDER_SCALES[SettingsData.Quality.LOW])
 	check(not Shockwave.distorts, "no distortion")
 	_player.intent.absorb = true
 	_vortex.overloaded.emit(_player.vortex_center())

@@ -19,6 +19,15 @@ const SHADOW_SIZES: Array[int] = [1024, 2048, 4096]
 const MULTISAMPLING: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X]
 const SCREEN_SPACE_AA: Array[Viewport.ScreenSpaceAA] = [Viewport.SCREEN_SPACE_AA_DISABLED,
 		Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_DISABLED]
+## What follows is what a computer does in another way. Its renderer draws in more passes than the one of a phone, and
+## many have no graphics of their own: medium and low leave out what is not seen while playing. High is as it always was.
+const PC_RENDER_SCALES: Array[float] = [0.65, 0.77, 1.0]
+## The edge of a shadow is read once, as on a phone, or four times. With SOFT_VERY_LOW it is all grain.
+const PC_SHADOW_FILTERS: Array[RenderingServer.ShadowQuality] = [RenderingServer.SHADOW_QUALITY_HARD,
+		RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW]
+## Of what is seen edgeways, like the floor.
+const PC_ANISOTROPY: Array[Viewport.AnisotropicFiltering] = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_2X,
+		Viewport.ANISOTROPY_4X]
 const FULL_MODES: Array[Window.Mode] = [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
 ## Loudest that everything together can be.
 const CEILING_DB: float = -0.5
@@ -143,8 +152,9 @@ func _let_audio_finish() -> void:
 func _apply_engine() -> void:
 	Texts.speak(data.language)
 	var root: Window = get_tree().root
-	if _resolution.most != RENDER_SCALES[data.quality] or not data.auto_resolution:
-		_resolution.start(RENDER_SCALES[data.quality])
+	var largest: float = (PC_RENDER_SCALES if is_pc else RENDER_SCALES)[data.quality]
+	if _resolution.most != largest or not data.auto_resolution:
+		_resolution.start(largest)
 	_scale_view()
 	_pace()
 	_fill_screen()
@@ -152,6 +162,9 @@ func _apply_engine() -> void:
 	root.screen_space_aa = SCREEN_SPACE_AA[data.quality]
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[data.quality], true)
 	_show_wear(WEAR_DEPTHS[data.quality])
+	if is_pc:
+		root.anisotropic_filtering_level = PC_ANISOTROPY[data.quality]
+		_smooth(PC_SHADOW_FILTERS[data.quality], data.quality == SettingsData.Quality.HIGH)
 	_apply_volume()
 
 
@@ -209,7 +222,12 @@ func _measure_frame() -> void:
 	_last_frame = now
 
 
-## Alone, so that the tests can see it: without a screen the engine keeps none of it.
+## Alone, as the next one, so that the tests can see it: without a screen the engine keeps none of it.
+func _smooth(shadows: RenderingServer.ShadowQuality, glow: bool) -> void:
+	RenderingServer.directional_soft_shadow_filter_set_quality(shadows)
+	RenderingServer.environment_glow_set_use_bicubic_upscale(glow)
+
+
 func _show_wear(depth: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"wear_near", depth)
 

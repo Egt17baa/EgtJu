@@ -27,7 +27,7 @@ func test_what_poses_behind_the_menu_is_not_in_the_game() -> void:
 		check_eq(_player.global_position, MenuStage.STAND)
 		_main.call(start)
 		check_eq(_vortex.model.load_mass(), 0.0, "%s: empty" % start)
-		check_near(tree.root.scaling_3d_scale, Settings.RENDER_SCALES[Settings.data.quality], 0.001, "as sharp as they asked for")
+		check_near(tree.root.scaling_3d_scale, Settings.PC_RENDER_SCALES[Settings.data.quality], 0.001, "as sharp as they asked for")
 		check(pieces.all(func(piece: Debris) -> bool: return not piece.is_inside_tree()), "%s: and they are gone" % start)
 		if start == "start_endless":
 			check(_player.global_position.distance_to(_session.arena.player_start().origin) < 0.01, "where every game begins")
