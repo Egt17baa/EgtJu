@@ -92,7 +92,10 @@ func test_what_lands_is_what_was_seen_falling() -> void:
 	await _setup()
 	_clear_scrap()
 	var models: Dictionary[int, bool] = {}
-	for i: int in 10:
+	var drops: int = 0
+	# Which of the two heavy kinds falls is drawn each time: with only ten, now and then all of them were of the same one.
+	while drops < 10 or (models.size() < 4 and drops < 40):
+		drops += 1
 		var before: Array[Debris] = Debris.active.duplicate()
 		_events.drop(Vector3(0, 0, -10))
 		var falling: WaveEvents.Falling = _events.get("_falling")[0]
