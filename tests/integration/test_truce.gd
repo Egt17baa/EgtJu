@@ -101,7 +101,7 @@ func test_the_second_blow_is_an_answer() -> void:
 	var said: Array[String] = _listen()
 	await _ticks(120)
 	_hit()
-	var warning: float = BarkBox.seconds_for(said.back()) + 1.0
+	var warning: float = BarkBox.seconds_for(&"sentinel", said.back()) + 1.0
 	for i: int in floori((warning - 0.1) * 60.0 / 9.0):
 		await _ticks(9)
 		_hit()
@@ -173,7 +173,7 @@ func test_tapping_until_the_warning_is_over_is_no_answer() -> void:
 			var over: Array[int] = [1 << 60]
 			_hud.barks.line_shown.connect(func(_speaker: StringName, text: String) -> void:
 				if text == WARNING:
-					over[0] = Engine.get_physics_frames() + roundi((BarkBox.seconds_for(WARNING) + 1.0) * 60.0))
+					over[0] = Engine.get_physics_frames() + roundi((BarkBox.seconds_for(&"sentinel", WARNING) + 1.0) * 60.0))
 			var ticks: int = 0
 			while _truce.is_active() and ticks < 6000:
 				if Engine.get_physics_frames() < over[0] - 7 or answer == &"fire":
@@ -202,7 +202,7 @@ func test_only_what_is_launched_after_the_warning_counts() -> void:
 	var blows: Array[int] = [0]
 	_truce.sentinel.provoked.connect(func(_at: Vector3) -> void: blows[0] += 1)
 	_hit()
-	await _ticks(roundi((BarkBox.seconds_for(WARNING) + 1.0) * 60.0) - 6)
+	await _ticks(roundi((BarkBox.seconds_for(&"sentinel", WARNING) + 1.0) * 60.0) - 6)
 	_hold_in_front()
 	_vortex.call("_launch")
 	await _until(func() -> bool: return blows[0] > 1, 60)

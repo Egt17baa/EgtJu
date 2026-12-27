@@ -104,7 +104,7 @@ static func map_keys(hands: SettingsData.Hands) -> void:
 		InputMap.action_erase_event(action, event)
 		if hands == SettingsData.Hands.RIGHT:
 			InputMap.action_add_event(action, event)
-	LastInput.skip_key = "Supr" if hands == SettingsData.Hands.RIGHT else "Tab"
+	LastInput.skip_key = "hud.delete_key" if hands == SettingsData.Hands.RIGHT else "Tab"
 
 
 func configure(data: SettingsData) -> void:

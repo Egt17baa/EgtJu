@@ -5,15 +5,18 @@ extends Control
 ##
 ## By itself, with play(), it goes through a conversation. A cutscene shows its texts
 ## with show_line() and listens to the taps.
+##
+## A line that somebody has recorded is written at the pace of its voice, also when nobody hears it.
+## Changing the language leaves the one on the screen as it is.
 
 ## Another tap, with the line complete.
 signal tapped
 signal skipped
 ## The conversation is over, read or skipped.
 signal ended
-## A new line, before its first letter.
+## A new line, before its first letter. text: as in the story, whatever the language.
 signal line_shown(speaker: StringName, text: String)
-## The letter of the text that has just appeared, counting from 0.
+## The letter of what is read that has just appeared, counting from 0.
 signal typed(speaker: StringName, text: String, index: int)
 
 const LETTERS_PER_SECOND: float = 46.0
@@ -40,6 +43,12 @@ var _next: int = 0
 var _is_playing: bool = false
 var _letters: float = 0.0
 var _pause: float = 0.0
+## Of the line on the screen: as in the story, how long its voice lasts and when each letter comes with it.
+var _line: String = ""
+var _voice_seconds: float = 0.0
+var _pace: PackedFloat32Array = []
+## Since the line came.
+var _line_time: float = 0.0
 ## Since the whole line can be read.
 var _complete_time: float = 0.0
 var _time: float = 0.0
@@ -85,6 +94,8 @@ func _ready() -> void:
 	_text.custom_minimum_size.y = 84.0
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	column.add_child(_text)
+	for label: Label in [_speaker, _text] as Array[Label]:
+		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_more.custom_minimum_size = Vector2(26, 16)
 	_more.size_flags_vertical = Control.SIZE_SHRINK_END
 	_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -106,12 +117,13 @@ func _process(delta: float) -> void:
 	var real: float = RealTime.of(delta)
 	_time += real
 	_open_time += real
-	_skip.text = LastInput.with_key("SALTAR  »", LastInput.skip_key, "Y")
+	_line_time += real
+	_skip.text = LastInput.with_key(Texts.of("hud.skip") + "  »", LastInput.skip_key, "Y")
 	if is_complete():
 		_complete_time += real
 	else:
 		_write(real)
-	_glyph.is_talking = not is_complete()
+	_glyph.is_talking = _line_time < _voice_seconds if _voice_seconds > 0.0 else not is_complete()
 	_more.self_modulate.a = 0.0 if not is_complete() else 0.35 + 0.65 * absf(sin(_time * PI / HINT_SECONDS / 2.0))
 
 
@@ -155,14 +167,20 @@ func show_line(line: Dictionary, is_caption: bool = false) -> void:
 	_letters = 0.0
 	_pause = 0.0
 	_complete_time = 0.0
+	_line_time = 0.0
+	_line = ""
+	_voice_seconds = 0.0
 	if not line.has("text"):
 		return
 	var speaker: StringName = line["speaker"]
 	var color: Color = NeonTheme.speaker_color(speaker)
 	_glyph.speaker = speaker
-	_speaker.text = story.speaker_name(speaker)
+	_line = line["text"]
+	_speaker.text = Texts.of(story.speaker_name(speaker))
 	_speaker.add_theme_color_override(&"font_color", color)
-	_text.text = line["text"]
+	_text.text = Texts.of(_line)
+	_voice_seconds = VoiceBank.seconds(speaker, _line)
+	_pace = VoiceBank.pace(_text.text, _voice_seconds) if _voice_seconds > 0.0 else PackedFloat32Array()
 	_text.visible_characters = 0
 	_text.add_theme_font_override(&"font", NeonTheme.speaker_font(speaker))
 	_text.add_theme_color_override(&"font_color", NeonTheme.TEXT.lerp(color, 0.25))
@@ -173,12 +191,17 @@ func show_line(line: Dictionary, is_caption: bool = false) -> void:
 	_panel.add_theme_stylebox_override(&"panel", style)
 	_panel.set_meta(&"height", CAPTION_HEIGHT if is_caption else HEIGHT)
 	_place()
-	line_shown.emit(speaker, _text.text)
+	line_shown.emit(speaker, _line)
 
 
 ## If there are words on the screen: some shots of the story have none.
 func has_text() -> bool:
 	return is_visible_in_tree() and _panel.visible
+
+
+## If that line, as in the story, is on the screen.
+func is_showing(text: String) -> bool:
+	return has_text() and _line == text
 
 
 func is_complete() -> bool:
@@ -188,6 +211,12 @@ func is_complete() -> bool:
 ## How long the line has been there to be read.
 func rest_time() -> float:
 	return _complete_time
+
+
+## If whoever says it has finished, with the silence that comes after. rest: for how long it has to be there
+## to be read, if nobody says it.
+func is_over(rest: float) -> bool:
+	return is_complete() and (_line_time >= _voice_seconds + VoiceBank.REST if _voice_seconds > 0.0 else rest_time() >= rest)
 
 
 ## What a finger or a key does.
@@ -212,6 +241,7 @@ func skip() -> void:
 func stop() -> void:
 	_is_playing = false
 	_text.text = ""
+	_line = ""
 	hide()
 
 
@@ -227,6 +257,9 @@ func _on_skip_asked() -> void:
 
 ## One letter at a time, stopping where the voice would.
 func _write(delta: float) -> void:
+	if _voice_seconds > 0.0:
+		_write_with_the_voice()
+		return
 	_pause -= delta
 	if _pause > 0.0:
 		return
@@ -241,6 +274,14 @@ func _write(delta: float) -> void:
 			break
 	_text.visible_characters = int(_letters)
 	for i: int in range(before, mini(int(_letters), _text.text.length())):
+		typed.emit(_glyph.speaker, _text.text, i)
+
+
+func _write_with_the_voice() -> void:
+	var before: int = int(_letters)
+	_letters = _pace.bsearch(_line_time, false)
+	_text.visible_characters = int(_letters)
+	for i: int in range(before, int(_letters)):
 		typed.emit(_glyph.speaker, _text.text, i)
 
 

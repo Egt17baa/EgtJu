@@ -96,7 +96,7 @@ func test_with_everything_it_gives_health() -> void:
 	check(not _endless.menu.visible and not tree.paused, "nothing to ask")
 	check_eq(_session.health.current, 60.0)
 	var hud: Hud = _main.get_node("UI/Hud")
-	check_eq([(hud.get("_banner") as Label).text, (hud.get("_hint") as Label).text], ["+50 DE VIDA", "Ya tienes todas las mejoras"])
+	check_eq([Texts.of((hud.get("_banner") as Label).text), Texts.of((hud.get("_hint") as Label).text)], ["+50 de vida", "Ya tienes todas las mejoras"])
 	_teardown()
 
 

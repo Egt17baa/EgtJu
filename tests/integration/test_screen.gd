@@ -164,7 +164,7 @@ func test_the_menu() -> void:
 	check(screen.limit_button.has_focus(), "the next one")
 	var seen: Array[String] = []
 	for i: int in FramePace.LIMITS.size():
-		seen.append((screen.get("_limit_text") as Label).text)
+		seen.append(Texts.of((screen.get("_limit_text") as Label).text))
 		await _press(&"ui_accept")
 	check_eq(seen, ["60", "120", "SIN LÍMITE", "30"] as Array[String])
 	check_eq(Settings.data.frame_limit, 60, "round again")

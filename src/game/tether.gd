@@ -11,7 +11,7 @@ const STANDING: float = 0.3
 ## Since they crossed the line, for who goes slowly or stays there.
 const MOST_SECONDS: float = 12.0
 ## The words that are cut, if they were still to come: how long the player is held there for them.
-const MOST_HOLDING: float = 4.0
+const MOST_HOLDING: float = 6.0
 const RUMBLE: float = 0.22
 const RUMBLE_BACK: float = 0.42
 ## They see what comes off before the view turns to where they go.

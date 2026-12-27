@@ -8,12 +8,12 @@ signal menu_pressed
 signal easier_pressed
 
 const CAUSES: Dictionary[GameSession.HurtCause, String] = {
-	GameSession.HurtCause.SHOT: "Te alcanzó un disparo",
-	GameSession.HurtCause.STRIKE: "Te alcanzó un círculo rojo",
-	GameSession.HurtCause.OVERLOAD: "Tu vórtice estalló por sobrecarga",
+	GameSession.HurtCause.SHOT: "over.shot",
+	GameSession.HurtCause.STRIKE: "over.strike",
+	GameSession.HurtCause.OVERLOAD: "over.overload",
 }
 
-const FIGHT_TEXT: String = "Vuelves al principio de este combate."
+const FIGHT_TEXT: String = "over.fight"
 
 @export var session: GameSession
 
@@ -28,6 +28,8 @@ var _best: Label
 var _retry: NeonButton
 var _easier: NeonButton
 var _is_easier_offered: bool = false
+var _record: int = 0
+var _is_record: bool = false
 var _curtain: Tween
 
 
@@ -41,7 +43,7 @@ func _ready() -> void:
 	_easier = add_button("", easier_pressed.emit)
 	_easier.hide()
 	add_settings_button()
-	add_button("Menú principal", menu_pressed.emit)
+	add_button("common.main_menu", menu_pressed.emit)
 	session.game_over.connect(_on_game_over)
 	session.restarted.connect(close)
 
@@ -55,8 +57,17 @@ func offer_easier() -> void:
 
 ## Also when it is back from the settings, where it may have changed.
 func open() -> void:
+	_show_best()
 	_show_easier()
 	super()
+
+
+func _show_best() -> void:
+	if session.is_endless:
+		_best.text = Texts.of("over.new_record", {"level": session.difficulty.title()}) if _is_record \
+				else Texts.of("menu.endless_record", {"level": session.difficulty.title(), "points": _record})
+	else:
+		_best.text = FIGHT_TEXT
 
 
 func _show_easier() -> void:
@@ -65,25 +76,22 @@ func _show_easier() -> void:
 	if _is_easier_offered:
 		_best.text = FIGHT_TEXT
 	if _easier.visible:
-		_easier.set_note("Bajar la dificultad", "Repites en %s" % Difficulty.NAMES[level - 1])
-		_best.text += "\nEs de los duros. Juégalo como más te guste: la historia es la misma."
+		_easier.set_note("over.easier", Texts.of("over.easier_note", {"level": Texts.of(Difficulty.NAMES[level - 1])}))
+		_best.text = "%s\n%s" % [Texts.of(FIGHT_TEXT), Texts.of("over.easier_why")]
 
 
 func _on_game_over(score: int, best: int) -> void:
 	var is_endless: bool = session.is_endless
 	_is_easier_offered = false
-	_title.text = "FIN DE LA PARTIDA" if is_endless else "UNIDAD CAÍDA"
-	_retry.text = "Otra partida" if is_endless else "Repetir el combate"
+	_title.text = "over.endless_title" if is_endless else "over.story_title"
+	_retry.text = "over.again" if is_endless else "over.retry"
 	_cause.text = CAUSES.get(session.hurt_cause, "")
 	# The campaign does not count points.
 	_score.visible = is_endless
 	_score.text = str(score)
-	var is_record: bool = is_endless and session.is_new_record
-	_best.text = ("¡Nuevo récord en %s!" % session.difficulty.title()) if is_record \
-			else "Récord en %s: %d" % [session.difficulty.title(), best]
-	if not is_endless:
-		_best.text = FIGHT_TEXT
-	_best.add_theme_color_override(&"font_color", NeonTheme.GOLD if is_record else NeonTheme.DIM_TEXT)
+	_record = best
+	_is_record = is_endless and session.is_new_record
+	_best.add_theme_color_override(&"font_color", NeonTheme.GOLD if _is_record else NeonTheme.DIM_TEXT)
 	open()
 	_raise_curtain()
 

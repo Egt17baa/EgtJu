@@ -13,7 +13,7 @@ const FIRST_SECONDS: float = 1.2
 const BREAK_SECONDS: float = 1.8
 ## After the last enemy: least time, and most if someone is still talking.
 const LEAST_REST: float = 2.0
-const MOST_REST: float = 6.0
+const MOST_REST: float = 9.0
 ## Silence before what is said once it is over, where it has to be heard alone.
 const HUSHES: Dictionary[StringName, float] = {&"cargo_2": 1.0}
 ## Where whoever has been cut off goes on in the same instant, whoever is talking.
@@ -23,11 +23,11 @@ const AT_ONCE: Array[StringName] = [&"cargo_mute"]
 ## the training says what to do.
 const HINT_HITS: int = 3
 const HINT_SECONDS: float = 20.0
-const HINT_TEXT: String = "Apunta a los cañones del Guardián"
-const HINT_HOW: String = "Tras cada ráfaga se recalientan y brillan en azul. ¡Lanza entonces!"
+const HINT_TEXT: String = "guardian.hint"
+const HINT_HOW: String = "guardian.how"
 ## With one hand the view goes to them by itself.
-const HINT_TEXT_ONE_HAND: String = "Espera a que brillen sus cañones"
-const HINT_HOW_ONE_HAND: String = "Se recalientan tras cada ráfaga, y la vista va a ellos. ¡Lanza entonces!"
+const HINT_TEXT_ONE_HAND: String = "guardian.hint_one_hand"
+const HINT_HOW_ONE_HAND: String = "guardian.how_one_hand"
 ## It stays so long once it has been understood.
 const HINT_REST: float = 1.4
 const KINDS: Dictionary[StringName, StringName] = {&"walkers": &"walker", &"drones": &"drone"}
@@ -224,7 +224,7 @@ func _start_wave() -> void:
 	session.reserves = _queue.size()
 	_wait = FIRST_SECONDS if _wave == 1 else BREAK_SECONDS
 	if _waves.size() > 1:
-		hud.set_status("OLEADA %d DE %d" % [_wave, _waves.size()])
+		hud.set_status("hud.wave_of", {"wave": _wave, "waves": _waves.size()})
 		if _wave > 1:
 			_say(StringName("wave_%d" % _wave))
 
@@ -316,6 +316,8 @@ func _clear() -> void:
 	_do(&"cleared")
 	_hush = HUSHES.get(_step.get("id", &""), 0.0)
 	_last_words = _barks_of(&"cleared")
+	if not _last_words.is_empty():
+		hud.barks.drop_chatter()
 	if _step.get("id", &"") in AT_ONCE:
 		hud.barks.clear()
 	_say_last_words(0.0)
@@ -350,5 +352,8 @@ func _say(moment: StringName) -> void:
 		return
 	_said.append(moment)
 	_do(moment)
-	for bark: Dictionary in _barks_of(moment):
+	var barks: Array = _barks_of(moment)
+	if not barks.is_empty():
+		hud.barks.drop_chatter()
+	for bark: Dictionary in barks:
 		hud.barks.say(bark["speaker"], bark["text"])

@@ -3,6 +3,8 @@ extends Menu
 ## Three cards, one for each upgrade on offer. The game does not go on without one.
 
 signal chosen(id: StringName)
+## As in DialogueBox, but whole at once.
+signal line_shown(speaker: StringName, text: String)
 
 const CARD_SIZE: Vector2 = Vector2(350, 448)
 const SOCKET_HEIGHT: float = 148.0
@@ -19,7 +21,7 @@ const NUMBERS_HEIGHT: float = 104.0
 const COME_SECONDS: float = 0.22
 const COME_GAP: float = 0.07
 ## A number with its sign and its unit, and the one that comes after an arrow.
-const NUMBER: String = "\\+?\\d[\\d,]*( %| m/s| m\\b| s\\b)?"
+const NUMBER: String = "\\+?\\d[\\d,.]*( ?%| m/s| m\\b| s\\b)?"
 const NO_BREAK: String = "\u00a0"
 
 var story: DialogueScript
@@ -27,6 +29,10 @@ var story: DialogueScript
 var is_endless: bool = false
 
 var _speech: Label
+## What it was asked to present, to say it again in another language.
+var _upgrades: UpgradeModel
+var _lines: Array = []
+var _note: String = ""
 var _cards: HBoxContainer = HBoxContainer.new()
 
 
@@ -36,7 +42,7 @@ func _ready() -> void:
 	opening_seconds = 0.7
 	panel.add_theme_stylebox_override(&"panel", StyleBoxEmpty.new())
 	column.add_theme_constant_override(&"separation", 14)
-	add_title("Elige una mejora", 40)
+	add_title("upgrade.title", 40)
 	_speech = add_text("", 25, NeonTheme.speaker_color(&"eco"))
 	_cards.add_theme_constant_override(&"separation", 22)
 	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -45,17 +51,42 @@ func _ready() -> void:
 
 ## note: instead of the lines, if nobody says anything.
 func present(offer: Array[StringName], upgrades: UpgradeModel, lines: Array, note: String = "") -> void:
-	_speech.text = note if lines.is_empty() else "\n".join(PackedStringArray(lines.map(
-			func(line: Dictionary) -> String: return "%s: %s" % [story.speaker_name(line["speaker"]), line["text"]])))
+	_upgrades = upgrades
+	_lines = lines
+	_note = note
+	_show_speech()
 	_clear()
 	for id: StringName in offer:
 		_add_card(id, upgrades.level(id))
 	open()
+	for line: Dictionary in lines:
+		line_shown.emit(line["speaker"], line["text"])
+
+
+## As in DialogueBox: if that line of the story is on the screen.
+func is_showing(text: String) -> bool:
+	return is_visible_in_tree() and _lines.any(func(line: Dictionary) -> bool: return line["text"] == text)
 
 
 func close() -> void:
 	super()
 	_clear()
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_TRANSLATION_CHANGED or _cards.get_child_count() == 0:
+		return
+	_show_speech()
+	for card: Node in _cards.get_children():
+		var old: Control = card.find_children("*", "RichTextLabel", true, false)[0]
+		var id: StringName = card.get_meta(&"upgrade")
+		old.add_sibling(_numbers(UpgradeText.numbers(id, _upgrades.level(id), is_endless), UpgradeIcon.COLORS[id]))
+		old.free()
+
+
+func _show_speech() -> void:
+	_speech.text = Texts.of(_note) if _lines.is_empty() else "\n".join(PackedStringArray(_lines.map(
+			func(line: Dictionary) -> String: return "%s: %s" % [Texts.of(story.speaker_name(line["speaker"])), Texts.of(line["text"])])))
 
 
 func _clear() -> void:

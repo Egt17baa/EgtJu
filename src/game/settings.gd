@@ -141,6 +141,7 @@ func _let_audio_finish() -> void:
 
 
 func _apply_engine() -> void:
+	Texts.speak(data.language)
 	var root: Window = get_tree().root
 	if _resolution.most != RENDER_SCALES[data.quality] or not data.auto_resolution:
 		_resolution.start(RENDER_SCALES[data.quality])

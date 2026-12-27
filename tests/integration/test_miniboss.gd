@@ -657,7 +657,7 @@ func test_it_is_told_once_that_it_covers_itself() -> void:
 	var banner: Label = hud.get("_banner")
 	var boss: Miniboss = _boss()
 	_strip(boss)
-	check_eq(banner.text, EndlessDirector.CORNERED_NAME.to_upper())
+	check_eq(banner.text, EndlessDirector.CORNERED_NAME)
 	hud.announce("")
 	await _attack(boss, Miniboss.Attack.SLAM)
 	await _until(func() -> bool: return not boss.is_guarding(), 900)
@@ -719,7 +719,7 @@ func test_its_wave_is_told_with_a_banner() -> void:
 	_session.director.wave = 5
 	_session.director.begin_wave()
 	_session.wave_started.emit(5)
-	check_eq((hud.get("_banner") as Label).text, EndlessDirector.BOSS_NAME.to_upper())
+	check_eq((hud.get("_banner") as Label).text, EndlessDirector.BOSS_NAME)
 	check_eq((hud.get("_hint") as Label).text, EndlessDirector.BOSS_ADVICE)
 	_teardown()
 

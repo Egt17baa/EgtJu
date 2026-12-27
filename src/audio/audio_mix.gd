@@ -4,7 +4,7 @@ extends RefCounted
 ## and volume belong to Settings. The ones here:
 ## - Music, behind a filter that closes when the story comes closer.
 ## - Effects, what happens in the place, held by a compressor and with a bit of its echo.
-## - Voice, the syllables of the characters.
+## - Voice, what the characters say. Each recorded one goes through where it is heard: Radio, Near...
 ## - Interface, the menus.
 ## - Blows, what the player takes. The music and the effects step aside for as long as it
 ##   lasts: the audio thread does it, as the ear would notice the steps of a frame.
@@ -15,6 +15,19 @@ const VOICE: StringName = &"Voice"
 ## What is said behind something thick. It goes into the one of the voices.
 const MUFFLED: StringName = &"Muffled"
 const MUFFLED_HZ: float = 520.0
+## Where the recorded voices are heard, all into the one of the voices, and all light: the words come first.
+## The loudspeakers of the station.
+const RADIO: StringName = &"Radio"
+## The loudspeaker of the place where ECO is.
+const NEAR: StringName = &"Near"
+## Behind something thick, as MUFFLED, but whole words have to be understood.
+const COVERED: StringName = &"Covered"
+const METAL: StringName = &"Metal"
+const GIANT: StringName = &"Giant"
+## An old recording.
+const TAPE: StringName = &"Tape"
+## What comes down the cable of the roof.
+const CABLE: StringName = &"Cable"
 const INTERFACE: StringName = &"Interface"
 const BLOWS: StringName = &"Blows"
 ## The shots, away from the compressor of the effects: it would flatten them against the
@@ -36,6 +49,8 @@ static var _filter: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
 static var _reverb: AudioEffectReverb = AudioEffectReverb.new()
 ## How much lower the music is while someone talks.
 static var _duck_db: float = 0.0
+## And the effects.
+static var _effects_duck_db: float = 0.0
 
 
 ## Only the first time.
@@ -52,6 +67,7 @@ static func build() -> void:
 	var cloth: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
 	cloth.cutoff_hz = MUFFLED_HZ
 	AudioServer.add_bus_effect(AudioServer.bus_count - 1, cloth)
+	_build_voices()
 	_filter.cutoff_hz = OPEN_HZ
 	_filter.resonance = 0.5
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(MUSIC), _filter)
@@ -76,10 +92,10 @@ static func build() -> void:
 
 static func apply_settings() -> void:
 	_set_bus(MUSIC, linear_to_db(maxf(Settings.data.music_volume, 0.001)) + _duck_db)
-	_set_bus(EFFECTS, 0.0)
+	_set_bus(EFFECTS, _effects_duck_db)
 	_set_bus(INTERFACE, 0.0)
 	_set_bus(BLOWS, 0.0)
-	_set_bus(SHOTS, 0.0)
+	_set_bus(SHOTS, _effects_duck_db)
 	_set_bus(VOICE, linear_to_db(maxf(Settings.data.voice_volume, 0.001)))
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(MUSIC), Settings.data.music_volume <= 0.0)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(VOICE), Settings.data.voice_volume <= 0.0)
@@ -88,6 +104,13 @@ static func apply_settings() -> void:
 static func set_duck(db: float) -> void:
 	if db != _duck_db and (absf(db - _duck_db) >= STEP_DB or db == 0.0):
 		_duck_db = db
+		apply_settings()
+
+
+## The same for what happens in the place. What the player takes stays as it is.
+static func set_effects_duck(db: float) -> void:
+	if db != _effects_duck_db and (absf(db - _effects_duck_db) >= STEP_DB or db == 0.0):
+		_effects_duck_db = db
 		apply_settings()
 
 
@@ -107,6 +130,61 @@ static func set_volume(player: Node, volume_db: float) -> void:
 	var before: float = player.get(&"volume_db")
 	if absf(volume_db - before) > STEP_DB:
 		player.set(&"volume_db", volume_db)
+
+
+static func _build_voices() -> void:
+	_add_voice(RADIO, [_cut_below(260.0), _cut_above(5200.0), _room(0.25, 0.07)])
+	_add_voice(NEAR, [_cut_below(110.0), _cut_above(9500.0)])
+	_add_voice(COVERED, [_cut_above(1500.0)])
+	_add_voice(METAL, [_cut_below(150.0), _echo(9.0, -9.0)])
+	_add_voice(GIANT, [_room(0.85, 0.12)])
+	_add_voice(TAPE, [_cut_below(340.0), _cut_above(4300.0)])
+	_add_voice(CABLE, [_cut_below(380.0), _cut_above(3800.0), _echo(95.0, -17.0)])
+
+
+static func _add_voice(bus: StringName, effects: Array[AudioEffect]) -> void:
+	AudioServer.add_bus()
+	var index: int = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(index, bus)
+	AudioServer.set_bus_send(index, VOICE)
+	for effect: AudioEffect in effects:
+		AudioServer.add_bus_effect(index, effect)
+
+
+static func _cut_below(hz: float) -> AudioEffect:
+	var made: AudioEffectHighPassFilter = AudioEffectHighPassFilter.new()
+	made.cutoff_hz = hz
+	made.db = AudioEffectFilter.FILTER_12DB
+	return made
+
+
+static func _cut_above(hz: float) -> AudioEffect:
+	var made: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+	made.cutoff_hz = hz
+	made.db = AudioEffectFilter.FILTER_12DB
+	return made
+
+
+static func _room(room_size: float, wet: float) -> AudioEffect:
+	var made: AudioEffectReverb = AudioEffectReverb.new()
+	made.room_size = room_size
+	made.damping = 0.6
+	made.hipass = 0.2
+	made.wet = wet
+	made.dry = 1.0
+	return made
+
+
+## One, so soon after that it is not heard as another, or far enough to be one.
+static func _echo(milliseconds: float, level_db: float) -> AudioEffect:
+	var made: AudioEffectDelay = AudioEffectDelay.new()
+	made.dry = 1.0
+	made.tap1_delay_ms = milliseconds
+	made.tap1_level_db = level_db
+	made.tap1_pan = 0.0
+	made.tap2_active = false
+	made.feedback_active = false
+	return made
 
 
 ## Turns a bus down while there is something in the one of the blows.

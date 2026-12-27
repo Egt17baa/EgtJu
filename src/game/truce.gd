@@ -151,7 +151,7 @@ func _show_heard() -> void:
 	var all: float = 0.0
 	var past: float = 0.0
 	for i: int in _talk.size():
-		var seconds: float = BarkBox.seconds_for(_talk[i]["text"])
+		var seconds: float = BarkBox.seconds_for(_talk[i]["speaker"], _talk[i]["text"])
 		all += seconds
 		past += seconds if i < _said else minf(_line_time, seconds) if i == _said else 0.0
 	_heard = maxf(_heard, past / all)

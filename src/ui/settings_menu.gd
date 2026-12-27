@@ -2,7 +2,7 @@ class_name SettingsMenu
 extends OptionsMenu
 ## The settings, opened from another menu.
 
-const QUALITIES: Array[String] = ["Baja", "Media", "Alta"]
+const QUALITIES: Array[String] = ["settings.quality_low", "settings.quality_medium", "settings.quality_high"]
 const HALF_NAME_WIDTH: float = 128.0
 ## While the volume moves, the sample starts again this often.
 const SAMPLE_SECONDS: float = 0.15
@@ -10,6 +10,7 @@ const SAMPLE_SECONDS: float = 0.15
 ## The run of the endless mode that is going on keeps the level with which it began.
 static var is_level_fixed: bool = false
 
+var language_button: LanguageButton
 var difficulty_button: NeonButton
 var quality_button: NeonButton
 ## Only on a computer, where it shares the row of the quality.
@@ -32,37 +33,50 @@ var _sample: AudioStreamPlayer = AudioStreamPlayer.new()
 
 func _ready() -> void:
 	super()
-	add_title("Ajustes", 40)
+	_add_language()
 	difficulty_button = add_button("", _next_difficulty)
 	_difficulty_text = _name_row(difficulty_button, "")
 	if Settings.is_pc:
 		_add_screen()
 	else:
 		quality_button = add_button("", _next_quality)
-	_quality_text = _name_row(quality_button, "Calidad gráfica")
+	_quality_text = _name_row(quality_button, "settings.quality")
 	var pair: HBoxContainer = _add_pair()
 	flashes_button = _add_half(pair, _toggle_flashes)
-	_flashes_text = _name_row(flashes_button, "Reducir destellos")
+	_flashes_text = _name_row(flashes_button, "settings.flashes")
 	controls_button = _add_half(pair, func() -> void: open_submenu(controls_menu))
-	_name_row(controls_button, "Controles").text = "»"
+	_name_row(controls_button, "settings.controls").text = "»"
 	_share_row(flashes_button, controls_button)
 	if screen_button != null:
 		_share_row(quality_button, screen_button)
 	add_submenu(controls_menu, controls_button)
 	volume_slider = NeonSlider.new()
-	_volume_text = _add_slider(volume_slider, "Volumen")
+	_volume_text = _add_slider(volume_slider, "settings.volume")
 	var row: HBoxContainer = HBoxContainer.new()
 	row.custom_minimum_size = Vector2(ROW_WIDTH, NeonTheme.TOUCH_SIZE)
 	column.add_child(row)
-	music_slider = _add_half_slider(row, "Música")
-	voice_slider = _add_half_slider(row, "Voces")
-	add_button("Volver", go_back, NeonButton.PRIMARY)
+	music_slider = _add_half_slider(row, "settings.music")
+	voice_slider = _add_half_slider(row, "settings.voices")
+	add_button("common.back", go_back, NeonButton.PRIMARY)
 	_sample.volume_db = -8.0
 	add_child(_sample)
 	_show_values()
 	volume_slider.value_changed.connect(_on_volume_changed)
 	music_slider.value_changed.connect(_on_music_changed)
 	voice_slider.value_changed.connect(_on_voice_changed)
+
+
+## First of all, next to the title: there is no height left for a row of its own.
+func _add_language() -> void:
+	var pair: HBoxContainer = _add_pair()
+	var title: Label = add_title("common.settings", 40)
+	title.reparent(pair)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	language_button = LanguageButton.new("language.setting")
+	pair.add_child(language_button)
+	register(language_button, _show_values)
 
 
 ## Side by side, or the screen would not be tall enough.
@@ -85,7 +99,7 @@ func _add_screen() -> void:
 	quality_button = _add_half(pair, _next_quality)
 	screen_menu = ScreenMenu.new()
 	screen_button = _add_half(pair, func() -> void: open_submenu(screen_menu))
-	_name_row(screen_button, "Pantalla").text = "»"
+	_name_row(screen_button, "settings.screen").text = "»"
 	add_submenu(screen_menu, screen_button)
 
 
@@ -102,12 +116,12 @@ func _add_half_slider(row: HBoxContainer, text: String) -> NeonSlider:
 
 func _show_values() -> void:
 	var data: SettingsData = Settings.data
-	difficulty_button.set_note("Dificultad", "No cambia hasta que acabe la partida" if is_level_fixed
-			else "Desde el próximo combate o intento")
+	difficulty_button.set_note("settings.difficulty", "settings.difficulty_fixed" if is_level_fixed
+			else "settings.difficulty_when")
 	difficulty_button.set_locked(is_level_fixed)
-	_difficulty_text.text = Difficulty.NAMES[data.difficulty].to_upper()
+	_difficulty_text.text = Difficulty.NAMES[data.difficulty]
 	_difficulty_text.modulate.a = 0.6 if is_level_fixed else 1.0
-	_quality_text.text = QUALITIES[data.quality].to_upper()
+	_quality_text.text = QUALITIES[data.quality]
 	_flashes_text.text = _yes(data.reduce_flashes)
 	_volume_text.text = _percent(data.volume)
 	volume_slider.set_value_no_signal(data.volume)

@@ -323,7 +323,7 @@ func test_a_special_wave_is_told_with_a_banner() -> void:
 	var hint: Label = _hud.get("_hint")
 	for event: StringName in WaveDirector.EVENTS:
 		_begin(event)
-		check_eq(banner.text, (EndlessDirector.EVENTS[event][0] as String).to_upper())
+		check_eq(banner.text, EndlessDirector.EVENTS[event][0])
 		check(not hint.text.is_empty(), "with advice")
 	_teardown()
 

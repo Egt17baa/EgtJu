@@ -48,7 +48,7 @@ func test_every_bark_can_be_read_in_time() -> void:
 			barks.append_array(mark["barks"])
 		for bark: Dictionary in barks:
 			var text: String = bark["text"]
-			var speed: float = text.length() / BarkBox.seconds_for(text)
+			var speed: float = text.length() / BarkBox.seconds_for(bark["speaker"], text)
 			check(speed <= READING_SPEED, "%s: %.1f letters per second in %s" % [step["id"], speed, text])
 			count += 1
 	check(count >= 48, "all of them: %d" % count)

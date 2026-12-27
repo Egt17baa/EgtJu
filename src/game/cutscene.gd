@@ -34,7 +34,7 @@ const HOLD_HEIGHT: float = 0.8
 ## From where, when nobody asks for anything else: the angle, the height and what it looks at.
 const HOLD_FROM: Vector3 = Vector3(0.62, 1.2, 1.05)
 const PROBE_GAP: float = 0.35
-## A text is there at least this long after its last letter.
+## A text that nobody says is there at least this long after its last letter.
 const TEXT_REST: float = 1.2
 ## Drift of a shot that stays while something is asked over it.
 const STAY_SECONDS: float = 12.0
@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 			if _time >= seconds and not _has_settled:
 				_has_settled = true
 				settled.emit()
-		elif _time >= seconds and (not _shots[_index].has("text") or box.rest_time() >= TEXT_REST):
+		elif _time >= seconds and (not _shots[_index].has("text") or box.is_over(TEXT_REST)):
 			_go_on()
 
 
@@ -262,7 +262,7 @@ func _start_shot(fade: float, goes_on: bool = false) -> void:
 		for same: Dictionary in _shots.slice(_index):
 			if same["id"] != shot["id"]:
 				break
-			_view_seconds += same["seconds"]
+			_view_seconds += maxf(same["seconds"], VoiceBank.stay(same["speaker"], same["text"]) if same.has("text") else 0.0)
 	camera.make_current()
 	_act(shot.get("act", &""))
 	box.show_line(shot, true)

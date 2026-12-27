@@ -35,6 +35,7 @@ var _touch_controls: TouchControls
 var _is_playing: bool = false
 ## The settings that change what a finger or a key does, as they were applied.
 var _controls: Array = []
+var _language: String = Texts.language()
 
 @onready var _world: Node3D = $World
 @onready var _player: Player = $World/Player
@@ -174,8 +175,7 @@ func _prepare_menu() -> void:
 	_session.restart()
 	stage.enter()
 	campaign.show_backdrop()
-	menu.describe(campaign.progress_text(), campaign.data.is_endless_unlocked,
-			_session.record_of(Settings.data.difficulty))
+	_describe()
 
 
 func _start(next: Mode) -> void:
@@ -206,13 +206,23 @@ func _go_back() -> void:
 func _pause() -> void:
 	if mode == Mode.MENU or campaign.is_in_credits() or _session.is_paused:
 		return
-	if mode == Mode.ENDLESS:
-		_pause_menu.describe("Pausa", true, false, endless.upgrades)
-	else:
-		_pause_menu.describe(campaign.place_text(), campaign.can_retry(), campaign.tutorial.is_active(),
-				campaign.upgrades)
+	_describe()
+	if mode == Mode.CAMPAIGN:
 		_prepare_way_back()
 	_session.set_paused(true)
+
+
+## What the menu of now says about the game.
+func _describe() -> void:
+	match mode:
+		Mode.MENU:
+			menu.describe(campaign.progress_text(), campaign.data.is_endless_unlocked,
+					_session.record_of(Settings.data.difficulty))
+		Mode.ENDLESS:
+			_pause_menu.describe("pause.title", true, false, endless.upgrades)
+		Mode.CAMPAIGN:
+			_pause_menu.describe(campaign.place_text(), campaign.can_retry(), campaign.tutorial.is_active(),
+					campaign.upgrades)
 
 
 func _on_game_over(_score: int, _best: int) -> void:
@@ -334,6 +344,9 @@ func _on_settings_changed() -> void:
 	var data: SettingsData = Settings.data
 	DesktopInput.map_keys(data.hands)
 	_input_source.configure(data)
+	if data.language != _language:
+		_language = data.language
+		_describe()
 	menu.show_record(_session.record_of(data.difficulty))
 	var controls: Array = [data.hands, data.auto_launch, data.button_scale, data.swap_sides]
 	if controls != _controls:

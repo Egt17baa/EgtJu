@@ -163,7 +163,8 @@ func test_the_icon_is_inside_what_every_launcher_shows() -> void:
 ## Where its text is, and not its whole label.
 func _written(label: Label) -> Rect2:
 	var rect: Rect2 = label.get_global_rect()
-	var width: float = label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+	var text: String = Texts.of(label.text)
+	var width: float = label.get_theme_font(&"font").get_string_size(text.to_upper() if label.uppercase else text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			label.get_theme_font_size(&"font_size")).x
 	var x: float = rect.end.x - width if label.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT else rect.position.x
 	return Rect2(x, rect.position.y, width, rect.size.y)

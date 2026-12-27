@@ -85,8 +85,8 @@ func _add_half(pair: HBoxContainer, action: Callable) -> NeonButton:
 
 
 static func _percent(value: float) -> String:
-	return "%d %%" % roundi(value * 100.0)
+	return Texts.of("common.percent", {"amount": roundi(value * 100.0)})
 
 
 static func _yes(value: bool) -> String:
-	return "SÍ" if value else "NO"
+	return "common.yes" if value else "common.no"

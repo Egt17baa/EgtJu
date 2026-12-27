@@ -59,8 +59,8 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override(&"separation", 24)
 	_confirm.add_child(row)
-	_back = NeonButton.new("Pensarlo más")
-	_accept = NeonButton.new("Decidido")
+	_back = NeonButton.new("choice.think")
+	_accept = NeonButton.new("choice.accept")
 	for button: NeonButton in [_back, _accept] as Array[NeonButton]:
 		button.custom_minimum_size = Vector2(340, NeonTheme.TOUCH_SIZE)
 		row.add_child(button)
@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 
 func present(prompt: String, options: Array, is_the_last: bool = true) -> void:
 	is_final = is_the_last
-	_prompt.text = prompt.to_upper()
+	_prompt.text = prompt
 	_prompt.add_theme_font_size_override(&"font_size", 42 if is_final else 30)
 	column.add_theme_constant_override(&"separation", 40 if is_final else 14)
 	_center.anchor_top = 0.0 if is_final else LOWER_PART
@@ -129,7 +129,7 @@ func _on_picked(option: Dictionary, color: Color) -> void:
 		chosen.emit(option["id"])
 		return
 	_picked = option["id"]
-	_picked_title.text = (option["title"] as String).to_upper()
+	_picked_title.text = option["title"]
 	_picked_title.add_theme_color_override(&"font_color", color)
 	_picked_text.text = option["text"]
 	_show_cards(false)

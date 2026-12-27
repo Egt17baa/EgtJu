@@ -39,6 +39,7 @@ func _ready() -> void:
 	campaign.box.line_shown.connect(_on_line_shown)
 	audio.speech.listen(campaign.box)
 	audio.speech.listen(campaign.hud.barks, Speech.BARK_DB)
+	audio.speech.listen(campaign.upgrade_menu)
 
 
 func _process(delta: float) -> void:

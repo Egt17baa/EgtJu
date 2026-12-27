@@ -68,6 +68,9 @@ var _still_at: Vector3 = Vector3.INF
 var _still_time: float = 0.0
 var _left_menu: bool = false
 var _is_done: bool = false
+var _lines_heard: int = 0
+## The last line that began, with its box, and when its voice ends.
+var _saying: Dictionary = {}
 
 
 func _ready() -> void:
@@ -99,11 +102,14 @@ func _ready() -> void:
 				(load("res://tests/places/test_level.gd") as GDScript).call("enter")
 			"--difficulty":
 				_difficulty = value.to_int()
+			"--language":
+				Settings.data.language = value
 			"--budget":
 				_budget = value.to_float()
 	Settings.data.auto_launch = _auto_launch
 	# A saved story does not ask, and another game was played at another level before.
 	Settings.data.difficulty = _difficulty
+	Settings.apply()
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_campaign = _main.get("campaign")
 	_menu = _main.get("menu")
@@ -146,6 +152,8 @@ func _ready() -> void:
 	_session.enemy_killed.connect(func(_at: Vector3, _gained: int, _last: bool) -> void: _killed += 1)
 	_vortex.launched.connect(func(_piece: Debris) -> void: _launched += 1)
 	_vortex.shielded.connect(func(_at: Vector3) -> void: _shielded += 1)
+	for box: Control in [_campaign.box, _campaign.hud.barks, _campaign.upgrade_menu] as Array[Control]:
+		box.connect(&"line_shown", _on_line_shown.bind(box))
 	while not _is_done:
 		await get_tree().process_frame
 		_clock += 1.0 / FPS
@@ -154,6 +162,7 @@ func _ready() -> void:
 
 func _play() -> void:
 	_calm += 1.0 / FPS
+	_listen()
 	if _main.get("mode") == 0:
 		_play_menu()
 		return
@@ -191,7 +200,7 @@ func _play() -> void:
 		return
 	match type:
 		&"dialogue":
-			if _campaign.box.is_complete() and _campaign.box.rest_time() >= READ_SECONDS:
+			if _campaign.box.is_over(READ_SECONDS):
 				_accept()
 		&"upgrade":
 			if _calm >= PICK_SECONDS:
@@ -228,6 +237,26 @@ func _play() -> void:
 		&"marks", &"tow", &"tether", &"swarm", &"leap":
 			_set_idle(false)
 			_watch_player()
+
+
+## What nobody has recorded or translated, and what is left half said.
+func _on_line_shown(speaker: StringName, text: String, box: Control) -> void:
+	var seconds: float = VoiceBank.seconds(speaker, text)
+	if seconds <= 0.0:
+		print("      NO VOICE %s, %s: %s" % [_step, speaker, Texts.of(text)])
+	elif VoiceBank.load_line(speaker, text) == null:
+		print("      NO FILE %s, %s: %s" % [_step, speaker, Texts.of(text)])
+	if Texts.language() != Texts.LANGUAGES[0] and not TranslationServer.get_translation_object(Texts.language()).get_message(text):
+		print("      NO TEXT %s, %s: %s" % [_step, speaker, text])
+	_lines_heard += 1
+	_saying = {"box": box, "speaker": speaker, "text": text, "until": _clock + seconds}
+
+
+func _listen() -> void:
+	if not _saying.is_empty() and not (_saying["box"] as Control).call(&"is_showing", _saying["text"]):
+		if _clock < _saying["until"] - 0.1:
+			print("      CUT %s, %s, %.1f s before its end: %s" % [_step, _saying["speaker"], _saying["until"] - _clock, Texts.of(_saying["text"])])
+		_saying = {}
 
 
 ## Until it has said what a second blow means, and a second more.

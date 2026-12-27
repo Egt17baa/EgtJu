@@ -10,19 +10,19 @@ signal answered
 
 ## With what each one is called on a computer and on a phone, which has no keys.
 const ANSWERS: Array[Array] = [
-	[SettingsData.Hands.BOTH, "Con ratón", "Dos manos"],
-	[SettingsData.Hands.LEFT, "Solo izquierda", "Solo izquierda"],
-	[SettingsData.Hands.RIGHT, "Solo derecha", "Solo derecha"],
-	[SettingsData.Hands.KEYS, "Solo teclado", ""],
+	[SettingsData.Hands.BOTH, "hands.mouse", "hands.both"],
+	[SettingsData.Hands.LEFT, "hands.left", "hands.left"],
+	[SettingsData.Hands.RIGHT, "hands.right", "hands.right"],
+	[SettingsData.Hands.KEYS, "hands.keys", ""],
 ]
 const NOTES: Dictionary[SettingsData.Hands, Array] = {
-	SettingsData.Hands.BOTH: ["Teclado y ratón, o mando", "Un pulgar te mueve y el otro apunta, absorbe y lanza"],
-	SettingsData.Hands.LEFT: ["WASD y espacio, sin ratón. La vista gira sola", "Un dedo basta para todo. La vista gira sola"],
-	SettingsData.Hands.RIGHT: ["Flechas e Intro, sin ratón. La vista gira sola", "Un dedo basta para todo. La vista gira sola"],
-	SettingsData.Hands.KEYS: ["Ideal para portátiles. La vista gira sola", ""],
+	SettingsData.Hands.BOTH: ["hands.mouse_note", "hands.both_note"],
+	SettingsData.Hands.LEFT: ["hands.left_note", "hands.finger_note"],
+	SettingsData.Hands.RIGHT: ["hands.right_note", "hands.finger_note"],
+	SettingsData.Hands.KEYS: ["hands.keys_note", ""],
 }
-const VIBRATION_TEXT: String = "¿Quieres que el móvil vibre con los golpes?"
-const LAUNCH_TEXT: String = "¿Que el guante lance solo?"
+const VIBRATION_TEXT: String = "hands.vibration"
+const LAUNCH_TEXT: String = "hands.auto_launch"
 const MARGIN: float = 60.0
 const HEIGHT: float = 88.0
 const UNCHOSEN: Color = Color(NeonTheme.DIM_TEXT, 0.7)
@@ -31,8 +31,8 @@ const UNCHOSEN: Color = Color(NeonTheme.DIM_TEXT, 0.7)
 ## Switches between both answers, wherever it is pressed: with one of them on each side, the
 ## far one would be out of reach for a thumb.
 class Question extends NeonButton:
-	var _yes: Label = NeonTheme.title("Sí", 30)
-	var _no: Label = NeonTheme.title("No", 30)
+	var _yes: Label = NeonTheme.title("common.yes", 30)
+	var _no: Label = NeonTheme.title("common.no", 30)
 
 
 	func _init(question: String) -> void:
@@ -64,7 +64,7 @@ var launch_button: Question = Question.new(LAUNCH_TEXT)
 func _ready() -> void:
 	super()
 	closes_with_b = true
-	add_title("¿Cómo vas a jugar?", 42)
+	add_title("hands.title", 42)
 	column.add_child(vibration_button)
 	column.add_child(launch_button)
 	for answer: Array in ANSWERS:
@@ -75,7 +75,7 @@ func _ready() -> void:
 		button.custom_minimum_size.y = HEIGHT
 	# The easiest one for who has no mouse, right below it.
 	column.move_child(answer_button(SettingsData.Hands.KEYS), answer_button(SettingsData.Hands.LEFT).get_index())
-	add_text("Puedes cambiarlo en Ajustes", 26, NeonTheme.DIM_TEXT)
+	add_text("hands.later", 26, NeonTheme.DIM_TEXT)
 	# After the others, which are the ones that open the game.
 	register(vibration_button, _switch_vibration)
 	register(launch_button, _switch_launch)
@@ -119,7 +119,7 @@ func _show_answers() -> void:
 	var is_touch: bool = ControlsMenu.has_touch
 	for i: int in ANSWERS.size():
 		var notes: Array = NOTES[ANSWERS[i][0]]
-		buttons[i].set_note((ANSWERS[i][2 if is_touch else 1] as String).to_upper(), notes[1 if is_touch else 0])
+		buttons[i].set_note(Texts.of(ANSWERS[i][2 if is_touch else 1]).to_upper(), notes[1 if is_touch else 0])
 	answer_button(SettingsData.Hands.KEYS).visible = not is_touch
 	vibration_button.visible = is_touch
 	vibration_button.show_answer(Settings.data.vibration)
