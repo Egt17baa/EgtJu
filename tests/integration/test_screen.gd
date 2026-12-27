@@ -402,8 +402,6 @@ func test_the_whole_screen() -> void:
 	settings.is_paced = false
 	settings.set_process(false)
 	settings.free()
-	# It had added one more limiter to the sound.
-	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
 	DirAccess.remove_absolute(SETTINGS_PATH)
 	Settings.apply()
 

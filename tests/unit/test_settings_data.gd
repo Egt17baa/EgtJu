@@ -160,7 +160,5 @@ func test_the_quality_says_how_near_the_wear_is_seen() -> void:
 	check_eq(settings.wear, [0.0, 7.0, 14.0] as Array[float])
 	settings.set_process(false)
 	settings.free()
-	# It had added one more limiter to the sound.
-	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
 	DirAccess.remove_absolute(PATH)
 	Settings.apply()

@@ -111,7 +111,7 @@ func _ready() -> void:
 	_area = SafeArea.new()
 	add_child(_area)
 	_health = _add_label(40, HORIZONTAL_ALIGNMENT_LEFT, ROW_TOP)
-	_wave = _add_label(24, HORIZONTAL_ALIGNMENT_RIGHT, ROW_TOP + 13.0)
+	_wave = _add_label(20, HORIZONTAL_ALIGNMENT_RIGHT, ROW_TOP + 16.0)
 	_score = _add_label(56, HORIZONTAL_ALIGNMENT_CENTER, 2.0)
 	_multiplier = _add_label(34, HORIZONTAL_ALIGNMENT_CENTER, 70.0, NeonTheme.GOLD)
 	_add_notice()
