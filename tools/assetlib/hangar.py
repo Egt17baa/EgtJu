@@ -26,7 +26,7 @@ BAY = 11.0
 RIBS = tuple(np.arange(6) * BAY - 22.0)
 #: The small things of metal that hang from the board.
 OWN = {"token": ("paint_white", dict(color=(0.95, 0.68, 0.26), metallic=0.6, roughness=0.35)),
-       "token_hook": ("paint_white", dict(color=(0.75, 0.80, 0.86), metallic=0.6, roughness=0.35)), "board_blue": ("paint_white", dict(color=(0.03, 0.13, 0.42), roughness=0.6)), **FURNITURE}
+       "token_hook": ("paint_white", dict(color=(0.75, 0.80, 0.86), metallic=0.6, roughness=0.35)), "board_blue": ("paint_white", dict(color=(0.07, 0.24, 0.62), roughness=0.6)), **FURNITURE}
 #: How far the walls, with their doors, get into the hall, and the height of the galleries over them.
 DEPTH, GALLERY = 2.5, 5.7
 BLUE, AMBER, YELLOW, DECK, LANE = "hull_blue", "hull_amber", "paint_yellow", "deck_plate", "deck_lane"
