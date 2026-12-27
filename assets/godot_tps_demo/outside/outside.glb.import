@@ -57,6 +57,11 @@ _subresources={
 "use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/container4.tres",
 "use_external/path": "res://assets/godot_tps_demo/outside/materials/container4.tres"
 },
+"crag": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/crag.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/crag.tres"
+},
 "flat": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/flat.tres",
@@ -86,6 +91,11 @@ _subresources={
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/mi_trim_03.tres",
 "use_external/path": "res://assets/godot_tps_demo/outside/materials/mi_trim_03.tres"
+},
+"regolith": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/outside/materials/regolith.tres",
+"use_external/path": "res://assets/godot_tps_demo/outside/materials/regolith.tres"
 },
 "solar_panel": {
 "use_external/enabled": true,

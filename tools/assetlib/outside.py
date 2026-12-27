@@ -102,6 +102,8 @@ def _station(structure, props):
 
 #: The model of the station is so many times smaller than it is.
 SCALE = 0.3
+#: The lamps here are those of the station, and weaker than the ones of the rock itself.
+RESTYLED = {"regolith": dict(tint=(0.92, 0.68, 0.54)), "crag": dict(tint=(1.0, 0.80, 0.72))}
 #: Nobody comes near it: what repeats has to be large.
 FAR_METRES = 34.0
 
