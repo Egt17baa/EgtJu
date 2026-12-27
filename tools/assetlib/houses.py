@@ -14,6 +14,8 @@ FRAME, DARK, EDGE, LINE, BULB, BRASS, WARM, SOFT = ("metal_white", "metal_dark",
                                                     "window_soft")
 #: Of the windows with nobody behind.
 DIM, CURTAIN = "window_dim", "curtain"
+#: And of the only one where somebody has left the light on: the glass and its curtains.
+HOME = "home_warm", "home_soft"
 DOOR_WIDE, DOOR_HIGH, FLOOR_HIGH = 1.7, 2.7, 3.3
 
 
@@ -59,8 +61,8 @@ def window(x0, y0, x1, y1, z=0.0, bars=1, curtain=True, frame=DARK, lit=DIM, dee
             parts.append(quad(CURTAIN, a, y0, b, y1, back + 0.02))
         parts.append(quad(CURTAIN, x0, y1 - 0.22, x1, y1, back + 0.03))
         if lamp:
-            parts += [quad(WARM + lamp, x0 + wide, y0, x1 - wide, y1 - 0.22, back + 0.01), quad(SOFT + lamp, x0, y1 - 0.22, x1, y1, back + 0.035)]
-            parts += [quad(SOFT + lamp, a, y0, b, y1 - 0.22, back + 0.025) for a, b in ((x0, x0 + wide), (x1 - wide, x1))]
+            parts += [quad(HOME[0] + lamp, x0 + wide, y0, x1 - wide, y1 - 0.22, back + 0.01), quad(HOME[1] + lamp, x0, y1 - 0.22, x1, y1, back + 0.035)]
+            parts += [quad(HOME[1] + lamp, a, y0, b, y1 - 0.22, back + 0.025) for a, b in ((x0, x0 + wide), (x1 - wide, x1))]
     t = 0.055
     for a, b, c, d in ((x0, y0, x1, y0 + t), (x0, y1 - t, x1, y1), (x0, y0 + t, x0 + t, y1 - t), (x1 - t, y0 + t, x1, y1 - t)):
         parts += slab(frame, (a, b, back + 0.05), (c, d, back + 0.12), METRES)

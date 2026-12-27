@@ -151,7 +151,7 @@ def _petals(pen, at, count, long, wide, color, heart, heart_size, turn=0.0):
 
 
 #: Leaves along twigs that open from the foot: how many, their length and width, their color and that of their veins.
-SPRAYS = {"lemon": (4, 150, 62, (0.20, 0.44, 0.11), (0.55, 0.72, 0.35)), "broad": (4, 165, 92, (0.30, 0.56, 0.16), (0.6, 0.78, 0.36)),
+SPRAYS = {"lemon": (7, 104, 42, (0.20, 0.44, 0.11), (0.40, 0.60, 0.26)), "broad": (7, 108, 58, (0.29, 0.53, 0.16), (0.42, 0.64, 0.26)),
           "olive": (8, 104, 24, (0.44, 0.56, 0.36), (0.7, 0.78, 0.6)), "blossom": (3, 110, 50, (0.27, 0.48, 0.17), (0.55, 0.72, 0.35))}
 #: Flowers: petals, their color, the heart; how many petals, their length and width, and the size of the heart.
 FLOWERS = {"daisy": ((0.97, 0.97, 0.99), (1.0, 0.76, 0.10), 13, 48, 17, 15), "poppy": ((0.55, 0.42, 0.98), (0.98, 0.94, 0.72), 5, 56, 56, 11),
@@ -178,7 +178,7 @@ def _sprig(kind, rng, side):
                 t = (i + 1.5) / (count + 1.0)
                 for sign in (-1, 1):
                     turn = up - angle + sign * rng.uniform(0.55, 0.95) * (1.1 - 0.5 * t)
-                    leaf(foot + way * far * t, turn, long * rng.uniform(0.85, 1.15), wide, color, vein=vein, tip=0.5)
+                    leaf(foot + way * far * t, turn, long * rng.uniform(0.85, 1.15), wide, np.array(color) * (0.62 + 0.55 * t), vein=np.array(vein) * (0.62 + 0.5 * t), tip=0.5)
     if kind == "blossom":
         for _ in range(46):
             a, r = rng.uniform(0, 2 * np.pi), np.sqrt(rng.uniform(0, 1)) * 0.40 * side
@@ -291,8 +291,8 @@ MATERIALS = {
     "stucco_white": _wall(1.0, 0.98, 0.94), "stucco_butter": _wall(1.05, 0.86, 0.50), "stucco_coral": _wall(1.04, 0.58, 0.48),
     "stucco_sky": _wall(0.50, 0.76, 0.98), "stucco_sage": _wall(0.62, 0.84, 0.64), "stucco_lilac": _wall(0.76, 0.66, 0.98),
     "planks": ("timber", dict(tint=(1.05, 1.0, 0.95), roughness=0.62, used=0.3)),
-    "slabs": ("paving", dict(tint=(0.70, 0.78, 0.92), roughness=0.9, used=0.35)),
-    "slabs_pale": ("paving", dict(tint=(0.98, 1.0, 1.06), roughness=0.8, used=0.3)),
+    "slabs": ("paving", dict(tint=(0.55, 0.60, 0.70), roughness=0.9, used=0.35)),
+    "slabs_pale": ("paving", dict(tint=(0.80, 0.81, 0.84), roughness=0.8, used=0.3)),
     "turf": ("turf", dict(roughness=1.0, used=0.0)),
     LEAVES: ("leaves", dict(roughness=0.7, used=0.0)),
     # Without a texture.
@@ -310,7 +310,8 @@ MATERIALS = {
     # What shines: the windows and the lamps, which sleep in the morning.
     "window_warm": _lamp((0.36, 0.46, 0.58), (1.0, 0.70, 0.34), 1.5, 1.6), "window_soft": _lamp((0.72, 0.70, 0.66), (0.98, 0.56, 0.28), 0.95, 1.6),
     "window_dim": _lamp((0.42, 0.44, 0.52), (0.96, 0.60, 0.44), 0.30, 0.6), "curtain": _flat(0.80, 0.74, 0.68),
-    "bulb": _lamp((0.95, 0.85, 0.65), (1.0, 0.80, 0.50), 3.2, 5.0), "eave_line": _lamp((0.6, 0.6, 0.55), (1.0, 0.83, 0.58), 2.0, 1.4),
+    "home_warm": _lamp((0.36, 0.46, 0.58), (1.0, 0.72, 0.30), 4.0, 0.0), "home_soft": _lamp((0.72, 0.70, 0.66), (1.0, 0.58, 0.24), 2.6, 0.0),
+    "bulb": _lamp((0.95, 0.85, 0.65), (1.0, 0.80, 0.50), 2.2, 5.0), "eave_line": _lamp((0.6, 0.6, 0.55), (1.0, 0.83, 0.58), 2.0, 1.4),
     "teal_line": _lamp((0.03, 0.20, 0.25), (0.10, 0.80, 0.95), 1.8, 1.1),
 }
 
@@ -323,6 +324,11 @@ def clouds():
     return Image.fromarray(np.round(heap / heap.max() * 255).astype(np.uint8))
 
 
+def _save(picture, path):
+    """A fifth of what a PNG takes, and nobody can tell: the grain of the stone is noise."""
+    picture.save(path, quality=92, method=6)
+
+
 def surfaces(folder):
     """The materials, with their sheets in that folder, where they are drawn if they are not there."""
     result = {}
@@ -332,16 +338,16 @@ def surfaces(folder):
         for field, value in values.items():
             setattr(surface, field, value)
         if sheet:
-            files = {kind: folder / f"{sheet}_{kind}.png" for kind in KINDS[sheet]}
+            files = {kind: folder / f"{sheet}_{kind}.webp" for kind in KINDS[sheet]}
             if not all(file.exists() for file in files.values()):
                 folder.mkdir(parents=True, exist_ok=True)
                 for kind, picture in SHEETS[sheet]().items():
-                    picture.save(files[kind], optimize=True)
+                    _save(picture, files[kind])
                     texture_import(files[kind], compressed=True, normal=kind == "normal")
             for kind, file in files.items():
                 setattr(surface, kind, file)
         result[name] = surface
-    if not (folder / "clouds.png").exists():
-        clouds().save(folder / "clouds.png", optimize=True)
-        texture_import(folder / "clouds.png", compressed=True)
+    if not (folder / "clouds.webp").exists():
+        _save(clouds(), folder / "clouds.webp")
+        texture_import(folder / "clouds.webp", compressed=True)
     return result

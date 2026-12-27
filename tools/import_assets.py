@@ -240,7 +240,7 @@ class Library:
             source = getattr(surface, kind)
             if source is None:
                 continue
-            target = self.out(surface) / "textures" / (source.stem.lower() + ".png")
+            target = self.out(surface) / "textures" / (source.stem.lower() + (".webp" if source.suffix == ".webp" else ".png"))
             if not target.exists():
                 surfaces.save_texture(source, target, size // 2 if kind == "orm" and surface.name in PLAIN else size, normal=kind == "normal",
                                       cooler=(surface.name, kind) in COOLER)
@@ -296,7 +296,7 @@ def build_level(name, layout, library, sources, draft):
         mask = seen[start:start + len(part.tris)]
         start += len(part.tris)
         if getattr(layout, "KEEPS_FLOOR", False) and part.material.endswith(FLOOR):
-            kept.append(part)
+            kept.append(mesh.weld(part))
             continue
         if part.material.endswith(BACKING):
             # Seen only through the narrowest joints, which no sample may have found.

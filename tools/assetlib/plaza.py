@@ -327,7 +327,7 @@ def _greenhouse():
         x = -half + 0.4 + (wide - 0.8) * (i + 0.5) / 26
         kind = ("fern", "broad", "grass", "lemon", "blossom", "fern", "herb")[i % 7]
         leaves.tuft(kind, (x, 0.62, -0.8 + 0.3 * (i % 2)), leaves.rng.uniform(1.3, 1.9), 0.15, turn=leaves.rng.uniform(-0.3, 0.3))
-    parts += houses.barrel_roof(wide, high, 3.6, "metal_white")
+    parts += houses.barrel_roof(wide, high, 3.6, "metal_white", False)
     parts += houses.pots(leaves, [(-3.6, 0.7, 0.6, "round"), (-2.8, 0.6, 0.45, "bell"), (0.4, 0.65, 0.55, "marigold"), (3.2, 0.7, 0.62, "round"), (4.1, 0.6, 0.42, "poppy")], leaves.rng)
     return parts + [leaves.part()]
 
@@ -344,7 +344,7 @@ def _ribs():
         return np.concatenate([[(w, 0.0)], curve, [(-w, 0.0)]])
 
     for z in (-1.5 * SLOT, -0.5 * SLOT, 0.5 * SLOT, 1.5 * SLOT):
-        steps = [(0.0, z - 0.42), (0.55, z - 0.42), (0.7, z - 0.25), (0.7, z - 0.10), (0.66, z - 0.08), (0.66, z + 0.08), (0.7, z + 0.10), (0.7, z + 0.25),
+        steps = [(0.0, z - 0.42), (0.55, z - 0.42), (0.7, z - 0.25), (0.7, z - 0.10), (0.7, z - 0.08), (0.7, z + 0.08), (0.7, z + 0.10), (0.7, z + 0.25),
                  (0.55, z + 0.42), (0.0, z + 0.42)]
         materials = [FRAME, FRAME, FRAME, FRAME, LINE, FRAME, FRAME, FRAME, FRAME]
         rings = [arch(out) for out, _ in steps]
@@ -517,12 +517,14 @@ def _litter(leaves):
             px, pz = x + np.cos(a) * r, z + np.sin(a) * r
             a = rng.uniform(0, 6.28)
             flat(kind, px, pz, rng.uniform(1.0, 1.7))
-    # Along the joints, where nobody walks: around what stands there.
-    spots = [(x, z, 1.9) for x, z, *_ in FLOWERS] + [(x, z, 1.1) for x, z, _ in BENCHES] + [(x, z, 0.4) for x, z in LAMPS] + [(TABLE[0], TABLE[1] + dz, 1.2) for dz in (-5, -2, 1, 4)]
-    for x, z, wide in spots:
-        for _ in range(int(5 + wide * 6)):
-            a, r = rng.uniform(0, 6.28), wide * rng.uniform(0.75, 1.5)
-            leaves.tuft("grass", (x + np.cos(a) * r, 0, z + np.sin(a) * r), rng.uniform(0.07, 0.14))
+    # At the foot of the beds, where nobody treads on it.
+    w, _, d = FLOWER_BOX
+    for x, z, degrees, _ in FLOWERS:
+        place = _at(x, z, degrees)
+        for _ in range(15):
+            along, side = rng.uniform(-1, 1), rng.choice([-1, 1])
+            u, v = (along * w / 2, side * (d / 2 + 0.06)) if rng.random() < 0.7 else (side * (w / 2 + 0.06), along * d / 2)
+            leaves.tuft("grass", (place @ (u, 0, v, 1))[:3], rng.uniform(0.18, 0.34))
 
 
 def _is_way(x, z):
@@ -627,8 +629,12 @@ def _clutter():
     fruit = ("lemon_skin", "clay", None)
     for i, at in enumerate((w(9.2), e(-4.6), e(21.6), n(-19.6), s(-11.4), s(12.0))):
         parts += placed(_crate(0, 0, 0, None) + _crate(0.05, 0.32, 0.02, fruit[i % 3]) + _crate(0.62, 0, 0.04, fruit[(i + 1) % 3]), at)
-    for i, (x, z, degrees) in enumerate(((15.4, -19.1, 20), (-12.3, -15.6, 200), (-19.0, 16.0, 80), (-1.0, 6.2, 150), (-24.9, 14.4, 40), (24.9, -10.0, 220), (10.2, 13.2, 10))):
-        parts += placed(_watering_can(("glaze", "cloth_rose", "door_yellow")[i % 3]), _at(x, z, degrees))
+    for i, (x, z, degrees) in enumerate(((-24.9, 14.4, 40), (24.9, -10.0, 220), (9.84, 13.9, 90))):
+        parts += placed(_watering_can(("door_yellow", "cloth_rose", "glaze")[i]), _at(x, z, degrees))
+    # Against the beds, or one would walk through them.
+    for (x, z, degrees, _), color, u in zip(FLOWERS[::2], ("glaze", "cloth_rose", "glaze"), (-1.2, -1.1, 0.9)):
+        parts += placed(_watering_can(color), _at(x, z, degrees) @ translation(u, 0, FLOWER_BOX[2] / 2 + 0.13))
+    parts += placed(_watering_can("door_yellow"), _at(*HIVE, 125) @ translation(0.53, 0, 0.1) @ _at(0, 0, 90))
     # Before the goal, a ball in its corner.
     parts.append(faces("chalk", sphere((-FRONT_X + 0.5, 0.13, -SLOT - 3.2), 0.13, 8), METRES))
     return parts
@@ -803,7 +809,7 @@ def _sun(day):
 
 #: The light of each hour: of the sun, of the screens overhead, and of the ones low at each side (west, east, north, south).
 LIGHT = {False: ((1.0, 0.62, 0.36), 1100.0, (0.55, 0.56, 1.0), 0.17, ((1.0, 0.56, 0.42), 0.40), ((0.46, 0.50, 1.0), 0.20), ((0.80, 0.58, 0.78), 0.20), ((0.60, 0.54, 0.90), 0.20)),
-         True: ((1.0, 0.93, 0.80), 700.0, (0.50, 0.74, 1.0), 0.28, ((0.56, 0.78, 1.0), 0.24), ((1.0, 0.92, 0.80), 0.28), ((0.62, 0.82, 1.0), 0.26), ((0.66, 0.84, 1.0), 0.26))}
+         True: ((1.0, 0.90, 0.68), 960.0, (0.62, 0.78, 1.0), 0.26, ((0.70, 0.84, 1.0), 0.24), ((1.0, 0.92, 0.80), 0.28), ((0.76, 0.86, 1.0), 0.28), ((0.74, 0.86, 1.0), 0.26))}
 
 
 def emitters(parts, surfaces, day=False):
@@ -817,8 +823,8 @@ def emitters(parts, surfaces, day=False):
     if not day:
         add_glowing(lamps, [part for part in parts if THING not in part.material], surfaces, 128)
     # The room, the chamber: their own lamps, also by day.
-    lamps.add(panel((HOME[0], 2.7, HOME[1] - 2.5), 0.4, 0.4), np.array([1.0, 0.78, 0.52]) * 6.0, 12)
-    lamps.add(panel((0.0, 3.7, -FRONT_Z - 2.4), 1.2, 1.4), np.array([1.0, 0.9, 0.75]) * 2.2, 12)
+    lamps.add(panel((HOME[0], 2.7, HOME[1] - 2.5), 0.4, 0.4), np.array([1.0, 0.80, 0.58]) * 17.0, 12)
+    lamps.add(panel((0.0, 3.7, -FRONT_Z - 2.4), 1.2, 1.4), np.array([1.0, 0.9, 0.75]) * 4.0, 12)
     return lamps
 
 
