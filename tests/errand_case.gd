@@ -70,6 +70,9 @@ func _setup(id: StringName, errand: Errand, hands: int = SettingsData.Hands.BOTH
 	_session.arena.set_story(true)
 	_session.arena.restore_acts(model.acts_before())
 	_player.ground_limit = (_session.arena.get_script() as Script).get_script_constant_map().get("WALK_SPEED", INF)
+	# Where the step before this one leaves them.
+	director.model = model
+	_place_player()
 	await _ticks(4)
 	_errand.session = _session
 	_errand.player = _player
@@ -91,6 +94,13 @@ func _setup(id: StringName, errand: Errand, hands: int = SettingsData.Hands.BOTH
 	_bot.is_touch = is_touch
 	_bot.is_left = hands != SettingsData.Hands.RIGHT
 	tree.root.add_child(_bot)
+
+
+func _place_player() -> void:
+	var stand: Transform3D = _main.get("campaign").call("_last_stand")
+	if stand != Transform3D.IDENTITY:
+		_player.look_yaw = stand.basis.get_euler().y
+		_player.teleport(stand.origin)
 
 
 func _teardown() -> void:
@@ -150,7 +160,7 @@ func _check_clean() -> void:
 	check_eq(_player.speed_limit, INF, "their own speed")
 	check(not _player.is_carried, "on their feet")
 	check(_player.global_position.y < 0.5, "on the floor: %.1f" % _player.global_position.y)
-	check(_session.arena.is_inside(_player.global_position + Vector3.UP), "in the place: %s" % _player.global_position)
+	check(_is_in_place(_player.global_position), "in the place: %s" % _player.global_position)
 	check(_vortex.can_take and _vortex.can_launch, "the glove is open")
 	check_eq(_session.point_of_interest, Vector3.INF, "the camera is free")
 	check_eq(_session.rumble, 0.0, "nothing trembles")
@@ -158,6 +168,13 @@ func _check_clean() -> void:
 	check(not _hud.objective.visible and not _hud.barks.is_busy(), "no texts")
 	check(not (_errand.get("_goal") as GoalMark).visible, "no circle")
 	check_eq(Engine.time_scale, 1.0)
+
+
+## Over a floor, whichever it is: some places have several, and is_inside() only knows the one of the start.
+func _is_in_place(at: Vector3) -> bool:
+	var level: Level = _session.arena as Level
+	var is_over_floor: bool = level.call("_limit_distance", Vector2(at.x, at.z)) > 0.0 if level != null else _session.arena.is_inside(at + Vector3.UP)
+	return at.y > -0.5 and (is_over_floor or _player.is_carried)
 
 
 func _follow(is_over: Callable, most: float) -> void:
@@ -223,8 +240,7 @@ func _wander(seconds: float, turns: int) -> void:
 		var ticks: int = mini(rng.randi_range(5, 150), left)
 		await _ticks(ticks)
 		left -= ticks
-		check(_player.global_position.is_finite() and _session.arena.is_inside(_player.global_position + Vector3.UP),
-				"inside, at %s" % _player.global_position)
+		check(_player.global_position.is_finite() and _is_in_place(_player.global_position), "inside, at %s" % _player.global_position)
 	_walk(Vector2.ZERO)
 
 
@@ -235,6 +251,7 @@ func _stop_anywhere(times: int, most_ticks: int) -> void:
 	for i: int in times:
 		_session.restart()
 		_session.arena.set_story(true)
+		_place_player()
 		await _ticks(2)
 		_errand.play(_step, true)
 		var left: int = rng.randi_range(1, most_ticks)

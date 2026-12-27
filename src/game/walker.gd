@@ -135,6 +135,8 @@ var _lean: float = 0.0
 var _jolt: Vector2 = Vector2.ZERO
 var _jolt_speed: Vector2 = Vector2.ZERO
 var _way: PackedVector3Array = []
+## How fast it walks while it is calm, in m/s.
+var calm_speed: float = CALM_SPEED
 var _next: int = 0
 var _walk_time: float = 0.0
 var _shots: int = 0
@@ -241,6 +243,14 @@ func _act(delta: float) -> void:
 		_turn_turret(delta)
 
 
+## It does not come from above: it was already there, on its feet.
+func stand_up() -> void:
+	_shadow.show()
+	_turn_towards(player.global_position, INF, 1.0)
+	_enter(State.LANDING)
+	_play(&"Idle-cycle")
+
+
 ## Only while it is calm.
 func nod() -> void:
 	_nod_time = NOD_SECONDS
@@ -309,7 +319,7 @@ func _stroll(delta: float) -> void:
 		_next += 1
 		return
 	var error: float = _turn_towards(global_position + offset, TURN_SPEED, delta)
-	var speed: float = CALM_SPEED * clampf(1.4 - error, 0.0, 1.0)
+	var speed: float = calm_speed * clampf(1.4 - error, 0.0, 1.0)
 	_slide(-global_basis.z * speed, delta)
 	_play(&"Walk-cycle", maxf(speed, 0.6) / ANIMATED_SPEED)
 
