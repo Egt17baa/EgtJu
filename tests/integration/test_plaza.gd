@@ -146,6 +146,8 @@ func test_the_water_leaves_its_marks() -> void:
 	var drops: MultiMeshInstance3D = _plaza.get("_drops")
 	var who: Node3D = Node3D.new()
 	_plaza.add_child(who)
+	var told: Array[Vector3] = []
+	_plaza.dripped.connect(func(at: Vector3) -> void: told.append(at))
 	_plaza.set_dripping(who)
 	await tree.process_frame
 	check(not drops.visible, "who stands does not drip")
@@ -154,6 +156,7 @@ func test_the_water_leaves_its_marks() -> void:
 		await tree.process_frame
 	var fallen: int = _plaza.get("_fallen")
 	check(drops.visible and fallen >= 8 and fallen <= 12, "%d drops in 6 m" % fallen)
+	check_eq(told.size(), fallen, "and it tells of each one")
 	_plaza.set_dripping(null)
 	who.position.x += 3.0
 	await tree.process_frame

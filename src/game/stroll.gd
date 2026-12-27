@@ -59,9 +59,8 @@ func _begin() -> void:
 
 
 func _act(delta: float) -> void:
-	if _is_dripping and _apart(_last_drop, player.global_position) > DROP_WAY:
-		_last_drop = player.global_position
-		session.sounded.emit(&"drip", randf_range(-21.0, -16.0), randf_range(0.8, 1.35))
+	if _is_dripping and not session.arena.has_signal(&"dripped"):
+		_hear_drop(player.global_position)
 	match _phase:
 		Phase.GOING:
 			if _is_any:
@@ -173,12 +172,25 @@ func _go_on() -> void:
 
 
 ## From that circle on, and until the walk is over or left, water falls from them, where the place
-## knows how to show it.
+## knows how to show it. There, what is heard is one of the drops that are seen.
 func _drip(who: Node3D) -> void:
 	_is_dripping = who != null
 	_last_drop = player.global_position
 	if session.arena.has_method(&"set_dripping"):
 		session.arena.call(&"set_dripping", who)
+	if session.arena.has_signal(&"dripped"):
+		var dripped: Signal = Signal(session.arena, &"dripped")
+		if dripped.is_connected(_hear_drop):
+			dripped.disconnect(_hear_drop)
+		if _is_dripping:
+			dripped.connect(_hear_drop)
+
+
+## Not all of them are.
+func _hear_drop(at: Vector3) -> void:
+	if _apart(_last_drop, at) > DROP_WAY:
+		_last_drop = at
+		session.sounded.emit(&"drip", randf_range(-21.0, -16.0), randf_range(0.8, 1.35))
 
 
 ## Whoever watches lets them pass, once they have been close.

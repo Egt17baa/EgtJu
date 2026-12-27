@@ -28,6 +28,9 @@ const PIECE_LESS_DB: float = 2.5
 const PIECE_LEAST_DB: float = -30.0
 const PIECE_REST: float = 2.5
 const CORE_DB: float = -9.0
+## Of the water that runs in a place, at its loudest: from that many metres to the camera on, it fades.
+const WATER_DB: float = -27.0
+const WATER_NEAR: float = 4.0
 ## The air of each place, by the name of its class: volume in dB, speed and echo. Outside
 ## there is none.
 const PLACES: Dictionary[StringName, Vector3] = {
@@ -82,6 +85,7 @@ var _ambient: AudioStreamPlayer = AudioStreamPlayer.new()
 ## The voice of the vortex, which rises with the load.
 var _hum: AudioStreamPlayer = AudioStreamPlayer.new()
 var _core: AudioStreamPlayer3D = create_voice()
+var _water: AudioStreamPlayer3D = create_voice()
 ## Of the overload: no other sound can take it.
 var _beep: AudioStreamPlayer3D = create_voice()
 ## What the player takes, and what the scrap takes for them: on a bus of its own, that makes
@@ -108,6 +112,10 @@ func _ready() -> void:
 		_voices.append(voice)
 	_core.unit_size = 20.0
 	add_child(_core)
+	_water.unit_size = WATER_NEAR
+	_water.max_db = WATER_DB
+	_water.volume_db = WATER_DB
+	add_child(_water)
 	add_child(_beep)
 	for voice: AudioStreamPlayer3D in [_blow, _clang] as Array[AudioStreamPlayer3D]:
 		voice.bus = AudioMix.BLOWS
@@ -271,6 +279,7 @@ func _sound_loops(delta: float) -> void:
 	_ambient.pitch_scale = _air.y * tempo()
 	AudioMix.set_volume(_hum, linear_to_db(maxf(_pull * db_to_linear(HUM_DB), 0.001)))
 	_hum.pitch_scale = lerpf(HUM_PITCH.x, HUM_PITCH.y, ratio / 1.3) * tempo()
+	_run_water()
 	var heart: Node3D = session.arena.get(&"core") as Node3D
 	if heart == null:
 		_core.stop()
@@ -288,6 +297,18 @@ func _sound_loops(delta: float) -> void:
 	AudioMix.set_volume(_core, linear_to_db(maxf(_core_level * db_to_linear(CORE_DB), 0.001)))
 	# It slows down as it falls asleep.
 	_core.pitch_scale = lerpf(0.7, 1.0, _core_level) * tempo()
+
+
+## Where the place says that there is some.
+func _run_water() -> void:
+	var at: Variant = session.arena.get(&"water")
+	if at == null or SoundBank.sound(&"fountain") == null:
+		return
+	if not _water.playing:
+		_water.stream = SoundBank.sound(&"fountain")
+		_water.global_position = at
+		_water.play()
+	_water.pitch_scale = tempo()
 
 
 func _keep_playing(loop: AudioStreamPlayer, kind: StringName) -> void:
@@ -329,6 +350,7 @@ func _walk(delta: float) -> void:
 
 
 func _on_place_changed() -> void:
+	_water.stop()
 	_air = PLACES.get(EnemySounds.kind_of(session.arena), ANY_PLACE)
 	AudioMix.set_echo(_air.z)
 	if session.is_crossing:

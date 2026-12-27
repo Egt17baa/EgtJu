@@ -18,6 +18,8 @@ static func fill(kind: StringName, samples: PackedFloat32Array) -> void:
 			_drag(samples)
 		&"bees":
 			_bees(samples)
+		&"fountain":
+			_fountain(samples)
 		&"creak":
 			_creak(samples)
 		&"engine_torn":
@@ -113,6 +115,20 @@ static func _bees(samples: PackedFloat32Array) -> void:
 			wings[i] += pow(0.5 + 0.5 * sin(turn), 3.0) * near
 	for i: int in samples.size():
 		samples[i] = samples[i] + air[i] * wings[i] * 0.42
+
+
+## Water that falls from a small basin into a large one: a thin rush, and drops that never stop.
+static func _fountain(samples: PackedFloat32Array) -> void:
+	var rush: PackedFloat32Array = _band(samples.size(), 307, 3200.0, 6400.0, true)
+	var rng: RandomNumberGenerator = _random(311)
+	# What rings past the end goes on at the beginning.
+	var rings: PackedFloat32Array = []
+	rings.resize(samples.size() * 2)
+	for i: int in roundi(samples.size() / RATE * 34.0):
+		_add_bubble(rings, rng.randf() * samples.size() / RATE, rng.randf_range(420.0, 1500.0), rng.randf_range(0.08, 0.4),
+				rng.randf_range(26.0, 60.0))
+	for i: int in samples.size():
+		samples[i] = rush[i] * 0.32 + rings[i] + rings[i + samples.size()]
 
 
 # ---- What is torn, what falls and what weighs

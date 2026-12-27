@@ -590,6 +590,23 @@ func test_starting_again_brings_the_core_back() -> void:
 	_teardown()
 
 
+func test_the_fountain_of_the_plaza_is_heard_only_there() -> void:
+	await _setup()
+	await _ready_sounds()
+	var water: AudioStreamPlayer3D = _audio.get("_water")
+	await _frames(5)
+	check(not water.playing, "there is none here")
+	_session.cross_to(&"plaza")
+	await _frames(5)
+	check(water.playing and water.stream == SoundBank.sound(&"fountain"), "it runs")
+	check(water.global_position.is_equal_approx(Plaza.FOUNTAIN), "at %s" % water.global_position)
+	check(water.max_db <= AudioDirector.WATER_DB, "never loud")
+	_session.cross_to(&"dock")
+	await _frames(5)
+	check(not water.playing, "and it stays behind")
+	_teardown()
+
+
 func _alarms() -> Array[AudioStreamPlayer3D]:
 	var found: Array[AudioStreamPlayer3D] = []
 	for alarm: Object in _audio.enemies.get("_alarms") as Array:

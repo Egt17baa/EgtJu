@@ -4,6 +4,9 @@ extends Level
 ## sky. It has two lights, a sunset and a morning, and set_daylight() goes from one to the other: nothing else touches them.
 ## tools/assetlib/plaza.py places and lights what is seen; the measures here follow it.
 
+## One of the drops that somebody lets fall.
+signal dripped(at: Vector3)
+
 const SKY_SHADER: Shader = preload("res://src/levels/plaza_sky.gdshader")
 const CLOUDS: Texture2D = preload("res://assets/vortice/textures/clouds.webp")
 ## How far one can walk, away from the houses.
@@ -61,6 +64,8 @@ const FLOWER_LIGHT: Color = Color(1.0, 0.82, 0.32)
 const FLOWER_GLOW: Vector2 = Vector2(6.4, 5.0)
 ## Where they go into the hive.
 const HIVE_DOOR: Vector3 = Vector3(-18.34, 0.5, 17.02)
+## Where its water is heard.
+const FOUNTAIN: Vector3 = Vector3(0.0, 1.1, -1.0)
 ## The light over the door of house 41.
 const HOME_LIGHT: Vector3 = Vector3(13.4, 2.25, -31.0)
 
@@ -103,6 +108,8 @@ const POINTS: Dictionary[StringName, Vector3] = {
 	&"message": Vector3(16.35, 0.96, -35.03),
 }
 
+## Where water runs, for AudioDirector.
+var water: Vector3 = FOUNTAIN
 ## From 0, the sunset, to 1, the morning.
 var daylight: float = 0.0
 ## Its groups: 0, the bees of house 41, and from 1 to 6 the ones of flowers_1 to flowers_6. What it does in a step of the
@@ -233,6 +240,7 @@ func drip(at: Vector3) -> void:
 	_put_drop(_drops.multimesh, _fallen % DROPS, Vector2(at.x, at.z) + aside, lerpf(DROP_SIZE.x, DROP_SIZE.y, fposmod(own * 7.0, 1.0)), own)
 	_fallen += 1
 	_drops.visible = true
+	dripped.emit(at)
 
 
 func begin_act(act: StringName) -> void:

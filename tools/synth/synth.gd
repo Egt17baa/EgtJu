@@ -61,6 +61,7 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"strain": 4.0,
 	&"drag": 3.0,
 	&"bees": 3.0,
+	&"fountain": 4.0,
 	&"creak": 1.3,
 	&"engine_torn": 2.4,
 	&"set_down": 0.8,
@@ -81,7 +82,7 @@ const SECONDS: Dictionary[StringName, float] = {
 }
 ## These start again when they end, with no seam.
 const LOOPS: Array[StringName] = [&"ambient", &"glove", &"alert", &"hover", &"core", &"pad_echo", &"pad_home",
-		&"bells", &"pulse_level", &"pulse_menu", &"strain", &"drag", &"bees"]
+		&"bells", &"pulse_level", &"pulse_menu", &"strain", &"drag", &"bees", &"fountain"]
 ## The ones with nothing high in them need fewer samples.
 const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000, &"glove": 8000,
 		&"bells": 11025, &"motif": 11025, &"motif_home": 11025, &"cleared": 11025, &"choice": 11025, &"goal": 11025,
@@ -151,7 +152,7 @@ static func render(kind: StringName) -> AudioStreamWAV:
 			chime(samples, 0.03, 1320.0, 0.6, 50.0)
 		&"focus":
 			chime(samples, 0.0, 1100.0, 1.0, 90.0)
-		&"strain", &"drag", &"bees", &"creak", &"engine_torn", &"set_down", &"blanket", &"air_out", &"air_in", \
+		&"strain", &"drag", &"bees", &"fountain", &"creak", &"engine_torn", &"set_down", &"blanket", &"air_out", &"air_in", \
 				&"floor_breaks", &"let_go", &"weight", &"landing", &"water_take", &"water_pour", &"drip", &"ram_rise", \
 				&"ram", &"barrels", &"vent":
 			SynthStory.fill(kind, samples)
