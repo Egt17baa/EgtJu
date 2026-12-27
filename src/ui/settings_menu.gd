@@ -3,6 +3,7 @@ extends OptionsMenu
 ## The settings, opened from another menu.
 
 const QUALITIES: Array[String] = ["settings.quality_low", "settings.quality_medium", "settings.quality_high"]
+const FRAMES_NOTES: Array[String] = ["settings.frames_30", "settings.frames_60", "settings.frames_120"]
 const HALF_NAME_WIDTH: float = 128.0
 ## While the volume moves, the sample starts again this often.
 const SAMPLE_SECONDS: float = 0.15
@@ -16,6 +17,8 @@ var quality_button: NeonButton
 ## Only on a computer, where it shares the row of the quality.
 var screen_menu: ScreenMenu
 var screen_button: NeonButton
+## Only on a phone, in the same place.
+var frames_button: NeonButton
 var flashes_button: NeonButton
 var controls_menu: ControlsMenu = ControlsMenu.new()
 var controls_button: NeonButton
@@ -25,6 +28,7 @@ var voice_slider: NeonSlider
 
 var _difficulty_text: Label
 var _quality_text: Label
+var _frames_text: Label
 var _flashes_text: Label
 var _volume_text: Label
 ## Lets the volume be heard, also when the game is paused.
@@ -41,7 +45,7 @@ func _ready() -> void:
 	if Settings.is_pc:
 		_add_screen()
 	else:
-		quality_button = add_button("", _next_quality)
+		_add_frames()
 	_quality_text = _name_row(quality_button, "settings.quality")
 	var pair: HBoxContainer = _add_pair()
 	flashes_button = _add_half(pair, _toggle_flashes)
@@ -49,8 +53,7 @@ func _ready() -> void:
 	controls_button = _add_half(pair, func() -> void: open_submenu(controls_menu))
 	_name_row(controls_button, "settings.controls").text = "»"
 	_share_row(flashes_button, controls_button)
-	if screen_button != null:
-		_share_row(quality_button, screen_button)
+	_share_row(quality_button, screen_button if screen_button != null else frames_button)
 	add_submenu(controls_menu, controls_button)
 	volume_slider = NeonSlider.new()
 	_volume_text = _add_slider(volume_slider, "settings.volume")
@@ -106,6 +109,13 @@ func _add_screen() -> void:
 	add_submenu(screen_menu, screen_button)
 
 
+func _add_frames() -> void:
+	var pair: HBoxContainer = _add_pair()
+	quality_button = _add_half(pair, _next_quality)
+	frames_button = _add_half(pair, _next_frames)
+	_frames_text = _name_row(frames_button, "")
+
+
 ## Two of them share a row, without a number: all of it has to fit on a phone.
 func _add_half_slider(row: HBoxContainer, text: String) -> NeonSlider:
 	row.add_child(_slider_name(text, HALF_NAME_WIDTH))
@@ -124,6 +134,8 @@ func _show_values() -> void:
 	_difficulty_text.modulate.a = 0.6 if is_level_fixed else 1.0
 	_quality_text.text = QUALITIES[data.quality]
 	_flashes_text.text = _yes(data.reduce_flashes)
+	if frames_button != null:
+		_show_frames()
 	_volume_text.text = _percent(data.volume)
 	volume_slider.set_value_no_signal(data.volume)
 	music_slider.set_value_no_signal(data.music_volume)
@@ -143,6 +155,30 @@ func _next_difficulty() -> void:
 
 func _next_quality() -> void:
 	Settings.data.quality = (Settings.data.quality + 1) % QUALITIES.size()
+	_apply()
+
+
+## Never one that the screen of this phone does not have.
+func _show_frames() -> void:
+	var frames: int = _frames()
+	var is_all: bool = frames == FramePace.DEFAULT and not Settings.phone.is_fast()
+	frames_button.set_note("settings.frames", Texts.of("settings.frames_screen", {"amount": Settings.phone.peak()}) if is_all
+			else FRAMES_NOTES[FramePace.PHONE_LIMITS.find(frames)])
+	_frames_text.text = str(frames)
+
+
+func _frames() -> int:
+	var frames: int = Settings.data.frame_limit
+	return frames if frames in _frame_limits() else FramePace.DEFAULT
+
+
+func _frame_limits() -> Array[int]:
+	return FramePace.PHONE_LIMITS.slice(0, 3 if Settings.phone.is_fast() else 2)
+
+
+func _next_frames() -> void:
+	var limits: Array[int] = _frame_limits()
+	Settings.data.frame_limit = limits[(limits.find(_frames()) + 1) % limits.size()]
 	_apply()
 
 

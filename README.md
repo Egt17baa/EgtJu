@@ -84,6 +84,8 @@ En Windows, en **Ajustes > Pantalla**:
 - **Límite de fotogramas**: 30, 60, 120 o sin límite. Con menos, el ordenador trabaja y se calienta menos.
 - **Resolución automática**: si el juego va lento, la imagen baja un poco de resolución. Los textos no cambian. Viene encendida si la gráfica es la del procesador.
 
+En Android, en **Ajustes**, eliges los **fotogramas**: 30, 60 o 120 por segundo, si tu pantalla llega. Con 120 se ve más suave, pero gasta más batería y el móvil se calienta más.
+
 Todo se puede cambiar también desde la pausa. El entrenamiento se salta desde ahí.
 
 ## Instalación

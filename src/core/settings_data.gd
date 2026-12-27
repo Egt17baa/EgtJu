@@ -58,7 +58,8 @@ var vibration: bool = false
 var difficulty: int = Difficulty.Level.MEDIUM:
 	set(value):
 		difficulty = clampi(value, Difficulty.Level.EASY, Difficulty.Level.HARD)
-## Only on a computer: the whole screen, one of FramePace.LIMITS, and if the game may draw itself smaller when it is late.
+## The whole screen, one of FramePace.LIMITS, which is also for a phone, and if the game may draw itself smaller when it
+## is late: these two, only on a computer.
 var full_screen: bool = true
 var frame_limit: int = FramePace.DEFAULT:
 	set(value):

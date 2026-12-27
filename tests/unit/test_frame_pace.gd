@@ -31,7 +31,19 @@ func test_what_it_should_hold() -> void:
 	check_near(FramePace.goal(0, 144.0), 60.0, 0.001, "no limit is not a wish for 144")
 	check_near(FramePace.goal(0, 50.0), 50.0)
 	check_near(FramePace.goal(0, -1.0), 60.0)
-	check_near(FramePace.goal(120, -1.0), 120.0)
+	check_near(FramePace.goal(120, 120.0), 60.0, 0.001, "the picture is not made worse for 120")
+	check_near(FramePace.goal(120, -1.0), 60.0)
+
+
+func test_the_limit_of_a_phone() -> void:
+	for rate: float in [60.0, 59.94, 60.1, 90.0, 120.0]:
+		check_eq(FramePace.phone_limit(30, rate), 30)
+	check_eq(FramePace.phone_limit(60, 120.0), 60, "half of what it shows")
+	check_eq(FramePace.phone_limit(60, 60.0), 63, "the screen sets the pace")
+	check_eq(FramePace.phone_limit(60, 60.1), 64)
+	check_eq(FramePace.phone_limit(120, 120.0), 126)
+	check_eq(FramePace.phone_limit(120, 60.0), 63, "no more than it shows")
+	check_eq(FramePace.phone_limit(60, -1.0), 60, "unknown")
 
 
 ## The engine does no more than 8 ticks in a frame: with fewer frames, time would be lost.
