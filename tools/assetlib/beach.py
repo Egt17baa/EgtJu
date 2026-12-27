@@ -374,7 +374,7 @@ def _bridges():
 OWN = {"cord": ("paint_white", dict(color=(0.80, 0.72, 0.56), roughness=0.9)), "cloth_white": ("paint_white", dict(color=(0.90, 0.88, 0.84), roughness=0.9)),
        "cloth_blue": ("paint_white", dict(color=(0.13, 0.36, 0.72), roughness=0.9)), "cloth_green": ("paint_white", dict(color=(0.20, 0.52, 0.34), roughness=0.9)),
        "cloth_yellow": ("paint_white", dict(color=(0.95, 0.68, 0.16), roughness=0.9)), "chair_tube": ("paint_white", dict(color=(0.62, 0.65, 0.70), metallic=0.6, roughness=0.4)),
-       "print": ("regolith", dict(tint=(0.27, 0.222, 0.212))),
+       "print": ("regolith", dict(tint=(0.232, 0.191, 0.182))),
        "brass": ("paint_white", dict(color=(0.90, 0.64, 0.24), metallic=0.7, roughness=0.35)), "paint_red": ("paint_white", dict(color=(0.70, 0.10, 0.08), roughness=0.5)),
        "plate": ("paint_white", dict(color=(0.80, 0.83, 0.87), metallic=0.35, roughness=0.45))}
 CLOTHS = ("cloth_blue", "cloth_yellow", "cloth_white", "cloth_green")

@@ -217,6 +217,11 @@ func tow_load(_id: StringName) -> Node3D:
 	return null
 
 
+## How something that is towed stays once it is at one of the points: its yaw, in radians. NAN if it does not matter.
+func tow_turn(_load: StringName, _to: StringName) -> float:
+	return NAN
+
+
 ## From a point of the floor to the nearest limit. Negative outside.
 func edge_distance(ground: Vector2) -> float:
 	var free: float = _limit_distance(ground)

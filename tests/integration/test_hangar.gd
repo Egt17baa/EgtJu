@@ -161,6 +161,33 @@ func test_what_the_acts_do_stays() -> void:
 	_hangar.free()
 
 
+## What is towed turns on its way, so that nothing jumps when the act leaves it there.
+func test_what_is_towed_arrives_turned() -> void:
+	await _setup(true)
+	for stop: Array in [[&"container", &"container_to", &"container_placed"], [&"engine", &"engine_half", &"engine_half"]]:
+		_hangar.begin_act(stop[2])
+		var yaw: float = _hangar.tow_load(stop[0]).rotation.y
+		check(absf(angle_difference(yaw, _hangar.tow_turn(stop[0], stop[1]))) < 0.001, "%s: %.2f" % [stop[1], yaw])
+	# The one that is in the ship lies like the one that comes: their boxes, once turned back, are as long.
+	var back: Basis = Basis(Vector3.UP, -_hangar.tow_turn(&"engine", &"engine_to"))
+	var mounted: AABB = _box_in(_thing("engine_on") as MeshInstance3D, back)
+	check(mounted.size.z > 5.0 and mounted.size.x < 2.4, "along the ship: %s" % mounted.size)
+	var turn: float = _hangar.tow_load(&"engine").rotation.y
+	var loose: AABB = _box_in(_thing("engine") as MeshInstance3D, Basis(Vector3.UP, -turn))
+	check(loose.size.z > 5.0 and loose.size.x < 2.6, "and along itself: %s" % loose.size)
+	check(is_nan(_hangar.tow_turn(&"engine", &"ship")), "nothing else is said")
+	_hangar.free()
+
+
+## Of all the corners of a mesh, seen with that turn.
+func _box_in(part: MeshInstance3D, turn: Basis) -> AABB:
+	var box: AABB = AABB()
+	for corner: Vector3 in part.mesh.get_faces():
+		var at: Vector3 = turn * (part.global_basis * corner)
+		box = box.expand(at) if box.has_surface() or box.position != Vector3.ZERO else AABB(at, Vector3.ZERO)
+	return box
+
+
 ## Whoever looks at the board has a phone in the hand: one of its hooks has nothing.
 func test_the_board_can_be_read() -> void:
 	const LEAST: float = 13.0

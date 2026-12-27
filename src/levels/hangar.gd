@@ -212,6 +212,17 @@ func tow_load(id: StringName) -> Node3D:
 	return _loads.get(id)
 
 
+func tow_turn(what: StringName, to: StringName) -> float:
+	match [what, to]:
+		[&"container", &"container_to"]:
+			return 0.0
+		[&"engine", &"engine_half"]:
+			return deg_to_rad(ENGINE_HALF_TURN)
+		[&"engine", &"engine_to"]:
+			return deg_to_rad(SHIP_TURN)
+	return NAN
+
+
 func _process(delta: float) -> void:
 	if _acts.advance(delta):
 		_show_acts()

@@ -20,7 +20,7 @@ AUTHORS = {"moon_dusted_05": "Greg Zaal, Rico Cilliers, Jenelle van Heerden and 
 TITLES = {name: name.replace("_", " ").title() for name in AUTHORS}
 KINDS = {"albedo": "diff", "orm": "arm", "normal": "nor_gl"}
 #: What changes in each one, as in surfaces.Surface. The dust is gold where the light is, and pink where it is not.
-MATERIALS = {"regolith": dict(tint=(0.50, 0.415, 0.38), roughness=1.0, metallic=0.0, normal_scale=1.5),
+MATERIALS = {"regolith": dict(tint=(0.43, 0.357, 0.327), roughness=1.0, metallic=0.0, normal_scale=1.5),
              "crag": dict(tint=(0.80, 0.66, 0.63), roughness=1.0, metallic=0.0, normal_scale=1.35)}
 
 

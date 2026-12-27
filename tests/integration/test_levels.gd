@@ -16,6 +16,8 @@ const MOST_CLOSE: float = 0.04
 ## Of all the surface of a level, how much its lines of light can have.
 const MOST_NEON: float = 0.05
 const RAYS: int = 20_000
+## More than from one corner of the farthest sky to the opposite one.
+const SIGHT: float = 800.0
 ## A layer of its own for what is seen.
 const LAYER_VISIBLE: int = 1 << 20
 
@@ -324,7 +326,10 @@ func test_inside_is_only_where_the_glove_gets() -> void:
 					# The sides of the invisible walls are straight, and a round room is not.
 					var is_solid: bool = _level.edge_distance(_ground(point)) > 0.3 \
 							and not space.intersect_point(query, 1).is_empty()
-					if is_solid or not ground.is_near(point, 4) or point.y > Vortex.PULL_RADIUS - 1.0:
+					# The grid ends at some distance from the start.
+					var away: Vector3 = (point - _level.player_start().origin).abs()
+					var is_far: bool = maxf(away.x, away.z) > WalkGrid.REACH * WalkGrid.CELL
+					if is_solid or not (is_far or ground.is_near(point, 4)) or point.y > Vortex.PULL_RADIUS - 1.0:
 						wrong.append(point)
 		check(inside > 500, "%s: %d points inside" % [title, inside])
 		check_eq(wrong.size(), 0, "%s: nobody gets to %s" % [title, wrong.slice(0, 6)])
@@ -372,7 +377,7 @@ func test_there_are_no_holes_in_the_walls() -> void:
 		for i: int in RAYS:
 			var from: Vector3 = _level.random_point(rng, 0.6, 0.6) + Vector3.UP * rng.randf_range(0.5, 4.0)
 			var way: Vector3 = Vector3(rng.randfn(), rng.randfn() * 0.5, rng.randfn()).normalized()
-			var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + way * 400.0, LAYER_VISIBLE)
+			var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + way * SIGHT, LAYER_VISIBLE)
 			if space.intersect_ray(ray).is_empty():
 				holes.append(from + way * 30.0)
 		check_eq(holes.size(), 0, "%s: seen through at %s" % [title, holes.slice(0, 5)])
