@@ -28,8 +28,6 @@ func _ready() -> void:
 	Settings.apply()
 	_light_up()
 	await _check_quality()
-	# The one of the texture, that the special ones share, and the one that walks.
-	await _check_robot("robot", load("res://assets/godot_tps_demo/enemies/walker.res") as Mesh, _is_red)
 	await _check_robot("sentinel", Walker.MESH, _is_amber)
 	await _check_robot("escort", Escort.ESCORT_MESH, _is_green)
 	# These look to -Z, and draw less: how large each one is made, and how much of the picture it has to be.
@@ -103,14 +101,13 @@ func _check_robot(title: String, mesh: Mesh, is_painted: Callable, size: float =
 	var alert: Image = await _draw(title + "_alert")
 	var hotter: float = (_mean(alert).r - _mean(calm).r) / solid
 	_check(hotter > 0.12, "it turns red before it attacks: %.2f more" % hotter)
-	if is_painted != _is_red:
-		var quiet: float = _part(calm, _is_alarm) / solid
-		var loud: float = _part(alert, _is_alarm) / solid
-		_check(quiet < 0.03 and loud > 0.4, "it only looks like a warning when it is one: %.3f of it, and then %.2f" % [quiet, loud])
-		# One that is of a dark red cannot be told by its color, only by how much it burns.
-		if is_painted != _is_crimson:
-			var left: float = _part(alert, is_painted) / solid
-			_check(left < painted * 0.2, "and then nothing is left of its color: %.2f of it" % left)
+	var quiet: float = _part(calm, _is_alarm) / solid
+	var loud: float = _part(alert, _is_alarm) / solid
+	_check(quiet < 0.03 and loud > 0.4, "it only looks like a warning when it is one: %.3f of it, and then %.2f" % [quiet, loud])
+	# One that is of a dark red cannot be told by its color, only by how much it burns.
+	if is_painted != _is_crimson:
+		var left: float = _part(alert, is_painted) / solid
+		_check(left < painted * 0.2, "and then nothing is left of its color: %.2f of it" % left)
 	robot.set_instance_shader_parameter(&"alert", 0.0)
 	if is_painted == _is_green or size < 0.0:
 		# As large in the picture as from near.
@@ -124,14 +121,6 @@ func _check_robot(title: String, mesh: Mesh, is_painted: Callable, size: float =
 		_check(alarm < 0.03, "and it does not look like a warning: %.3f of it" % alarm)
 		_camera.fov = near
 		_camera.look_at_from_position(middle + Vector3(1.2, 0.5, AWAY), middle)
-
-	# Only the first one can be painted in another color.
-	if is_painted == _is_red:
-		robot.set_instance_shader_parameter(&"accent", Color(0.1, 0.2, 1.0, 0.0001))
-		var blue: Image = await _draw("accent")
-		_check(_part(blue, _is_blue) / solid > 0.12, "its accent paints it: %.2f of it" % (_part(blue, _is_blue) / solid))
-		_check(_part(blue, _is_red) / solid < painted * 0.25, "and nothing is left in red: %.2f of it" % (_part(blue, _is_red) / solid))
-		robot.set_instance_shader_parameter(&"accent", Color(0.0, 0.0, 0.0, 0.0))
 
 	Settings.data.quality = SettingsData.Quality.LOW
 	Settings.apply()
@@ -322,10 +311,6 @@ func _is_crimson(c: Color) -> bool:
 
 func _is_red(c: Color) -> bool:
 	return c.r > 0.2 and c.r > maxf(c.g, c.b) * 1.7
-
-
-func _is_blue(c: Color) -> bool:
-	return c.b > 0.2 and c.b > maxf(c.r, c.g) * 1.5
 
 
 ## Red to orange and bright, as the ring on the floor and the glow of an attack.

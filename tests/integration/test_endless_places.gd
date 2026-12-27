@@ -264,7 +264,7 @@ func test_everything_works_in_each_place() -> void:
 		await _setup()
 		if level != &"reactor":
 			_session.cross_to(level)
-		await _until(func() -> bool: return _session.is_settled(), 60)
+		await _until(func() -> bool: return _session.is_place_ready(), 60)
 		_session.is_harmless = true
 		_session.director.set("_break_time", -INF)
 		var its: Dictionary = EndlessDirector.PLACES[(ORDER + SECRET).find(level)]

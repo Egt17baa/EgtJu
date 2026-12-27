@@ -241,7 +241,7 @@ func cross_to(level: StringName) -> void:
 
 
 ## If everybody knows the place where the game is, and nothing slow is still to come.
-func is_settled() -> bool:
+func is_place_ready() -> bool:
 	return _settling < 0 and _boss_ground != null
 
 

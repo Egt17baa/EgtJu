@@ -127,7 +127,8 @@ func test_each_robot_that_walks_has_its_own_body_and_pieces() -> void:
 ## The game counts on where its parts are: see Walker.
 func test_the_sentinel_fits_the_robot_that_moves_it() -> void:
 	var box: AABB = Walker.MESH.get_aabb()
-	var old: AABB = (load("res://assets/godot_tps_demo/enemies/walker.res") as Mesh).get_aabb()
+	# Of the robot of the demo, whose skeleton it is.
+	var old: AABB = AABB(Vector3(-1.842, -0.038, -1.653), Vector3(3.684, 2.540, 3.059))
 	check(box.position.distance_to(old.position) < 0.35 and box.end.distance_to(old.end) < 0.35, "as large: %s and %s" % [box, old])
 	check_eq(Walker.MESH.get_surface_count(), 1, "one draw")
 	var triangles: float = Walker.MESH.surface_get_array_index_len(0) / 3.0
@@ -154,7 +155,7 @@ func test_the_detail_of_the_sentinel_is_in_its_textures() -> void:
 func test_the_pieces_of_the_sentinel_are_of_what_it_was_made() -> void:
 	var seen: Dictionary[int, bool] = {}
 	for part: StringName in [&"body", &"arm_l", &"arm_r", &"leg_l", &"leg_r", &"cannon", &"tank", &"shield_l", &"shield_r"] as Array[StringName]:
-		var mesh: Mesh = Wreckage.PIECES.get_item_mesh(Wreckage.PIECES.find_item_by_name(StringName("sentinel_" + part)))
+		var mesh: Mesh = Wreckage.mesh_of(StringName("sentinel_" + part))
 		var own: Dictionary[int, bool] = {}
 		for color: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray:
 			own[roundi(color.b * 4.0)] = true
@@ -993,10 +994,10 @@ func test_wreckage_never_grows() -> void:
 		wreckage.clear()
 		var nodes: int = wreckage.get_child_count()
 		for i: int in 90:
-			wreckage.throw(&"body", Transform3D.IDENTITY, Vector3.ZERO)
+			wreckage.throw(&"sentinel_body", Transform3D.IDENTITY, Vector3.ZERO)
 		check_eq(wreckage.moving(), Wreckage.BODIES_LOW if is_few else Wreckage.BODIES, "the oldest ones go")
 		for i: int in 90:
-			wreckage.lay(&"body", Transform3D.IDENTITY)
+			wreckage.lay(&"sentinel_body", Transform3D.IDENTITY)
 		await _ticks(roundi(Wreckage.SINK_SECONDS * 60.0) + 5)
 		var most: int = Wreckage.RESTING_LOW if is_few else Wreckage.RESTING
 		check(wreckage.count() - wreckage.moving() <= most, "nor do the ones that lie still")

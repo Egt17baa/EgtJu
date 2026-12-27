@@ -1,11 +1,9 @@
 extends SceneTree
 ## The half of tools/build_characters.py that needs the engine: it simplifies what that one models, and saves it as
 ## meshes with levels of detail. Not to be run by hand:
-##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|core|pieces|own_pieces|tear:NAME --work=DIR
+##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|core|own_pieces|tear:NAME --work=DIR
 
 const OUT: String = "res://assets/vortice/characters/"
-## Only for tools/build_enemies.gd: it is not in the game.
-const PIECES: String = "res://tools/assetlib/sentinel_pieces"
 const CORE_OUT: String = "res://assets/godot_tps_demo/characters/"
 const PLAYER: PackedScene = preload("res://assets/godot_tps_demo/player.glb")
 const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
@@ -16,7 +14,7 @@ const SHADOW_DETAIL: float = 0.12
 const SKIN_SHADOW_DETAIL: float = 0.22
 ## Of the lights, the first order that is not of a weapon: see UV2 in machine.gdshaderinc.
 const LAST_LAMP: float = 1.25
-## A dark point of the texture that all the debris of robots is drawn with: see BLACK in tools/build_enemies.gd.
+## A dark point of the texture that all the debris of robots is drawn with.
 const BLACK: Vector2 = Vector2(0.7715, 0.6055)
 
 var _work: String = ""
@@ -36,8 +34,6 @@ func _initialize() -> void:
 			_save_machines()
 		"core":
 			_save_core()
-		"pieces":
-			_save_pieces()
 		"own_pieces":
 			_save_own_pieces()
 	if step.begins_with("tear:"):
@@ -96,9 +92,8 @@ func _save_machines() -> void:
 			_save(_shadow_of(whole, arrays, detail), "%s%s_shadow" % [OUT, title])
 
 
-## What a robot breaks into, each one around its own middle. Those of the sentinel are only for tools/build_enemies.gd, which
-## puts them with the others; the rest are as Wreckage wants them, and the names of theirs start with that.
-func _save_pieces(path: String = PIECES, start: String = "") -> void:
+## What a robot breaks into, each one around its own middle, as Wreckage wants them: the names of theirs start with that.
+func _save_pieces(path: String, start: String) -> void:
 	var library: MeshLibrary = MeshLibrary.new()
 	for piece: Dictionary in _read("pieces.json") as Array:
 		var file: FileAccess = FileAccess.open(_work.path_join(piece["file"] as String), FileAccess.READ)
@@ -109,13 +104,11 @@ func _save_pieces(path: String = PIECES, start: String = "") -> void:
 		arrays[Mesh.ARRAY_NORMAL] = file.get_buffer(count * 12).to_vector3_array()
 		arrays[Mesh.ARRAY_COLOR] = file.get_buffer(count * 16).to_color_array()
 		arrays[Mesh.ARRAY_INDEX] = file.get_buffer((piece["triangles"] as int) * 12).to_int32_array()
-		var mesh: ArrayMesh = ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var middle: Array = piece["middle"]
 		var id: int = library.get_item_count()
 		library.create_item(id)
 		library.set_item_name(id, start + (piece["name"] as String))
-		library.set_item_mesh(id, mesh if start.is_empty() else _darkened(arrays))
+		library.set_item_mesh(id, _darkened(arrays))
 		library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(middle[0] as float, middle[1] as float, middle[2] as float)))
 		print("%s: %d triangles" % [piece["name"], piece["triangles"]])
 	_save(library, path)

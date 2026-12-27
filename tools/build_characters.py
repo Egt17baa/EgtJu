@@ -119,7 +119,7 @@ def color_of(part, coats):
     return [*(coats["glass"] if part.glow > 0.0 else coats[part.paint]).color, 0.0]
 
 
-def break_up(parts, work, step="pieces", color=lambda part: [0.0, 0.0, sentinel.WRECK_COATS[part.paint] / 4.0, 1.0]):
+def break_up(parts, work, step, color=lambda part: [0.0, 0.0, sentinel.WRECK_COATS[part.paint] / 4.0, 1.0]):
     """The pieces of a robot when it breaks: far simpler, as they fly, and without textures. color: that of the vertices of a
     part. Those of the sentinel have a few plain coats, told by their blue."""
     listed = []
@@ -214,7 +214,7 @@ def main():
     for one in broken:
         come_apart(*one, work)
     if "sentinel" in options.only.split(","):
-        break_up(sentinel.build(1.7 if options.draft else 1.0).parts, work)
+        break_up(sentinel.build(1.7 if options.draft else 1.0).parts, work, "tear:sentinel")
     for name in [name for name in options.only.split(",") if name in TORN]:
         build, skeleton, _, _ = MACHINES[name]
         # What flies and lies on the floor needs no more than a draft.

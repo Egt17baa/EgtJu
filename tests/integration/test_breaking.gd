@@ -286,12 +286,12 @@ func test_too_many_pieces_at_once() -> void:
 	var wreckage: Wreckage = _vfx.wreckage
 	wreckage.clear()
 	for i: int in 4:
-		wreckage.throw(&"tank", at, Vector3.ZERO)
+		wreckage.throw(&"sentinel_tank", at, Vector3.ZERO)
 	await _ticks(3)
 	for i: int in Wreckage.BODIES - 6:
-		wreckage.throw(&"body", at, Vector3.ZERO)
+		wreckage.throw(&"sentinel_body", at, Vector3.ZERO)
 	var tanks: Array = (wreckage.get("_pieces") as Array).filter(func(one: Wreckage.Piece) -> bool:
-			return one.age != INF and one.kind == &"tank")
+			return one.age != INF and one.kind == &"sentinel_tank")
 	check_eq(tanks.size(), 4)
 	for tank: Wreckage.Piece in tanks:
 		tank.speed = Vector3.ZERO
@@ -302,12 +302,12 @@ func test_too_many_pieces_at_once() -> void:
 	var kept: int = wreckage.count()
 	# Two are free, and three lie still.
 	for i: int in 5:
-		check(wreckage.throw(&"cannon", at, Vector3.ZERO) != null, "there is one for it")
-	check_eq(flying.kind, &"tank", "not the one in the air")
+		check(wreckage.throw(&"sentinel_cannon", at, Vector3.ZERO) != null, "there is one for it")
+	check_eq(flying.kind, &"sentinel_tank", "not the one in the air")
 	check_eq(wreckage.count(), kept + 5, "nothing has vanished: only what lay still gave its body")
 	for i: int in Wreckage.BODIES:
-		wreckage.throw(&"body", at, Vector3.ZERO)
-	check(wreckage.throw(&"body", at, Vector3.ZERO) == null, "all of them are new")
+		wreckage.throw(&"sentinel_body", at, Vector3.ZERO)
+	check(wreckage.throw(&"sentinel_body", at, Vector3.ZERO) == null, "all of them are new")
 	check_eq(wreckage.moving(), Wreckage.BODIES)
 	_teardown()
 
@@ -326,10 +326,10 @@ func test_no_piece_rests_in_the_air() -> void:
 	await _ticks(2)
 	var at: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0, 3.6, -9))
 	for i: int in 6:
-		_vfx.wreckage.throw(&"tank", at, Vector3.ZERO)
+		_vfx.wreckage.throw(&"sentinel_tank", at, Vector3.ZERO)
 	await _until(func() -> bool: return _vfx.wreckage.moving() == 0, 60 * 12)
 	check_eq(_vfx.wreckage.count(), 6)
-	var pile: Wreckage.Pile = (_vfx.wreckage.get("_piles") as Dictionary)[&"tank"]
+	var pile: Wreckage.Pile = (_vfx.wreckage.get("_piles") as Dictionary)[&"sentinel_tank"]
 	for i: int in 6:
 		check(pile.places[i].origin.y < 1.0, "on the floor: %.2f" % pile.places[i].origin.y)
 	_teardown()
@@ -338,7 +338,7 @@ func test_no_piece_rests_in_the_air() -> void:
 ## One that never stops takes a body only for some time.
 func test_every_piece_gives_up_in_the_end() -> void:
 	await _setup()
-	var body: RigidBody3D = _vfx.wreckage.throw(&"tank", Transform3D(Basis.IDENTITY, Vector3(0, 2, -9)), Vector3.ZERO)
+	var body: RigidBody3D = _vfx.wreckage.throw(&"sentinel_tank", Transform3D(Basis.IDENTITY, Vector3(0, 2, -9)), Vector3.ZERO)
 	body.gravity_scale = 0.0
 	for i: int in roundi((Wreckage.SECONDS + Wreckage.LET_GO_SECONDS + 1.0) * 60.0):
 		body.angular_velocity = Vector3.UP * 3.0

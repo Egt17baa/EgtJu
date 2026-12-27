@@ -176,7 +176,7 @@ func _process(delta: float) -> void:
 			if not _is_next_ready:
 				if _frames > FRAMES_BEFORE:
 					_go_on()
-			elif _time >= DARK_SECONDS and _frames > FRAMES_AFTER and session.is_settled():
+			elif _time >= DARK_SECONDS and _frames > FRAMES_AFTER and session.is_place_ready():
 				_enter(Crossing.ARRIVING)
 		Crossing.ARRIVING:
 			curtain.color.a = 1.0 - minf(_time / ARRIVING_SECONDS, 1.0)

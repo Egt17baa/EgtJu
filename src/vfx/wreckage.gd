@@ -8,10 +8,9 @@ extends Node3D
 ## A piece has met something, with that much weight, from 0 to 1.
 signal touched(at: Vector3, weight: float)
 
-const PIECES: MeshLibrary = preload("res://assets/godot_tps_demo/enemies/pieces.res")
-## Those of the machines that have a file of their own: the special robots, in plain coats, and the two large ones, in their
-## own metal with their own textures.
-const OWN_PIECES: Array[MeshLibrary] = [
+## Of each machine: the robots in plain coats, and the two large ones in their own metal with their own textures.
+const PIECES: Array[MeshLibrary] = [
+	preload("res://assets/vortice/characters/sentinel_pieces.res"),
 	preload("res://assets/vortice/characters/drone_pieces.res"),
 	preload("res://assets/vortice/characters/hunter_pieces.res"),
 	preload("res://assets/vortice/characters/sniper_pieces.res"),
@@ -44,8 +43,7 @@ const FILL: float = 0.75
 const HIT_REACH: float = 1.7
 ## Of its speed when it breaks up, what each part keeps; all of it if it is not here.
 const WEIGHTS: Dictionary[StringName, float] = {
-	&"body": 0.5, &"arm_l": 0.85, &"arm_r": 0.85, &"drone_body": 0.5,
-	&"miniboss_body": 0.4, &"miniboss_arm_l": 0.75, &"miniboss_arm_r": 0.75,
+	&"drone_body": 0.5, &"miniboss_body": 0.4, &"miniboss_arm_l": 0.75, &"miniboss_arm_r": 0.75,
 }
 const HEAT: float = 0.25
 const HEAT_RATE: float = 1.8
@@ -401,14 +399,13 @@ func _add_pile(kind: StringName) -> Pile:
 
 
 static func _prepare() -> void:
-	for library: MeshLibrary in [PIECES] + OWN_PIECES:
+	for library: MeshLibrary in PIECES:
 		for id: int in library.get_item_list():
 			var shape: Shape = Shape.new()
 			shape.mesh = library.get_item_mesh(id)
 			shape.origin = library.get_item_mesh_transform(id).origin
 			shape.size = shape.mesh.get_aabb().size
-			if library != PIECES:
-				shape.material = shape.mesh.surface_get_material(0)
+			shape.material = shape.mesh.surface_get_material(0)
 			_shapes[StringName(library.get_item_name(id))] = shape
 	var whole: ShaderMaterial = load("res://assets/godot_tps_demo/materials/enemy.tres")
 	_material = whole.duplicate()

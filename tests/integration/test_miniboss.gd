@@ -864,7 +864,8 @@ func test_it_fills_what_is_hit() -> void:
 	await _setup()
 	var boss: Miniboss = _boss()
 	var box: AABB = (boss.get("_skin") as MeshInstance3D).mesh.get_aabb()
-	var old: AABB = (load("res://assets/godot_tps_demo/enemies/walker.res") as Mesh).get_aabb()
+	# Of the robot of the demo, whose skeleton it is.
+	var old: AABB = AABB(Vector3(-1.842, -0.038, -1.653), Vector3(3.684, 2.540, 3.059))
 	check(box.position.distance_to(old.position) < 0.35 and box.end.distance_to(old.end) < 0.55, "%s and %s" % [box, old])
 	_teardown()
 

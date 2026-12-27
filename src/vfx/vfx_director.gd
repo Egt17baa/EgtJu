@@ -420,7 +420,7 @@ func _on_enemy_died(enemy: Enemy, _at: Vector3) -> void:
 
 func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
 	var middle: Vector3 = enemy.global_position
-	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch, 1.0, enemy.wreck_paint)
+	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch)
 	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 2.2)
 	shake.add(0.5 * _nearness(middle))
 	_scatter(middle, touch, push)
@@ -525,7 +525,7 @@ func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 
 func _on_shield_lost(part: StringName, from: Transform3D, enemy: Enemy) -> void:
 	var push: Vector3 = enemy.last_push.normalized()
-	wreckage.throw(part, from, push * 0.6, enemy.last_touch, 1.0, enemy.wreck_paint)
+	wreckage.throw(part, from, push * 0.6, enemy.last_touch)
 	if enemy.health <= 0.0:
 		# All the rest comes with it.
 		return
@@ -1077,8 +1077,8 @@ func _start_warm_up() -> void:
 	enemies[0].show_warning(at)
 	for enemy: Enemy in enemies.slice(3):
 		enemy.show_warning(at)
-	wreckage.throw(&"tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
-	wreckage.lay(&"body", Transform3D(Basis.IDENTITY, at))
+	wreckage.throw(&"sentinel_tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
+	wreckage.lay(&"sentinel_body", Transform3D(Basis.IDENTITY, at))
 	wreckage.throw(&"miniboss_tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
 	wreckage.lay(&"miniboss_body", Transform3D(Basis.IDENTITY, at))
 	wreckage.throw(&"guardian_pack_l", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)

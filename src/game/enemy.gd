@@ -58,15 +58,9 @@ const FLICKER_SECONDS: Vector2 = Vector2(0.17, 0.55)
 const LOWEST: float = -3.0
 const HIGHEST: float = 40.0
 
-## The bare paint of the special ones, and the outline that all have.
-const STEEL: Color = Color(0.36, 0.38, 0.41)
-const RIM: Color = Color(0.45, 0.68, 0.85)
-const ENEMY_MATERIAL: String = "res://assets/godot_tps_demo/materials/enemy.tres"
-
 ## How fast whatever falls does it: less than 1 under low gravity. Of all of them.
 static var fall: float = 1.0
 
-static var _accents: Dictionary[Color, ShaderMaterial] = {}
 static var _glare_mesh: Mesh
 static var _beam_mesh: Mesh
 
@@ -116,8 +110,6 @@ var shot_speed: float = Projectile.SPEED
 var takes_aim: bool = false
 ## The piece that is hitting it now is a heavy one.
 var is_heavy_blow: bool = false
-## The paint of what is left of it: 1 for the ones that do not wear the red one.
-var wreck_paint: float = 0.0
 ## Where the last hit pushed it.
 var last_push: Vector3 = Vector3.ZERO
 ## And where it met its metal: a point that is seen, and not one of the solid around it.
@@ -345,30 +337,6 @@ func _count_aiming() -> int:
 ## If the level lets one more aim.
 func _may_aim() -> bool:
 	return difficulty.aiming == 1 or _count_aiming() < difficulty.aiming
-
-
-## The same worn metal as all: dark steel, and its color only on the panels that its mesh
-## marks, on its eyes and lights, and a little on its outline. Red is only for who attacks.
-static func accented(color: Color) -> ShaderMaterial:
-	if not _accents.has(color):
-		var material: ShaderMaterial = (load(ENEMY_MATERIAL) as ShaderMaterial).duplicate()
-		paint(material, color)
-		_accents[color] = material
-	return _accents[color]
-
-
-static func paint(material: ShaderMaterial, color: Color) -> void:
-	material.set_shader_parameter(&"dark_paint", STEEL)
-	material.set_shader_parameter(&"pale_paint", color)
-	material.set_shader_parameter(&"calm_color", color)
-	material.set_shader_parameter(&"rim_color", RIM.lerp(color, 0.35))
-
-
-## Its model wears a color of its own.
-func _wear(color: Color) -> void:
-	_skin.material_override = accented(color)
-	_skin.set_instance_shader_parameter(&"painted", 1.0)
-	wreck_paint = 1.0
 
 
 ## How long something that takes so many seconds warns in this fight.
