@@ -229,7 +229,7 @@ func test_medium_is_lighter_on_a_computer() -> void:
 	tree.root.add_child(settings)
 	for case: Array in [
 		[SettingsData.Quality.LOW, 0.65, RenderingServer.SHADOW_QUALITY_HARD, false, Viewport.ANISOTROPY_2X],
-		[SettingsData.Quality.MEDIUM, 0.77, RenderingServer.SHADOW_QUALITY_HARD, false, Viewport.ANISOTROPY_2X],
+		[SettingsData.Quality.MEDIUM, 0.72, RenderingServer.SHADOW_QUALITY_HARD, false, Viewport.ANISOTROPY_2X],
 		[SettingsData.Quality.HIGH, 1.0, RenderingServer.SHADOW_QUALITY_SOFT_LOW, true, Viewport.ANISOTROPY_4X],
 	]:
 		settings.data.quality = case[0]
