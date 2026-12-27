@@ -399,6 +399,9 @@ func _start_charging(seconds: float) -> void:
 
 
 func _stop_charging() -> void:
+	# It can be told not to fire before it is built.
+	if _is_charging:
+		_light_weapon(0.0)
 	_is_charging = false
 	for light: MeshInstance3D in _glares + _beams:
 		light.hide()
@@ -418,9 +421,15 @@ func _glow(delta: float) -> void:
 		_skin.set_instance_shader_parameter(&"mark_heat", _heat * _heat)
 
 
+## What it attacks with lights up as the warning goes on, from 0 to 1.
+func _light_weapon(progress: float) -> void:
+	_skin.set_instance_shader_parameter(&"charge", progress)
+
+
 ## The ball of light that grows at the muzzle, from 0 to 1, and the line to what it aims
 ## at. Both are hidden by _stop_charging().
 func _show_charge(muzzle: Vector3, target: Vector3, progress: float, size: float = 1.0, cannon: int = 0) -> void:
+	_light_weapon(progress)
 	while _glares.size() <= cannon:
 		_glares.append(_add_light(true))
 		_beams.append(_add_light(false))

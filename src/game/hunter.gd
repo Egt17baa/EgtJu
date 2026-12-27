@@ -2,17 +2,16 @@ class_name Hunter
 extends Enemy
 ## Fast and low: it runs around the player, marks a line on the floor, warns, and charges
 ## along it. Moving aside is enough, as the line does not move once it is marked. If it
-## misses and meets something solid, it is stunned there and takes twice the damage.
+## misses and meets something solid, it is stunned there and takes twice the damage. Its body is
+## made by tools/build_characters.py.
 
 ## It reached the player in its charge.
 signal rammed(position: Vector3, damage: float)
 
 enum State { FALLING, LANDING, STALKING, AIMING, CHARGING, STUNNED }
 
-const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/hunter.res")
-const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/hunter_shadow.res")
-## Violet: the yellow of before was that of the switchgear lying on the same floor.
-const COLOR: Color = Color(0.72, 0.16, 1.0)
+const MESH: Mesh = preload("res://assets/vortice/characters/hunter.res")
+const SHADOW: Mesh = preload("res://assets/vortice/characters/hunter_shadow.res")
 ## Low as it is, it has to be told from afar.
 const SIZE: float = 1.45
 const HEALTH: float = 45.0
@@ -89,7 +88,6 @@ func _ready() -> void:
 	ball.radius = HIT_RADIUS
 	_add_shape(_add_hit_body(false), ball, Transform3D(Basis.IDENTITY, Vector3.UP * 0.1))
 	_model = _add_model(self, MESH, SHADOW)
-	_wear(COLOR)
 	_model.scale = Vector3.ONE * SIZE
 	_shadow = Look.contact_shadow(Vector2(2.6, 2.6))
 	_shadow.position.y = Look.CONTACT_HEIGHT - CENTER
@@ -100,7 +98,7 @@ func _ready() -> void:
 
 
 func wreck_parts() -> Array[StringName]:
-	return [&"hunter_body", &"hunter_shield_l", &"hunter_shield_r", &"hunter_cannon", &"hunter_leg_l", &"hunter_leg_r"]
+	return [&"hunter_body", &"hunter_shield_l", &"hunter_shield_r", &"hunter_leg_l", &"hunter_leg_r", &"hunter_tank"]
 
 
 func wreck_transform() -> Transform3D:
@@ -357,6 +355,7 @@ func _stop_charging() -> void:
 func _show_line(progress: float) -> void:
 	if _line == null:
 		_build_line()
+	_light_weapon(progress)
 	var length: float = maxf(_line_length - _run, 0.1)
 	var from: Vector3 = Vector3(global_position.x, global_position.y - CENTER + LINE_HEIGHT, global_position.z)
 	_line.global_transform = Transform3D(Basis.looking_at(_heading), from)

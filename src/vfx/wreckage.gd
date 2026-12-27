@@ -9,6 +9,13 @@ extends Node3D
 signal touched(at: Vector3, weight: float)
 
 const PIECES: MeshLibrary = preload("res://assets/godot_tps_demo/enemies/pieces.res")
+## Those of the robots that have a file of their own. If two of all these have the same name, the last one is used.
+const OWN_PIECES: Array[MeshLibrary] = [
+	preload("res://assets/vortice/characters/drone_pieces.res"),
+	preload("res://assets/vortice/characters/hunter_pieces.res"),
+	preload("res://assets/vortice/characters/sniper_pieces.res"),
+	preload("res://assets/vortice/characters/escort_pieces.res"),
+]
 const BODIES: int = 64
 const BODIES_LOW: int = 14
 ## Still, of each kind.
@@ -33,7 +40,7 @@ const FILL: float = 0.75
 ## How near the hit a part has to be to get all of its push.
 const HIT_REACH: float = 1.7
 ## Of its speed when it breaks up, what each part keeps; all of it if it is not here.
-const WEIGHTS: Dictionary[StringName, float] = {&"body": 0.5, &"arm_l": 0.85, &"arm_r": 0.85}
+const WEIGHTS: Dictionary[StringName, float] = {&"body": 0.5, &"arm_l": 0.85, &"arm_r": 0.85, &"drone_body": 0.5}
 const HEAT: float = 0.25
 const HEAT_RATE: float = 1.8
 ## A change of speed smaller than this is not a blow, and one of this much is the heaviest.
@@ -195,6 +202,21 @@ func clear() -> void:
 		pile.used = 0
 		pile.is_sinking = false
 		pile.node.multimesh.visible_instance_count = 0
+
+
+static func has_piece(kind: StringName) -> bool:
+	if _shapes.is_empty():
+		_prepare()
+	return _shapes.has(kind)
+
+
+static func mesh_of(kind: StringName) -> Mesh:
+	return _shapes[kind].mesh
+
+
+## Where it was in its robot.
+static func origin_of(kind: StringName) -> Vector3:
+	return _shapes[kind].origin
 
 
 ## How many are in sight.
@@ -373,26 +395,20 @@ func _add_pile(kind: StringName) -> Pile:
 
 
 static func _prepare() -> void:
-	for id: int in PIECES.get_item_list():
-		var shape: Shape = Shape.new()
-		shape.mesh = PIECES.get_item_mesh(id)
-		shape.origin = PIECES.get_item_mesh_transform(id).origin
-		shape.size = shape.mesh.get_aabb().size
-		_shapes[StringName(PIECES.get_item_name(id))] = shape
+	for library: MeshLibrary in [PIECES] + OWN_PIECES:
+		for id: int in library.get_item_list():
+			var shape: Shape = Shape.new()
+			shape.mesh = library.get_item_mesh(id)
+			shape.origin = library.get_item_mesh_transform(id).origin
+			shape.size = shape.mesh.get_aabb().size
+			if library != PIECES:
+				shape.material = shape.mesh.surface_get_material(0)
+			_shapes[StringName(library.get_item_name(id))] = shape
 	var whole: ShaderMaterial = load("res://assets/godot_tps_demo/materials/enemy.tres")
 	_material = whole.duplicate()
 	var shader: Shader = Shader.new()
 	shader.code = whole.shader.code.replace("//VARIANT", "#define WRECK")
 	_material.shader = shader
-	# Those of the special ones have their own color on their panels.
-	var accents: Dictionary[String, Color] = {"escort_": Escort.COLOR, "hunter_": Hunter.COLOR, "sniper_": Sniper.COLOR}
-	var painted: Dictionary[String, ShaderMaterial] = {}
-	for start: String in accents:
-		var material: ShaderMaterial = _material.duplicate()
-		Enemy.paint(material, accents[start])
-		painted[start] = material
 	for kind: StringName in _shapes:
-		_shapes[kind].material = _material
-		for start: String in painted:
-			if kind.begins_with(start):
-				_shapes[kind].material = painted[start]
+		if _shapes[kind].material == null:
+			_shapes[kind].material = _material

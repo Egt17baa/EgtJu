@@ -5,6 +5,8 @@ extends Node3D
 const BACKGROUND: Color = Color(0.0, 1.0, 0.0)
 const AWAY: float = 4.2
 const ORBIT_AWAY: float = 1.7
+## From here a robot is drawn with what makes it be seen from afar.
+const FAR_AWAY: float = 16.0
 ## One of so many pixels is measured. Not an even number: what thins out does it in squares of four.
 const STEP: int = 3
 ## Until the light is still.
@@ -29,6 +31,11 @@ func _ready() -> void:
 	# The one of the texture, that the special ones and the large one share, and the one that walks.
 	await _check_robot("robot", Miniboss.ROBOT_MESH, _is_red)
 	await _check_robot("sentinel", Walker.MESH, _is_amber)
+	await _check_robot("escort", Escort.ESCORT_MESH, _is_green)
+	# These look to -Z, and draw less: how large each one is made, and how much of the picture it has to be.
+	await _check_robot("drone", Drone.MESH, _is_crimson, -1.3, 0.05)
+	await _check_robot("hunter", Hunter.MESH, _is_violet, -1.7, 0.05)
+	await _check_robot("sniper", Sniper.MESH, _is_pink, -1.1, 0.02)
 	await _check_debris()
 	Settings.set_process(false)
 	print("LOOK: OK" if _failed == 0 else "LOOK: %d FAILED" % _failed)
@@ -74,17 +81,19 @@ func _check_quality() -> void:
 	square.free()
 
 
-func _check_robot(title: String, mesh: Mesh, is_painted: Callable) -> void:
+## With a negative size it is turned round.
+func _check_robot(title: String, mesh: Mesh, is_painted: Callable, size: float = 1.0, least: float = 0.08) -> void:
 	var robot: MeshInstance3D = MeshInstance3D.new()
 	robot.mesh = mesh
+	robot.transform.basis = Basis(Vector3.UP, 0.0 if size > 0.0 else PI).scaled(Vector3.ONE * absf(size))
 	add_child(robot)
-	var middle: Vector3 = robot.get_aabb().get_center()
+	var middle: Vector3 = robot.basis * robot.get_aabb().get_center()
 	# It looks to its +Z.
 	_camera.look_at_from_position(middle + Vector3(1.2, 0.5, AWAY), middle)
 	RenderingServer.global_shader_parameter_set(&"veil_depth", 0.0)
 	var calm: Image = await _draw(title)
 	var solid: float = _part(calm, _is_solid)
-	_check(solid > 0.08, "the %s is drawn: %.3f of the picture" % [title, solid])
+	_check(solid > least, "the %s is drawn: %.3f of the picture" % [title, solid])
 	var painted: float = _part(calm, is_painted) / solid
 	_check(painted > 0.12, "it wears its color: %.2f of it" % painted)
 
@@ -92,12 +101,27 @@ func _check_robot(title: String, mesh: Mesh, is_painted: Callable) -> void:
 	var alert: Image = await _draw(title + "_alert")
 	var hotter: float = (_mean(alert).r - _mean(calm).r) / solid
 	_check(hotter > 0.12, "it turns red before it attacks: %.2f more" % hotter)
-	if is_painted == _is_amber:
+	if is_painted != _is_red:
 		var quiet: float = _part(calm, _is_alarm) / solid
 		var loud: float = _part(alert, _is_alarm) / solid
 		_check(quiet < 0.03 and loud > 0.4, "it only looks like a warning when it is one: %.3f of it, and then %.2f" % [quiet, loud])
-		_check(_part(alert, _is_amber) / solid < painted * 0.2, "and then nothing is left of its color: %.2f of it" % (_part(alert, _is_amber) / solid))
+		# One that is of a dark red cannot be told by its color, only by how much it burns.
+		if is_painted != _is_crimson:
+			var left: float = _part(alert, is_painted) / solid
+			_check(left < painted * 0.2, "and then nothing is left of its color: %.2f of it" % left)
 	robot.set_instance_shader_parameter(&"alert", 0.0)
+	if is_painted == _is_green or size < 0.0:
+		# As large in the picture as from near.
+		var near: float = _camera.fov
+		_camera.look_at_from_position(middle + Vector3(1.2, 0.5, AWAY).normalized() * FAR_AWAY, middle)
+		_camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(near / 2.0)) * Vector3(1.2, 0.5, AWAY).length() / FAR_AWAY))
+		var far: Image = await _draw(title + "_far")
+		var part: float = _part(far, is_painted) / _part(far, _is_solid)
+		_check(part > painted * 0.7, "from afar it has the same color: %.2f of it" % part)
+		var alarm: float = _part(far, _is_alarm) / _part(far, _is_solid)
+		_check(alarm < 0.03, "and it does not look like a warning: %.3f of it" % alarm)
+		_camera.fov = near
+		_camera.look_at_from_position(middle + Vector3(1.2, 0.5, AWAY), middle)
 
 	# Only the first one can be painted in another color.
 	if is_painted == _is_red:
@@ -227,6 +251,23 @@ func _is_amber(c: Color) -> bool:
 ## As bright and as red as what warns: the ring on the floor, a shot, a robot that is about to attack.
 func _is_alarm(c: Color) -> bool:
 	return c.s > 0.65 and c.v > 0.6 and (c.h < 14.0 / 360.0 or c.h > 0.95)
+
+
+func _is_green(c: Color) -> bool:
+	return c.s > 0.35 and c.v > 0.12 and c.h > 130.0 / 360.0 and c.h < 178.0 / 360.0
+
+
+func _is_violet(c: Color) -> bool:
+	return c.s > 0.3 and c.v > 0.15 and c.h > 235.0 / 360.0 and c.h < 295.0 / 360.0
+
+
+func _is_pink(c: Color) -> bool:
+	return c.s > 0.25 and c.v > 0.2 and c.h > 295.0 / 360.0 and c.h < 345.0 / 360.0
+
+
+## Red, but as dark as nothing that warns is.
+func _is_crimson(c: Color) -> bool:
+	return c.s > 0.45 and c.v > 0.1 and c.v < 0.6 and (c.h < 14.0 / 360.0 or c.h > 0.94)
 
 
 func _is_red(c: Color) -> bool:

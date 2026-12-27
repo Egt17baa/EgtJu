@@ -3,6 +3,7 @@ shields as blades. It looks to +z, its left is +x and the floor is y = 0, as in 
 skeleton moves it. What is larger than a hand is modelled; the rest is relief, that skins.py bakes."""
 import numpy as np
 
+from .plates import circle, sided, slab
 from .skins import Coat, SkinnedMachine, along, curve, rivets, seam, sink
 from .solid import Solid, box, drum, facets, lathe, plate, ring, skin, soft_max
 
@@ -40,31 +41,11 @@ def build(coarse=1.0):
     return m
 
 
-def _sided(*planes):
-    """Those planes on both sides."""
-    return [((s * n[0], n[1], n[2]), (s * at[0], at[1], at[2])) for n, at in planes for s in (1, -1)]
-
-
-def _slab(solid, region, thick, lift=0.0, edge=0.012):
-    """A plate of armour over what a region covers of a solid, as thick as that."""
-    low, high = np.maximum(solid.low - lift - thick, region.low), np.minimum(solid.high + lift + thick, region.high)
-    return Solid(lambda p: np.maximum(soft_max(solid(p) - lift - thick, region(p), edge), lift - 0.012 - solid(p)), low, high)
-
-
-def _circle(radius, count, axis, at, turn=0.0):
-    a = np.arange(count) / count * 2.0 * np.pi + turn
-    u, v = {"x": (1, 2), "y": (2, 0), "z": (0, 1)}[axis]
-    spots = np.tile(np.asarray(at, float), (count, 1))
-    spots[:, u] += np.cos(a) * radius
-    spots[:, v] += np.sin(a) * radius
-    return spots
-
-
 def _trunk(m):
     bone, more = "Body", {"piece": "body"}
     trunk = facets([((0, 1, -0.24), (0, 1.6, 0)), ((0, -1, 0.3), (0, 0.5, 0)), ((0, 1.1, 1), (0, 1.47, 0.62)), ((0, -1.1, 1), (0, 0.66, 0.78)),
                     ((0, 0.3, -1), (0, 1.0, -0.8)), ((0, 0, 1), (0, 1, 0.72))]
-                   + _sided(((0.62, 0.1, 1), (0, 1.1, 1.0)), ((1, 0.25, 0.1), (0.8, 1.1, 0)), ((1, -0.6, 0.1), (0.76, 0.75, 0)),
+                   + sided(((0.62, 0.1, 1), (0, 1.1, 1.0)), ((1, 0.25, 0.1), (0.8, 1.1, 0)), ((1, -0.6, 0.1), (0.76, 0.75, 0)),
                             ((1, 1.2, 0), (0.6, 1.5, 0)), ((1, 0, -0.8), (0.6, 1.0, -0.7))),
                    0.02, [-1.15, 0.05, -1.3], [1.15, 2.0, 1.25])
     hull = trunk.grow(-0.045)
@@ -76,30 +57,30 @@ def _trunk(m):
     # Three plates on each side of its back.
     for k, (low, high) in enumerate(((-0.6, -0.235), (-0.19, 0.135), (0.18, 0.48))):
         region = plate([(1.2, low - 0.02), (1.2, high - 0.02), (2.2, high + 0.24), (2.2, low + 0.24)], 0.1, 1.2, corner=0.02, axis="x")
-        armour = _slab(trunk, region, 0.05, edge=0.016)
+        armour = slab(trunk, region, 0.05, edge=0.016)
         inner = plate([(1.27, low + 0.06), (1.27, high - 0.06), (2.2, high + 0.17), (2.2, low + 0.29)], 0.2, 1.2, axis="x")
         fine = seam(armour, inner)
         rows = [(0.83, 1.235, low + 0.05), (0.83, 1.235, high - 0.05), (0.62, 1.5, low + 0.1), (0.62, 1.5, high + 0.02)]
         m.twins(armour, bone, "amber", relief=rivets(fine, rows, 0.011), **more)
     chest = plate([(0.8, 0.33), (1.145, 0.36), (1.145, 0.66), (0.96, 0.8), (0.8, 0.8)], 0.15, 1.5, corner=0.015, axis="x")
-    armour = _slab(trunk, chest, 0.045, edge=0.014)
+    armour = slab(trunk, chest, 0.045, edge=0.014)
     fine = seam(armour, chest.grow(-0.045))
     m.twins(armour, bone, "red", relief=rivets(fine, [(0.72, 0.83, 0.39), (0.72, 1.11, 0.42), (0.55, 0.83, 0.66)], 0.011), **more)
     frame = plate([(0.755, -0.7), (1.145, -0.68), (1.145, -0.315), (0.755, -0.315)], 0.3, 1.5, corner=0.02, axis="x")
-    armour = _slab(trunk, frame.cut(vent.grow(0.008)), 0.04, edge=0.012)
+    armour = slab(trunk, frame.cut(vent.grow(0.008)), 0.04, edge=0.012)
     m.twins(armour, bone, "red", relief=rivets(armour, [(0.8, 0.775, -0.34), (0.8, 1.125, -0.34), (0.66, 0.775, -0.66), (0.66, 1.125, -0.65)], 0.01), **more)
     # Over its neck, what lets the heat out.
     grate = plate([(0.04, 1.2), (0.52, 1.2), (0.43, 1.45), (0.04, 1.45)], 0.4, 1.2, corner=0.012)
-    armour = _slab(trunk, grate, 0.035, edge=0.012)
+    armour = slab(trunk, grate, 0.035, edge=0.012)
     slots = Solid(lambda p: np.maximum(np.abs((p[:, 1] - 1.19) % 0.042 - 0.021) - 0.011, grate(p) + 0.045), grate.low, grate.high)
     m.twins(armour, bone, "gun", relief=rivets(sink(armour, slots, 0.016, 0.004), [(0.06, 1.22, 0.86), (0.48, 1.22, 0.86), (0.06, 1.43, 0.68), (0.41, 1.43, 0.68)], 0.01), **more)
     # Its spine: a channel with a line of light between two rails.
     m.add(skin(trunk, box(0.045, 1, 0.92, 0.0, at=(0, 1.6, -0.16)), -0.02, 0.045), bone, "neon", cell=0.006, glow=LINE, order=LINES, **more)
-    m.twins(_slab(trunk, box(0.04, 1.4, 1.0, 0.0, at=(0.055, 1.6, -0.12)), 0.012, edge=0.006), bone, "gun", cell=0.006, **more)
+    m.twins(slab(trunk, box(0.04, 1.4, 1.0, 0.0, at=(0.055, 1.6, -0.12)), 0.012, edge=0.006), bone, "gun", cell=0.006, **more)
     # What its arms turn in.
     hub = lathe([(0, 0.6), (0.29, 0.6), (0.29, 0.845), (0.24, 0.88), (0.17, 0.88), (0.17, 1.02), (0, 1.02)], "x", 0.01).move(y=1.03)
     m.twins(hub, bone, "gun", **more)
-    m.bolts(hub, _circle(0.245, 8, "x", (1.2, 1.03, 0), 0.2), (-1, 0, 0), 0.026, bone, **more)
+    m.bolts(hub, circle(0.245, 8, "x", (1.2, 1.03, 0), 0.2), (-1, 0, 0), 0.026, bone, **more)
     # Under it: a compressor, its pipes and its ribs.
     m.add(lathe([(0, -0.44), (0.15, -0.44), (0.18, -0.4), (0.18, 0.4), (0.15, 0.44), (0, 0.44)], "x", 0.01).move(y=0.53, z=0.36), bone, "gun",
           relief=Solid(lambda p: np.hypot(p[:, 1] - 0.53, p[:, 2] - 0.36) - 0.18 + 0.012 * _step(0.4, 0.8, np.cos(p[:, 0] * 72.0)) * (np.abs(p[:, 0]) < 0.34),
@@ -118,7 +99,7 @@ def _head(m):
     """Thrust forward on a neck of rubber: two slits under a heavy brow, and a jaw that breathes through hoses."""
     bone, more = "Body", {"piece": "body", "cell": 0.006}
     skull = facets([((0, 1, 0.3), (0, 1.275, 1.05)), ((0, -1, 0.3), (0, 0.78, 1.05)), ((0, 0.6, 1), (0, 1.03, 1.33)), ((0, -0.75, 1), (0, 0.98, 1.33)), ((0, 0, -1), (0, 1, 0.86))]
-                   + _sided(((1, 0.1, 0.45), (0.41, 1, 1.0)), ((1, -0.7, 0.2), (0.4, 0.84, 1.0)), ((1, 1.2, 0.2), (0.36, 1.24, 1.0))),
+                   + sided(((1, 0.1, 0.45), (0.41, 1, 1.0)), ((1, -0.7, 0.2), (0.4, 0.84, 1.0)), ((1, 1.2, 0.2), (0.36, 1.24, 1.0))),
                    0.016, [-0.6, 0.55, 0.8], [0.6, 1.45, 1.45])
     m.add(Solid(lambda p: np.hypot(p[:, 0], (p[:, 1] - 1.0) * 1.1) - 0.31 - 0.025 * np.cos((p[:, 2] - 0.7) * 2.0 * np.pi / 0.062), [-0.36, 0.66, 0.66], [0.36, 1.34, 0.9])
           & box(1, 1, 0.22, at=(0, 1, 0.78)), bone, "rubber", error=0.005, **more)
@@ -126,16 +107,16 @@ def _head(m):
     m.add(skull.cut(slit.both(), 0.006), bone, "iron", relief=seam(skull.cut(slit.both(), 0.006), box(2, 0.12, 2, at=(0, 0.94, 1))), **more)
     m.twins(skin(skull.grow(-0.022), slit.grow(0.004), 0.0, 0.03), bone, "neon", glow=2.4, order=EYES, error=0.002, piece="body", cell=0.005)
     brow = plate([(0.018, 1.075), (0.2, 1.135), (0.5, 1.21), (0.5, 1.5), (0.018, 1.5)], 0.84, 1.6, corner=0.004)
-    cowl = _slab(skull, brow, 0.055, edge=0.014)
+    cowl = slab(skull, brow, 0.055, edge=0.014)
     fine = seam(cowl, plate([(0.075, 1.17), (0.2, 1.205), (0.5, 1.27), (0.5, 1.6), (0.075, 1.6)], 0.93, 1.6))
     m.twins(cowl, bone, "amber", relief=rivets(fine, [(0.05, 1.13, 1.3), (0.34, 1.2, 1.15), (0.36, 1.2, 0.95)], 0.009), share=1.4, **more)
     cheek = plate([(0.075, 0.945), (0.33, 1.035), (0.5, 1.06), (0.5, 0.83), (0.26, 0.81), (0.12, 0.86)], 0.88, 1.6, corner=0.006)
-    guard = _slab(skull, cheek, 0.04, edge=0.012)
+    guard = slab(skull, cheek, 0.04, edge=0.012)
     m.twins(guard, bone, "red", relief=seam(guard, cheek.grow(-0.04)), share=1.4, **more)
     m.add(facets([((0, 0.5, 1), (0, 1.02, 1.375)), ((0, -0.6, 1), (0, 0.98, 1.375)), ((1, 0, 0.3), (0.035, 1, 1.35)), ((-1, 0, 0.3), (-0.035, 1, 1.35)),
                   ((0, 1, 0), (0, 1.13, 1)), ((0, -1, 0), (0, 0.82, 1)), ((0, 0, -1), (0, 1, 1.1))], 0.008, [-0.12, 0.8, 1.08], [0.12, 1.15, 1.45]), bone, "bright", **more)
     jaw = facets([((0, 1, 0), (0, 0.835, 1)), ((0, -1, 0.2), (0, 0.655, 1.1)), ((0, 0.1, 1), (0, 0.75, 1.27)), ((0, 0, -1), (0, 1, 0.88)), ((0, -0.8, 1), (0, 0.69, 1.25))]
-                 + _sided(((1, 0, 0.5), (0.2, 0.7, 1.15))), 0.014, [-0.45, 0.55, 0.8], [0.45, 0.9, 1.35])
+                 + sided(((1, 0, 0.5), (0.2, 0.7, 1.15))), 0.014, [-0.45, 0.55, 0.8], [0.45, 0.9, 1.35])
     slots = Solid(lambda p: np.maximum(np.abs((p[:, 0] + 0.0225) % 0.045 - 0.0225) - 0.011, np.maximum(np.abs(p[:, 0]) - 0.125, np.maximum(np.abs(p[:, 1] - 0.755) - 0.042, 1.2 - p[:, 2]))),
                   [-0.2, 0.6, 1.2], [0.2, 0.9, 1.4])
     m.add(jaw.cut(slots), bone, "bright", error=0.003, share=1.2, **more)
@@ -157,9 +138,9 @@ def _rear(m):
     """Its weak side: the fuel, behind glass, with nothing in front."""
     bone, more = "Bone.001", {"piece": "body"}
     hips = facets([((0, 1, 0.1), (0, 1.12, -0.7)), ((0, -1, 0), (0, 0.55, 0)), ((0, 0, -1), (0, 0.8, -0.93)), ((0, 0, 1), (0, 0.8, -0.35))]
-                  + _sided(((1, 0.2, -0.2), (0.46, 0.85, -0.7))), 0.02, [-0.8, 0.45, -1.05], [0.8, 1.35, -0.25])
+                  + sided(((1, 0.2, -0.2), (0.46, 0.85, -0.7))), 0.02, [-0.8, 0.45, -1.05], [0.8, 1.35, -0.25])
     m.add(hips, bone, "iron", relief=seam(hips, box(0.5, 0.3, 3, at=(0, 0.82, 0))), **more)
-    cover = _slab(hips, box(0.24, 0.44, 0.7, 0.0, at=(0.4, 0.85, -0.98)), 0.035)
+    cover = slab(hips, box(0.24, 0.44, 0.7, 0.0, at=(0.4, 0.85, -0.98)), 0.035)
     m.twins(cover, bone, "red", relief=rivets(cover, [(0.32, 0.67, -1.0), (0.32, 1.03, -1.0), (0.46, 0.67, -1.0), (0.44, 1.03, -1.0)], 0.011), **more)
     hub = drum(0.14, 0.3, 0.57, 0.015, "x").move(y=KNEE[1], z=KNEE[2])
     m.twins(hub, bone, "gun", **more)
@@ -208,7 +189,7 @@ def _cannon(m):
     turret, more = "Cannon-TrackTurret", {"piece": "cannon"}
     base = lathe([(0, 1.5), (0.46, 1.5), (0.46, 1.62), (0.42, 1.65), (0.34, 1.65), (0.34, 1.72), (0, 1.72)], "y", 0.01).move(z=-0.12)
     m.add(base, "Body", "gun", piece="body")
-    m.bolts(base, _circle(0.39, 14, "y", (0, 1.9, -0.12), 0.1), (0, -1, 0), 0.024, "Body", alone=True, piece="body")
+    m.bolts(base, circle(0.39, 14, "y", (0, 1.9, -0.12), 0.1), (0, -1, 0), 0.024, "Body", alone=True, piece="body")
     outline = [(1.68, -0.5), (1.68, 0.28), (1.88, 0.34), (2.06, 0.26), (2.12, -0.05), (2.0, -0.62), (1.8, -0.66)]
     side = plate(outline, 0.23, 0.32, 0.012, 0.02, "x")
     m.twins(side, turret, "iron", relief=seam(side, plate(outline, 0.2, 0.4, axis="x").grow(-0.04)), **more)
@@ -222,7 +203,7 @@ def _cannon(m):
     m.add(box(0.36, 0.13, 0.022, 0.005, at=(0, 2.0, -0.6)), turret, "gun", cell=0.006, copies=[(0, 0, 0.055 * k) for k in range(1, 5)], **more)
     hub = lathe([(0, 0.3), (0.105, 0.3), (0.105, 0.37), (0.085, 0.385), (0.05, 0.385), (0.05, 0.4), (0, 0.4)], "x", 0.004).move(y=1.94, z=0.19)
     m.twins(hub, turret, "steel", cell=0.006, **more)
-    m.bolts(hub, _circle(0.068, 6, "x", (0.5, 1.94, 0.19)), (-1, 0, 0), 0.012, turret, **more)
+    m.bolts(hub, circle(0.068, 6, "x", (0.5, 1.94, 0.19)), (-1, 0, 0), 0.012, turret, **more)
     m.rod(curve([(0.2, 1.84, -0.62), (0.36, 1.8, -0.74), (0.42, 1.68, -0.62), (0.4, 1.6, -0.42)], 9), 0.032, turret, "rubber", ribs=(0.009, 0.026), **more)
     cradle = box(0.4, 0.24, 0.46, 0.03, at=(0, 1.94, 0.02))
     m.add(cradle, "Cannon_TrackElevation", "iron", **more)
@@ -265,12 +246,12 @@ def _arms(m):
     back = plate([(1.1, -0.6), (1.1, -0.035), (1.6, -0.035), (1.6, -0.6)], 0.96, 1.8, corner=0.02, axis="x")
     for region, spots in ((front, [(1.05, 1.3, 0.05), (1.38, 1.3, 0.05), (1.05, 1.14, 0.33), (1.45, 1.14, 0.33)]),
                           (back, [(1.05, 1.3, -0.08), (1.38, 1.3, -0.08), (1.05, 1.14, -0.4), (1.45, 1.14, -0.4)])):
-        armour = _slab(pad, region, 0.045, edge=0.016)
+        armour = slab(pad, region, 0.045, edge=0.016)
         fine = seam(armour, region.grow(-0.05).cut(box(0.8, 1, 0.2, at=(1.24, 1.3, -0.01))))
         m.pair(armour, arm, "amber", relief=rivets(fine, spots, 0.012), share=1.1, **more)
     hub = lathe([(0, 0.965), (0.25, 0.965), (0.25, 1.5), (0.2, 1.53), (0.12, 1.53), (0.12, 1.565), (0, 1.565)], "x", 0.01).move(y=y, z=z)
     m.pair(hub, arm, "gun", **more)
-    m.bolts(hub, _circle(0.17, 8, "x", (1.8, y, z)), (-1, 0, 0), 0.022, arm, **more)
+    m.bolts(hub, circle(0.17, 8, "x", (1.8, y, z)), (-1, 0, 0), 0.022, arm, **more)
     # The upper arm goes down and forward, to the wrist.
     beam = box(0.24, 0.66, 0.2, 0.025, at=(x, 0.7, 0.0)).turn("x", -22, SHOULDER)
     m.pair(beam, arm, "iron", **more)
@@ -278,12 +259,7 @@ def _arms(m):
         cheek = plate([(0.96, -0.02), (0.9, 0.17), (0.5, 0.36), (0.36, 0.33), (0.36, 0.2), (0.62, 0.03), (0.8, -0.1)], low, high, 0.012, 0.02, "x")
         inner = plate([(0.84, 0.03), (0.82, 0.13), (0.52, 0.28), (0.45, 0.25), (0.66, 0.1)], 1.0, 1.6, axis="x")
         m.pair(cheek, arm, "red", relief=seam(cheek, inner), **more)
-    for side, at in ((2, 1.17), (1, 1.37)):
-        thick = [0.062, 0.062, 0.062, 0.05]
-        line = np.array([(at, 1.02, 0.36), (at, 0.97, 0.386), (at, 0.7, 0.533), (at, 0.68, 0.545)])
-        m.rod(line, np.array(thick), "*-PistonArm%da" % side, "gun", sides=10, ribs=(0.004, 0.11), **more)
-        m.rod([(at, 0.72, 0.522), (at, 0.42, 0.685)], 0.034, "*-PistonArm%db" % side, "steel", **more)
-        m.rod([(at - 0.05, 0.42, 0.685), (at + 0.05, 0.42, 0.685)], 0.055, "*-PistonArm%db" % side, "gun", sides=10, **more)
+    pistons(m, (1.17, 1.37), 0.062)
     m.rod([(x, 0.3, 0.1), (x, 0.24, 0.66)], 0.085, "*-ArmExtender", "gun", sides=10, ribs=(0.012, 0.05), **more)
     m.rod(curve([(1.05, 0.98, -0.22), (1.0, 0.78, -0.2), (1.02, 0.56, 0.02), (1.1, 0.42, 0.22)], 10), 0.032, arm, "rubber", ribs=(0.009, 0.026), **more)
     m.rod(curve([(1.44, 0.94, -0.24), (1.5, 0.74, -0.12), (1.46, 0.54, 0.08), (1.38, 0.42, 0.26)], 10), 0.026, arm, "rubber", ribs=(0.007, 0.022), **more)
@@ -291,17 +267,38 @@ def _arms(m):
                    ((-1, 0.3, 0), (1.02, 0.25, 0)), ((0, 1, 1), (0, 0.4, 0.86))], 0.02, [0.8, -0.05, 0.3], [1.7, 0.6, 1.1])
     window = plate([(0.09, 0.5), (0.36, 0.5), (0.3, 0.78), (0.09, 0.84)], 0.8, 1.8, corner=0.02, axis="x")
     m.pair(fist, "*-Hand", "iron", relief=sink(sink(fist, window), window.grow(-0.045), -0.012), **more)
-    knuckles = _slab(fist, box(0.46, 0.4, 0.6, 0.0, at=(x, 0.4, 0.95)).cut(box(0.012, 1, 1, at=(1.17, 0.4, 1))).cut(box(0.012, 1, 1, at=(1.35, 0.4, 1))), 0.035, edge=0.012)
+    knuckles = slab(fist, box(0.46, 0.4, 0.6, 0.0, at=(x, 0.4, 0.95)).cut(box(0.012, 1, 1, at=(1.17, 0.4, 1))).cut(box(0.012, 1, 1, at=(1.35, 0.4, 1))), 0.035, edge=0.012)
     m.pair(knuckles, "*-Hand", "amber", **more)
-    m.pair(_slab(fist, box(0.3, 0.2, 0.36, at=(1.55, 0.2, 0.66)), 0.03), "*-Hand", "red", **more)
+    m.pair(slab(fist, box(0.3, 0.2, 0.36, at=(1.55, 0.2, 0.66)), 0.03), "*-Hand", "red", **more)
     # What holds the shield to it.
-    m.rod([(0.985, 0.2, 0.62), (0.985, 0.52, 0.66)], 0.048, "*-Hand", "gun", sides=10, ribs=(0.004, 0.09), copies=[(0.55, 0, 0)], **more)
-    m.rod([(0.985, 0.5, 0.658), (0.985, 0.82, 0.76)], 0.027, "*-Shield", "steel", copies=[(0.55, 0, 0)], piece="shield_*")
+    hinges(m)
     # Three claws that hold the floor.
     at, three = 1.08, [(0.18, 0, 0), (0.36, 0, 0)]
     claw = plate([(0.31, 0.9), (0.27, 1.05), (0.17, 1.17), (0.0, 1.3), (-0.02, 1.27), (0.05, 1.08), (0.06, 0.92)], at - 0.055, at + 0.055, 0.012, 0.004, "x")
     m.pair(claw, "*-Fingers", "steel", copies=three, **more)
     m.rod([(at - 0.075, 0.24, 0.98), (at + 0.075, 0.24, 0.98)], 0.07, "*-Fingers", "gun", sides=10, copies=three, **more)
+
+
+def pistons(m, places, thick):
+    """Those that push each arm, at these two x. From its shortest to its longest there is almost a meter while it walks, looks around or is
+    hit, so they have three stages: with two, the rod left its sleeve."""
+    more = {"piece": "arm_*"}
+    way = np.array([0.0, -0.34, 0.185]) / np.hypot(0.34, 0.185)
+    for side, x in zip((2, 1), places):
+        mouth = np.array([x, 0.68, 0.545])
+        m.rod(np.array([(x, 1.02, 0.36), (x, 0.97, 0.386), (x, 0.7, 0.533), mouth]), np.array([thick, thick, thick, 0.05]), "*-PistonArm%da" % side, "gun",
+              sides=10, ribs=(0.004, 0.11), **more)
+        m.rod([mouth - way * 0.02, mouth + way * 0.24, mouth + way * 0.245, mouth + way * 0.27], np.array([0.041, 0.041, 0.047, 0.047]), "*-PistonArm%da" % side, "gun", sides=10, **more)
+        m.rod([mouth - way * 0.25, (x, 0.42, 0.685)], 0.03, "*-PistonArm%db" % side, "steel", **more)
+        m.rod([(x - 0.05, 0.42, 0.685), (x + 0.05, 0.42, 0.685)], 0.055, "*-PistonArm%db" % side, "gun", sides=10, **more)
+
+
+def hinges(m):
+    """What holds each shield to its hand: it turns on two balls."""
+    for x in (0.985, 1.535):
+        m.rod([(x, 0.2, 0.62), (x, 0.52, 0.66)], 0.048, "*-Hand", "gun", sides=10, ribs=(0.004, 0.09), piece="arm_*")
+        m.rod([(x, 0.5, 0.658), (x, 0.82, 0.76)], 0.027, "*-Shield", "steel", piece="shield_*")
+        m.rod([(x, 0.445, 0.65), (x, 0.47, 0.653), (x, 0.51, 0.658), (x, 0.55, 0.663), (x, 0.575, 0.666)], np.array([0.03, 0.056, 0.066, 0.056, 0.03]), "*-Shield", "gun", sides=8, piece="shield_*")
 
 
 def _shields(m):
@@ -312,13 +309,18 @@ def _shields(m):
     def smaller(by):
         return [tuple(middle + (np.array(p) - middle) * by) for p in outer]
 
+    def behind(p):
+        """How far back it is because of its fold, that is round: a sharp one would be worn as an edge, in a straight line down all of its
+        plates."""
+        return 0.42 * np.sqrt((p[:, 0] - 1.3) ** 2 + 0.03 ** 2)
+
     def bent(solid):
         """As the bow of a ship: it throws to the sides what hits it."""
-        return solid.bend(lambda p: np.column_stack([p[:, 0], p[:, 1], p[:, 2] + 0.42 * np.abs(p[:, 0] - 1.3)]), 0.3)
+        return solid.bend(lambda p: np.column_stack([p[:, 0], p[:, 1], p[:, 2] + behind(p)]), 0.3)
 
     def spots(points, z):
         p = np.asarray(points, float)
-        return np.column_stack([p, z - 0.42 * np.abs(p[:, 0] - 1.3)])
+        return np.column_stack([p, z - behind(p)])
     back = plate(outer, 0.93, 0.99, 0.014, 0.03)
     # The line of light runs in a channel, between the frame and the plates.
     channel = plate(smaller(0.905), 0.9, 1.1, 0.0, 0.02) - plate(smaller(0.86), 0.8, 1.2, 0.0, 0.02)
@@ -344,7 +346,7 @@ def _shields(m):
             fine = sink(fine, gills, 0.018, 0.005)
         m.pair(bent(armour), bone, "amber", cell=0.007, relief=rivets(bent(fine), spots(dots, 1.05), 0.013), share=1.2, marks=stripes if region is top else (), **more)
     # In the middle, a sunk plate with a boss that takes the blows.
-    sunk = plate(smaller(0.835), 0.95, 1.022, 0.01, 0.015) & band.grow(-0.012)
+    sunk = plate(smaller(0.835), 0.957, 1.022, 0.01, 0.015) & band.grow(-0.012)
     m.pair(bent(sunk), bone, "gun", cell=0.007, relief=bent(seam(sunk, whole.grow(-0.06) & band.grow(-0.075), 0.02)), share=2.2, **more)
     outline = [(1.12, 1.08), (1.36, 1.14), (1.5, 1.38), (1.5, 1.62), (1.4, 1.72), (1.2, 1.62), (1.07, 1.4)]
     boss, ample = plate(outline, 0.98, 1.095, 0.022, 0.02), plate(outline, 0.5, 1.5, 0.0, 0.02)
@@ -392,11 +394,11 @@ def _legs(m):
                     ((1, 0, 0), (0.82, 0, 0)), ((-1, 0, 0), (0.56, 0, 0)), ((0, -0.6, 1), (0, 0.62, -0.66))], 0.022, [0.45, 0.4, -1.55], [0.98, 1.2, -0.5])
     m.pair(thigh, leg, "iron", relief=seam(thigh, box(1, 0.16, 3, at=(x, 0.7, 0))), **more)
     region = box(0.34, 0.5, 0.44, 0.0, at=(0.69, 0.98, -1.12)).turn("x", 32, (0.69, 0.9, -1.0))
-    armour = _slab(thigh, region, 0.045, edge=0.014)
+    armour = slab(thigh, region, 0.045, edge=0.014)
     m.pair(armour, leg, "amber", relief=rivets(seam(armour, region.grow(-0.045)), [(0.6, 0.98, -1.0), (0.78, 0.98, -1.0), (0.6, 0.83, -1.3), (0.78, 0.83, -1.3)], 0.011), **more)
     hub = lathe([(0, 0.5), (0.16, 0.5), (0.16, 0.86), (0.13, 0.89), (0.07, 0.89), (0.07, 0.92), (0, 0.92)], "x", 0.008).move(y=y, z=z)
     m.pair(hub, leg, "gun", **more)
-    m.bolts(hub, _circle(0.1, 6, "x", (1.2, y, z)), (-1, 0, 0), 0.019, leg, **more)
+    m.bolts(hub, circle(0.1, 6, "x", (1.2, y, z)), (-1, 0, 0), 0.019, leg, **more)
     shin = plate([(0.72, -1.14), (0.62, -1.02), (0.34, -1.28), (0.4, -1.46), (0.62, -1.42)], 0.59, 0.75, 0.012, 0.02, "x")
     m.pair(shin, "*-LowerLeg", "gun", **more)
     foot = plate([(0.66, -1.4), (0.6, -1.32), (0.14, -1.24), (0.0, -1.2), (0.0, -1.52), (0.1, -1.56)], 0.58, 0.76, 0.014, 0.015, "x")

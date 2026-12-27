@@ -2,13 +2,13 @@ class_name Sniper
 extends Enemy
 ## It keeps far and high. A thin line of aim follows the player for a long time, stops, and
 ## then comes one strong shot, that a piece in orbit stops as any other. It does not guess
-## where they will be: whoever does not stand still is missed. After it, it changes place.
+## where they will be: whoever does not stand still is missed. After it, it changes place. Its body is made by
+## tools/build_characters.py.
 
 enum State { MOVING, WATCHING, AIMING }
 
-const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/sniper.res")
-const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/sniper_shadow.res")
-const COLOR: Color = Color(0.95, 0.2, 0.75)
+const MESH: Mesh = preload("res://assets/vortice/characters/sniper.res")
+const SHADOW: Mesh = preload("res://assets/vortice/characters/sniper_shadow.res")
 const HEALTH: float = 35.0
 const HIT_RADIUS: float = 1.7
 ## It is far: it has to be told all the same.
@@ -81,7 +81,6 @@ func _ready() -> void:
 	sphere.radius = HIT_RADIUS
 	_add_shape(self, sphere, Transform3D.IDENTITY)
 	_model = _add_model(self, MESH, SHADOW)
-	_wear(COLOR)
 	_model.scale = Vector3.ONE * SIZE
 	# Each one floats in its own way, without drawing on the dice of the fight.
 	_time = fposmod(global_position.x * 7.3 + global_position.z, 10.0)
@@ -90,7 +89,7 @@ func _ready() -> void:
 
 
 func wreck_parts() -> Array[StringName]:
-	return [&"sniper_body", &"sniper_shield_l", &"sniper_shield_r", &"sniper_cannon", &"sniper_tank"]
+	return [&"sniper_body", &"sniper_shield_l", &"sniper_shield_r", &"sniper_cannon", &"sniper_pod_l", &"sniper_pod_r"]
 
 
 func wreck_transform() -> Transform3D:
