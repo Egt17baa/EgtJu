@@ -6,7 +6,8 @@ extends RefCounted
 ## the combats nothing may hurt the player, so dying always repeats a combat. A question is
 ## one because it waits for as long as they want, right after a combat. After the credits there
 ## is one more: what is left to see.
-const CHECKPOINT_TYPES: Array[StringName] = [&"combat", &"upgrade", &"choice", &"marks", &"ask"]
+const CHECKPOINT_TYPES: Array[StringName] = [&"combat", &"upgrade", &"choice", &"marks", &"ask",
+		&"tow", &"tether", &"swarm", &"leap"]
 ## Of the steps that ask something and remember the answer. A truce has no menu: what the
 ## player does in it is the answer.
 const QUESTION_TYPES: Array[StringName] = [&"ask", &"truce"]
@@ -107,6 +108,32 @@ func checkpoint() -> Dictionary:
 func upgrades_before() -> int:
 	return story.steps.slice(0, step).filter(
 			func(past: Dictionary) -> bool: return past["type"] == &"upgrade").size()
+
+
+## The steps of this chapter that led here, the latest one first.
+func before() -> Array[Dictionary]:
+	var past: Array[Dictionary] = []
+	for told: Dictionary in story.steps.slice(0, step):
+		if told["chapter"] == chapter and told.get("ending", ending) == ending:
+			past.push_front(told)
+	return past
+
+
+## Everything that the steps before this one have changed in its place, in order: whoever goes
+## on from here finds it as it was. An `act` that only points at something leaves nothing.
+func acts_before() -> Array[StringName]:
+	var acts: Array[StringName] = []
+	var past: Array[Dictionary] = before()
+	past.reverse()
+	for told: Dictionary in past:
+		var sources: Array = [told.get("shots", []), told.get("acts", [])]
+		for mark: Dictionary in told.get("marks", []) as Array:
+			sources.append(mark.get("acts", []))
+		for source: Array in sources:
+			for item: Dictionary in shown(source):
+				if item.get("act", &"point") != &"point":
+					acts.append(item["act"])
+	return acts
 
 
 ## The options of every choice.

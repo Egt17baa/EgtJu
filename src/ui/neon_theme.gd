@@ -76,7 +76,7 @@ static func speaker_color(speaker: StringName) -> Color:
 	match speaker:
 		&"eco", &"voice":
 			return VIOLET
-		&"log", &"ibarra":
+		&"log", &"ibarra", &"berrocal", &"odile", &"lito", &"nela":
 			return AMBER
 		&"vega":
 			return CYAN

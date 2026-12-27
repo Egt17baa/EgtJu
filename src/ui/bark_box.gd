@@ -69,6 +69,35 @@ func say(speaker: StringName, text: String) -> void:
 		_show_next()
 
 
+## After what is being said, but before what is waiting. Each line with its speaker and its text.
+func say_next(lines: Array[Dictionary]) -> void:
+	_queue = lines + _queue
+	if not visible:
+		_show_next()
+
+
+## How many lines wait for their turn.
+func waiting() -> int:
+	return _queue.size()
+
+
+## The one of them that has waited the most is not said.
+func drop_oldest(speaker_id: StringName) -> void:
+	var index: int = _queue.find_custom(func(line: Dictionary) -> bool: return line["speaker"] == speaker_id)
+	if index >= 0:
+		_queue.remove_at(index)
+
+
+## If that is on the screen, whole or not.
+func is_showing(text: String) -> bool:
+	return visible and _text.text == text
+
+
+## If letters are still coming.
+func is_typing() -> bool:
+	return visible and _letters < _text.text.length()
+
+
 ## In place of whatever was being said.
 func interrupt(speaker: StringName, text: String) -> void:
 	clear()

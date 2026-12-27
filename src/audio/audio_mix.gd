@@ -12,6 +12,9 @@ extends RefCounted
 const MUSIC: StringName = &"Music"
 const EFFECTS: StringName = &"Effects"
 const VOICE: StringName = &"Voice"
+## What is said behind something thick. It goes into the one of the voices.
+const MUFFLED: StringName = &"Muffled"
+const MUFFLED_HZ: float = 520.0
 const INTERFACE: StringName = &"Interface"
 const BLOWS: StringName = &"Blows"
 ## The shots, away from the compressor of the effects: it would flatten them against the
@@ -43,6 +46,12 @@ static func build() -> void:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 		AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, MUFFLED)
+	AudioServer.set_bus_send(AudioServer.bus_count - 1, VOICE)
+	var cloth: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+	cloth.cutoff_hz = MUFFLED_HZ
+	AudioServer.add_bus_effect(AudioServer.bus_count - 1, cloth)
 	_filter.cutoff_hz = OPEN_HZ
 	_filter.resonance = 0.5
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(MUSIC), _filter)

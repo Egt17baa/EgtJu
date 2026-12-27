@@ -24,7 +24,7 @@ func test_continues_from_the_checkpoint_with_the_upgrades_it_had() -> void:
 	var data: CampaignData = _loaded()
 	data.record(campaign, upgrades)
 	var fights: int = 0
-	while fights < 3:
+	while fights < 4:
 		_advance(campaign)
 		if campaign.current()["type"] == &"upgrade":
 			upgrades.take(&"blast")
@@ -143,7 +143,7 @@ func test_the_answers_are_kept_with_each_checkpoint() -> void:
 			check(_loaded().resume(later, UpgradeModel.new()), "resumed")
 			check_eq(later.answers, at_checkpoint, "before %s" % campaign.current()["id"])
 		_advance(campaign, &"release")
-	check_eq(at_checkpoint.size(), 3)
+	check_eq(at_checkpoint.size(), 5)
 	data.record(campaign, UpgradeModel.new())
 	for question: StringName in at_checkpoint:
 		check(FileAccess.get_file_as_string(_path).contains("answer_%s=\"%s\"" % [question, at_checkpoint[question]]),
@@ -171,7 +171,7 @@ func test_closing_at_a_question_keeps_the_combat_before_it() -> void:
 			check_eq(later.answers, campaign.answers, "what was answered before is kept")
 			check(not later.answers.has(later.current()["id"]), "and this one is asked again")
 		_advance(campaign)
-	check_eq(asked, 2)
+	check_eq(asked, campaign.questions().size() - 1, "all but the truce, which is one of a fight")
 	_remove()
 
 
@@ -183,7 +183,7 @@ func test_a_chosen_ending_can_be_continued() -> void:
 		data.ending = &"release" if ending == &"close" else &"close"
 		var campaign: CampaignModel = CampaignModel.new()
 		data.record(campaign, UpgradeModel.new())
-		while campaign.current()["type"] != &"marks":
+		while campaign.ending.is_empty() or campaign.current()["type"] != &"marks":
 			_advance(campaign, ending)
 			data.record(campaign, UpgradeModel.new())
 		check_eq(_loaded().ending, &"release" if ending == &"close" else &"close", "the one seen, until the credits")
@@ -211,7 +211,7 @@ func test_a_new_game_forgets_the_ending_that_was_not_seen() -> void:
 	_remove()
 	var campaign: CampaignModel = CampaignModel.new()
 	var data: CampaignData = _loaded()
-	while campaign.current()["type"] != &"marks":
+	while campaign.current()["id"] != &"release_run":
 		_advance(campaign, &"release")
 		data.record(campaign, UpgradeModel.new())
 	check(FileAccess.get_file_as_string(_path).contains("chosen=\"release\""), "kept to go on")

@@ -4,12 +4,14 @@ extends RefCounted
 ## from a file of the package, which the tests check, so it is trusted here.
 
 const PATH: String = "res://data/campaign_es.json"
-## Texts with these names are ids, and become StringName. The rest are to be read.
+## Texts with these names are ids, and become StringName. The rest are to be read. A place is
+## the name of a point of its level, or x and z.
 const ID_FIELDS: Array[String] = ["id", "type", "level", "speaker", "at", "boss", "ending",
-		"if", "shot", "act", "ends"]
+		"if", "shot", "act", "ends", "order", "load", "area", "point", "start", "place", "look", "aside",
+		"to", "from", "line", "goal", "limit", "home", "flowers", "places"]
 ## JSON does not tell whole numbers apart. All are whole except these.
-const DECIMAL_FIELDS: Array[String] = ["seconds", "warning", "start", "place", "look", "radius",
-		"pull", "strikes", "dims"]
+const DECIMAL_FIELDS: Array[String] = ["seconds", "warning", "radius", "pull", "strikes", "dims", "speed", "held",
+		"start", "place", "look", "aside", "to", "from", "line", "goal", "limit", "home", "flowers", "places"]
 
 ## Each with its id, type, chapter (from 1) and whatever its type needs.
 var steps: Array[Dictionary] = []
@@ -20,7 +22,11 @@ var _upgrades: Dictionary = {}
 
 
 static func load_default() -> DialogueScript:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	return from_data(JSON.parse_string(FileAccess.get_file_as_string(PATH)) as Dictionary)
+
+
+## Of what comes from a file: StoryCheck says if it is right.
+static func from_data(data: Dictionary) -> DialogueScript:
 	var script: DialogueScript = DialogueScript.new()
 	script._speakers = data["speakers"]
 	script._upgrades = data["upgrades"]

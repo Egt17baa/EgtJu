@@ -9,6 +9,12 @@ extends Node
 const VOICES: Dictionary[StringName, Dictionary] = {
 	&"eco": {"sound": &"voice_eco", "db": -17.0, "gap": 0.13, "pitch": 1.0, "vowels": 2.0, "tune": 2.0},
 	&"ibarra": {"sound": &"voice_ibarra", "db": -17.0, "gap": 0.1, "pitch": 1.0, "vowels": 1.5, "tune": 3.0},
+	# The rest of the recordings are of people too: one is low and slow, one never stops, one is
+	# young and jumps, and one hardly rises.
+	&"berrocal": {"sound": &"voice_ibarra", "db": -16.0, "gap": 0.14, "pitch": 0.68, "vowels": 1.0, "tune": 3.5},
+	&"odile": {"sound": &"voice_ibarra", "db": -16.5, "gap": 0.11, "pitch": 0.86, "vowels": 2.4, "tune": 1.0},
+	&"lito": {"sound": &"voice_ibarra", "db": -18.0, "gap": 0.08, "pitch": 1.34, "vowels": 3.0, "tune": -1.0},
+	&"nela": {"sound": &"voice_ibarra", "db": -18.0, "gap": 0.12, "pitch": 1.14, "vowels": 1.0, "tune": 2.0},
 	&"log": {"sound": &"voice_log", "db": -25.0, "gap": 0.09, "pitch": 1.0, "vowels": 0.0, "tune": 0.0},
 	&"sentinel": {"sound": &"voice_sentinel", "db": -20.0, "gap": 0.12, "pitch": 1.0, "vowels": 3.0, "tune": -2.0},
 	&"guardian": {"sound": &"voice_guardian", "db": -14.5, "gap": 0.19, "pitch": 1.0, "vowels": 1.0, "tune": 2.0},
@@ -30,6 +36,8 @@ const PLAYERS: int = 4
 
 ## Someone is saying something.
 var is_talking: bool = false
+## Whose voice comes from behind something thick.
+var muffled: Array[StringName] = []
 
 var _players: Array[AudioStreamPlayer] = []
 var _next: int = 0
@@ -89,6 +97,7 @@ func _on_typed(speaker: StringName, text: String, index: int, volume_db: float) 
 	var player: AudioStreamPlayer = _players[_next]
 	_next = (_next + 1) % PLAYERS
 	player.stream = stream
+	player.bus = AudioMix.MUFFLED if speaker in muffled else AudioMix.VOICE
 	player.volume_db = voice["db"] + volume_db
 	player.pitch_scale = voice["pitch"] * pow(2.0, (melody(speaker, text, index) + _rng.randf_range(-SPREAD, SPREAD)) / 12.0)
 	player.play()
