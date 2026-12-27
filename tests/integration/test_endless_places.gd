@@ -226,7 +226,7 @@ func test_what_the_story_shows_is_open_afterwards() -> void:
 		check(_session.is_at(id), "stop %d: %s" % [stop, _session.arena])
 		check_near(_gravity(), usual * (Beach.GRAVITY if id == &"beach" else 1.0), 0.01, "%s: its weight" % id)
 		check_eq(Enemy.fall < 1.0, id == &"beach", "%s: who falls" % id)
-		check_eq(_player.ground_limit < INF, id == &"beach", "%s: who walks" % id)
+		check_eq(_player.ground_limit, INF, "%s: as fast as their upgrades let them" % id)
 		check(not _session.arrivals.doors.is_empty(), "%s: they come from somewhere" % id)
 	_teardown()
 

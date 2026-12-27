@@ -33,6 +33,7 @@ var _speech: Label
 var _upgrades: UpgradeModel
 var _lines: Array = []
 var _note: String = ""
+var _note_values: Dictionary = {}
 var _cards: HBoxContainer = HBoxContainer.new()
 
 
@@ -50,10 +51,12 @@ func _ready() -> void:
 
 
 ## note: instead of the lines, if nobody says anything.
-func present(offer: Array[StringName], upgrades: UpgradeModel, lines: Array, note: String = "") -> void:
+func present(offer: Array[StringName], upgrades: UpgradeModel, lines: Array, note: String = "",
+		values: Dictionary = {}) -> void:
 	_upgrades = upgrades
 	_lines = lines
 	_note = note
+	_note_values = values
 	_show_speech()
 	_clear()
 	for id: StringName in offer:
@@ -85,7 +88,7 @@ func _notification(what: int) -> void:
 
 
 func _show_speech() -> void:
-	_speech.text = Texts.of(_note) if _lines.is_empty() else "\n".join(PackedStringArray(_lines.map(
+	_speech.text = Texts.of(_note, _note_values) if _lines.is_empty() else "\n".join(PackedStringArray(_lines.map(
 			func(line: Dictionary) -> String: return "%s: %s" % [Texts.of(story.speaker_name(line["speaker"])), Texts.of(line["text"])])))
 
 

@@ -174,7 +174,7 @@ func test_everything_fits() -> void:
 					offer.append(id)
 					if level == 1:
 						model.take(id)
-			menu.present(offer, model, [], "Oleada 2 superada")
+			menu.present(offer, model, [], "endless.wave_cleared", {"wave": 2})
 			await _frames(3)
 			check(SAFE.grow(0.5).encloses(menu.column.get_global_rect()), "the menu: %s" % menu.column.get_global_rect())
 			for card: NeonButton in menu.buttons:

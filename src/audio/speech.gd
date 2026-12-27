@@ -182,6 +182,10 @@ func _follow(real: float) -> void:
 	if is_voiced and not _box.call(&"is_showing", _line):
 		is_voiced = false
 		_waiting = null
+	if _waiting != null and not _voice.playing:
+		# What it was fading ended by itself.
+		_start()
+		return
 	if is_voiced and _waiting == null or not _voice.playing:
 		return
 	_voice_db += AudioMix.SILENCE_DB * real / FADE_SECONDS

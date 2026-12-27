@@ -102,6 +102,19 @@ func test_two_voices_are_never_heard_together() -> void:
 	_teardown()
 
 
+## The voice may end by itself in the hundredths that it has to go away.
+func test_no_line_is_lost_at_the_end_of_another() -> void:
+	await _setup()
+	_box.say(&"eco", LONG)
+	await _frames(5)
+	var before: AudioStream = _player().stream
+	_box.interrupt(&"eco", SHORT)
+	_player().stop()
+	await _frames(3)
+	check(_player().playing and _player().stream != before, "the other is heard")
+	_teardown()
+
+
 func test_whoever_waits_does_it_until_the_voice_is_over() -> void:
 	await _setup()
 	_box.say(&"eco", LONG)

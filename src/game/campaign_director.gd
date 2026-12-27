@@ -490,7 +490,7 @@ func _furnish() -> void:
 ## Some places have their own weight, and one walks slowly there. The endless mode has its rules for it.
 func _settle_weight() -> void:
 	var its: Dictionary = (session.arena.get_script() as Script).get_script_constant_map()
-	player.ground_limit = its.get("WALK_SPEED", INF)
+	player.ground_limit = its.get("WALK_SPEED", INF) if _is_active else INF
 	var part: float = its.get("GRAVITY", 1.0) if _is_active else 1.0
 	var space: RID = player.get_world_3d().space
 	var usual: float = ProjectSettings.get_setting("physics/3d/default_gravity")

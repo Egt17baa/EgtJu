@@ -244,7 +244,7 @@ func _offer() -> void:
 		_open_the_way()
 	else:
 		session.hold(true)
-		menu.present(offer, upgrades, [], Texts.of("endless.wave_cleared", {"wave": session.director.wave}))
+		menu.present(offer, upgrades, [], "endless.wave_cleared", {"wave": session.director.wave})
 		changed.emit()
 
 
