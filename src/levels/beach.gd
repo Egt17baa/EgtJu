@@ -166,7 +166,7 @@ func obstacle_distance(ground: Vector2) -> float:
 func can_reach(ground: Vector2) -> bool:
 	if _reached.is_empty() and _gathered == null:
 		for id: StringName in _grounds:
-			_reach_from(_middle_of(_areas[id]))
+			_reach_from(_middle_of(_areas[id]) if id != ROCK else Vector2(start.position.x, start.position.z))
 	return super(ground)
 
 
@@ -217,7 +217,7 @@ func _add_dust() -> void:
 
 func _add_markers() -> void:
 	start = _add_marker(Vector3(0.0, 0.0, 9.0), Vector3(0.0, 0.0, -40.0), "PlayerStart")
-	_add_spawns([Vector2(-5, -14), Vector2(6, -14), Vector2(-17, -13), Vector2(16, -12), Vector2(-20.5, 7.5), Vector2(22, 8.5), Vector2(-14, 16.5),
+	_add_spawns([Vector2(-5, -14), Vector2(6, -14), Vector2(-16.5, -15.5), Vector2(16, -12), Vector2(-19, 5.5), Vector2(20, 10.5), Vector2(-14, 16.5),
 			Vector2(8, 17), Vector2(0, -28), Vector2(2, 17), Vector2(-9, -45), Vector2(6, -47)],
 			[Vector2(-3, 4), Vector2(4, 3), Vector2(-7, 0), Vector2(8, -2), Vector2(-2, -6), Vector2(3, -10), Vector2(-12, -4), Vector2(13, 4), Vector2(-14, 10),
 			Vector2(9, 11), Vector2(-5, 13), Vector2(17, 10), Vector2(15, -7), Vector2(-9, -15), Vector2(10, -16), Vector2(-15, -5), Vector2(-3, -24), Vector2(4, -34),
