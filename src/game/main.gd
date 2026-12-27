@@ -90,6 +90,13 @@ func _ready() -> void:
 	for button: NeonButton in menu.buttons:
 		button.disabled = true
 	_handle_shot_args(args)
+	# Not for a bot, a tool nor a test: they go as fast as they can, in their window.
+	Settings.is_paced = not _input_source is BotInput and _shot_path(args).is_empty() and DisplayServer.get_name() != "headless"
+
+
+func _exit_tree() -> void:
+	Settings.is_paced = false
+	Settings.is_still = false
 
 
 func _physics_process(delta: float) -> void:
@@ -239,6 +246,7 @@ func _refresh() -> void:
 	var can_play: bool = mode != Mode.MENU and not _session.is_over \
 			and (not _session.is_held if mode == Mode.ENDLESS else campaign.has_control())
 	SettingsMenu.is_level_fixed = mode == Mode.ENDLESS and not _session.is_over
+	Settings.is_still = is_loaded and (mode == Mode.MENU or get_tree().paused)
 	var is_shown: bool = can_play and not get_tree().paused
 	_hud.visible = is_shown
 	if _touch_controls != null:
@@ -310,6 +318,7 @@ func _on_close_requested() -> void:
 ## What was pressed or moved over the loading screen is not for the game.
 func _on_uncovered() -> void:
 	is_loaded = true
+	_refresh()
 	SoundBank.finish()
 	_input_source.reset()
 	if mode == Mode.MENU:
@@ -353,12 +362,10 @@ func _create_input_source(args: PackedStringArray) -> InputSource:
 
 ## Development aid for tools/shot.sh: saves a screenshot and quits.
 func _handle_shot_args(args: PackedStringArray) -> void:
-	var path: String = ""
+	var path: String = _shot_path(args)
 	var delay: float = SHOT_DEFAULT_DELAY
 	for arg: String in args:
-		if arg.begins_with(SHOT_ARG):
-			path = arg.trim_prefix(SHOT_ARG)
-		elif arg.begins_with(SHOT_AFTER_ARG):
+		if arg.begins_with(SHOT_AFTER_ARG):
 			delay = arg.trim_prefix(SHOT_AFTER_ARG).to_float()
 	if path.is_empty():
 		return
@@ -371,3 +378,10 @@ func _handle_shot_args(args: PackedStringArray) -> void:
 	# For tools/smoke_test.sh.
 	print("Screenshot of %s" % (_session.arena.get_script() as Script).get_global_name())
 	AppExit.quit(get_tree(), 0 if error == OK else 1)
+
+
+func _shot_path(args: PackedStringArray) -> String:
+	for arg: String in args:
+		if arg.begins_with(SHOT_ARG):
+			return arg.trim_prefix(SHOT_ARG)
+	return ""

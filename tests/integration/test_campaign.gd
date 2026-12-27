@@ -754,7 +754,7 @@ func test_every_text_fits() -> void:
 			barks = barks + mark["barks"]
 			await _check_goal_fits(mark["text"], step["hint"], mark["barks"])
 			if mark.has("ends"):
-				for key: String in ["touch", "desktop", "one_finger", "keys_left", "keys_right"]:
+				for key: String in ["touch", "desktop", "one_finger", "keys_left", "keys_right", "keys"]:
 					await _check_goal_fits(mark["text"], DialogueScript.hint(mark, key), mark["barks"])
 		if step["type"] == &"truce":
 			await _check_goal_fits(step["text"], step["hint"], step["barks"])
@@ -763,7 +763,7 @@ func test_every_text_fits() -> void:
 			await tree.process_frame
 			check((_hud.barks.get("_text") as Label).get_line_count() <= 2, "two lines: %s" % bark["text"])
 		for goal: Dictionary in step.get("goals", []) as Array:
-			for key: String in ["touch", "desktop", "one_finger", "keys_left", "keys_right"]:
+			for key: String in ["touch", "desktop", "one_finger", "keys_left", "keys_right", "keys"]:
 				_hud.objective.present(goal["text"], DialogueScript.hint(goal, key))
 				_hud.barks.interrupt(&"eco", goal["intro"])
 				await _frames(2)

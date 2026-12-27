@@ -12,6 +12,9 @@ static var is_level_fixed: bool = false
 
 var difficulty_button: NeonButton
 var quality_button: NeonButton
+## Only on a computer, where it shares the row of the quality.
+var screen_menu: ScreenMenu
+var screen_button: NeonButton
 var flashes_button: NeonButton
 var controls_menu: ControlsMenu = ControlsMenu.new()
 var controls_button: NeonButton
@@ -32,20 +35,19 @@ func _ready() -> void:
 	add_title("Ajustes", 40)
 	difficulty_button = add_button("", _next_difficulty)
 	_difficulty_text = _name_row(difficulty_button, "")
-	quality_button = add_button("", _next_quality)
+	if Settings.is_pc:
+		_add_screen()
+	else:
+		quality_button = add_button("", _next_quality)
 	_quality_text = _name_row(quality_button, "Calidad gráfica")
-	# Side by side, or the screen would not be tall enough.
-	var pair: HBoxContainer = HBoxContainer.new()
-	pair.add_theme_constant_override(&"separation", GAP_OF_ROWS)
-	column.add_child(pair)
+	var pair: HBoxContainer = _add_pair()
 	flashes_button = _add_half(pair, _toggle_flashes)
 	_flashes_text = _name_row(flashes_button, "Reducir destellos")
 	controls_button = _add_half(pair, func() -> void: open_submenu(controls_menu))
 	_name_row(controls_button, "Controles").text = "»"
-	for half: NeonButton in [flashes_button, controls_button] as Array[NeonButton]:
-		half.custom_minimum_size.x = 0.0
-	flashes_button.focus_neighbor_right = flashes_button.get_path_to(controls_button)
-	controls_button.focus_neighbor_left = controls_button.get_path_to(flashes_button)
+	_share_row(flashes_button, controls_button)
+	if screen_button != null:
+		_share_row(quality_button, screen_button)
 	add_submenu(controls_menu, controls_button)
 	volume_slider = NeonSlider.new()
 	_volume_text = _add_slider(volume_slider, "Volumen")
@@ -61,6 +63,30 @@ func _ready() -> void:
 	volume_slider.value_changed.connect(_on_volume_changed)
 	music_slider.value_changed.connect(_on_music_changed)
 	voice_slider.value_changed.connect(_on_voice_changed)
+
+
+## Side by side, or the screen would not be tall enough.
+func _add_pair() -> HBoxContainer:
+	var pair: HBoxContainer = HBoxContainer.new()
+	pair.add_theme_constant_override(&"separation", GAP_OF_ROWS)
+	column.add_child(pair)
+	return pair
+
+
+func _share_row(left: NeonButton, right: NeonButton) -> void:
+	left.custom_minimum_size.x = 0.0
+	right.custom_minimum_size.x = 0.0
+	left.focus_neighbor_right = left.get_path_to(right)
+	right.focus_neighbor_left = right.get_path_to(left)
+
+
+func _add_screen() -> void:
+	var pair: HBoxContainer = _add_pair()
+	quality_button = _add_half(pair, _next_quality)
+	screen_menu = ScreenMenu.new()
+	screen_button = _add_half(pair, func() -> void: open_submenu(screen_menu))
+	_name_row(screen_button, "Pantalla").text = "»"
+	add_submenu(screen_menu, screen_button)
 
 
 ## Two of them share a row, without a number: all of it has to fit on a phone.

@@ -14,7 +14,9 @@ class RecordedSettings extends "res://src/game/settings.gd":
 
 func test_defaults() -> void:
 	var data: SettingsData = SettingsData.new()
-	check_eq(data.quality, 1 if OS.has_feature("mobile") else 2)
+	check_eq(data.quality, SettingsData.default_quality())
+	check_eq(data.frame_limit, 60)
+	check(data.full_screen, "the whole screen of a computer")
 	check_eq(data.reduce_flashes, false)
 	check_eq(data.sensitivity, 1.0)
 	check(data.volume > 0.0 and data.volume <= 1.0, "it sounds")
@@ -25,14 +27,43 @@ func test_defaults() -> void:
 	check_eq(data.difficulty, Difficulty.Level.MEDIUM)
 
 
+## With nothing saved. The names of the drivers are the ones of the engine.
+func test_the_first_quality_depends_on_the_graphics() -> void:
+	var medium: SettingsData.Quality = SettingsData.Quality.MEDIUM
+	check_eq(SettingsData.quality_for(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "vulkan"), SettingsData.Quality.HIGH)
+	for weak: RenderingDevice.DeviceType in [RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, RenderingDevice.DEVICE_TYPE_VIRTUAL_GPU,
+			RenderingDevice.DEVICE_TYPE_CPU, RenderingDevice.DEVICE_TYPE_OTHER] as Array[RenderingDevice.DeviceType]:
+		check_eq(SettingsData.quality_for(weak, "vulkan"), medium, "of kind %d" % weak)
+		check_eq(SettingsData.quality_for(weak, "opengl3"), medium, "of kind %d" % weak)
+	check_eq(SettingsData.quality_for(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "d3d12"), medium,
+			"it takes the graphics of a processor for some of their own")
+	if not OS.has_feature("mobile"):
+		check_eq(SettingsData.default_auto_resolution(), SettingsData.default_quality() == medium)
+
+
+func test_what_was_saved_is_not_touched() -> void:
+	for quality: int in 3:
+		check_eq(SettingsData.from_dict({"quality": quality}).quality, quality, "from a version without the rest")
+	for limit: int in FramePace.LIMITS:
+		check_eq(SettingsData.from_dict({"frame_limit": limit}).frame_limit, limit)
+	for is_on: bool in [false, true] as Array[bool]:
+		check_eq(SettingsData.from_dict({"auto_resolution": is_on}).auto_resolution, is_on)
+	for hands: int in SettingsData.Hands.values() as Array[int]:
+		check_eq(SettingsData.from_dict({"hands": hands}).hands, hands)
+	check_eq([SettingsData.Hands.BOTH, SettingsData.Hands.LEFT, SettingsData.Hands.RIGHT], [0, 1, 2], "as they have always been saved")
+	check_eq(SettingsData.from_dict({"frame_limit": 45}).frame_limit, 60, "not one of them")
+	check_eq(SettingsData.from_dict({"frame_limit": 30.0}).frame_limit, 60, "nor a whole number")
+
+
 func test_goes_through_a_dictionary() -> void:
 	var data: SettingsData = SettingsData.from_dict(
 			{"quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0,
 			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true, "vibration": true,
-			"difficulty": 4})
+			"difficulty": 4, "full_screen": false, "frame_limit": 0, "auto_resolution": false})
 	check_eq(data.to_dict(), {"quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
 			"music_volume": 0.5, "voice_volume": 0.0, "hands": 2, "hands_asked": true, "auto_launch": true,
-			"button_scale": 1.5, "swap_sides": true, "vibration": true, "difficulty": 4})
+			"button_scale": 1.5, "swap_sides": true, "vibration": true, "difficulty": 4,
+			"full_screen": false, "frame_limit": 0, "auto_resolution": false})
 	check(data.is_one_handed(), "the right one")
 	check_eq(SettingsData.from_dict(data.to_dict()).to_dict(), data.to_dict())
 
@@ -43,11 +74,12 @@ func test_nonsense_becomes_the_default() -> void:
 		var data: SettingsData = SettingsData.from_dict(
 				{"quality": bad, "reduce_flashes": bad, "sensitivity": bad, "volume": bad,
 				"music_volume": bad, "voice_volume": bad, "hands": bad, "hands_asked": bad, "auto_launch": bad,
-				"button_scale": bad, "swap_sides": bad, "vibration": bad, "difficulty": bad})
+				"button_scale": bad, "swap_sides": bad, "vibration": bad, "difficulty": bad,
+				"full_screen": bad, "frame_limit": bad, "auto_resolution": bad})
 		check_eq(data.to_dict(), defaults, str(bad))
 	check_eq(SettingsData.from_dict({}).to_dict(), defaults)
 	check_eq(SettingsData.from_dict({"quality": 1.5}).to_dict(), defaults)
-	check_eq(SettingsData.from_dict({"reduce_flashes": 1, "hands": 3, "button_scale": 0.7, "difficulty": 5}).to_dict(), defaults)
+	check_eq(SettingsData.from_dict({"reduce_flashes": 1, "hands": 4, "button_scale": 0.7, "difficulty": 5}).to_dict(), defaults)
 
 
 func test_setting_values_keeps_them_in_range() -> void:
@@ -65,7 +97,7 @@ func test_setting_values_keeps_them_in_range() -> void:
 	data.difficulty = 9
 	check_eq(data.difficulty, Difficulty.Level.HARD)
 	data.button_scale = 9.0
-	check_eq(data.hands, SettingsData.Hands.RIGHT)
+	check_eq(data.hands, SettingsData.Hands.KEYS)
 	check_eq(data.button_scale, 1.5)
 	data.button_scale = 0.0
 	check_eq(data.button_scale, 0.8)
@@ -110,6 +142,10 @@ func test_the_name_of_the_controls() -> void:
 	check_eq(data.controls(false), "keys_left")
 	data.hands = SettingsData.Hands.RIGHT
 	check_eq(data.controls(false), "keys_right")
+	data.hands = SettingsData.Hands.KEYS
+	check_eq(data.controls(false), "keys")
+	check_eq(data.controls(true), "one_finger", "keys are nothing on a screen")
+	check(data.is_one_handed(), "without a mouse, the game does the rest")
 
 
 ## Low has none at all, and what moves is worn from further away in high.
