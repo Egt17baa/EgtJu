@@ -344,9 +344,13 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 func _shine() -> void:
 	if _key_energy < 0.0:
 		_key_energy = look.key.light_energy
-	var mains: float = lerpf(1.0, blackout_light, blackout)
-	look.dim(mains, mains)
-	look.key.light_energy = _key_energy * mains
+	look.dim(_mains(), _mains())
+	look.key.light_energy = _key_energy * _mains()
+
+
+## Which part of its light there is.
+func _mains() -> float:
+	return lerpf(1.0, blackout_light, blackout)
 
 
 func begin_shot(id: StringName, ending: StringName) -> void:

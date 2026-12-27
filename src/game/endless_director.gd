@@ -25,6 +25,11 @@ const PLACES: Array[Dictionary] = [
 			"kinds": [], "is_secret": false},
 	{"id": &"hangar", "name": "Hangar", "gravity": 1.0, "light": 1.0, "events": EVERY_EVENT,
 			"kinds": [], "is_secret": false},
+	{"id": &"plaza", "name": "Plaza", "gravity": 1.0, "light": 1.0, "events": EVERY_EVENT,
+			"kinds": [], "is_secret": true},
+	# Out in the open: it has no lamps that could go down, and always little weight.
+	{"id": &"beach", "name": "La Azotea", "gravity": Beach.GRAVITY, "light": 1.0, "events": [&"rain", &"swarm"],
+			"kinds": [], "is_secret": true},
 ]
 ## What lies on the floor, in the order of Debris.Kind, on each visit to the same place. All
 ## of them weigh much the same.

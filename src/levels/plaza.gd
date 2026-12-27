@@ -174,14 +174,25 @@ func set_daylight(value: float) -> void:
 	var is_morning: bool = day > 0.5
 	look.key.look_at_from_position(SUN_SECOND if is_morning else SUN_FIRST, Vector3.ZERO)
 	look.key.light_color = KEY_SECOND if is_morning else KEY_FIRST
-	look.key.light_energy = (KEY_ENERGY.y if is_morning else KEY_ENERGY.x) * smoothstep(0.0, 0.85, absf(day * 2.0 - 1.0))
+	_key_energy = (KEY_ENERGY.y if is_morning else KEY_ENERGY.x) * smoothstep(0.0, 0.85, absf(day * 2.0 - 1.0))
+	look.key.light_energy = _key_energy * _mains()
 	look.environment.tonemap_exposure = _exposure * lerpf(EXPOSURE.x, EXPOSURE.y, day)
 	look.environment.fog_light_color = FOG_FIRST.lerp(FOG_SECOND, day)
 	look.environment.background_color = look.environment.fog_light_color
 	_show_old_drops()
+	_light_lamps()
+
+
+func _light_lamps() -> void:
+	var day: float = smoothstep(0.0, 1.0, daylight)
 	for lamp: OmniLight3D in _lamps:
 		lamp.light_color = LAMP_FIRST.lerp(LAMP_SECOND, day)
-		lamp.light_energy = lerpf(LAMP_ENERGY.x, LAMP_ENERGY.y, day)
+		lamp.light_energy = lerpf(LAMP_ENERGY.x, LAMP_ENERGY.y, day) * _mains()
+
+
+func _shine() -> void:
+	super()
+	_light_lamps()
 
 
 func point(id: StringName) -> Vector3:

@@ -419,7 +419,6 @@ func test_what_a_shot_shows_goes_with_it() -> void:
 
 ## All the shots of the script, each one where it is filmed.
 func test_has_the_shots_of_the_story() -> void:
-	TestLevel.enter_where_missing(tree.root)
 	var story: DialogueScript = CampaignModel.new().story
 	var wanted: Dictionary[StringName, Array] = {}
 	for step: Dictionary in story.steps:
@@ -452,12 +451,10 @@ func test_has_the_shots_of_the_story() -> void:
 		_level.end_shots()
 		check_eq(_level.shot(&"nothing"), Transform3D.IDENTITY, "unknown shots are the identity")
 		_teardown()
-	TestLevel.leave()
 
 
 ## Where the player starts, where they have to go and where someone waits for them.
 func test_every_place_of_the_script_can_be_reached() -> void:
-	TestLevel.enter_where_missing(tree.root)
 	var story: DialogueScript = CampaignModel.new().story
 	var tried: int = 0
 	# A walk without a start goes on from where the one before ended.
@@ -486,7 +483,6 @@ func test_every_place_of_the_script_can_be_reached() -> void:
 			tried += 1
 			before = at
 		_teardown()
-	TestLevel.leave()
 	check(tried >= 30, "all of them: %d" % tried)
 
 

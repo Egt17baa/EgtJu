@@ -5,6 +5,7 @@ const RECORD_PATH: String = "user://test_endless_places_%d.cfg"
 const MOON: Dictionary = {"id": &"test_moon", "name": "Luna", "gravity": 0.4, "light": 0.8,
 		"events": [&"rain", &"swarm"], "kinds": [&"drone", &"walker", &"gnat", &"hunter"], "is_secret": false}
 const ORDER: Array[StringName] = [&"reactor", &"cargo_deck", &"hangar"]
+const SECRET: Array[StringName] = [&"plaza", &"beach"]
 
 var _main: Node
 var _session: GameSession
@@ -208,16 +209,40 @@ func test_the_rules_do_not_take_a_station_for_granted() -> void:
 	_teardown()
 
 
+## The two that the story hides, once they have been there in it. Also with a story that is over, which does not open them.
+func test_what_the_story_shows_is_open_afterwards() -> void:
+	await _setup()
+	var data: CampaignData = (_main.get("campaign") as CampaignDirector).data
+	data.is_endless_unlocked = true
+	data.ending = &"close"
+	check_eq(_endless.open_places().size(), ORDER.size(), "not for having ended an older one")
+	for id: StringName in SECRET:
+		data.visit(id)
+	check_eq(_endless.open_places().map(func(place: Dictionary) -> StringName: return place["id"]), ORDER + SECRET)
+	var usual: float = _gravity()
+	for stop: int in range(1, 6):
+		await _cross(stop * 5)
+		var id: StringName = (ORDER + SECRET)[stop % 5]
+		check(_session.is_at(id), "stop %d: %s" % [stop, _session.arena])
+		check_near(_gravity(), usual * (Beach.GRAVITY if id == &"beach" else 1.0), 0.01, "%s: its weight" % id)
+		check_eq(Enemy.fall < 1.0, id == &"beach", "%s: who falls" % id)
+		check_eq(_player.ground_limit < INF, id == &"beach", "%s: who walks" % id)
+		check(not _session.arrivals.doors.is_empty(), "%s: they come from somewhere" % id)
+	_teardown()
+
+
 ## What an endless wave can have, in each place where it can be.
 func test_everything_works_in_each_place() -> void:
-	for level: StringName in ORDER:
+	for level: StringName in ORDER + SECRET:
 		await _setup()
 		if level != &"reactor":
 			_session.cross_to(level)
 		await _until(func() -> bool: return _session.is_settled(), 60)
 		_session.is_harmless = true
 		_session.director.set("_break_time", -INF)
-		for event: StringName in EndlessDirector.EVERY_EVENT:
+		var its: Dictionary = EndlessDirector.PLACES[(ORDER + SECRET).find(level)]
+		_endless.events.settle(its["gravity"], its["light"])
+		for event: StringName in its["events"]:
 			_session.director.event = event
 			_session.wave_started.emit(_session.director.wave)
 			await _ticks(150)

@@ -20,24 +20,6 @@ static func enter() -> void:
 	Place.guests[&"beach"] = load("res://tests/places/test_beach.gd")
 
 
-## Only where the real one does not know the names of the story yet: once it does, it is the one that
-## has to pass.
-static func enter_where_missing(root: Node) -> void:
-	enter()
-	var known: Dictionary[StringName, StringName] = {&"hangar": &"lane", &"plaza": &"blanket", &"beach": &"stones"}
-	for id: StringName in known:
-		var guest: GDScript = Place.guests[id]
-		Place.guests.erase(id)
-		if Place.resolve(id) == id:
-			var real: Level = Place.create(id) as Level
-			root.add_child(real)
-			var is_ready: bool = real.point(known[id]).is_finite()
-			real.free()
-			if is_ready:
-				continue
-		Place.guests[id] = guest
-
-
 static func leave() -> void:
 	Place.guests.clear()
 
