@@ -45,8 +45,13 @@ func test_everything_that_is_named_can_sound() -> void:
 			check(Score.LAYERS.has(layer), "layer %s" % layer)
 	for layer: StringName in Score.LAYERS:
 		_check_sound(Score.LAYERS[layer]["stream"], true)
-	for about: Array in Score.SHOT_SOUNDS.values():
+	for about: Array in Score.SHOT_SOUNDS.values() + Score.ACT_SOUNDS.values():
 		_check_sound(about[0], false)
+	var acts: Array = []
+	for place: Dictionary in StoryCheck.NAMES.values():
+		acts.append_array(place["acts"])
+	for act: StringName in Score.ACT_SOUNDS:
+		check(String(act) in acts, "%s happens somewhere" % act)
 	for voice: Dictionary in Speech.VOICES.values():
 		_check_sound(voice["sound"], false)
 

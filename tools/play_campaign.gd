@@ -53,6 +53,7 @@ var _start_msec: int = 0
 ## Seconds of play, as the player would live them.
 var _clock: float = 0.0
 var _step: StringName = &""
+var _chapter: int = 0
 var _step_clock: float = 0.0
 var _calm: float = 0.0
 var _keys: Array[Key] = []
@@ -94,6 +95,8 @@ func _ready() -> void:
 				_is_hasty = true
 			"--careless":
 				_is_careless = true
+			"--plain":
+				(load("res://tests/places/test_level.gd") as GDScript).call("enter")
 			"--difficulty":
 				_difficulty = value.to_int()
 			"--budget":
@@ -110,6 +113,7 @@ func _ready() -> void:
 	get_tree().root.add_child(_main)
 	while not _main.get("is_loaded"):
 		await get_tree().process_frame
+	_bot.campaign = _campaign
 	_bot.player = _player
 	_bot.vortex = _vortex
 	_bot.session = _session
@@ -221,7 +225,7 @@ func _play() -> void:
 				_hand.never_launches = _auto_launch
 				_hand.post = Vector3.INF
 			_watch_player()
-		&"marks":
+		&"marks", &"tow", &"tether", &"swarm", &"leap":
 			_set_idle(false)
 			_watch_player()
 
@@ -301,6 +305,7 @@ func _finish() -> void:
 
 func _begin_step(id: StringName) -> void:
 	_step = id
+	_chapter = _campaign.model.chapter
 	_step_clock = _clock
 	_calm = 0.0
 	_damage = 0.0
@@ -317,7 +322,7 @@ func _begin_step(id: StringName) -> void:
 func _report_step() -> void:
 	if _step.is_empty():
 		return
-	var line: String = "STEP %-15s %6.1f s" % [_step, _clock - _step_clock]
+	var line: String = "STEP %d %-15s %6.1f s" % [_chapter, _step, _clock - _step_clock]
 	if _launched > 0 or _hits > 0 or _killed > 0:
 		line += "   damage %3d in %2d hits, deaths %d, killed %2d, launched %3d, shielded %2d, health %3d" % [
 				roundi(_damage), _hits, _deaths, _killed, _launched, _shielded, roundi(_session.health.current)]
@@ -375,7 +380,7 @@ func _play_hand() -> void:
 	if _is_done:
 		return
 	var can_play: bool = _campaign.has_control() and not _session.is_over and not get_tree().paused
-	var has_goal: bool = _campaign.marks.is_active()
+	var has_goal: bool = _campaign.marks.is_active() or _campaign.errand() != null
 	# First, the one that lets go of what it was holding.
 	(_hand if has_goal else _goals).play(1.0 / FPS, false)
 	(_goals if has_goal else _hand).play(1.0 / FPS, can_play)
@@ -394,6 +399,8 @@ func _press(key: Key) -> void:
 
 func _watch_player() -> void:
 	var at: Vector3 = _player.global_position
+	if _player.is_carried:
+		return
 	if not _session.arena.is_inside(at) and not _is_in_a_nook(at):
 		_fail_stuck("out of the room")
 		return
@@ -445,13 +452,14 @@ class PlayBot extends BotInput:
 	## Only stands there.
 	var is_idle: bool = false
 	var goals: GoalPlayer
+	var campaign: CampaignDirector
 
 	var _late: Array[PlayerIntent] = []
 
 	func poll(delta: float) -> PlayerIntent:
 		if is_idle:
 			return PlayerIntent.new()
-		var now: PlayerIntent = goals.poll(delta) if goals.marks.is_active() else super(delta)
+		var now: PlayerIntent = goals.poll(delta) if goals.marks.is_active() or campaign.errand() != null else super(delta)
 		if not is_clumsy:
 			return now
 		now.look = now.look * TURN \

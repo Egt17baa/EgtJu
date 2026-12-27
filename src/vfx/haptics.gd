@@ -42,6 +42,7 @@ var _left: float = 0.0
 func _ready() -> void:
 	session.player_hurt.connect(_on_player_hurt)
 	session.struck.connect(_on_struck)
+	session.thudded.connect(_on_thudded)
 	session.enemy_killed.connect(_on_enemy_killed)
 	session.restarted.connect(func() -> void: _left = 0.0)
 	vortex.shielded.connect(func(_at: Vector3) -> void: play(Pulse.SHIELD))
@@ -85,6 +86,13 @@ func _on_struck(at: Vector3, radius: float) -> void:
 	var nearness: float = 1.0 - maxf(at.distance_to(player.global_position) - radius, 0.0) / STRIKE_REACH
 	if nearness > 0.0:
 		play(Pulse.STRIKE, nearness * (1.4 if radius > 4.0 else 1.0))
+
+
+## Something heavy that lands, or the player.
+func _on_thudded(at: Vector3, power: float) -> void:
+	var nearness: float = 1.0 - at.distance_to(player.global_position) / KILL_REACH
+	if nearness > 0.0:
+		play(Pulse.STRIKE, nearness * lerpf(0.5, 1.5, power))
 
 
 func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:

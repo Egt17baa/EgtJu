@@ -207,6 +207,11 @@ func shot_id(index: int) -> StringName:
 	return _shots[index]["id"]
 
 
+## What it points at, by its name in the place; empty if nothing.
+func thing_of(index: int) -> StringName:
+	return _shots[index].get("point", &"")
+
+
 func is_last_shot(index: int) -> bool:
 	return index == _shots.size() - 1
 
@@ -277,7 +282,7 @@ func _act(act: StringName) -> void:
 		_is_pointing = true
 		player.show_pointing(POINT_SECONDS)
 	elif not act.is_empty():
-		session.arena.begin_act(act)
+		session.begin_act(act)
 
 
 ## Takes everybody to where a shot happens.

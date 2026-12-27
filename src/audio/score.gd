@@ -197,6 +197,21 @@ const ENDLESS: Dictionary[int, StringName] = {
 	1: &"fight_1", 3: &"fight_2", 5: &"fight_3", 8: &"fight_4", 11: &"boss_1", 14: &"boss_2", 17: &"boss_3",
 }
 
+## What is heard when something changes in a place: the sound, how loud and at which pitch. What
+## happens out in the open is hardly heard: only what comes through the floor.
+const ACT_SOUNDS: Dictionary[StringName, Array] = {
+	&"engine_on": [&"core", -12.0, 0.8],
+	&"ship_ready": [&"door", -11.0, 1.2],
+	&"uncover": [&"whizz", -17.0, 0.6],
+	&"open_41": [&"door", -11.0, 1.1],
+	&"bees_home": [&"goal", -14.0, 1.2],
+	&"lock_opens": [&"door", -13.0, 0.6],
+	&"lock_air": [&"door", -10.0, 0.8],
+	&"take_tag": [&"clink", -15.0, 1.1],
+	&"take_plate": [&"clink", -13.0, 0.8],
+	&"out_falls": [&"heavy_step", -9.0, 0.4],
+}
+
 ## A sound for some shots: its name, volume in dB and speed.
 const SHOT_SOUNDS: Dictionary[StringName, Array] = {
 	&"wake/dock_alarm": [&"klaxon", -13.0, 1.0],
@@ -210,8 +225,6 @@ const SHOT_SOUNDS: Dictionary[StringName, Array] = {
 	&"core_arrival/guardian_rises": [&"roar", -10.0, 0.8],
 	&"hangar_arrival/hangar_mouth": [&"door", -10.0, 0.7],
 	&"plaza_arrival/plaza_street_view": [&"door", -10.0, 0.8],
-	&"roof_lock/beach_wide": [&"door", -11.0, 0.55],
-	&"roof_voice/beach_airlock": [&"door", -10.0, 0.7],
 	&"ending_close/glove_in_cage": [&"servo", -9.0, 0.7],
 	&"ending_close/reactor_dims": [&"cage_close", -12.0, 0.8],
 	&"cage_opened/cage_opens": [&"door", -9.0, 0.7],

@@ -26,6 +26,8 @@ var _asides: Array[Vector3] = []
 
 
 func _begin() -> void:
+	_phase = Phase.GOING
+	_index = -1
 	_marks = _step["marks"]
 	_is_any = _step.get("order", &"") == &"any"
 	_is_done.clear()

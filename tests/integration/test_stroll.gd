@@ -90,6 +90,22 @@ func test_whoever_watches_steps_aside() -> void:
 	_teardown()
 
 
+## The same one plays all of them, one after another.
+func test_one_walk_after_another() -> void:
+	await _setup(&"plaza_uncover", Stroll.new())
+	var story: DialogueScript = (_main.get("campaign") as CampaignDirector).model.story
+	for id: StringName in [&"plaza_uncover", &"plaza_street", &"plaza_dawn"] as Array[StringName]:
+		_step = story.steps[story.steps.find_custom(func(one: Dictionary) -> bool: return one["id"] == id)]
+		_ends = 0
+		_said.clear()
+		_acts.clear()
+		_errand.play(_step)
+		await _follow(func() -> bool: return _ends > 0, 150.0)
+		check_eq(_ends, 1, id)
+		_check_done()
+	_teardown()
+
+
 # ---- It can be neither lost nor stuck
 
 func test_whoever_stands_still() -> void:

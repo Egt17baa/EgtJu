@@ -414,6 +414,7 @@ func test_what_a_shot_shows_goes_with_it() -> void:
 
 ## All the shots of the script, each one where it is filmed.
 func test_has_the_shots_of_the_story() -> void:
+	TestLevel.enter_where_missing(tree.root)
 	var story: DialogueScript = CampaignModel.new().story
 	var wanted: Dictionary[StringName, Array] = {}
 	for step: Dictionary in story.steps:
@@ -432,7 +433,7 @@ func test_has_the_shots_of_the_story() -> void:
 				if not wanted.has(place):
 					wanted[place] = []
 				wanted[place].append([shot["id"], ending])
-	check_eq(wanted.size(), 4, "the story goes through all the places")
+	check_eq(wanted.size(), 7, "the story goes through all the places")
 	for title: StringName in wanted:
 		await _setup(title)
 		for entry: Array in wanted[title]:
@@ -446,28 +447,47 @@ func test_has_the_shots_of_the_story() -> void:
 		_level.end_shots()
 		check_eq(_level.shot(&"nothing"), Transform3D.IDENTITY, "unknown shots are the identity")
 		_teardown()
+	TestLevel.leave()
 
 
 ## Where the player starts, where they have to go and where someone waits for them.
 func test_every_place_of_the_script_can_be_reached() -> void:
+	TestLevel.enter_where_missing(tree.root)
 	var story: DialogueScript = CampaignModel.new().story
 	var tried: int = 0
+	# A walk without a start goes on from where the one before ended.
+	var before: Vector3 = Vector3.INF
+	var last_title: StringName = &""
 	for step: Dictionary in story.steps:
 		if step["type"] not in [&"truce", &"marks"]:
 			continue
-		await _setup(step.get("level", story.chapter_level(step["chapter"])))
-		var start: Vector3 = Vector3(step["start"][0], 0.0, step["start"][1])
+		var title: StringName = step.get("level", story.chapter_level(step["chapter"]))
+		if title != last_title:
+			before = Vector3.INF
+		last_title = title
+		await _setup(title)
+		var start: Vector3 = _named(step["start"]) if step.has("start") else before if before.is_finite() \
+				else _level.player_start().origin
+		check(start.is_finite(), "%s: its start is somewhere" % step["id"])
 		var ground: WalkGrid = WalkGrid.new(_level.get_world_3d().direct_space_state, start, 0.5)
 		check(not _hits_solid(start, 0.4), "%s: the player fits at the start" % step["id"])
-		var places: Array = (step["marks"] as Array).map(func(mark: Dictionary) -> Array: return mark["place"]) \
+		var places: Array = (step["marks"] as Array).map(func(mark: Dictionary) -> Variant: return mark["place"]) \
 				if step.has("marks") else [step["place"]]
-		for place: Array in places:
-			var at: Vector3 = Vector3(place[0], 0.0, place[1])
+		for place: Variant in places:
+			var at: Vector3 = _named(place)
+			check(at.is_finite(), "%s: %s is somewhere" % [step["id"], place])
 			check(not _hits_solid(at, 0.4 if step.has("marks") else Walker.RADIUS), "%s: %s is free" % [step["id"], place])
 			check(ground.is_near(at, 2), "%s: the way to %s" % [step["id"], place])
 			tried += 1
+			before = at
 		_teardown()
-	check(tried >= 10, "all of them")
+	TestLevel.leave()
+	check(tried >= 30, "all of them: %d" % tried)
+
+
+## A point of the script: two numbers, or a name that the place knows.
+func _named(place: Variant) -> Vector3:
+	return Vector3(place[0], 0.0, place[1]) if place is Array else _level.point(place)
 
 
 func test_keeps_to_its_budget() -> void:

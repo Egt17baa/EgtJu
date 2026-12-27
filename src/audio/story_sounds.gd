@@ -29,6 +29,9 @@ func _ready() -> void:
 	if campaign == null:
 		return
 	campaign.changed.connect(_refresh)
+	campaign.changed.connect(_muffle)
+	session.acted.connect(_on_acted)
+	(campaign.errands[&"leap"] as Leap).floated.connect(_on_floated)
 	campaign.cutscene.shot_started.connect(_on_shot_started)
 	campaign.title.covered.connect(func() -> void: audio.play_flat(&"title", -9.0))
 	campaign.upgrade_menu.chosen.connect(func(_id: StringName) -> void: audio.play_flat(&"upgrade", -12.0))
@@ -68,6 +71,23 @@ func _refresh(is_new: bool = false) -> void:
 	else:
 		_leave()
 		audio.music.change(Score.endless(session.director.wave))
+
+
+## While its loudspeaker is covered, ECO is heard through it.
+func _muffle() -> void:
+	audio.speech.muffled.assign([&"eco"] if campaign.is_muffled() else [])
+
+
+func _on_acted(id: StringName) -> void:
+	_muffle()
+	if Score.ACT_SOUNDS.has(id):
+		var about: Array = Score.ACT_SOUNDS[id]
+		audio.play_flat(about[0], about[1], about[2])
+
+
+## With nothing to hold them, there is no music either.
+func _on_floated(is_on: bool) -> void:
+	audio.music.change(&"hush" if is_on else Score.STEPS.get(_step, &"silence"))
 
 
 func _leave() -> void:

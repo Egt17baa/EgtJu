@@ -1,0 +1,425 @@
+extends TestCase
+## The story in its new places: what the director brings to each step, where a game that comes back
+## goes on, and what a fight, a shot and an ending have of their own there.
+
+const TICK: float = 1.0 / 60.0
+
+var _settings_data: SettingsData
+var _settings_path: String
+var _path: String = "user://test_long_story_%d.cfg" % OS.get_process_id()
+var _main: Node
+var _campaign: CampaignDirector
+var _session: GameSession
+var _player: Player
+var _vortex: Vortex
+var _hud: Hud
+var _answers: Dictionary[StringName, StringName] = {}
+
+
+func _setup() -> void:
+	TestLevel.enter()
+	_answers = {&"farewell": &"stay", &"seat": &"together", &"suspicion": &"tell", &"truce": &"listen", &"name": &"same"}
+	_settings_data = Settings.data
+	_settings_path = Settings.path
+	Settings.path = "user://test_long_story_settings_%d.cfg" % OS.get_process_id()
+	Settings.data = SettingsData.new()
+	Settings.data.hands_asked = true
+	await _start()
+
+
+func _start() -> void:
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_main.set("campaign_path", _path)
+	_campaign = _main.get("campaign")
+	_session = _main.get_node("World/GameSession")
+	_player = _main.get_node("World/Player")
+	_vortex = _main.get_node("World/Vortex")
+	_hud = _main.get_node("UI/Hud")
+	_session.record_path = "user://test_long_story_record_%d.cfg" % OS.get_process_id()
+	tree.root.add_child(_main)
+	await _until(func() -> bool: return _main.get("is_loaded"), 60)
+
+
+func _teardown() -> void:
+	tree.paused = false
+	Engine.time_scale = 1.0
+	if _campaign.is_active():
+		# The weight of a place is of the whole physics, which the next test shares.
+		_campaign.leave()
+	await tree.process_frame
+	_main.free()
+	# What was being loaded for the next step would stay in the memory. As in test_campaign.gd.
+	for level: String in ["reactor", "dock", "cargo_deck", "outside"] as Array[String]:
+		for path: String in Level._paths(level):
+			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				ResourceLoader.load_threaded_get(path)
+	TestLevel.leave()
+	Settings.data = _settings_data
+	Settings.apply()
+	Settings.set_process(false)
+	for path: String in [Settings.path, _path, "user://test_long_story_record_%d.cfg" % OS.get_process_id()] as Array[String]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	Settings.path = _settings_path
+
+
+## As if the game had been closed there: from the menu, with "Continuar".
+func _continue_at(id: StringName, ending: StringName = &"close") -> void:
+	var model: CampaignModel = CampaignModel.new()
+	var taken: UpgradeModel = UpgradeModel.new()
+	while model.current()["id"] != id:
+		var step: Dictionary = model.current()
+		if step["type"] == &"choice":
+			model.choose(ending)
+		elif step["type"] in CampaignModel.QUESTION_TYPES:
+			model.answer(_answers[step["id"]])
+		else:
+			model.advance()
+	# The same checkpoint is not saved twice: from another one, with these answers.
+	_campaign.data.record(CampaignModel.new(), taken)
+	_campaign.data.record(model, taken)
+	_main.call("go_to_menu")
+	(_main.get("menu") as MainMenu).continue_pressed.emit()
+	for i: int in 200:
+		if not _campaign.title.is_blocking():
+			break
+		_campaign.title.skip()
+		await tree.process_frame
+	await _ticks(2)
+	check_eq(_step(), id, "it goes on there")
+
+
+func _step() -> StringName:
+	return _campaign.model.current().get("id", &"")
+
+
+func _place() -> TestLevel:
+	return _session.arena as TestLevel
+
+
+func _ticks(count: int) -> void:
+	for i: int in count:
+		await tree.physics_frame
+
+
+func _until(is_over: Callable, most: int) -> void:
+	for i: int in most:
+		if is_over.call():
+			return
+		await tree.physics_frame
+
+
+func _far(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+# ---- Where a game goes on
+
+func test_each_step_goes_on_where_the_one_before_ended() -> void:
+	await _setup()
+	var stands: Dictionary[StringName, StringName] = {&"tow_container": &"gate_02", &"tow_engine_1": &"container_to",
+		&"tow_engine_2": &"engine_half", &"hangar_2": &"engine_to", &"hangar_back": &"line_home", &"plaza_house": &"nela_door",
+		&"leap_back_1": &"field_start", &"roof_2": &"land_1", &"leap_back_2": &"land_1", &"roof_3": &"land_2", &"leap_home": &"land_2"}
+	for id: StringName in stands:
+		await _continue_at(id)
+		var at: Vector3 = _place().point(stands[id])
+		check(_far(_player.global_position, at) < 3.5, "%s: at %s, and not at %s" % [id, _player.global_position, at])
+		check(_place().is_story, "%s: the place knows that it is a story" % id)
+		check(_campaign.has_control(), "%s: they have the control" % id)
+	await _teardown()
+
+
+func test_the_place_is_as_the_steps_before_left_it() -> void:
+	await _setup()
+	await _continue_at(&"tow_engine_2")
+	check_eq(_place().restored.has(&"container_placed") and _place().restored.has(&"engine_half"), true, "what was towed stays there")
+	check(not _place().restored.has(&"engine_on"), "and what comes later has not happened")
+	await _continue_at(&"plaza_house")
+	check(_place().restored.has(&"uncover"), "uncovered")
+	check(not _campaign.is_muffled(), "so ECO is heard well")
+	await _continue_at(&"plaza_uncover")
+	check(_campaign.is_muffled(), "and not before")
+	check_eq((_main.get_node("World/Audio") as AudioDirector).speech.muffled,
+			[&"eco"] as Array[StringName])
+	_session.begin_act(&"uncover")
+	check(not _campaign.is_muffled(), "until somebody does it")
+	await _teardown()
+
+
+func test_retrying_puts_everything_back() -> void:
+	await _setup()
+	await _continue_at(&"tow_engine_1")
+	var engine: Node3D = _place().tow_load(&"engine")
+	var from: Vector3 = engine.global_position
+	_player.teleport(from + Vector3(0, 0, 2.9))
+	await _ticks(5)
+	_player.teleport(_place().point(&"empty_pad"))
+	await _ticks(120)
+	check(_far(engine.global_position, from) > 0.5, "it was on its way")
+	_main.call("retry")
+	await _ticks(3)
+	check_eq(_step(), &"tow_engine_1")
+	check(_far(engine.global_position, from) < 0.1, "from where it was")
+	check(_vortex.can_take, "with the glove free")
+	_main.call("go_to_menu")
+	await _ticks(3)
+	check(_campaign.errand() == null, "nothing is left of it in the menu")
+	check(_place() == null or not _place().is_story, "nor in the place")
+	check_eq(_player.speed_limit, INF)
+	await _teardown()
+
+
+## In the rock they weigh less and walk slowly, and nowhere else.
+func test_each_place_has_its_weight() -> void:
+	await _setup()
+	await _continue_at(&"roof_chairs")
+	check_eq(_player.ground_limit, 5.0)
+	check_near(_player.get_gravity().y, -9.8 * 0.35, 0.1, "little weight")
+	check(Enemy.fall < 0.6, "also for the enemies")
+	_main.call("go_to_menu")
+	_session.go_to(&"cargo_deck")
+	await _continue_at(&"cargo_1")
+	check_eq(_player.ground_limit, INF)
+	check_near(_player.get_gravity().y, -9.8, 0.1)
+	check_eq(Enemy.fall, 1.0)
+	await _teardown()
+
+
+# ---- The line
+
+func test_the_line_is_there_in_the_rest_of_the_steps() -> void:
+	await _setup()
+	for id: StringName in [&"hangar_search", &"hangar_1", &"hangar_back"] as Array[StringName]:
+		await _continue_at(id)
+		_player.teleport(_place().point(&"line") + Vector3(0, 0, -4))
+		await _ticks(3)
+		check(_player.tide.z > 1.0, "%s: it pushes back: %s" % [id, _player.tide])
+	await _continue_at(&"hangar_line")
+	_player.teleport(_place().point(&"line") + Vector3(0, 0, -4))
+	await _ticks(3)
+	check_eq(_player.tide, Vector3.ZERO, "but in its own step, which pulls more")
+	await _teardown()
+
+
+func test_nobody_fights_beyond_the_line() -> void:
+	await _setup()
+	await _continue_at(&"hangar_2")
+	var line: float = _place().point(&"line").z
+	var seen: Dictionary[int, bool] = {}
+	for i: int in 60 * 40:
+		await tree.physics_frame
+		_session.health.current = 100.0
+		for enemy: Enemy in _session.enemies.duplicate() as Array[Enemy]:
+			if enemy is Walker:
+				check(enemy.global_position.z > line - 1.0, "at %s" % enemy.global_position)
+			if not seen.has(enemy.get_instance_id()):
+				seen[enemy.get_instance_id()] = true
+			elif i % 240 == 0:
+				enemy.hit(1000.0, Vector3.ZERO)
+		if _step() != &"hangar_2":
+			break
+	check(seen.size() >= 5, "they came: %d" % seen.size())
+	await _teardown()
+
+
+# ---- A fight in a part of the place
+
+func test_the_first_ones_are_already_standing_there() -> void:
+	await _setup()
+	await _continue_at(&"roof_1")
+	await _ticks(6)
+	var posts: Array = _campaign.model.current()["from"]
+	check_eq(posts.size(), 3)
+	check_eq(_session.enemies.size(), 3, "those and no others")
+	for i: int in mini(posts.size(), _session.enemies.size()):
+		var enemy: Enemy = _session.enemies[i]
+		check(_far(enemy.global_position, _place().point(posts[i])) < 1.5, "%s at %s" % [posts[i], enemy.global_position])
+		check(enemy.global_position.y < Walker.CENTER + 0.4, "on its feet: %.1f" % enemy.global_position.y)
+	check(_place().acts.has(&"guards_fight"), "and the ones that were only to be seen are gone")
+	check(not _place().acts.has(&"out_falls"), "not yet")
+	for i: int in 60 * 30:
+		await tree.physics_frame
+		_session.health.current = 100.0
+		if _place().acts.has(&"out_falls") or _step() != &"roof_1":
+			break
+		if i % 60 == 0:
+			for enemy: Enemy in _session.enemies.duplicate() as Array[Enemy]:
+				enemy.hit(1000.0, Vector3.ZERO)
+	check(_place().acts.has(&"out_falls"), "with the second wave")
+	await _teardown()
+
+
+func test_nobody_leaves_the_part_where_they_fight() -> void:
+	await _setup()
+	for id: StringName in [&"roof_1", &"roof_2", &"roof_3"] as Array[StringName]:
+		await _continue_at(id)
+		await _ticks(6)
+		var area: StringName = _campaign.model.current()["area"]
+		var outline: PackedVector2Array = _place().area(area)
+		check(Geometry2D.is_point_in_polygon(Vector2(_player.global_position.x, _player.global_position.z), outline), "%s: they are in it" % id)
+		check(_place().get("_gathered") != null, "%s: closed" % area)
+		_player.set_physics_process(true)
+		_main.set_physics_process(false)
+		_player.intent = PlayerIntent.new()
+		_player.intent.move = Vector2.UP
+		for turn: int in 8:
+			_player.look_yaw = turn * TAU / 8.0
+			for i: int in 150:
+				await tree.physics_frame
+				_session.health.current = 100.0
+			check(Geometry2D.is_point_in_polygon(Vector2(_player.global_position.x, _player.global_position.z), outline), "%s: nor out of it, at %s" % [id, _player.global_position])
+			for enemy: Enemy in _session.enemies:
+				if enemy is Walker:
+					check(Geometry2D.is_point_in_polygon(Vector2(enemy.global_position.x, enemy.global_position.z), outline), "%s: a walker at %s" % [id, enemy.global_position])
+		_main.set_physics_process(true)
+		check(not Debris.active.is_empty(), "with something to launch")
+		for i: int in 60 * 60:
+			await tree.physics_frame
+			_session.health.current = 100.0
+			if _step() != id:
+				break
+			if i % 30 == 0:
+				for enemy: Enemy in _session.enemies.duplicate() as Array[Enemy]:
+					enemy.hit(1000.0, Vector3.ZERO)
+		check(_step() != id, "%s: it ends" % id)
+		check(_place().get("_gathered") == null, "%s: and then it is open" % area)
+		check(not _session.is_supplied, "nor does the place give more")
+	await _teardown()
+
+
+# ---- What a shot points at
+
+func test_a_shot_points_at_each_thing() -> void:
+	await _setup()
+	await _continue_at(&"upgrade_plaza")
+	_campaign.call("_next")
+	check_eq(_step(), &"house_41")
+	var things: Array[Vector3] = []
+	for i: int in 60 * 60:
+		if _step() != &"house_41":
+			break
+		await tree.process_frame
+		if _campaign.pointer.visible and (things.is_empty() or things.back() != _campaign.pointer.global_position):
+			things.append(_campaign.pointer.global_position)
+	check_eq(things, [_place().point(&"bed"), _place().point(&"socket"), _place().point(&"message")] as Array[Vector3])
+	await _ticks(2)
+	check(not _campaign.pointer.visible, "and nothing afterwards")
+	await _teardown()
+
+
+# ---- The round, and the endings
+
+func test_the_guardian_does_not_stop_who_walks_around_it() -> void:
+	await _setup()
+	await _continue_at(&"round")
+	var guardian: Guardian = _session.guardian
+	check(guardian != null, "it is there")
+	_player.set_physics_process(true)
+	_main.set_physics_process(false)
+	_player.teleport(guardian.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 7))
+	_player.look_yaw = 0.0
+	_player.intent = PlayerIntent.new()
+	_player.intent.move = Vector2(0, 1)
+	await _ticks(100)
+	_player.intent = PlayerIntent.new()
+	check(_player.global_position.z < guardian.global_position.z + 1.0, "through it: %s" % _player.global_position)
+	_main.set_physics_process(true)
+	await _teardown()
+
+
+## Once it is in the cage nobody wears it, also after closing the game.
+func test_the_glove_never_comes_back() -> void:
+	await _setup()
+	await _continue_at(&"close_shift")
+	check(_player.has_glove, "still")
+	await _continue_at(&"close_walk")
+	check(not _player.has_glove and not _vortex.can_take, "gone")
+	var steps: Array[StringName] = []
+	for i: int in 60 * 240:
+		if not _campaign.is_active():
+			break
+		check(not _player.has_glove or _campaign.model.is_finished, "in %s" % _step())
+		if steps.is_empty() or steps.back() != _step():
+			steps.append(_step())
+		var walk: Errand = _campaign.errand()
+		if walk != null and _hud.goal.is_finite():
+			_player.teleport(_hud.goal * Vector3(1, 0, 1))
+		elif _campaign.model.current().get("type", &"") == &"credits":
+			_campaign.credits.go_back()
+		elif i % 90 == 0:
+			_campaign.box.skip()
+		await tree.physics_frame
+	check_eq(steps, [&"close_walk", &"close_ship", &"credits", &"epilogue"] as Array[StringName])
+	await _teardown()
+
+
+func test_who_goes_in_the_capsule() -> void:
+	await _setup()
+	for alone: bool in [false, true] as Array[bool]:
+		_answers[&"seat"] = &"alone" if alone else &"together"
+		await _continue_at(&"release_run", &"release")
+		var acts: Array[StringName] = []
+		_campaign.call("_next")
+		await _until(func() -> bool: return _session.is_at(&"outside"), 600)
+		acts.assign(_campaign.get("_acts"))
+		check_eq(acts.has(&"speaker_on_seat"), not alone, "the other seat")
+		check(acts.has(&"bees_aboard"), "and some bees")
+		check_eq(_session.arena.find_children("*", "Stowaways", false, false).size(), 1, "only once")
+	await _teardown()
+
+
+# ---- With a gamepad
+
+## The new steps from their start to the next one, only with the left stick, in the story itself.
+func test_all_that_is_walked_with_a_gamepad() -> void:
+	await _setup()
+	for id: StringName in [&"hangar_search", &"tow_container", &"hangar_line", &"plaza_uncover", &"bees", &"leap_out", &"leap_home"] as Array[StringName]:
+		await _continue_at(id)
+		var bot: GoalPlayer = GoalPlayer.new()
+		bot.player = _player
+		bot.vortex = _vortex
+		bot.session = _session
+		bot.hud = _hud
+		tree.root.add_child(bot)
+		for i: int in 60 * 120:
+			if _step() != id:
+				break
+			_push_stick(bot.poll(TICK).move)
+			await tree.physics_frame
+		_push_stick(Vector2.ZERO)
+		bot.free()
+		check(_step() != id, "%s: done, at %s" % [id, _player.global_position])
+	await _teardown()
+
+
+func _push_stick(way: Vector2) -> void:
+	for axis: Array in [[JOY_AXIS_LEFT_X, way.x], [JOY_AXIS_LEFT_Y, -way.y]] as Array[Array]:
+		var event: InputEventJoypadMotion = InputEventJoypadMotion.new()
+		event.axis = axis[0]
+		event.axis_value = axis[1]
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+# ---- Old games
+
+## A game of 0.4 goes on in its step, and everything new that comes after it can be played.
+func test_a_game_of_before_goes_on() -> void:
+	await _setup()
+	for id: StringName in [&"wake", &"farewell", &"deck_arrival", &"upgrade_3", &"core_arrival", &"guardian", &"final_choice"] as Array[StringName]:
+		var file: FileAccess = FileAccess.open(_path, FileAccess.WRITE)
+		file.store_string("[campaign]\nversion=1\nendless_unlocked=true\nending=\"\"\nstep=\"%s\"\n" % id
+				+ "upgrade_capacity=0\nupgrade_wide_magnet=0\nupgrade_double_launch=0\nupgrade_blast=0\nupgrade_tough_shield=0\n"
+				+ "upgrade_repair=0\nupgrade_fast_legs=0\nupgrade_late_overload=0\n")
+		file.close()
+		_campaign.data.load_file()
+		_main.call("go_to_menu")
+		check(_campaign.can_retry(), "%s: there is something to go on with" % id)
+		_main.call("continue_campaign")
+		for i: int in 200:
+			if not _campaign.title.is_blocking():
+				break
+			_campaign.title.skip()
+			await tree.process_frame
+		check_eq(_step(), id)
+	await _teardown()

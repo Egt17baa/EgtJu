@@ -42,6 +42,15 @@ func test_from_the_choice_to_the_credits() -> void:
 			await _frames(60)
 			check_eq(_step(), StringName("ending_" + ending), "%s: the last gesture does not skip the scene" % name)
 			await _skip()
+			if ending == &"close":
+				# One more walk, without the glove.
+				check_eq(_step(), &"close_walk", name)
+				check(_campaign.has_control() and not _player.has_glove, "%s: they walk without it" % name)
+				await _follow(func() -> bool: return _step() != &"close_walk", 60.0)
+				check_eq(_step(), &"close_ship", name)
+				await _frames(60)
+				check_eq(_step(), &"close_ship", "%s: nor this one" % name)
+				await _skip()
 			check_eq(_step(), &"credits", name)
 			check_eq(_player.has_glove, ending == &"release", "%s: the glove" % name)
 			_check_clean(name)
@@ -286,7 +295,7 @@ func _follow(condition: Callable, most: float) -> void:
 func _play_for(ticks: int) -> void:
 	for i: int in ticks:
 		if _mode != Mode.BOTH:
-			_bot.play(TICK, _campaign.marks.is_active() and not tree.paused)
+			_bot.play(TICK, (_campaign.marks.is_active() or _campaign.errand() != null) and not tree.paused)
 		await tree.physics_frame
 
 

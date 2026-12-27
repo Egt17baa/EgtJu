@@ -172,7 +172,9 @@ func _physics_process(delta: float) -> void:
 	player.show_health(health.current / HealthModel.MAX)
 	_settling -= 1
 	if _settling == 0:
-		# Now, behind the title, and not when the first enemy comes.
+		# Now, behind the title, and not when the first enemy comes. Nor from before, if somebody
+		# asked too early.
+		_ground = null
 		ground()
 	if is_over or is_waiting:
 		return
@@ -424,6 +426,12 @@ func ground() -> WalkGrid:
 func survey_from(at: Vector3) -> void:
 	_ground_from = at
 	_ground = null
+	_settling = SETTLE_TICKS
+
+
+## The physics knows this place, and with it where one can walk.
+func is_settled() -> bool:
+	return _settling <= 0
 
 
 ## The same for the miniboss, which needs more room.
@@ -641,7 +649,7 @@ func _post() -> Vector3:
 func _supply(delta: float) -> void:
 	var is_boss_here: bool = (guardian != null and guardian in enemies) \
 			or enemies.any(func(enemy: Enemy) -> bool: return enemy is Miniboss)
-	if not is_boss_here and not is_supplied:
+	if not (is_boss_here or is_supplied) or not is_settled():
 		return
 	_supply_time -= delta
 	if _supply_time > 0.0:
