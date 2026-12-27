@@ -772,6 +772,91 @@ func test_it_is_a_machine_of_its_own() -> void:
 
 
 ## The hits fall where they did: it is as large as the robot whose skeleton moves it.
+## In all that it does, as it stands and with its arms closed: the bar of each arm comes out of its cylinder and gets to
+## its fist, and nothing goes through the floor.
+func test_it_stays_in_one_piece() -> void:
+	await _setup()
+	var boss: Miniboss = _boss_aside()
+	boss.set_physics_process(false)
+	var skin: MeshInstance3D = boss.get("_skin")
+	var skeleton: Skeleton3D = skin.get_parent()
+	var animator: AnimationPlayer = boss.get("_animator")
+	var turret: TurretAim = boss.get("_turret")
+	var points: Dictionary[int, PackedVector3Array] = _points_by_bone(skin.mesh)
+	var worst: Dictionary[String, float] = {"off": 0.0, "out": -INF, "short": 0.0, "poses": 0.0}
+	var arms: RamArms = skeleton.find_children("*", "RamArms", false, false)[0]
+	# Only then are the bones where they are drawn.
+	arms.modification_processed.connect(func() -> void: _measure(skeleton, points, worst))
+	for title: String in ["Idle-cycle", "Walk-cycle", "TurnLeft-cycle", "TurnRight-cycle", "Damage_heavy", "Damage_take1", "Damage_take2"] as Array[String]:
+		animator.play(title, 0.0)
+		animator.speed_scale = 0.0
+		for i: int in 16:
+			animator.seek(animator.get_animation(title).length * i / 16.0, true)
+			for guard: float in [0.0, 0.5, 1.0] as Array[float]:
+				turret.guard = guard
+				await tree.process_frame
+	check(worst["poses"] > 300.0, "%d poses" % worst["poses"])
+	check(worst["off"] < 0.02, "the bar is in the line of the cylinder and the fist: %.3f m off" % worst["off"])
+	check(worst["out"] < -0.2, "it never leaves the cylinder: %.2f m from its mouth" % worst["out"])
+	check(worst["short"] < 0.12, "and gets to the fist: %.2f m" % worst["short"])
+	for part: String in ["-Hand", "-Shield", "-RearFoot"] as Array[String]:
+		check(worst[part] > -0.05, "%s: %.2f m from the floor" % [part, worst[part]])
+	_teardown()
+
+
+func _measure(skeleton: Skeleton3D, points: Dictionary[int, PackedVector3Array], worst: Dictionary[String, float]) -> void:
+	var moved: Callable = func(title: String) -> Transform3D:
+		var bone: int = skeleton.find_bone(title)
+		return skeleton.get_bone_global_pose(bone) * skeleton.get_bone_global_rest(bone).affine_inverse()
+	worst["poses"] += 1.0
+	for side: String in RamArms.SIDES:
+		var mirror: Vector3 = Vector3(1.0 if side == "L" else -1.0, 1.0, 1.0)
+		var arm: Transform3D = moved.call(side + "-Arm")
+		var shoulder: Vector3 = arm * (RamArms.SHOULDER * mirror)
+		var way: Vector3 = arm.basis * ((RamArms.FIST - RamArms.SHOULDER) * mirror).normalized()
+		var fist: Vector3 = (moved.call(side + "-Hand") as Transform3D) * (RamArms.FIST * mirror) - shoulder
+		var bar: Transform3D = moved.call(String(RamArms.bar_bone(side)))
+		var from: float = INF
+		var to: float = -INF
+		worst["off"] = maxf(worst["off"], (fist - way * fist.dot(way)).length())
+		for point: Vector3 in points[skeleton.find_bone(RamArms.bar_bone(side))]:
+			var at: Vector3 = bar * point - shoulder
+			from = minf(from, at.dot(way))
+			to = maxf(to, at.dot(way))
+			# With the bars of its two pistons.
+			worst["off"] = maxf(worst["off"], (at - way * at.dot(way)).length() - 0.35)
+		worst["out"] = maxf(worst["out"], from - RamArms.MOUTH)
+		worst["short"] = maxf(worst["short"], absf(to - fist.length()))
+		for part: String in ["-Hand", "-Shield", "-RearFoot"] as Array[String]:
+			var low: Transform3D = moved.call(side + part)
+			for point: Vector3 in points[skeleton.find_bone(side + part)]:
+				worst[part] = minf(worst.get(part, INF), (low * point).y)
+
+
+## Of its vertices as they are at rest, those furthest out: the others cannot get further.
+func _points_by_bone(mesh: Mesh) -> Dictionary[int, PackedVector3Array]:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var all: Dictionary[int, PackedVector3Array] = {}
+	for i: int in vertices.size():
+		if bones[i * 4] not in all:
+			all[bones[i * 4]] = PackedVector3Array()
+		all[bones[i * 4]].append(vertices[i])
+	var outer: Dictionary[int, PackedVector3Array] = {}
+	for bone: int in all:
+		outer[bone] = PackedVector3Array()
+		for x: int in [-1, 0, 1] as Array[int]:
+			for y: int in [-2, -1, 0, 1, 2] as Array[int]:
+				for z: int in [-1, 0, 1] as Array[int]:
+					var far: Vector3 = all[bone][0]
+					for point: Vector3 in all[bone]:
+						if point.dot(Vector3(x, y, z)) > far.dot(Vector3(x, y, z)):
+							far = point
+					outer[bone].append(far)
+	return outer
+
+
 func test_it_fills_what_is_hit() -> void:
 	await _setup()
 	var boss: Miniboss = _boss()
@@ -848,6 +933,46 @@ func test_its_motor_opens_when_it_does() -> void:
 	await _until(func() -> bool: return boss.is_guarding(), 600)
 	await _ticks(40)
 	check(vent.call() < 0.05, "closed again: %.2f" % vent.call())
+	_teardown()
+
+
+## What is about to strike is what burns the most: its rams, or its gun.
+func test_the_arm_that_strikes_is_the_one_that_warns() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var skin: MeshInstance3D = boss.get("_skin")
+	await _attack(boss, Miniboss.Attack.SLAM)
+	check_near(skin.get_instance_shader_parameter(&"shoots") as float, 0.0, 0.001, "its rams")
+	await _until(func() -> bool: return boss.state == Walker.State.WALKING, 400)
+	boss.begin(Miniboss.Attack.SWEEP)
+	check_near(skin.get_instance_shader_parameter(&"shoots") as float, 1.0, 0.001, "its gun")
+	_teardown()
+
+
+## Its armour goes first, whole. Its hull is left where it was, with what burns inside, that goes the last.
+func test_its_core_is_the_last_to_go() -> void:
+	await _setup()
+	var vfx: VfxDirector = _main.get_node("World/Vfx")
+	var ember: MeshInstance3D = vfx.get("_ember")
+	for i: int in 2:
+		var boss: Miniboss = _boss()
+		boss.global_position = Vector3(0, 0.02 + boss.CENTER * boss.size, -8)
+		await _ticks(2)
+		var before: int = vfx.wreckage.count()
+		check(not ember.visible, "nothing burns yet")
+		boss.hit(99999.0, _player.global_position)
+		var parts: int = vfx.wreckage.count() - before
+		check(parts >= 11, "%d pieces" % parts)
+		await _ticks(20)
+		check(ember.is_visible_in_tree(), "still burning")
+		check(ember.global_position.distance_to(Vector3(0, 1.5, -8)) < 3.0, "in its hull: %s" % ember.global_position)
+		if i == 0:
+			await _until(func() -> bool: return not ember.visible, 240)
+			check(not ember.visible, "and then it bursts")
+		else:
+			# A new game takes it away.
+			_session.restart()
+			check(not ember.visible, "nothing of the last game")
 	_teardown()
 
 

@@ -21,7 +21,7 @@ signal phase_changed(phase: int)
 signal opened(is_open: bool)
 ## Enough hits in a row on the heart have stopped it.
 signal staggered(position: Vector3)
-## A part of it has come off: which piece, where it was, with its size, and how many.
+## A part of it has come off: which piece, where it was, and how many.
 signal torn(piece: StringName, from: Transform3D, count: int)
 
 enum State { STAGED, RISING, RESTING, CHARGING, ATTACKING, CHANGING, VENTING, COOLING, STAGGERED, FALLEN }
@@ -30,9 +30,12 @@ enum Attack { VOLLEY, STRIKES, STORM, STOMP }
 enum Joint { HIPS_Y, HIPS_PITCH, HIPS_ROLL, CHEST_PITCH, CHEST_ROLL, CHEST_YAW, HEAD_PITCH, HEAD_YAW,
 		ARM_L_PITCH, ARM_L_SPREAD, ARM_L_LIFT, ARM_R_PITCH, ARM_R_SPREAD, ARM_R_LIFT, STEP, OPEN, DROOP }
 
-const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/guardian.res")
-const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/guardian_shadow.res")
-# Its skeleton, which tools/build_enemies.gd follows too. It looks at +Z, with the floor
+## What each thing that it does strikes with, for guardian.gdshader: its hands, its cannons or its heart.
+enum Weapon { HANDS, CANNONS, HEART }
+
+const MESH: Mesh = preload("res://assets/vortice/characters/guardian.res")
+const SHADOW: Mesh = preload("res://assets/vortice/characters/guardian_shadow.res")
+# Its skeleton, which tools/assetlib/guardian.py follows too. It looks at +Z, with the floor
 # at y = 0. Each bone: name, parent and pivot.
 const BONES: Array[Array] = [
 	["hips", -1, Vector3(0, 2.3, -0.6)],
@@ -56,6 +59,23 @@ const PETAL_SCALES: Array[float] = [1.4, 1.2, 1.0, 0.9, 1.0, 1.2, 1.4]
 const PETAL_RADIUS: float = 1.0
 ## Turn of a plate from open to closed.
 const PETAL_FOLD: float = PI / 2.0 + 0.42
+
+## What turns, opens or closes on its own, only to be seen: name, parent and pivot. In the skeleton they come after the
+## petals.
+const LIMBS: Array[Array] = [
+	["ring", 1, CORE],
+	["hatch_l", 7, Vector3(2.05, 6.25, -0.86)],
+	["hatch_r", 8, Vector3(-2.05, 6.25, -0.86)],
+	["grip_l", 3, Vector3(3.15, 0.72, 1.12)],
+	["grip_r", 4, Vector3(-3.15, 0.72, 1.12)],
+]
+## How fast the ring of its heart turns, in radians per second, at rest and while it warns. How far the covers of its
+## cannons open, and in how long; and how far its fingers close when it raises its arms.
+const RING_SPEEDS: Vector2 = Vector2(0.35, 3.2)
+const RING_RATE: float = 4.0
+const HATCH_ANGLE: float = -1.15
+const HATCH_SECONDS: float = 0.3
+const GRIP_ANGLE: float = 0.85
 
 const HEALTH: float = 1650.0
 ## Of its health, in which the second and the third phase start.
@@ -145,13 +165,9 @@ const RESTS: Array[float] = [2.0, 1.7, 1.2]
 const VOLLEY_SHOTS: Array[int] = [8, 5, 8]
 const STRIKES: Array[int] = [2, 5, 3]
 
-## What it has lost at the start of each phase, and once it has fallen: the bone that held
-## it, the pieces that come out of it, and how large they are.
+## What it has lost at the start of each phase, and once it has fallen: the bone that held it, that gives its name to the
+## piece that falls.
 const LOSSES: Array[Array] = [[], [&"plate_l"], [&"plate_r", &"pack_l"], [&"pack_r"]]
-const LOST_PIECES: Dictionary[StringName, StringName] = {
-	&"plate_l": &"plate", &"plate_r": &"plate", &"pack_l": &"tank", &"pack_r": &"tank",
-}
-const LOST_SCALE: Dictionary[StringName, float] = {&"plate": 1.55, &"tank": 2.1}
 const MARK_SCALE: float = 2.2
 
 ## Stiffness of each joint, and how much it swings back.
@@ -188,6 +204,8 @@ var _pace: float = 0.0
 var _time: float = 0.0
 var _power: float = 1.0
 var _core_power: float = 0.0
+var _warned_of: float = 0.0
+var _vent_heat: float = 0.0
 ## The light of its eyes: 1, or less as it goes out.
 var _life: float = 1.0
 var _is_ending: bool = false
@@ -200,6 +218,10 @@ var _hit_body: AnimatableBody3D
 var _heart: Marker3D = Marker3D.new()
 var _shadow: MeshInstance3D
 var _vents: Array[MeshInstance3D] = []
+## Only what is seen: how far the ring has turned and how fast it does, and how open the covers of its cannons are.
+var _ring_angle: float = 0.0
+var _ring_speed: float = RING_SPEEDS.x
+var _hatch: float = 0.0
 ## Of each cannon.
 var _recoil: Array[float] = [0.0, 0.0]
 
@@ -226,6 +248,28 @@ static func bone_index(title: StringName) -> int:
 		if BONES[i][0] == title:
 			return i
 	return BONES.size() + String(title).trim_prefix("petal_").to_int()
+
+
+## In the order of its skeleton.
+static func bone_names() -> Array[StringName]:
+	var names: Array[StringName] = []
+	for bone: Array in BONES:
+		names.append(StringName(bone[0] as String))
+	for petal: int in PETALS:
+		names.append(StringName("petal_%d" % petal))
+	for limb: Array in LIMBS:
+		names.append(StringName(limb[0] as String))
+	return names
+
+
+## Where all of it would be, for a piece that was there when it came off: see torn.
+static func whole(piece: StringName, from: Transform3D) -> Transform3D:
+	return from.translated_local(-_held_at(StringName(piece.trim_prefix("guardian_"))))
+
+
+## Of a part that it can lose, on its model.
+static func _held_at(title: StringName) -> Vector3:
+	return _pivot(bone_index(title)) + Vector3(0.5 if title.ends_with("_l") else -0.5, 0.0, 0.0)
 
 
 ## From the heart. Its Y goes along the open plate, and its Z ahead.
@@ -326,6 +370,7 @@ func _act(delta: float) -> void:
 			_fall(delta)
 	_set_goals()
 	_move_joints(delta)
+	_move_limbs(delta)
 	_apply_pose()
 	_shine()
 
@@ -415,13 +460,10 @@ func _die() -> void:
 ## Tells what comes off, and where it was.
 func _lose(stage_index: int) -> void:
 	for title: StringName in LOSSES[stage_index]:
-		var bone: int = bone_index(title)
-		if _hide_part(bone):
-			var piece: StringName = LOST_PIECES[title]
-			var side: float = 1.0 if title.ends_with("_l") else -1.0
+		if _hide_part(bone_index(title)):
 			var held: Transform3D = _skeleton.global_transform * _skeleton.get_bone_global_pose(1)
-			var place: Vector3 = held * (_pivot(bone) - _pivot(1) + Vector3(side * 0.5, 0.0, 0.0))
-			torn.emit(piece, Transform3D(held.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * LOST_SCALE[piece]), place), 2)
+			torn.emit(StringName("guardian_" + title),
+					Transform3D(held.basis.orthonormalized(), held * (_held_at(title) - _pivot(1))), 1)
 
 
 ## There is no other way to hide a part of the mesh. False if it was gone.
@@ -441,8 +483,9 @@ func _be_torn() -> void:
 
 
 func _be_whole() -> void:
-	for title: StringName in LOST_PIECES:
-		_skeleton.set_bone_pose_scale(bone_index(title), Vector3.ONE)
+	for titles: Array in LOSSES:
+		for title: StringName in titles:
+			_skeleton.set_bone_pose_scale(bone_index(title), Vector3.ONE)
 	_be_mended()
 
 
@@ -494,12 +537,22 @@ func _begin(attack: Attack) -> void:
 	# A burst against a wall is no attack: what comes from the floor reaches everywhere.
 	_attack = Attack.STRIKES if attack == Attack.VOLLEY and not sees_player else attack
 	_near_time = 0.0
+	_skin.set_instance_shader_parameter(&"weapon", float(_weapon()))
 	_has_stomped = _attack == Attack.STOMP
 	_way.clear()
 	_enter(State.CHARGING)
 	_start_charging(_warning_seconds())
 	if _attack == Attack.STOMP:
 		strike_aimed.emit(_floor(), STOMP_RADIUS, _warning_seconds(), STOMP_DAMAGE)
+
+
+func _weapon() -> Weapon:
+	match _attack:
+		Attack.VOLLEY:
+			return Weapon.CANNONS
+		Attack.STORM:
+			return Weapon.HEART
+	return Weapon.HANDS
 
 
 func _warning_seconds() -> float:
@@ -779,6 +832,14 @@ func _move_joints(delta: float) -> void:
 		_recoil[cannon] *= exp(-RECOIL_RATE * delta)
 
 
+## The ring of its heart turns faster as it warns, and the covers of its cannons open while they vent.
+func _move_limbs(delta: float) -> void:
+	_ring_speed = move_toward(_ring_speed, 0.0 if state == State.FALLEN else RING_SPEEDS.y if _is_charging else RING_SPEEDS.x,
+			RING_RATE * delta)
+	_ring_angle = wrapf(_ring_angle + _ring_speed * delta, 0.0, TAU)
+	_hatch = move_toward(_hatch, 1.0 if state == State.VENTING else 0.0, delta / HATCH_SECONDS)
+
+
 ## Goes to the goal at once.
 func _settle() -> void:
 	for i: int in Joint.size():
@@ -810,6 +871,13 @@ func _apply_pose() -> void:
 		var bone: int = BONES.size() + i
 		var rest: Basis = _skeleton.get_bone_rest(bone).basis
 		_skeleton.set_bone_pose_rotation(bone, (rest * Basis(Vector3.RIGHT, PETAL_FOLD * fold)).get_rotation_quaternion())
+	var first: int = BONES.size() + PETALS
+	_skeleton.set_bone_pose_rotation(first, Quaternion(Vector3.BACK, _ring_angle))
+	var lid: Quaternion = Quaternion(Vector3.RIGHT, HATCH_ANGLE * smoothstep(0.0, 1.0, _hatch))
+	for side: int in 2:
+		_skeleton.set_bone_pose_rotation(first + 1 + side, lid)
+		var raised: float = minf(absf(p[Joint.ARM_L_PITCH if side == 0 else Joint.ARM_R_PITCH]), 1.0)
+		_skeleton.set_bone_pose_rotation(first + 3 + side, Quaternion(Vector3.RIGHT, GRIP_ANGLE * raised))
 	_heart.position = _in_body(_skeleton.get_bone_global_pose(1) * (CORE - _pivot(1)))
 	(_hit_body.get_child(0) as Node3D).position = _heart.position
 	for cannon: int in 2:
@@ -864,6 +932,15 @@ func _shine() -> void:
 		if is_venting:
 			# It cools down as the chance goes by.
 			vent.scale = Vector3.ONE * (lerpf(1.0, 0.55, _state_time / VENTING_SECONDS) + 0.08 * sin(_time * 14.0))
+	var charge: float = clampf(_state_time / _warning_seconds(), 0.0, 1.0) if state == State.CHARGING else float(_is_charging)
+	if charge != _warned_of:
+		_warned_of = charge
+		_skin.set_instance_shader_parameter(&"charge", charge)
+	# They cool down as the chance goes by.
+	var heat: float = lerpf(1.0, 0.45, _state_time / VENTING_SECONDS) if is_venting else 0.0
+	if heat != _vent_heat:
+		_vent_heat = heat
+		_skin.set_instance_shader_parameter(&"vent", heat)
 	if absf(power - _power) > 0.01:
 		_power = power
 		_skin.set_instance_shader_parameter(&"power", power)
@@ -909,6 +986,10 @@ func _build_rig() -> void:
 		var i: int = _skeleton.add_bone("petal_%d" % petal)
 		_skeleton.set_bone_parent(i, 1)
 		_skeleton.set_bone_rest(i, petal_root(petal).translated(CORE - _pivot(1)))
+	for limb: Array in LIMBS:
+		var i: int = _skeleton.add_bone(limb[0])
+		_skeleton.set_bone_parent(i, limb[1])
+		_skeleton.set_bone_rest(i, Transform3D(Basis.IDENTITY, (limb[2] as Vector3) - _pivot(limb[1])))
 	_skeleton.reset_bone_poses()
 	_skeleton.rotation.y = PI
 	_skeleton.position.y = -CENTER
@@ -916,7 +997,9 @@ func _build_rig() -> void:
 	var model: MeshInstance3D = _add_model(_skeleton, MESH, SHADOW)
 	# It moves out of the box of its first pose.
 	model.extra_cull_margin = 3.0
-	model.set_instance_shader_parameter(&"painted", 1.0)
+	model.lod_bias = Miniboss.LOD_BIASES[Settings.data.quality as SettingsData.Quality]
+	for title: StringName in [&"charge", &"vent", &"weapon", &"core_power"] as Array[StringName]:
+		model.set_instance_shader_parameter(title, 0.0)
 	add_child(_heart)
 	for cannon: int in 2:
 		var vent: MeshInstance3D = MeshInstance3D.new()

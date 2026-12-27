@@ -15,6 +15,7 @@ const float HEAT = 3.0;
 /// Of a light of the scale that waits.
 const float ASLEEP = 0.12;
 const float PAINT_LIGHT = 0.1;
+const float PAINT_LIGHT_AFAR = 0.24;
 /// What moves by itself, or goes: as in miniboss.py.
 const int DOORS = 1;
 const int JAW = 2;
@@ -42,6 +43,8 @@ uniform vec3 rim_color : source_color = vec3(0.75, 0.86, 1.0);
 instance uniform float alert = 0.0;
 /// From 0 to 1: how far the warning has got.
 instance uniform float charge = 0.0;
+/// What it strikes with: 0, its rams; 1, its gun.
+instance uniform float shoots = 0.0;
 /// It has just been hit.
 instance uniform float flash = 0.0;
 /// Of its lights: 0 is off.
@@ -52,6 +55,14 @@ instance uniform float plates = 3.0;
 instance uniform float hammer = 0.0;
 /// From 0 to 1: its flaps are open, and what burns inside burns more.
 instance uniform float vent = 0.0;
+
+/// How much a point is of what is about to strike.
+float strikes(vec3 at) {
+	float out_of_hull = abs(at.x);
+	float ram = max(step(0.955, out_of_hull), step(0.84, out_of_hull) * step(0.92, at.z));
+	float gun = step(1.8, at.y) * step(out_of_hull, 0.4) * step(-0.55, at.z);
+	return mix(ram, gun, shoots);
+}
 
 vec3 turned(vec3 from, float angle) {
 	float c = cos(angle);
@@ -68,7 +79,8 @@ void vertex() {
 	} else if (limb == HAMMER) {
 		VERTEX.y += HAMMER_WAY * hammer;
 	} else if (limb == FLAPS) {
-		float which = floor((FLAP_HINGE.y - place.z) / FLAP_HINGE.z + 1.0);
+		// Short of one: where one ends is still its own.
+		float which = floor((FLAP_HINGE.y - place.z) / FLAP_HINGE.z + 0.97);
 		vec3 from = place - vec3(place.x, FLAP_HINGE.x, FLAP_HINGE.y - which * FLAP_HINGE.z);
 		float angle = FLAP_ANGLE * vent;
 		VERTEX += turned(from, angle) - from;
@@ -100,19 +112,25 @@ void fragment() {
 	wear_down(0.8 * (1.0 - is_lamp), -VERTEX.z, albedo, roughness);
 	float shade = orm.r;
 	albedo *= mix(0.55, 1.0, shade);
-	// Its paint burns with the warning too: nothing of it stays blue.
-	albedo = mix(albedo, alert_color * (0.1 + 0.5 * dot(albedo, vec3(0.3, 0.59, 0.11))), alert * 0.85);
+	// Its paint burns with the warning too: nothing of it stays blue. What is about to strike is all fire, and the rest
+	// keeps its volume, in dark red with its edges lit.
+	float striker = strikes(place);
+	float value = dot(albedo, vec3(0.3, 0.59, 0.11));
+	vec3 burning = alert_color * mix(0.03 + 0.3 * value, 0.12 + 0.6 * value, striker);
+	albedo = mix(albedo, burning, alert * 0.94);
 	vec3 color = mix(calm_color, alert_color, alert);
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float outline = mix(0.05, 0.4, smoothstep(4.0, 14.0, -VERTEX.z));
-	vec3 light = rim_color * outline * rim * rim * rim * power * (1.0 - alert);
-	light += alert_color * alert * alert * (0.13 + 0.8 * rim * rim);
+	float afar = smoothstep(4.0, 14.0, -VERTEX.z);
+	vec3 light = rim_color * mix(0.05, 0.85, afar) * rim * rim * rim * power * (1.0 - alert);
+	// Its upper faces burn more than those below.
+	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	light += alert_color * alert * alert * mix(0.02 + 0.07 * shade * (0.4 + 0.6 * up.y) + 0.9 * rim * rim, 0.3 + 0.9 * rim * rim, striker);
 	if (is_lamp > 0.5) {
 		float order = UV2.y;
 		float lit = 1.0;
 		if (order > HEAT) {
 			color = heat_color;
-			lit = (0.75 + 0.15 * sin(TIME * 3.0 + place.y * 9.0)) * (1.0 + 0.8 * vent);
+			lit = (0.75 + 0.15 * sin(TIME * 3.0 + place.y * 9.0)) * (1.0 + 0.8 * vent + 0.7 * afar);
 		} else if (order > EYES) {
 			lit = 1.0 + alert;
 		} else if (order < SCALE) {
@@ -122,10 +140,10 @@ void fragment() {
 	} else {
 		// What burns lights its throat, and more of it with fewer plates over it.
 		float near = max(1.0 - distance(place, vec3(0.0, 1.2, 0.8)) / 0.62, 0.0);
-		light += heat_color * albedo * near * near * (1.2 + 2.0 * vent) * power;
+		light += heat_color * albedo * near * near * (1.2 + 2.0 * vent + 2.2 * afar) * power;
 	}
 	// The rooms are dark: its color must be seen from afar.
-	light += albedo * PAINT_LIGHT * shade * power;
+	light += albedo * mix(PAINT_LIGHT, PAINT_LIGHT_AFAR, afar) * shade * power;
 	light += vec3(0.75, 0.9, 1.0) * flash * (0.03 + 0.4 * rim * rim);
 	show_wounds(place, alert, albedo, metallic, roughness, light);
 	ALBEDO = albedo;

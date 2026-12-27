@@ -29,17 +29,22 @@ void fragment() {
 	float is_lamp = step(0.01, UV2.x);
 	vec3 orm = mix(texture(orm_map, UV).rgb, vec3(1.0, 0.25, 0.0), is_lamp);
 	vec3 albedo = mix(texture(albedo_map, UV).rgb, vec3(0.02), is_lamp) * mix(0.5, 1.0, orm.r);
-	// It keeps its paint, so that it is known; but it is a dead thing.
-	float soot = smoothstep(0.25, 0.85, clouds(place * 1.6 + grain * 19.0));
-	float scratch = smoothstep(0.62, 0.82, clouds(place * vec3(5.0, 17.0, 5.0) + grain * 7.0));
-	albedo = mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 0.8) * 0.8;
+	// It keeps its paint, so that it is known; but it is a dead thing: smoke has blackened a side of it, and the blow has
+	// left thin lines of bare metal.
+	float cloud = clouds(place * 1.6 + grain * 19.0);
+	float soot = smoothstep(0.35, 0.95, clouds(place * 0.9 + grain * 11.0) * 0.8 + clouds(place * 6.0 + grain * 5.0) * 0.25);
+	float scratch = 1.0 - smoothstep(0.0, 0.05, abs(clouds(place * vec3(5.0, 31.0, 5.0) + grain * 7.0) - 0.5));
+	scratch *= smoothstep(0.55, 0.65, clouds(place * 2.7 + grain * 3.0));
+	albedo = mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 0.85) * 0.85;
 	albedo = mix(albedo, vec3(0.34, 0.35, 0.37), 0.7 * scratch);
-	ALBEDO = mix(albedo, vec3(0.018, 0.017, 0.017), 0.08 + 0.8 * soot);
+	ALBEDO = mix(albedo, vec3(0.018, 0.017, 0.017), 0.05 + 0.78 * soot);
 	METALLIC = mix(mix(orm.b, 0.8, scratch), 0.1, soot);
 	ROUGHNESS = mix(max(orm.g, 0.35), 0.9, soot);
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.0 - is_lamp;
 	AO = orm.r;
-	// Only its torn edges are hot, and not for long.
-	EMISSION = vec3(1.0, 0.66, 0.22) * heat * smoothstep(0.55, 0.95, clouds(place * 1.4 + grain * 31.0)) * 1.4;
+	// Only the cracks of the metal are hot, thin and bright, where it has burnt, and not for long: they go red as they cool.
+	float crack = 1.0 - smoothstep(0.0, 0.028, abs(cloud - 0.6));
+	float hot = min(heat * 4.0, 1.0);
+	EMISSION = vec3(1.0, 0.62 * hot, 0.22 * hot * hot) * hot * crack * crack * smoothstep(0.2, 0.6, soot) * 2.5;
 }

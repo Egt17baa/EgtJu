@@ -7,7 +7,7 @@
 They are solids (tools/assetlib/solid.py) that vega.py, gauntlet.py and sentinel.py describe. Here they become
 triangles; tools/build_characters.gd takes away those that are not needed; and here again each vertex gets its normal
 and how much light reaches it, which is what a phone has no time to find out. Of the sentinel all of that, and its small
-detail, go to textures instead: see skins.py; and of the Demoledor, that is in miniboss.py. --draft is faster, and rougher."""
+detail, go to textures instead: see skins.py; and of the two large ones, in miniboss.py and guardian.py. --draft is faster, and rougher."""
 import argparse
 import json
 import os
@@ -22,7 +22,7 @@ from embreex import mesh_construction, rtcore_scene
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import gauntlet, machine, miniboss, sentinel, skins, vega  # noqa: E402
+from assetlib import gauntlet, guardian, machine, miniboss, sentinel, skins, vega  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Of what breaks: how far each piece can be from what it was, in metres, and the triangles of the least part that is kept.
@@ -30,7 +30,7 @@ PIECE_ERROR, PIECE_LEAST = 0.012, 8
 #: Of each side of the textures of a machine that has them.
 SKIN_SIZE = 1024
 #: The same, of those that are far larger: what they are made of and their relief are enough at the usual one.
-SKIN_SIZES = {"miniboss": 1536}
+SKIN_SIZES = {"miniboss": 1536, "guardian": 1536}
 MATERIALS = "res://assets/vortice/characters/"
 #: What builds each one, the skeleton that moves it, its material and whether it has a mesh for its shadow.
 MACHINES = {
@@ -38,9 +38,12 @@ MACHINES = {
     "sentinel": (sentinel.build, "sentinel", "sentinel.tres", True),
     "gauntlet": (gauntlet.build, "", "gauntlet.tres", False),
     "miniboss": (miniboss.build, "sentinel", "miniboss.tres", True),
+    "guardian": (guardian.build, "guardian", "guardian.tres", True),
 }
 #: Those whose pieces, when they break, are their own metal with their own textures: how many triangles they all have.
-SKINNED_PIECES = {"miniboss": 24000}
+SKINNED_PIECES = {"miniboss": 24000, "guardian": 6000}
+#: Those that keep all of them: what they are is in their relief.
+WHOLE_PIECES = {"miniboss": ("shield_l", "shield_r")}
 
 
 def engine(step, work):
@@ -129,7 +132,7 @@ def come_apart(name, made, columns, triangles, work):
     """The pieces of a machine with textures when it breaks: the same triangles, that the engine makes fewer."""
     pieces = np.repeat([piece for piece, _ in made.spans], [count for _, count in made.spans])
     listed = []
-    share = SKINNED_PIECES[name] / len(triangles)
+    share = SKINNED_PIECES[name] / np.count_nonzero(pieces[triangles[:, 0]] != "")
     for piece in sorted(set(pieces) - {""}):
         tris = triangles[pieces[triangles[:, 0]] == piece]
         used, back = np.unique(tris, return_inverse=True)
@@ -140,7 +143,7 @@ def come_apart(name, made, columns, triangles, work):
             for column in (points - middle, normals, tangents, uv, uv2):
                 out.write(column.astype(np.float32).tobytes())
             out.write(back.reshape(-1, 3).astype(np.int32).tobytes())
-        listed.append({"name": "%s_%s" % (name, piece), "file": file, "points": len(points), "triangles": len(tris), "most": int(len(tris) * share), "middle": middle.tolist()})
+        listed.append({"name": "%s_%s" % (name, piece), "file": file, "points": len(points), "triangles": len(tris), "most": len(tris) if piece in WHOLE_PIECES.get(name, ()) else int(len(tris) * share), "middle": middle.tolist()})
     (work / "own_pieces.json").write_text(json.dumps({"name": name, "material": MATERIALS + name + "_wreck.tres", "pieces": listed}))
     engine("own_pieces", work)
 
@@ -181,7 +184,7 @@ def main():
             file.write(columns[-1].astype(np.int32).tobytes() + triangles.astype(np.int32).tobytes())
         listed.append({"name": name, "file": name, "points": len(columns[0]), "triangles": len(triangles), "skeleton": skeleton,
                        "bones": names if skeleton else [], "material": MATERIALS + material, "shadow": has_shadow,
-                       "has_skin": has_skin, "casting": casting})
+                       "has_skin": has_skin, "casting": casting, "binds": guardian.BONES if skeleton == "guardian" else []})
     if any(machine["has_skin"] for machine in listed):
         # Its material needs the textures, that have just changed.
         subprocess.run(["godot", "--headless", "--path", str(ROOT), "--import"], check=True)

@@ -3,7 +3,9 @@ extends Node3D
 ## cameras, to compare how they look before and after a change. As tools/character_shots.gd does with the small ones.
 ## godot --path . --rendering-method mobile --resolution 1600x900 res://tools/boss_shots.tscn --
 ##   --out=DIR  --only=front,back  --quality=low|medium|high
+##   --level=cargo_deck  in another place, without what may be in the way there  --reduced  with fewer flashes
 ##   --bench=FRAMES  times each picture instead of saving it
+##   --flash=TICKS  how much of the picture shines from the moment that it does what it does, instead of saving it
 
 ## Where the player stands, looking to -Z, and where the machine does.
 const HERE: Vector3 = Vector3(0.0, 0.0, 19.0)
@@ -27,7 +29,10 @@ const PICTURES: Dictionary[StringName, Dictionary] = {
 	&"open": {"who": &"miniboss", "around": 28.0, "lost": 3, "state": &"open", "after": 40},
 	&"breaking": {"who": &"miniboss", "around": 28.0, "dies": true, "after": 9},
 	&"broken": {"who": &"miniboss", "around": 28.0, "dies": true, "after": 130},
+	&"core_last": {"who": &"miniboss", "around": 28.0, "dies": true, "after": 48},
+	&"core_bursts": {"who": &"miniboss", "around": 28.0, "dies": true, "after": 62},
 	&"play": {"who": &"miniboss", "vortex": 0.8},
+	&"play_dies": {"who": &"miniboss", "vortex": 0.8, "dies": true, "after": 9},
 	&"play_slam": {"who": &"miniboss", "vortex": 0.8, "does": Miniboss.Attack.SLAM, "after": 23},
 	&"far": {"who": &"miniboss", "z": -3.0},
 	&"g_front": {"who": &"guardian", "around": 25.0},
@@ -49,6 +54,7 @@ const PICTURES: Dictionary[StringName, Dictionary] = {
 	&"g_play_open": {"who": &"guardian", "vortex": 0.8, "phase": 2},
 	&"g_play_venting": {"who": &"guardian", "vortex": 0.8, "state": Guardian.State.VENTING, "after": 50},
 	&"g_play_volley": {"who": &"guardian", "vortex": 0.8, "does": Guardian.Attack.VOLLEY, "after": 50},
+	&"g_play_dies": {"who": &"guardian", "vortex": 0.8, "phase": 3, "dies": true, "after": 12},
 	&"g_far": {"who": &"guardian", "z": -6.0},
 }
 const SETTLE_TICKS: int = 75
@@ -81,6 +87,8 @@ func _ready() -> void:
 	_session = _main.get_node("World/GameSession")
 	_player = _main.get_node("World/Player")
 	_main.call("start_endless")
+	if _args.has("--level"):
+		_session.go_to(StringName(_args["--level"]))
 	(_main.get_node("UI") as CanvasLayer).hide()
 	_main.set_physics_process(false)
 	_session.is_endless = false
@@ -119,6 +127,9 @@ func _take(title: String, picture: Dictionary) -> void:
 	else:
 		_prepare_guardian(_boss as Guardian)
 	await _ticks(SETTLE_TICKS)
+	if _args.has("--flash"):
+		await _measure_flash(title)
+		return
 	_act()
 	await _ticks(picture.get("after", 0) as int)
 	_aim_camera(who)
@@ -222,6 +233,38 @@ func _time(title: String) -> void:
 	times.sort()
 	@warning_ignore("integer_division")
 	print("%s: median frame %.1f ms, least %.1f ms" % [title, times[times.size() / 2], times[0]])
+
+
+## Of the picture, what is brighter than white paint and was not before: the most at once, and when.
+func _measure_flash(title: String) -> void:
+	_aim_camera(_picture["who"] as StringName)
+	_draw_frames(true)
+	await RenderingServer.frame_post_draw
+	var before: Image = await _small_picture()
+	_act()
+	var most: float = 0.0
+	var at: int = 0
+	for tick: int in range(0, int(_args["--flash"]), 2):
+		await _ticks(2)
+		var now: Image = await _small_picture()
+		var count: int = 0
+		for y: int in now.get_height():
+			for x: int in now.get_width():
+				var light: float = now.get_pixel(x, y).get_luminance()
+				count += int(light > 0.75 and light - before.get_pixel(x, y).get_luminance() > 0.1)
+		var part: float = count / float(now.get_width() * now.get_height())
+		if part > most:
+			most = part
+			at = tick
+	print("%s: %.1f %% of the picture shines at most, %.2f s after" % [title, most * 100.0, at / 60.0])
+	_draw_frames(false)
+
+
+func _small_picture() -> Image:
+	await RenderingServer.frame_post_draw
+	var image: Image = get_viewport().get_texture().get_image()
+	image.resize(160, 90, Image.INTERPOLATE_TRILINEAR)
+	return image
 
 
 func _draw_frames(draws: bool) -> void:

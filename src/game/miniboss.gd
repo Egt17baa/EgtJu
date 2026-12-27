@@ -84,7 +84,7 @@ const LOD_BIASES: Dictionary[SettingsData.Quality, float] = {
 	SettingsData.Quality.LOW: 0.06, SettingsData.Quality.MEDIUM: 0.12, SettingsData.Quality.HIGH: 0.5,
 }
 
-static var _core_material: ShaderMaterial
+static var _core_mesh: SphereMesh
 
 ## Which time it comes, from 1.
 var tier: int = 1
@@ -124,6 +124,14 @@ func _shadow_mesh() -> Mesh:
 	return BOSS_SHADOW
 
 
+## With the plates that it still had.
+func wreck_parts() -> Array[StringName]:
+	var parts: Array[StringName] = super()
+	for i: int in _plates:
+		parts.append(_piece(PLATES[PLATES.size() - 1 - i]))
+	return parts
+
+
 func _piece(part: StringName) -> StringName:
 	return StringName("miniboss_" + part)
 
@@ -142,28 +150,37 @@ func _ready() -> void:
 	_plate_health = PLATE_HEALTH * difficulty.health
 	_skin.lod_bias = LOD_BIASES[Settings.data.quality as SettingsData.Quality]
 	_body = _skeleton.find_bone(&"Body")
+	_skeleton.add_child(RamArms.new())
 	_skin.set_instance_shader_parameter(&"plates", float(_plates))
 	_skin.set_instance_shader_parameter(&"hammer", 0.0)
 	_skin.set_instance_shader_parameter(&"vent", 0.0)
-	var ball: SphereMesh = SphereMesh.new()
-	ball.radius = CORE_RADIUS * SIZE
-	ball.height = CORE_RADIUS * SIZE * 2.0
-	ball.radial_segments = 16
-	ball.rings = 8
-	ball.material = _fire()
-	_core = MeshInstance3D.new()
-	_core.mesh = ball
+	_skin.set_instance_shader_parameter(&"shoots", 0.0)
+	_core = make_core()
 	_core.position = CORE_AT * SIZE
-	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_core)
 
 
-static func _fire() -> ShaderMaterial:
-	if _core_material == null:
-		_core_material = ShaderMaterial.new()
-		_core_material.shader = load("res://src/game/furnace.gdshader")
-		_core_material.set_shader_parameter(&"color", CORE_COLOR)
-	return _core_material
+## What burns inside it.
+static func make_core() -> MeshInstance3D:
+	if _core_mesh == null:
+		var fire: ShaderMaterial = ShaderMaterial.new()
+		fire.shader = load("res://src/game/furnace.gdshader")
+		fire.set_shader_parameter(&"color", CORE_COLOR)
+		_core_mesh = SphereMesh.new()
+		_core_mesh.radius = CORE_RADIUS * SIZE
+		_core_mesh.height = CORE_RADIUS * SIZE * 2.0
+		_core_mesh.radial_segments = 24
+		_core_mesh.rings = 12
+		_core_mesh.material = fire
+	var core: MeshInstance3D = MeshInstance3D.new()
+	core.mesh = _core_mesh
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return core
+
+
+## Where it burns now.
+func core_transform() -> Transform3D:
+	return _core.global_transform
 
 
 func plates_left() -> int:
@@ -179,6 +196,7 @@ func is_guarding() -> bool:
 func begin(attack: Attack) -> void:
 	_attack = attack
 	next_attack = Attack.SWEEP if attack == Attack.SLAM else Attack.SLAM
+	_skin.set_instance_shader_parameter(&"shoots", 1.0 if attack == Attack.SWEEP else 0.0)
 	_enter(State.AIMING)
 
 

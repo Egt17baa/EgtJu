@@ -12,6 +12,7 @@ const PIECES: MeshLibrary = preload("res://assets/godot_tps_demo/enemies/pieces.
 ## Those of the machines that break into their own metal, with their own textures.
 const OWN_PIECES: Array[MeshLibrary] = [
 	preload("res://assets/vortice/characters/miniboss_pieces.res"),
+	preload("res://assets/vortice/characters/guardian_pieces.res"),
 ]
 const BODIES: int = 64
 const BODIES_LOW: int = 14

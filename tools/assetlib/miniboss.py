@@ -18,6 +18,8 @@ DOORS, JAW, HAMMER, FLAPS, FAN = 1, 2, 3, 4, 5
 SHOULDER = (1.26, 1.03, 0.0)
 HAND = (1.26, 0.19, 0.67)
 KNEE = (0.67, 0.78, -0.83)
+#: Along each arm: where its cylinder ends and where its bar begins, as in RamArms, and the way of the bone of the bar.
+MOUTH, BAR_START, BAR_WAY = 0.62, 0.28, (0.0, -0.545, 0.304)
 #: The middle of what burns inside: see Miniboss.CORE_AT.
 FIRE = (0.0, 1.2, 0.86)
 COATS = {
@@ -87,7 +89,7 @@ def _face(m):
     m.twins(brow.cut(slit, 0.005), bone, "iron", error=0.003, share=1.2, **more)
     m.twins(skin(brow.grow(-0.028), slit.grow(0.006), 0.0, 0.03), bone, "neon", glow=2.8, order=EYES, error=0.002, cell=0.006, **more)
     top = plate([(0.27, 1.69), (0.82, 1.755), (0.9, 1.75), (0.9, 2.0), (0.27, 2.0)], 0.42, 1.3, corner=0.006)
-    panel(m, "twins", brow, top, 0.04, bone, "cobalt", "body", [(0.32, 1.76, 0.9), (0.78, 1.78, 0.84), (0.34, 1.8, 0.5), (0.74, 1.78, 0.5)], share=1.3)
+    panel(m, "twins", brow, top, 0.04, bone, "bone", "body", [(0.32, 1.76, 0.9), (0.78, 1.78, 0.84), (0.34, 1.8, 0.5), (0.74, 1.78, 0.5)], share=1.3)
     # Lamps of work, over each brow.
     for x in (0.5, 0.7):
         lamp = lathe([(0, 0.52), (0.066, 0.52), (0.078, 0.6), (0.078, 0.74), (0.062, 0.74), (0.058, 0.715), (0, 0.715)], "z", 0.004).move(x, 1.9)
@@ -227,29 +229,40 @@ def _arms(m):
     pad = facets([((0, 1, 0), (0, 1.5, 0)), ((0, 1, 1), (0, 1.43, 0.3)), ((0, 1, -1), (0, 1.43, -0.32)), ((0, 0, 1), (0, 1, 0.46)), ((0, 0, -1), (0, 1, -0.48)), ((1, 0.25, 0), (1.68, 1.2, 0)),
                   ((-1, 0, 0), (0.99, 1, 0)), ((0.8, 1, 0), (1.56, 1.47, 0)), ((0, -1, 0), (0, 0.98, 0))], 0.02, [0.9, 0.9, -0.6], [1.8, 1.6, 0.6])
     m.pair(pad.grow(-0.012).cut(box(3, 0.2, 0.7, at=(0, 0.95, 0))), arm, "iron", error=0.006, **more)
-    for low, high, paint in ((-0.62, -0.17, "cobalt"), (-0.13, 0.13, "bone"), (0.17, 0.6, "cobalt")):
+    for low, high, paint in ((-0.62, -0.17, "cobalt"), (-0.13, 0.13, "bone"), (0.17, 0.6, "bone")):
         region = box(0.76, 0.62, high - low, at=(1.35, 1.38, (low + high) / 2.0))
-        marks = [(chevrons(region, 0.2, axis="x", over="y", tilt=1.0, off=0.05), COATS["black"])] if paint == "bone" else ()
+        marks = [(chevrons(region, 0.2, axis="x", over="y", tilt=1.0, off=0.05), COATS["black"])] if low == -0.13 else ()
         far = 0.36 if low > 0.0 else -0.36
-        dots = [(1.06, 1.4, far), (1.52, 1.4, far), (1.06, 1.14, far * 1.3), (1.6, 1.14, far * 1.3)] if paint == "cobalt" else ()
+        dots = [(1.06, 1.4, far), (1.52, 1.4, far), (1.06, 1.14, far * 1.3), (1.6, 1.14, far * 1.3)] if low != -0.13 else ()
         panel(m, "pair", pad, region, 0.05, arm, paint, "arm_*", dots, marks=marks, share=1.1, inner=0.045)
     m.pair(skin(pad.grow(0.012), box(2, 0.6, 0.022, at=(1.4, 1.35, 0.15)), 0.0, 0.02), arm, "neon", glow=LINE, order=LINES, cell=0.007, error=0.003, **more)
     m.pair(skin(pad.grow(0.012), box(2, 0.6, 0.022, at=(1.4, 1.35, -0.15)), 0.0, 0.02), arm, "neon", glow=LINE, order=LINES, cell=0.007, error=0.003, **more)
     hub(m, arm, "arm_*", SHOULDER, 0.27, 1.0, 1.72)
-    # The arm is a cylinder, and its bar goes to the fist: they slide when it closes them.
+    # The arm is a cylinder, and its bar gets to the fist, as long as needed: see RamArms, that takes both to that line.
     way = np.array(HAND) - SHOULDER
     long = np.linalg.norm(way)
     basis = frame_of(way, (0, 0, 1))
-    sleeve = lathe([(0, 0.1), (0.17, 0.1), (0.21, 0.16), (0.21, 0.72), (0.235, 0.74), (0.235, 0.86), (0.2, 0.88), (0, 0.88)], "y", 0.01)
-    m.pair(sleeve.place(basis, SHOULDER), arm, "gun", relief=sink(sleeve, bars("y", 0.08, 0.03, box(1, 0.44, 1, at=(0, 0.42, 0))), 0.012, 0.004).place(basis, SHOULDER), **more)
-    m.pair(lathe([(0.2, 0.5), (0.245, 0.5), (0.245, 0.62), (0.2, 0.62)], "y", 0.008).place(basis, SHOULDER), arm, "cobalt", **more)
-    m.rod([SHOULDER + way * 0.06, SHOULDER + way * 0.96], 0.135, "*-ArmExtender", "steel", sides=16, **more)
-    for side, at in ((2, 1.03), (1, 1.49)):
-        off = at - (1.17 if side == 2 else 1.37)
-        m.rod(np.array([(at, 1.04, 0.35), (at, 0.99, 0.378), (at, 0.7, 0.533), (at, 0.68, 0.545)]), np.array([0.06, 0.066, 0.066, 0.055]), "*-PistonArm%da" % side, "gun", sides=10, ribs=(0.004, 0.11), **more)
-        m.rod([(at, 0.72, 0.522), (at, 0.4, 0.695)], 0.036, "*-PistonArm%db" % side, "steel", **more)
-        m.rod([(at - 0.06, 0.4, 0.695), (at + 0.06, 0.4, 0.695)], 0.06, "*-PistonArm%db" % side, "gun", sides=10, **more)
-    m.rod(curve([(1.02, 0.96, -0.3), (0.98, 0.74, -0.26), (1.0, 0.5, 0.0), (1.08, 0.36, 0.26)], 10), 0.04, arm, "rubber", ribs=(0.011, 0.032), **more)
+    sleeve = lathe([(0, 0.1), (0.17, 0.1), (0.21, 0.15), (0.21, 0.46), (0.24, 0.48), (0.24, MOUTH - 0.02), (0.22, MOUTH), (0.185, MOUTH), (0.185, MOUTH - 0.05), (0, MOUTH - 0.05)], "y", 0.008)
+    m.pair(sleeve.place(basis, SHOULDER), arm, "gun", relief=sink(sleeve, bars("y", 0.08, 0.03, box(1, 0.26, 1, at=(0, 0.31, 0))), 0.012, 0.004).place(basis, SHOULDER), **more)
+    m.pair(lathe([(0.2, 0.49), (0.25, 0.49), (0.25, 0.56), (0.2, 0.56)], "y", 0.008).place(basis, SHOULDER), arm, "cobalt", **more)
+    # Two pistons by its side, that go with it. Across, and to the front.
+    side, front = np.array([1.0, 0.0, 0.0]), np.array([0.0, -way[2], way[1]]) / -long
+    for across in (-0.23, 0.23):
+        line = SHOULDER + side * across + front * 0.2
+        m.rod([line + way / long * t for t in (0.12, 0.17, 0.56, 0.59)], np.array([0.055, 0.066, 0.066, 0.052]), arm, "gun", sides=10, ribs=(0.004, 0.11), **more)
+    for t in (0.2, 0.5):
+        clamp = box(0.5, 0.05, 0.16, 0.012).place(np.column_stack([side, way / long, front]), SHOULDER + way / long * t + front * 0.2)
+        m.pair(clamp, arm, "iron", **more)
+    # Its bone only grows along itself, so at rest the bar leans as it does, from the fist.
+    lean = rotation("x", np.degrees(np.arctan2(way[2], -way[1]) - np.arctan2(BAR_WAY[2], -BAR_WAY[1])))
+    at_bar = lambda t, off=(0.0, 0.0, 0.0): np.array(HAND) + lean @ (np.asarray(off) + way / long * (t - long))
+    bar = "*-PistonArm2b"
+    m.rod([at_bar(BAR_START), at_bar(BAR_START + 0.36), at_bar(BAR_START + 0.375)], np.array([0.168, 0.168, 0.15]), bar, "bright", sides=18, **more)
+    m.rod([at_bar(BAR_START + 0.3), at_bar(long)], 0.128, bar, "steel", sides=18, share=1.2, **more)
+    for across in (-0.23, 0.23):
+        off = side * across + front * 0.2
+        m.rod([at_bar(BAR_START, off), at_bar(long, off)], 0.036, bar, "steel", sides=8, **more)
+    m.rod(curve([(1.02, 0.96, -0.3), (0.98, 0.74, -0.26), (1.0, 0.56, -0.02), (1.1, 0.56, 0.2)], 10), 0.04, arm, "rubber", ribs=(0.011, 0.032), **more)
     # The heel of the fist: what holds the ram, down to the floor.
     fist = facets([((0, 1, 0), (0, 0.5, 0)), ((0, -1, 0), (0, 0.02, 0)), ((0, 0, 1), (0, 0, 0.82)), ((0, 0.5, -1), (0, 0.25, 0.32)), ((1, 0.2, 0), (1.56, 0.25, 0)), ((-1, 0.2, 0), (0.96, 0.25, 0))],
                   0.025, [0.8, -0.05, 0.1], [1.7, 0.6, 0.9])
@@ -271,7 +284,7 @@ def _rams(m):
     back = flat(0.86, 0.95)
     m.pair(back, bone, "iron", error=0.006, relief=seam(back, flat(0.5, 1.5, 0.7)), **more)
     rim = flat(0.93, 1.06, edge=0.02).cut(flat(0.8, 1.3, 0.875, 0.0, 0.02), 0.008)
-    m.pair(rim, bone, "iron", relief=rivets(rim, np.column_stack([along(grown(outer, 0.94), 0.2), np.full(len(along(grown(outer, 0.94), 0.2)), 1.06)]), 0.017), share=2.0, **more)
+    m.pair(rim, bone, "bone", relief=rivets(rim, np.column_stack([along(grown(outer, 0.94), 0.2), np.full(len(along(grown(outer, 0.94), 0.2)), 1.06)]), 0.017), share=2.0, **more)
     channel = flat(0.9, 1.3, 0.875, 0.0, 0.02) - flat(0.8, 1.4, 0.83, 0.0, 0.02)
     m.pair(flat(0.93, 1.0, 1.0, 0.0) & channel & box(4, 0.98, 4, at=(0, 0.86, 1)), bone, "neon", cell=0.007, glow=LINE, order=LINES, error=0.003, **more)
     # Its face: above, a plate with the marks of danger of any machine; in the middle, the one that breaks.
@@ -293,7 +306,7 @@ def _rams(m):
     m.pair(face & box(0.555, 0.555, 1, at=(1.265, 0.85, 1.15)), bone, "steel", error=0.004, **more)
     # Teeth, along the lower edge.
     tooth = plate([(0.26, 0.9), (0.26, 1.08), (0.12, 1.2), (0.03, 1.24), (0.05, 1.12), (0.1, 0.92)], 0.9, 1.04, 0.012, 0.004, "x")
-    m.pair(tooth, bone, "steel", copies=[(0.195, 0, 0), (0.39, 0, 0), (0.585, 0, 0)], **more)
+    m.pair(tooth, bone, "steel", share=1.8, copies=[(0.195, 0, 0), (0.39, 0, 0), (0.585, 0, 0)], **more)
     # The rails of the weight, and the weight.
     for at in (0.99, 1.53):
         m.pair(box(0.06, 1.3, 0.16, 0.012, at=(at, 1.04, 0.8)), bone, "gun", **more)

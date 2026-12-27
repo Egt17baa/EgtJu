@@ -186,6 +186,10 @@ func _binds(skeleton: String) -> Array[StringName]:
 		var skin: Skin = _skin_of_player()
 		for i: int in skin.get_bind_count():
 			names.append(skin.get_bind_name(i))
+	elif skeleton == "guardian":
+		# The game makes it by itself, and its scripts do not compile without the game: see BONES in guardian.py.
+		for machine: Dictionary in (_read("machines.json") as Array).filter(func(one: Dictionary) -> bool: return one["skeleton"] == skeleton):
+			names.assign(machine["binds"] as Array)
 	else:
 		var robot: Node = SKELETONS[skeleton].instantiate()
 		var bones: Skeleton3D = robot.find_children("*", "Skeleton3D", true, false)[0]
