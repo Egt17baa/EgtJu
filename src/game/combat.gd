@@ -16,6 +16,8 @@ const LEAST_REST: float = 2.0
 const MOST_REST: float = 6.0
 ## Silence before what is said once it is over, where it has to be heard alone.
 const HUSHES: Dictionary[StringName, float] = {&"cargo_2": 1.0}
+## Where whoever has been cut off goes on in the same instant, whoever is talking.
+const AT_ONCE: Array[StringName] = [&"cargo_mute"]
 ## How to hurt the guardian in its first phase, for who has not found out: after so many
 ## hits on its armor, or so long, without a single one on its cannons. In the panel where
 ## the training says what to do.
@@ -77,6 +79,9 @@ func _physics_process(delta: float) -> void:
 		if not session.is_settled():
 			return
 		_is_settling = false
+		for post: Vector3 in _posts:
+			if post.is_finite():
+				session.ground().add_from(post)
 		_keep_off_the_line()
 		_stand_up()
 	_wait -= delta
@@ -150,8 +155,8 @@ func _gather() -> void:
 		if not level.point(&"line").is_finite():
 			level.gather_in(_step["area"])
 			session.survey_from(player_in(level.area(_step["area"])))
-	for post: StringName in _step.get("from", []) as Array:
-		_posts.append(level.point(post))
+	for post: Variant in _step.get("from", []) as Array:
+		_posts.append(Vector3(post[0], 0.0, post[1]) if post is Array else level.point(post))
 	_is_settling = _is_settling or not _posts.is_empty()
 
 
@@ -311,6 +316,8 @@ func _clear() -> void:
 	_do(&"cleared")
 	_hush = HUSHES.get(_step.get("id", &""), 0.0)
 	_last_words = _barks_of(&"cleared")
+	if _step.get("id", &"") in AT_ONCE:
+		hud.barks.clear()
 	_say_last_words(0.0)
 
 

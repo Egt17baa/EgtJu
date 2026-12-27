@@ -42,6 +42,13 @@ func is_empty() -> bool:
 	return free_places.is_empty()
 
 
+## Also what can be walked from there, if nothing joins it to the rest: for whoever is there from
+## the start. Nobody goes from one side to the other on foot.
+func add_from(at: Vector3) -> void:
+	if not is_near(at, 2):
+		_spread(_cell(at))
+
+
 ## From here on, only what is within an outline, in x and z.
 func keep_within(outline: PackedVector2Array) -> void:
 	if outline.is_empty():
@@ -129,7 +136,7 @@ func sees(from: Vector3, to: Vector3) -> bool:
 	return _space.intersect_ray(_sight).is_empty()
 
 
-func _spread() -> void:
+func _spread(first: Vector2i = Vector2i.ZERO) -> void:
 	var body: CylinderShape3D = CylinderShape3D.new()
 	body.radius = clearance
 	body.height = HEADROOM
@@ -144,7 +151,7 @@ func _spread() -> void:
 	for ring: int in 8:
 		for x: int in range(-ring, ring + 1):
 			for y: int in range(-ring, ring + 1):
-				var cell: Vector2i = Vector2i(x, y)
+				var cell: Vector2i = first + Vector2i(x, y)
 				if queue.is_empty() and maxi(absi(x), absi(y)) == ring and _fits(cell, query, floor_query):
 					queue.append(cell)
 					seen[cell] = true

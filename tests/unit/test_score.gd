@@ -92,7 +92,7 @@ func test_the_people_of_the_station_are_told_apart() -> void:
 ## The end of the story depends on it.
 func test_the_voice_of_meridiano_is_that_of_eco() -> void:
 	check_eq(Speech.profile(&"voice"), Speech.profile(&"eco"))
-	var line: String = "Buenos días, VEGA-4. Digamos que soy el asistente de la estación."
+	var line: String = "Buenos días, VEGA-4. Digamos que soy la asistente de la estación."
 	for i: int in line.length():
 		check_eq(Speech.melody(&"voice", line, i), Speech.melody(&"eco", line, i))
 	check_eq(Score.motif_for(&"voice", line), Score.motif_for(&"eco", "Buenos días, VEGA-7."))

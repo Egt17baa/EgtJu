@@ -24,7 +24,7 @@ func test_continues_from_the_checkpoint_with_the_upgrades_it_had() -> void:
 	var data: CampaignData = _loaded()
 	data.record(campaign, upgrades)
 	var fights: int = 0
-	while fights < 4:
+	while fights < 5:
 		_advance(campaign)
 		if campaign.current()["type"] == &"upgrade":
 			upgrades.take(&"blast")

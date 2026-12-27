@@ -66,7 +66,7 @@ const MARK: Dictionary[String, String] = {"text": "text", "place": "place", "loo
 	"seconds": "number", "pull": "number", "dims": "number", "barks": "barks", "ends?": "id", "touch?": "text",
 	"desktop?": "text", "one_finger?": "text", "keys_left?": "text", "keys_right?": "text"}
 const WALK_MARK: Dictionary[String, String] = {"place": "place", "radius": "positive", "barks": "barks", "text?": "text",
-	"look?": "place", "acts?": "acts"}
+	"look?": "place", "acts?": "acts", "drips?": "yes"}
 const SHOT: Dictionary[String, String] = {"id": "id", "seconds": "positive", "speaker?": "speaker", "text?": "text",
 	"ending?": "ending", "if?": "answer", "act?": "id", "point?": "id"}
 const LINE: Dictionary[String, String] = {"speaker": "speaker", "text": "text", "if?": "answer", "ending?": "ending"}
@@ -248,6 +248,9 @@ func _check_value(value: Variant, kind: String, field: String, where: String) ->
 				_found.append("%s: '%s' has to be more than 0" % [where, field])
 		"place":
 			_check_place(value, field, where)
+		"yes":
+			if value is not bool:
+				_found.append("%s: '%s' is neither true nor false" % [where, field])
 		"level":
 			if value is not String or not NAMES.has(value as String):
 				_found.append("%s: there is no level '%s'" % [where, value])

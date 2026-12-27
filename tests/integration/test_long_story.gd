@@ -109,6 +109,10 @@ func _until(is_over: Callable, most: int) -> void:
 		await tree.physics_frame
 
 
+func _place_of(place: Variant) -> Vector3:
+	return Vector3(place[0], 0.0, place[1]) if place is Array else (_session.arena as Level).point(place)
+
+
 func _far(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
@@ -315,11 +319,84 @@ func test_a_part_of_a_place_is_whole() -> void:
 	await _teardown()
 
 
+## By name, or by its two numbers where the place has no names. The ones that only watched are the
+## ones that fight, in the same spots.
+func test_a_row_waits_where_it_was_seen() -> void:
+	await _setup()
+	for id: StringName in [&"plaza_row", &"door_guard"] as Array[StringName]:
+		await _continue_at(id)
+		await _ticks(6)
+		var posts: Array = _campaign.model.current()["from"]
+		check_eq(_session.enemies.size(), posts.size(), "%s: those and no others" % id)
+		for i: int in mini(posts.size(), _session.enemies.size()):
+			var at: Vector3 = _session.enemies[i].global_position
+			check(_far(at, Vector3(posts[i][0], 0.0, posts[i][1])) < 1.5, "%s: %s at %s" % [id, posts[i], at])
+			check(at.y < Walker.CENTER + 0.4, "%s: on its feet" % id)
+		var walked: Array = _campaign.model.before()[0].get("marks", [{}])
+		if walked.back().has("place"):
+			check(_far(_player.global_position, _place_of(walked.back()["place"])) < 1.0, "%s: whoever loses comes back in front of them, at %s" % [id, _player.global_position])
+		# They keep to it while they see who comes, and whoever stays away is found.
+		_session.is_harmless = true
+		await _ticks(180)
+		check(_session.enemies.any(func(one: Enemy) -> bool: return _far(one.global_position, Vector3(posts[0][0], 0.0, posts[0][1])) < 14.0), "%s: there they are" % id)
+	await _continue_at(&"door_walk")
+	var watched: Array = (_campaign.model.current()["watchers"] as Array).map(func(one: Dictionary) -> Array: return one["place"])
+	check_eq(_campaign.model.next()["from"], watched, "the same row")
+	await _teardown()
+
+
+# ---- Without ECO
+
+## From the cut to the end of the fight nobody hears it, and it comes back in the same instant,
+## whoever was talking.
+func test_eco_is_silent_until_the_fight_is_over() -> void:
+	await _setup()
+	await _continue_at(&"cargo_mute")
+	var said: Array[Array] = []
+	var letters: Array[StringName] = []
+	_hud.barks.line_shown.connect(func(speaker: StringName, text: String) -> void: said.append([speaker, text]))
+	_hud.barks.typed.connect(func(speaker: StringName, _text: String, _index: int) -> void: letters.append(speaker))
+	var barks: Array = _campaign.model.current()["barks"]
+	var audio: AudioDirector = _main.get_node("World/Audio")
+	# It is told that they are going to cut it, and it is cut.
+	for i: int in 60 * 20:
+		_session.health.current = 100.0
+		if not said.is_empty() and said.back()[1] == barks[1]["text"] and not _hud.barks.is_busy():
+			break
+		await tree.physics_frame
+	check_eq(said.back()[1] if not said.is_empty() else "", barks[1]["text"], "cut")
+	letters.clear()
+	for i: int in 60 * 60:
+		_session.health.current = 100.0
+		check(not (Score.MOODS[audio.music.mood]["mix"] as Dictionary).has(&"echo"), "nor its instrument: %s" % audio.music.mood)
+		if _campaign.combat.get("_wave") == 3 and (_campaign.combat.get("_queue") as Array).is_empty():
+			break
+		if i % 200 == 199:
+			for enemy: Enemy in _session.enemies.duplicate() as Array[Enemy]:
+				enemy.hit(1000.0, Vector3.ZERO)
+		await tree.physics_frame
+	check(&"eco" not in letters, "not a letter of it")
+	check(&"sentinel" in letters, "only theirs")
+	# The last blow comes while one of them talks.
+	_hud.barks.say(&"sentinel", "NO SE OYE NADA. NADA DE NADA.")
+	await _ticks(2)
+	check_eq(said.back()[0], &"sentinel")
+	for enemy: Enemy in _session.enemies.duplicate() as Array[Enemy]:
+		enemy.hit(1000.0, Vector3.ZERO)
+	await _until(func() -> bool: return _campaign.combat.get("_is_cleared"), 60)
+	await _ticks(1)
+	check_eq(said.back(), [&"eco", barks[3]["text"]], "at once")
+	await _until(func() -> bool: return said.back()[1] == barks[4]["text"], 400)
+	check_eq(said.back()[1], barks[4]["text"], "and all of it")
+	await _teardown()
+
+
 # ---- What a shot points at
 
 func test_a_shot_points_at_each_thing() -> void:
 	await _setup()
 	await _continue_at(&"upgrade_plaza")
+	_campaign.call("_next")
 	_campaign.call("_next")
 	check_eq(_step(), &"house_41")
 	var things: Array[Vector3] = []
@@ -434,9 +511,13 @@ func _push_stick(way: Vector2) -> void:
 ## A game of 0.4 goes on in its step, and everything new that comes after it can be played.
 func test_a_game_of_before_goes_on() -> void:
 	await _setup()
-	for id: StringName in [&"wake", &"farewell", &"deck_arrival", &"upgrade_3", &"core_arrival", &"guardian", &"final_choice"] as Array[StringName]:
+	# All where it could be saved.
+	for id: StringName in [&"wake", &"dock_first", &"farewell", &"deck_arrival", &"cargo_1", &"upgrade_1", &"cargo_2", &"suspicion", &"upgrade_2",
+			&"cargo_3", &"upgrade_3", &"core_arrival", &"guardian", &"final_choice", &"close_shift", &"release_run", &"epilogue"] as Array[StringName]:
+		var chosen: String = {&"close_shift": "chosen=\"close\"\n", &"release_run": "chosen=\"release\"\n"}.get(id, "")
 		var file: FileAccess = FileAccess.open(_path, FileAccess.WRITE)
-		file.store_string("[campaign]\nversion=1\nendless_unlocked=true\nending=\"\"\nstep=\"%s\"\n" % id
+		file.store_string("[campaign]\nversion=1\nendless_unlocked=true\nending=\"%s\"\nstep=\"%s\"\n%s" % [
+				"release" if id == &"epilogue" else "", id, chosen]
 				+ "upgrade_capacity=0\nupgrade_wide_magnet=0\nupgrade_double_launch=0\nupgrade_blast=0\nupgrade_tough_shield=0\n"
 				+ "upgrade_repair=0\nupgrade_fast_legs=0\nupgrade_late_overload=0\n")
 		file.close()

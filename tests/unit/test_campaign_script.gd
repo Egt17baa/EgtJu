@@ -112,8 +112,8 @@ func test_the_story_has_seven_chapters_five_upgrades_and_two_endings() -> void:
 		for step: Dictionary in _steps(""):
 			if step.get("ending", "") == option["id"]:
 				shown.append(step["type"])
-		# Without the glove they walk to their window; the cage opens before they run.
-		check_eq(shown, ["marks", "cutscene", "marks", "cutscene"] if option["id"] == "close" else ["cutscene", "marks", "cutscene"])
+		# Without the glove they walk to their window; they open the locks, and the cage opens before they run.
+		check_eq(shown, ["marks", "cutscene", "marks", "cutscene"] if option["id"] == "close" else ["marks", "cutscene", "marks", "cutscene"])
 		endings.append(option["id"])
 	check_eq(endings, ["close", "release"] as Array[String])
 
@@ -136,7 +136,7 @@ func test_the_epilogue_repeats_the_first_words_of_the_voice() -> void:
 	var epilogue: Dictionary = _steps("cutscene").back()
 	check_eq(epilogue["id"], "epilogue")
 	check_eq(_steps("").back()["id"], "epilogue", "after the credits")
-	var phrase: String = "Digamos que soy el asistente de la estación."
+	var phrase: String = "Digamos que soy la asistente de la estación."
 	check((_steps("dialogue")[0]["lines"][0]["text"] as String).ends_with(phrase), "the opening")
 	for ending: String in ["close", "release"] as Array[String]:
 		for answer: String in ["truce/listen", "truce/fire", ""] as Array[String]:

@@ -23,7 +23,7 @@ static func data() -> Dictionary:
 							"barks": [{"at": "go", "speaker": "eco", "text": "Ve ahí."}, {"at": "stay", "speaker": "odile", "text": "Aquí estás ya."},
 								{"at": "done", "speaker": "eco", "text": "Bien."}],
 							"acts": [{"at": "stay", "act": "engine_half"}]},
-						{"place": "board", "radius": 2.5, "text": "Ve a dos", "barks": []}]},
+						{"place": "board", "radius": 2.5, "text": "Ve a dos", "drips": true, "barks": []}]},
 				{"id": "pull", "type": "tow", "load": "container", "to": "container_to", "radius": 3.0, "speed": 3.0,
 					"text": "Llévalo", "hint": "Acércate",
 					"barks": [{"at": "start", "speaker": "eco", "text": "Eso."}, {"at": "hook", "speaker": "eco", "text": "Ya va."},

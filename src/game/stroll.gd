@@ -71,6 +71,7 @@ func _act(delta: float) -> void:
 
 
 func _leave() -> void:
+	_drip(null)
 	for goal: GoalMark in _goals:
 		goal.queue_free()
 	_goals.clear()
@@ -137,6 +138,8 @@ func _complete(goal: GoalMark) -> void:
 	session.point_of_interest = Vector3.INF
 	_send_aside(_flat(goal.position))
 	_tell(&"done", _marks[_index])
+	if _marks[_index].get("drips", false):
+		_drip(player)
 	var is_last: bool = _is_done.all(func(done: bool) -> bool: return done)
 	if is_last or not _is_any:
 		hud.objective.complete()
@@ -156,6 +159,13 @@ func _go_on() -> void:
 	else:
 		_index += 1
 		_go()
+
+
+## From that circle on, and until the walk is over or left, water falls from them, where the place
+## knows how to show it.
+func _drip(who: Node3D) -> void:
+	if session.arena.has_method(&"set_dripping"):
+		session.arena.call(&"set_dripping", who)
 
 
 ## Whoever watches lets them pass, once they have been close.

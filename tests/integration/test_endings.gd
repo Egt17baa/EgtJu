@@ -28,6 +28,10 @@ func test_from_the_choice_to_the_credits() -> void:
 			_jump_to_choice()
 			_campaign.call("_on_option_chosen", ending)
 			if ending == &"release":
+				# They open it with their own hands, lock by lock.
+				check_eq(_step(), &"open_locks", name)
+				_check_in_control(name)
+				await _follow(func() -> bool: return _step() != &"open_locks", 60.0)
 				check_eq(_step(), &"cage_opened", name)
 				await _frames(60)
 				await _skip()
@@ -226,7 +230,7 @@ func _check_in_control(name: String) -> void:
 	check(not _campaign.cutscene.is_active() and not _campaign.box.visible, "%s: nothing in the way" % name)
 	check_eq(_session.is_at(_campaign.model.current()["level"]), true, "%s: its place" % name)
 	check(_session.guardian == null, "%s: no guardian" % name)
-	check(_campaign.marks.is_active() and _hud.objective.visible, "%s: somewhere to go" % name)
+	check((_campaign.marks.is_active() or _campaign.errand() != null) and _hud.objective.visible, "%s: somewhere to go" % name)
 	check(_session.is_harmless, "%s: harmless" % name)
 
 
@@ -262,6 +266,9 @@ func _jump_to_stretch(ending: StringName) -> void:
 	_jump_to_choice()
 	_campaign.call("_on_option_chosen", ending)
 	if ending == &"release":
+		var locks: Errand = _campaign.errand()
+		locks.stop()
+		locks.ended.emit()
 		_campaign.box.skip()
 	check_eq(_step(), STRETCHES[ending])
 

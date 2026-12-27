@@ -24,6 +24,7 @@ func test_each_mistake_is_told() -> void:
 		["walk", func(step: Dictionary) -> void: (step["marks"][0] as Dictionary).erase("text"), "walk: mark 1 lacks 'text'"],
 		["walk", func(step: Dictionary) -> void: step["marks"][1]["place"] = "nowhere", "walk: mark 2: there is no point 'nowhere' in hangar"],
 		["walk", func(step: Dictionary) -> void: step["marks"][1]["place"] = [1.0], "walk: mark 2: 'place' is not a name nor x and z"],
+		["walk", func(step: Dictionary) -> void: step["marks"][0]["drips"] = "a lot", "walk: mark 1: 'drips' is neither true nor false"],
 		["walk", func(step: Dictionary) -> void: step["marks"][0]["radius"] = 0.0, "walk: mark 1: 'radius' has to be more than 0"],
 		["walk", func(step: Dictionary) -> void: step["marks"][0]["barks"][0]["at"] = "later", "walk: mark 1: a bark at 'later', which never happens"],
 		["walk", func(step: Dictionary) -> void: step["marks"][0]["barks"][0]["speaker"] = "nobody", "walk: mark 1: a bark of an unknown speaker 'nobody'"],

@@ -8,6 +8,7 @@ const BEDS: Array[StringName] = [&"flowers_1", &"flowers_2", &"flowers_3", &"flo
 
 var bees: BeeCloud = BeeCloud.new()
 var marked: Array[StringName] = []
+var dripping: Node3D
 
 
 func mark_flowers(ids: Array[StringName]) -> void:
@@ -27,6 +28,11 @@ func _change(id: StringName) -> void:
 			for group: int in 7:
 				bees.join(group)
 			bees.enter(HIVE_DOOR)
+
+
+## As the real one: who drips, or null.
+func set_dripping(who: Node3D) -> void:
+	dripping = who
 
 
 func _bee_places() -> PackedVector3Array:
@@ -49,7 +55,7 @@ func _ready() -> void:
 	_points[&"bed"] = Vector3(17.0, 0.7, -7.0)
 	_points[&"socket"] = Vector3(18.0, 1.3, -5.0)
 	_points[&"message"] = Vector3(17.0, 1.7, -3.5)
-	_add_block(Vector2(0, 2), Vector3(5, 1.2, 5), Color(0.3, 0.55, 0.3))
+	_add_block(Vector2(0, -1), Vector3(3.6, 1.2, 3.6), Color(0.3, 0.55, 0.3))
 	_add_block(Vector2(9, 18), Vector3(3, 3, 3))
 	_add_block(Vector2(-7, -20), Vector3(6, 2.6, 2))
 	_add_shot(&"plaza_street_view", Vector3(0, 4, 29), Vector3(0, 1, 0))

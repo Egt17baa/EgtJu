@@ -21,7 +21,7 @@ func test_the_steps_come_in_the_order_of_the_story() -> void:
 	check_eq(chapters, sorted, "chapters in order")
 	check_eq(types[0], &"cutscene")
 	check(types.find(&"tutorial") < types.find(&"combat"), "first learn, then fight")
-	check_eq(types.count(&"combat"), 11)
+	check_eq(types.count(&"combat"), 15)
 	# One upgrade in each place where they fight for long, and one for each fight of the cargo deck.
 	var rewards: Array[int] = []
 	for i: int in types.size():
@@ -61,7 +61,7 @@ func test_a_question_waits_for_one_of_its_answers() -> void:
 			model.answer(wrong)
 		check_eq(model.step, at, "%s waits" % question)
 		check(not model.answers.has(question), "nothing answered")
-		check_eq(model.is_at_checkpoint(), model.current()["type"] == &"ask", "closing there does not lose the combat before it")
+		check(model.is_at_checkpoint(), "closing there does not lose the combat before it")
 		model.answer(questions[question][1])
 		check_eq(model.step, at + 1)
 		check_eq(model.answers[question], questions[question][1])
@@ -129,7 +129,7 @@ func test_each_ending_shows_only_its_own_scene() -> void:
 			own.append(model.current()["id"])
 			model.advance()
 		check_eq(own, ([&"close_shift", &"ending_close", &"close_walk", &"close_ship"] if ending == &"close"
-				else [&"cage_opened", &"release_run", &"ending_release"]) as Array)
+				else [&"open_locks", &"cage_opened", &"release_run", &"ending_release"]) as Array)
 		check_eq(model.current()["type"], &"credits")
 		check(not model.is_finished, "the credits are part of it")
 		model.advance()
@@ -153,7 +153,7 @@ func test_checkpoints_are_where_closing_the_app_would_hurt() -> void:
 	while not model.is_finished:
 		var step: Dictionary = model.current()
 		var expected: bool = model.chapter != chapter \
-				or step["type"] in ([&"combat", &"upgrade", &"choice", &"marks", &"ask", &"tow", &"tether", &"swarm", &"leap"] as Array[StringName]) or was_credits
+				or step["type"] in ([&"combat", &"upgrade", &"choice", &"marks", &"ask", &"truce", &"tow", &"tether", &"swarm", &"leap"] as Array[StringName]) or was_credits
 		chapter = model.chapter
 		was_credits = step["type"] == &"credits"
 		check_eq(model.is_at_checkpoint(), expected, step["id"])
@@ -171,7 +171,7 @@ func test_checkpoints_are_where_closing_the_app_would_hurt() -> void:
 		check_eq(other.ending, &"close" if latest in ([&"close_shift", &"close_walk", &"epilogue"] as Array[StringName]) else &"",
 				"only once chosen")
 		_advance(model)
-	check_eq(count, 52, "seven chapters, their fights, walks, questions and the rest")
+	check_eq(count, 59, "seven chapters, their fights, walks, questions and the rest")
 
 
 ## The ones that a game of 0.4 can have saved. Whatever is new and comes later is seen; the rest is not.

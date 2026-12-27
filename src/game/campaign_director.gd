@@ -12,7 +12,8 @@ signal finished
 
 ## The steps in which the player moves. In the rest nothing turns around them.
 const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat", &"truce", &"marks", &"tow", &"tether", &"swarm", &"leap"]
-## The places where a lost game goes on from their start. In the rest, from where the story was.
+## The places where a lost fight goes on from their start, unless somebody waits for them further in.
+## In the rest, from where the story was.
 const OPEN_PLACES: Array[StringName] = [&"dock", &"cargo_deck", &"reactor"]
 ## Where the player stands in a conversation, and how far.
 const TALK_SIDE: float = 0.0
@@ -376,7 +377,7 @@ func _stand_in_place(step: Dictionary) -> void:
 		session.place_player()
 		_is_fresh = true
 	if not _is_fresh or step.has("start") or step["type"] in [&"tutorial", &"truce"] \
-			or (_level() in OPEN_PLACES and step["type"] == &"combat"):
+			or (_level() in OPEN_PLACES and step["type"] == &"combat" and not step.has("from")):
 		return
 	var stand: Transform3D = _last_stand()
 	if stand != Transform3D.IDENTITY:

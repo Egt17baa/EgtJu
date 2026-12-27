@@ -21,9 +21,28 @@ func test_the_walks_in_silence() -> void:
 
 
 func test_the_rest_of_the_walks() -> void:
-	for id: StringName in [&"hangar_lane", &"hangar_back", &"deck_door", &"plaza_uncover", &"plaza_house", &"plaza_dawn", &"plaza_out",
-			&"roof_chairs"] as Array[StringName]:
+	for id: StringName in [&"hangar_lane", &"hangar_back", &"deck_door", &"plaza_uncover", &"plaza_house", &"plaza_dawn", &"plaza_water", &"plaza_out",
+			&"roof_chairs", &"door_tag"] as Array[StringName]:
 		await _play_whole(id, Stroll.new(), SettingsData.Hands.LEFT, true, 90.0)
+
+
+## From the circle that says so until the end, however it ends.
+func test_they_drip_only_while_they_carry_water() -> void:
+	await _setup(&"plaza_water", Stroll.new())
+	for is_left: bool in [true, false] as Array[bool]:
+		_place_player()
+		_ends = 0
+		_errand.play(_step, true)
+		await _follow(func() -> bool: return _errand.get("_index") == 1, 60.0)
+		check(_level().get("dripping") == null, "not yet")
+		await _follow(func() -> bool: return _errand.get("_index") == 2, 60.0)
+		check(_level().get("dripping") == _player, "from the tree on")
+		if is_left:
+			_errand.stop()
+		else:
+			await _follow(func() -> bool: return _ends > 0, 60.0)
+		check(_level().get("dripping") == null, "and no more")
+	_teardown()
 
 
 # ---- The circles

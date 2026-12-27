@@ -929,7 +929,7 @@ func test_the_choice_takes_its_time() -> void:
 	await _ticks(600)
 	check_eq(_step_type(), &"choice", "without any hurry")
 	_choose(&"release")
-	check_eq(_step(), &"cage_opened")
+	check_eq(_step(), &"open_locks")
 	_teardown()
 
 
