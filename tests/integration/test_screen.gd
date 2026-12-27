@@ -11,6 +11,8 @@ const CAMPAIGN_PATH: String = "user://test_screen_campaign.cfg"
 class RecordedSettings extends "res://src/game/settings.gd":
 	var modes: Array[Window.Mode] = []
 	var now: Window.Mode = Window.MODE_MAXIMIZED
+	## The filter of the shadows and the one of the glow.
+	var smoothed: Array = []
 
 
 	func _mode() -> Window.Mode:
@@ -20,6 +22,10 @@ class RecordedSettings extends "res://src/game/settings.gd":
 	func _set_mode(mode: Window.Mode) -> void:
 		modes.append(mode)
 		now = mode
+
+
+	func _smooth(shadows: RenderingServer.ShadowQuality, glow: bool) -> void:
+		smoothed = [shadows, glow]
 
 
 ## Remembers what it did with the mouse.
@@ -213,6 +219,35 @@ func test_the_menu_fits() -> void:
 		check(width + 12.0 <= button.size.x - NeonButton.SIDE * 2.0, "%.0f in %.0f" % [width, button.size.x])
 	tree.root.size = old_size
 	_teardown()
+
+
+## High asks for all that it always had, and a phone for what it had with each quality.
+func test_medium_is_lighter_on_a_computer() -> void:
+	var settings: RecordedSettings = RecordedSettings.new()
+	settings.path = SETTINGS_PATH
+	settings.data.auto_resolution = false
+	tree.root.add_child(settings)
+	for case: Array in [
+		[SettingsData.Quality.LOW, 0.65, RenderingServer.SHADOW_QUALITY_HARD, false, Viewport.ANISOTROPY_2X],
+		[SettingsData.Quality.MEDIUM, 0.77, RenderingServer.SHADOW_QUALITY_HARD, false, Viewport.ANISOTROPY_2X],
+		[SettingsData.Quality.HIGH, 1.0, RenderingServer.SHADOW_QUALITY_SOFT_LOW, true, Viewport.ANISOTROPY_4X],
+	]:
+		settings.data.quality = case[0]
+		settings.apply()
+		check_near(tree.root.scaling_3d_scale, case[1], 0.001)
+		check_eq(settings.smoothed, case.slice(2, 4))
+		check_eq(tree.root.anisotropic_filtering_level, case[4])
+	settings.is_pc = false
+	settings.smoothed = []
+	for case: Array in [[SettingsData.Quality.LOW, 0.7], [SettingsData.Quality.MEDIUM, 0.85], [SettingsData.Quality.HIGH, 1.0]]:
+		settings.data.quality = case[0]
+		settings.apply()
+		check_near(tree.root.scaling_3d_scale, case[1], 0.001)
+		check_eq(settings.smoothed, [], "a phone keeps what the project says")
+		check_eq(tree.root.anisotropic_filtering_level, Viewport.ANISOTROPY_4X)
+	settings.free()
+	Settings.apply()
+	Settings.set_process(false)
 
 
 func test_the_whole_screen() -> void:

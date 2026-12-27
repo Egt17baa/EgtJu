@@ -68,6 +68,8 @@ const vec3 AFTER_FIRE = vec3(0.09, 0.15, 0.2);
 
 #ifndef CHEAP
 #include "res://src/levels/wear.gdshaderinc"
+/// Set by Look. A computer leaves the wear for the high quality: a twelfth of what a frame of the medium one took.
+uniform bool is_worn = true;
 /// Side of the square of wear that repeats, and of the one that says where there is more of it.
 const float WEAR_METRES = 2.3;
 const float WEAR_PATCHES = 13.0;
@@ -269,7 +271,10 @@ void fragment() {
 #endif
 	mat3 to_world = mat3(INV_VIEW_MATRIX);
 #ifndef CHEAP
-	vec3 relief = use(albedo, orm, bump, world_position, to_world * NORMAL, -VERTEX.z, dot(NORMAL, VIEW));
+	vec3 relief = vec3(0.0);
+	if (is_worn) {
+		relief = use(albedo, orm, bump, world_position, to_world * NORMAL, -VERTEX.z, dot(NORMAL, VIEW));
+	}
 #ifdef RICH
 	normal = safe_normalize(normal + (relief * to_world) * WEAR_RELIEF, VIEW);
 #endif

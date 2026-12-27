@@ -496,6 +496,20 @@ func test_low_quality_is_cheaper() -> void:
 	_teardown()
 
 
+## Medium has it on a phone, as always, and not on a computer.
+func test_a_computer_keeps_the_wear_for_the_high_quality() -> void:
+	await _setup(&"reactor")
+	for is_pc: bool in [true, false] as Array[bool]:
+		Look.is_pc = is_pc
+		for quality: SettingsData.Quality in [SettingsData.Quality.MEDIUM, SettingsData.Quality.HIGH] as Array[SettingsData.Quality]:
+			_level.apply_quality(quality)
+			for material: ShaderMaterial in _level.look.get("_materials") as Array[ShaderMaterial]:
+				check_eq(material.get_shader_parameter(&"is_worn"), not is_pc or quality == SettingsData.Quality.HIGH,
+						"%s in %d, computer: %s" % [material.resource_path.get_file(), quality, is_pc])
+	Look.is_pc = true
+	_teardown()
+
+
 ## The low one goes without wear, and only the high one has its relief.
 func test_the_wear_depends_on_the_quality() -> void:
 	await _setup(&"reactor")
