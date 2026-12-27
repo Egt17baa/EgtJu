@@ -468,6 +468,10 @@ func test_every_place_of_the_script_can_be_reached() -> void:
 			before = Vector3.INF
 		last_title = title
 		await _setup(title)
+		# What there is in the way depends on it.
+		_level.set_story(true)
+		await tree.physics_frame
+		await tree.physics_frame
 		var start: Vector3 = _named(step["start"]) if step.has("start") else before if before.is_finite() \
 				else _level.player_start().origin
 		check(start.is_finite(), "%s: its start is somewhere" % step["id"])
