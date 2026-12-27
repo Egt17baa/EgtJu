@@ -6,11 +6,11 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 
 > **Aviso de fotosensibilidad.** El juego tiene destellos, explosiones y luces intensas que pueden molestar o provocar crisis a personas con epilepsia fotosensible. En **Ajustes** puedes activar **Reducir destellos**: los baja, pero **no los elimina**, y no es una garantía médica. Si has tenido alguna crisis o tienes dudas, consulta a un médico antes de jugar. Si notas mareo, visión alterada o espasmos, deja de jugar.
 
-**Estado:** versión 0.6.1, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
+**Estado:** versión 0.6.2, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
 
 - **Historia:** una campaña en siete capítulos, con mejoras a elegir, jefes y dos finales. Dura unos 40 minutos y se guarda sola.
 - **Idioma y voces:** textos y voces en español o en inglés. Se cambia en el menú principal o en **Ajustes**, sin reiniciar. Las voces están hechas con IA de ElevenLabs.
-- **Modo infinito:** oleadas sin fin por distintas zonas de la estación, con los lugares de la historia que ya hayas visitado, y un récord que batir en cada nivel de dificultad. Cada dos oleadas eliges una mejora, que dura hasta que acaba la partida. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
+- **Modo infinito:** oleadas sin fin de sala en sala: cada partida empieza en una distinta y cada dos o tres oleadas pasas a otra, también a los lugares de la historia que ya hayas visitado. Hay un récord que batir en cada nivel de dificultad. Cada dos oleadas eliges una mejora, que dura hasta que acaba la partida. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
   - **Enemigos nuevos:** el Cazador (violeta) embiste en línea recta, el Escolta (verde) cubre a los demás con una cúpula y el Tirador (magenta) apunta desde lejos con una línea.
   - **Oleadas especiales:** gravedad baja, apagón parcial, lluvia de chatarra y enjambre.
   - **Demoledor:** un minijefe blindado que vuelve cada cinco oleadas. Arráncale las placas con piezas pesadas; sin ellas cambia de ataque y se cubre.

@@ -6,6 +6,7 @@ const STEP: float = 1.0 / 60.0
 
 func test_every_fifth_wave_is_that_of_a_miniboss() -> void:
 	check_eq(range(1, 21).filter(WaveDirector.is_boss_wave), [5, 10, 15, 20])
+	check_eq(range(1, 16).filter(WaveDirector.ends_a_place), [2, 5, 7, 10, 12, 15], "two or three waves in each place")
 	check_eq(range(1, 11).filter(WaveDirector.gives_upgrade), [2, 4, 5, 6, 8, 10], "it always gives one")
 
 

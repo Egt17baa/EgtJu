@@ -1,7 +1,7 @@
 class_name EndlessDirector
 extends Node
 ## What the endless mode has besides its waves: the upgrades, which a run begins without, and
-## the way through the ship. After each miniboss the run goes on in the next place of PLACES
+## the way through the ship. Every two or three waves the run goes on in the next place of PLACES
 ## that is open and, after the last one, round again.
 ## It listens to the session, which knows nothing about it.
 
@@ -12,7 +12,7 @@ signal changed
 enum Crossing { NONE, OPENING, CLOSING, DARK, ARRIVING }
 
 const EVERY_EVENT: Array[StringName] = [&"low_gravity", &"blackout", &"rain", &"swarm"]
-## The places, in order; the first one is where every run begins. There can be any number.
+## The places, in order. There can be any number.
 ## id: as in Place.create(). name: as it is told, in Texts.
 ## gravity: which part of the usual one it has. light: which part of its lamps works.
 ## events: the special waves that suit it, at least two. kinds: who can come, by the names of
@@ -89,6 +89,11 @@ var data: CampaignData
 var places: Array[Dictionary] = PLACES
 ## How many times the run has gone on to another place.
 var stop: int = 0
+## Each run begins somewhere else than the one before, and the first one not in the place that is
+## behind the menu. Without it, all of them in the first place: only for the tests.
+static var starts_anywhere: bool = true
+## Which of the open places is the first one of this run.
+var first: int = 0
 var crossing: Crossing = Crossing.NONE
 
 var _time: float = 0.0
@@ -117,19 +122,22 @@ func _ready() -> void:
 	session.pause_changed.connect(func(paused: bool) -> void: menu.visible = session.is_held and not paused)
 
 
-## Another run, in the first place. is_hidden: the player is looking, so that the change of
-## place, if there is one, happens in the dark.
-func begin(is_hidden: bool = false) -> void:
-	var is_away: bool = is_hidden and not session.is_at(places[0]["id"])
+## Another run. If the place has to change, it happens in the dark.
+func begin() -> void:
 	leave()
-	session.go_to(places[0]["id"])
+	var open: int = open_places().size()
+	if starts_anywhere and open > 1:
+		first = (first + 1 + _rng.randi() % (open - 1)) % open
+	var start: Dictionary = place_at(0)
+	var is_away: bool = not session.is_at(start["id"])
+	session.go_to(start["id"])
 	session.restart()
 	if is_away:
 		session.is_crossing = true
 		_enter(Crossing.DARK)
 		_is_next_ready = true
 		_time = DARK_SECONDS
-		_sign.text = ""
+		_sign.text = Texts.of(start["name"] as String).to_upper()
 		curtain.color.a = 1.0
 		curtain.show()
 
@@ -150,7 +158,7 @@ func open_places() -> Array[Dictionary]:
 
 func place_at(at_stop: int) -> Dictionary:
 	var open: Array[Dictionary] = open_places()
-	return open[at_stop % open.size()]
+	return open[(first + at_stop) % open.size()]
 
 
 ## If the player cannot see nor do anything for a moment.
@@ -209,7 +217,7 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 
 ## In place of the banner of the wave.
 func _on_wave_started(_n: int) -> void:
-	if session.is_endless and WaveDirector.is_boss_wave(session.director.wave) and open_places().size() > 1:
+	if session.is_endless and WaveDirector.ends_a_place(session.director.wave) and open_places().size() > 1:
 		# The next place is loaded during the fight.
 		Place.prepare(place_at(stop + 1)["id"], true)
 	var event: StringName = session.director.event
@@ -229,11 +237,15 @@ func _tell() -> void:
 
 func _on_wave_cleared(wave: int) -> void:
 	session.health.heal(upgrades.value(&"repair"))
-	if WaveDirector.gives_upgrade(wave):
+	if WaveDirector.gives_upgrade(wave) or WaveDirector.ends_a_place(wave):
 		_offer_in = OFFER_SECONDS
 
 
+## An upgrade, if it is time for one, and then the way to another place, if it is time for that.
 func _offer() -> void:
+	if not WaveDirector.gives_upgrade(session.director.cleared):
+		_open_the_way()
+		return
 	var offer: Array[StringName] = upgrades.offer(_rng)
 	if offer.is_empty():
 		session.health.heal(SPARE_HEALTH)
@@ -256,9 +268,9 @@ func _on_chosen(id: StringName) -> void:
 	changed.emit()
 
 
-## To the next place, if the wave was that of a miniboss.
+## To the next place, if the wave was the last one of this one.
 func _open_the_way() -> void:
-	if not WaveDirector.is_boss_wave(session.director.cleared) or open_places().size() < 2:
+	if not WaveDirector.ends_a_place(session.director.cleared) or open_places().size() < 2:
 		return
 	var next: Dictionary = place_at(stop + 1)
 	Place.prepare(next["id"], true)

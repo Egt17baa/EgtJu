@@ -30,6 +30,9 @@ const UPGRADE_EVERY: int = 2
 ## One of every so many waves is that of a miniboss, alone at first. From the second one on,
 ## somebody comes with it, each of these in turn.
 const BOSS_EVERY: int = 5
+## So many waves after each miniboss, and from the beginning, the run goes on in another place. It
+## does it after the miniboss too.
+const PLACE_AFTER: int = 2
 const BOSS_COMPANIONS: Array[StringName] = [&"escort", &"hunter", &"sniper"]
 ## What a special wave can be. One of every so many of the waves without a miniboss is one,
 ## from this wave on.
@@ -85,6 +88,11 @@ static func gives_upgrade(n: int) -> bool:
 
 static func is_boss_wave(n: int) -> bool:
 	return n % BOSS_EVERY == 0
+
+
+## After it the run goes on somewhere else.
+static func ends_a_place(n: int) -> bool:
+	return n % BOSS_EVERY == PLACE_AFTER or is_boss_wave(n)
 
 
 ## The special wave that a run has there, or nothing. Never the same as the one before.

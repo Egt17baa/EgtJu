@@ -15,7 +15,7 @@ var _hud: Hud
 var _settings: SettingsData
 
 
-func test_after_each_miniboss_another_place_and_round_again() -> void:
+func test_from_place_to_place_and_round_again() -> void:
 	await _setup()
 	check_eq(EndlessDirector.PLACES.slice(0, 3).map(func(place: Dictionary) -> StringName: return place["id"]), ORDER)
 	_session.health.current = 61.0
@@ -25,14 +25,15 @@ func test_after_each_miniboss_another_place_and_round_again() -> void:
 	var debris: Array[PackedFloat32Array] = []
 	var doors: Array[Array] = []
 	var events: Array[Array] = []
+	var last: Array[int] = [2, 5, 7, 10]
 	for stop: int in range(1, 5):
-		await _clear(stop * 5 - 1)
+		await _clear(last[stop - 1] - 1)
 		await _ticks(90)
 		if _endless.menu.visible:
 			_choose()
 		await _ticks(30)
-		check(_endless.crossing == EndlessDirector.Crossing.NONE, "not before the miniboss")
-		await _cross(stop * 5)
+		check(_endless.crossing == EndlessDirector.Crossing.NONE, "not before the last wave of the place")
+		await _cross(last[stop - 1])
 		check(_session.is_at(ORDER[stop % 3]), "stop %d: %s" % [stop, _session.arena])
 		check_eq(_endless.stop, stop)
 		debris.append(_session.spawner.weights)
@@ -105,6 +106,28 @@ func test_leaving_in_the_middle_of_the_way() -> void:
 				check(_session.is_at(&"reactor"), "%d %s: in the first place" % [phase, how])
 			check_eq(_session.spawner.weights, DebrisSpawner.WEIGHTS)
 			_teardown()
+
+
+## Neither always in the same place, nor twice running, and never first where the menu is.
+func test_each_run_begins_somewhere_else() -> void:
+	await _setup()
+	for id: StringName in SECRET:
+		(_main.get("campaign") as CampaignDirector).data.visit(id)
+	EndlessDirector.starts_anywhere = true
+	var before: StringName = &"reactor"
+	var seen: Dictionary[StringName, bool] = {}
+	for i: int in 8:
+		_main.call("retry")
+		var now: StringName = _endless.place_at(0)["id"]
+		check(_session.is_at(now) and now != before, "from %s to %s" % [before, now])
+		check(_endless.is_dark(), "the change is hidden")
+		await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.NONE, 300)
+		check(not _session.is_crossing and _session.director.wave == 1 and _endless.stop == 0, "from the first wave")
+		before = now
+		seen[now] = true
+	EndlessDirector.starts_anywhere = false
+	check(seen.size() >= 3, "%s" % seen)
+	_teardown()
 
 
 func test_a_pause_in_the_dark_goes_on_afterwards() -> void:

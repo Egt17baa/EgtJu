@@ -31,6 +31,7 @@ func _initialize() -> void:
 func _run_all() -> void:
 	# Let the root window enter the tree before any test uses it.
 	await process_frame
+	(load("res://src/game/endless_director.gd") as GDScript).set("starts_anywhere", false)
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var filter: String = args[0] if args.size() > 0 else ""
 	if filter.begins_with(PART_ARG):

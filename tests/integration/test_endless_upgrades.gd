@@ -38,7 +38,7 @@ func test_every_other_wave_gives_one_of_three() -> void:
 	check_eq(_endless.upgrades.level(id), 1)
 	check(not _endless.menu.visible and not tree.paused and (_main.get_node("UI/Hud") as Hud).visible, "and it goes on")
 	check(_session.enemies.is_empty(), "with some time left")
-	await _until(func() -> bool: return _session.director.wave == 3, 200)
+	await _until(func() -> bool: return _session.director.wave == 3, 500)
 	_teardown()
 
 
@@ -87,7 +87,7 @@ func test_with_everything_it_gives_health() -> void:
 			if id != &"repair" or i == 0:
 				_endless.upgrades.take(id)
 	_session.health.current = 10.0
-	await _clear(2)
+	await _clear(4)
 	await _until(func() -> bool: return _endless.menu.visible, 90)
 	check_eq(_endless.menu.buttons.size(), 1, "only what is left")
 	_endless.menu.buttons[0].pressed.emit()
