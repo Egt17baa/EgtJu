@@ -2,7 +2,7 @@ extends TestCase
 ## What every level of the campaign has to be: with room for everybody, without traps,
 ## with the shots of the story and light enough for a phone.
 
-const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar"]
+const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar", &"beach"]
 ## The scene has to leave room for the characters: the budget of a view is 300 and 500,000.
 const MAX_SURFACES: int = 100
 const MAX_TRIANGLES: int = 340_000
@@ -16,6 +16,8 @@ const MOST_CLOSE: float = 0.04
 ## Of all the surface of a level, how much its lines of light can have.
 const MOST_NEON: float = 0.05
 const RAYS: int = 20_000
+## More than from one corner of the farthest sky to the opposite one.
+const SIGHT: float = 800.0
 ## A layer of its own for what is seen.
 const LAYER_VISIBLE: int = 1 << 20
 
@@ -297,7 +299,7 @@ func test_only_what_asks_for_it_is_blurred_from_afar() -> void:
 				blurred += 1 if asks else 0
 				check_eq(material.shader.code.contains("#define FAR_BLUR"), asks and quality != SettingsData.Quality.LOW,
 						"%s, quality %d: %s" % [title, quality, material.resource_path.get_file()])
-			check_eq(blurred > 0, title == &"hangar", "%s: with parts that ask for it" % title)
+			check_eq(blurred > 0, title in [&"hangar", &"beach"], "%s: with parts that ask for it" % title)
 			_teardown()
 
 
@@ -324,7 +326,10 @@ func test_inside_is_only_where_the_glove_gets() -> void:
 					# The sides of the invisible walls are straight, and a round room is not.
 					var is_solid: bool = _level.edge_distance(_ground(point)) > 0.3 \
 							and not space.intersect_point(query, 1).is_empty()
-					if is_solid or not ground.is_near(point, 4) or point.y > Vortex.PULL_RADIUS - 1.0:
+					# The grid ends at some distance from the start.
+					var away: Vector3 = (point - _level.player_start().origin).abs()
+					var is_far: bool = maxf(away.x, away.z) > WalkGrid.REACH * WalkGrid.CELL
+					if is_solid or not (is_far or ground.is_near(point, 4)) or point.y > Vortex.PULL_RADIUS - 1.0:
 						wrong.append(point)
 		check(inside > 500, "%s: %d points inside" % [title, inside])
 		check_eq(wrong.size(), 0, "%s: nobody gets to %s" % [title, wrong.slice(0, 6)])
@@ -372,7 +377,7 @@ func test_there_are_no_holes_in_the_walls() -> void:
 		for i: int in RAYS:
 			var from: Vector3 = _level.random_point(rng, 0.6, 0.6) + Vector3.UP * rng.randf_range(0.5, 4.0)
 			var way: Vector3 = Vector3(rng.randfn(), rng.randfn() * 0.5, rng.randfn()).normalized()
-			var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + way * 400.0, LAYER_VISIBLE)
+			var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + way * SIGHT, LAYER_VISIBLE)
 			if space.intersect_ray(ray).is_empty():
 				holes.append(from + way * 30.0)
 		check_eq(holes.size(), 0, "%s: seen through at %s" % [title, holes.slice(0, 5)])
@@ -587,6 +592,32 @@ func test_a_level_leaves_the_memory_when_it_goes() -> void:
 	for path: String in [surroundings, "res://assets/godot_tps_demo/cargo_deck/cargo_deck.glb",
 			"res://assets/godot_tps_demo/dock/dock.glb", "res://assets/godot_tps_demo/dock/surroundings.hdr"] as Array[String]:
 		check(not ResourceLoader.has_cached(path), "%s is not kept" % path)
+	_teardown()
+
+
+## The gas of the disc shines only where it is: a ray that falls into the hole does not cross it again on its way.
+func test_nothing_shines_inside_the_hole() -> void:
+	var image: Image = (SpaceSky.create_material().get_shader_parameter(&"paths") as Texture2D).get_image()
+	var broken: int = 0
+	for column: int in image.get_width():
+		var before: float = 0.0
+		for row: int in image.get_height():
+			var closeness: float = image.get_pixel(column, row).r
+			# It gets nearer or farther little by little; only what is about to fall in goes fast, and inwards.
+			broken += 1 if closeness < before - 0.2 else 0
+			before = closeness
+	check_eq(broken, 0, "rays that leave the hole after having fallen")
+
+
+## The other seat of the capsule is empty, or has the loudspeaker that was given it in the hangar.
+func test_the_loudspeaker_goes_in_the_capsule() -> void:
+	await _setup(&"outside")
+	var speaker: Node3D = _level.find_children("speaker_seat", "MeshInstance3D", true, false)[0] as Node3D
+	check(not speaker.visible, "the seat is free")
+	_level.restore_acts([&"speaker_on_seat"] as Array[StringName])
+	check(speaker.visible, "it is there")
+	_level.forget()
+	check(not speaker.visible, "not in another game")
 	_teardown()
 
 

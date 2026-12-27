@@ -241,6 +241,11 @@ func tow_load(_id: StringName) -> Node3D:
 	return null
 
 
+## How something that is towed stays once it is at one of the points: its yaw, in radians. NAN if it does not matter.
+func tow_turn(_load: StringName, _to: StringName) -> float:
+	return NAN
+
+
 ## From a point of the floor to the nearest limit. Negative outside.
 func edge_distance(ground: Vector2) -> float:
 	var free: float = _limit_distance(ground)
@@ -477,6 +482,13 @@ func _add_model(title: String, floor_half: float, eye: Vector3, room: Vector2,
 		var blocker: CollisionShape3D = CollisionShape3D.new()
 		blocker.shape = _take(paths[4])
 		_add_body(LAYER_CAMERA, "CameraSolids").add_child(blocker)
+
+
+## The light of the floor, with the shadows of what only the story has or without them. Places that have it both ways only.
+func _light_floor(title: String, is_story: bool) -> void:
+	var prefix: String = "story_" if is_story else ""
+	for part: StringName in [&"floor_light", &"floor_flow"] as Array[StringName]:
+		look.set_value(part, load("%s/%s/%s%s.png" % [MODELS, title, prefix, part]))
 
 
 func _add_marker(at: Vector3, towards: Vector3, title: String) -> Marker3D:

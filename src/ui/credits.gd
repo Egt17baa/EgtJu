@@ -34,9 +34,9 @@ const SECTIONS: Array[Array] = [
 			+ "Licencia CC0 1.0, dominio público\n"
 			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
 			+ "Origen: https://quaternius.com/packs/modularscifimegakit.html"],
-	["Bidones, armarios, tuberías y demás objetos", "Modelos de Poly Haven, con licencia CC0 1.0, dominio público\n"
+	["Bidones, armarios, tuberías, rocas y demás objetos", "Modelos de Poly Haven, con licencia CC0 1.0, dominio público\n"
 			+ "Gracias a Mateusz Sadek, Michał Wiśniewski, Galo Benivegna, Jorge Camacho, Serhii Khromov, "
-			+ "Ulan Cabanilla, James Ray Cock y Riley Queen\n"
+			+ "Ulan Cabanilla, James Ray Cock, Riley Queen, Greg Zaal, Rico Cilliers, Jenelle van Heerden y Dario Barresi\n"
 			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
 			+ "Origen: https://polyhaven.com"],
 	["Arañazos, suciedad y desgaste", "Superficies de ambientCG, de Lennart Demes, con licencia CC0 1.0, dominio público\n"

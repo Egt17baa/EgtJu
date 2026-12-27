@@ -20,6 +20,8 @@ const HOLE_SIZES: Dictionary[StringName, float] = {&"station_falls": 0.075, &"bl
 const HOLE_CLOSE_BRIGHTNESS: float = 0.85
 
 var _sky: ShaderMaterial = SpaceSky.create_material()
+## Who goes in the other seat, if someone was given it.
+var _speaker: Node3D
 
 
 func _ready() -> void:
@@ -33,6 +35,8 @@ func _ready() -> void:
 	look.environment.fog_enabled = false
 	look.environment.volumetric_fog_density = 0.0
 	add_child(SpaceSky.create_dome(DOME, _sky))
+	_speaker = _model.get_node(^"speaker_seat") as Node3D
+	_speaker.hide()
 	_add_floor_and_limits()
 	start = _add_marker(Vector3(1.9, 0.0, 0.0), Vector3(4.0, 0.0, -1.5), "PlayerStart")
 	_add_shots()
@@ -50,6 +54,19 @@ func begin_shot(id: StringName, ending: StringName) -> void:
 	_sky.set_shader_parameter(&"brightness", HOLE_CLOSE_BRIGHTNESS if id == &"black_hole_close" else 1.0)
 
 
+func restore_acts(ids: Array[StringName]) -> void:
+	_speaker.visible = &"speaker_on_seat" in ids
+
+
+func begin_act(act: StringName) -> void:
+	if act == &"speaker_on_seat":
+		_speaker.show()
+
+
+func forget() -> void:
+	restore_acts([])
+
+
 func _add_shots() -> void:
 	_add_cabin_shots()
 	_add_space_shots()
@@ -61,7 +78,7 @@ func _add_cabin_shots() -> void:
 	var side: Vector3 = out.cross(Vector3.UP)
 	_add_stand([&"glove_glow", &"capsule_vega", &"capsule_waves", &"vega_back", &"ship_vega"], feet, feet + out)
 	_add_shot(&"glove_glow", feet + out * 1.3 + side * 0.9 + Vector3.UP * 1.15, feet + side * 0.2 + Vector3.UP * 1.05)
-	_add_shot(&"capsule_vega", feet + out * 1.5 - side * 0.6 + Vector3.UP * 1.5, feet + Vector3.UP * 1.35)
+	_add_shot(&"capsule_vega", feet + out * 1.5 + side * 0.3 + Vector3.UP * 1.5, feet + Vector3.UP * 1.35)
 	_add_shot(&"capsule_waves", feet - out * 2.5 + side * 0.9 + Vector3.UP * 1.5, feet + out * 2.0 + Vector3.UP * 1.7)
 	_add_shot(&"vega_back", feet - out * 2.2 - side * 0.7 + Vector3.UP * 1.8, feet + out * 2.0 + Vector3.UP * 1.6)
 	_add_shot(&"ship_vega", Vector3(-2.6, 1.7, 1.2), Vector3(3.6, 1.5, -0.8))

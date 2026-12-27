@@ -40,7 +40,7 @@ def _hull(stations, materials, metres=METRES, caps=(DARK, DARK)):
     return loft(rings, sides + [materials[-1]] + sides[::-1] + [materials[0]], metres, caps)
 
 
-def nacelle(paint, radius, length, glow=EXHAUST):
+def nacelle(paint, radius, length, glow=EXHAUST, line=NEON):
     """An engine along Z: it takes the air at 0 and throws it at length."""
     r, l = radius, length
     return [lathe(WHITE, [(r * 0.86, 0.0), (r * 0.98, 0.10), (r, 0.3), (r, l * 0.34)], 20, METRES),
@@ -50,7 +50,7 @@ def nacelle(paint, radius, length, glow=EXHAUST):
             lathe(DARK, [(r * 0.94, l * 0.72), (r * 0.9, l * 0.74), (r * 0.86, l * 0.92), (r * 0.72, l), (r * 0.64, l), (r * 0.6, l * 0.9)],
                   20, METRES),
             lathe(glow, [(r * 0.6, l * 0.9), (r * 0.02, l * 0.88)], 20, METRES),
-            lathe(NEON, [(r * 0.955, l * 0.715), (r * 0.955, l * 0.728)], 20, METRES),
+            lathe(line, [(r * 0.955, l * 0.715), (r * 0.955, l * 0.728)], 20, METRES),
             # The mouth, with its fan.
             lathe(DARK, [(r * 0.24, 0.42), (r * 0.8, 0.36), (r * 0.86, 0.0)], 20, METRES),
             lathe(STEEL, [(0.01, -0.02), (r * 0.16, 0.12), (r * 0.24, 0.42)], 12, METRES),
@@ -78,8 +78,9 @@ def _leg(x, z, top, foot=0.34):
             + slab(RUBBER, (x - foot, 0.0, z - foot * 1.25), (x + foot, 0.2, z + foot * 1.25), METRES, 0.08))
 
 
-def courier(paint, engines=(-1, 1)):
-    """A fast ship for two: 13 m long, with a wing on each side. engines: the sides that have theirs."""
+def courier(paint, engines=(-1, 1), whole=True):
+    """A fast ship for two: 13 m long, with a wing on each side. engines: the sides that have theirs.
+    If it is not whole, its canopy comes apart."""
     parts, stations = [], []
     for z, wt, yt, ws, ys, w, y, wb, yb in (
             (-6.9, 0.10, 1.50, 0.22, 1.46, 0.30, 1.32, 0.12, 1.16), (-6.2, 0.26, 1.74, 0.50, 1.64, 0.64, 1.36, 0.34, 1.08),
@@ -101,11 +102,11 @@ def courier(paint, engines=(-1, 1)):
     for z, half, low, high in ((-5.0, 0.30, 1.98, 2.06), (-4.2, 0.60, 2.08, 2.52), (-3.0, 0.76, 2.30, 2.96), (-1.8, 0.78, 2.48, 3.08),
                                (-0.7, 0.70, 2.64, 2.98), (0.2, 0.50, 2.76, 2.86)):
         glass.append((z, (half * 0.42, high), (half * 0.84, low + (high - low) * 0.62), (half, low - 0.12)))
-    parts += _hull(glass, [GLASS, GLASS, GLASS, DARK])
+    canopy = _hull(glass, [GLASS, GLASS, GLASS, DARK])
     for z, half, low, high in ((-3.0, 0.76, 2.30, 2.96), (-0.75, 0.71, 2.63, 2.99)):
         hoop = [(half * 1.05, low - 0.1), (half * 0.88, low + (high - low) * 0.65), (half * 0.44, high + 0.035)]
         hoop = hoop + [(-x, y) for x, y in reversed(hoop)]
-        parts.append(tube(DARK, [(x, y, z) for x, y in hoop], 0.055, 6))
+        canopy.append(tube(DARK, [(x, y, z) for x, y in hoop], 0.055, 6))
     # The spine, between the cockpit and the tail.
     parts += _hull([(0.1, (0.22, 2.96), (0.42, 2.72)), (2.6, (0.26, 3.16), (0.46, 2.74)), (5.2, (0.18, 2.86), (0.36, 2.4))], [DARK, DARK, DARK])
     side = _wing((1.6, 1.62, -0.9, 4.1, 0.40), (5.5, 1.42, 2.5, 4.7, 0.16), WHITE)
@@ -126,7 +127,7 @@ def courier(paint, engines=(-1, 1)):
         parts += placed(nacelle(paint, 0.80, 5.6), translation(x * 2.46, 2.02, 1.1))
     parts += mirrored(side) + _leg(0.0, -4.2, 1.15, 0.3)
     parts += [tube(STEEL, [(0.0, 1.38, -6.7), (0.0, 1.42, -8.1)], 0.028, 6)]
-    return parts
+    return parts + canopy if whole else (parts, canopy)
 
 
 def _hull_intake():

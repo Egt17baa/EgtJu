@@ -7,8 +7,9 @@ import numpy as np
 
 from . import mesh, ships
 from .bake import Emitters
+from .furniture import CASE, CLOTH, METAL, OWN as FURNITURE, SHELL, seat, speaker
 from .gltf import Part, scaling, translation, turn
-from .pieces import (DISC_LIGHT, FLOOR, add_glowing, backing, box_around, lighter, loose, panel, placed, room_boxes, sheet, sky_light, wall_light,
+from .pieces import (DISC_LIGHT, FLOOR, THING, add_glowing, backing, box_around, lighter, loose, panel, placed, room_boxes, sheet, sky_light, wall_light,
                      window_light)
 from .ships import DARK, LAMP, NEON, RUBBER, STEEL, WHITE, tipped
 from .outlines import faces, lathe, loft, prism, slab, tube
@@ -23,6 +24,9 @@ BEND, FLAT = 12.0, 20.0
 OUTLINE = ((WALL, 0.0), (WALL, BEND), (FLAT, CEILING), (-FLAT, CEILING), (-WALL, BEND), (-WALL, 0.0))
 BAY = 11.0
 RIBS = tuple(np.arange(6) * BAY - 22.0)
+#: The small things of metal that hang from the board.
+OWN = {"token": ("paint_white", dict(color=(0.95, 0.68, 0.26), metallic=0.6, roughness=0.35)),
+       "token_hook": ("paint_white", dict(color=(0.75, 0.80, 0.86), metallic=0.6, roughness=0.35)), "board_blue": ("paint_white", dict(color=(0.07, 0.24, 0.62), roughness=0.6)), **FURNITURE}
 #: How far the walls, with their doors, get into the hall, and the height of the galleries over them.
 DEPTH, GALLERY = 2.5, 5.7
 BLUE, AMBER, YELLOW, DECK, LANE = "hull_blue", "hull_amber", "paint_yellow", "deck_plate", "deck_lane"
@@ -44,7 +48,7 @@ FLOOD, BARRIER, BARREL = ("prop_floodlight.006",), ("prop_barrier.006",), ("prop
 COVER = (
     # The yard of containers, to the south-east.
     (TEAL_BOX, 23.2, 0, 27.6, 90, 1.0), (GRAY_BOX, 23.2, 0, 25.4, 90, 1.0), (OCHRE_BOX, 23.0, 3.1, 26.6, 90, 1.0),
-    (OCHRE_BOX, 14.0, 0, 25.6, 0, 0.66), (TEAL_BOX, 10.6, 0, 15.4, 62, 0.66), (GRAY_BOX, 18.4, 0, 12.4, 90, 0.66),
+    (OCHRE_BOX, 14.0, 0, 25.6, 0, 0.66), (TEAL_BOX, 10.6, 0, 15.4, 62, 0.66),
     # Against the walls.
     (GRAY_BOX, 23.9, 0, 9.6, 0, 1.0), (TEAL_BOX, 23.9, 0, -21.6, 0, 1.0), (GRAY_BOX, -23.9, 0, 27.0, 0, 1.0), (TEAL_BOX, -23.9, 0, 0.6, 0, 1.0),
     (OCHRE_BOX, -23.9, 0, -28.6, 0, 1.0), (TANK, -11.0, 0, 25.0, 75, 0.86), (TANK, 15.4, 0, -24.0, 100, 0.86),
@@ -58,6 +62,20 @@ COVER = (
 )
 #: The engine that is out of the third ship, on its stand: x, z and its turn.
 ENGINE = (-22.8, 9.6, 4.0)
+#: The container that can be moved: its piece, its size, and x, z and turn.
+CONTAINER = (GRAY_BOX, 0.66, 18.4, 12.4, 90.0)
+#: Where the first officer kept the count: x of its front and z of its middle, on the wall of the east.
+BOARD, BOARD_SIZE, HOOKS = (26.2, 16.5), (3.2, 2.2), 41
+#: The line that nobody crosses with the glove, and the circle in the middle of it.
+LINE, LINE_CIRCLE = -14.0, 1.5
+#: What opens the mouth: x and z.
+LEVER = (0.0, -29.8)
+#: The loudspeaker: where it hangs, on a rib of the west.
+SPEAKER = (-27.0, 2.75, 11.0)
+#: The cockpit of the third ship, in its own space: half its width, its two ends, and the heights of its floor and its edge.
+PIT = (0.50, -4.15, -0.75, 1.30, 2.0)
+#: Where the canopy turns to open, in the same space: y and z.
+HINGE = (2.62, 0.2)
 #: The steps to the cockpit of the first one: x, z and their turn.
 STEPS = (-7.9, -11.3, 49.0)
 #: The cranes: z of each one, x of its hook and what hangs from it.
@@ -140,7 +158,7 @@ def _digit(number):
                "f": ((0, h / 2 + 0.06), (t, h / 2 + 0.06), (t, h - 0.16), (0, h - 0.16)), "e": ((0, 0.16), (t, 0.16), (t, h / 2 - 0.06), (0, h / 2 - 0.06)),
                "b": ((w - t, h / 2 + 0.06), (w, h / 2 + 0.06), (w, h - 0.16), (w - t, h - 0.16)),
                "c": ((w - t, 0.16), (w, 0.16), (w, h / 2 - 0.06), (w - t, h / 2 - 0.06))}
-    return [np.array(strokes[key]) for key in {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc"}[number]]
+    return [np.array(strokes[key]) for key in {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg"}[number]]
 
 
 def _sign(number, x, y, z, size, material=PAINT):
@@ -572,8 +590,8 @@ def _steps():
 
 
 def _engine():
-    """An engine out of its ship, on a stand with wheels."""
-    parts = placed(ships.nacelle(AMBER, 0.80, 5.6), translation(0, 1.55, -2.8))
+    """An engine out of its ship, on a stand with wheels. It is off."""
+    parts = placed(ships.nacelle(AMBER, 0.80, 5.6, DARK, DARK), translation(0, 1.55, -2.8))
     for z in (-1.7, 1.5):
         parts += prism(DARK, [(-1.05, 0.2), (1.05, 0.2), (0.75, 1.15), (0.45, 0.88), (-0.45, 0.88), (-0.75, 1.15)], (0, 0, z - 0.16), (1, 0, 0), (0, 1, 0), (0, 0, 0.32), METRES)
         for x in (-0.95, 0.95):
@@ -605,10 +623,201 @@ def _hoses():
 
 def _ships():
     parts = []
-    for (x, z, _radius, _number, degrees), ship in zip(PADS, (ships.courier(BLUE), ships.hauler(AMBER), ships.courier(AMBER, engines=(1,)))):
+    last, canopy = _last_ship()
+    for (x, z, _radius, _number, degrees), ship in zip(PADS, (_thing("ship_1", ships.courier(BLUE)), ships.hauler(AMBER), last)):
         parts += placed(ship, translation(x, 0, z) @ turn(degrees))
-    parts += placed(_engine(), translation(ENGINE[0], 0, ENGINE[1]) @ turn(ENGINE[2]))
-    return parts + placed(_steps(), translation(STEPS[0], 0, STEPS[1]) @ turn(STEPS[2]))
+    parts += placed(_thing("canopy", canopy) + _thing("cockpit", _cockpit()) + _mounted(), _at_last_ship())
+    parts += _thing("speaker_seat", placed(speaker(), _at_last_ship() @ translation(0, 1.87, -1.26)))
+    parts += _thing("engine", placed(_engine(), translation(ENGINE[0], 0, ENGINE[1]) @ turn(ENGINE[2])))
+    return parts + _thing("ship_1", placed(_steps(), translation(STEPS[0], 0, STEPS[1]) @ turn(STEPS[2])))
+
+
+# --- What the story moves, shows or hides ----------------------------------------------------------------------------
+
+def _thing(name, parts):
+    """Those parts as a node of their own, with that name."""
+    for part in parts:
+        part.material += THING + name
+    return parts
+
+
+def _at_last_ship():
+    x, z, _radius, _number, degrees = PADS[2]
+    return translation(x, 0, z) @ turn(degrees)
+
+
+def _last_ship():
+    """The one of the third pad, for the one who is missing: with its cockpit open, and apart from it, its canopy."""
+    ship, canopy = ships.courier(AMBER, engines=(-1,), whole=False)
+    half, front, back, _, low = PIT
+    # Its back has a hole there.
+    kept = []
+    for part in ship:
+        rest, inside = [], part
+        for normal, offset in (((1, 0, 0), -half), ((-1, 0, 0), -half), ((0, 0, 1), front), ((0, 0, -1), -back), ((0, 1, 0), low)):
+            normal = np.array(normal, float)
+            if len(inside.tris) == 0:
+                break
+            out = mesh.clip(inside, -normal, -offset)
+            rest.append(out.keep(_wide(out)))
+            inside = mesh.clip(inside, normal, offset)
+            inside = inside.keep(_wide(inside))
+        kept += [part] if len(inside.tris) == 0 else [piece for piece in rest if len(piece.tris)]
+    return kept, canopy
+
+
+def _cockpit():
+    """Two seats, one behind the other, in a tub with its edge."""
+    half, front, back, floor, _ = PIT
+    parts = []
+    # Its walls, that look inwards, up to the hull: their upper edge follows it.
+    edge = lambda z: float(np.interp(z, (-4.8, -3.0, -0.6), (1.99, 2.35, 2.70)))
+    for side in (-1, 1):
+        quad = [(side * half, floor, front), (side * half, floor, back), (side * half, edge(back), back), (side * half, edge(front), front)]
+        parts.append(faces(DARK, [quad if side > 0 else quad[::-1]], METRES))
+        parts.append(tube(CRANE, [(side * half, edge(front) + 0.03, front), (side * half, edge(back) + 0.03, back)], 0.045, 8))
+        parts += _bar(NEON, (side * (half - 0.012), edge(front) - 0.14, front + 0.25), (side * (half - 0.012), edge(back) - 0.14, back - 0.2), 0.024)
+    for z, turned in ((front, False), (back, True)):
+        quad = [(-half, floor, z), (half, floor, z), (half, edge(z), z), (-half, edge(z), z)]
+        parts.append(faces(DARK, [quad[::-1] if turned else quad], METRES))
+        parts.append(tube(CRANE, [(-half, edge(z) + 0.03, z), (half, edge(z) + 0.03, z)], 0.045, 8))
+    parts.append(sheet(DARK, (-half, floor, front), (0, 0, back - front), (2 * half, 0, 0), METRES))
+    # The panel of who flies it.
+    parts += prism(DARK, [(0, 0), (0.42, 0), (0.42, 0.42), (0, 0.72)], (-half + 0.01, 1.62, front + 0.02), (0, 0, 1), (0, 1, 0), (2 * half - 0.02, 0, 0), METRES)
+    parts.append(faces("kit_screen", [[(-0.36, 2.095, front + 0.425), (0.36, 2.095, front + 0.425), (0.36, 2.30, front + 0.10), (-0.36, 2.30, front + 0.10)]], 1.0))
+    for z, high in ((-2.72, 0.0), (-1.36, 0.14)):
+        parts += placed(seat(), translation(0, floor + 0.12 + high, z))
+    return parts
+
+
+def _mounted():
+    """The engine in its place, and what is lit of it."""
+    place = translation(2.46, 2.02, 1.1)
+    fire = [lathe(ships.EXHAUST, [(0.80 * 0.6, 5.6 * 0.895), (0.016, 5.6 * 0.875)], 20, METRES), lathe(NEON, [(0.80 * 0.965, 5.6 * 0.714), (0.80 * 0.965, 5.6 * 0.729)], 20, METRES)]
+    return _thing("engine_on", placed(ships.nacelle(AMBER, 0.80, 5.6, DARK, DARK), place)) + _thing("engine_fire", placed(fire, place))
+
+
+def _speaker_on_wall():
+    x, y, z = SPEAKER
+    parts = placed(speaker(), translation(x, y, z) @ turn(-90 - 12))
+    return _thing("speaker", parts)
+
+
+def _speaker_arm():
+    """What holds it to the wall, and stays there."""
+    x, y, z = SPEAKER
+    return _bar(DARK, (x - 0.6, y + 0.12, z), (x - 0.02, y + 0.12, z), 0.12) + slab(DARK, (x - 0.62, y - 0.1, z - 0.24), (x - 0.48, y + 0.42, z + 0.24), METRES, 0.03)
+
+
+def _small_number(number, size):
+    """Its figures as flat strokes, with their middle at the origin."""
+    figures = [int(c) for c in str(number)]
+    quads, left = [], -(len(figures) * 1.3 - 0.3) / 2
+    for k, figure in enumerate(figures):
+        for stroke in _digit(figure):
+            quads.append([((left + k * 1.3 + u) * size / 1.8, (v - 0.9) * size / 1.8, 0.0) for u, v in stroke])
+    return quads
+
+
+def token():
+    """The piece of metal that says that someone is here: round, with its hole over its middle. It looks at +Z."""
+    return [lathe("token", [(0.0, 0.0), (0.075, 0.0), (0.085, 0.004), (0.085, 0.012), (0.075, 0.016), (0.0, 0.016)], 14, METRES)]
+
+
+def _board():
+    """All who lived here, one hook for each. It looks at +Z, with its middle over the origin."""
+    wide, tall = BOARD_SIZE
+    low, parts = 0.95, []
+    for x in (-wide / 2 + 0.25, wide / 2 - 0.25):
+        parts += slab(SHELL, (x - 0.07, 0.0, -0.22), (x + 0.07, low + tall + 0.35, -0.08), METRES) + slab(SHELL, (x - 0.18, 0.0, -0.3), (x + 0.18, 0.05, 0.06), METRES)
+    parts += slab(CASE, (-wide / 2, low, -0.10), (wide / 2, low + tall, 0.0), METRES, 0.05)
+    inner = [(-wide / 2 + 0.08, low + 0.08), (wide / 2 - 0.08, low + tall - 0.36)]
+    parts += slab("board_blue", (inner[0][0], inner[0][1], -0.02), (inner[1][0], inner[1][1], 0.012), METRES)
+    parts += slab(CLOTH, (inner[0][0], low + tall - 0.32, -0.02), (inner[1][0], low + tall - 0.07, 0.014), METRES)
+    hooks = [(-1.305 + 0.29 * (k % 10), low + 1.63 - 0.335 * (k // 10)) for k in range(40)] + [(0.13, low + 0.29)]
+    numbers = []
+    for k, (x, y) in enumerate(hooks):
+        last = k == HOOKS - 1
+        size = 1.7 if last else 1.0
+        parts += _bar("token_hook", (x, y, 0.0), (x, y + 0.004, 0.05 * size), 0.014 * size) + _bar("token_hook", (x, y, 0.045 * size), (x, y + 0.03 * size, 0.05 * size), 0.012 * size)
+        for quad in _small_number(k + 1, 0.12 if last else 0.066):
+            numbers.append([(x + u - (0.27 if last else 0.0), y + v + (-0.045 if last else 0.062), 0.0145) for u, v, _ in quad])
+        if not last:
+            parts += placed(token(), translation(x, y - 0.052, 0.016 + 0.004 * (k % 3)) @ tipped((k * 37 % 11 - 5) * 1.2, 2))
+    parts.append(faces(PAINT, numbers, 1.0))
+    # The frame of the one that has nothing on it.
+    x, y = hooks[-1]
+    for a, b in (((-0.41, -0.17), (0.15, -0.17)), ((0.15, -0.17), (0.15, 0.08)), ((0.15, 0.08), (-0.41, 0.08)), ((-0.41, 0.08), (-0.41, -0.17))):
+        parts += _bar(YELLOW, (x + a[0], y + a[1], 0.014), (x + b[0], y + b[1], 0.014), 0.014)
+    # Its own lamp, on two arms.
+    top = low + tall
+    for x in (-1.0, 1.0):
+        parts.append(tube(SHELL, [(x, top - 0.02, -0.05), (x, top + 0.28, 0.12), (x, top + 0.30, 0.42)], 0.028, 6))
+    parts += slab(SHELL, (-1.35, top + 0.27, 0.36), (1.35, top + 0.36, 0.56), METRES, 0.03)
+    parts.append(faces(WORK, [[(-1.28, top + 0.268, 0.41), (1.28, top + 0.268, 0.41), (1.28, top + 0.268, 0.51), (-1.28, top + 0.268, 0.51)]], 1.0))
+    return parts
+
+
+def _board_place():
+    return translation(BOARD[0], 0, BOARD[1]) @ turn(-90)
+
+
+def _line():
+    """From wall to wall, broken in the middle by its circle, with its figure. Just over the floor."""
+    quads, y = [], 0.012
+    reach = 24.1
+    for side in (-1, 1):
+        a, b = side * (LINE_CIRCLE - 0.03), side * reach
+        quads.append([(min(a, b), LINE - 0.22), (min(a, b), LINE + 0.22), (max(a, b), LINE + 0.22), (max(a, b), LINE - 0.22)])
+    angles = np.linspace(0, 2 * np.pi, 41)
+    ring = np.stack([np.cos(angles), np.sin(angles)], 1)
+    middle = np.array([0.0, LINE])
+    for a, b in zip(ring, ring[1:]):
+        quads.append([middle + a * LINE_CIRCLE, middle + a * (LINE_CIRCLE - 0.22), middle + b * (LINE_CIRCLE - 0.22), middle + b * LINE_CIRCLE])
+    for stroke in _digit(7):
+        quads.append([(u * 1.0 - 0.5, LINE + 0.9 - v) for u, v in stroke])
+    parts = []
+    for material, height, size in (("deck_channel", 0.006, 0.09), (YELLOW, y, 0.0)):
+        if size:
+            shapes = [[(x0 - s * 0, z0) for x0, z0 in [(-reach, LINE - 0.31), (-reach, LINE + 0.31), (reach, LINE + 0.31), (reach, LINE - 0.31)] for s in (0,)]]
+            shapes += [[middle, middle + b * (LINE_CIRCLE + size), middle + a * (LINE_CIRCLE + size)] for a, b in zip(ring, ring[1:])]
+        else:
+            shapes = quads
+        for sides in {len(s) for s in shapes}:
+            part = _flat(material + FLOOR, np.array([s for s in shapes if len(s) == sides], float))
+            part.p[:, 1], part.uv[:] = height, part.p[:, [0, 2]] / DECK_METRES
+            parts.append(part)
+    return parts
+
+
+def _lever():
+    """What opens the mouth for the ships: a post with a long handle, that looks at +Z."""
+    parts = slab(SHELL, (-0.55, 0.0, -0.35), (0.55, 0.14, 0.35), METRES, 0.05) + slab(CASE, (-0.40, 0.14, -0.24), (0.40, 0.98, 0.20), METRES, 0.08)
+    parts += prism(SHELL, [(-0.24, 0.98), (0.20, 0.98), (0.10, 1.16), (-0.24, 1.30)], (-0.40, 0, 0), (0, 0, 1), (0, 1, 0), (0.80, 0, 0), METRES)
+    parts += _bar(NEON, (-0.30, 0.86, 0.205), (0.30, 0.86, 0.205), 0.03)
+    for i in range(5):
+        x = -0.36 + i * 0.16
+        parts.append(faces(YELLOW, [[(x, 0.22, 0.203), (x + 0.08, 0.22, 0.203), (x + 0.16, 0.42, 0.203), (x + 0.08, 0.42, 0.203)][::1]], METRES))
+    for x in (-0.20, 0.20):
+        parts += _bar(METAL, (x, 1.10, -0.02), (x, 1.78, -0.30), 0.06)
+    parts.append(tube(CRANE, [(-0.30, 1.78, -0.30), (0.30, 1.78, -0.30)], 0.055, 10))
+    return parts
+
+
+def _of_the_story():
+    parts = _thing("board", placed(_board(), _board_place())) + _thing("line", _line()) + _thing("lever", placed(_lever(), translation(LEVER[0], 0, LEVER[1])))
+    return parts + _speaker_on_wall()
+
+
+#: Of the things that have a name: the ones that throw their shadow on the light of the floor, and those that do in the story.
+FROM_THE_START = ("ship_1", "container", "engine", "canopy", "speaker")
+IN_THE_STORY = ("board", "cockpit", "engine_on", "speaker", "lever")
+
+
+def story_lamps(lamps):
+    """What is lit only then: the lamp of the board."""
+    x, z = BOARD
+    lamps.add(panel((x - 0.42, BOARD_SIZE[1] + 1.20, z), 0.12, 2.4), np.array([1.0, 0.86, 0.62]) * 26.0, 32)
 
 
 def _cargo(props, names, size):
@@ -655,7 +864,7 @@ def _outside():
 # --- The level -------------------------------------------------------------------------------------------------------
 
 def compose(props):
-    parts = _ribs() + _portal() + _walls() + _south() + _ceiling() + _cranes() + _floor() + _ships() + _hoses() + _outside()
+    parts = _ribs() + _portal() + _walls() + _south() + _ceiling() + _cranes() + _floor() + _ships() + _hoses() + _outside() + _speaker_arm() + _of_the_story()
     parts += backing("tile_painted_gun_metal", (-WALL - 3.0, -0.6, NORTH - 0.5), (WALL + 3.0, CEILING + 2.0, SOUTH + 2.0), ("west", "east", "south", "down"))
     parts.append(sheet("tile_painted_gun_metal@backing", (-WALL - 3.0, CEILING + 2.0, NORTH - 0.5), (2 * WALL + 6.0, 0, 0), (0, 0, SOUTH - NORTH + 2.5), 5.0))
     cache = {}
@@ -663,6 +872,8 @@ def compose(props):
         if (names, size) not in cache:
             cache[names, size] = lighter(_cargo(props, names, size), 0.4)
         parts += placed(cache[names, size], translation(x, y, z) @ turn(degrees))
+    names, size, x, z, degrees = CONTAINER
+    parts += _thing("container", placed(lighter(_cargo(props, names, size), 0.4), translation(x, 0, z) @ turn(degrees)))
     return [part for part in parts if len(part.tris)]
 
 
@@ -678,14 +889,14 @@ def _boxes_at(boxes, x, z, degrees):
 
 def solids(props):
     boxes = [box_around(_cargo(props, names, size), translation(x, y, z) @ turn(degrees)) for names, x, y, z, degrees, size in COVER]
+    # What the story moves is not here: src/levels/hangar.gd has its boxes.
     feet = [((x - ships.FOOT, 0, z - ships.FOOT), (x + ships.FOOT, ships.BELLY, z + ships.FOOT)) for x, z in ships.FEET]
     # Its body and its engines, up to the ceiling, so that nothing stays on top.
     low = ships.BELLY - 0.15
     body = [((-3.4, low, -8.7), (3.4, 20.0, 6.9))]
     body += [((min(np.sign(x) * 3.4, np.sign(x) * 6.9), low, z - 1.25), (max(np.sign(x) * 3.4, np.sign(x) * 6.9), 20.0, z + 1.25)) for x, z in ships.FEET]
-    for (x, z, _radius, _number, degrees), ship in zip(PADS, (COURIER_BOXES, feet + body, COURIER_BOXES)):
+    for (x, z, _radius, _number, degrees), ship in zip(PADS[1:], (feet + body, COURIER_BOXES)):
         boxes += _boxes_at(ship, x, z, degrees)
-    boxes += _boxes_at([((-1.1, 0, -2.9), (1.1, 2.4, 2.9))], *ENGINE) + _boxes_at([((-0.65, 0, -1.95), (0.65, 2.9, 1.8))], *STEPS)
     return boxes + room_boxes((-26.0, 0, NORTH + 0.3), (26.0, 20.3, SOUTH - 2.6))
 
 
