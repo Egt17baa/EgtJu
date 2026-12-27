@@ -6,6 +6,9 @@ extends Walker
 ## which scrap in orbit stops. Each time it comes back it does one thing more.
 ## Once it has no plates left it covers its weak point with its arms, and does one attack
 ## right after the other. Then it has to let them down for a while: that is the moment.
+## Its body is a demolition machine that tools/assetlib/miniboss.py models, moved by the
+## skeleton of the others. Its plates, the weights of its rams and the flaps of its motor
+## are in the same mesh, and miniboss.gdshader moves them or takes them away.
 
 ## Its last plate has come off.
 signal cornered
@@ -14,8 +17,8 @@ signal opened(at: Vector3)
 
 enum Attack { SLAM, SWEEP }
 
-const ROBOT_MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/walker.res")
-const ROBOT_SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/walker_shadow.res")
+const BOSS_MESH: Mesh = preload("res://assets/vortice/characters/miniboss.res")
+const BOSS_SHADOW: Mesh = preload("res://assets/vortice/characters/miniboss_shadow.res")
 const SIZE: float = 1.9
 ## What it needs around it to pass.
 const BOSS_CLEARANCE: float = 2.4
@@ -40,8 +43,6 @@ const OPEN_CORE: Vector2 = Vector2(1.2, 0.12)
 const LINK_GAP: float = 0.3
 const LINK_PATIENCE: float = 2.0
 const COLOR: Color = Color(0.3, 0.45, 1.0)
-## Pale against the rest, to be told apart from afar.
-const PLATE_COLOR: Color = Color(0.92, 0.9, 0.82)
 const CORE_COLOR: Color = Color(1.0, 0.72, 0.18)
 const BOSS_SPEED: float = 2.2
 ## Between two attacks, in MEDIUM.
@@ -67,22 +68,29 @@ const RETURN_TIER: int = 3
 const SWEEP_INTERVAL: float = 0.16
 ## Half of the arc that it sweeps, in radians.
 const SWEEP_HALF: float = 0.5
-## Where the plates are and how they lie, and where the weak point is, for a walker.
-const PLATES: Array[Transform3D] = [
-	Transform3D(Basis(Vector3(0.72, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, 0.72)), Vector3(-0.4, 0.28, -1.14)),
-	Transform3D(Basis(Vector3(-0.72, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, -0.72)), Vector3(0.4, 0.28, -1.14)),
-	Transform3D(Basis(Vector3(0, 0.72, 0), Vector3(-0.62, 0, 0), Vector3(0, 0, 0.72)), Vector3(0.0, -0.3, -1.22)),
-]
+## The plates that cover its weak point, in the order in which they go.
+const PLATES: Array[StringName] = [&"plate_low", &"plate_r", &"plate_l"]
+## The weights of its rams come down in this long after the blow, and its flaps take this to move.
+const DROP_SECONDS: float = 0.06
+const VENT_SECONDS: float = 0.35
+## How fast its barrels turn, in radians per second, and how much faster in each one.
+const SPIN_SPEED: float = 8.0
+const SPIN_RATE: float = 12.0
+## Where the weak point is while it is still, for a walker.
 const CORE_AT: Vector3 = Vector3(0.0, 0.05, -0.86)
 const CORE_RADIUS: float = 0.26
+## From this quality on it keeps its detail from further away: there is only one of it.
+const LOD_BIASES: Dictionary[SettingsData.Quality, float] = {
+	SettingsData.Quality.LOW: 0.06, SettingsData.Quality.MEDIUM: 0.12, SettingsData.Quality.HIGH: 0.5,
+}
 
-static var _plate_mesh: Mesh
+static var _core_mesh: SphereMesh
 
 ## Which time it comes, from 1.
 var tier: int = 1
 var next_attack: Attack = Attack.SLAM
 var _attack: Attack = Attack.SLAM
-var _plates: Array[MeshInstance3D] = []
+var _plates: int = PLATES.size()
 var _plate_health: float = 0.0
 var _core: MeshInstance3D
 var _attack_time: float = 0.0
@@ -93,6 +101,11 @@ var _sweep_way: Vector3 = Vector3.FORWARD
 var _sweep_side: float = 1.0
 ## When the sweep that follows the slam can shoot, in the time of its state; INF if none does.
 var _link_at: float = INF
+## Only what is seen: how far up the weights are, from 0 to 1, how open the flaps are, and how fast the barrels turn.
+var _hammer: float = 0.0
+var _vent: float = 0.0
+var _spin_speed: float = 0.0
+var _body: int = -1
 
 
 func _init() -> void:
@@ -104,15 +117,23 @@ func _init() -> void:
 
 
 func _mesh() -> Mesh:
-	return ROBOT_MESH
+	return BOSS_MESH
 
 
 func _shadow_mesh() -> Mesh:
-	return ROBOT_SHADOW
+	return BOSS_SHADOW
+
+
+## With the plates that it still had.
+func wreck_parts() -> Array[StringName]:
+	var parts: Array[StringName] = super()
+	for i: int in _plates:
+		parts.append(_piece(PLATES[PLATES.size() - 1 - i]))
+	return parts
 
 
 func _piece(part: StringName) -> StringName:
-	return part
+	return StringName("miniboss_" + part)
 
 
 ## Before it gets its difficulty.
@@ -124,51 +145,58 @@ func set_tier(time: int) -> void:
 
 func _ready() -> void:
 	super()
-	_wear(COLOR)
 	_is_lob = false
 	_attack_time = ATTACK_SECONDS * 0.5
 	_plate_health = PLATE_HEALTH * difficulty.health
-	for at: Transform3D in PLATES:
-		var plate: MeshInstance3D = MeshInstance3D.new()
-		plate.mesh = plate_mesh()
-		plate.material_override = Enemy.accented(PLATE_COLOR)
-		plate.transform = Transform3D(at.basis * SIZE, at.origin * SIZE)
-		add_child(plate)
-		plate.set_instance_shader_parameter(&"painted", 1.0)
-		_plates.append(plate)
-	var ball: SphereMesh = SphereMesh.new()
-	ball.radius = CORE_RADIUS * SIZE
-	ball.height = CORE_RADIUS * SIZE * 2.0
-	ball.radial_segments = 16
-	ball.rings = 8
-	ball.material = Enemy.light_material(CORE_COLOR, 2.2, 0.95)
-	_core = MeshInstance3D.new()
-	_core.mesh = ball
+	_skin.lod_bias = LOD_BIASES[Settings.data.quality as SettingsData.Quality]
+	_body = _skeleton.find_bone(&"Body")
+	_skeleton.add_child(RamArms.new())
+	_skin.set_instance_shader_parameter(&"plates", float(_plates))
+	_skin.set_instance_shader_parameter(&"hammer", 0.0)
+	_skin.set_instance_shader_parameter(&"vent", 0.0)
+	_skin.set_instance_shader_parameter(&"shoots", 0.0)
+	_core = make_core()
 	_core.position = CORE_AT * SIZE
-	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_core)
 
 
-static func plate_mesh() -> Mesh:
-	if _plate_mesh == null:
-		var pieces: MeshLibrary = load("res://assets/godot_tps_demo/enemies/pieces.res")
-		_plate_mesh = pieces.get_item_mesh(pieces.find_item_by_name("plate"))
-	return _plate_mesh
+## What burns inside it.
+static func make_core() -> MeshInstance3D:
+	if _core_mesh == null:
+		var fire: ShaderMaterial = ShaderMaterial.new()
+		fire.shader = load("res://src/game/furnace.gdshader")
+		fire.set_shader_parameter(&"color", CORE_COLOR)
+		_core_mesh = SphereMesh.new()
+		_core_mesh.radius = CORE_RADIUS * SIZE
+		_core_mesh.height = CORE_RADIUS * SIZE * 2.0
+		_core_mesh.radial_segments = 24
+		_core_mesh.rings = 12
+		_core_mesh.material = fire
+	var core: MeshInstance3D = MeshInstance3D.new()
+	core.mesh = _core_mesh
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return core
+
+
+## Where it burns now.
+func core_transform() -> Transform3D:
+	return _core.global_transform
 
 
 func plates_left() -> int:
-	return _plates.size()
+	return _plates
 
 
 ## If its arms cover its weak point.
 func is_guarding() -> bool:
-	return _plates.is_empty() and state != State.STAGGERED
+	return _plates == 0 and state != State.STAGGERED
 
 
 ## Straight into that attack. The one after it is the other.
 func begin(attack: Attack) -> void:
 	_attack = attack
 	next_attack = Attack.SWEEP if attack == Attack.SLAM else Attack.SLAM
+	_skin.set_instance_shader_parameter(&"shoots", 1.0 if attack == Attack.SWEEP else 0.0)
 	_enter(State.AIMING)
 
 
@@ -176,7 +204,7 @@ func _weigh(damage: float, _from: Vector3, _at: Vector3) -> float:
 	if is_guarding():
 		_is_deflected = true
 		return damage * GUARD_SHARE
-	if _plates.is_empty():
+	if _plates == 0:
 		weak_hit.emit(self, _core.global_position)
 		return damage * WEAK_FACTOR
 	_plate_health -= INF if is_heavy_blow else damage
@@ -187,12 +215,11 @@ func _weigh(damage: float, _from: Vector3, _at: Vector3) -> float:
 
 
 func _tear_off() -> void:
-	var plate: MeshInstance3D = _plates.pop_back()
-	plate.hide()
-	shield_lost.emit(&"plate", plate.global_transform)
-	plate.queue_free()
+	_plates -= 1
+	_skin.set_instance_shader_parameter(&"plates", float(_plates))
+	shield_lost.emit(_piece(PLATES[PLATES.size() - 1 - _plates]), wreck_transform())
 	_plate_health = PLATE_HEALTH * difficulty.health
-	if _plates.is_empty():
+	if _plates == 0:
 		if state != State.FALLING:
 			stepped.emit(global_position + Vector3.DOWN * _height(), 1.0)
 		cornered.emit()
@@ -205,7 +232,7 @@ func _react(damage: float, _from: Vector3) -> void:
 
 
 func _try_attack(_has_view: bool, _has_arrived: bool) -> bool:
-	var has_none: bool = _plates.is_empty()
+	var has_none: bool = _plates == 0
 	var wait: float = (CORNERED_SECONDS if has_none else ATTACK_SECONDS) * difficulty.rest
 	if has_none:
 		# It always begins the same way: what comes after it can be learnt.
@@ -239,8 +266,35 @@ func _act(delta: float) -> void:
 	elif state == State.STAGGERED:
 		_turn_towards(player.global_position, TURN_SPEED, delta)
 	_turret.guard = move_toward(_turret.guard, 1.0 if is_guarding() else 0.0, delta / GUARD_SECONDS)
-	var is_open: bool = _plates.is_empty() and state == State.STAGGERED
+	var is_open: bool = _plates == 0 and state == State.STAGGERED
+	_move_parts(is_open, delta)
 	_core.scale = Vector3.ONE * (OPEN_CORE.x + OPEN_CORE.y * sin(_state_time * TAU * 1.5) if is_open else 1.0)
+
+
+## Only what is seen: its rams go up with the warning and fall with the blow, its barrels
+## turn while they shoot, and its motor opens while it rests. What burns goes with its body.
+func _move_parts(is_open: bool, delta: float) -> void:
+	var body: Transform3D = _skeleton.get_bone_global_pose(_body) * _skeleton.get_bone_global_rest(_body).affine_inverse()
+	_core.global_position = _skeleton.global_transform * body * (Vector3(-CORE_AT.x, CORE_AT.y + CENTER, -CORE_AT.z))
+	var is_attacking: bool = state == State.AIMING or (state == State.SHOOTING and _link_at == INF)
+	var raised: float = 0.0
+	if is_attacking and _attack == Attack.SLAM:
+		if state == State.AIMING:
+			raised = minf(_state_time / _warned(SLAM_RED), 1.0)
+		elif _done > 0 and _done < CHAINS[mini(tier, CHAINS.size()) - 1]:
+			raised = clampf(_state_time / CHAIN_GAP - _done + 1.0, 0.0, 1.0)
+	raised *= raised
+	if raised < _hammer:
+		raised = maxf(raised, _hammer - delta / DROP_SECONDS)
+	if raised != _hammer:
+		_hammer = raised
+		_skin.set_instance_shader_parameter(&"hammer", _hammer)
+	var vent: float = move_toward(_vent, 1.0 if is_open else 0.0, delta / VENT_SECONDS)
+	if vent != _vent:
+		_vent = vent
+		_skin.set_instance_shader_parameter(&"vent", _vent)
+	_spin_speed = move_toward(_spin_speed, SPIN_SPEED if is_attacking and _attack == Attack.SWEEP else 0.0, SPIN_RATE * delta)
+	_turret.spin = wrapf(_turret.spin + _spin_speed * delta, 0.0, TAU)
 
 
 func _stagger_seconds() -> float:
@@ -304,7 +358,7 @@ func _finish() -> void:
 	_stop_charging()
 	if _attack == Attack.SWEEP:
 		_sweep_side = -_sweep_side
-	if not _plates.is_empty():
+	if _plates > 0:
 		_enter(State.WALKING)
 	elif _attack == Attack.SLAM:
 		_link_at = _state_time + _warned(SLAM_SECONDS, Difficulty.LEAST_RETREAT) + LINK_GAP

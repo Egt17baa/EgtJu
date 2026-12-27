@@ -68,6 +68,14 @@ const LATE_LIGHT_LAST: float = 0.12
 const HEAVY_HIT: float = 40.0
 ## Of its health, under which an enemy smokes and leaks.
 const LEAKING: float = 0.7
+## From the end of the Demoledor until what burnt inside it bursts, and how much of that it takes to swell; how large
+## that burst is, how far its wave goes, and how much of the push of the rest its hull gets.
+const EMBER_SECONDS: float = 0.9
+const EMBER_SWELL: float = 0.45
+const EMBER_BURST: float = 1.1
+const EMBER_WAVE: float = 7.0
+const HULL_POWER: float = 0.3
+const ARMOR_POWER: float = 1.35
 ## How long what has been destroyed goes on smoking.
 const SMOLDER_SECONDS: float = 9.0
 const DEATH_SLOW_SCALE: float = 0.35
@@ -122,6 +130,11 @@ var wreckage: Wreckage = Wreckage.new()
 var remains: Remains = Remains.new()
 var falling: FallingDrones = FallingDrones.new()
 
+## What burns in the hull of a Demoledor that is no more, how long it has left and what holds it.
+var _ember: MeshInstance3D = Miniboss.make_core()
+var _ember_left: float = 0.0
+var _ember_at: Transform3D = Transform3D.IDENTITY
+var _hull: Node3D
 ## Until the next big burst can shine as much.
 var _burst_rest: float = 0.0
 var _hold_rest: float = 0.0
@@ -165,6 +178,8 @@ func _ready() -> void:
 	shot_bursts = EffectPool.new(self, SHOT_BURSTS, func() -> Effect: return Explosion.new())
 	add_child(wreckage)
 	add_child(remains)
+	add_child(_ember)
+	_ember.hide()
 	falling.crashed.connect(_on_drone_crashed)
 	add_child(falling)
 	haptics.session = session
@@ -211,6 +226,7 @@ func _process(delta: float) -> void:
 	_hold_rest = maxf(_hold_rest - real, 0.0)
 	_do_what_is_late(delta)
 	_throw_crumbs()
+	_follow_ember(delta)
 	_fade_hurt_edge(delta)
 	_stretch_tether()
 	_add_arcs(delta)
@@ -395,6 +411,8 @@ func _on_enemy_died(enemy: Enemy, _at: Vector3) -> void:
 	var touch: Vector3 = enemy.last_touch
 	if enemy is Drone:
 		_break_drone(enemy as Drone, touch, push)
+	elif enemy is Miniboss:
+		_break_miniboss(enemy as Miniboss, touch, push)
 	else:
 		_break_walker(enemy, touch, push)
 	_hold()
@@ -405,6 +423,11 @@ func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
 	wreckage.break_up(enemy.wreck_parts(), enemy.wreck_transform(), push, touch, 1.0, enemy.wreck_paint)
 	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 2.2)
 	shake.add(0.5 * _nearness(middle))
+	_scatter(middle, touch, push)
+
+
+## The small matter of a walker.
+func _scatter(middle: Vector3, touch: Vector3, push: Vector3) -> void:
 	_crumble(func() -> void:
 		# Through it, and back from where it was hit.
 		remains.throw_metal(middle, push * 0.7 + Vector3.UP * 0.3, 8.5, 45, 14, 1.4)
@@ -417,6 +440,54 @@ func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
 		remains.spill(middle + push * 0.8, 1.3)
 		remains.spill(middle + push * 2.2 + push.cross(Vector3.UP) * randf_range(-0.8, 0.8), 0.7)
 		remains.smolder(_under(middle) + Vector3.UP * 0.3, SMOLDER_SECONDS, 0.75, 0.22))
+
+
+## Its armour flies off, whole and heavy. Its hull drops where it was, open, and what burns in it bursts the last.
+func _break_miniboss(boss: Miniboss, touch: Vector3, push: Vector3) -> void:
+	var middle: Vector3 = boss.global_position
+	var from: Transform3D = boss.wreck_transform()
+	var armor: Array[StringName] = boss.wreck_parts()
+	armor.erase(&"miniboss_body")
+	# The one that cannot be missing goes first: there may be no room for them all.
+	_hull = wreckage.throw(&"miniboss_body", from, Vector3.ZERO, touch, HULL_POWER)
+	wreckage.break_up(armor, from, push * 0.5, touch, ARMOR_POWER)
+	_grind(touch, push * 0.4 + Vector3.UP * 0.5, 2.8)
+	_grind(middle, Vector3.UP, 2.4)
+	shake.add(0.7 * _nearness(middle))
+	_scatter(middle, touch, push)
+	_ember_at = boss.core_transform().orthonormalized()
+	if _hull != null:
+		_ember_at = _hull.global_transform.affine_inverse() * _ember_at
+	_ember_left = EMBER_SECONDS
+	_ember.show()
+	_follow_ember(0.0)
+
+
+## It goes with its hull, and swells before it bursts.
+func _follow_ember(delta: float) -> void:
+	if not _ember.visible:
+		return
+	_ember_left -= delta
+	var at: Transform3D = _hull.global_transform * _ember_at if _hull != null else _ember_at
+	_ember.global_transform = at.scaled_local(Vector3.ONE * lerpf(1.35, 1.0, clampf(_ember_left / EMBER_SWELL, 0.0, 1.0)))
+	if _ember_left > 0.0:
+		return
+	_put_ember_out()
+	var ahead: Vector3 = (at.basis.z + Vector3.UP * 0.5).normalized()
+	_burst(at.origin, EMBER_BURST, EMBER_WAVE, Miniboss.CORE_COLOR, PALE, 0.0)
+	_grind(at.origin, ahead, 3.0)
+	# It is heard too.
+	wreckage.touched.emit(at.origin, 1.0)
+	shake.add(0.6 * _nearness(at.origin))
+	remains.throw_metal(at.origin, ahead, 10.0, 50, 16, 1.3, 1.4)
+	remains.throw_cables(at.origin, ahead, 6.0, 4)
+	remains.blow_smoke(at.origin, ahead * 0.5, 10, 0.9, 2.2)
+	remains.burn(_under(at.origin), Vector3.UP, 3.2, 0.0)
+
+
+func _put_ember_out() -> void:
+	_ember.hide()
+	_hull = null
 
 
 ## It loses its lift; the rest comes when it crashes.
@@ -468,7 +539,7 @@ func _on_guardian_torn(piece: StringName, from: Transform3D, count: int, guardia
 	var out: Vector3 = guardian.global_position.direction_to(Vector3(at.x, guardian.global_position.y, at.z))
 	var ahead: Vector3 = -guardian.global_basis.z
 	for i: int in count:
-		var body: Node3D = wreckage.throw(piece, from.translated(Vector3.UP * 0.5 * i), out * 0.5 + ahead * 0.35, at, 0.9, 1.0)
+		var body: Node3D = wreckage.throw(piece, Guardian.whole(piece, from), out * 0.5 + ahead * 0.35, at, 0.9)
 		if body != null:
 			remains.smolder(Vector3.ZERO, SMOLDER_SECONDS, 0.5, 0.2, body)
 	_grind(at, out + Vector3.UP * 0.5, 2.6)
@@ -481,21 +552,27 @@ func _on_guardian_torn(piece: StringName, from: Transform3D, count: int, guardia
 	remains.smolder(guardian.to_local(at), INF, 0.6, 0.3, guardian)
 
 
-## The heaviest thing in the game: it goes on bursting as it comes down.
+## The heaviest thing in the game: it bursts from its hands to its heart as it comes down, and that one goes the last.
+## It stays whole enough to speak, for the story.
 func _on_guardian_fell(enemy: Enemy, at: Vector3) -> void:
 	var ahead: Vector3 = -enemy.global_basis.z
 	var side: Vector3 = enemy.global_basis.x
-	for i: int in 4:
-		var place: Vector3 = at + side * [0.0, 2.2, -2.2, 0.4][i] + Vector3.UP * [0.0, 1.4, 0.8, 2.0][i]
-		_later(0.4 * i, func() -> void:
-			_grind(place, ahead + Vector3.UP * 0.4, 2.8)
-			remains.throw_metal(place, ahead * 0.8 + Vector3.UP * 0.2, 9.5, 50, 18, 1.4, 1.8)
-			remains.throw_oil(place, ahead * 0.8, 7.5, 40, 1.9)
+	for i: int in 5:
+		var place: Vector3 = at + side * [-3.0, 3.0, -1.8, 1.8, 0.4][i] + Vector3.UP * [-1.8, -1.4, 1.4, 1.0, 2.0][i]
+		_later(0.32 * i, func() -> void:
+			_grind(place, ahead + Vector3.UP * 0.4, 3.2)
+			remains.throw_metal(place, ahead * 0.8 + Vector3.UP * 0.3, 10.0, 60, 22, 1.4, 1.9)
+			remains.throw_oil(place, ahead * 0.8, 7.5, 36, 1.9)
 			remains.throw_cables(place, ahead * 0.7, 6.0, 5, 1.9)
-			remains.blow_smoke(place, ahead * 0.6, 8, 1.3, 2.4)
-			shake.add(0.6))
+			remains.blow_smoke(place, ahead * 0.6, 9, 1.3, 2.4)
+			wreckage.touched.emit(place, 1.0)
+			shake.add(0.5))
 	remains.smolder(enemy.to_local(at), SMOLDER_SECONDS * 2.0, 0.8, 0.22, enemy)
 	_later(Guardian.FALL_SECONDS, func() -> void:
+		_blast(at, 1.3, 10.0, CYAN, PALE, true, 0.6)
+		_light(at, CYAN, 5.0, 14.0, 0.6)
+		_grind(at, ahead, 3.6)
+		remains.throw_metal(at, ahead, 11.0, 70, 26, 1.3, 2.0)
 		remains.spill(at + ahead * 2.0, 3.2)
 		remains.spill(at + ahead * 3.4 + side * 1.8, 1.6)
 		remains.burn(_under(at), Vector3.UP, 5.0, 0.0)
@@ -626,12 +703,12 @@ func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
 		shake.add(0.75)
 		if not session.is_over:
 			warp.slow(SLOW_SCALE, SLOW_SECONDS)
-		_later(LATE_LIGHT_LAST, func() -> void:
+		_shine(LATE_LIGHT_LAST, func() -> void:
 			_burst(at, 1.0, 9.0, CYAN, VIOLET, FLASH_SMALL)
 			_strike_around(at, 6, 7.0))
 	else:
 		shake.add(0.3 * _nearness(at) + 0.1)
-		_later(LATE_LIGHT, func() -> void:
+		_shine(LATE_LIGHT, func() -> void:
 			(shockwaves.next() as Shockwave).play_blast(at, 3.4, CYAN * 0.6, 0.45, false)
 			_light(at, CYAN, 3.0, 8.0, 0.35)
 			_strike_around(at, 1, 3.5))
@@ -692,6 +769,7 @@ func _on_place_changed() -> void:
 ## between them and the camera. The marks, the chips and the oil stay.
 func _on_shot_started(index: int) -> void:
 	if index == 0:
+		_put_ember_out()
 		wreckage.clear()
 		falling.clear()
 
@@ -735,6 +813,15 @@ func _hold() -> void:
 func _later(seconds: float, what: Callable) -> void:
 	_late.append(what)
 	_late_times.append(seconds)
+
+
+## The light of a kill. That of the Demoledor waits for what still burns in it.
+func _shine(seconds: float, what: Callable) -> void:
+	_later(seconds, func() -> void:
+		if _ember.visible:
+			_later(_ember_left + LATE_LIGHT, what)
+		else:
+			what.call())
 
 
 func _do_what_is_late(delta: float) -> void:
@@ -894,6 +981,7 @@ func _sweep() -> void:
 	_late_times.clear()
 	_crumbs.clear()
 	_crumb_frame = -1
+	_put_ember_out()
 	wreckage.clear()
 	remains.clear()
 	falling.clear()
@@ -991,6 +1079,12 @@ func _start_warm_up() -> void:
 		enemy.show_warning(at)
 	wreckage.throw(&"tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
 	wreckage.lay(&"body", Transform3D(Basis.IDENTITY, at))
+	wreckage.throw(&"miniboss_tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
+	wreckage.lay(&"miniboss_body", Transform3D(Basis.IDENTITY, at))
+	wreckage.throw(&"guardian_pack_l", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
+	wreckage.lay(&"guardian_plate_l", Transform3D(Basis.IDENTITY, at))
+	_ember.position = at
+	_ember.show()
 
 
 func _end_warm_up() -> void:

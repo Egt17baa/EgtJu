@@ -1,7 +1,7 @@
 extends SceneTree
 ## The half of tools/build_characters.py that needs the engine: it simplifies what that one models, and saves it as
 ## meshes with levels of detail. Not to be run by hand:
-##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|core|pieces|tear:NAME --work=DIR
+##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|core|pieces|own_pieces|tear:NAME --work=DIR
 
 const OUT: String = "res://assets/vortice/characters/"
 ## Only for tools/build_enemies.gd: it is not in the game.
@@ -38,6 +38,8 @@ func _initialize() -> void:
 			_save_core()
 		"pieces":
 			_save_pieces()
+		"own_pieces":
+			_save_own_pieces()
 	if step.begins_with("tear:"):
 		_save_pieces("%s%s_pieces" % [OUT, step.trim_prefix("tear:")], step.trim_prefix("tear:") + "_")
 	quit()
@@ -133,6 +135,59 @@ func _darkened(arrays: Array) -> ArrayMesh:
 	return tool.commit()
 
 
+## What a machine with textures breaks into, each one around its own middle: Wreckage takes them as they are.
+func _save_own_pieces() -> void:
+	var list: Dictionary = _read("own_pieces.json")
+	var material: Material = load(list["material"] as String)
+	var library: MeshLibrary = MeshLibrary.new()
+	var total: int = 0
+	for piece: Dictionary in list["pieces"] as Array:
+		var file: FileAccess = FileAccess.open(_work.path_join(piece["file"] as String), FileAccess.READ)
+		var count: int = piece["points"]
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = file.get_buffer(count * 12).to_vector3_array()
+		arrays[Mesh.ARRAY_NORMAL] = file.get_buffer(count * 12).to_vector3_array()
+		arrays[Mesh.ARRAY_TANGENT] = file.get_buffer(count * 16).to_float32_array()
+		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
+		arrays[Mesh.ARRAY_TEX_UV2] = file.get_buffer(count * 8).to_vector2_array()
+		arrays[Mesh.ARRAY_INDEX] = file.get_buffer((piece["triangles"] as int) * 12).to_int32_array()
+		var mesh: ArrayMesh = _with_fewer(arrays, material, piece["most"] as int)
+		var middle: Array = piece["middle"]
+		var id: int = library.get_item_count()
+		library.create_item(id)
+		library.set_item_name(id, piece["name"] as String)
+		library.set_item_mesh(id, mesh)
+		library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(middle[0] as float, middle[1] as float, middle[2] as float)))
+		@warning_ignore("integer_division")
+		var left: int = mesh.surface_get_array_index_len(0) / 3
+		total += left
+		print("%s: %d triangles, %s" % [piece["name"], left, mesh.get_aabb().size])
+	print("%s: %d triangles in its pieces" % [list["name"], total])
+	_save(library, OUT + (list["name"] as String) + "_pieces")
+
+
+## The same surface with that many triangles at most, or a few more, and with its levels of detail.
+func _with_fewer(arrays: Array, material: Material, most: int) -> ArrayMesh:
+	var whole: ImporterMesh = _with_details(arrays, null, 0)
+	var chosen: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for lod: int in whole.get_surface_lod_count(0):
+		if chosen.size() <= most * 3:
+			break
+		chosen = whole.get_surface_lod_indices(0, lod)
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+	for i: int in chosen:
+		tool.set_normal((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i])
+		tool.set_tangent(Plane(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2], tangents[i * 4 + 3]))
+		tool.set_uv((arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[i])
+		tool.set_uv2((arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)[i])
+		tool.add_vertex((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
+	tool.index()
+	return _with_details(tool.commit_to_arrays(), material, 0).get_mesh()
+
+
 func _rig(arrays: Array, bones: PackedInt32Array, names: Array, skeleton: String) -> void:
 	var binds: Array[StringName] = _binds(skeleton)
 	var indices: PackedInt32Array = []
@@ -152,6 +207,10 @@ func _binds(skeleton: String) -> Array[StringName]:
 		var skin: Skin = _skin_of_player()
 		for i: int in skin.get_bind_count():
 			names.append(skin.get_bind_name(i))
+	elif skeleton == "guardian":
+		# The game makes it by itself, and its scripts do not compile without the game: see BONES in guardian.py.
+		for machine: Dictionary in (_read("machines.json") as Array).filter(func(one: Dictionary) -> bool: return one["skeleton"] == skeleton):
+			names.assign(machine["binds"] as Array)
 	else:
 		var robot: Node = SKELETONS[skeleton].instantiate()
 		var bones: Skeleton3D = robot.find_children("*", "Skeleton3D", true, false)[0]

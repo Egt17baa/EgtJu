@@ -105,17 +105,21 @@ func test_the_cannon_of_a_walker_tells_when_it_shoots() -> void:
 ## The robots that share its skeleton keep their own look, and each one breaks into what it is made of.
 func test_each_robot_that_walks_has_its_own_body_and_pieces() -> void:
 	await _setup()
-	var starts: Dictionary[StringName, String] = {&"walker": "sentinel_", &"escort": "escort_", &"miniboss": ""}
+	var starts: Dictionary[StringName, String] = {&"walker": "sentinel_", &"escort": "escort_", &"miniboss": "miniboss_"}
 	var meshes: Array[Mesh] = []
 	for kind: StringName in starts:
 		var robot: Walker = _session.spawn_enemy(kind, Vector3(0, 6, 6))
 		var skin: MeshInstance3D = robot.get("_skin")
 		check(skin.mesh not in meshes, "%s: its own mesh" % kind)
 		meshes.append(skin.mesh)
-		check_eq(robot.wreck_parts().size(), 9, "%s: all of its parts" % kind)
+		# The plates that the miniboss still has break off with the rest.
+		var plates: Array[String] = []
+		if robot is Miniboss:
+			plates = ["plate_l", "plate_r", "plate_low"]
+		check_eq(robot.wreck_parts().size(), 9 + plates.size(), "%s: all of its parts" % kind)
 		for part: StringName in robot.wreck_parts():
 			check(Wreckage.has_piece(part), "%s: there is a piece %s" % [kind, part])
-			check(String(part).trim_prefix(starts[kind]) in ["body", "arm_l", "arm_r", "leg_l", "leg_r", "cannon", "tank", "shield_l", "shield_r"],
+			check(String(part).trim_prefix(starts[kind]) in ["body", "arm_l", "arm_r", "leg_l", "leg_r", "cannon", "tank", "shield_l", "shield_r"] + plates,
 					"%s: %s is one of its own" % [kind, part])
 	_teardown()
 
@@ -123,7 +127,7 @@ func test_each_robot_that_walks_has_its_own_body_and_pieces() -> void:
 ## The game counts on where its parts are: see Walker.
 func test_the_sentinel_fits_the_robot_that_moves_it() -> void:
 	var box: AABB = Walker.MESH.get_aabb()
-	var old: AABB = Miniboss.ROBOT_MESH.get_aabb()
+	var old: AABB = (load("res://assets/godot_tps_demo/enemies/walker.res") as Mesh).get_aabb()
 	check(box.position.distance_to(old.position) < 0.35 and box.end.distance_to(old.end) < 0.35, "as large: %s and %s" % [box, old])
 	check_eq(Walker.MESH.get_surface_count(), 1, "one draw")
 	var triangles: float = Walker.MESH.surface_get_array_index_len(0) / 3.0

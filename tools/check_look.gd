@@ -28,14 +28,16 @@ func _ready() -> void:
 	Settings.apply()
 	_light_up()
 	await _check_quality()
-	# The one of the texture, that the special ones and the large one share, and the one that walks.
-	await _check_robot("robot", Miniboss.ROBOT_MESH, _is_red)
+	# The one of the texture, that the special ones share, and the one that walks.
+	await _check_robot("robot", load("res://assets/godot_tps_demo/enemies/walker.res") as Mesh, _is_red)
 	await _check_robot("sentinel", Walker.MESH, _is_amber)
 	await _check_robot("escort", Escort.ESCORT_MESH, _is_green)
 	# These look to -Z, and draw less: how large each one is made, and how much of the picture it has to be.
 	await _check_robot("drone", Drone.MESH, _is_crimson, -1.3, 0.05)
 	await _check_robot("hunter", Hunter.MESH, _is_violet, -1.7, 0.05)
 	await _check_robot("sniper", Sniper.MESH, _is_pink, -1.1, 0.02)
+	await _check_large("demoledor", Miniboss.BOSS_MESH, 1.15, {&"shoots": [0.0, 1.0]})
+	await _check_large("guardian", Guardian.MESH, 2.9, {&"weapon": [0.0, 1.0, 2.0]})
 	await _check_debris()
 	Settings.set_process(false)
 	print("LOOK: OK" if _failed == 0 else "LOOK: %d FAILED" % _failed)
@@ -147,6 +149,54 @@ func _check_robot(title: String, mesh: Mesh, is_painted: Callable, size: float =
 	_check(veiled > 0.03 and veiled < 0.3, "in front of the player it is seen through: %.2f of it is left" % veiled)
 	RenderingServer.global_shader_parameter_set(&"veil_depth", 0.0)
 	robot.free()
+
+
+## The two large machines: at rest nothing of them looks like a warning; with each thing that they strike with, most of
+## them does, and their volume is still seen in it. away: how far from it, for what a small one is seen from.
+func _check_large(title: String, mesh: Mesh, away: float, strikes: Dictionary[StringName, Array]) -> void:
+	var robot: MeshInstance3D = MeshInstance3D.new()
+	robot.mesh = mesh
+	add_child(robot)
+	var middle: Vector3 = robot.get_aabb().get_center()
+	_camera.look_at_from_position(middle + Vector3(1.2, 0.5, AWAY) * away, middle)
+	RenderingServer.global_shader_parameter_set(&"veil_depth", 0.0)
+	var calm: Image = await _draw(title)
+	var solid: float = _part(calm, _is_solid)
+	_check(solid > 0.08, "the %s is drawn: %.3f of the picture" % [title, solid])
+	var quiet: float = _part(calm, _is_alarm) / solid
+	_check(quiet < 0.03, "at rest it does not look like a warning: %.3f of it" % quiet)
+	var volume: float = _spread(calm)
+	robot.set_instance_shader_parameter(&"alert", 1.0)
+	robot.set_instance_shader_parameter(&"charge", 1.0)
+	for param: StringName in strikes:
+		for value: float in strikes[param]:
+			robot.set_instance_shader_parameter(param, value)
+			var alert: Image = await _draw("%s_alert_%d" % [title, value])
+			var loud: float = _part(alert, _is_alarm) / solid
+			_check(loud > 0.4, "it warns with %s %d: %.2f of it" % [param, value, loud])
+			var left: float = _spread(alert) / volume
+			_check(left > 0.4, "and its volume is still seen: %.2f of it" % left)
+	robot.set_instance_shader_parameter(&"alert", 0.0)
+	RenderingServer.global_shader_parameter_set(&"veil_depth", AWAY * away * 3.0)
+	var veiled: float = _part(await _draw(title + "_veil"), _is_solid) / solid
+	_check(veiled > 0.03 and veiled < 0.3, "in front of the player it is seen through: %.2f of it is left" % veiled)
+	RenderingServer.global_shader_parameter_set(&"veil_depth", 0.0)
+	robot.free()
+
+
+## How much the brightness of what is drawn varies.
+func _spread(image: Image) -> float:
+	var sum: float = 0.0
+	var squares: float = 0.0
+	var count: int = 0
+	for y: int in range(0, image.get_height(), STEP):
+		for x: int in range(0, image.get_width(), STEP):
+			var c: Color = image.get_pixel(x, y)
+			if _is_solid(c):
+				sum += c.v
+				squares += c.v * c.v
+				count += 1
+	return sqrt(maxf(squares / maxi(count, 1) - pow(sum / maxi(count, 1), 2.0), 0.0))
 
 
 func _check_debris() -> void:

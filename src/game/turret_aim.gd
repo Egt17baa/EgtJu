@@ -17,6 +17,8 @@ var yaw: float = 0.0
 var pitch: float = 0.0
 ## Moves the cannon back after a shot, in metres.
 var recoil: float = 0.0
+## Around its own barrels, in radians: for a gun that has several.
+var spin: float = 0.0
 
 ## Angle at which its right shield hangs.
 var loose: float = 0.0
@@ -36,6 +38,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var turned: Basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pitch)
 	skeleton.set_bone_global_pose(_turret,
 			Transform3D(turned * pose.basis, pose.origin + turned * Vector3.FORWARD * recoil))
+	if spin != 0.0:
+		var bone: int = skeleton.find_bone(&"CannonAnimRecoil")
+		var gun: Transform3D = skeleton.get_bone_global_pose(bone)
+		var ahead: Vector3 = (gun.basis * skeleton.get_bone_global_rest(bone).basis.inverse() * Vector3.BACK).normalized()
+		skeleton.set_bone_global_pose(bone, Transform3D(Basis(ahead, spin) * gun.basis, gun.origin))
 	if guard > 0.0:
 		_close_arms(skeleton)
 	if loose != 0.0:

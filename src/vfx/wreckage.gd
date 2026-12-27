@@ -9,12 +9,15 @@ extends Node3D
 signal touched(at: Vector3, weight: float)
 
 const PIECES: MeshLibrary = preload("res://assets/godot_tps_demo/enemies/pieces.res")
-## Those of the robots that have a file of their own. If two of all these have the same name, the last one is used.
+## Those of the machines that have a file of their own: the special robots, in plain coats, and the two large ones, in their
+## own metal with their own textures.
 const OWN_PIECES: Array[MeshLibrary] = [
 	preload("res://assets/vortice/characters/drone_pieces.res"),
 	preload("res://assets/vortice/characters/hunter_pieces.res"),
 	preload("res://assets/vortice/characters/sniper_pieces.res"),
 	preload("res://assets/vortice/characters/escort_pieces.res"),
+	preload("res://assets/vortice/characters/miniboss_pieces.res"),
+	preload("res://assets/vortice/characters/guardian_pieces.res"),
 ]
 const BODIES: int = 64
 const BODIES_LOW: int = 14
@@ -40,7 +43,10 @@ const FILL: float = 0.75
 ## How near the hit a part has to be to get all of its push.
 const HIT_REACH: float = 1.7
 ## Of its speed when it breaks up, what each part keeps; all of it if it is not here.
-const WEIGHTS: Dictionary[StringName, float] = {&"body": 0.5, &"arm_l": 0.85, &"arm_r": 0.85, &"drone_body": 0.5}
+const WEIGHTS: Dictionary[StringName, float] = {
+	&"body": 0.5, &"arm_l": 0.85, &"arm_r": 0.85, &"drone_body": 0.5,
+	&"miniboss_body": 0.4, &"miniboss_arm_l": 0.75, &"miniboss_arm_r": 0.75,
+}
 const HEAT: float = 0.25
 const HEAT_RATE: float = 1.8
 ## A change of speed smaller than this is not a blow, and one of this much is the heaviest.
