@@ -489,7 +489,7 @@
 					"type": "ask",
 					"shot": "deck_vega",
 					"seconds": 0.0,
-					"prompt": "They disconnected the assistant. Who's talking to you?",
+					"prompt": "The assistant was disconnected. Who's talking?",
 					"options": [
 						{"id": "tell", "title": "Point at the speaker", "text": "Let ECO know you suspect."},
 						{"id": "hide", "title": "Look out the window", "text": "Don't let ECO know you suspect."}

@@ -36,6 +36,8 @@ func _ready() -> void:
 	_add_language()
 	difficulty_button = add_button("", _next_difficulty)
 	_difficulty_text = _name_row(difficulty_button, "")
+	# The row of the language is wider than the others.
+	difficulty_button.size_flags_horizontal = Control.SIZE_FILL
 	if Settings.is_pc:
 		_add_screen()
 	else:
@@ -69,7 +71,8 @@ func _ready() -> void:
 ## First of all, next to the title: there is no height left for a row of its own.
 func _add_language() -> void:
 	var pair: HBoxContainer = _add_pair()
-	var title: Label = add_title("common.settings", 40)
+	pair.add_theme_constant_override(&"separation", GAP_OF_ROWS * 3)
+	var title: Label = add_title("common.settings", 34)
 	title.reparent(pair)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -105,9 +108,7 @@ func _add_screen() -> void:
 
 ## Two of them share a row, without a number: all of it has to fit on a phone.
 func _add_half_slider(row: HBoxContainer, text: String) -> NeonSlider:
-	var title: Label = NeonTheme.label("   " + text, 28)
-	title.custom_minimum_size.x = HALF_NAME_WIDTH
-	row.add_child(title)
+	row.add_child(_slider_name(text, HALF_NAME_WIDTH))
 	var slider: NeonSlider = NeonSlider.new()
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(slider)

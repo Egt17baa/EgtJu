@@ -142,6 +142,7 @@ func _look(menu: Menu, language: String) -> void:
 			above = above.get_parent()
 		var rect: Rect2 = control.get_global_rect()
 		var about: String = "%s: '%s' %s" % [place, Texts.of(str(control.get("text"))), rect]
+		check(not _is_key(Texts.of(str(control.get("text")))), "a key instead of a text, %s" % about)
 		if not is_scrolled:
 			check(SAFE.grow(0.5).encloses(rect), "out of the screen, %s" % about)
 		if control is Label:
@@ -153,13 +154,18 @@ func _look(menu: Menu, language: String) -> void:
 			check(wide <= rect.size.x - 16.0, "wider than its button by %.0f, %s" % [wide - rect.size.x, about])
 
 
+## Also with something around it, which leaves it without a translation.
+func _is_key(text: String) -> bool:
+	return RegEx.create_from_string("(^|[^a-z./])(common|settings|controls|screen|hands|menu|pause|over|endless|hud|upgrade|language|difficulty|place)\\.[a-z_]{3,}").search(text) != null
+
+
 func _check_label(label: Label, about: String) -> void:
 	var text: String = Texts.of(label.text)
 	if label.uppercase:
 		text = text.to_upper()
 	var font: Font = label.get_theme_font(&"font")
 	var font_size: int = label.get_theme_font_size(&"font_size")
-	var room: float = label.size.x + 0.5
+	var room: float = label.size.x - label.get_theme_stylebox(&"normal").get_minimum_size().x + 0.5
 	if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
 		for line: String in text.split("\n"):
 			var wide: float = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x

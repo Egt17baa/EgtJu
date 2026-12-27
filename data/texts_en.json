@@ -154,6 +154,13 @@
 	"endless.spare_health": "+{health} health",
 	"endless.spare_health_note": "You already have every upgrade",
 	"endless.wave_cleared": "Wave {wave} cleared",
+	"endless.way": "The way is open",
+	"endless.next_zone": "Next area: {zone}",
+
+	"place.reactor": "Reactor room",
+	"place.cargo_deck": "Cargo deck",
+	"place.hangar": "Hangar",
+	"place.plate": "HE SAID GOOD MORNING",
 
 	"upgrade.title": "Choose an upgrade",
 	"upgrade.capacity": "Capacity {capacity.now} → {capacity}",
@@ -189,7 +196,7 @@
 	"credits.walls": "Walls, floors and doors",
 	"credits.walls_text": "Modular SciFi MegaKit, by Quaternius\nCC0 1.0 license, public domain\nhttps://creativecommons.org/publicdomain/zero/1.0/\nSource: https://quaternius.com/packs/modularscifimegakit.html",
 	"credits.props": "Barrels, cabinets, pipes and other objects",
-	"credits.props_text": "Models from Poly Haven, under the CC0 1.0 license, public domain\nThanks to Mateusz Sadek, Michał Wiśniewski, Galo Benivegna, Jorge Camacho, Serhii Khromov, Ulan Cabanilla, James Ray Cock and Riley Queen\nhttps://creativecommons.org/publicdomain/zero/1.0/\nSource: https://polyhaven.com",
+	"credits.props_text": "Models from Poly Haven, under the CC0 1.0 license, public domain\nThanks to Mateusz Sadek, Michał Wiśniewski, Galo Benivegna, Jorge Camacho, Serhii Khromov, Ulan Cabanilla, James Ray Cock, Riley Queen, Greg Zaal, Rico Cilliers, Jenelle van Heerden and Dario Barresi\nhttps://creativecommons.org/publicdomain/zero/1.0/\nSource: https://polyhaven.com",
 	"credits.wear": "Scratches, dirt and wear",
 	"credits.wear_text": "Surfaces from ambientCG, by Lennart Demes, under the CC0 1.0 license, public domain\nhttps://creativecommons.org/publicdomain/zero/1.0/\nSource: https://ambientcg.com",
 	"credits.font": "Typeface",
