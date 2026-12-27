@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Starts the exported game, played by the bot, in a fight of each of the three rooms, and
+# Starts the exported game, played by the bot, in a fight of each of the six places, and
 # saves a screenshot of each one: OUT_DIR/PLATFORM_ROOM.png.
-# Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor]
+# Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor|hangar|plaza|beach]
 # Without a platform or a room, all of them. It takes some two minutes for each one;
 # SECONDS_TO_SHOT changes the wait (default: 120).
 #
@@ -15,18 +15,20 @@
 set -euo pipefail
 
 # A checkpoint of the story for each room, and the class of the room.
-declare -A steps=([dock]=dock_first [cargo_deck]=cargo_1 [reactor]=guardian)
-declare -A classes=([dock]=Dock [cargo_deck]=CargoDeck [reactor]=Reactor)
+declare -A steps=([dock]=dock_first [cargo_deck]=cargo_1 [reactor]=guardian
+	[hangar]=hangar_1 [plaza]=plaza_row [beach]=roof_1)
+declare -A classes=([dock]=Dock [cargo_deck]=CargoDeck [reactor]=Reactor
+	[hangar]=Hangar [plaza]=Plaza [beach]=Beach)
 
 if [ $# -lt 1 ] || [ $# -gt 3 ] || [[ "${2:-android}" != @(android|windows) ]] \
 		|| [ -z "${steps[${3:-dock}]:-}" ]; then
-	echo "Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor]" >&2
+	echo "Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor|hangar|plaza|beach]" >&2
 	exit 2
 fi
 mkdir -p "$1"
 out="$(realpath "$1")"
 only="${2:-}"
-rooms="${3:-dock cargo_deck reactor}"
+rooms="${3:-dock cargo_deck reactor hangar plaza beach}"
 wait="${SECONDS_TO_SHOT:-120}"
 cd "$(dirname "$0")/.."
 
