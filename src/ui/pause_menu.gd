@@ -12,6 +12,7 @@ const KEYS: Array[String] = [
 	"WASD mover  ·  Clic derecho absorber  ·  Clic izquierdo lanzar\nMando: sticks, LT absorber y RT lanzar",
 	"WASD mover  ·  Espacio lanzar  ·  Esc pausa",
 	"Flechas mover  ·  Intro lanzar  ·  Retroceso pausa",
+	"WASD o flechas mover  ·  Espacio o Intro lanzar  ·  Esc pausa",
 ]
 
 @export var session: GameSession

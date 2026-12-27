@@ -547,6 +547,7 @@ func test_each_hand_has_its_keys() -> void:
 	var sets: Dictionary[int, Array] = {
 		SettingsData.Hands.LEFT: [KEY_W, KEY_D, KEY_SPACE, KEY_ESCAPE],
 		SettingsData.Hands.RIGHT: [KEY_UP, KEY_RIGHT, KEY_ENTER, KEY_BACKSPACE],
+		SettingsData.Hands.KEYS: [KEY_UP, KEY_D, KEY_SPACE, KEY_ESCAPE],
 	}
 	for hands: int in sets:
 		await _setup(hands, false)
@@ -726,7 +727,8 @@ func test_it_changes_in_the_pause_at_once() -> void:
 
 func test_it_asks_once_before_the_first_game() -> void:
 	# The keys of each hand, and a finger.
-	for how: Array in [[SettingsData.Hands.LEFT, KEY_S, KEY_SPACE], [SettingsData.Hands.RIGHT, KEY_DOWN, KEY_ENTER], [SettingsData.Hands.RIGHT]]:
+	for how: Array in [[SettingsData.Hands.LEFT, KEY_S, KEY_SPACE], [SettingsData.Hands.RIGHT, KEY_DOWN, KEY_ENTER],
+			[SettingsData.Hands.KEYS, KEY_DOWN, KEY_SPACE], [SettingsData.Hands.RIGHT]]:
 		await _load(SettingsData.new(), how.size() == 1)
 		await _ticks(40)
 		var menu: MainMenu = _main.get("menu")
@@ -743,9 +745,10 @@ func test_it_asks_once_before_the_first_game() -> void:
 		menu.call("_start", menu.new_pressed)
 		await _ticks(40)
 		if how.size() == 1:
-			await _tap(hands.buttons[2].get_global_rect().get_center())
+			await _tap(hands.answer_button(how[0]).get_global_rect().get_center())
 		else:
-			for i: int in int(how[0]):
+			# In the order in which they are seen.
+			for i: int in [SettingsData.Hands.BOTH, SettingsData.Hands.KEYS, SettingsData.Hands.LEFT, SettingsData.Hands.RIGHT].find(how[0]):
 				_key(how[1], true)
 				_key(how[1], false)
 				await _ticks(1)
@@ -780,7 +783,7 @@ func test_it_asks_about_the_vibration_in_the_same_screen() -> void:
 	await _ticks(40)
 	var hands: HandsMenu = menu.get("_hands")
 	var row: Rect2 = hands.vibration_button.get_global_rect()
-	check(hands.vibration_button.is_visible_in_tree() and row.end.y <= hands.buttons[0].get_global_rect().position.y, "before the hands")
+	check(hands.vibration_button.is_visible_in_tree() and row.end.y <= hands.answer_button(SettingsData.Hands.BOTH).get_global_rect().position.y, "before the hands")
 	# From either end of the row.
 	await _tap(row.position + Vector2(30, 40))
 	check(Settings.data.vibration, "SÍ")
@@ -790,8 +793,12 @@ func test_it_asks_about_the_vibration_in_the_same_screen() -> void:
 	check_eq(samples.size(), 1, "which stays still")
 	check(hands.visible and not Settings.data.hands_asked, "still asking")
 	await _tap(row.get_center())
-	await _tap(hands.buttons[1].get_global_rect().get_center())
-	check(Settings.data.vibration and Settings.data.hands == SettingsData.Hands.LEFT, "both answers")
+	check(not Settings.data.auto_launch, "it does not launch by itself")
+	await _tap(hands.launch_button.get_global_rect().get_center())
+	check(Settings.data.auto_launch and not Settings.data.hands_asked, "but it can, and it still asks")
+	await _tap(hands.answer_button(SettingsData.Hands.LEFT).get_global_rect().get_center())
+	check(Settings.data.vibration and Settings.data.auto_launch and Settings.data.hands == SettingsData.Hands.LEFT, "all the answers")
+	check(_input().assist.auto_launch, "it already counts")
 	var controls: ControlsMenu = menu.settings_menu.controls_menu
 	samples.clear()
 	controls.vibration_button.pressed.emit()
@@ -804,6 +811,7 @@ func test_it_asks_about_the_vibration_in_the_same_screen() -> void:
 	menu.call("_start", menu.new_pressed)
 	hands = menu.get("_hands")
 	check(hands.visible and not hands.vibration_button.visible, "not on a computer")
+	check(hands.launch_button.visible and hands.answer_button(SettingsData.Hands.KEYS).visible, "which has its own")
 	_teardown()
 	ControlsMenu.vibrate = real
 
@@ -914,7 +922,10 @@ func test_the_new_screens_fit() -> void:
 					if not control is Label:
 						check(control.size.y >= NeonTheme.TOUCH_SIZE, "large enough")
 				if screen is HandsMenu:
-					check_eq((screen as HandsMenu).vibration_button.visible, is_touch, "the vibration")
+					var question: HandsMenu = screen as HandsMenu
+					check_eq(question.vibration_button.visible, is_touch, "the vibration")
+					check(question.launch_button.visible, "launching by itself")
+					check_eq(question.answer_button(SettingsData.Hands.KEYS).visible, not is_touch, "only keys, where there are")
 				if not screen is ControlsMenu:
 					for button: NeonButton in screen.buttons:
 						if not button.visible:

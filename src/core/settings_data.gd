@@ -3,8 +3,8 @@ extends RefCounted
 ## The settings a player can change, always within their limits.
 
 enum Quality { LOW, MEDIUM, HIGH }
-## What the player plays with. With only one, the game does the rest: see Assist.
-enum Hands { BOTH, LEFT, RIGHT }
+## What the player plays with. With only one, or with both on the keys and no mouse, the game does the rest: see Assist.
+enum Hands { BOTH, LEFT, RIGHT, KEYS }
 
 const MIN_SENSITIVITY: float = 0.2
 const MAX_SENSITIVITY: float = 3.0
@@ -36,7 +36,7 @@ var voice_volume: float = 1.0:
 
 var hands: int = Hands.BOTH:
 	set(value):
-		hands = clampi(value, Hands.BOTH, Hands.RIGHT)
+		hands = clampi(value, Hands.BOTH, Hands.KEYS)
 ## They have already said which ones.
 var hands_asked: bool = false
 var auto_launch: bool = false
@@ -53,12 +53,33 @@ var vibration: bool = false
 var difficulty: int = Difficulty.Level.MEDIUM:
 	set(value):
 		difficulty = clampi(value, Difficulty.Level.EASY, Difficulty.Level.HARD)
+## Only on a computer: the whole screen, one of FramePace.LIMITS, and if the game may draw itself smaller when it is late.
+var full_screen: bool = true
+var frame_limit: int = FramePace.DEFAULT:
+	set(value):
+		if value in FramePace.LIMITS:
+			frame_limit = value
+var auto_resolution: bool = default_auto_resolution()
 
 
-static func default_quality() -> int:
-	return Quality.MEDIUM if OS.has_feature("mobile") else Quality.HIGH
+static func default_quality() -> Quality:
+	if OS.has_feature("mobile"):
+		return Quality.MEDIUM
+	return quality_for(RenderingServer.get_video_adapter_type(), RenderingServer.get_current_rendering_driver_name())
 
 
+## The first time on a computer: high is only for graphics of their own. What Direct3D 12 says is not trusted: it
+## takes for one of those any that has some memory apart, and that is nearly all the ones that come in a processor.
+## It is what is left when Vulkan does not work.
+static func quality_for(graphics: RenderingDevice.DeviceType, driver: String) -> Quality:
+	return Quality.HIGH if graphics == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU and driver != "d3d12" else Quality.MEDIUM
+
+
+static func default_auto_resolution() -> bool:
+	return not OS.has_feature("mobile") and default_quality() != Quality.HIGH
+
+
+## Nothing but moving and launching, with one hand or with the two of them on the keys.
 func is_one_handed() -> bool:
 	return hands != Hands.BOTH
 
@@ -66,7 +87,7 @@ func is_one_handed() -> bool:
 ## What the player plays with, as DialogueScript.hint() names it.
 func controls(is_touch: bool) -> String:
 	if is_one_handed():
-		return "one_finger" if is_touch else "keys_left" if hands == Hands.LEFT else "keys_right"
+		return "one_finger" if is_touch else {Hands.LEFT: "keys_left", Hands.RIGHT: "keys_right", Hands.KEYS: "keys"}[hands]
 	if is_touch:
 		return "touch_swapped" if swap_sides else "touch"
 	return "desktop"
@@ -87,6 +108,9 @@ func to_dict() -> Dictionary:
 		"swap_sides": swap_sides,
 		"vibration": vibration,
 		"difficulty": difficulty,
+		"full_screen": full_screen,
+		"frame_limit": frame_limit,
+		"auto_resolution": auto_resolution,
 	}
 
 
@@ -97,12 +121,16 @@ static func from_dict(d: Dictionary) -> SettingsData:
 	if saved_quality is int and saved_quality >= Quality.LOW and saved_quality <= Quality.HIGH:
 		data.quality = saved_quality
 	var saved_hands: Variant = d.get("hands")
-	if saved_hands is int and saved_hands >= Hands.BOTH and saved_hands <= Hands.RIGHT:
+	if saved_hands is int and saved_hands >= Hands.BOTH and saved_hands <= Hands.KEYS:
 		data.hands = saved_hands
 	var saved_difficulty: Variant = d.get("difficulty")
 	if saved_difficulty is int and saved_difficulty >= Difficulty.Level.EASY and saved_difficulty <= Difficulty.Level.HARD:
 		data.difficulty = saved_difficulty
-	for key: String in ["reduce_flashes", "hands_asked", "auto_launch", "swap_sides", "vibration"]:
+	var saved_limit: Variant = d.get("frame_limit")
+	if saved_limit is int:
+		data.frame_limit = saved_limit
+	for key: String in ["reduce_flashes", "hands_asked", "auto_launch", "swap_sides", "vibration",
+			"full_screen", "auto_resolution"]:
 		if d.get(key) is bool:
 			data.set(key, d[key])
 	data.sensitivity = _number(d.get("sensitivity"), MIN_SENSITIVITY, MAX_SENSITIVITY, data.sensitivity)

@@ -51,6 +51,8 @@ const FOG_COLOR: Color = Color(0.13, 0.2, 0.32)
 const FOG_DENSITY: float = 0.0022
 const VOLUMETRIC_DENSITY: float = 0.0008
 
+## Its medium quality is lighter than the one of a phone, as in Settings.
+static var is_pc: bool = not OS.has_feature("mobile")
 static var _contact_mesh: QuadMesh
 static var _spill_shader: Shader
 
@@ -252,6 +254,7 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	for material: ShaderMaterial in _materials:
 		var is_blurred: bool = material.get_shader_parameter(&"far_blur") != null
 		material.shader = (FLOOR_SHADERS if material in _floors else FAR_SHADERS if is_blurred else ROOM_SHADERS)[quality]
+		material.set_shader_parameter(&"is_worn", is_high or not is_pc)
 	for lamp: OmniLight3D in _lamps:
 		lamp.light_volumetric_fog_energy = 0.35 if has_all else 0.0
 

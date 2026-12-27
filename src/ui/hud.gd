@@ -85,6 +85,13 @@ var _hurt_time: float = 0.0
 ## The health that is still seen in white: it was there before the blow.
 var _ghost: float = 1.0
 var _backing: StyleBoxFlat = _create_backing(0.0, 0.0)
+## The bars are drawn in the hud itself, and these two on them. Apart, because each part is drawn again only when it
+## changes, and the arrows always do.
+var _crosshair: Control = _add_layer(_draw_crosshair)
+var _arrows: Control = _add_layer(_draw_arrows)
+## What is drawn now in the bars and in the crosshair.
+var _seen_bars: Array = []
+var _seen_load: Vector2 = Vector2.INF
 
 
 func _ready() -> void:
@@ -94,6 +101,9 @@ func _ready() -> void:
 	# What is being said waits in a pause.
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for layer: Control in [_crosshair, _arrows] as Array[Control]:
+		add_child(layer)
+		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_area = SafeArea.new()
 	add_child(_area)
 	_health = _add_label(40, HORIZONTAL_ALIGNMENT_LEFT, ROW_TOP)
@@ -281,7 +291,33 @@ func _process(delta: float) -> void:
 	_overload.visible = vortex.model.load_ratio() > 1.0
 	_fade(_notice, _banner_time)
 	_fade(_gain, _gain_time)
-	queue_redraw()
+	_refresh_layers()
+
+
+func _refresh_layers() -> void:
+	var bars: Array = [_health_ratio(), _ghost, _is_health_low, _is_mirrored, _area.get_rect(), _boss_top, _boss_color,
+			_boss.health / _boss.max_health if _boss_name.visible else 0.0, _boss_name.visible,
+			_score.get_minimum_size().x if _score.visible else 0.0, _multiplier.visible]
+	if bars != _seen_bars:
+		_seen_bars = bars
+		queue_redraw()
+	var model: VortexModel = vortex.model
+	var charge: Vector2 = Vector2(model.load_ratio(), model.overload_progress())
+	if charge != _seen_load:
+		_seen_load = charge
+		_crosshair.queue_redraw()
+	_arrows.queue_redraw()
+
+
+func _health_ratio() -> float:
+	return session.health.current / HealthModel.MAX
+
+
+func _add_layer(draws: Callable) -> Control:
+	var layer: Control = Control.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.draw.connect(draws)
+	return layer
 
 
 func _draw() -> void:
@@ -293,7 +329,11 @@ func _draw() -> void:
 		var at: Vector2 = Vector2((_area.size.x - BOSS_BAR_SIZE.x) / 2.0, _boss_top)
 		_draw_backing(Rect2(at - Vector2(2, 2), BOSS_BAR_SIZE + Vector2(4, 32)))
 		_draw_bar(Rect2(_area.position + at, BOSS_BAR_SIZE), _boss.health / _boss.max_health, _boss_color)
-	_draw_crosshair()
+
+
+func _draw_arrows() -> void:
+	if not is_node_ready():
+		return
 	_draw_enemies()
 	if _hurt_time > 0.0 and session.hurt_cause != GameSession.HurtCause.OVERLOAD:
 		_draw_hurt()
@@ -311,7 +351,7 @@ func _draw_health_bar() -> void:
 		var width: float = _score.get_minimum_size().x + 8.0
 		_draw_backing(Rect2((_area.size.x - width) / 2.0, 12.0, width, 92.0 if _multiplier.visible else 54.0))
 	var color: Color = NeonTheme.ALERT if _is_health_low else NeonTheme.CYAN
-	_draw_bar(Rect2(_area.position + Vector2(x, MARGIN), BAR_SIZE), session.health.current / HealthModel.MAX, color, _ghost)
+	_draw_bar(Rect2(_area.position + Vector2(x, MARGIN), BAR_SIZE), _health_ratio(), color, _ghost)
 	var sign_x: float = x + BAR_SIZE.x - SIGN_SIZE - 4.0 if _is_mirrored else x + SIGN_SIZE + 4.0
 	_draw_sign(_area.position + Vector2(sign_x, ROW_TOP + 27.0), color)
 
@@ -371,17 +411,19 @@ func _add_lamp(points: PackedVector2Array, colors: PackedColorArray, bar: Rect2,
 
 ## The ring fills up with the load. Overloaded, it turns red and shows the time left.
 func _draw_crosshair() -> void:
+	if not is_node_ready():
+		return
 	var center: Vector2 = size / 2.0
-	draw_circle(center, 5.0, Color(NeonTheme.INK, 0.7))
-	draw_circle(center, 3.0, Color.WHITE)
+	_crosshair.draw_circle(center, 5.0, Color(NeonTheme.INK, 0.7))
+	_crosshair.draw_circle(center, 3.0, Color.WHITE)
 	var model: VortexModel = vortex.model
-	draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.INK, 0.42), 9.0, true)
-	draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.TEXT, 0.34), 2.5, true)
+	_crosshair.draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.INK, 0.42), 9.0, true)
+	_crosshair.draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.TEXT, 0.34), 2.5, true)
 	for i: int in 4:
 		var way: Vector2 = Vector2.from_angle(i * PI / 2.0)
-		draw_line(center + way * (LOAD_RADIUS + 7.0), center + way * (LOAD_RADIUS + 14.0), Color(NeonTheme.TEXT, 0.75), 2.5, true)
+		_crosshair.draw_line(center + way * (LOAD_RADIUS + 7.0), center + way * (LOAD_RADIUS + 14.0), Color(NeonTheme.TEXT, 0.75), 2.5, true)
 	if model.load_ratio() > 1.0:
-		draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.ALERT, 0.45), 9.0, true)
+		_crosshair.draw_arc(center, LOAD_RADIUS, 0.0, TAU, 64, Color(NeonTheme.ALERT, 0.45), 9.0, true)
 		_draw_ring_part(center, 1.0 - model.overload_progress(), NeonTheme.ALERT, NeonTheme.ALERT, 11.0)
 	elif model.load_mass() > 0.0:
 		_draw_ring_part(center, model.load_ratio(), NeonTheme.VIOLET, NeonTheme.MAGENTA, 7.0)
@@ -396,10 +438,10 @@ func _draw_ring_part(center: Vector2, ratio: float, from: Color, to: Color, widt
 	var colors: PackedColorArray = []
 	for i: int in path.size():
 		colors.append(from.lerp(to, ratio * i / (path.size() - 1)))
-	draw_arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + reach, 64, Color(colors[-1], 0.16), width * 3.0, true)
-	draw_arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + reach, 64, Color(colors[-1], 0.2), width * 1.9, true)
-	draw_polyline_colors(path, colors, width, true)
-	draw_circle(path[-1], width * 0.75, colors[-1].lerp(Color.WHITE, 0.6), true, -1.0, true)
+	_crosshair.draw_arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + reach, 64, Color(colors[-1], 0.16), width * 3.0, true)
+	_crosshair.draw_arc(center, LOAD_RADIUS, -PI / 2.0, -PI / 2.0 + reach, 64, Color(colors[-1], 0.2), width * 1.9, true)
+	_crosshair.draw_polyline_colors(path, colors, width, true)
+	_crosshair.draw_circle(path[-1], width * 0.75, colors[-1].lerp(Color.WHITE, 0.6), true, -1.0, true)
 
 
 ## An arrow for each enemy out of sight, and for the goal, as on a radar: up is ahead, down is behind.
@@ -429,17 +471,17 @@ func _draw_arrow(at: Vector3, radius: float, scale_up: float, color: Color) -> v
 	# A dart: its notch tells the way better than a triangle.
 	var arrow: PackedVector2Array = [tip + out * 34.0 * scale_up, tip + (side * 18.0 - out * 10.0) * scale_up,
 			tip + out * 2.0 * scale_up, tip - (side * 18.0 + out * 10.0) * scale_up]
-	NeonDraw.halo(get_canvas_item(), arrow, Color(color, 0.4), 13.0 * scale_up, true)
-	NeonDraw.line(get_canvas_item(), arrow, Color(NeonTheme.INK, 0.9), 6.0, true)
-	draw_colored_polygon(arrow, color)
+	NeonDraw.halo(_arrows.get_canvas_item(), arrow, Color(color, 0.4), 13.0 * scale_up, true)
+	NeonDraw.line(_arrows.get_canvas_item(), arrow, Color(NeonTheme.INK, 0.9), 6.0, true)
+	_arrows.draw_colored_polygon(arrow, color)
 
 
 ## A thick arc on the side the shot came from.
 func _draw_hurt() -> void:
 	var angle: float = _radar_direction(session.hurt_from).angle()
 	var color: Color = Color(NeonTheme.DANGER, minf(_hurt_time / HURT_SECONDS * 1.5, 1.0))
-	draw_arc(size / 2.0, HURT_RADIUS, angle - 0.5, angle + 0.5, 24, Color(color, color.a * 0.3), HURT_WIDTH * 1.9, true)
-	draw_arc(size / 2.0, HURT_RADIUS, angle - 0.45, angle + 0.45, 24, color, HURT_WIDTH, true)
+	_arrows.draw_arc(size / 2.0, HURT_RADIUS, angle - 0.5, angle + 0.5, 24, Color(color, color.a * 0.3), HURT_WIDTH * 1.9, true)
+	_arrows.draw_arc(size / 2.0, HURT_RADIUS, angle - 0.45, angle + 0.45, 24, color, HURT_WIDTH, true)
 
 
 func _radar_direction(at: Vector3) -> Vector2:

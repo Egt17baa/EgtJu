@@ -3,10 +3,13 @@ extends OptionsMenu
 ## The settings about the controls, inside the others. It only shows what makes a
 ## difference with what the player has in their hands.
 
-const HANDS: Array[String] = ["Dos manos", "Solo izquierda", "Solo derecha"]
+## By SettingsData.Hands: on the screen, and with keys.
+const HANDS: Array[String] = ["Dos manos", "Solo izquierda", "Solo derecha", "Un dedo"]
+const HANDS_WITH_KEYS: Array[String] = ["Con ratón", "Solo izquierda", "Solo derecha", "Solo teclado"]
 const TOUCH_TEXT: String = "Arrastra un dedo para moverte y da un toque corto para lanzar.\n"
 const LEFT_TEXT: String = "WASD para moverte y espacio para lanzar. Esc es la pausa.\n"
 const RIGHT_TEXT: String = "Flechas para moverte e Intro para lanzar. Retroceso es la pausa.\n"
+const KEYS_TEXT: String = "WASD o flechas para moverte y espacio o Intro para lanzar. Esc es la pausa.\n"
 const SAMPLE_MILLISECONDS: int = 60
 const REST_TEXT: String = "La vista gira y el guante absorbe por sí solos."
 
@@ -60,7 +63,7 @@ func _ready() -> void:
 func _show_values() -> void:
 	var data: SettingsData = Settings.data
 	var has_both: bool = not data.is_one_handed()
-	_hands_text.text = HANDS[data.hands].to_upper()
+	_hands_text.text = (HANDS if has_touch else HANDS_WITH_KEYS)[data.hands].to_upper()
 	_auto_text.text = _yes(data.auto_launch)
 	_size_text.text = _percent(data.button_scale)
 	_sides_text.text = _yes(data.swap_sides)
@@ -74,8 +77,13 @@ func _show_values() -> void:
 	(vibration_button.get_parent() as Control).visible = has_touch
 	(sensitivity_slider.get_parent() as Control).visible = has_both
 	_help.visible = not has_both
-	_help.text = (TOUCH_TEXT if has_touch else LEFT_TEXT if data.hands == SettingsData.Hands.LEFT else RIGHT_TEXT) \
-			+ REST_TEXT
+	if has_both:
+		return
+	if has_touch:
+		_help.text = TOUCH_TEXT + REST_TEXT
+	else:
+		_help.text = {SettingsData.Hands.LEFT: LEFT_TEXT, SettingsData.Hands.RIGHT: RIGHT_TEXT,
+				SettingsData.Hands.KEYS: KEYS_TEXT}[data.hands] + REST_TEXT
 
 
 ## Turning it on gives a sample of it.
@@ -87,7 +95,8 @@ static func switch_vibration() -> void:
 
 
 func _next_hands() -> void:
-	Settings.data.hands = (Settings.data.hands + 1) % HANDS.size()
+	# Two hands on the keys are nothing on a screen.
+	Settings.data.hands = (Settings.data.hands + 1) % (SettingsData.Hands.KEYS if has_touch else HANDS.size())
 	Settings.data.hands_asked = true
 	_apply()
 

@@ -61,11 +61,24 @@ func upgrade_text(id: StringName, is_endless: bool = false) -> String:
 
 ## How to do a goal of the training with some controls. "touch" and "desktop" are always
 ## there. With one hand, "one_hand" is for any of them: "one_finger", "keys_left" and
-## "keys_right". "touch_swapped" only is where the sides matter.
+## "keys_right". "touch_swapped" only is where the sides matter, and "keys", for any of both sets, comes from them.
 static func hint(goal: Dictionary, controls: String) -> String:
 	if goal.has(controls):
 		return goal[controls]
+	if controls == "keys" and goal.has("keys_left"):
+		return _either(goal["keys_left"], goal["keys_right"])
 	return goal["touch"] if controls == "touch_swapped" else goal["one_hand"]
+
+
+## "Pulsa espacio" and "Pulsa Intro" are "Pulsa espacio o Intro".
+static func _either(one: String, other: String) -> String:
+	var words: PackedStringArray = one.split(" ")
+	var others: PackedStringArray = other.split(" ")
+	var same: int = 0
+	while same < mini(words.size(), others.size()) and words[same] == others[same]:
+		same += 1
+	var rest: String = " ".join(others.slice(same))
+	return "%s o %s" % [one, rest if same > 0 else rest.left(1).to_lower() + rest.substr(1)]
 
 
 ## A copy with ids and numbers of their own types. `field` is the name of the value.

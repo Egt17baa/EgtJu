@@ -261,7 +261,9 @@ func _play_menu() -> void:
 		return
 	var question: HandsMenu = _menu.get("_hands")
 	if question.visible:
-		_pick(question.buttons, 0 if _hand == null else 1 if _hand.is_left else 2, KEY_DOWN)
+		var answer: int = 0 if _hand == null else 1 if _hand.is_left else 2
+		# With keys, there is one more on the way down.
+		_pick(question.buttons, answer if _hand == null or _hand.is_touch else answer + 1, KEY_DOWN)
 		return
 	var level: DifficultyMenu = _menu.get("_difficulty")
 	if level.visible:
