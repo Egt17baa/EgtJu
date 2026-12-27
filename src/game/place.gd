@@ -197,6 +197,11 @@ func apply_quality(_quality: SettingsData.Quality) -> void:
 	pass
 
 
+## How it is found this time in the endless mode, where nothing tells the hour. luck: from 0 to 1.
+func vary(_luck: float) -> void:
+	pass
+
+
 ## Its lights, as what has gone down of them asks for.
 func _shine() -> void:
 	pass

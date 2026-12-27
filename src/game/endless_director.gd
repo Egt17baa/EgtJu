@@ -291,6 +291,7 @@ func _visit() -> int:
 func _settle() -> void:
 	var place: Dictionary = place_at(stop)
 	events.settle(place["gravity"], place["light"])
+	session.arena.vary(_rng.randf())
 	session.arrivals.forget()
 	session.arrivals.open_doors(session.arena.doors(), session.director.run_seed, _visit())
 	session.director.allowed.assign(place["kinds"])

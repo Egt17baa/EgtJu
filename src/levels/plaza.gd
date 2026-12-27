@@ -195,6 +195,11 @@ func _shine() -> void:
 	_light_lamps()
 
 
+## At sunset or in the morning.
+func vary(luck: float) -> void:
+	set_daylight(roundf(luck))
+
+
 func point(id: StringName) -> Vector3:
 	return POINTS.get(id, Vector3.INF)
 

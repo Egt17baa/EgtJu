@@ -231,6 +231,33 @@ func test_what_the_story_shows_is_open_afterwards() -> void:
 	_teardown()
 
 
+## The plaza has two hours, and none of them is the one of always. A blackout takes part of either, and gives it back.
+func test_the_plaza_is_found_at_one_hour_or_the_other() -> void:
+	await _setup()
+	_endless.places = [EndlessDirector.PLACES[0], EndlessDirector.PLACES[3]]
+	(_main.get("campaign") as CampaignDirector).data.visit(&"plaza")
+	await _cross(5)
+	var plaza: Plaza = _session.arena as Plaza
+	var hours: Dictionary[float, int] = {}
+	for i: int in 40:
+		_endless.call("_settle")
+		hours[plaza.daylight] = hours.get(plaza.daylight, 0) + 1
+	check_eq(hours.keys().size(), 2, "%s" % hours)
+	check(hours.get(0.0, 0) > 4 and hours.get(1.0, 0) > 4, "the sunset and the morning: %s" % hours)
+	for hour: float in [0.0, 1.0] as Array[float]:
+		plaza.set_daylight(hour)
+		var lamps: Array[OmniLight3D] = plaza.get("_lamps")
+		var whole: Vector2 = Vector2(plaza.look.key.light_energy, lamps[0].light_energy)
+		plaza.blackout = 1.0
+		var dark: Vector2 = Vector2(plaza.look.key.light_energy, lamps[0].light_energy)
+		check(dark.x < whole.x * 0.8 and dark.y < whole.y * 0.8, "at %.0f it goes down: %s of %s" % [hour, dark, whole])
+		plaza.set_daylight(hour)
+		check_eq(Vector2(plaza.look.key.light_energy, lamps[0].light_energy), dark, "and the hour does not light it again")
+		plaza.blackout = 0.0
+		check_eq(Vector2(plaza.look.key.light_energy, lamps[0].light_energy), whole, "and up")
+	_teardown()
+
+
 ## What an endless wave can have, in each place where it can be.
 func test_everything_works_in_each_place() -> void:
 	for level: StringName in ORDER + SECRET:
