@@ -143,7 +143,7 @@ func retry() -> void:
 	if mode == Mode.CAMPAIGN:
 		campaign.retry()
 	else:
-		endless.begin()
+		endless.begin(true)
 
 
 func _retry_easier() -> void:

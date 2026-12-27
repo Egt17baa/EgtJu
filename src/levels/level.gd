@@ -53,6 +53,8 @@ var _shot_ending: StringName = &""
 var _model: Node3D
 ## What is only there for some shots, and in which ones.
 var _extras: Dictionary[Node3D, Array] = {}
+## BLACKOUT_LIGHT, but for the levels that would be too dark with it.
+var blackout_light: float = BLACKOUT_LIGHT
 ## Of its key light, before any blackout; negative until the first one.
 var _key_energy: float = -1.0
 var _solids: StaticBody3D
@@ -214,7 +216,7 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 func _shine() -> void:
 	if _key_energy < 0.0:
 		_key_energy = look.key.light_energy
-	var mains: float = lerpf(1.0, BLACKOUT_LIGHT, blackout)
+	var mains: float = lerpf(1.0, blackout_light, blackout)
 	look.dim(mains, mains)
 	look.key.light_energy = _key_energy * mains
 

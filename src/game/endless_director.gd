@@ -112,9 +112,10 @@ func _ready() -> void:
 	session.pause_changed.connect(func(paused: bool) -> void: menu.visible = session.is_held and not paused)
 
 
-## Another run, in the first place. Without the menu in between, something hides the change.
-func begin() -> void:
-	var is_away: bool = not session.is_at(places[0]["id"])
+## Another run, in the first place. is_hidden: the player is looking, so that the change of
+## place, if there is one, happens in the dark.
+func begin(is_hidden: bool = false) -> void:
+	var is_away: bool = is_hidden and not session.is_at(places[0]["id"])
 	leave()
 	session.go_to(places[0]["id"])
 	session.restart()
