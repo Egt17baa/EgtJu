@@ -1,7 +1,7 @@
 extends SceneTree
 ## The half of tools/build_characters.py that needs the engine: it simplifies what that one models, and saves it as
 ## meshes with levels of detail. Not to be run by hand:
-##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|core|pieces --work=DIR
+##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|core|pieces|tear:NAME --work=DIR
 
 const OUT: String = "res://assets/vortice/characters/"
 ## Only for tools/build_enemies.gd: it is not in the game.
@@ -14,6 +14,10 @@ const SKELETONS: Dictionary[String, PackedScene] = {"vega": PLAYER, "sentinel": 
 const SHADOW_DETAIL: float = 0.12
 ## The same, of those that have their small detail in textures: only what is large is in it.
 const SKIN_SHADOW_DETAIL: float = 0.22
+## Of the lights, the first order that is not of a weapon: see UV2 in machine.gdshaderinc.
+const LAST_LAMP: float = 1.25
+## A dark point of the texture that all the debris of robots is drawn with: see BLACK in tools/build_enemies.gd.
+const BLACK: Vector2 = Vector2(0.7715, 0.6055)
 
 var _work: String = ""
 
@@ -34,6 +38,8 @@ func _initialize() -> void:
 			_save_core()
 		"pieces":
 			_save_pieces()
+	if step.begins_with("tear:"):
+		_save_pieces("%s%s_pieces" % [OUT, step.trim_prefix("tear:")], step.trim_prefix("tear:") + "_")
 	quit()
 
 
@@ -78,7 +84,7 @@ func _save_machines() -> void:
 		var flags: int = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		var whole: ImporterMesh = _with_details(arrays, material, flags)
 		var title: String = machine["name"]
-		_save(whole.get_mesh(), OUT + title)
+		_save((_with_lamps(whole, arrays, material, flags) if machine["keeps_lamps"] else whole).get_mesh(), OUT + title)
 		if machine["shadow"]:
 			var detail: float = SHADOW_DETAIL
 			if machine["has_skin"]:
@@ -88,8 +94,9 @@ func _save_machines() -> void:
 			_save(_shadow_of(whole, arrays, detail), "%s%s_shadow" % [OUT, title])
 
 
-## What the sentinel breaks into, each one around its own middle: tools/build_enemies.gd puts them with the others.
-func _save_pieces() -> void:
+## What a robot breaks into, each one around its own middle. Those of the sentinel are only for tools/build_enemies.gd, which
+## puts them with the others; the rest are as Wreckage wants them, and the names of theirs start with that.
+func _save_pieces(path: String = PIECES, start: String = "") -> void:
 	var library: MeshLibrary = MeshLibrary.new()
 	for piece: Dictionary in _read("pieces.json") as Array:
 		var file: FileAccess = FileAccess.open(_work.path_join(piece["file"] as String), FileAccess.READ)
@@ -105,11 +112,25 @@ func _save_pieces() -> void:
 		var middle: Array = piece["middle"]
 		var id: int = library.get_item_count()
 		library.create_item(id)
-		library.set_item_name(id, piece["name"] as String)
-		library.set_item_mesh(id, mesh)
+		library.set_item_name(id, start + (piece["name"] as String))
+		library.set_item_mesh(id, mesh if start.is_empty() else _darkened(arrays))
 		library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(middle[0] as float, middle[1] as float, middle[2] as float)))
 		print("%s: %d triangles" % [piece["name"], piece["triangles"]])
-	_save(library, PIECES)
+	_save(library, path)
+
+
+## A mesh that all the debris of robots can be drawn with: every point of it, in the same dark spot of their texture.
+func _darkened(arrays: Array) -> ArrayMesh:
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+		tool.set_color((arrays[Mesh.ARRAY_COLOR] as PackedColorArray)[i])
+		tool.set_uv(BLACK)
+		tool.set_normal((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i])
+		tool.add_vertex((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
+	tool.index()
+	tool.generate_tangents()
+	return tool.commit()
 
 
 func _rig(arrays: Array, bones: PackedInt32Array, names: Array, skeleton: String) -> void:
@@ -165,6 +186,27 @@ func _with_details(arrays: Array, material: Material, flags: int) -> ImporterMes
 	var importer: ImporterMesh = ImporterMesh.new()
 	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, material, "", flags)
 	importer.generate_lods(25.0, 60.0, [])
+	return importer
+
+
+## The same, but none of its levels loses its lights, that are what tells from afar what it is and what it is about to do: as
+## they are small, they are the first that the engine takes away. The last level only keeps those that are not of its weapon.
+func _with_lamps(whole: ImporterMesh, arrays: Array, material: Material, flags: int) -> ImporterMesh:
+	var glow: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var lods: Dictionary = {}
+	var count: int = whole.get_surface_lod_count(0)
+	for lod: int in count:
+		var least: float = LAST_LAMP if lod == count - 1 and lod > 0 else 0.0
+		var kept: PackedInt32Array = []
+		for source: PackedInt32Array in [whole.get_surface_lod_indices(0, lod), arrays[Mesh.ARRAY_INDEX]] as Array[PackedInt32Array]:
+			var is_whole: bool = source.size() == (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+			for i: int in range(0, source.size(), 3):
+				var lamp: Vector2 = glow[source[i]]
+				if is_whole == (lamp.x > 0.01 and lamp.y >= least):
+					kept.append_array(source.slice(i, i + 3))
+		lods[whole.get_surface_lod_size(0, lod)] = kept
+	var importer: ImporterMesh = ImporterMesh.new()
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, material, "", flags)
 	return importer
 
 
