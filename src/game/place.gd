@@ -31,7 +31,7 @@ const SHOT_LEVELS: Dictionary[StringName, StringName] = {
 }
 
 ## The other level is the reactor room.
-const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside", &"hangar"]
+const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside", &"hangar", &"beach"]
 
 var environment: Environment
 
@@ -48,6 +48,8 @@ static func create(level: StringName) -> Place:
 			return Outside.new()
 		&"hangar":
 			return Hangar.new()
+		&"beach":
+			return Beach.new()
 	return Reactor.new()
 
 

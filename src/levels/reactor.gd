@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 
 
 ## The room is round, and so is the pit.
-func edge_distance(ground: Vector2) -> float:
+func _limit_distance(ground: Vector2) -> float:
 	var out: Vector2 = (ground - CLOSED_GAP.get_center()).abs() - CLOSED_GAP.size / 2.0
 	var gap: float = out.max(Vector2.ZERO).length() + minf(maxf(out.x, out.y), 0.0)
 	return minf(gap, _wall_distance(ground))

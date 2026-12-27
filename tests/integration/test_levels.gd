@@ -2,7 +2,7 @@ extends TestCase
 ## What every level of the campaign has to be: with room for everybody, without traps,
 ## with the shots of the story and light enough for a phone.
 
-const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar"]
+const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar", &"beach"]
 ## The scene has to leave room for the characters: the budget of a view is 300 and 500,000.
 const MAX_SURFACES: int = 100
 const MAX_TRIANGLES: int = 340_000
@@ -297,7 +297,7 @@ func test_only_what_asks_for_it_is_blurred_from_afar() -> void:
 				blurred += 1 if asks else 0
 				check_eq(material.shader.code.contains("#define FAR_BLUR"), asks and quality != SettingsData.Quality.LOW,
 						"%s, quality %d: %s" % [title, quality, material.resource_path.get_file()])
-			check_eq(blurred > 0, title == &"hangar", "%s: with parts that ask for it" % title)
+			check_eq(blurred > 0, title in [&"hangar", &"beach"], "%s: with parts that ask for it" % title)
 			_teardown()
 
 
@@ -553,6 +553,32 @@ func test_a_level_leaves_the_memory_when_it_goes() -> void:
 	for path: String in [surroundings, "res://assets/godot_tps_demo/cargo_deck/cargo_deck.glb",
 			"res://assets/godot_tps_demo/dock/dock.glb", "res://assets/godot_tps_demo/dock/surroundings.hdr"] as Array[String]:
 		check(not ResourceLoader.has_cached(path), "%s is not kept" % path)
+	_teardown()
+
+
+## The gas of the disc shines only where it is: a ray that falls into the hole does not cross it again on its way.
+func test_nothing_shines_inside_the_hole() -> void:
+	var image: Image = (SpaceSky.create_material().get_shader_parameter(&"paths") as Texture2D).get_image()
+	var broken: int = 0
+	for column: int in image.get_width():
+		var before: float = 0.0
+		for row: int in image.get_height():
+			var closeness: float = image.get_pixel(column, row).r
+			# It gets nearer or farther little by little; only what is about to fall in goes fast, and inwards.
+			broken += 1 if closeness < before - 0.2 else 0
+			before = closeness
+	check_eq(broken, 0, "rays that leave the hole after having fallen")
+
+
+## The other seat of the capsule is empty, or has the loudspeaker that was given it in the hangar.
+func test_the_loudspeaker_goes_in_the_capsule() -> void:
+	await _setup(&"outside")
+	var speaker: Node3D = _level.find_children("speaker_seat", "MeshInstance3D", true, false)[0] as Node3D
+	check(not speaker.visible, "the seat is free")
+	_level.restore_acts([&"speaker_on_seat"] as Array[StringName])
+	check(speaker.visible, "it is there")
+	_level.forget()
+	check(not speaker.visible, "not in another game")
 	_teardown()
 
 

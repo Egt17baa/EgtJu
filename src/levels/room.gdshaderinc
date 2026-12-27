@@ -248,9 +248,18 @@ varying vec3 light_direction;
 #endif
 
 varying vec3 world_position;
+#ifndef CHEAP
+/// Where the wear is laid: on the part itself, so that it goes with the ones that move.
+varying vec3 own_position;
+varying vec3 own_normal;
+#endif
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifndef CHEAP
+	own_position = VERTEX;
+	own_normal = NORMAL;
+#endif
 #ifndef FLOOR
 	light_direction = decode_direction(UV2);
 #endif
@@ -269,7 +278,7 @@ void fragment() {
 #endif
 	mat3 to_world = mat3(INV_VIEW_MATRIX);
 #ifndef CHEAP
-	vec3 relief = use(albedo, orm, bump, world_position, to_world * NORMAL, -VERTEX.z, dot(NORMAL, VIEW));
+	vec3 relief = use(albedo, orm, bump, own_position, normalize(own_normal), -VERTEX.z, dot(NORMAL, VIEW));
 #ifdef RICH
 	normal = safe_normalize(normal + (relief * to_world) * WEAR_RELIEF, VIEW);
 #endif

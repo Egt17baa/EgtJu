@@ -2,10 +2,11 @@
 station seen from space, much smaller than it is, at STATION."""
 import numpy as np
 
-from . import dock
+from . import beach, dock, ground
 from .bake import Emitters
+from .furniture import OWN, SHELL, cushion, seat, speaker
 from .gltf import scaling, translation, turn
-from .pieces import (DISC, DISC_LIGHT, FLOOR, add_glowing, beam, block, lighter, loose, panel, placed, room_boxes, sheet, size_of,
+from .pieces import (DISC, DISC_LIGHT, FLOOR, THING, add_glowing, beam, block, lighter, loose, panel, placed, room_boxes, sheet, size_of,
                      sky_light, window_light)
 
 FLOOR_HALF = 6.0
@@ -47,6 +48,20 @@ def _cabin(kit_root):
     return parts
 
 
+#: The seat beside whoever leaves, and its turn: src/levels/outside.gd says who goes in it.
+SEAT, SEAT_TURN = (0.95, 0.0, -0.90), -112.0
+
+
+def _seat():
+    """The free one, as those of the ship of the hangar, and the loudspeaker that may go in it."""
+    place = translation(*SEAT) @ turn(SEAT_TURN)
+    foot = cushion(SHELL, (-0.12, -0.42, -0.14), (0.12, -0.08, 0.14), 0.03) + cushion(SHELL, (-0.28, -0.44, -0.30), (0.28, -0.36, 0.30), 0.03)
+    friend = placed(speaker(), place @ translation(0, 0.70, 0.10))
+    for part in friend:
+        part.material += THING + "speaker_seat"
+    return placed(seat() + foot, place @ translation(0, 0.42, 0)) + friend
+
+
 def _station(structure, props):
     parts = []
     tower = lighter(loose(structure, ("Circle.008",)), 0.3)
@@ -85,8 +100,56 @@ def _station(structure, props):
     return placed(parts, translation(*STATION))
 
 
+#: The model of the station is so many times smaller than it is.
+SCALE = 0.3
+#: Nobody comes near it: what repeats has to be large.
+FAR_METRES = 34.0
+
+
+def _rock():
+    """What the station is bolted to, as beach.py has it, but only its shape: the ground, what holds it and the bolts."""
+    parts = []
+    land = ground.smooth(beach.LAND, 7.0, 2.0, 77)
+    levels = ((0, 0, 0, 0), (2, 0, -0.5, 1.2), (8, 0.02, 0, 4.0), (17, 0.05, 0, 6.0), (28, 0.11, 0, 7.0), (41, 0.20, 0, 8.0), (55, 0.31, 0, 8.0), (70, 0.44, 0, 8.0), (86, 0.58, 0, 8.0), (103, 0.73, 0, 7.0),
+              (120, 0.87, 0, 5.0), (136, 1.0, 0, 1.0))
+    rng = np.random.default_rng(5)
+    free = ground.scatter(land.min(0), land.max(0), lambda p: np.full(len(p), 10.0), rng)
+    free = free[ground.away(free, land) < -4.0]
+    parts.append(ground.joined(beach.SAND, np.r_[land, free], lambda c: ground.inside(c, land), beach._land_height))
+    parts.append(ground.cliff(beach.CRAG, land, levels, 31, 0.25, FAR_METRES, beach._land_height(land)))
+    for index, name in enumerate(sorted(beach.AREAS)):
+        ring = beach.outline(name, 5.0)
+        deep = np.ptp(ring, 0).max() * (0.9 if name == "rock" else 1.2)
+        parts.append(ground.sheet_of(beach.SAND, ring, lambda p: np.full(len(p), 9.0), rng))
+        parts.append(ground.cliff(beach.CRAG, ring, ((0, 0, 0, 0), (deep * 0.12, 0.03, 0, 1.4), (deep * 0.35, 0.18, 0, 2.2), (deep * 0.7, 0.55, 0, 2.0), (deep, 1.0, 0, 0.5)),
+                                  60 + 7 * index, 0.25, FAR_METRES))
+    for x, z, _turn, high in beach.BOLTS:
+        foot, way = np.array([x, 0.0, z]), np.array([beach.DRUM[0] - x, 0.0, beach.DRUM[1] - z])
+        wall = np.array([beach.DRUM[0], high, beach.DRUM[1]]) - way / np.linalg.norm(way) * beach.DRUM_RADIUS
+        base = foot + (0, float(beach._land_height([(x, z)])[0]), 0)
+        parts += beam("trim_misc_1", base + (0, 8.0, 0), wall, 1.6, 1.6, 5.0, TRIM, up=(0, 0, 1))
+        parts += block("tile_painted_gun_metal", base - (4.0, 2.0, 4.0), base + (4.0, 8.0, 4.0), 5.0)
+        parts += block("kit_light", base + (-4.2, 5.6, -4.2), base + (4.2, 6.4, 4.2), 5.0)
+    return placed(parts, _rock_place())
+
+
+def _rock_place():
+    # The black hole is on the same side of it in both places.
+    degrees = np.degrees(np.arctan2(-DISC[0], -DISC[2]) - np.arctan2(-beach.HOLE[0], -beach.HOLE[2]))
+    return translation(*(STATION - (0, beach.HALO_HEIGHT * SCALE, 0))) @ turn(degrees) @ scaling(SCALE) @ translation(-beach.DRUM[0], 0, -beach.DRUM[1])
+
+
 def compose(structure, props, kit_root):
-    return [part for part in _cabin(kit_root) + _station(structure, props) if len(part.tris)]
+    return [part for part in _cabin(kit_root) + _station(structure, props) + _rock() + _seat() if len(part.tris)]
+
+
+def left_out(part):
+    """What the low quality does without: the loose slabs around the rock."""
+    centers = part.centers()
+    local = (np.c_[centers, np.ones(len(centers))] @ np.linalg.inv(_rock_place()).T)[:, [0, 2]]
+    rings = [beach.outline(name, 5.0) for name in beach.AREAS if name != "rock"]
+    around = np.any([ground.inside(local, ring.mean(0) + (ring - ring.mean(0)) * 1.3) for ring in rings], 0)
+    return around & np.isin(part.material, (beach.SAND, beach.CRAG)) & (centers[:, 2] > 150.0)
 
 
 def vessels(structure, props):
@@ -117,6 +180,10 @@ def emitters(parts, surfaces):
     return lamps
 
 
+#: Its shadow falls on the seat, which has the same color without it.
+FROM_THE_START = ("speaker_seat",)
+
+
 def can_walk(x, _z):
     """Nobody plays here."""
     return np.zeros(len(x), bool)
@@ -131,7 +198,7 @@ def eyes():
 
 
 def edge_limit(points):
-    return np.where(np.linalg.norm(points - STATION, axis=1) < 100.0, 2.4, 0.6)
+    return np.where(np.linalg.norm(points - STATION, axis=1) < 100.0, np.where(points[:, 1] < -14.0, 5.0, 2.4), 0.6)
 
 
 def seen_outside(_eye, directions, distances):

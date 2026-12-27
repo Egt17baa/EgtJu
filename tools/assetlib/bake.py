@@ -145,11 +145,30 @@ def bounced_light(tracer, points, normals, look_up, samples):
     return light, flow, inside
 
 
-def bake(corners, points, normals, corner_points, albedo, emitters, bounces=3, samples=96, log=print):
+def without(corners, absent):
+    """The same triangles, with those far away and without size, so that nothing finds them."""
+    if absent is None:
+        return corners
+    corners = corners.copy()
+    corners[absent] = (0.0, -900.0, 0.0)
+    return corners
+
+
+def light_again(tracer, points, normals, look_up, emitters, samples=96):
+    """The light of some points once other things stand there."""
+    start = points + normals * 0.02
+    direct, flow = direct_light(tracer, start, normals, emitters, np.random.default_rng(7))
+    bounced, bounced_flow, _ = bounced_light(tracer, start, normals, look_up, samples)
+    light = direct + bounced
+    return light, (flow + bounced_flow) / np.maximum(light.sum(1, keepdims=True), 1e-6)
+
+
+def bake(corners, points, normals, corner_points, albedo, emitters, bounces=3, samples=96, log=print, absent=None):
     """corner_points: for each triangle, the index of the point of each of its corners.
+    absent: which triangles get their light but throw no shadow.
     Returns the light over pi and its direction, of length 1 when all comes from one side."""
     rng = np.random.default_rng(7)
-    tracer = Tracer(corners)
+    tracer = Tracer(without(corners, absent))
     # A little away from the surface and from the edges, where other pieces may touch it.
     inward = np.zeros_like(points)
     weight = np.zeros(len(points))

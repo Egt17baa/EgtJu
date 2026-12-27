@@ -82,7 +82,9 @@ static func _light_paths() -> ImageTexture:
 			change += (1.5 * half * half - half) * step
 			if closeness <= 0.0 or closeness >= 1.0:
 				# It stays there: with nothing between, the soft look would find a disc.
-				for row: int in range(i / STEPS_PER_ROW + 1, PATH_ROWS):
+				# From the first row that has nothing yet, which may be this one: a 0 among the 1 looks like the gas of the
+				# disc on both of its sides, and leaves specks of light within the hole.
+				for row: int in range(ceili(float(i) / STEPS_PER_ROW), PATH_ROWS):
 					values[row * PATH_COLUMNS + column] = clampf(closeness, 0.0, 1.0)
 				break
 	var image: Image = Image.create_from_data(PATH_COLUMNS, PATH_ROWS, false, Image.FORMAT_RF, values.to_byte_array())

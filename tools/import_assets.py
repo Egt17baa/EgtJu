@@ -7,6 +7,7 @@
     python3 tools/import_assets.py --tps PATH --megakit PATH [--only props|characters|audio|LEVEL] [--draft]
     python3 tools/import_assets.py --only debris|wear --downloads PATH
     python3 tools/import_assets.py --only finish --tps PATH       (only the finish of the character's textures)
+    python3 tools/import_assets.py --only beach --tps PATH --megakit PATH --downloads PATH
 
 The last two take their sources from the network, from polyhaven.com and ambientcg.com, unless they are
 already in the folder of downloads, and check that they are still the same.
@@ -27,9 +28,9 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import (audio, bake, cargo_deck, dock, fetch, finish, gltf, hangar, mesh, outside, paint, play, reactor, scans, surfaces,  # noqa: E402
+from assetlib import (audio, bake, beach, cargo_deck, dock, fetch, finish, gltf, ground, hangar, mesh, outside, paint, play, reactor, scans, surfaces,  # noqa: E402
                       wear)
-from assetlib.pieces import BACKING, FLOOR, NEON, loose  # noqa: E402
+from assetlib.pieces import BACKING, FLOOR, NEON, THING, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
 TPS_COMMIT = "a82f15448e9b015440d3bbdf5e10801b260c4e9f"
@@ -88,6 +89,11 @@ chips of paint and drips, one in each channel, and their relief.
 What was taken, with the SHA-256 of each zip:
 
 """
+GROUND_SOURCE = """
+For the ground of the rock, on 27 December 2026. Its two textures are regolith and crag, in the folder textures: gray and without
+their large stains, to be colored by the game. The stones have fewer triangles and wear crag instead of their own textures.
+
+"""
 CC0 = """CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
 
 The person who associated a work with this deed has dedicated the work to the public domain by waiving all of his
@@ -117,6 +123,14 @@ SUMS = {
     "PaintedMetal006": "2d142c777379f913d2b819dd33fb8b6999f5ec06dff9aeb1d0557c26c836554d",
     "Scratches002": "4b20f9a08798c00fc01787c176a28de06896a77c5cf2ad7f3093a4fd18ab1091",
     "SurfaceImperfections003": "9b3e0a617c6514da0bb3fd41e3be0a46a4261badad1d5b6d66e8a8594777df5d",
+    "moon_dusted_05": "b1abc5539b9491fc86ad0edbf168cb03ba73c8f0a3e1dfba2a63af76f460f3ee",
+    "rock_face_03": "d0c613f21f74c604d7e95141aa6c7d30db08534c146c05f8225edc2398eaca25",
+    "moon_rock_01": "a9fadbf7826d843ea41f19a90195f0ad4c000e95024743ae344a5c54f5160885",
+    "moon_rock_02": "64d4f0bdeb947b366c05bd57989445416257f8f57ac6f03cfb8622d85058c2d2",
+    "moon_rock_03": "0f4fc904d8e93f225c18300e5d9fc3fdd058644c21fdd9cf3bd35d171665d37c",
+    "moon_rock_04": "9149b8ba11a108ff15c84b0b15ca371c1b0443043610ce06cbecd790258240d9",
+    "moon_rock_05": "f17b4c0751be779ea0d6a5bffce221e1da1c6fd6ed0bc2c80a62324163a5c955",
+    "moon_rock_06": "f64c3ccba06cbc610e14e74ee453d494d7179b1d4e7bb2f894079f033fce4f7b",
     "SurfaceImperfections015": "c5e80884a2dbfa155b86aded24444dac186215f477161d1fde1ca305308f6a74",
 }
 
@@ -148,7 +162,8 @@ WHOLE = ("reactor_cylinder",)
 #: The levels, and the models of the demo that each one is made of.
 LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ("structure", "props")),
           "dock": (dock, ("structure", "props", "megakit")),
-          "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ("props",))}
+          "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ("props",)),
+          "beach": (beach, ("stones",))}
 
 
 def log(text):
@@ -179,6 +194,7 @@ class Library:
         neon.color, neon.glow, neon.energy, neon.power = (0.05, 0.06, 0.08), (0.1, 0.78, 1.0), 1.4, 1.2
         self.all[NEON] = neon
         self.all.update(paint.surfaces(OWN_OUT / "textures"))
+        self.all.update(ground.surfaces(HAVEN_OUT / "textures"))
         self._adjust()
 
     def _adjust(self):
@@ -229,6 +245,8 @@ class Library:
     def textures(self, surface, size=1024):
         """Writes the textures of a material and returns their res:// paths."""
         files = {}
+        if surface.name in ground.MATERIALS:
+            return {kind: res(getattr(surface, kind)) for kind in ground.KINDS}
         for kind in ("albedo", "orm", "normal", "emission"):
             source = getattr(surface, kind)
             if source is None:
@@ -268,12 +286,14 @@ def build_level(name, layout, library, sources, draft):
     library = library.restyled(layout)
     parts = mesh.merge(layout.compose(*sources))
     log(f"{name}: {sum(len(p.tris) for p in parts)} triangles")
-    corners = np.concatenate([p.p[p.tris] for p in parts])
+    # What the game moves hides nothing, and is always there. If it is there from the start, it throws its shadow.
+    stays, comes = getattr(layout, "FROM_THE_START", ()), getattr(layout, "IN_THE_STORY", ())
+    corners = np.concatenate([p.p[p.tris] for p in parts if THING not in p.material])
     solids, eyes = layout.solids(*sources), layout.eyes()
     feet = play.places(layout, solids, 6000, rng)
     if len(feet):
         shoulder, back = play.views(feet, rng)
-        blocker = play.camera_blockers([p for p in parts if not p.material.startswith(NEON)], solids, shoulder, back)
+        blocker = play.camera_blockers([p for p in parts if not p.material.startswith(NEON) and THING not in p.material], solids, shoulder, back)
         surfaces.save_shape(blocker, folder / "blocker.tres")
         log(f"{name}: {len(blocker.tris)} triangles stop the camera")
         cameras = play.camera_eyes(bake.Tracer(np.concatenate([blocker.p[blocker.tris], play.box_triangles(solids)])), shoulder, back)
@@ -281,6 +301,9 @@ def build_level(name, layout, library, sources, draft):
     seen = bake.visible_triangles(corners, eyes, rng, samples=2 if draft else 5)
     kept, start = [], 0
     for part in parts:
+        if THING in part.material:
+            kept.append(mesh.weld(mesh.split(part, layout.edge_limit)))
+            continue
         mask = seen[start:start + len(part.tris)]
         start += len(part.tris)
         if part.material.endswith(BACKING):
@@ -300,16 +323,28 @@ def build_level(name, layout, library, sources, draft):
     _, first, where = np.unique(np.concatenate([np.round(points, 2), np.round(normals, 1)], 1) + 0.0, axis=0,
                                 return_index=True, return_inverse=True)
     where = where.reshape(-1)
-    plain = lambda material: library.all[material.replace(FLOOR, "")]
+    plain = lambda material: library.all[plain_name(material)]
     albedo = np.concatenate([np.tile(np.clip(plain(p.material).mean_albedo() * 1.5 + 0.03, 0, 0.8), (len(p.tris), 1))
                              for p in parts])
-    lamps = layout.emitters(parts, {p.material.replace(FLOOR, ""): plain(p.material) for p in parts})
+    lamps = layout.emitters([p for p in parts if thing_of(p) in (*stays, "")], {plain_name(p.material): plain(p.material) for p in parts})
+    absent = lambda shown: np.repeat([thing_of(p) not in (*shown, "") for p in parts], [len(p.tris) for p in parts])
     light, flow, tracer, look_up = bake.bake(points[tris], points[first], normals[first], where[tris], albedo, lamps,
-                                             bounces=2 if draft else 4, samples=48 if draft else 144, log=log)
+                                             bounces=2 if draft else 4, samples=48 if draft else 144, log=log, absent=absent(stays))
     save_floor(folder, layout, tracer, look_up, lamps, draft)
+    if comes:
+        # The same floor as the story has it, and what is only there with the shadows of its own.
+        other = bake.Tracer(bake.without(points[tris], absent(comes)))
+        if hasattr(layout, "story_lamps"):
+            layout.story_lamps(lamps)
+        save_floor(folder, layout, other, look_up, lamps, draft, "story_")
+        own = np.unique(where[tris[np.repeat([thing_of(p) in comes and thing_of(p) not in stays for p in parts], [len(p.tris) for p in parts])]])
+        light[own], flow[own] = bake.light_again(other, points[first][own], normals[first][own], look_up, lamps, 48 if draft else 144)
+        log(f"{name}: light of what the story has")
     save_panorama(folder, layout, parts, plain, tracer, look_up, draft)
 
     light, flow = light[where], flow[where]
+    if hasattr(layout, "tone"):
+        light = light * layout.tone(points, normals, np.repeat([plain_name(p.material) for p in parts], [len(p.p) for p in parts]))
     direction = flow / (np.linalg.norm(flow, axis=1, keepdims=True) + 1e-9)
     color = bake.encode_light(light, np.linalg.norm(flow, axis=1))
     uv2 = bake.encode_direction(direction)
@@ -317,24 +352,38 @@ def build_level(name, layout, library, sources, draft):
     for part in parts:
         extras[part.material] = part, color[start:start + len(part.p)], uv2[start:start + len(part.p)]
         start += len(part.p)
-    save_room(name, folder, extras, library, solids, getattr(layout, "left_out", None))
+    save_room(name, folder, extras, library, solids, getattr(layout, "left_out", None), layout.marks() if hasattr(layout, "marks") else None)
 
 
-def save_room(name, folder, extras, library, solids, left_out=None):
+def thing_of(part):
+    """The name of the thing that a part belongs to, if it does."""
+    return part.material.partition(THING)[2]
+
+
+def plain_name(material):
+    """Of a material, without what is said behind about the part that has it."""
+    return material.split("@")[0]
+
+
+def save_room(name, folder, extras, library, solids, left_out=None, marks=None):
     """The model, by material and by quarter of the room, so that what is behind is not drawn.
-    left_out: says which triangles of a part the low quality does without, besides the small things."""
-    names = sorted(m for m in extras if library.all[m.replace(FLOOR, "")].is_flat and m != NEON)
+    left_out: says which triangles of a part the low quality does without, besides the small things.
+    marks: points that the game reads, by name."""
+    names = sorted({m.split(THING)[0] for m in extras if library.all[plain_name(m)].is_flat and m != NEON})
     flat, flat_files = save_palette(names, library, folder)
-    writer, groups, materials = gltf.Writer(), {}, {}
+    writer, groups, things, materials = gltf.Writer(), {}, {}, {}
     for material, (part, color, uv2) in extras.items():
-        floor = FLOOR if material.endswith(FLOOR) else ""
+        material, _, thing = material.partition(THING)
         if material in names:
-            part = gltf.Part("flat" + floor, part.p, part.n, np.tile([(names.index(material) + 0.5) / PALETTE_SIZE, 0.5],
-                                                                      (len(part.p), 1)), part.tris)
-        groups.setdefault(part.material, []).append((part, color, uv2))
-    for material, pieces in sorted(groups.items()):
-        whole = mesh.merge([p for p, _, _ in pieces])[0]
-        color, uv2 = np.concatenate([c for _, c, _ in pieces]), np.concatenate([u for _, _, u in pieces])
+            uv = np.tile([(names.index(material) + 0.5) / PALETTE_SIZE, 0.5], (len(part.p), 1))
+            part, material = gltf.Part("", part.p, part.n, uv, part.tris), "flat" + (FLOOR if material.endswith(FLOOR) else "")
+        (things.setdefault(thing, {}) if thing else groups).setdefault(material, []).append((part, color, uv2))
+
+    def joined(material, pieces):
+        whole = mesh.merge([gltf.Part(material, p.p, p.n, p.uv, p.tris) for p, _, _ in pieces])[0]
+        return whole, np.concatenate([c for _, c, _ in pieces]), np.concatenate([u for _, _, u in pieces])
+
+    for material in sorted({*groups, *(material for own in things.values() for material in own)}):
         base = material.replace(FLOOR, "")
         surface, files = (flat, flat_files) if base == "flat" else (library.all[base], None)
         clean = material.replace(FLOOR, "_floor").lower()
@@ -345,6 +394,9 @@ def save_room(name, folder, extras, library, solids, left_out=None):
             files = files or library.textures(surface)
             surfaces.save_room_material(surface, files, target, floor=material.endswith(FLOOR))
         materials[clean] = res(target)
+        if material not in groups:
+            continue
+        whole, color, uv2 = joined(material, groups[material])
         centers = whole.centers()
         small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat")) & (base not in (*WHOLE, NEON))
         if left_out is not None:
@@ -358,16 +410,21 @@ def save_room(name, folder, extras, library, solids, left_out=None):
             used, tris = np.unique(whole.tris[quarter == index], return_inverse=True)
             piece = gltf.Part(clean, whole.p[used], whole.n[used], whole.uv[used], tris.reshape(-1, 3))
             writer.add_mesh(f"{clean}_detail" if index == 9 else f"{clean}_{index}", [(piece, {"color": color[used], "uv2": uv2[used]})])
+    for thing, own in sorted(things.items()):
+        pieces = [joined(material.replace(FLOOR, "_floor").lower(), pieces) for material, pieces in sorted(own.items())]
+        writer.add_mesh(thing, [(whole, {"color": color, "uv2": uv2}) for whole, color, uv2 in pieces])
     calls = len(writer.json["nodes"])
     for index, (place, size) in enumerate(solids):
         writer.add_box(f"solid_{index}", place, size)
+    for title, at in (marks or {}).items():
+        writer.add_box(title, gltf.translation(*at), (1.0, 1.0, 1.0))
     path = folder / f"{name}.glb"
     writer.save(path)
     surfaces.model_import(path, materials, lods=False)
     log(f"{name}: {path.stat().st_size / 1e6:.1f} MB, {calls} draw calls")
 
 
-def save_floor(folder, layout, tracer, look_up, lamps, draft):
+def save_floor(folder, layout, tracer, look_up, lamps, draft, prefix=""):
     """The light of the floor, seen from above, with more detail than its vertices allow."""
     size, coarse = (512, 128) if draft else (1024, 256)
 
@@ -385,13 +442,15 @@ def save_floor(folder, layout, tracer, look_up, lamps, draft):
     grow = lambda values: np.stack([np.asarray(Image.fromarray(values[:, i].reshape(coarse, coarse).astype(np.float32))
                                                .resize((size, size), Image.BICUBIC)).ravel() for i in range(3)], 1)
     light = np.clip(direct + grow(bounced), 0, None)
+    if hasattr(layout, "floor_tone"):
+        light = light * layout.floor_tone(grid(size)[0])
     flow = (flow + grow(bounced_flow)) / np.maximum(light.sum(1, keepdims=True), 1e-6)
     pixels = bake.encode_light(light, np.linalg.norm(flow, axis=1))[:, :3].astype(np.uint8).reshape(size, size, 3)
-    Image.fromarray(pixels).save(folder / "floor_light.png", optimize=True)
+    Image.fromarray(pixels).save(folder / f"{prefix}floor_light.png", optimize=True)
     # The floor looks up: x and z are enough, and their length says how one-sided the light is.
     slope = np.round((flow * 0.5 + 0.5) * 255).clip(0, 255).astype(np.uint8).reshape(size, size, 3)
-    Image.fromarray(slope).resize((coarse, coarse), Image.BOX).save(folder / "floor_flow.png", optimize=True)
-    for name in ("floor_light", "floor_flow"):
+    Image.fromarray(slope).resize((coarse, coarse), Image.BOX).save(folder / f"{prefix}floor_flow.png", optimize=True)
+    for name in (f"{prefix}floor_light", f"{prefix}floor_flow"):
         surfaces.texture_import(folder / f"{name}.png", compressed=False)
     log("light of the floor")
 
@@ -457,10 +516,26 @@ def build_debris(downloads):
     writer.save(path)
     surfaces.model_import(path, materials, lods=False)
     log(f"debris: {path.stat().st_size / 1e6:.1f} MB")
-    rows = [f"- {scans.TITLES[name]}, by {scans.SOURCES[name]['author']}\n  https://polyhaven.com/a/{name}\n  SHA-256: {sums[name]}"
-            for name in sums]
-    (HAVEN_OUT / "SOURCE.txt").write_text(HAVEN_SOURCE.format(date=DOWNLOADED) + "\n".join(rows) + "\n")
+    save_haven_source()
+
+
+def save_haven_source():
+    def rows(titles, authors):
+        return "\n".join(f"- {titles[name]}, by {authors[name]}\n  https://polyhaven.com/a/{name}\n  SHA-256: {SUMS[name]}" for name in titles) + "\n"
+
+    scanned = {name: scans.SOURCES[name]["author"] for name in scans.SOURCES if "/" not in name}
+    (HAVEN_OUT / "SOURCE.txt").write_text(HAVEN_SOURCE.format(date=DOWNLOADED) + rows({name: scans.TITLES[name] for name in scanned}, scanned)
+                                          + GROUND_SOURCE + rows(ground.TITLES, ground.AUTHORS))
     (HAVEN_OUT / "LICENSE").write_text(CC0)
+
+
+def read_stones(downloads):
+    """The ground and the stones of Poly Haven: writes the textures, and returns the shapes."""
+    for name in ground.TITLES:
+        fetch.polyhaven(downloads, name, SUMS[name])
+    ground.textures(downloads, HAVEN_OUT / "textures")
+    save_haven_source()
+    return ground.stones(downloads)
 
 
 def build_wear(downloads):
@@ -545,7 +620,9 @@ def build_characters(library):
     finish_player(tps)
 
 
-def sources_of(name, tps, megakit):
+def sources_of(name, tps, megakit, downloads):
+    if LEVELS[name][1] == ("stones",):
+        return [read_stones(downloads / "polyhaven")]
     return [megakit if model == "megakit" else gltf.Source(tps / "level/geometry/models" / f"{model}.glb")
             for model in LEVELS[name][1]]
 
@@ -570,6 +647,8 @@ def main():
             parser.error("--tps is needed")
         finish_player(options.tps)
         return
+    if options.only in (None, "beach") and options.downloads is None:
+        parser.error("--downloads is needed")
     if options.tps is None or options.megakit is None:
         parser.error("--tps and --megakit are needed")
     commit = subprocess.run(["git", "-C", options.tps, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
@@ -593,7 +672,7 @@ def main():
                                   TPS_OUT / "textures" / f"{name}.png", size=512, gray=True)
     for name, (layout, _) in LEVELS.items():
         if options.only in (None, name):
-            sources = sources_of(name, options.tps, options.megakit)
+            sources = sources_of(name, options.tps, options.megakit, options.downloads)
             build_level(name, layout, library, sources, options.draft)
             if name == "outside":
                 save_loose("vessels", outside.vessels(*sources[:2]), library, {})

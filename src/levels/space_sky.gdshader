@@ -18,6 +18,10 @@ uniform vec3 axis = vec3(0.0, 1.0, 0.0);
 /// Angle that the radius of the hole takes, in radians. Everything else is in this unit.
 uniform float hole_size = 0.036;
 uniform float brightness = 1.0;
+/// Of the empty sky, of its clouds and of the wisps in them.
+uniform vec3 night = vec3(0.011, 0.02, 0.05);
+uniform vec3 cloud = vec3(0.026, 0.074, 0.13);
+uniform vec3 wisp = vec3(0.07, 0.03, 0.09);
 
 const float MAX_ACROSS = 24.0;
 const float MAX_TURN = 2.0 * PI;
@@ -94,8 +98,8 @@ void fragment() {
 	vec3 seen = normalize(d - side * bend);
 	float clouds = texture(gas, seen.xy * 0.55 + seen.z * 0.2).r;
 	float wisps = texture(gas, seen.zy * 1.3 + clouds * 0.15).r;
-	vec3 color = mix(vec3(0.011, 0.02, 0.05), vec3(0.026, 0.074, 0.13), clouds * clouds * 1.4)
-			+ vec3(0.07, 0.03, 0.09) * wisps * clouds;
+	vec3 color = mix(night, cloud, clouds * clouds * 1.4)
+			+ wisp * wisps * clouds;
 	color += stars(seen, 70.0, 0.10) + stars(seen, 32.0, 0.05) * 1.5;
 	// Nothing comes from the hole itself.
 	float outside = smoothstep(SHADOW - 0.12, SHADOW + 0.12, across);
