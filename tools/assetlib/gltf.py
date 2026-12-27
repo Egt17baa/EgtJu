@@ -113,7 +113,9 @@ class Source:
 class Writer:
     """Builds a GLB with a node per mesh. Materials are only names: Godot replaces them."""
 
-    def __init__(self):
+    def __init__(self, small=False):
+        """small: normals of a byte, second coordinates and corners of two. A quarter less, and nothing that shows."""
+        self.small = small
         self.json = {"asset": {"version": "2.0", "generator": "tools/import_assets.py"}, "scene": 0,
                      "scenes": [{"nodes": []}], "nodes": [], "meshes": [], "materials": [],
                      "accessors": [], "bufferViews": [], "buffers": [{}]}
@@ -123,6 +125,8 @@ class Writer:
         self.bin += b"\0" * (-len(self.bin) % 4)
         self.json["bufferViews"].append({"buffer": 0, "byteOffset": len(self.bin), "byteLength": array.nbytes, "target": target})
         self.bin += array.tobytes()
+        if array.nbytes // len(array) % 4 and target == 34962:
+            raise ValueError("each vertex takes four bytes or more")
         accessor = {"bufferView": len(self.json["bufferViews"]) - 1, "componentType": component,
                     "count": len(array), "type": kind}
         if normalized:
@@ -131,7 +135,8 @@ class Writer:
         return len(self.json["accessors"]) - 1
 
     def add_mesh(self, name, primitives):
-        """primitives: (Part, extra) with extra None or {"color": N x 4 bytes, "uv2": N x 2}."""
+        """primitives: (Part, extra) with extra None or {"color": N x 4 bytes, "uv2": N x 2}, and maybe "uv3" too, that Godot
+        gives to the shader as CUSTOM0."""
         output = []
         for part, extra in primitives:
             names = [m["name"] for m in self.json["materials"]]
@@ -141,13 +146,23 @@ class Writer:
             position = part.p.astype(np.float32)
             attributes = {"POSITION": self._accessor(position, "VEC3", 5126)}
             self.json["accessors"][-1].update(min=position.min(0).tolist(), max=position.max(0).tolist())
-            attributes["NORMAL"] = self._accessor(part.n.astype(np.float32), "VEC3", 5126)
+            if self.small:
+                # Its fourth byte is empty, and no one reads it.
+                normals = np.round(np.c_[part.n, np.zeros(len(part.n))] * 127.0).astype(np.int8)
+                attributes["NORMAL"] = self._accessor(normals, "VEC3", 5120, True)
+                self.json["bufferViews"][-1]["byteStride"] = 4
+            else:
+                attributes["NORMAL"] = self._accessor(part.n.astype(np.float32), "VEC3", 5126)
             attributes["TEXCOORD_0"] = self._accessor(part.uv.astype(np.float32), "VEC2", 5126)
             if extra:
-                attributes["TEXCOORD_1"] = self._accessor(extra["uv2"].astype(np.float32), "VEC2", 5126)
+                attributes["TEXCOORD_1"] = self._accessor(np.round(np.clip(extra["uv2"], 0, 1) * 65535.0).astype(np.uint16), "VEC2", 5123, True) \
+                    if self.small else self._accessor(extra["uv2"].astype(np.float32), "VEC2", 5126)
+                if "uv3" in extra:
+                    attributes["TEXCOORD_2"] = self._accessor(extra["uv3"].astype(np.float32), "VEC2", 5126)
                 attributes["COLOR_0"] = self._accessor(extra["color"].astype(np.uint8), "VEC4", 5121, True)
+            corners = (np.uint16, 5123) if self.small and len(part.p) < 65535 else (np.uint32, 5125)
             output.append({"attributes": attributes, "material": names.index(part.material),
-                           "indices": self._accessor(part.tris.astype(np.uint32).ravel(), "SCALAR", 5125, target=34963)})
+                           "indices": self._accessor(part.tris.astype(corners[0]).ravel(), "SCALAR", corners[1], target=34963)})
         self.json["meshes"].append({"name": name, "primitives": output})
         self.json["nodes"].append({"name": name, "mesh": len(self.json["meshes"]) - 1})
         self.json["scenes"][0]["nodes"].append(len(self.json["nodes"]) - 1)
@@ -159,6 +174,9 @@ class Writer:
         self.json["scenes"][0]["nodes"].append(len(self.json["nodes"]) - 1)
 
     def save(self, path):
+        if self.small:
+            # Godot reads it, but refuses a file that asks for it.
+            self.json["extensionsUsed"] = ["KHR_mesh_quantization"]
         write_glb(path, self.json, bytes(self.bin))
 
 

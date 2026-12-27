@@ -33,6 +33,9 @@ const CELL: float = 1.0
 ## Each level has its own folder there.
 const MODELS: String = "res://assets/godot_tps_demo"
 const PARTS: Array[String] = ["%s.glb", "surroundings.hdr", "floor_light.png", "floor_flow.png", "blocker.tres"]
+## Of the levels with two lights: what the second one has. See Look.set_day().
+const DAY_PARTS: Array[String] = ["surroundings_day.hdr", "floor_light_day.png", "floor_flow_day.png"]
+const DAY_LEVELS: Array[String] = ["plaza"]
 
 ## The levels that load_ahead() was asked for, and nobody has used yet.
 static var _asked: Array[String] = []
@@ -119,7 +122,7 @@ static func _drop(title: String) -> void:
 
 static func _paths(title: String) -> Array[String]:
 	var paths: Array[String] = []
-	for part: String in PARTS:
+	for part: String in PARTS + (DAY_PARTS if title in DAY_LEVELS else [] as Array[String]):
 		paths.append("%s/%s/%s" % [MODELS, title, part % title if part.contains("%s") else part])
 	return paths
 
@@ -151,26 +154,26 @@ func doors() -> Array[Vector3]:
 func random_point(rng: RandomNumberGenerator, margin: float, clearance: float = OBSTACLE_CLEARANCE) -> Vector3:
 	var box: Rect2 = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z) if _gathered == null else _gathered_box
 	for attempt: int in POINT_ATTEMPTS:
-		var point: Vector3 = Vector3(rng.randf_range(box.position.x, box.end.x), 0.0, rng.randf_range(box.position.y, box.end.y))
-		if _is_free(point, margin, clearance):
-			return point
+		var spot: Vector3 = Vector3(rng.randf_range(box.position.x, box.end.x), 0.0, rng.randf_range(box.position.y, box.end.y))
+		if _is_free(spot, margin, clearance):
+			return spot
 	# With so little luck, any place that is known to be good.
 	if _gathered != null:
 		return Vector3(_gathered_from.x, 0.0, _gathered_from.y)
 	return debris_spawns[rng.randi() % debris_spawns.size()].position
 
 
-## If something can be at the point and the glove takes it from there: within the limits,
+## If something can be there and the glove takes it: within the limits,
 ## neither too high nor inside an obstacle or the invisible walls over it.
-func is_inside(point: Vector3) -> bool:
-	if point.y < -0.1 or point.y > HIGHEST_TAKEN or not bounds.has_point(point) \
-			or edge_distance(Vector2(point.x, point.z)) <= 0.0:
+func is_inside(spot: Vector3) -> bool:
+	if spot.y < -0.1 or spot.y > HIGHEST_TAKEN or not bounds.has_point(spot) \
+			or edge_distance(Vector2(spot.x, spot.z)) <= 0.0:
 		return false
 	for i: int in _boxes.size():
-		if _is_in_box(point, _boxes[i], _box_sizes[i]) \
-				or (_is_tall(_boxes[i], _box_sizes[i]) and _is_in_box(point, _wall_over(i), _wall_size(i))):
+		if _is_in_box(spot, _boxes[i], _box_sizes[i]) \
+				or (_is_tall(_boxes[i], _box_sizes[i]) and _is_in_box(spot, _wall_over(i), _wall_size(i))):
 			return false
-	return _is_near_the_way(Vector2(point.x, point.z))
+	return _is_near_the_way(Vector2(spot.x, spot.z))
 
 
 ## Not in a corner that is closed by the obstacles.
@@ -476,6 +479,11 @@ func _add_model(title: String, floor_half: float, eye: Vector3, room: Vector2,
 		&"floor_flow": _take(paths[3]),
 		&"floor_half": floor_half,
 	}
+	if title in DAY_LEVELS:
+		values[&"surroundings_day"] = _take(paths[5])
+		values[&"floor_light_day"] = _take(paths[6])
+		values[&"floor_flow_day"] = _take(paths[7])
+		look.set_day_panorama(surroundings, values[&"surroundings_day"] as Texture2D)
 	values.merge(more, true)
 	look.dress(_model, values)
 	if ResourceLoader.exists(paths[4]):

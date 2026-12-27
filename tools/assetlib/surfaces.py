@@ -9,6 +9,7 @@ Image.MAX_IMAGE_PIXELS = None
 ROOM_SHADER = "res://src/levels/room.gdshader"
 FLOOR_SHADER = "res://src/levels/room_floor.gdshader"
 NEON_SHADER = "res://src/levels/neon.gdshader"
+LEAVES_SHADER = "res://src/levels/leaves.gdshader"
 FLAT = "flat"
 
 
@@ -183,6 +184,13 @@ def save_neon_material(target):
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(_resource("ShaderMaterial", [("Shader", NEON_SHADER, "0")], [],
                                 [f'resource_name = "{target.stem}"', 'shader = ExtResource("0")']))
+
+
+def save_leaves_material(files, target):
+    """What is cut out of its texture, and moves with the air."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(_resource("ShaderMaterial", [("Shader", LEAVES_SHADER, "0"), ("Texture2D", files["albedo"], "1")], [],
+                                [f'resource_name = "{target.stem}"', 'shader = ExtResource("0")', 'shader_parameter/albedo_map = ExtResource("1")']))
 
 
 def _resource(kind, external, sub, lines):

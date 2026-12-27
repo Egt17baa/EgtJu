@@ -3,5 +3,8 @@ tools/synth, and tools/build_characters.py models, from those in tools/assetlib,
 sentinel.
 And in ui, the letters of the title, drawn for Vórtice.
 The textures of the hangar, hull_* and deck_*, are also made by its own code: tools/assetlib/paint.py draws them.
+So are the ones of the plaza, stucco_*, paving_*, timber_*, turf_*, leaves_* and clouds: tools/assetlib/village.py draws
+them. Its houses and plants (houses.py, plants.py and plaza.py) are too, although the model that has them all is, as
+those of the other places, in the folder godot_tps_demo/plaza.
 They are part of the game and under its license, the GNU AGPL-3.0: see LICENSE at the root of the repository
 (https://www.gnu.org/licenses/agpl-3.0.html). Nothing by anyone else is in them.

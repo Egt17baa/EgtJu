@@ -1,0 +1,114 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://bpcc5grot5tsh"
+path="res://.godot/imported/plaza.glb-c9786f41cc9a37b4ad0778af1fbbe372.scn"
+
+[deps]
+
+source_file="res://assets/godot_tps_demo/plaza/plaza.glb"
+dest_files=["res://.godot/imported/plaza.glb-c9786f41cc9a37b4ad0778af1fbbe372.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+mesh_library/create_categories_from_hierarchy=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=false
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
+meshes/light_baking=0
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"flat": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/flat.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/flat.tres"
+},
+"flat_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/flat_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/flat_floor.tres"
+},
+"leaves": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/leaves.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/leaves.tres"
+},
+"planks": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/planks.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/planks.tres"
+},
+"slabs_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/slabs_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/slabs_floor.tres"
+},
+"slabs_pale_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/slabs_pale_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/slabs_pale_floor.tres"
+},
+"stucco_butter": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/stucco_butter.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/stucco_butter.tres"
+},
+"stucco_coral": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/stucco_coral.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/stucco_coral.tres"
+},
+"stucco_lilac": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/stucco_lilac.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/stucco_lilac.tres"
+},
+"stucco_sage": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/stucco_sage.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/stucco_sage.tres"
+},
+"stucco_sky": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/stucco_sky.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/stucco_sky.tres"
+},
+"stucco_white": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/stucco_white.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/stucco_white.tres"
+},
+"turf_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/plaza/materials/turf_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/plaza/materials/turf_floor.tres"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=0

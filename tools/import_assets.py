@@ -28,8 +28,8 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import (audio, bake, beach, cargo_deck, dock, fetch, finish, gltf, ground, hangar, mesh, outside, paint, play, reactor, scans, surfaces,  # noqa: E402
-                      wear)
+from assetlib import (audio, bake, beach, cargo_deck, dock, fetch, finish, gltf, ground, hangar, mesh, outside, paint, play, plaza, reactor,  # noqa: E402
+                      scans, surfaces, village, wear)
 from assetlib.pieces import BACKING, FLOOR, NEON, THING, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
@@ -148,6 +148,11 @@ PROPS = {"robot_plate": ("enemies/red_robot/parts/part_shield.glb", "EvilRoboShi
 #: Triangles left in it, and in its other version, "_far", for what is far from the camera.
 PROP_TRIANGLES, FAR_TRIANGLES = 260, 110
 PALETTE_SIZE = 32
+
+
+def palette_size(names):
+    """Colours in the palette of a level: twice as many for the ones that need more."""
+    return PALETTE_SIZE if len(names) <= PALETTE_SIZE else PALETTE_SIZE * 2
 #: Places of the camera of the game from where what can be seen is decided.
 EYES = 500
 #: Textures whose red becomes teal.
@@ -163,7 +168,7 @@ WHOLE = ("reactor_cylinder",)
 LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ("structure", "props")),
           "dock": (dock, ("structure", "props", "megakit")),
           "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ("props",)),
-          "beach": (beach, ("stones",))}
+          "plaza": (plaza, ()), "beach": (beach, ("stones",))}
 
 
 def log(text):
@@ -195,6 +200,7 @@ class Library:
         self.all[NEON] = neon
         self.all.update(paint.surfaces(OWN_OUT / "textures"))
         self.all.update(ground.surfaces(HAVEN_OUT / "textures"))
+        self.all.update(village.surfaces(OWN_OUT / "textures"))
         self._adjust()
 
     def _adjust(self):
@@ -238,7 +244,7 @@ class Library:
         return result
 
     def out(self, surface):
-        if surface.name in paint.SHEET_OF:
+        if surface.name in paint.SHEET_OF or surface.name in village.MATERIALS:
             return OWN_OUT
         return KIT_OUT if surface.name.startswith("MI_") else TPS_OUT
 
@@ -251,7 +257,7 @@ class Library:
             source = getattr(surface, kind)
             if source is None:
                 continue
-            target = self.out(surface) / "textures" / (source.stem.lower() + ".png")
+            target = self.out(surface) / "textures" / (source.stem.lower() + (".webp" if source.suffix == ".webp" else ".png"))
             if not target.exists():
                 surfaces.save_texture(source, target, size // 2 if kind == "orm" and surface.name in PLAIN else size, normal=kind == "normal",
                                       cooler=(surface.name, kind) in COOLER)
@@ -260,8 +266,8 @@ class Library:
 
 
 def save_palette(names, library, folder):
-    rows = {"albedo": np.zeros((4, PALETTE_SIZE, 3)), "orm": np.ones((4, PALETTE_SIZE, 3)),
-            "emission": np.zeros((4, PALETTE_SIZE, 3))}
+    wide = palette_size(names)
+    rows = {"albedo": np.zeros((4, wide, 3)), "orm": np.ones((4, wide, 3)), "emission": np.zeros((4, wide, 3))}
     for index, name in enumerate(names):
         surface = library.all[name.replace(FLOOR, "")]
         rows["albedo"][:, index] = surface.color
@@ -286,14 +292,17 @@ def build_level(name, layout, library, sources, draft):
     library = library.restyled(layout)
     parts = mesh.merge(layout.compose(*sources))
     log(f"{name}: {sum(len(p.tris) for p in parts)} triangles")
-    # What the game moves hides nothing, and is always there. If it is there from the start, it throws its shadow.
-    stays, comes = getattr(layout, "FROM_THE_START", ()), getattr(layout, "IN_THE_STORY", ())
-    corners = np.concatenate([p.p[p.tris] for p in parts if THING not in p.material])
+    # What the game moves hides nothing, and is always there; and the leaves. If it is there from the start, it throws
+    # its shadow. All the things are, in a layout that says nothing about it.
+    loose_ones = lambda part: part.material.startswith(village.LEAVES) or THING in part.material
+    stays = getattr(layout, "FROM_THE_START", {thing_of(p) for p in parts})
+    comes = getattr(layout, "IN_THE_STORY", ())
+    corners = np.concatenate([p.p[p.tris] for p in parts if not loose_ones(p)])
     solids, eyes = layout.solids(*sources), layout.eyes()
     feet = play.places(layout, solids, 6000, rng)
     if len(feet):
         shoulder, back = play.views(feet, rng)
-        blocker = play.camera_blockers([p for p in parts if not p.material.startswith(NEON) and THING not in p.material], solids, shoulder, back)
+        blocker = play.camera_blockers([p for p in parts if not p.material.startswith(NEON) and not loose_ones(p)], solids, shoulder, back)
         surfaces.save_shape(blocker, folder / "blocker.tres")
         log(f"{name}: {len(blocker.tris)} triangles stop the camera")
         cameras = play.camera_eyes(bake.Tracer(np.concatenate([blocker.p[blocker.tris], play.box_triangles(solids)])), shoulder, back)
@@ -301,11 +310,14 @@ def build_level(name, layout, library, sources, draft):
     seen = bake.visible_triangles(corners, eyes, rng, samples=2 if draft else 5)
     kept, start = [], 0
     for part in parts:
-        if THING in part.material:
-            kept.append(mesh.weld(mesh.split(part, layout.edge_limit)))
+        if loose_ones(part):
+            kept.append(part if part.material.startswith(village.LEAVES) else mesh.weld(mesh.split(part, layout.edge_limit)))
             continue
         mask = seen[start:start + len(part.tris)]
         start += len(part.tris)
+        if getattr(layout, "KEEPS_FLOOR", False) and part.material.endswith(FLOOR):
+            kept.append(mesh.weld(part))
+            continue
         if part.material.endswith(BACKING):
             # Seen only through the narrowest joints, which no sample may have found.
             part.material = part.material.replace(BACKING, "")
@@ -326,31 +338,41 @@ def build_level(name, layout, library, sources, draft):
     plain = lambda material: library.all[plain_name(material)]
     albedo = np.concatenate([np.tile(np.clip(plain(p.material).mean_albedo() * 1.5 + 0.03, 0, 0.8), (len(p.tris), 1))
                              for p in parts])
-    lamps = layout.emitters([p for p in parts if thing_of(p) in (*stays, "")], {plain_name(p.material): plain(p.material) for p in parts})
-    absent = lambda shown: np.repeat([thing_of(p) not in (*shown, "") for p in parts], [len(p.tris) for p in parts])
-    light, flow, tracer, look_up = bake.bake(points[tris], points[first], normals[first], where[tris], albedo, lamps,
-                                             bounces=2 if draft else 4, samples=48 if draft else 144, log=log, absent=absent(stays))
-    save_floor(folder, layout, tracer, look_up, lamps, draft)
-    if comes:
-        # The same floor as the story has it, and what is only there with the shadows of its own.
-        other = bake.Tracer(bake.without(points[tris], absent(comes)))
-        if hasattr(layout, "story_lamps"):
-            layout.story_lamps(lamps)
-        save_floor(folder, layout, other, look_up, lamps, draft, "story_")
-        own = np.unique(where[tris[np.repeat([thing_of(p) in comes and thing_of(p) not in stays for p in parts], [len(p.tris) for p in parts])]])
-        light[own], flow[own] = bake.light_again(other, points[first][own], normals[first][own], look_up, lamps, 48 if draft else 144)
-        log(f"{name}: light of what the story has")
-    save_panorama(folder, layout, parts, plain, tracer, look_up, draft)
-
-    light, flow = light[where], flow[where]
-    if hasattr(layout, "tone"):
-        light = light * layout.tone(points, normals, np.repeat([plain_name(p.material) for p in parts], [len(p.p) for p in parts]))
-    direction = flow / (np.linalg.norm(flow, axis=1, keepdims=True) + 1e-9)
-    color = bake.encode_light(light, np.linalg.norm(flow, axis=1))
-    uv2 = bake.encode_direction(direction)
+    lengths = [len(p.tris) for p in parts]
+    absent = lambda shown: np.repeat([thing_of(p) not in (*shown, "") for p in parts], lengths)
+    shades, thin = points[tris], np.repeat([p.material.startswith(village.LEAVES) for p in parts], lengths)
+    # Between the leaves some light goes through.
+    shades[thin] = shades[thin].mean(1, keepdims=True) + (shades[thin] - shades[thin].mean(1, keepdims=True)) * 0.84
+    thin = thin if thin.any() else None
+    lights = []
+    # Some places have two lights, and go from one to the other.
+    for day in (False, True) if getattr(layout, "HAS_DAY", False) else (None,):
+        state, suffix = () if day is None else (day,), "_day" if day else ""
+        lamps = layout.emitters([p for p in parts if thing_of(p) in (*stays, "")], {plain_name(p.material): plain(p.material) for p in parts}, *state)
+        light, flow, tracer, look_up = bake.bake(shades, points[first], normals[first], where[tris], albedo, lamps,
+                                                 bounces=2 if draft else 4, samples=48 if draft else 144, log=log, absent=absent(stays), thin=thin)
+        save_floor(folder, layout, tracer, look_up, lamps, draft, suffix=suffix)
+        if comes:
+            # The same floor as the story has it, and what is only there with the shadows of its own.
+            other = bake.Tracer(bake.without(shades, absent(comes)), thin)
+            if hasattr(layout, "story_lamps"):
+                layout.story_lamps(lamps)
+            save_floor(folder, layout, other, look_up, lamps, draft, "story_", suffix)
+            own = np.unique(where[tris[np.repeat([thing_of(p) in comes and thing_of(p) not in stays for p in parts], lengths)]])
+            light[own], flow[own] = bake.light_again(other, points[first][own], normals[first][own], look_up, lamps, 48 if draft else 144)
+            log(f"{name}: light of what the story has")
+        save_panorama(folder, layout, parts, plain, tracer, look_up, state, suffix)
+        light, flow = light[where], flow[where]
+        if hasattr(layout, "tone"):
+            light = light * layout.tone(points, normals, np.repeat([plain_name(p.material) for p in parts], [len(p.p) for p in parts]))
+        length = np.linalg.norm(flow, axis=1)
+        lights.append((bake.encode_light(light, length), bake.encode_direction(flow / (length[:, None] + 1e-9))))
+    baked = {"color": lights[0][0], "uv2": lights[0][1]}
+    if len(lights) > 1:
+        baked["uv3"] = bake.pack(*lights[1])
     extras, start = {}, 0
     for part in parts:
-        extras[part.material] = part, color[start:start + len(part.p)], uv2[start:start + len(part.p)]
+        extras[part.material] = part, {kind: values[start:start + len(part.p)] for kind, values in baked.items()}
         start += len(part.p)
     save_room(name, folder, extras, library, solids, getattr(layout, "left_out", None), layout.marks() if hasattr(layout, "marks") else None)
 
@@ -371,17 +393,18 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None):
     marks: points that the game reads, by name."""
     names = sorted({m.split(THING)[0] for m in extras if library.all[plain_name(m)].is_flat and m != NEON})
     flat, flat_files = save_palette(names, library, folder)
-    writer, groups, things, materials = gltf.Writer(), {}, {}, {}
-    for material, (part, color, uv2) in extras.items():
+    has_two = any("uv3" in light for _, light in extras.values())
+    writer, groups, things, materials = gltf.Writer(small=has_two), {}, {}, {}
+    for material, (part, light) in extras.items():
         material, _, thing = material.partition(THING)
         if material in names:
-            uv = np.tile([(names.index(material) + 0.5) / PALETTE_SIZE, 0.5], (len(part.p), 1))
+            uv = np.tile([(names.index(material) + 0.5) / palette_size(names), 0.5], (len(part.p), 1))
             part, material = gltf.Part("", part.p, part.n, uv, part.tris), "flat" + (FLOOR if material.endswith(FLOOR) else "")
-        (things.setdefault(thing, {}) if thing else groups).setdefault(material, []).append((part, color, uv2))
+        (things.setdefault(thing, {}) if thing else groups).setdefault(material, []).append((part, light))
 
     def joined(material, pieces):
-        whole = mesh.merge([gltf.Part(material, p.p, p.n, p.uv, p.tris) for p, _, _ in pieces])[0]
-        return whole, np.concatenate([c for _, c, _ in pieces]), np.concatenate([u for _, _, u in pieces])
+        whole = mesh.merge([gltf.Part(material, p.p, p.n, p.uv, p.tris) for p, _ in pieces])[0]
+        return whole, {kind: np.concatenate([light[kind] for _, light in pieces]) for kind in pieces[0][1]}
 
     for material in sorted({*groups, *(material for own in things.values() for material in own)}):
         base = material.replace(FLOOR, "")
@@ -390,15 +413,18 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None):
         target = folder / "materials" / f"{clean}.tres"
         if material == NEON:
             surfaces.save_neon_material(target)
+        elif material == village.LEAVES:
+            surfaces.save_leaves_material(library.textures(surface), target)
         else:
             files = files or library.textures(surface)
             surfaces.save_room_material(surface, files, target, floor=material.endswith(FLOOR))
         materials[clean] = res(target)
         if material not in groups:
             continue
-        whole, color, uv2 = joined(material, groups[material])
+        whole, light = joined(material, groups[material])
         centers = whole.centers()
-        small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat")) & (base not in (*WHOLE, NEON))
+        small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat")) \
+            & (base not in (*WHOLE, NEON, village.LEAVES))
         if left_out is not None:
             small |= left_out(whole)
         quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
@@ -409,10 +435,9 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None):
         for index in np.unique(quarter):
             used, tris = np.unique(whole.tris[quarter == index], return_inverse=True)
             piece = gltf.Part(clean, whole.p[used], whole.n[used], whole.uv[used], tris.reshape(-1, 3))
-            writer.add_mesh(f"{clean}_detail" if index == 9 else f"{clean}_{index}", [(piece, {"color": color[used], "uv2": uv2[used]})])
+            writer.add_mesh(f"{clean}_detail" if index == 9 else f"{clean}_{index}", [(piece, {kind: values[used] for kind, values in light.items()})])
     for thing, own in sorted(things.items()):
-        pieces = [joined(material.replace(FLOOR, "_floor").lower(), pieces) for material, pieces in sorted(own.items())]
-        writer.add_mesh(thing, [(whole, {"color": color, "uv2": uv2}) for whole, color, uv2 in pieces])
+        writer.add_mesh(thing, [joined(material.replace(FLOOR, "_floor").lower(), pieces) for material, pieces in sorted(own.items())])
     calls = len(writer.json["nodes"])
     for index, (place, size) in enumerate(solids):
         writer.add_box(f"solid_{index}", place, size)
@@ -424,7 +449,7 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None):
     log(f"{name}: {path.stat().st_size / 1e6:.1f} MB, {calls} draw calls")
 
 
-def save_floor(folder, layout, tracer, look_up, lamps, draft, prefix=""):
+def save_floor(folder, layout, tracer, look_up, lamps, draft, prefix="", suffix=""):
     """The light of the floor, seen from above, with more detail than its vertices allow."""
     size, coarse = (512, 128) if draft else (1024, 256)
 
@@ -435,6 +460,7 @@ def save_floor(folder, layout, tracer, look_up, lamps, draft, prefix=""):
         return points, np.tile([0.0, 1.0, 0.0], (count * count, 1))
 
     points, up = grid(size)
+    points_seen = points
     direct, flow = bake.direct_light(tracer, points, up, lamps, np.random.default_rng(7))
     points, up = grid(coarse)
     bounced, bounced_flow, inside = bake.bounced_light(tracer, points, up, look_up, 64 if draft else 256)
@@ -443,20 +469,23 @@ def save_floor(folder, layout, tracer, look_up, lamps, draft, prefix=""):
                                                .resize((size, size), Image.BICUBIC)).ravel() for i in range(3)], 1)
     light = np.clip(direct + grow(bounced), 0, None)
     if hasattr(layout, "floor_tone"):
-        light = light * layout.floor_tone(grid(size)[0])
+        light = light * layout.floor_tone(points_seen)
+    # Where people walk, and where nobody does: a floor of one stone has no other way to say it.
+    worn = getattr(layout, "worn", None)
     flow = (flow + grow(bounced_flow)) / np.maximum(light.sum(1, keepdims=True), 1e-6)
-    pixels = bake.encode_light(light, np.linalg.norm(flow, axis=1))[:, :3].astype(np.uint8).reshape(size, size, 3)
-    Image.fromarray(pixels).save(folder / f"{prefix}floor_light.png", optimize=True)
+    pixels = bake.encode_light(light * worn(points_seen) if worn else light, np.linalg.norm(flow, axis=1))[:, :3].astype(np.uint8).reshape(size, size, 3)
+    Image.fromarray(pixels).save(folder / f"{prefix}floor_light{suffix}.png", optimize=True)
     # The floor looks up: x and z are enough, and their length says how one-sided the light is.
     slope = np.round((flow * 0.5 + 0.5) * 255).clip(0, 255).astype(np.uint8).reshape(size, size, 3)
-    Image.fromarray(slope).resize((coarse, coarse), Image.BOX).save(folder / f"{prefix}floor_flow.png", optimize=True)
-    for name in (f"{prefix}floor_light", f"{prefix}floor_flow"):
-        surfaces.texture_import(folder / f"{name}.png", compressed=False)
+    Image.fromarray(slope).resize((coarse, coarse), Image.BOX).save(folder / f"{prefix}floor_flow{suffix}.png", optimize=True)
+    for name in ("floor_light", "floor_flow"):
+        surfaces.texture_import(folder / f"{prefix}{name}{suffix}.png", compressed=False)
     log("light of the floor")
 
 
-def save_panorama(folder, layout, parts, plain, tracer, look_up, draft):
-    """What surrounds the center of the room: it lights what moves, and the metals reflect it."""
+def save_panorama(folder, layout, parts, plain, tracer, look_up, state=(), suffix=""):
+    """What surrounds the center of the room: it lights what moves, and the metals reflect it. state: if it is by day,
+    in a place with two lights."""
     height, width = 256, 512
     v, u = np.mgrid[0:height, 0:width]
     pitch = np.pi / 2 - (v.ravel() + 0.5) / height * np.pi
@@ -473,13 +502,16 @@ def save_panorama(folder, layout, parts, plain, tracer, look_up, draft):
     uv = (uv * bary[:, :, None]).sum(1)
     for index, part in enumerate(parts):
         mine, surface = owner[triangle[hits]] == index, plain(part.material)
+        if any(state):
+            # The lamps are out.
+            continue
         if surface.emission:
             colors[hits[mine]] += surface.sample("emission", uv[mine]) * surface.energy * 1.5
         elif any(surface.glow):
             colors[hits[mine]] += np.array(surface.glow) ** 2.2 * surface.energy * 1.5
-    colors += layout.seen_outside(eye, directions, np.where(triangle >= 0, found["tfar"], 1e9))
-    bake.write_hdr(folder / "surroundings.hdr", colors.reshape(height, width, 3))
-    surfaces.texture_import(folder / "surroundings.hdr", compressed=False)
+    colors += layout.seen_outside(eye, directions, np.where(triangle >= 0, found["tfar"], 1e9), *state)
+    bake.write_hdr(folder / f"surroundings{suffix}.hdr", colors.reshape(height, width, 3))
+    surfaces.texture_import(folder / f"surroundings{suffix}.hdr", compressed=False)
     log("surroundings")
 
 

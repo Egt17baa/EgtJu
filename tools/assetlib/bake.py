@@ -57,7 +57,9 @@ def _halton(count, base):
 
 
 class Tracer:
-    def __init__(self, corners):
+    def __init__(self, corners, thin=None):
+        """thin: which triangles have no inside, like a leaf, and reflect the same from both sides."""
+        self.thin = thin
         self.scene = rtcore_scene.EmbreeScene()
         self.mesh = mesh_construction.TriangleMesh(self.scene, corners.astype(np.float32))
         cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
@@ -134,6 +136,8 @@ def bounced_light(tracer, points, normals, look_up, samples):
         triangle = found["primID"]
         hits = np.flatnonzero(triangle >= 0)
         front = (tracer.normals[triangle[hits]] * directions[hits]).sum(1) < 0.0
+        if tracer.thin is not None:
+            front |= tracer.thin[triangle[hits]]
         behind = np.zeros(len(directions))
         behind[hits[~front]] = 1.0
         inside[start:start + size] = behind.reshape(-1, samples).mean(1)
@@ -163,12 +167,12 @@ def light_again(tracer, points, normals, look_up, emitters, samples=96):
     return light, (flow + bounced_flow) / np.maximum(light.sum(1, keepdims=True), 1e-6)
 
 
-def bake(corners, points, normals, corner_points, albedo, emitters, bounces=3, samples=96, log=print, absent=None):
+def bake(corners, points, normals, corner_points, albedo, emitters, bounces=3, samples=96, log=print, absent=None, thin=None):
     """corner_points: for each triangle, the index of the point of each of its corners.
-    absent: which triangles get their light but throw no shadow.
+    absent: which triangles get their light but throw no shadow. thin: see Tracer.
     Returns the light over pi and its direction, of length 1 when all comes from one side."""
     rng = np.random.default_rng(7)
-    tracer = Tracer(without(corners, absent))
+    tracer = Tracer(without(corners, absent), thin)
     # A little away from the surface and from the edges, where other pieces may touch it.
     inward = np.zeros_like(points)
     weight = np.zeros(len(points))
@@ -232,6 +236,12 @@ def encode_direction(direction):
     d = direction / (np.abs(direction).sum(1, keepdims=True) + 1e-9)
     folded = (1 - np.abs(d[:, [2, 0]])) * np.where(d[:, [0, 2]] >= 0, 1.0, -1.0)
     return np.where(d[:, 1:2] >= 0, d[:, [0, 2]], folded) * 0.5 + 0.5
+
+
+def pack(color, direction):
+    """A light as encode_light() and encode_direction() give it, in two numbers: three bytes in each one."""
+    color, way = np.round(color).astype(np.int64), np.round(np.clip(direction, 0, 1) * 255.0).astype(np.int64)
+    return np.stack([color[:, 0] + (color[:, 1] << 8) + (color[:, 2] << 16), way[:, 0] + (way[:, 1] << 8) + (color[:, 3] << 16)], 1)
 
 
 def write_hdr(path, pixels):

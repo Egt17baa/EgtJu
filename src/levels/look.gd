@@ -29,6 +29,14 @@ const FLOOR_SHADERS: Array[Shader] = [FLOOR_SHADER_LOW, FLOOR_SHADER, FLOOR_SHAD
 const FAR_SHADERS: Array[Shader] = [ROOM_SHADER_LOW, FAR_SHADER, FAR_SHADER_HIGH]
 ## Of the lines of light: the same one in all the qualities.
 const NEON_SHADER: Shader = preload("res://src/levels/neon.gdshader")
+## Of what is cut out of its texture: the leaves. The same one in all the qualities too.
+const LEAVES_SHADER: Shader = preload("res://src/levels/leaves.gdshader")
+## By quality, for the levels with two lights, which have a surroundings_day. They are loaded only if there is one.
+const DAY_SHADERS: String = "res://src/levels/%s_day%s.gdshader"
+const QUALITY_MARKS: Array[String] = ["_low", "", "_high"]
+const DAY_SKY_SHADER: String = "res://src/levels/day_sky.gdshader"
+## How many times the light of what moves changes from one to the other.
+const SKY_STEPS: float = 24.0
 const SHAFT_SHADER: Shader = preload("res://src/levels/shaft.gdshader")
 const WEAR: Texture2D = preload("res://assets/ambientcg/wear.png")
 const WEAR_NORMAL: Texture2D = preload("res://assets/ambientcg/wear_normal.png")
@@ -64,7 +72,10 @@ var _materials: Array[ShaderMaterial] = []
 var _floors: Array[ShaderMaterial] = []
 var _neons: Array[ShaderMaterial] = []
 var _shafts: Array[ShaderMaterial] = []
+var _leaves: Array[ShaderMaterial] = []
 var _details: Array[GeometryInstance3D] = []
+var _day_sky: ShaderMaterial
+var _sky_step: float = 0.0
 
 
 ## surroundings: a panorama of the level, which lights what moves and shines on the metals.
@@ -154,8 +165,13 @@ func dress(model: Node3D, values: Dictionary[StringName, Variant]) -> void:
 			if material.shader == NEON_SHADER:
 				_light_lines(part, material, values)
 				continue
+			if material.shader == LEAVES_SHADER:
+				if material not in _leaves:
+					_leaves.append(material)
+					material.set_shader_parameter(&"fill_light", FILL_COLOR * FILL)
+				continue
 			# As it was made, or as another quality left it.
-			if material.shader in FLOOR_SHADERS:
+			if is_floor(material):
 				part.layers = LAYER_FLOOR
 				if material not in _floors:
 					_floors.append(material)
@@ -167,6 +183,39 @@ func dress(model: Node3D, values: Dictionary[StringName, Variant]) -> void:
 				material.set_shader_parameter(&"wear_normal_map", WEAR_NORMAL)
 				for value: StringName in values:
 					material.set_shader_parameter(value, values[value])
+
+
+static func is_floor(material: ShaderMaterial) -> bool:
+	return material.shader in FLOOR_SHADERS or material.shader.resource_path.contains("room_floor_day")
+
+
+## For a level with two lights: what lights the things that move goes from one panorama to the other. See set_day().
+func set_day_panorama(first: Texture2D, second: Texture2D) -> void:
+	_day_sky = ShaderMaterial.new()
+	_day_sky.shader = load(DAY_SKY_SHADER)
+	_day_sky.set_shader_parameter(&"first", first)
+	_day_sky.set_shader_parameter(&"second", second)
+	environment.sky.sky_material = _day_sky
+
+
+## Which of its two lights a level has, from 0 to 1: the fixed parts, the leaves and what lights the things that move.
+func set_day(day: float) -> void:
+	set_value(&"day", day)
+	for leaves: ShaderMaterial in _leaves:
+		leaves.set_shader_parameter(&"day", day)
+	# Each change filters the whole panorama again.
+	var step: float = roundf(day * SKY_STEPS) / SKY_STEPS
+	if step != _sky_step:
+		_sky_step = step
+		_day_sky.set_shader_parameter(&"day", step)
+
+
+## The light that is added everywhere, for a level that wants another one than the rest: with a sun, too much of it
+## leaves no shadows.
+func set_fill(color: Color) -> void:
+	set_value(&"fill_light", color)
+	for leaves: ShaderMaterial in _leaves:
+		leaves.set_shader_parameter(&"fill_light", color)
 
 
 ## Adds to the lines of light what they light around them: the same strips, wider and fainter. A detail: the low
@@ -253,7 +302,10 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 		detail.visible = not is_low
 	for material: ShaderMaterial in _materials:
 		var is_blurred: bool = material.get_shader_parameter(&"far_blur") != null
-		material.shader = (FLOOR_SHADERS if material in _floors else FAR_SHADERS if is_blurred else ROOM_SHADERS)[quality]
+		if _day_sky != null:
+			material.shader = load(DAY_SHADERS % ["room_floor" if material in _floors else "room", QUALITY_MARKS[quality]])
+		else:
+			material.shader = (FLOOR_SHADERS if material in _floors else FAR_SHADERS if is_blurred else ROOM_SHADERS)[quality]
 		material.set_shader_parameter(&"is_worn", is_high or not is_pc)
 	for lamp: OmniLight3D in _lamps:
 		lamp.light_volumetric_fog_energy = 0.35 if has_all else 0.0
@@ -271,6 +323,8 @@ func dim(light: float, lamps: float) -> void:
 		material.set_shader_parameter(&"light_energy", light)
 		material.set_shader_parameter(&"reflection_energy", light)
 		material.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
+	for leaves: ShaderMaterial in _leaves:
+		leaves.set_shader_parameter(&"light_energy", light)
 	for neon: ShaderMaterial in _neons:
 		neon.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
 	for shaft: ShaderMaterial in _shafts:

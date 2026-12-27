@@ -32,7 +32,7 @@ const SHOT_LEVELS: Dictionary[StringName, StringName] = {
 }
 
 ## The other level is the reactor room.
-const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside", &"hangar", &"beach"]
+const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside", &"hangar", &"plaza", &"beach"]
 
 ## Places that are not levels of the game, by their name: those of the tests.
 static var guests: Dictionary[StringName, GDScript] = {}
@@ -63,6 +63,8 @@ static func create(level: StringName) -> Place:
 			return Outside.new()
 		&"hangar":
 			return Hangar.new()
+		&"plaza":
+			return Plaza.new()
 		&"beach":
 			return Beach.new()
 	return Reactor.new()

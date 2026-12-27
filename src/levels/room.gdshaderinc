@@ -5,7 +5,8 @@
 // Shaders that include it can define, before: FLOOR, for the floor, whose light is in a
 // texture seen from above, with sharp shadows; CHEAP, for the low quality: no relief, no wear
 // and reflections that do not depend on the place; and RICH, for the high one: the wear has
-// relief, and changes from one place to another.
+// relief, and changes from one place to another. DAY is for the levels with two lights: the second one comes in
+// CUSTOM0 (see pack() in tools/assetlib/bake.py), and in textures of its own.
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -48,6 +49,17 @@ const float BLUR_FAR = 24.0;
 #else
 #define BLUR
 #endif
+#ifdef DAY
+/// Which of the two lights there is, from 0 to 1, and what the lamps have left with the second one.
+uniform float day = 0.0;
+uniform float day_lamps = 0.2;
+uniform sampler2D surroundings_day : filter_linear_mipmap, repeat_enable;
+#ifdef FLOOR
+uniform sampler2D floor_light_day : filter_linear, repeat_disable;
+uniform sampler2D floor_flow_day : filter_linear, repeat_disable;
+#endif
+#endif
+const float LEAST_KEY = 0.2;
 const float LIGHT_RANGE = 6.0;
 /// Of the fill light, what the upright parts get on top of the rest.
 const float WALL_LIFT = 3.6;
@@ -191,7 +203,18 @@ vec3 reflection(vec3 from, vec3 ray, float blur) {
 	vec3 seen = normalize(from + ray * min(side, max(flat_end, 0.5)) - surroundings_eye);
 #endif
 	vec2 uv = vec2(atan(seen.x, -seen.z) / TAU + 0.5, acos(clamp(seen.y, -1.0, 1.0)) / PI);
+#ifdef DAY
+	// Most of the time only one of them is read.
+	vec3 found = vec3(0.0);
+	if (day < 1.0) {
+		found = textureLod(surroundings, uv, blur * SURROUNDINGS_LODS).rgb * (1.0 - day);
+	}
+	if (day > 0.0) {
+		found += textureLod(surroundings_day, uv, blur * SURROUNDINGS_LODS).rgb * day;
+	}
+#else
 	vec3 found = textureLod(surroundings, uv, blur * SURROUNDINGS_LODS).rgb;
+#endif
 	// Never so bright that it burns the floor, but with its color.
 	found = without_fire(found);
 	return found * min(1.0, MAX_REFLECTION / max(max(found.r, found.g), max(found.b, 0.001)));
@@ -264,6 +287,17 @@ void vertex() {
 #endif
 #ifndef FLOOR
 	light_direction = decode_direction(UV2);
+#ifdef DAY
+	if (day > 0.0) {
+		ivec2 packed = ivec2(CUSTOM0.xy + 0.5);
+		vec4 color = vec4(ivec4(packed.x & 255, (packed.x >> 8) & 255, (packed.x >> 16) & 255, (packed.y >> 16) & 255)) / 255.0;
+		vec3 way = decode_direction(vec2(ivec2(packed.y & 255, (packed.y >> 8) & 255)) / 255.0);
+		// Its light is added up as such, not as it is kept.
+		COLOR.rgb = pow(mix(pow(COLOR.rgb, vec3(LIGHT_GAMMA)), pow(color.rgb, vec3(LIGHT_GAMMA)), day), vec3(1.0 / LIGHT_GAMMA));
+		COLOR.a = mix(COLOR.a, color.a, day);
+		light_direction = mix(light_direction, way, day);
+	}
+#endif
 #endif
 }
 
@@ -290,13 +324,26 @@ void fragment() {
 #endif
 #ifdef FLOOR
 	vec2 place = world_position.xz / (floor_half * 2.0) + 0.5;
-	vec3 light = texture(floor_light, place).rgb;
+#ifdef DAY
+	vec3 light = vec3(0.0);
+	vec3 flow = vec3(0.0);
+	if (day < 1.0) {
+		light = decode_light(textureLod(floor_light, place, 0.0).rgb) * (1.0 - day);
+		flow = (textureLod(floor_flow, place, 0.0).rgb * 2.0 - 1.0) * (1.0 - day);
+	}
+	if (day > 0.0) {
+		light += decode_light(textureLod(floor_light_day, place, 0.0).rgb) * day;
+		flow += (textureLod(floor_flow_day, place, 0.0).rgb * 2.0 - 1.0) * day;
+	}
+#else
+	vec3 light = decode_light(texture(floor_light, place).rgb);
 	vec3 flow = texture(floor_flow, place).rgb * 2.0 - 1.0;
+#endif
 	float one_sided = length(flow);
 	flow /= max(one_sided, 0.01);
 	vec3 plain = vec3(0.0, 1.0, 0.0);
 #else
-	vec3 light = COLOR.rgb;
+	vec3 light = decode_light(COLOR.rgb);
 	vec3 flow = safe_normalize(light_direction, vec3(0.0, 1.0, 0.0));
 	float one_sided = COLOR.a;
 	vec3 plain = to_world * NORMAL;
@@ -304,14 +351,21 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	if (emission_energy > 0.0) {
 		glow = texture(emission_map, UV).rgb * emission_energy * lamp_energy;
+#ifdef DAY
+		glow *= mix(1.0, day_lamps, day);
+#endif
 		// The orange lamps take their light from there.
 		glow *= 1.0 - fire_lost * smoothstep(0.1, 0.4, (glow.r - glow.b) / max(glow.r, 0.001));
 	}
 	ALBEDO = albedo;
+#if defined(DAY) && defined(FLOOR)
+	// The key light, which throws the shadows of what moves, does not reach where the sun does not.
+	ALBEDO *= mix(LEAST_KEY, 1.0, smoothstep(0.15, 0.6, max(light.r, light.g)));
+#endif
 	METALLIC = orm.b;
 	ROUGHNESS = orm.g;
 	AO = orm.r;
-	EMISSION = glow + baked(without_fire(decode_light(light)), flow, one_sided, plain, to_world * normal, to_world * VIEW,
+	EMISSION = glow + baked(without_fire(light), flow, one_sided, plain, to_world * normal, to_world * VIEW,
 			world_position, albedo, orm);
 #if defined(FLOOR) && !defined(CHEAP)
 	if (polish > 0.0) {
