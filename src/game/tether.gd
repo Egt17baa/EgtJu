@@ -95,6 +95,18 @@ func _enter(phase: Phase) -> void:
 	_phase_time = 0.0
 
 
+## How hard it pulls now, from 0 to 1.
+func strain() -> float:
+	if not is_active() or not _is_over:
+		return 0.0
+	match _phase:
+		Phase.GOING:
+			return _part()
+		Phase.HOLDING, Phase.BACK:
+			return 1.0
+	return 0.0
+
+
 ## How far beyond the line, as a part of what it holds.
 func _part() -> float:
 	return clampf(_flat(player.global_position - _line).dot(_way) / _depth, 0.0, 1.0)
@@ -104,7 +116,7 @@ func _go(delta: float) -> void:
 	var part: float = _part()
 	if part > 0.0 and not _is_over:
 		_is_over = true
-		session.sounded.emit(&"cage_close", -16.0, 0.4)
+		session.sounded.emit(&"creak", -13.0, 0.6)
 		_tell(&"line")
 	if not _is_over:
 		return
@@ -133,7 +145,7 @@ func _shed(part: float, delta: float) -> void:
 	_creak_time -= delta
 	if _creak_time <= 0.0 and part > 0.05:
 		_creak_time = lerpf(CREAK_SECONDS.x, CREAK_SECONDS.y, part) * randf_range(0.8, 1.2)
-		session.sounded.emit([&"heavy_step", &"clang", &"door"].pick_random(), lerpf(-24.0, -13.0, part), randf_range(0.35, 0.6))
+		session.sounded.emit(&"creak", lerpf(-25.0, -15.0, part), randf_range(0.65, 1.1))
 
 
 ## It gives way in the middle of a word. If that word had not come yet, they are held there until it does.
@@ -163,8 +175,7 @@ func _give_way() -> void:
 	_path_time = 0.0
 	player.speed_limit = WALK_AGAINST
 	_do(&"limit")
-	session.sounded.emit(&"explosion", -7.0, 0.55)
-	session.sounded.emit(&"clang", -6.0, 0.4)
+	session.sounded.emit(&"engine_torn", -5.0, 1.0)
 	session.thudded.emit(player.global_position + _way * 4.0, 1.0)
 	hud.objective.present(_step["back_text"], _step["back_hint"])
 	_show_goal(_home, _step["radius"])

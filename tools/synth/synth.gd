@@ -1,7 +1,7 @@
 class_name Synth
 extends RefCounted
-## Makes from formulas every sound that is not in assets/: the effects are here, the
-## voices in SynthVoices and the music in SynthMusic. tools/bake_audio.gd
+## Makes from formulas every sound that is not in assets/: the effects are here, those of the
+## steps that are walked in SynthStory, the voices in SynthVoices and the music in SynthMusic. tools/bake_audio.gd
 ## writes them to assets/vortice/audio, and none of this goes into the game.
 ## The speaker of a phone plays almost nothing below 200 Hz, so even the deepest
 ## sounds carry something above that.
@@ -58,10 +58,30 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"cage_close": 3.6,
 	&"cage_open": 3.6,
 	&"choice": 3.4,
+	&"strain": 4.0,
+	&"drag": 3.0,
+	&"bees": 3.0,
+	&"creak": 1.3,
+	&"engine_torn": 2.4,
+	&"set_down": 0.8,
+	&"blanket": 0.8,
+	&"air_out": 2.8,
+	&"air_in": 2.7,
+	&"floor_breaks": 2.4,
+	&"let_go": 1.2,
+	&"weight": 1.2,
+	&"landing": 0.6,
+	&"water_take": 1.4,
+	&"water_pour": 1.8,
+	&"drip": 0.24,
+	&"ram_rise": 1.0,
+	&"ram": 1.0,
+	&"barrels": 1.4,
+	&"vent": 1.5,
 }
 ## These start again when they end, with no seam.
 const LOOPS: Array[StringName] = [&"ambient", &"glove", &"alert", &"hover", &"core", &"pad_echo", &"pad_home",
-		&"bells", &"pulse_level", &"pulse_menu"]
+		&"bells", &"pulse_level", &"pulse_menu", &"strain", &"drag", &"bees"]
 ## The ones with nothing high in them need fewer samples.
 const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000, &"glove": 8000,
 		&"bells": 11025, &"motif": 11025, &"motif_home": 11025, &"cleared": 11025, &"choice": 11025, &"goal": 11025,
@@ -131,6 +151,10 @@ static func render(kind: StringName) -> AudioStreamWAV:
 			chime(samples, 0.03, 1320.0, 0.6, 50.0)
 		&"focus":
 			chime(samples, 0.0, 1100.0, 1.0, 90.0)
+		&"strain", &"drag", &"bees", &"creak", &"engine_torn", &"set_down", &"blanket", &"air_out", &"air_in", \
+				&"floor_breaks", &"let_go", &"weight", &"landing", &"water_take", &"water_pour", &"drip", &"ram_rise", \
+				&"ram", &"barrels", &"vent":
+			SynthStory.fill(kind, samples)
 		_:
 			if String(kind).begins_with("voice_"):
 				SynthVoices.fill(kind, samples)

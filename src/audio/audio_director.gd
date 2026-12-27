@@ -5,7 +5,9 @@ extends Node3D
 ## that it carries. All of it pauses along with the world, except for the menus.
 
 const VOICES: int = 18
-const FLAT_VOICES: int = 4
+const FLAT_VOICES: int = 6
+## More of the same without a place, at once, would only be louder.
+const SAME_FLATS: int = 2
 ## A sound does not start again before this, in seconds of real time: many at once are
 ## only louder.
 const LEAST_GAP: float = 0.045
@@ -30,7 +32,8 @@ const CORE_DB: float = -9.0
 ## there is none.
 const PLACES: Dictionary[StringName, Vector3] = {
 	&"Dock": Vector3(-24.0, 1.0, 0.07), &"CargoDeck": Vector3(-25.0, 0.8, 0.15), &"Reactor": Vector3(-27.0, 0.6, 0.16),
-	&"Outside": Vector3(-60.0, 0.5, 0.0),
+	&"Hangar": Vector3(-25.0, 0.7, 0.16), &"Plaza": Vector3(-28.0, 1.1, 0.09),
+	&"Outside": Vector3(-60.0, 0.5, 0.0), &"Beach": Vector3(-60.0, 0.5, 0.0),
 }
 const ANY_PLACE: Vector3 = Vector3(-26.0, 0.8, 0.08)
 ## Interval between warnings when overloaded: at the beginning and at the end.
@@ -60,6 +63,8 @@ var music: MusicDirector = MusicDirector.new()
 var speech: Speech = Speech.new()
 var enemies: EnemySounds = EnemySounds.new()
 var story: StorySounds = StorySounds.new()
+## Without the story there are none.
+var errands: ErrandSounds
 var interface: InterfaceSounds = InterfaceSounds.new()
 ## How alive the heart of the reactor is: 1 as always, 0 gone.
 var core_life: float = 1.0
@@ -68,9 +73,8 @@ var core_life: float = 1.0
 var _voices: Array[AudioStreamPlayer3D] = []
 var _last_played: Dictionary[StringName, float] = {}
 var _clock: float = 0.0
-## Without a place: the notes of the story.
+## Without a place: the notes of the story. The one that started the longest ago comes first.
 var _flats: Array[AudioStreamPlayer] = []
-var _next_flat: int = 0
 var _ambient: AudioStreamPlayer = AudioStreamPlayer.new()
 ## The voice of the vortex, which rises with the load.
 var _hum: AudioStreamPlayer = AudioStreamPlayer.new()
@@ -120,6 +124,10 @@ func _ready() -> void:
 	story.audio = self
 	for part: Node in [music, speech, enemies, story, interface] as Array[Node]:
 		add_child(part)
+	if campaign != null:
+		errands = ErrandSounds.new()
+		errands.campaign = campaign
+		add_child(errands)
 	vortex.absorbed.connect(_on_absorbed)
 	vortex.launched.connect(_on_launched)
 	vortex.shielded.connect(func(at: Vector3) -> void: _strike(_clang, &"shield", at, -1.0))
@@ -210,13 +218,18 @@ func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 
 	return voice
 
 
-## Plays it nowhere, always the same: for what is told and not seen.
+## Plays it nowhere, always the same: for what is told and not seen. With no free voice it takes
+## the one that has been playing the longest.
 func play_flat(kind: StringName, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	var stream: AudioStreamWAV = SoundBank.sound(kind)
 	if stream == null:
 		return
-	var voice: AudioStreamPlayer = _flats[_next_flat]
-	_next_flat = (_next_flat + 1) % FLAT_VOICES
+	var same: int = _flats.filter(func(one: AudioStreamPlayer) -> bool: return one.playing and one.stream == stream).size()
+	if same >= SAME_FLATS:
+		return
+	var voice: AudioStreamPlayer = _flats.pop_at(maxi(_flats.find_custom(
+			func(one: AudioStreamPlayer) -> bool: return not one.playing), 0))
+	_flats.append(voice)
 	voice.stream = stream
 	voice.volume_db = volume_db
 	voice.pitch_scale = pitch
@@ -233,6 +246,8 @@ func stop_all() -> void:
 	_clang.stop()
 	_crowd = 0.0
 	enemies.stop_all()
+	if errands != null:
+		errands.stop_all()
 	_pull = 0.0
 	_warning_time = 0.0
 	core_life = 1.0
