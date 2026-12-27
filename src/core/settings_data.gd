@@ -55,7 +55,7 @@ var difficulty: int = Difficulty.Level.MEDIUM:
 		difficulty = clampi(value, Difficulty.Level.EASY, Difficulty.Level.HARD)
 ## Only on a computer: the whole screen, one of FramePace.LIMITS, and if the game may draw itself smaller when it is late.
 var full_screen: bool = true
-var frame_limit: int = FramePace.DEFAULT:
+var frame_limit: int = default_frame_limit():
 	set(value):
 		if value in FramePace.LIMITS:
 			frame_limit = value
@@ -73,6 +73,18 @@ static func default_quality() -> Quality:
 ## It is what is left when Vulkan does not work.
 static func quality_for(graphics: RenderingDevice.DeviceType, driver: String) -> Quality:
 	return Quality.HIGH if graphics == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU and driver != "d3d12" else Quality.MEDIUM
+
+
+## The first time on a computer: with graphics of their own, as many as the screen shows.
+static func default_frame_limit() -> int:
+	if OS.has_feature("mobile"):
+		return FramePace.DEFAULT
+	return limit_for(RenderingServer.get_video_adapter_type(), RenderingServer.get_current_rendering_driver_name())
+
+
+## The same graphics are the ones that get high and the ones that need no limit.
+static func limit_for(graphics: RenderingDevice.DeviceType, driver: String) -> int:
+	return 0 if quality_for(graphics, driver) == Quality.HIGH else FramePace.DEFAULT
 
 
 static func default_auto_resolution() -> bool:
