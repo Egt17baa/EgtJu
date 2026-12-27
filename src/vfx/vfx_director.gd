@@ -952,6 +952,8 @@ func _start_warm_up() -> void:
 		enemy.show_warning(at)
 	wreckage.throw(&"tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
 	wreckage.lay(&"body", Transform3D(Basis.IDENTITY, at))
+	wreckage.throw(&"miniboss_tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
+	wreckage.lay(&"miniboss_body", Transform3D(Basis.IDENTITY, at))
 
 
 func _end_warm_up() -> void:

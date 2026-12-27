@@ -753,6 +753,104 @@ func test_its_name_and_health_are_on_top() -> void:
 	_teardown()
 
 
+## A demolition machine, and not a large sentinel: its own metal, in one draw, that breaks into its own pieces.
+func test_it_is_a_machine_of_its_own() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var skin: MeshInstance3D = boss.get("_skin")
+	check(skin.mesh != Walker.MESH, "its own mesh")
+	check_eq(skin.mesh.get_surface_count(), 1, "one draw")
+	var triangles: float = (skin.mesh as ArrayMesh).surface_get_array_index_len(0) / 3.0
+	check(triangles > 15000.0 and triangles <= 45000.0, "%d triangles" % triangles)
+	var drawn: int = 0
+	for part: GeometryInstance3D in boss.find_children("*", "GeometryInstance3D", true, false) as Array[Node]:
+		drawn += int(part.is_visible_in_tree() and part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	check(drawn <= 4, "%d draws" % drawn)
+	for part: StringName in boss.wreck_parts():
+		check(part.begins_with("miniboss_") and Wreckage.has_piece(part), part)
+	_teardown()
+
+
+## The hits fall where they did: it is as large as the robot whose skeleton moves it.
+func test_it_fills_what_is_hit() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var box: AABB = (boss.get("_skin") as MeshInstance3D).mesh.get_aabb()
+	var old: AABB = (load("res://assets/godot_tps_demo/enemies/walker.res") as Mesh).get_aabb()
+	check(box.position.distance_to(old.position) < 0.35 and box.end.distance_to(old.end) < 0.55, "%s and %s" % [box, old])
+	_teardown()
+
+
+## Each plate that goes leaves its hole, and what falls is that same plate.
+func test_the_plate_that_falls_is_the_one_that_is_missing() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var skin: MeshInstance3D = boss.get("_skin")
+	var torn: Array[StringName] = []
+	var places: Array[Transform3D] = []
+	boss.shield_lost.connect(func(part: StringName, from: Transform3D) -> void:
+		torn.append(part)
+		places.append(from))
+	check_near(skin.get_instance_shader_parameter(&"plates") as float, 3.0)
+	for left: int in [2, 1, 0] as Array[int]:
+		boss.is_heavy_blow = true
+		boss.hit(1.0, _player.global_position)
+		check_near(skin.get_instance_shader_parameter(&"plates") as float, float(left), 0.001, "%d left" % left)
+	check_eq(torn, [&"miniboss_plate_low", &"miniboss_plate_r", &"miniboss_plate_l"] as Array[StringName])
+	for i: int in torn.size():
+		check(Wreckage.has_piece(torn[i]), torn[i])
+		check(places[i].is_equal_approx(boss.wreck_transform()), "from where it was")
+	_teardown()
+
+
+## The weights of its rams go up while it warns, and come down with the blow. They stay still if it is going to shoot.
+func test_its_rams_are_raised_before_the_slam() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var skin: MeshInstance3D = boss.get("_skin")
+	var raised: Callable = func() -> float: return skin.get_instance_shader_parameter(&"hammer")
+	await _attack(boss, Miniboss.Attack.SLAM)
+	var last: float = 0.0
+	while boss.state == Walker.State.AIMING:
+		await tree.physics_frame
+		if boss.state == Walker.State.AIMING:
+			check(raised.call() >= last, "they only go up: %.2f" % raised.call())
+			last = raised.call()
+	check(last > 0.9, "up: %.2f" % last)
+	await _ticks(8)
+	check(raised.call() < 0.1, "and down with the blow: %.2f" % raised.call())
+	await _until(func() -> bool: return boss.state == Walker.State.WALKING, 400)
+	var turret: TurretAim = boss.get("_turret")
+	check_near(turret.spin, 0.0, 0.001, "its gun has not turned")
+	boss.begin(Miniboss.Attack.SWEEP)
+	await _ticks(20)
+	check_near(raised.call() as float, 0.0, 0.001, "for the sweep they stay where they are")
+	var before: float = turret.spin
+	await _ticks(5)
+	check(turret.spin != before, "and its barrels turn")
+	_teardown()
+
+
+## Its flaps open, and what burns inside burns more, when it has to cool down: that is the moment.
+func test_its_motor_opens_when_it_does() -> void:
+	await _setup()
+	var boss: Miniboss = _boss()
+	var skin: MeshInstance3D = boss.get("_skin")
+	var vent: Callable = func() -> float: return skin.get_instance_shader_parameter(&"vent")
+	await _attack(boss, Miniboss.Attack.SLAM)
+	await _until(func() -> bool: return boss.state == Walker.State.WALKING, 400)
+	_strip(boss)
+	await _ticks(30)
+	check(vent.call() < 0.05, "closed: %.2f" % vent.call())
+	await _until(func() -> bool: return not boss.is_guarding(), 1200)
+	await _ticks(30)
+	check(vent.call() > 0.95, "open: %.2f" % vent.call())
+	await _until(func() -> bool: return boss.is_guarding(), 600)
+	await _ticks(40)
+	check(vent.call() < 0.05, "closed again: %.2f" % vent.call())
+	_teardown()
+
+
 func _boss(at: Vector3 = Vector3(0, 3, -12)) -> Miniboss:
 	var boss: Miniboss = _session.spawn_enemy(&"miniboss", at)
 	boss.set_physics_process(false)

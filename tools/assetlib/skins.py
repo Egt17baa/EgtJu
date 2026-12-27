@@ -67,13 +67,15 @@ class Skin(machine.Part):
 @dataclass
 class SkinnedMachine(machine.Machine):
     coats: dict = field(default_factory=dict)
+    #: Once finished, in the order of its points: (piece, how many of them are of it).
+    spans: list = field(default_factory=list)
 
-    def add(self, solid, bone, paint, cell=0.008, error=None, glow=0.0, order=0.0, piece="", relief=None, share=1.0, marks=(), twin=None, copies=()):
+    def add(self, solid, bone, paint, cell=0.008, error=None, glow=0.0, order=0.0, piece="", relief=None, share=1.0, marks=(), twin=None, copies=(), limb=0):
         points, triangles = sd.mesh(solid, cell * self.coarse)
         if len(triangles) == 0:
             raise ValueError("nothing left of a part of %s, %s" % (bone, paint))
         orders = order(points) if callable(order) else np.full(len(points), float(order))
-        self.parts.append(Skin(points, triangles, bone, paint, error or self.error, glow, orders, 0, piece, relief or solid, solid, share, tuple(marks), twin, copies=tuple(copies)))
+        self.parts.append(Skin(points, triangles, bone, paint, error or self.error, glow, orders, limb, piece, relief or solid, solid, share, tuple(marks), twin, copies=tuple(copies)))
 
     def pair(self, solid, bone, paint, piece="", **more):
         """On both sides of x. In the names of the bone and of the piece, * is the side."""
@@ -83,10 +85,10 @@ class SkinnedMachine(machine.Machine):
         """The same on the other side, in the same bone."""
         self.pair(solid, bone, paint, piece=piece, **more)
 
-    def raw(self, points, triangles, bone, paint, piece="", relief=None, share=1.0, stamp="", alone=False, glow=0.0, order=0.0, copies=()):
+    def raw(self, points, triangles, bone, paint, piece="", relief=None, share=1.0, stamp="", alone=False, glow=0.0, order=0.0, copies=(), limb=0):
         """What is already triangles. alone: only on this side."""
         twin = None if alone else (bone.replace("*", "R"), piece.replace("*", "r"))
-        self.parts.append(Skin(np.asarray(points, float), np.asarray(triangles, int), bone.replace("*", "L"), paint, self.error, glow, np.full(len(points), float(order)), 0,
+        self.parts.append(Skin(np.asarray(points, float), np.asarray(triangles, int), bone.replace("*", "L"), paint, self.error, glow, np.full(len(points), float(order)), limb,
                                piece.replace("*", "l"), relief, None, share, (), twin, stamp, True, tuple(copies)))
 
     def rod(self, points, radius, bone, paint, sides=8, ribs=None, share=0.7, **more):
@@ -254,8 +256,8 @@ def uncover(m, scene_of, far=0.7, rays=40):
     around = {}
     for part in m.parts:
         for bone, _, flip, by in part.everywhere():
-            around.setdefault(bone, []).append(part.points[part.triangles][:, ::int(flip[0])] * flip + by)
-    scenes = {bone: scene_of(np.concatenate(corners)) for bone, corners in around.items()}
+            around.setdefault((bone, part.limb), []).append(part.points[part.triangles][:, ::int(flip[0])] * flip + by)
+    scenes = {who: scene_of(np.concatenate(corners)) for who, corners in around.items()}
     i = np.arange(rays) + 0.5
     up, turn = 1.0 - i / rays, i * 2.399963
     side = np.sqrt(1.0 - up * up)
@@ -275,7 +277,7 @@ def uncover(m, scene_of, far=0.7, rays=40):
             for b in range(steps + 1 - a):
                 w = (np.array([a, b, steps - a - b]) + 0.1) / (steps + 0.3)
                 spot = np.einsum("k,nkj->nj", w, c) + normal * 0.002
-                found = scenes[part.bone].run(np.repeat(spot, rays, 0).astype(np.float32), ways.reshape(-1, 3).astype(np.float32), output=True)
+                found = scenes[part.bone, part.limb].run(np.repeat(spot, rays, 0).astype(np.float32), ways.reshape(-1, 3).astype(np.float32), output=True)
                 seen += ((found["primID"] < 0) | (found["tfar"] > far)).reshape(len(c), rays).mean(1)
                 tries += 1
         part.share *= float(np.clip(0.25 + 1.1 * (seen * size).sum() / tries / size.sum(), 0.3, 1.1))
@@ -479,7 +481,7 @@ def finish(m, size, scene_of, path):
     for i in owners:
         _bake_part(parts[i], shapes[i], m.coats, big, scene, pictures)
     _save(pictures, path)
-    return _columns(parts, shapes)
+    return _columns(parts, shapes, m.spans)
 
 
 def _save(pictures, path):
@@ -499,7 +501,7 @@ def _save(pictures, path):
         Image.fromarray(np.round(np.clip(values[nearest], 0.0, 1.0) * 255.0).astype(np.uint8)).save("%s_%s.png" % (path, title), optimize=True)
 
 
-def _columns(parts, shapes):
+def _columns(parts, shapes, spans):
     """And how many triangles, the first ones, are of what is large enough to cast a shadow that is seen."""
     casts = [part.glow == 0.0 and not part.is_ready and np.linalg.norm(np.ptp(part.points, axis=0)) > CASTING for part in parts]
     order = sorted(range(len(parts)), key=lambda i: not casts[i])
@@ -508,11 +510,12 @@ def _columns(parts, shapes):
     names = sorted({bone for part in parts for bone, _, _, _ in part.everywhere()})
     columns, triangles, count = [], [], 0
     for part, shape in zip(parts, shapes):
-        for bone, _, flip, by in part.everywhere():
+        for bone, piece, flip, by in part.everywhere():
             n = len(shape.points)
+            spans.append((piece, n))
             points = shape.points * flip + by
             columns.append((points, shape.normals * flip, shape.tangents * [*flip, flip[0]], shape.uv, np.column_stack([np.full(n, part.glow), shape.order]),
-                            np.column_stack([points, np.zeros(n)]), np.full(n, names.index(bone))))
+                            np.column_stack([points, np.full(n, part.limb)]), np.full(n, names.index(bone))))
             triangles.append(shape.triangles[:, ::int(flip[0])] + count)
             count += n
     return [np.concatenate(c) for c in zip(*columns)], np.concatenate(triangles)[:, ::-1], names, casting

@@ -26,8 +26,8 @@ func _ready() -> void:
 	Settings.apply()
 	_light_up()
 	await _check_quality()
-	# The one of the texture, that the special ones and the large one share, and the one that walks.
-	await _check_robot("robot", Miniboss.ROBOT_MESH, _is_red)
+	# The one of the texture, that the special ones share, and the one that walks.
+	await _check_robot("robot", load("res://assets/godot_tps_demo/enemies/walker.res") as Mesh, _is_red)
 	await _check_robot("sentinel", Walker.MESH, _is_amber)
 	await _check_debris()
 	Settings.set_process(false)
