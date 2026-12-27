@@ -42,6 +42,16 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "materials": {
+"deck_cream": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_cream.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_cream.tres"
+},
+"deck_cream_worn": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_cream_worn.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_cream_worn.tres"
+},
 "deck_grate_floor": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_grate_floor.tres",
@@ -71,6 +81,36 @@ _subresources={
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_plate_floor.tres",
 "use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_plate_floor.tres"
+},
+"deck_sky": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_sky.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_sky.tres"
+},
+"deck_sky_worn": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_sky_worn.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_sky_worn.tres"
+},
+"deck_teal": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_teal.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_teal.tres"
+},
+"deck_teal_worn": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_teal_worn.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_teal_worn.tres"
+},
+"deck_yellow": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_yellow.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_yellow.tres"
+},
+"deck_yellow_worn": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_yellow_worn.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_yellow_worn.tres"
 },
 "dock_teal": {
 "use_external/enabled": true,

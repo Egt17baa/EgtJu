@@ -11,6 +11,7 @@ SIZE = 1024
 #: Side in metres of the square of each one.
 HULL_METRES, DECK_METRES = 5.0, 6.0
 SHELL_METRES = 4.0
+COAT_METRES = 7.0
 #: Along each side, for plates with six equal ones.
 HEX_METRES = (6.0, 6.0 * np.sqrt(3) / 2)
 
@@ -244,7 +245,27 @@ def hexes(seed=14):
     return sheet.save(1.5)
 
 
-SHEETS = {"hull": hull, "deck": deck, "shell": shell, "hexes": hexes}
+def coat(seed=31):
+    """Thick paint sprayed on sheet metal, without joints: duller and shinier by places, rubbed, and with the skin of an
+    orange. That skin is what the wear of room.gdshaderinc looks for, so with a large normal_scale the paint chips."""
+    rng = np.random.default_rng(seed)
+    sheet = Sheet(COAT_METRES, 0.93, 0.46)
+    sheet.rough += _clouds(rng, sheet.side, 90) * 0.12 + _clouds(rng, sheet.side, 26) * 0.08
+    sheet.color += _clouds(rng, sheet.side, 140) * 0.035
+    # What has rubbed against it left lines that shine, nearly level.
+    strokes = []
+    for _ in range(420):
+        x, y, long, lean = *rng.uniform(0, COAT_METRES, 2), rng.uniform(0.08, 0.7), rng.normal(0, 0.06)
+        strokes += [(x + i * COAT_METRES, y, x + long + i * COAT_METRES, y + long * lean) for i in (0, -1)]
+    lines = sheet.mask(lambda pen, scale: [pen.line([v * scale for v in stroke], fill=int(rng.integers(90, 255)), width=2) for stroke in strokes])
+    sheet.rough -= lines * 0.16
+    sheet.color += lines * 0.04
+    skin = _clouds(rng, sheet.side, 9)
+    sheet.height = skin / skin.std() * 1.1
+    return sheet.save(1.0)
+
+
+SHEETS = {"coat": coat, "hull": hull, "deck": deck, "shell": shell, "hexes": hexes}
 
 #: The materials that are made with each sheet, or with none: what changes in each one, as in surfaces.Surface.
 MATERIALS = {
@@ -257,6 +278,7 @@ MATERIALS = {
     "deck_lane": ("deck", dict(tint=(0.48, 0.55, 0.68), metallic=0.6, roughness=0.75)),
     "deck_grate": ("deck", dict(tint=(0.36, 0.41, 0.50), metallic=0.8, roughness=0.8)),
     "shell_white": ("shell", dict(tint=(0.95, 0.93, 0.90), metallic=0.0, roughness=0.9)),
+    "coat": ("coat", dict(roughness=1.0, normal_scale=0.08, used=0.45)),
     "hex_floor": ("hexes", dict(tint=(0.28, 0.43, 0.49), metallic=0.0, roughness=1.0)),
     "deck_channel": (None, dict(color=(0.07, 0.08, 0.10), metallic=0.4, roughness=0.45)),
     "deck_paint": (None, dict(color=(0.66, 0.69, 0.73), roughness=0.5)),

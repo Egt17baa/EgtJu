@@ -228,10 +228,10 @@ def _west():
     # Seen from the room, x goes to the north.
     for kind, z in ((0, 5.0), (1, 0.0), (2, -5.0)):
         parts += placed(_niche(kind), WEST_WALL(z))
-    # An arm that hangs from a rail over the rover, with a lamp in its hand.
+    # An arm that hangs from a rail over the rover, with a lamp in its hand, over where the camera goes.
     parts += slab(DARK, (-8.1, CEILING - 0.26, -6.6), (-7.5, CEILING - 0.02, 6.6), M, 0.05)
     parts += slab(CREAM, (-8.25, CEILING - 0.62, -1.4), (-7.35, CEILING - 0.24, -0.3), M, 0.10)
-    joints = [np.array(p) for p in ((-7.8, 5.6, -0.85), (-7.4, 4.75, -2.0), (-6.4, 4.35, -1.2), (-6.45, 3.55, -1.5))]
+    joints = [np.array(p) for p in ((-7.8, 5.6, -0.85), (-7.4, 5.0, -2.0), (-6.4, 4.95, -1.1), (-6.45, 4.15, -1.5))]
     for (a, b), r in zip(zip(joints, joints[1:]), (0.17, 0.14, 0.10)):
         parts.append(tube(CREAM, [a, b], r, 12))
         way = (b - a) / np.linalg.norm(b - a)
@@ -297,9 +297,9 @@ def _cradle():
     # A hood over it, with a lamp.
     parts += placed(moulding([CREAM, CREAM], rounded(-1.55, 0.0, 1.55, 0.42, 0.2, 5), [(-0.05, 1.25), (0.0, 1.18), (0.0, 0.0)], M, first=CREAM), translation(0, 4.62, 0))
     parts.append(down(WARM, -1.2, 1.2, 4.615, 0.35, 0.95))
-    # The two arms that held it, open.
+    # The two arms that held it, folded against the wall: at the height of the camera, they would push it.
     for side in (-1, 1):
-        a, b, c, d = (np.array((side * x, h, z)) for x, h, z in ((2.62, 2.0, 0.05), (2.62, 2.0, 0.55), (2.95, 2.75, 0.72), (2.45, 3.25, 0.98)))
+        a, b, c, d = (np.array((side * x, h, z)) for x, h, z in ((2.62, 2.0, 0.05), (2.62, 2.0, 0.42), (3.0, 2.85, 0.42), (2.72, 3.72, 0.40)))
         parts += placed([lathe(DARK, [(0.40, 0.0), (0.40, 0.18), (0.32, 0.26), (0.01, 0.26)], 24, M)], translation(a[0], a[1], 0.0))
         parts.append(tube(TIN, [a, b], 0.15, 12))
         parts += _ball(b, 0.24, CREAM) + _ball(c, 0.19, DARK)

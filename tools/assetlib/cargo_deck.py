@@ -36,8 +36,8 @@ FLOOR_PLATE, LANE, GRATE, MARK = "deck_plate", "deck_lane", "deck_grate", "deck_
 M = HULL_METRES * 1.4
 
 RESTYLED = {
-    "deck_plate": dict(tint=(0.50, 0.62, 0.78), mirror=1.0), "deck_lane": dict(tint=(0.36, 0.45, 0.60), roughness=0.95),
-    "deck_grate": dict(tint=(0.42, 0.52, 0.62)), "mid_cargo_box": dict(faded=0.1, used=0.5, tint=(0.95, 1.05, 1.1)),
+    "deck_plate": dict(tint=(0.42, 0.52, 0.66), mirror=1.0), "deck_lane": dict(tint=(0.30, 0.38, 0.51), roughness=0.95),
+    "deck_grate": dict(tint=(0.36, 0.44, 0.53)), "mid_cargo_box": dict(faded=0.1, used=0.5, tint=(0.95, 1.05, 1.1)),
     NEON: dict(glow=(0.10, 0.55, 1.0), energy=1.2),
 }
 OWN = {
@@ -47,10 +47,10 @@ OWN = {
     INK: ("hull_dark", dict(tint=(0.20, 0.28, 0.38), used=0.35, far_blur=0.0)),
     DARK: ("paint_white", dict(color=(0.10, 0.13, 0.17), roughness=0.55)),
     JOINT: ("rubber", dict(color=(0.055, 0.07, 0.09), roughness=0.7)),
-    YELLOW: ("paint_white", dict(color=(0.93, 0.69, 0.07), roughness=0.45)),
-    TEAL: ("paint_white", dict(color=(0.04, 0.42, 0.44), roughness=0.45)),
-    SKY: ("paint_white", dict(color=(0.10, 0.30, 0.66), roughness=0.45)),
-    CREAM: ("paint_white", dict(color=(0.84, 0.80, 0.72), roughness=0.45)),
+    YELLOW: ("coat", dict(tint=(0.93, 0.69, 0.07))),
+    TEAL: ("coat", dict(tint=(0.04, 0.42, 0.44))),
+    SKY: ("coat", dict(tint=(0.10, 0.30, 0.66))),
+    CREAM: ("coat", dict(tint=(0.84, 0.80, 0.72))),
     TIN: ("paint_white", dict(color=(0.58, 0.64, 0.70), roughness=0.3, metallic=1.0)),
     MARK: ("paint_white", dict(color=(0.46, 0.55, 0.64), roughness=0.5)),
     LAMP: ("slope_lamp", dict(glow=(0.92, 0.97, 1.0), energy=1.9, power=3.4)),
@@ -58,6 +58,11 @@ OWN = {
     AZURE: ("slope_lamp", dict(glow=(0.10, 0.55, 1.0), energy=1.8, power=1.0)),
     GOLD: ("slope_lamp", dict(glow=(1.0, 0.66, 0.20), energy=2.4, power=5.0)),
 }
+
+#: The edges of what is painted and gets knocked: the same paint, a little lighter and chipped down to the metal.
+WORN = {paint: paint + "_worn" for paint in (YELLOW, TEAL, SKY, CREAM)}
+for _paint, _worn in WORN.items():
+    OWN[_worn] = ("coat", dict(tint=tuple(0.82 * v + 0.14 for v in OWN[_paint][1]["tint"]), normal_scale=1.6, used=1.7))
 
 BLUE, GRAY, OCHRE = ("prop_container2.010",), ("prop_container3.015",), ("prop_container4topbottom.004",)
 FRAME = ("prop_container4bare2.005",)
@@ -132,7 +137,7 @@ def _arch(z):
     parts = swept([IVORY] * 3 + [DARK] * 3 + [IVORY] * 3, at, in3, section, M)
     parts.append(line(at + in3 * 0.215, in3, 0.17))
     for x0, x1 in ((WEST, WEST + 0.75), (EAST - 0.65, EAST + 0.4)):
-        parts += slab(YELLOW, (x0, 0.0, z - 1.05), (x1, 0.55, z + 1.05), M, 0.08)
+        parts += _knocked(slab(YELLOW, (x0, 0.0, z - 1.05), (x1, 0.55, z + 1.05), M, 0.08))
         parts += slab(DARK, (x0, 0.55, z - 1.0), (x1 - 0.04, 0.70, z + 1.0), M, 0.05)
     return parts
 
@@ -140,7 +145,7 @@ def _arch(z):
 def _pillar(z):
     """In the middle of the hall: a trunk that opens in two arms, with a seam of light in it."""
     box = rounded(-1.0, -1.1, 1.0, 1.1, 0.3, 3)
-    parts = placed(moulding([CREAM, IVORY, IVORY, DARK, YELLOW, YELLOW, DARK], box,
+    parts = placed(moulding([CREAM, IVORY, IVORY, DARK, WORN[YELLOW], YELLOW, DARK], box,
                             [(-0.30, FORK), (0.0, FORK - 0.3), (0.0, FORK - 1.0), (-0.14, FORK - 1.3), (-0.14, 1.12), (0.0, 0.98), (0.0, 0.14), (-0.05, 0.0)], M, first=CREAM), UP)
     # Dark stripes on its guard, that lean.
     for side in (-1, 1):
@@ -162,12 +167,29 @@ def _pillar(z):
     return placed(parts, translation(PILLAR_X, 0, z))
 
 
+def _knocked(parts):
+    """The same pieces, that are still upright, with their cut edges worn."""
+    result = []
+    for part in parts:
+        a, b, c = (part.p[part.tris[:, m]] for m in range(3))
+        out = np.cross(b - a, c - a)
+        cut = np.abs(out).max(1) < 0.97 * np.linalg.norm(out, axis=1)
+        if part.material not in WORN or not cut.any():
+            result.append(part)
+            continue
+        edge = part.keep(cut)
+        edge.material = WORN[part.material]
+        result += [edge] + ([part.keep(~cut)] if not cut.all() else [])
+    return result
+
+
 def _container(low, high, paint, band, doors=True, waves=7):
     """A clean container that fills a box: a frame, walls with waves, a band around it and doors at both ends."""
     low, high = np.asarray(low, float), np.asarray(high, float)
     size = high - low
     t = 0.055 * size[1]
-    parts = []
+    # What is knocked is its frame, not its waves.
+    parts, clean = [], []
     for x in (low[0], high[0] - 1.6 * t):
         for z in (low[2], high[2] - 1.6 * t):
             parts += slab(DARK, (x, low[1], z), (x + 1.6 * t, high[1], z + 1.6 * t), M)
@@ -176,7 +198,7 @@ def _container(low, high, paint, band, doors=True, waves=7):
     # Ribs across its roof.
     if waves > 3:
         for z in np.linspace(low[2] + 4 * t, high[2] - 4 * t, 9):
-            parts += slab(paint, (low[0] + 2 * t, high[1] - 0.35 * t, z - 0.8 * t), (high[0] - 2 * t, high[1], z + 0.8 * t), M, 0.2 * t)
+            clean += slab(paint, (low[0] + 2 * t, high[1] - 0.35 * t, z - 0.8 * t), (high[0] - 2 * t, high[1], z + 0.8 * t), M, 0.2 * t)
     y0, y1 = low[1] + 1.5 * t, high[1] - 1.5 * t
     z0, z1 = low[2] + 1.6 * t, high[2] - 1.6 * t
     # Its sides, by waves, and the band in the middle, that is flat.
@@ -188,12 +210,12 @@ def _container(low, high, paint, band, doors=True, waves=7):
             step = (b - a) / waves
             for k in range(waves):
                 u = a + step * k
-                parts += placed(plate(paint, rounded(u + 0.10 * step, y0 + 0.4 * t, u + 0.90 * step, y1 - 0.4 * t, 0.0), -1.4 * t, 0.0, M, 0.5 * t), flat)
+                clean += placed(plate(paint, rounded(u + 0.10 * step, y0 + 0.4 * t, u + 0.90 * step, y1 - 0.4 * t, 0.0), -1.4 * t, 0.0, M, 0.5 * t), flat)
             parts += placed([lid(DARK, _deep(np.array([(a, y0), (b, y0), (b, y1), (a, y1)]), -1.2 * t), M)], flat)
         a, b = sorted((-side * (middle - half), -side * (middle + half)))
         parts += placed(plate(band, rounded(a, y0, b, y1, 0.0), -1.4 * t, 0.1 * t, M, 0.3 * t), flat)
         # Which one it is: a figure for each paint, that needs no words.
-        parts += placed(_figure(paint, band, (a + b) / 2, (y0 + y1) / 2, half * 0.62, 0.1 * t), flat)
+        clean += placed(_figure(paint, band, (a + b) / 2, (y0 + y1) / 2, half * 0.62, 0.1 * t), flat)
     for side, z in ((-1, low[2]), (1, high[2])):
         flat = translation(0, 0, z - side * 0.5 * t) @ turn(0 if side > 0 else 180)
         x0, x1 = low[0] + 1.6 * t, high[0] - 1.6 * t
@@ -207,7 +229,7 @@ def _container(low, high, paint, band, doors=True, waves=7):
                 bar = a + (b - a) * (0.72 if a == x0 + 0.2 * t else 0.28)
                 parts += placed(slab(TIN, (bar - 0.25 * t, y0, 0.0), (bar + 0.25 * t, y1, 0.45 * t), M), flat)
                 parts += placed(plate(band, rounded(bar - 1.3 * t, (y0 + y1) / 2 - 0.9 * t, bar + 1.3 * t, (y0 + y1) / 2 + 0.9 * t, 0.4 * t, 2), 0.0, 0.55 * t, M, 0.1 * t), flat)
-    return parts
+    return (_knocked(parts) if waves > 3 else parts) + clean
 
 
 def _figure(paint, band, x, y, size, z):
@@ -234,6 +256,7 @@ def _frame(low, high):
     for x in (low[0], high[0] - 2 * t):
         for z in (low[2], (low[2] + high[2]) / 2 - t, high[2] - 2 * t):
             parts += slab(YELLOW, (x, low[1], z), (x + 2 * t, high[1], z + 2 * t), M, 0.3 * t)
+    parts = _knocked(parts)
     r = (high[0] - low[0]) * 0.36
     long = (high[2] - low[2]) / 2 - 4 * t
     for z in (low[2] + 3 * t, (low[2] + high[2]) / 2 + t):
@@ -337,7 +360,7 @@ def _ceiling():
         parts += slab(DARK, (x - 0.07, 12.70, -HALF_LENGTH), (x + 0.07, 13.3, HALF_LENGTH), M)
     z = -2.6
     for side in (-1, 1):
-        parts += slab(YELLOW, (-11.3, 11.55, z + side * 1.0 - 0.28), (7.7, 12.45, z + side * 1.0 + 0.28), M, 0.08)
+        parts += _knocked(slab(YELLOW, (-11.3, 11.55, z + side * 1.0 - 0.28), (7.7, 12.45, z + side * 1.0 + 0.28), M, 0.08))
         face = translation(-1.8, 0, z + side * 1.285) @ turn(0 if side > 0 else 180)
         for start in (-8.9, 6.7):
             for k in range(3):
@@ -405,7 +428,7 @@ def _gate():
     # Its feet, where whatever goes by would hit it.
     for side in (-1, 1):
         a, b = sorted((side * (GATE + 0.02), side * (GATE + 1.02)))
-        parts += slab(YELLOW, (a, 0.0, 0.0), (b, 0.85, 0.56), M, 0.06)
+        parts += _knocked(slab(YELLOW, (a, 0.0, 0.0), (b, 0.85, 0.56), M, 0.06))
         parts += slab(DARK, (a + 0.04, 0.85, 0.0), (b - 0.04, 1.02, 0.52), M, 0.04)
     # Behind the plates it is dark, and only the joints let the light by.
     parts.append(lid(JOINT, _deep(hole.moved(-i), -d), M))
@@ -430,7 +453,7 @@ def _gate():
     for y, reach in ((2.18, half), (5.18, half)):
         parts += slab(GOLD, (-reach, y - 0.028, -d + 0.02), (reach, y + 0.028, z - 0.10), M)
     # A guard with stripes along its foot.
-    parts += slab(YELLOW, (-half, 0.0, z), (half, 0.62, z + 0.20), M, 0.03)
+    parts += _knocked(slab(YELLOW, (-half, 0.0, z), (half, 0.62, z + 0.20), M, 0.03))
     for k in range(13):
         x = -half + 0.05 + 0.60 * k
         parts.append(lid(DARK, _deep(np.array([(x, 0.03), (x + 0.28, 0.03), (x + 0.56, 0.59), (x + 0.28, 0.59)]), z + 0.206), M))

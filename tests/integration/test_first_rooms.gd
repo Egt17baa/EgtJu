@@ -6,6 +6,8 @@ const OLD: Array[String] = ["door", "door_reactor", "set_asphalt", "tile_tech_pa
 		"container3", "container4"]
 ## How far from where the reader is there has to be something of it.
 const NEAR: float = 0.7
+## The color of the lines of a room that does not say another: that of neon.gdshader.
+const LINES: Color = Color(0.04, 0.72, 1.0)
 
 var _level: Level
 
@@ -19,7 +21,7 @@ func test_each_room_has_its_color() -> void:
 		check(lines != null, "%s has lines of light" % script.get_global_name())
 		if lines != null:
 			var cold: Variant = lines.get_shader_parameter(&"cold")
-			colors.append(cold if cold != null else RenderingServer.shader_get_parameter_default(lines.shader.get_rid(), &"cold"))
+			colors.append(cold as Color if cold != null else LINES)
 		_level.free()
 	for i: int in colors.size():
 		for j: int in i:
