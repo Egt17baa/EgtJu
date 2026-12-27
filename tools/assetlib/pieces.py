@@ -7,6 +7,8 @@ from .gltf import Part, scaling, translation, turn  # noqa: F401
 FLOOR = "@floor"
 #: Of the plain walls behind the ones that are seen.
 BACKING = "@backing"
+#: Before the name of something that the game moves or hides: it goes to a node of its own, "paint_white@thing_door".
+THING = "@thing_"
 #: The lines of light of a level, that src/levels/neon.gdshader draws: a tube set into a dark channel. See ribbon().
 NEON = "neon"
 #: Where the disc of the black hole is, seen from the station (see src/levels/space_sky.gd), and its light.
@@ -215,7 +217,7 @@ def add_glowing(lamps, parts, surfaces, samples=96):
     """Everything that glows in the level lights it."""
     corners, radiance = [], []
     for part in parts:
-        surface = surfaces[part.material.replace(FLOOR, "")]
+        surface = surfaces[part.material.split("@")[0]]
         if surface.emission:
             uv = part.uv[part.tris]
             light = np.mean([surface.sample("emission", uv.mean(1) + (uv[:, i] - uv.mean(1)) * 0.6)

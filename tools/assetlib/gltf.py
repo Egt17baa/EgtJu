@@ -131,7 +131,8 @@ class Writer:
         return len(self.json["accessors"]) - 1
 
     def add_mesh(self, name, primitives):
-        """primitives: (Part, extra) with extra None or {"color": N x 4 bytes, "uv2": N x 2}."""
+        """primitives: (Part, extra) with extra None or {"color": N x 4 bytes, "uv2": N x 2}, and maybe "uv3" too, that Godot
+        gives to the shader as CUSTOM0."""
         output = []
         for part, extra in primitives:
             names = [m["name"] for m in self.json["materials"]]
@@ -145,6 +146,8 @@ class Writer:
             attributes["TEXCOORD_0"] = self._accessor(part.uv.astype(np.float32), "VEC2", 5126)
             if extra:
                 attributes["TEXCOORD_1"] = self._accessor(extra["uv2"].astype(np.float32), "VEC2", 5126)
+                if "uv3" in extra:
+                    attributes["TEXCOORD_2"] = self._accessor(extra["uv3"].astype(np.float32), "VEC2", 5126)
                 attributes["COLOR_0"] = self._accessor(extra["color"].astype(np.uint8), "VEC4", 5121, True)
             output.append({"attributes": attributes, "material": names.index(part.material),
                            "indices": self._accessor(part.tris.astype(np.uint32).ravel(), "SCALAR", 5125, target=34963)})
