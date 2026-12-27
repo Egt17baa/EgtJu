@@ -229,7 +229,7 @@ func show_backdrop() -> void:
 
 
 func _chapter_text(at: CampaignModel) -> String:
-	return "Capítulo %d · %s" % [at.chapter, at.story.chapter_title(at.chapter)]
+	return Texts.of("story.place", {"number": at.chapter, "title": Texts.of(at.story.chapter_title(at.chapter))})
 
 
 ## If something comes after this step in this ending.
@@ -361,9 +361,9 @@ func _enter() -> void:
 			_hold()
 			var lines: PackedStringArray = []
 			for line: Dictionary in step["lines"] as Array:
-				lines.append(line["text"])
+				lines.append(Texts.of(line["text"]))
 			credits.present(step["title"], "\n".join(lines),
-					"Continuar" if _has_more() else "Menú principal")
+					"common.continue" if _has_more() else "common.main_menu")
 	_is_fresh = false
 	if type != &"tether":
 		line_keeper.watch()

@@ -420,7 +420,7 @@ func test_a_new_game_asks_and_a_saved_one_does_not() -> void:
 	_session.score.score = 42
 	_main.call("_pause")
 	_main.call("go_to_menu")
-	check_eq(((menu.get("_endless") as NeonButton).get("_note_label") as Label).text, "Récord en Medio difícil: 42", "of the game that was left")
+	check_eq(Texts.of(((menu.get("_endless") as NeonButton).get("_note_label") as Label).text), "Récord en Medio difícil: 42", "of the game that was left")
 	_teardown()
 
 
@@ -429,7 +429,7 @@ func test_the_menu_shows_the_record_of_the_last_level() -> void:
 	var menu: MainMenu = _main.get("menu")
 	_write_record("[record]\n\nscore=500\nscore_4=70\n")
 	_session.load_record()
-	var said: Callable = func() -> String: return ((menu.get("_endless") as NeonButton).get("_note_label") as Label).text
+	var said: Callable = func() -> String: return Texts.of(((menu.get("_endless") as NeonButton).get("_note_label") as Label).text)
 	for one: Array in [[Difficulty.Level.MEDIUM, "Récord en Medio: 500"], [Difficulty.Level.HARD, "Récord en Difícil: 70"],
 			[Difficulty.Level.EASY, "Aguanta todo lo que puedas"]]:
 		Settings.data.difficulty = one[0]
@@ -438,7 +438,7 @@ func test_the_menu_shows_the_record_of_the_last_level() -> void:
 	menu.describe("Capítulo 2: La huida", true, 0)
 	Settings.data.difficulty = Difficulty.Level.MEDIUM_HARD
 	Settings.apply()
-	check_eq(((menu.get("_continue") as NeonButton).get("_note_label") as Label).text,
+	check_eq(Texts.of(((menu.get("_continue") as NeonButton).get("_note_label") as Label).text),
 			"Capítulo 2: La huida · Medio difícil", "the story goes on with it, chosen here or not")
 	menu.describe("", false, 0)
 	Settings.apply()
@@ -458,14 +458,14 @@ func test_it_is_fixed_during_a_run_of_the_endless_mode() -> void:
 	await _ticks(30)
 	var button: NeonButton = pause.settings_menu.difficulty_button
 	check(button.is_locked() and button.disabled, "locked")
-	check_eq((button.get("_note_label") as Label).text, "No cambia hasta que acabe la partida", "and why")
+	check_eq(Texts.of((button.get("_note_label") as Label).text), "No cambia hasta que acabe la partida", "and why")
 	check_eq(tree.root.gui_get_focus_owner(), pause.settings_menu.quality_button, "the focus goes to the next one")
 	pause.settings_menu.go_back()
 	_session.set_paused(false)
 	_session.score.score = 7
 	_session.is_harmless = false
 	_session.call("_hurt", 900.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
-	check_eq((over.get("_best") as Label).text, "¡Nuevo récord en Medio fácil!")
+	check_eq(Texts.of((over.get("_best") as Label).text), "¡Nuevo récord en Medio fácil!")
 	check(not (over.get("_easier") as NeonButton).visible, "it is only for the story")
 	over.open_submenu(over.settings_menu)
 	check(not over.settings_menu.difficulty_button.is_locked(), "it is over")
@@ -484,10 +484,10 @@ func test_the_settings_go_through_every_level() -> void:
 	check_eq(tree.root.gui_get_focus_owner(), settings.quality_button, "one press too many does not change it")
 	var shown: Array[String] = []
 	for i: int in 6:
-		shown.append((settings.get("_difficulty_text") as Label).text)
+		shown.append(Texts.of((settings.get("_difficulty_text") as Label).text).to_upper())
 		settings.difficulty_button.pressed.emit()
 	check_eq(shown, ["MEDIO", "MEDIO DIFÍCIL", "DIFÍCIL", "FÁCIL", "MEDIO FÁCIL", "MEDIO"] as Array[String])
-	check_eq((settings.difficulty_button.get("_note_label") as Label).text, "Desde el próximo combate o intento")
+	check_eq(Texts.of((settings.difficulty_button.get("_note_label") as Label).text), "Desde el próximo combate o intento")
 	_teardown()
 
 
@@ -509,7 +509,7 @@ func test_losing_the_same_fight_twice_offers_an_easier_one() -> void:
 	check(easier.visible, "the second time")
 	check_eq(tree.root.gui_get_focus_owner(), over.get("_retry"), "never by default")
 	check_eq(easier.get_index(), (over.get("_retry") as NeonButton).get_index() + 1, "it is the second one")
-	check_eq((easier.get("_note_label") as Label).text, "Repites en Fácil")
+	check_eq(Texts.of((easier.get("_note_label") as Label).text), "Repites en Fácil")
 	check_eq(Settings.data.difficulty, Difficulty.Level.MEDIUM_EASY, "nor by itself")
 	await _ticks(30)
 	easier.pressed.emit()
@@ -519,18 +519,18 @@ func test_losing_the_same_fight_twice_offers_an_easier_one() -> void:
 	for i: int in 2:
 		_lose()
 		check(not easier.visible, "there is nothing below")
-		check_eq((over.get("_best") as Label).text, GameOver.FIGHT_TEXT, "nor a word about it")
+		check_eq(Texts.of((over.get("_best") as Label).text), Texts.of(GameOver.FIGHT_TEXT), "nor a word about it")
 		if i == 0:
 			over.retry_pressed.emit()
 	over.open_submenu(over.settings_menu)
 	over.settings_menu.difficulty_button.pressed.emit()
 	over.settings_menu.go_back()
-	check(easier.visible and (easier.get("_note_label") as Label).text == "Repites en Fácil", "it knows of a change")
+	check(easier.visible and Texts.of((easier.get("_note_label") as Label).text) == "Repites en Fácil", "it knows of a change")
 	over.open_submenu(over.settings_menu)
 	for i: int in 4:
 		over.settings_menu.difficulty_button.pressed.emit()
 	over.settings_menu.go_back()
-	check_eq((over.get("_best") as Label).text, GameOver.FIGHT_TEXT, "back in Fácil")
+	check_eq(Texts.of((over.get("_best") as Label).text), Texts.of(GameOver.FIGHT_TEXT), "back in Fácil")
 	_main.call("start_campaign")
 	await _go_to_fight(&"cargo_2")
 	_lose()

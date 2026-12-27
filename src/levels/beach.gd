@@ -52,9 +52,12 @@ const LEAVES: Dictionary[StringName, float] = {&"leaf_a": -3.3, &"leaf_b": 3.3}
 const LEAF_SECONDS: float = 2.2
 const CHAMBER: Vector3 = Vector3(-63.0, 0.0, -1.0)
 ## What is written on the plate, and how the plate is: see beach.py.
-const PLATE_LINES: Array[String] = ["VEGA-7", "DABA LOS BUENOS DÍAS"]
+const PLATE_LINES: Array[String] = ["VEGA-7", "place.plate"]
 const PLATE: Vector3 = Vector3(0.0, 0.62, -47.62)
 const PLATE_LEAN: float = 24.0
+## The longest that a line of it can be, whatever the language.
+const PLATE_LINE: float = 1.2
+const PLATE_FONT: int = 64
 const INK: Color = Color(0.05, 0.07, 0.11)
 ## The sentinels that stand in a row between the ring and the field. The last one is there only if it was forgiven.
 const GUARDS: Array[Vector3] = [Vector3(-6.0, 0.0, -17.8), Vector3(-2.0, 0.0, -17.8), Vector3(2.0, 0.0, -17.8), Vector3(6.0, 0.0, -17.8)]
@@ -283,6 +286,7 @@ func _add_story() -> void:
 		(_things[id] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for i: int in PLATE_LINES.size():
 		_things[&"plate"].add_child(_create_line(PLATE_LINES[i], i))
+	_fit_plate()
 	var number: Label3D = _create_line("41", 0)
 	number.font_size = 40
 	number.pixel_size = 0.0019
@@ -309,7 +313,7 @@ func _create_line(text: String, index: int) -> Label3D:
 	var line: Label3D = Label3D.new()
 	line.text = text
 	line.font = preload("res://assets/chakra_petch/ChakraPetch-Bold.ttf")
-	line.font_size = 128 if index == 0 else 64
+	line.font_size = PLATE_FONT * (2 if index == 0 else 1)
 	line.pixel_size = 0.00158
 	line.outline_size = 0
 	line.modulate = INK
@@ -317,6 +321,17 @@ func _create_line(text: String, index: int) -> Label3D:
 	line.double_sided = false
 	line.transform = _on_plate(Vector3(-0.055, 0.11 if index == 0 else -0.085, 0.004))
 	return line
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_fit_plate()
+
+
+func _fit_plate() -> void:
+	var line: Label3D = _things[&"plate"].get_child(1) as Label3D
+	var width: float = line.font.get_string_size(Texts.of(line.text), HORIZONTAL_ALIGNMENT_LEFT, -1, PLATE_FONT).x * line.pixel_size
+	line.font_size = mini(PLATE_FONT, floori(PLATE_FONT * PLATE_LINE / width))
 
 
 static func _on_plate(at: Vector3) -> Transform3D:

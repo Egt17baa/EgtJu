@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A bot plays the whole story in the real rooms, fighting for real, faster than real time and
 # without a window. It is slow for the usual tests: run it before a delivery.
-# Usage: tools/play_campaign.sh DIR close|release [--answers=LIST] [--clumsy] [--careless] [--hands=HAND] [--auto-launch] [--hasty] [--plain] [--difficulty=0..4]
+# Usage: tools/play_campaign.sh DIR close|release [--answers=LIST] [--clumsy] [--careless] [--hands=HAND] [--auto-launch] [--hasty] [--plain] [--difficulty=0..4] [--language=es|en]
 #   DIR         keeps the saved game and the log (campaign.log), so that it can go on later
 #   --answers   what it answers to the questions, like stay,hide,fire: each one of stay|go,
 #               together|alone, tell|hide, listen|fire and same|other. The ones that are not
@@ -14,6 +14,8 @@
 #   --hasty     with one hand: taps every 0.67 s through the truce, as in the dialogues, until
 #               the warning is over
 #   --plain     the hangar, the square and the rock are the plain ones of the tests
+#   --language  es, by default, or en. The log says which lines have no voice (NO VOICE), no text (NO TEXT)
+#               or are cut before their voice ends (CUT)
 #   --difficulty  from 0, Fácil, to 4, Difícil. Without it, 2, Medio
 # It plays for PART_SECONDS (default: 45), closes the game at the next checkpoint and starts
 # it again with "Continuar", PARTS times at most (default: 40). Run it again to go on.

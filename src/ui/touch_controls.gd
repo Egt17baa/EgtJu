@@ -52,6 +52,11 @@ func _update_area() -> void:
 	input.set_area(canvas, to_canvas(DisplayServer.get_display_safe_area(), window, canvas))
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		queue_redraw()
+
+
 func _draw() -> void:
 	if input.is_held(TouchInput.Role.MOVE):
 		var origin: Vector2 = input.joystick_origin
@@ -62,9 +67,9 @@ func _draw() -> void:
 		draw_circle(knob, 38.0, Color(IDLE_COLOR, 0.85), true, -1.0, true)
 	if input.is_one_handed:
 		return
-	_draw_button(input.absorb_center, input.absorb_radius, "ABSORBER", ABSORB_COLOR,
+	_draw_button(input.absorb_center, input.absorb_radius, "hud.absorb", ABSORB_COLOR,
 			input.is_held(TouchInput.Role.ABSORB))
-	_draw_button(input.launch_center, input.launch_radius, "LANZAR", LAUNCH_COLOR,
+	_draw_button(input.launch_center, input.launch_radius, "hud.launch", LAUNCH_COLOR,
 			input.is_held(TouchInput.Role.LAUNCH))
 
 
@@ -77,10 +82,10 @@ func _draw_button(center: Vector2, radius: float, text: String, color: Color, he
 	var font: Font = NeonTheme.button_font()
 	var font_size: int = maxi(roundi(FONT_SIZE * input.launch_radius / TouchInput.LAUNCH_RADIUS), LEAST_FONT_SIZE)
 	var baseline: Vector2 = center + Vector2(-radius, radius * 0.3 + font_size * 0.35)
-	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, font_size, Color.WHITE)
+	draw_string(font, baseline, Texts.of(text), HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, font_size, Color.WHITE)
 	var at: Vector2 = center - Vector2(0.0, radius * 0.24)
 	var light: Color = color.lerp(Color.WHITE, 0.6 if held else 0.35)
-	if text == "LANZAR":
+	if text == "hud.launch":
 		_draw_launch_sign(at, radius * 0.3, light)
 	else:
 		_draw_absorb_sign(at, radius * 0.3, light)

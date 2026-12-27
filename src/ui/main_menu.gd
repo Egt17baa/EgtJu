@@ -9,12 +9,15 @@ signal endless_pressed
 
 const WIDTH: float = 500.0
 const MARGIN: float = 56.0
+const CORNER: float = 26.0
 ## How far the dark side reaches.
 const SHADE: float = 0.6
 const SHADE_COLOR: Color = Color(0.02, 0.03, 0.1)
 const PRIMARY_HEIGHT: float = 100.0
 
 var credits: Credits = Credits.new()
+## In sight from the first start: who reads no Spanish has to find it.
+var language_button: LanguageButton = LanguageButton.new("", NeonButton.QUIET)
 
 var _continue: NeonButton
 var _new: NeonButton
@@ -40,7 +43,7 @@ func _ready() -> void:
 	panel.offset_right = MARGIN + WIDTH
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(TitleLogo.new(WIDTH))
-	var tagline: Label = add_text("Estación Horizonte, a un paso del agujero negro", 23, NeonTheme.TEXT)
+	var tagline: Label = add_text("menu.tagline", 23, NeonTheme.TEXT)
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_continue = add_button("", _start.bind(continue_pressed), NeonButton.PRIMARY)
 	_new = add_button("", _on_new_pressed)
@@ -58,14 +61,17 @@ func _ready() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", GAP)
 	column.add_child(row)
-	var settings_button: NeonButton = _add_small(row, "Ajustes", _open_settings)
-	var credits_button: NeonButton = _add_small(row, "Créditos", func() -> void: open_submenu(credits))
-	var exit_button: NeonButton = _add_small(row, "Salir", AppExit.quit.bind(get_tree()))
+	var settings_button: NeonButton = _add_small(row, "common.settings", _open_settings)
+	var credits_button: NeonButton = _add_small(row, "menu.credits", func() -> void: open_submenu(credits))
+	var exit_button: NeonButton = _add_small(row, "menu.quit", AppExit.quit.bind(get_tree()))
 	# By itself, the focus would jump from Créditos to the wide buttons above.
 	var small: Array[NeonButton] = [settings_button, credits_button, exit_button]
 	for i: int in small.size():
 		small[i].focus_neighbor_left = small[i].get_path_to(small[maxi(i - 1, 0)])
 		small[i].focus_neighbor_right = small[i].get_path_to(small[mini(i + 1, small.size() - 1)])
+	area.add_child(language_button)
+	SafeArea.place_on_top(language_button, false, CORNER)
+	register(language_button, func() -> void: pass)
 	add_settings(settings_button)
 	add_submenu(credits, credits_button)
 	add_submenu(_confirm, _new)
@@ -95,7 +101,7 @@ func describe(progress: String, is_endless_unlocked: bool, best: int) -> void:
 	_can_continue = not progress.is_empty()
 	_continue.visible = _can_continue
 	_progress = progress
-	_new.set_note("Nueva partida", "La historia desde el principio")
+	_new.set_note("menu.new_game", "menu.new_game_note")
 	_new.set_primary(not _can_continue)
 	_is_endless_unlocked = is_endless_unlocked
 	show_record(best)
@@ -104,13 +110,19 @@ func describe(progress: String, is_endless_unlocked: bool, best: int) -> void:
 
 ## With the level that they chose the last time, in either mode: the story goes on with it.
 func show_record(best: int) -> void:
-	_continue.set_note("Continuar", "%s · %s" % [_progress, Difficulty.NAMES[Settings.data.difficulty]])
-	_endless.set_note("Modo infinito", ("Récord en %s: %d" % [Difficulty.NAMES[Settings.data.difficulty], best]
-			if best > 0 else "Aguanta todo lo que puedas") if _is_endless_unlocked else "Termina la historia para abrirlo")
+	_continue.set_note("common.continue", "%s · %s" % [_progress, Texts.of(Difficulty.NAMES[Settings.data.difficulty])])
+	_endless.set_note("menu.endless", (Texts.of("menu.endless_record", {"level": Texts.of(Difficulty.NAMES[Settings.data.difficulty]), "points": best})
+			if best > 0 else "menu.endless_note") if _is_endless_unlocked else "menu.endless_locked")
+
+
+func open() -> void:
+	language_button.show()
+	super()
 
 
 func open_submenu(menu: Menu) -> void:
 	super(menu)
+	language_button.hide()
 	queue_redraw()
 
 

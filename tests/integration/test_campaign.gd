@@ -532,7 +532,7 @@ func test_the_boss_shows_its_health_and_its_phases() -> void:
 	await _until(func() -> bool: return not _session.enemies.is_empty(), 200)
 	var boss: Guardian = _session.enemies[0]
 	var name_label: Label = _hud.get("_boss_name")
-	check_eq(name_label.text, _campaign.model.story.speaker_name(&"guardian").to_upper())
+	check_eq(name_label.text, _campaign.model.story.speaker_name(&"guardian"))
 	var said: Array[StringName] = _campaign.combat.get("_said")
 	check_eq(said, [&"start"] as Array[StringName])
 	boss.hit(9999.0, Vector3.ZERO)
@@ -963,7 +963,7 @@ func test_the_epilogue_waits_until_it_has_been_seen() -> void:
 				_finish_marks()
 			else:
 				_campaign.box.skip()
-		check_eq((_campaign.credits.get("_button") as Button).text, "Continuar")
+		check_eq((_campaign.credits.get("_button") as Button).text, "common.continue")
 		# Closed right here.
 		_campaign.data = _saved()
 		check(_campaign.data.is_endless_unlocked and _campaign.data.ending == ending, "finished")
@@ -1167,8 +1167,8 @@ func test_the_final_screen_tells_the_truth() -> void:
 			_session.call("_hurt", 200.0, cause, Vector3.ZERO)
 		check(_session.is_over, "over")
 		check_eq(_session.hurt_cause, cause)
-		texts.append((over.get("_cause") as Label).text)
-		check_eq((over.get("_best") as Label).text.get_slice("\n", 0), "Vuelves al principio de este combate.")
+		texts.append(Texts.of((over.get("_cause") as Label).text))
+		check_eq(Texts.of((over.get("_best") as Label).text).get_slice("\n", 0), "Vuelves al principio de este combate.")
 	check_eq(texts, ["Te alcanzó un disparo", "Te alcanzó un círculo rojo", "Tu vórtice estalló por sobrecarga"] as Array[String])
 	_teardown()
 

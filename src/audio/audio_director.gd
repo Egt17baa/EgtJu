@@ -129,6 +129,7 @@ func _ready() -> void:
 		_flats[i].bus = AudioMix.INTERFACE
 		add_child(_flats[i])
 	enemies.session = session
+	speech.session = session
 	enemies.audio = self
 	story.session = session
 	story.campaign = campaign
@@ -179,6 +180,8 @@ func _process(delta: float) -> void:
 	SoundBank.check()
 	_clock += RealTime.of(delta)
 	music.is_talking = speech.is_talking
+	music.is_voiced = speech.is_heard()
+	music.is_fighting = not session.enemies.is_empty()
 	_sound_loops(delta)
 	_warn(delta)
 	_walk(delta)

@@ -31,7 +31,7 @@ func has_submenu() -> bool:
 
 ## Call it once, when it is the turn of its button.
 func add_settings_button() -> void:
-	add_settings(add_button("Ajustes", _open_settings))
+	add_settings(add_button("common.settings", _open_settings))
 
 
 ## The same, with a button of its own.

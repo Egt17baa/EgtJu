@@ -18,6 +18,7 @@ enum Phase { NONE, IN, HOLD, OUT }
 var _phase: Phase = Phase.NONE
 var _time: float = 0.0
 var _frames: int = 0
+var _chapter: int = 0
 var _texts: VBoxContainer = VBoxContainer.new()
 var _number: Label
 var _name: Label
@@ -89,8 +90,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func play(chapter: int, title: String, is_instant: bool = false) -> void:
-	_number.text = "CAPÍTULO %d" % chapter
-	_name.text = title.to_upper()
+	_chapter = chapter
+	_show_number()
+	_name.text = title
 	_texts.modulate.a = 0.0
 	modulate.a = 1.0 if is_instant else 0.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -115,6 +117,15 @@ func is_blocking() -> bool:
 func stop() -> void:
 	_phase = Phase.NONE
 	hide()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_show_number()
+
+
+func _show_number() -> void:
+	_number.text = Texts.of("story.chapter", {"number": _chapter})
 
 
 func _enter(phase: Phase) -> void:

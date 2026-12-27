@@ -40,7 +40,7 @@ static func hides_focus() -> bool:
 static func with_key(text: String, key: String, button: String) -> String:
 	match kind:
 		Kind.KEYBOARD:
-			return "%s  [%s]" % [text, key]
+			return "%s  [%s]" % [text, Texts.of(key)]
 		Kind.GAMEPAD:
 			return "%s  [%s]" % [text, button]
 	return text

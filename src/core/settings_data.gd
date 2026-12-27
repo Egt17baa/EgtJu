@@ -34,6 +34,11 @@ var voice_volume: float = 1.0:
 		if is_finite(value):
 			voice_volume = clampf(value, 0.0, 1.0)
 
+## One of Texts.LANGUAGES: Spanish until they say so, whatever the system speaks.
+var language: String = Texts.LANGUAGES[0]:
+	set(value):
+		if value in Texts.LANGUAGES:
+			language = value
 var hands: int = Hands.BOTH:
 	set(value):
 		hands = clampi(value, Hands.BOTH, Hands.KEYS)
@@ -107,6 +112,7 @@ func controls(is_touch: bool) -> String:
 
 func to_dict() -> Dictionary:
 	return {
+		"language": language,
 		"quality": quality,
 		"reduce_flashes": reduce_flashes,
 		"sensitivity": sensitivity,
@@ -129,6 +135,8 @@ func to_dict() -> Dictionary:
 ## Whatever is missing, of another type or out of range keeps its default.
 static func from_dict(d: Dictionary) -> SettingsData:
 	var data: SettingsData = SettingsData.new()
+	if d.get("language") is String:
+		data.language = d["language"]
 	var saved_quality: Variant = d.get("quality")
 	if saved_quality is int and saved_quality >= Quality.LOW and saved_quality <= Quality.HIGH:
 		data.quality = saved_quality

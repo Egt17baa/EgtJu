@@ -150,6 +150,7 @@ func _let_audio_finish() -> void:
 
 
 func _apply_engine() -> void:
+	Texts.speak(data.language)
 	var root: Window = get_tree().root
 	var largest: float = (PC_RENDER_SCALES if is_pc else RENDER_SCALES)[data.quality]
 	if _resolution.most != largest or not data.auto_resolution:

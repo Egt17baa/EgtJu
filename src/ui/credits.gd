@@ -12,46 +12,8 @@ const KEY_SCROLL_SPEED: float = 700.0
 ## Before it starts to move, and before it starts again.
 const REST_SECONDS: float = 3.0
 
-## Titles, and what goes under them.
-const SECTIONS: Array[Array] = [
-	["Vórtice", "Un juego libre bajo la licencia GNU AGPL-3.0.\nPuedes usarlo, estudiarlo, cambiarlo y compartirlo."],
-	["Personaje, robots, reactor, objetos y sonidos", "«Third Person Shooter Demo» de Godot Engine\n"
-			+ "© 2018 Juan Linietsky y Fernando Miguel Calabró\n"
-			+ "Licencia Creative Commons Atribución 3.0 (CC-BY 3.0)\n"
-			+ "https://creativecommons.org/licenses/by/3.0/legalcode\n"
-			+ "Origen: https://github.com/godotengine/tps-demo\n"
-			+ "Modificado: piezas sueltas, texturas reducidas, iluminación nueva y sonidos recortados.\n"
-			+ "Los demás sonidos se han hecho para Vórtice, con código."],
-	["Música", "Christian Fernando Perucchi, © 2018\n"
-			+ "De la misma demostración, con licencia CC-BY 3.0\n"
-			+ "https://creativecommons.org/licenses/by/3.0/legalcode\n"
-			+ "Origen: https://github.com/godotengine/tps-demo\n"
-			+ "Modificada: fragmentos repetidos, filtros y capas añadidas."],
-	["Materiales", "Obra derivada: muchos de los materiales originales de Substance Painter "
-			+ "de esa demostración fueron cedidos amablemente por GameTextures.com\n"
-			+ "https://gametextures.com"],
-	["Paredes, suelos y puertas", "Modular SciFi MegaKit, de Quaternius\n"
-			+ "Licencia CC0 1.0, dominio público\n"
-			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
-			+ "Origen: https://quaternius.com/packs/modularscifimegakit.html"],
-	["Bidones, armarios, tuberías, rocas y demás objetos", "Modelos de Poly Haven, con licencia CC0 1.0, dominio público\n"
-			+ "Gracias a Mateusz Sadek, Michał Wiśniewski, Galo Benivegna, Jorge Camacho, Serhii Khromov, "
-			+ "Ulan Cabanilla, James Ray Cock, Riley Queen, Greg Zaal, Rico Cilliers, Jenelle van Heerden y Dario Barresi\n"
-			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
-			+ "Origen: https://polyhaven.com"],
-	["Arañazos, suciedad y desgaste", "Superficies de ambientCG, de Lennart Demes, con licencia CC0 1.0, dominio público\n"
-			+ "https://creativecommons.org/publicdomain/zero/1.0/\n"
-			+ "Origen: https://ambientcg.com"],
-	["Letra", "Chakra Petch, de Cadson Demak\n"
-			+ "© 2018, los autores del proyecto Chakra Petch\n"
-			+ "Licencia SIL Open Font License 1.1\n"
-			+ "https://openfontlicense.org\n"
-			+ "Origen: https://github.com/google/fonts"],
-	["Motor", "Godot Engine, licencia MIT\n"
-			+ "© 2014-presente, los colaboradores de Godot Engine\n"
-			+ "© 2007-2014, Juan Linietsky y Ariel Manzur\n"
-			+ "https://godotengine.org/license"],
-]
+## Each with its title and its text in Texts.
+const SECTIONS: Array[String] = ["game", "models", "music", "voices", "materials", "walls", "props", "wear", "font", "engine"]
 
 var _scroll: ScrollContainer = ScrollContainer.new()
 var _content: VBoxContainer = VBoxContainer.new()
@@ -74,15 +36,14 @@ func _ready() -> void:
 	_scroll.add_child(_content)
 	_heading = _add_line(NeonTheme.title("", 52, NeonTheme.TEXT))
 	_message = _add_line(NeonTheme.label("", 27, NeonTheme.AMBER))
-	for section: Array in SECTIONS:
+	for section: String in SECTIONS:
 		_add_gap(26.0)
-		_add_line(NeonTheme.title(section[0], 26, NeonTheme.CYAN))
-		_add_line(NeonTheme.label(section[1], 24, NeonTheme.TEXT))
+		_add_line(NeonTheme.title("credits.%s" % section, 26, NeonTheme.CYAN))
+		_add_line(NeonTheme.label("credits.%s_text" % section, 24, NeonTheme.TEXT))
 	_add_gap(30.0)
-	_add_line(NeonTheme.label("Los avisos completos y las licencias de todos los componentes "
-			+ "están en THIRD_PARTY_LICENSES.txt, dentro del paquete del juego.", 22, NeonTheme.DIM_TEXT))
+	_add_line(NeonTheme.label("credits.notices", 22, NeonTheme.DIM_TEXT))
 	_add_gap(40.0)
-	_button = add_button("Volver", go_back, NeonButton.PRIMARY)
+	_button = add_button("common.back", go_back, NeonButton.PRIMARY)
 
 
 func _process(delta: float) -> void:
@@ -111,11 +72,11 @@ func _draw() -> void:
 
 ## From the menu. At the end of the story it says something else.
 func open() -> void:
-	present("Créditos", "")
+	present("credits.title", "")
 
 
-func present(heading: String, message: String, button: String = "Volver") -> void:
-	_heading.text = heading.to_upper()
+func present(heading: String, message: String, button: String = "common.back") -> void:
+	_heading.text = heading
 	_message.text = message
 	_message.visible = not message.is_empty()
 	_button.text = button

@@ -68,10 +68,10 @@ func test_what_was_saved_is_not_touched() -> void:
 
 func test_goes_through_a_dictionary() -> void:
 	var data: SettingsData = SettingsData.from_dict(
-			{"quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0,
+			{"language": "en", "quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0,
 			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true, "vibration": true,
 			"difficulty": 4, "full_screen": false, "frame_limit": 0, "auto_resolution": false})
-	check_eq(data.to_dict(), {"quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
+	check_eq(data.to_dict(), {"language": "en", "quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
 			"music_volume": 0.5, "voice_volume": 0.0, "hands": 2, "hands_asked": true, "auto_launch": true,
 			"button_scale": 1.5, "swap_sides": true, "vibration": true, "difficulty": 4,
 			"full_screen": false, "frame_limit": 0, "auto_resolution": false})

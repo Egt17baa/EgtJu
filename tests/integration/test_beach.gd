@@ -165,14 +165,20 @@ func test_the_plate_can_be_read() -> void:
 	await _setup(true)
 	var view: Transform3D = _beach.shot(&"beach_plate")
 	var lines: Array[Node] = _beach.find_children("plate", "MeshInstance3D", true, false)[0].find_children("*", "Label3D", true, false)
-	check_eq(lines.map(func(line: Node) -> String: return (line as Label3D).text), ["VEGA-7", "DABA LOS BUENOS DÍAS"], "two lines")
-	for node: Node in lines:
-		var line: Label3D = node as Label3D
-		var box: AABB = line.get_aabb()
-		var at: Vector3 = view.affine_inverse() * line.global_transform * box.get_center()
-		var letters: float = line.font_size * line.pixel_size * 0.7
-		var pixels: float = letters / (-at.z * tan(deg_to_rad(Cutscene.FOV) / 2.0) * 2.0) * SCREEN.y
-		check(pixels >= LEAST, "%s: letters of %.0f pixels" % [line.text, pixels])
+	check_eq(lines.map(func(line: Node) -> String: return (line as Label3D).text), ["VEGA-7", "place.plate"], "two lines")
+	var before: String = Texts.language()
+	for language: String in Texts.LANGUAGES:
+		TranslationServer.set_locale(language)
+		await tree.process_frame
+		for node: Node in lines:
+			var line: Label3D = node as Label3D
+			var box: AABB = line.get_aabb()
+			var at: Vector3 = view.affine_inverse() * line.global_transform * box.get_center()
+			var letters: float = line.font_size * line.pixel_size * 0.7
+			var pixels: float = letters / (-at.z * tan(deg_to_rad(Cutscene.FOV) / 2.0) * 2.0) * SCREEN.y
+			check(pixels >= LEAST, "%s, %s: letters of %.0f pixels" % [language, line.text, pixels])
+			check(box.size.x < 1.3, "%s, %s: it is on the plate, %.2f m long" % [language, line.text, box.size.x])
+	TranslationServer.set_locale(before)
 	_beach.free()
 
 

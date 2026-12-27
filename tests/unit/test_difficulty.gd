@@ -10,7 +10,7 @@ func test_medium_changes_nothing() -> void:
 
 
 func test_each_level_is_harder_than_the_one_before() -> void:
-	check_eq(Difficulty.NAMES, ["Fácil", "Medio fácil", "Medio", "Medio difícil", "Difícil"] as Array[String])
+	check_eq(Difficulty.NAMES.map(Texts.of), ["Fácil", "Medio fácil", "Medio", "Medio difícil", "Difícil"] as Array[String])
 	for level: int in range(1, Difficulty.NAMES.size()):
 		var easier: Difficulty = Difficulty.new(level - 1)
 		var harder: Difficulty = Difficulty.new(level)

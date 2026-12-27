@@ -8,6 +8,7 @@ signal closed
 const ROW_WIDTH: float = 720.0
 const NAME_WIDTH: float = 250.0
 const VALUE_WIDTH: float = 100.0
+const NAME_SIDE: float = 22.0
 const GAP_OF_ROWS: int = 8
 
 
@@ -63,9 +64,7 @@ func _add_slider(slider: NeonSlider, text: String, name_width: float = NAME_WIDT
 	var row: HBoxContainer = HBoxContainer.new()
 	row.custom_minimum_size = Vector2(ROW_WIDTH, NeonTheme.TOUCH_SIZE)
 	column.add_child(row)
-	var title: Label = NeonTheme.label("   " + text, 28)
-	title.custom_minimum_size.x = name_width
-	row.add_child(title)
+	row.add_child(_slider_name(text, name_width))
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(slider)
 	var value: Label = NeonTheme.title("", 26, NeonTheme.CYAN)
@@ -73,6 +72,16 @@ func _add_slider(slider: NeonSlider, text: String, name_width: float = NAME_WIDT
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(value)
 	return value
+
+
+## A bit to the right, below the names of the buttons.
+static func _slider_name(text: String, width: float) -> Label:
+	var title: Label = NeonTheme.label(text, 28)
+	title.custom_minimum_size.x = width
+	var side: StyleBoxEmpty = StyleBoxEmpty.new()
+	side.content_margin_left = NAME_SIDE
+	title.add_theme_stylebox_override(&"normal", side)
+	return title
 
 
 ## One of two that share a row.
@@ -85,8 +94,8 @@ func _add_half(pair: HBoxContainer, action: Callable) -> NeonButton:
 
 
 static func _percent(value: float) -> String:
-	return "%d %%" % roundi(value * 100.0)
+	return Texts.of("common.percent", {"amount": roundi(value * 100.0)})
 
 
 static func _yes(value: bool) -> String:
-	return "SÍ" if value else "NO"
+	return "common.yes" if value else "common.no"

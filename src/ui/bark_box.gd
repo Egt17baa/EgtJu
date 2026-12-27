@@ -1,11 +1,13 @@
 class_name BarkBox
 extends PanelContainer
-## What is said during the action: it never stops the game, and leaves by itself.
+## What is said during the action: it never stops the game, and leaves by itself. As in DialogueBox, a line that
+## somebody has recorded goes with its voice, and leaves after it: one never begins before the other ends.
 
 ## As in DialogueBox.
 signal line_shown(speaker: StringName, text: String)
 signal typed(speaker: StringName, text: String, index: int)
 
+const CHATTER: Array[StringName] = [&"eco", &"sentinel"]
 const LETTERS_PER_SECOND: float = 60.0
 ## To read it once it is complete: a base, and more for each letter.
 const LEAST_SECONDS: float = 1.5
@@ -17,6 +19,11 @@ var story: DialogueScript
 var _queue: Array[Dictionary] = []
 var _time_left: float = 0.0
 var _letters: float = 0.0
+## Of the line on the screen, as in DialogueBox.
+var _line: String = ""
+var _line_time: float = 0.0
+var _voice_seconds: float = 0.0
+var _pace: PackedFloat32Array = []
 var _glyph: SpeakerGlyph = SpeakerGlyph.new()
 var _speaker: Label
 var _text: Label
@@ -44,6 +51,8 @@ func _ready() -> void:
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	column.add_child(_text)
+	for label: Label in [_speaker, _text] as Array[Label]:
+		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 
 
 func _process(delta: float) -> void:
@@ -51,11 +60,12 @@ func _process(delta: float) -> void:
 		return
 	var real: float = RealTime.of(delta)
 	var before: int = int(_letters)
-	_letters += LETTERS_PER_SECOND * real
+	_line_time += real
+	_letters = float(_pace.bsearch(_line_time, false)) if _voice_seconds > 0.0 else _letters + LETTERS_PER_SECOND * real
 	_text.visible_characters = int(_letters)
 	for i: int in range(before, mini(int(_letters), _text.text.length())):
 		typed.emit(_glyph.speaker, _text.text, i)
-	_glyph.is_talking = _letters < _text.text.length()
+	_glyph.is_talking = is_typing()
 	_time_left -= real
 	modulate.a = clampf(_time_left * 5.0, 0.0, 1.0)
 	if _time_left <= 0.0:
@@ -88,9 +98,15 @@ func drop_oldest(speaker_id: StringName) -> void:
 		_queue.remove_at(index)
 
 
-## If that is on the screen, whole or not.
+## In a fight the waves can come faster than anybody talks: of what still waits, only the recordings are
+## said, as the story needs them. The rest came too late.
+func drop_chatter() -> void:
+	_queue = _queue.filter(func(line: Dictionary) -> bool: return line["speaker"] not in CHATTER)
+
+
+## If that, as in the story, is on the screen, whole or not.
 func is_showing(text: String) -> bool:
-	return visible and _text.text == text
+	return visible and _line == text
 
 
 ## If letters are still coming.
@@ -123,13 +139,18 @@ func seconds_left() -> float:
 		return 0.0
 	var seconds: float = _time_left
 	for line: Dictionary in _queue:
-		seconds += seconds_for(line["text"])
+		seconds += seconds_for(line["speaker"], line["text"])
 	return seconds
 
 
-## That a text stays.
-static func seconds_for(text: String) -> float:
-	return LEAST_SECONDS + text.length() * (1.0 / LETTERS_PER_SECOND + SECONDS_PER_LETTER)
+## Until the last one that is waiting is on the screen for sure; 0 if none is waiting.
+func seconds_to_last() -> float:
+	return seconds_left() - seconds_for(_queue.back()["speaker"], _queue.back()["text"]) + 0.1 if not _queue.is_empty() else 0.0
+
+
+## That a line of the story stays: to be read, and until its voice is over.
+static func seconds_for(speaker_id: StringName, text: String) -> float:
+	return maxf(LEAST_SECONDS + Texts.of(text).length() * (1.0 / LETTERS_PER_SECOND + SECONDS_PER_LETTER), VoiceBank.stay(speaker_id, text))
 
 
 func clear() -> void:
@@ -145,17 +166,21 @@ func _show_next() -> void:
 	var speaker: StringName = line["speaker"]
 	var color: Color = NeonTheme.speaker_color(speaker)
 	_glyph.speaker = speaker
-	_speaker.text = story.speaker_name(speaker)
+	_line = line["text"]
+	_line_time = 0.0
+	_speaker.text = Texts.of(story.speaker_name(speaker))
 	_speaker.add_theme_color_override(&"font_color", color)
-	_text.text = line["text"]
+	_text.text = Texts.of(_line)
+	_voice_seconds = VoiceBank.seconds(speaker, _line)
+	_pace = VoiceBank.pace(_text.text, _voice_seconds) if _voice_seconds > 0.0 else PackedFloat32Array()
 	_text.add_theme_font_override(&"font", NeonTheme.speaker_font(speaker))
 	_letters = 0.0
 	_text.visible_characters = 0
-	_time_left = seconds_for(_text.text)
+	_time_left = seconds_for(speaker, _line)
 	var style: NeonPlate = NeonTheme.tab(color, Color(NeonTheme.INK, 0.8))
 	style.content_margin_top = 6
 	style.content_margin_bottom = 8
 	add_theme_stylebox_override(&"panel", style)
 	modulate.a = 1.0
 	show()
-	line_shown.emit(speaker, _text.text)
+	line_shown.emit(speaker, _line)

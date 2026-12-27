@@ -268,7 +268,7 @@ const CORE: Dictionary[StringName, float] = {
 }
 ## Who says «buenos días» as VEGA-7 taught ECO. The ones who only tell about it do not.
 const GREETERS: Array[StringName] = [&"eco", &"vega", &"voice"]
-const GREETING: String = "uenos días"
+const GREETING: String = "story.greeting"
 
 
 ## The mood of a wave of the endless mode.
@@ -282,6 +282,6 @@ static func endless(wave: int) -> StringName:
 
 ## The motif for a line, or nothing. When it is VEGA-7 who says it, it gets its last note.
 static func motif_for(speaker: StringName, text: String) -> StringName:
-	if speaker not in GREETERS or not text.to_lower().contains(GREETING):
+	if speaker not in GREETERS or not Texts.of(text).to_lower().contains(Texts.of(GREETING)):
 		return &""
 	return &"motif_home" if speaker == &"vega" else &"motif"

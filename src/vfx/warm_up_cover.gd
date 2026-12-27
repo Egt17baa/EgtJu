@@ -39,8 +39,8 @@ func _ready() -> void:
 	var title: TitleLogo = TitleLogo.new(TITLE_WIDTH)
 	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(title)
-	for label: Label in [NeonTheme.label("Cargando…", 30, NeonTheme.CYAN),
-			NeonTheme.label("La primera vez puede tardar un poco", 22, NeonTheme.DIM_TEXT)] as Array[Label]:
+	for label: Label in [NeonTheme.label("loading.now", 30, NeonTheme.CYAN),
+			NeonTheme.label("loading.first_time", 22, NeonTheme.DIM_TEXT)] as Array[Label]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(label)
 	get_viewport().disable_3d = true

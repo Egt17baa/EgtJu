@@ -4,14 +4,16 @@ extends OptionsMenu
 ## difference with what the player has in their hands.
 
 ## By SettingsData.Hands: on the screen, and with keys.
-const HANDS: Array[String] = ["Dos manos", "Solo izquierda", "Solo derecha", "Un dedo"]
-const HANDS_WITH_KEYS: Array[String] = ["Con ratón", "Solo izquierda", "Solo derecha", "Solo teclado"]
-const TOUCH_TEXT: String = "Arrastra un dedo para moverte y da un toque corto para lanzar.\n"
-const LEFT_TEXT: String = "WASD para moverte y espacio para lanzar. Esc es la pausa.\n"
-const RIGHT_TEXT: String = "Flechas para moverte e Intro para lanzar. Retroceso es la pausa.\n"
-const KEYS_TEXT: String = "WASD o flechas para moverte y espacio o Intro para lanzar. Esc es la pausa.\n"
+const HANDS: Array[String] = ["hands.both", "hands.left", "hands.right", "hands.finger"]
+const HANDS_WITH_KEYS: Array[String] = ["hands.mouse", "hands.left", "hands.right", "hands.keys"]
+const TOUCH_TEXT: String = "controls.help_touch"
+const KEYS_TEXTS: Dictionary[SettingsData.Hands, String] = {
+	SettingsData.Hands.LEFT: "controls.help_left",
+	SettingsData.Hands.RIGHT: "controls.help_right",
+	SettingsData.Hands.KEYS: "controls.help_keys",
+}
 const SAMPLE_MILLISECONDS: int = 60
-const REST_TEXT: String = "La vista gira y el guante absorbe por sí solos."
+const REST_TEXT: String = "controls.help_rest"
 
 ## If the game is played on the screen: then there are buttons on it.
 static var has_touch: bool = false
@@ -36,25 +38,25 @@ var _help: Label
 
 func _ready() -> void:
 	super()
-	add_title("Controles", 40)
+	add_title("settings.controls", 40)
 	hands_button = add_button("", _next_hands)
-	_hands_text = _name_row(hands_button, "Manos")
+	_hands_text = _name_row(hands_button, "controls.hands")
 	auto_button = add_button("", _toggle_auto)
-	_auto_text = _name_row(auto_button, "Lanzamiento automático")
-	_size_text = _add_slider(size_slider, "Botones")
+	_auto_text = _name_row(auto_button, "controls.auto_launch")
+	_size_text = _add_slider(size_slider, "controls.buttons")
 	# Side by side, or the screen would not be tall enough.
 	var pair: HBoxContainer = HBoxContainer.new()
 	pair.add_theme_constant_override(&"separation", GAP_OF_ROWS)
 	column.add_child(pair)
 	sides_button = _add_half(pair, _toggle_sides)
-	_sides_text = _name_row(sides_button, "Cambiar lados")
+	_sides_text = _name_row(sides_button, "controls.swap_sides")
 	vibration_button = _add_half(pair, _toggle_vibration)
-	_vibration_text = _name_row(vibration_button, "Vibración")
+	_vibration_text = _name_row(vibration_button, "controls.vibration")
 	for half: NeonButton in [sides_button, vibration_button] as Array[NeonButton]:
 		half.custom_minimum_size.x = 0.0
-	_sensitivity_text = _add_slider(sensitivity_slider, "Sensibilidad")
+	_sensitivity_text = _add_slider(sensitivity_slider, "controls.sensitivity")
 	_help = add_text("", 22, NeonTheme.DIM_TEXT)
-	add_button("Volver", go_back, NeonButton.PRIMARY)
+	add_button("common.back", go_back, NeonButton.PRIMARY)
 	_show_values()
 	size_slider.value_changed.connect(_on_size_changed)
 	sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
@@ -63,7 +65,7 @@ func _ready() -> void:
 func _show_values() -> void:
 	var data: SettingsData = Settings.data
 	var has_both: bool = not data.is_one_handed()
-	_hands_text.text = (HANDS if has_touch else HANDS_WITH_KEYS)[data.hands].to_upper()
+	_hands_text.text = (HANDS if has_touch else HANDS_WITH_KEYS)[data.hands]
 	_auto_text.text = _yes(data.auto_launch)
 	_size_text.text = _percent(data.button_scale)
 	_sides_text.text = _yes(data.swap_sides)
@@ -79,11 +81,7 @@ func _show_values() -> void:
 	_help.visible = not has_both
 	if has_both:
 		return
-	if has_touch:
-		_help.text = TOUCH_TEXT + REST_TEXT
-	else:
-		_help.text = {SettingsData.Hands.LEFT: LEFT_TEXT, SettingsData.Hands.RIGHT: RIGHT_TEXT,
-				SettingsData.Hands.KEYS: KEYS_TEXT}[data.hands] + REST_TEXT
+	_help.text = "%s\n%s" % [Texts.of(TOUCH_TEXT if has_touch else KEYS_TEXTS[data.hands]), Texts.of(REST_TEXT)]
 
 
 ## Turning it on gives a sample of it.

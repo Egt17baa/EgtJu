@@ -9,12 +9,13 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 **Estado:** versión 0.4.0, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
 
 - **Historia:** una campaña en tres capítulos, con mejoras a elegir, un jefe y dos finales. Dura entre 10 y 15 minutos y se guarda sola.
+- **Idioma y voces:** textos y voces en español o en inglés. Se cambia en el menú principal o en **Ajustes**, sin reiniciar. Las voces están hechas con IA de ElevenLabs.
 - **Modo infinito:** oleadas sin fin y un récord que batir en cada nivel de dificultad. Cada dos oleadas eliges una mejora, que dura hasta que acaba la partida. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
   - **Enemigos nuevos:** el Cazador (violeta) embiste en línea recta, el Escolta (verde) cubre a los demás con una cúpula y el Tirador (magenta) apunta desde lejos con una línea.
   - **Oleadas especiales:** gravedad baja, apagón parcial, lluvia de chatarra y enjambre.
   - **Demoledor:** un minijefe blindado que vuelve cada cinco oleadas. Arráncale las placas con piezas pesadas; sin ellas cambia de ataque y se cubre.
 
-> **Sin destripes:** `data/campaign_es.json` y `docs/historia-biblia.md` contienen la historia entera, con los finales, y el resto de `docs/` cuenta partes. No los abras si quieres descubrirla jugando.
+> **Sin destripes:** `data/campaign_es.json`, `data/campaign_en.json`, `assets/voices` y `docs/historia-biblia.md` contienen la historia entera, con los finales, y el resto de `docs/` cuenta partes. No los abras si quieres descubrirla jugando.
 
 ## Cómo se juega
 
@@ -194,6 +195,7 @@ Los shaders y muchos de los sonidos se generan con código de este repositorio. 
 - **Paredes, suelos y puertas:** [Modular SciFi MegaKit](https://quaternius.com/packs/modularscifimegakit.html), de Quaternius, con licencia CC0 1.0.
 - **Bidones, armarios, tuberías y demás objetos:** modelos de [Poly Haven](https://polyhaven.com), con licencia CC0 1.0.
 - **Arañazos, suciedad y desgaste:** superficies de [ambientCG](https://ambientcg.com), de Lennart Demes, con licencia CC0 1.0.
+- **Voces:** hechas con IA de [ElevenLabs](https://elevenlabs.io), con un plan de pago. No están bajo la AGPL, sino bajo los [términos de ese servicio](https://elevenlabs.io/terms-of-use): si compartes una versión tuya, léelos o quita `assets/voices` y `data/voice_lengths.json`.
 - **Letra:** [Chakra Petch](https://github.com/google/fonts/tree/main/ofl/chakrapetch), de Cadson Demak, con licencia [SIL Open Font License 1.1](https://openfontlicense.org).
 
 Todos menos la letra están modificados para Vórtice. El origen exacto y los cambios están en el `SOURCE.txt` de cada carpeta de `assets/`, y los créditos, también dentro del juego.
