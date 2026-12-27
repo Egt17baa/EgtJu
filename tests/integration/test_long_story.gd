@@ -287,6 +287,34 @@ func test_nobody_leaves_the_part_where_they_fight() -> void:
 	await _teardown()
 
 
+## All of it can be walked, up to its edge, and what falls falls there.
+func test_a_part_of_a_place_is_whole() -> void:
+	await _setup()
+	for id: StringName in [&"roof_1", &"roof_2", &"roof_3"] as Array[StringName]:
+		await _continue_at(id)
+		await _ticks(4)
+		var outline: PackedVector2Array = _place().area(_campaign.model.current()["area"])
+		var middle: Vector2 = Vector2.ZERO
+		for corner: Vector2 in outline:
+			middle += corner / outline.size()
+		for i: int in outline.size():
+			var edge: Vector2 = (outline[i] + outline[(i + 1) % outline.size()]) / 2.0
+			var inner: Vector2 = edge.move_toward(middle, 1.5)
+			var outer: Vector2 = edge.move_toward(middle, -3.0)
+			var line: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(Vector3(inner.x, 1.0, inner.y), Vector3(outer.x, 1.0, outer.y), Level.LAYER_BARRIER)
+			line.hit_from_inside = true
+			var hit: Dictionary = _place().get_world_3d().direct_space_state.intersect_ray(line)
+			check(not hit.is_empty(), "%s: closed at %s" % [id, edge])
+			if not hit.is_empty():
+				check_near((hit["position"] as Vector3).distance_to(Vector3(inner.x, 1.0, inner.y)), 1.5, 0.3, "%s: the wall is at its edge, %s" % [id, edge])
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 3
+		for i: int in 200:
+			var at: Vector3 = _place().random_point(rng, 1.0)
+			check(Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), outline), "%s: %s is in it" % [id, at])
+	await _teardown()
+
+
 # ---- What a shot points at
 
 func test_a_shot_points_at_each_thing() -> void:

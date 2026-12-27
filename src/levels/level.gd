@@ -64,6 +64,7 @@ var _gathered: Curve2D
 var _gathered_walls: StaticBody3D
 ## A point within it, from where the rest of it is reached: the start may be out of it.
 var _gathered_from: Vector2 = Vector2.ZERO
+var _gathered_box: Rect2 = Rect2()
 ## The squares of the floor that can be reached from the start.
 var _reached: Dictionary[Vector2i, bool] = {}
 
@@ -124,12 +125,14 @@ func player_start() -> Transform3D:
 
 
 func random_point(rng: RandomNumberGenerator, margin: float, clearance: float = OBSTACLE_CLEARANCE) -> Vector3:
+	var box: Rect2 = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z) if _gathered == null else _gathered_box
 	for attempt: int in POINT_ATTEMPTS:
-		var point: Vector3 = Vector3(rng.randf_range(bounds.position.x, bounds.end.x), 0.0,
-				rng.randf_range(bounds.position.z, bounds.end.z))
+		var point: Vector3 = Vector3(rng.randf_range(box.position.x, box.end.x), 0.0, rng.randf_range(box.position.y, box.end.y))
 		if _is_free(point, margin, clearance):
 			return point
 	# With so little luck, any place that is known to be good.
+	if _gathered != null:
+		return Vector3(_gathered_from.x, 0.0, _gathered_from.y)
 	return debris_spawns[rng.randi() % debris_spawns.size()].position
 
 
@@ -194,6 +197,7 @@ func gather_in(id: StringName) -> void:
 		_gathered_walls = null
 	if not outline.is_empty():
 		_gathered_from = _middle_of(outline)
+		_gathered_box = _box_of(outline)
 		_gathered_walls = _add_body(LAYER_BARRIER, "GatheredLimits")
 		_add_walls(_gathered_walls, outline)
 
@@ -255,6 +259,13 @@ static func _middle_of(outline: PackedVector2Array) -> Vector2:
 	return best
 
 
+static func _box_of(outline: PackedVector2Array) -> Rect2:
+	var box: Rect2 = Rect2(outline[0], Vector2.ZERO)
+	for corner: Vector2 in outline:
+		box = box.expand(corner)
+	return box
+
+
 ## An outline, to know how far its edge is.
 static func _closed(outline: PackedVector2Array) -> Curve2D:
 	var curve: Curve2D = Curve2D.new()
@@ -274,7 +285,7 @@ static func _distance_in(outline: Curve2D, ground: Vector2) -> float:
 ## Invisible walls around an outline, out of it.
 func _add_walls(body: StaticBody3D, outline: PackedVector2Array) -> void:
 	const THICK: float = 2.0
-	var out: float = 1.0 if Geometry2D.is_polygon_clockwise(outline) else -1.0
+	var out: float = -1.0 if Geometry2D.is_polygon_clockwise(outline) else 1.0
 	for i: int in outline.size():
 		var a: Vector2 = outline[i]
 		var b: Vector2 = outline[(i + 1) % outline.size()]
