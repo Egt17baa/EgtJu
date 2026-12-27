@@ -281,24 +281,26 @@ def _arms(m):
 
 def pistons(m, places, thick):
     """Those that push each arm, at these two x. From its shortest to its longest there is almost a meter while it walks, looks around or is
-    hit, so they have three stages: with two, the rod left its sleeve."""
+    hit: no rod is as long as that without coming out of one of the ends of its sleeve, so each one goes from bone to bone."""
     more = {"piece": "arm_*"}
     way = np.array([0.0, -0.34, 0.185]) / np.hypot(0.34, 0.185)
     for side, x in zip((2, 1), places):
+        sleeve, rod = "*-PistonArm%da" % side, "*-PistonArm%db" % side
         mouth = np.array([x, 0.68, 0.545])
-        m.rod(np.array([(x, 1.02, 0.36), (x, 0.97, 0.386), (x, 0.7, 0.533), mouth]), np.array([thick, thick, thick, 0.05]), "*-PistonArm%da" % side, "gun",
+        m.rod(np.array([(x, 1.02, 0.36), (x, 0.97, 0.386), (x, 0.7, 0.533), mouth]), np.array([thick, thick, thick, 0.05]), sleeve, "gun",
               sides=10, ribs=(0.004, 0.11), **more)
-        m.rod([mouth - way * 0.02, mouth + way * 0.24, mouth + way * 0.245, mouth + way * 0.27], np.array([0.041, 0.041, 0.047, 0.047]), "*-PistonArm%da" % side, "gun", sides=10, **more)
-        m.rod([mouth - way * 0.25, (x, 0.42, 0.685)], 0.03, "*-PistonArm%db" % side, "steel", **more)
-        m.rod([(x - 0.05, 0.42, 0.685), (x + 0.05, 0.42, 0.685)], 0.055, "*-PistonArm%db" % side, "gun", sides=10, **more)
+        m.rod([mouth - way * 0.02, mouth + way * 0.17, mouth + way * 0.175, mouth + way * 0.2], np.array([0.041, 0.041, 0.047, 0.047]), sleeve, "gun", sides=10, **more)
+        m.link([mouth - way * 0.22, (x, 0.42, 0.685)], 0.03, sleeve, rod, 1, "steel", **more)
+        m.rod([(x - 0.05, 0.42, 0.685), (x + 0.05, 0.42, 0.685)], 0.055, rod, "gun", sides=10, **more)
 
 
 def hinges(m):
-    """What holds each shield to its hand: it turns on two balls."""
+    """What holds each shield to its hand: two hoses, as there are up to 0.4 m between both when it looks around."""
     for x in (0.985, 1.535):
-        m.rod([(x, 0.2, 0.62), (x, 0.52, 0.66)], 0.048, "*-Hand", "gun", sides=10, ribs=(0.004, 0.09), piece="arm_*")
-        m.rod([(x, 0.5, 0.658), (x, 0.82, 0.76)], 0.027, "*-Shield", "steel", piece="shield_*")
-        m.rod([(x, 0.445, 0.65), (x, 0.47, 0.653), (x, 0.51, 0.658), (x, 0.55, 0.663), (x, 0.575, 0.666)], np.array([0.03, 0.056, 0.066, 0.056, 0.03]), "*-Shield", "gun", sides=8, piece="shield_*")
+        m.rod([(x, 0.2, 0.62), (x, 0.4, 0.646), (x, 0.405, 0.647), (x, 0.44, 0.652)], np.array([0.05, 0.05, 0.062, 0.062]), "*-Hand", "gun", sides=10, piece="arm_*")
+        m.link([(x, 0.38, 0.643), (x, 0.45, 0.653), (x, 0.62, 0.697), (x, 0.68, 0.716)], np.array([0.048, 0.046, 0.046, 0.044]), "*-Hand", "*-Shield", 2, "rubber",
+               sides=10, ribs=(0.011, 0.03), piece="arm_*")
+        m.rod([(x, 0.61, 0.694), (x, 0.65, 0.707), (x, 0.655, 0.708), (x, 0.82, 0.76)], np.array([0.06, 0.06, 0.03, 0.03]), "*-Shield", "gun", sides=10, piece="shield_*")
 
 
 def _shields(m):
