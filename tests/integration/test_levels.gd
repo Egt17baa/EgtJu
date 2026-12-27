@@ -2,7 +2,7 @@ extends TestCase
 ## What every level of the campaign has to be: with room for everybody, without traps,
 ## with the shots of the story and light enough for a phone.
 
-const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar"]
+const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar", &"plaza"]
 ## The scene has to leave room for the characters: the budget of a view is 300 and 500,000.
 const MAX_SURFACES: int = 100
 const MAX_TRIANGLES: int = 340_000
@@ -276,7 +276,7 @@ func test_only_the_floor_is_lit_as_a_floor() -> void:
 					continue
 				var is_floor: bool = FileAccess.get_file_as_string(material.resource_path).contains("room_floor.gdshader")
 				floors += 1 if is_floor else 0
-				check_eq(material.shader in Look.FLOOR_SHADERS, is_floor,
+				check_eq(Look.is_floor(material), is_floor,
 						"%s: %s" % [title, material.resource_path.get_file()])
 			check(floors > 0, "%s has a floor" % title)
 			_teardown()

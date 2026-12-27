@@ -1,16 +1,13 @@
 extends Node3D
 ## Development aid: a level with the characters in it, seen from fixed cameras. It is how
 ## the look of the game is judged and measured. Arguments, after --:
-## --level=reactor|cargo_deck|dock|outside|hangar --quality=low|medium|high --shot=FILE.png --shot-after=SECONDS
+## --level=reactor|cargo_deck|dock|outside|hangar|plaza --quality=low|medium|high --shot=FILE.png --shot-after=SECONDS
 ## --cast=no leaves the room alone, to measure it,
 ## and what to look at: --view=NUMBER, --at=X,Y,Z --to=X,Y,Z, or --framing=ID --ending=close|release
 ## for a shot of the story.
 
-const PLAYER: PackedScene = preload("res://assets/godot_tps_demo/player.glb")
-const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
+const ROBOT: PackedScene = Walker.ROBOT
 const PROPS: PackedScene = preload("res://assets/polyhaven/debris.glb")
-## The model of the player is bigger than a person.
-const PLAYER_SCALE: float = 0.8
 ## In the reactor room. In the other levels, the player is at the start.
 const PLAYER_AT: Vector3 = Vector3(0.0, 0.0, 17.0)
 ## Where the enemy shot is, from the player.
@@ -52,6 +49,15 @@ const VIEWS: Dictionary[StringName, Array] = {
 	],
 	&"outside": [
 		[Vector3(0.0, 3.0, 6.0), Vector3(0.0, 2.0, 0.0)],
+	],
+	&"plaza": [
+		[Vector3(1.1, 3.1, 28.9), Vector3(1.1, 2.7, 23.0)],
+		[Vector3(-20.0, 3.1, 24.0), Vector3(8.0, 2.6, -10.0)],
+		[Vector3(20.0, 3.1, -24.0), Vector3(-10.0, 2.6, 8.0)],
+		[Vector3(5.0, 3.0, -20.0), Vector3(0.0, 2.6, -32.0)],
+		[Vector3(6.0, 3.0, 8.0), Vector3(16.0, 1.4, -3.0)],
+		[Vector3(-7.0, 2.6, 19.0), Vector3(-14.0, 2.2, 13.0)],
+		[Vector3(0.0, 13.0, 30.0), Vector3(0.0, 1.0, -8.0)],
 	],
 	&"reactor": [
 		[Vector3(1.35, 4.02, 23.42), Vector3(1.35, 3.0, 17.0)],
@@ -134,12 +140,10 @@ func _add_cast(is_reactor: bool) -> void:
 
 
 func _add_player(at: Transform3D) -> void:
-	var player: Node3D = PLAYER.instantiate()
+	var player: Player = Player.new()
 	add_child(player)
-	# The model looks at +Z.
-	player.transform = at.rotated_local(Vector3.UP, PI).scaled_local(Vector3.ONE * PLAYER_SCALE)
-	player.add_child(Look.contact_shadow(Vector2.ONE * 1.5))
-	_play(player, &"Idle-cycle")
+	player.look_yaw = at.basis.get_euler().y
+	player.teleport(at.origin)
 
 
 func _point(text: String) -> Vector3:
@@ -151,6 +155,17 @@ func _add_robot(at: Vector3) -> void:
 	var robot: Node3D = ROBOT.instantiate()
 	add_child(robot)
 	robot.look_at_from_position(at, _player_at, Vector3.UP, true)
+	# As the ones that fight.
+	var skeleton: Skeleton3D = robot.get_node(^"Armature/Skeleton3D")
+	for part: Node in skeleton.get_children():
+		if part is MeshInstance3D:
+			part.free()
+	var body: MeshInstance3D = MeshInstance3D.new()
+	body.mesh = Walker.MESH
+	body.lod_bias = Enemy.LOD_BIAS
+	skeleton.add_child(body)
+	body.skeleton = ^".."
+	body.set_instance_shader_parameter(&"power", 1.0)
 	robot.add_child(Look.contact_shadow(Vector2(3.6, 3.0)))
 	_play(robot, &"Idle-cycle")
 
