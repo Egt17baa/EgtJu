@@ -4,8 +4,8 @@ extends InputSource
 ## in a pause nor in a menu.
 ##
 ## With one hand it is only the keyboard, or half a gamepad: WASD and the space bar, or the
-## arrows and Enter, and the mouse is let go. Both sets work, whichever hand it is. The rest
-## is up to Assist.
+## arrows and Enter, and the mouse is let go: its arrow is only seen if it moves. Both sets
+## work, whichever hand it is. The rest is up to Assist.
 
 const RADIANS_PER_PIXEL: float = 0.0022
 ## Turn speed with the right stick fully pushed, in radians per second.
@@ -23,8 +23,12 @@ const STICK_AXES: Array[JoyAxis] = [
 	JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y,
 ]
 const MAX_GAMEPADS: int = 8
+## With one hand, the arrow is seen for so long after the mouse moves, in real seconds, and it takes so many pixels: a
+## table that shakes is not a hand.
+const ARROW_SECONDS: float = 2.0
+const ARROW_PIXELS: float = 2.0
 
-## If the mouse is for aiming, when there is no pause.
+## If someone is playing, when there is no pause: with two hands, the mouse is for aiming.
 var captures_mouse: bool = true:
 	set(value):
 		captures_mouse = value
@@ -34,6 +38,9 @@ var captures_mouse: bool = true:
 ## Last physics tick in which a press from before the reset still counts as "just
 ## pressed": the engine assigns each press to the tick after it.
 var _reset_tick: int = -1
+var _arrow_left: float = 0.0
+## The window has been away: the first click in it captures the mouse again, in case the system had let it go.
+var _was_away: bool = false
 
 
 func _ready() -> void:
@@ -46,20 +53,38 @@ func _exit_tree() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_set_mouse(Input.MOUSE_MODE_VISIBLE)
 	elif what == NOTIFICATION_UNPAUSED:
 		_apply_mouse()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready():
+		_was_away = true
+		if not get_tree().paused:
+			_apply_mouse(true)
 
 
 ## The stick turns the camera on every frame, like the mouse, and not in steps.
 func _process(delta: float) -> void:
 	super(delta)
 	if is_one_handed:
+		if _arrow_left > 0.0:
+			_arrow_left -= RealTime.of(delta)
+			if _arrow_left <= 0.0:
+				_apply_mouse()
 		return
 	var stick: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_down", &"look_up")
 	# Squared, for fine aiming near the center of the stick.
 	# In real time, as the mouse: slow motion must not slow down the aim.
 	_add_look(stick * stick.length() * STICK_LOOK_SPEED * RealTime.of(delta))
+
+
+func _input(event: InputEvent) -> void:
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null and is_one_handed and motion.screen_relative.length() >= ARROW_PIXELS:
+		_arrow_left = ARROW_SECONDS
+		_apply_mouse()
+	elif _was_away and event is InputEventMouseButton and event.is_pressed():
+		_was_away = false
+		_apply_mouse(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -110,8 +135,21 @@ func reset() -> void:
 	_restore_sticks.call_deferred()
 
 
-func _apply_mouse() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captures_mouse and not is_one_handed else Input.MOUSE_MODE_VISIBLE
+## again: also if the engine believes that it is already so, because then it would do nothing.
+func _apply_mouse(again: bool = false) -> void:
+	var mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
+	if captures_mouse and not is_one_handed:
+		mode = Input.MOUSE_MODE_CAPTURED
+	elif captures_mouse and _arrow_left <= 0.0:
+		mode = Input.MOUSE_MODE_HIDDEN
+	if again and mode == Input.MOUSE_MODE_CAPTURED:
+		_set_mouse(Input.MOUSE_MODE_VISIBLE)
+	_set_mouse(mode)
+
+
+## Alone, so that the tests can see it: without a screen the engine keeps none of it.
+func _set_mouse(mode: Input.MouseMode) -> void:
+	Input.mouse_mode = mode
 
 
 ## A stick held still sends no events, so after a reset its actions would stay

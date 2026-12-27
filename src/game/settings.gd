@@ -19,6 +19,7 @@ const SHADOW_SIZES: Array[int] = [1024, 2048, 4096]
 const MULTISAMPLING: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X]
 const SCREEN_SPACE_AA: Array[Viewport.ScreenSpaceAA] = [Viewport.SCREEN_SPACE_AA_DISABLED,
 		Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_DISABLED]
+const FULL_MODES: Array[Window.Mode] = [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
 ## Loudest that everything together can be.
 const CEILING_DB: float = -0.5
 
@@ -31,8 +32,29 @@ var view_share: float = 1.0:
 		view_share = value
 		_scale_view()
 
+## What follows is only for a computer: a phone draws as it always did.
+var is_pc: bool = not OS.has_feature("mobile")
+## Someone is playing, and not a bot nor a tool, which must go as fast as they can. Main says it.
+var is_paced: bool = false:
+	set(value):
+		if is_pc and value != is_paced:
+			is_paced = value
+			_pace()
+			_fill_screen()
+## Almost nothing moves: a menu, or the pause.
+var is_still: bool = false:
+	set(value):
+		if value != is_still:
+			is_still = value
+			_pace()
+
 var _unsaved_time: float = -1.0
 var _in_background: bool = false
+var _resolution: AutoResolution = AutoResolution.new()
+## When the last frame began, in microseconds. Negative if it does not count.
+var _last_frame: int = -1
+## The frames a second that the automatic resolution wants.
+var _goal: float = FramePace.DEFAULT
 
 
 func _ready() -> void:
@@ -44,6 +66,9 @@ func _ready() -> void:
 	limiter.ceiling_db = CEILING_DB
 	AudioServer.add_bus_effect(0, limiter)
 	get_tree().process_frame.connect(_let_audio_finish)
+	if is_pc:
+		# The engine has a shortcut of its own, which nobody would remember the next time: see _input().
+		get_tree().root.fullscreen_shortcut_enabled = false
 	_apply_engine()
 
 
@@ -51,6 +76,16 @@ func _process(delta: float) -> void:
 	_unsaved_time -= RealTime.of(delta)
 	if _unsaved_time <= 0.0:
 		save_file()
+
+
+## F11, or Alt and Enter.
+func _input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if is_paced and key != null and key.pressed and not key.echo \
+			and (key.keycode == KEY_F11 or key.is_action(&"ui_toggle_fullscreen", true)):
+		get_viewport().set_input_as_handled()
+		data.full_screen = not data.full_screen
+		apply()
 
 
 func _notification(what: int) -> void:
@@ -61,9 +96,11 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		_in_background = true
 		_apply_volume()
+		_pace()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
 		_in_background = false
 		_apply_volume()
+		_pace()
 
 
 ## Makes the current values effective, and saves them soon.
@@ -105,7 +142,11 @@ func _let_audio_finish() -> void:
 
 func _apply_engine() -> void:
 	var root: Window = get_tree().root
+	if _resolution.most != RENDER_SCALES[data.quality] or not data.auto_resolution:
+		_resolution.start(RENDER_SCALES[data.quality])
 	_scale_view()
+	_pace()
+	_fill_screen()
 	root.msaa_3d = MULTISAMPLING[data.quality]
 	root.screen_space_aa = SCREEN_SPACE_AA[data.quality]
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[data.quality], true)
@@ -114,7 +155,57 @@ func _apply_engine() -> void:
 
 
 func _scale_view() -> void:
-	get_tree().root.scaling_3d_scale = RENDER_SCALES[data.quality] * view_share
+	get_tree().root.scaling_3d_scale = _resolution.scale * view_share
+
+
+## How many frames a second, and if somebody has to look at how long they take.
+func _pace() -> void:
+	if not is_pc or not is_inside_tree():
+		return
+	var measures: bool = is_paced and data.auto_resolution and not _in_background and not is_still
+	if measures != get_tree().process_frame.is_connected(_measure_frame):
+		if measures:
+			get_tree().process_frame.connect(_measure_frame)
+		else:
+			get_tree().process_frame.disconnect(_measure_frame)
+	_last_frame = -1
+	_resolution.forget()
+	if not is_paced:
+		Engine.max_fps = 0
+		return
+	var refresh: float = DisplayServer.screen_get_refresh_rate(get_window().current_screen)
+	var wanted: int = data.frame_limit
+	if _in_background:
+		wanted = FramePace.AWAY
+	elif is_still:
+		wanted = FramePace.STILL
+	Engine.max_fps = FramePace.limit(wanted, refresh)
+	_goal = FramePace.goal(data.frame_limit, refresh)
+
+
+## Without borders, at the size of the screen. A window that the player made larger or smaller stays as it is.
+func _fill_screen() -> void:
+	if not is_paced or not is_inside_tree():
+		return
+	var mode: Window.Mode = _mode()
+	if mode != Window.MODE_MINIMIZED and (mode in FULL_MODES) != data.full_screen:
+		_set_mode(Window.MODE_FULLSCREEN if data.full_screen else Window.MODE_WINDOWED)
+
+
+func _mode() -> Window.Mode:
+	return get_window().mode
+
+
+## Alone, as the one before, so that the tests can see it: without a screen there is no window.
+func _set_mode(mode: Window.Mode) -> void:
+	get_window().mode = mode
+
+
+func _measure_frame() -> void:
+	var now: int = Time.get_ticks_usec()
+	if _last_frame >= 0 and _resolution.add((now - _last_frame) / 1e6, 1.0 / _goal):
+		_scale_view()
+	_last_frame = now
 
 
 ## Alone, so that the tests can see it: without a screen the engine keeps none of it.

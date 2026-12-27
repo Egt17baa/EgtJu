@@ -33,6 +33,7 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 | Seguir leyendo | Toca la pantalla | Clic izquierdo, Intro o espacio | A |
 | Saltar una escena o conversación | Botón SALTAR | Tab, o el botón SALTAR | Y |
 | Pausa y ajustes | Botón o gesto de volver atrás | Esc | Start |
+| Pantalla completa o ventana | | F11, o Alt e Intro | |
 
 En Android el mando solo sirve para los menús y los textos: se juega con la pantalla táctil.
 
@@ -53,9 +54,9 @@ El juego la pregunta al empezar una partida nueva y al entrar en el modo infinit
 - Si pierdes dos veces seguidas el mismo combate, puedes bajarla ahí mismo. Nunca baja sola.
 - La sobrecarga de tu vórtice hiere igual en todos.
 
-### Con una sola mano
+### Con una sola mano, o sin ratón
 
-Antes de la primera partida el juego pregunta si vas a jugar con las dos manos, solo con la izquierda o solo con la derecha. Con una sola, la vista gira y el guante absorbe por sí solos, y tú te mueves y lanzas:
+Antes de la primera partida el juego pregunta cómo vas a jugar: con las dos manos, solo con la izquierda o solo con la derecha. En Windows hay una respuesta más, **Solo teclado**, pensada para un portátil sin ratón: valen las teclas de las dos manos. Menos con las dos manos en el móvil o con ratón, la vista gira y el guante absorbe por sí solos, y tú te mueves y lanzas:
 
 | Acción | Android, un dedo | Windows, mano izquierda | Windows, mano derecha |
 |---|---|---|---|
@@ -69,12 +70,18 @@ Antes de la primera partida el juego pregunta si vas a jugar con las dos manos, 
 
 En **Ajustes** cambias la [dificultad](#dificultad), la calidad y los volúmenes, y reduces los destellos. En **Ajustes > Controles**, según con qué juegues:
 
-- **Manos**: las dos, solo la izquierda o solo la derecha.
-- **Lanzamiento automático**: el guante lanza por sí solo cuando tienes un enemigo a tiro. También con las dos manos.
+- **Manos**: las dos, solo la izquierda o solo la derecha. En Windows, con ratón, solo el teclado o una de las dos.
+- **Lanzamiento automático**: el guante lanza por sí solo cuando tienes un enemigo a tiro. También con las dos manos. El juego lo pregunta antes de la primera partida.
 - **Botones**: su tamaño en la pantalla, del 80 al 150 %.
 - **Cambiar lados**: los botones a la izquierda y el movimiento a la derecha.
 - **Vibración** del móvil. Está apagada hasta que digas que sí.
 - **Sensibilidad** al mirar.
+
+En Windows, en **Ajustes > Pantalla**:
+
+- **Pantalla completa**, o en una ventana.
+- **Límite de fotogramas**: 30, 60, 120 o sin límite. Con menos, el ordenador trabaja y se calienta menos.
+- **Resolución automática**: si el juego va lento, la imagen baja un poco de resolución. Los textos no cambian. Viene encendida si la gráfica es la del procesador.
 
 Todo se puede cambiar también desde la pausa. El entrenamiento se salta desde ahí.
 

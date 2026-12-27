@@ -60,12 +60,12 @@ func test_the_tutorial_teaches_everything_in_order() -> void:
 		for goal: Dictionary in step["goals"] as Array:
 			_check_fields(goal, ["id", "amount", "intro", "text", "touch", "desktop", "done"],
 					["touch_swapped", "one_hand", "one_finger", "keys_left", "keys_right"], "goal")
-			for controls: String in ["touch", "desktop", "touch_swapped", "one_finger", "keys_left", "keys_right"]:
+			for controls: String in ["touch", "desktop", "touch_swapped", "one_finger", "keys_left", "keys_right", "keys"]:
 				if controls in ["one_finger", "keys_left", "keys_right"]:
 					check(goal.has(controls) or goal.has("one_hand"), "%s with %s" % [goal["id"], controls])
 				var hint: String = DialogueScript.hint(goal, controls)
 				check(not hint.is_empty(), "%s with %s" % [goal["id"], controls])
-				if controls in ["one_finger", "keys_left", "keys_right"]:
+				if controls in ["one_finger", "keys_left", "keys_right", "keys"]:
 					for word: String in ["ABSORBER", "LANZAR", "ratón", "clic", "stick", "pulgar", "Mantén"]:
 						check(not hint.contains(word), "%s with %s: %s" % [goal["id"], controls, hint])
 			check(float(goal["amount"]) > 0.0, "something to do")
@@ -290,3 +290,11 @@ func _check_fields(d: Dictionary, required: Array, optional: Array, where: Strin
 		check(d.has(key), "%s lacks %s" % [where, key])
 	for key: String in d:
 		check(key in required or key in optional, "%s has an unknown field %s" % [where, key])
+
+
+## Both sets of keys at once, from what is said to each hand.
+func test_only_the_keyboard_is_told_about_both_sets() -> void:
+	check_eq(DialogueScript.hint({"keys_left": "Pulsa espacio", "keys_right": "Pulsa Intro"}, "keys"), "Pulsa espacio o Intro")
+	check_eq(DialogueScript.hint({"keys_left": "Teclas WASD", "keys_right": "Flechas"}, "keys"), "Teclas WASD o flechas")
+	check_eq(DialogueScript.hint({"one_hand": "Acércate"}, "keys"), "Acércate")
+	check_eq(DialogueScript.hint({"one_hand": "Acércate", "keys": "Otra cosa"}, "keys"), "Otra cosa")
