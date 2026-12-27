@@ -1,8 +1,8 @@
 class_name EndlessDirector
 extends Node
 ## What the endless mode has besides its waves: the upgrades, which a run begins without, and
-## the way through the ship. Every two or three waves the run goes on in the next place of PLACES
-## that is open and, after the last one, round again.
+## the way through the ship. In each place there is a door, always open: whoever stands in its
+## light goes on in the next place of PLACES that is open and, after the last one, round again.
 ## It listens to the session, which knows nothing about it.
 
 ## Somebody has the menu in front, or has just answered.
@@ -47,6 +47,14 @@ const FRAMES_AFTER: int = 8
 ## The place is still being loaded: it waits so long with the way open, and no longer.
 const LOAD_PATIENCE: float = 6.0
 const WAY_NAME: String = "endless.way"
+## Of the light of the door: how wide, how long one has to stand in it, and how far from where the
+## player appears, at least, so that nobody goes in by chance.
+const DOOR_RADIUS: float = 1.8
+const DOOR_SECONDS: float = 0.8
+const DOOR_DISTANCE: float = 12.0
+const DOOR_NAME: String = "endless.door"
+const DOOR_ADVICE: String = "endless.door_note"
+const DOOR_NOTE_SECONDS: float = 4.0
 
 ## After the last enemy, so that its end is seen. The break is longer.
 const OFFER_SECONDS: float = 1.0
@@ -83,6 +91,8 @@ var answers_alone: bool = false
 var events: WaveEvents = WaveEvents.new()
 ## Goes over the HUD and under the menus.
 var curtain: ColorRect = ColorRect.new()
+## Where one goes on to another place, and the name of that place over it.
+var door: GoalMark = GoalMark.new()
 ## Of the story. Without it, only what is no secret is open.
 var data: CampaignData
 ## PLACES, but for the tests.
@@ -100,6 +110,9 @@ var _time: float = 0.0
 var _frames: int = 0
 var _is_next_ready: bool = false
 var _sign: Label
+var _door_sign: Label3D = Label3D.new()
+## As soon as the ground of the place is known.
+var _is_door_due: bool = false
 ## The kinds of this run that have been told, and those that wait to be.
 var _met: Array[StringName] = []
 var _waiting: Array[StringName] = []
@@ -114,6 +127,8 @@ func _ready() -> void:
 	menu.chosen.connect(_on_chosen)
 	events.session = session
 	add_child(events)
+	add_child(door)
+	_hang_the_sign()
 	_hang_curtain()
 	session.wave_started.connect(_on_wave_started)
 	session.wave_cleared.connect(_on_wave_cleared)
@@ -145,6 +160,7 @@ func begin() -> void:
 ## Nothing of the run remains: what comes next is something else, maybe the story.
 func leave() -> void:
 	_stop_crossing()
+	_close_the_door()
 	stop = 0
 	events.settle(1.0, 1.0)
 	session.spawner.weights = DebrisSpawner.WEIGHTS
@@ -195,6 +211,7 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_tell()
+	_watch_the_door(delta)
 	if _offer_in <= 0.0 or session.is_over:
 		return
 	_offer_in -= delta
@@ -217,9 +234,6 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 
 ## In place of the banner of the wave.
 func _on_wave_started(_n: int) -> void:
-	if session.is_endless and WaveDirector.ends_a_place(session.director.wave) and open_places().size() > 1:
-		# The next place is loaded during the fight.
-		Place.prepare(place_at(stop + 1)["id"], true)
 	var event: StringName = session.director.event
 	if session.is_endless and session.director.has_events and WaveDirector.is_boss_wave(session.director.wave):
 		hud.announce(BOSS_NAME, BOSS_ADVICE, EVENT_SECONDS)
@@ -237,23 +251,19 @@ func _tell() -> void:
 
 func _on_wave_cleared(wave: int) -> void:
 	session.health.heal(upgrades.value(&"repair"))
-	if WaveDirector.gives_upgrade(wave) or WaveDirector.ends_a_place(wave):
+	if WaveDirector.gives_upgrade(wave):
 		_offer_in = OFFER_SECONDS
+	elif wave == 1 and door.visible:
+		hud.announce(DOOR_NAME, DOOR_ADVICE, DOOR_NOTE_SECONDS)
 
 
-## An upgrade, if it is time for one, and then the way to another place, if it is time for that.
 func _offer() -> void:
-	if not WaveDirector.gives_upgrade(session.director.cleared):
-		_open_the_way()
-		return
 	var offer: Array[StringName] = upgrades.offer(_rng)
 	if offer.is_empty():
 		session.health.heal(SPARE_HEALTH)
 		hud.announce(Texts.of("endless.spare_health", {"health": Texts.number(SPARE_HEALTH)}), "endless.spare_health_note")
-		_open_the_way()
 	elif answers_alone:
 		_take(offer[0])
-		_open_the_way()
 	else:
 		session.hold(true)
 		menu.present(offer, upgrades, [], "endless.wave_cleared", {"wave": session.director.wave})
@@ -264,14 +274,75 @@ func _on_chosen(id: StringName) -> void:
 	_take(id)
 	menu.close()
 	session.hold(false)
-	_open_the_way()
 	changed.emit()
 
 
-## To the next place, if the wave was the last one of this one.
-func _open_the_way() -> void:
-	if not WaveDirector.ends_a_place(session.director.cleared) or open_places().size() < 2:
+## Far from where the player appears, and by one of the ways in of the place.
+func _open_the_door() -> void:
+	_close_the_door()
+	if open_places().size() < 2:
 		return
+	var start: Vector3 = session.arena.player_start().origin
+	var far: Callable = func(at: Vector3) -> float: return Vector2(at.x - start.x, at.z - start.z).length()
+	var is_far: Callable = func(at: Vector3) -> bool: return far.call(at) >= DOOR_DISTANCE
+	var spots: Array[Vector3] = []
+	for way: Vector3 in session.arena.doors():
+		spots.append(session.ground().nearest(Vector3(way.x, 0.0, way.z)))
+	spots = spots.filter(is_far)
+	if spots.is_empty():
+		# Without a way in, or all of them too near: anywhere else that can be walked to.
+		for at: Vector3 in session.ground().free_places:
+			if is_far.call(at):
+				spots.append(at)
+	if spots.is_empty():
+		return
+	var spot: Vector3 = spots[_rng.randi() % spots.size()]
+	door.present(spot, DOOR_RADIUS)
+	door.position.y += session.arena.floor_height(spot)
+	# Loaded while they fight, so that going in takes nothing.
+	var next: Dictionary = place_at(stop + 1)
+	_door_sign.text = next["name"]
+	Place.prepare(next["id"], true)
+
+
+func _close_the_door() -> void:
+	_is_door_due = false
+	if door.visible:
+		door.stop()
+		hud.goal = Vector3.INF
+
+
+## It fills up while the player stands in it, and empties itself if they leave.
+func _watch_the_door(delta: float) -> void:
+	if _is_door_due and session.is_endless and session.is_place_ready():
+		_open_the_door()
+	if not door.visible or session.is_over or crossing != Crossing.NONE:
+		return
+	hud.goal = door.position + Vector3.UP * 1.5
+	var is_in: bool = door.covers(session.player.global_position) and _offer_in <= 0.0
+	var before: float = door.progress
+	var now: float = move_toward(before, 1.0 if is_in else 0.0, delta / DOOR_SECONDS)
+	if now != before:
+		door.progress = now
+	if now >= 1.0:
+		_open_the_way()
+
+
+func _hang_the_sign() -> void:
+	_door_sign.font = NeonTheme.get_theme().default_font
+	_door_sign.font_size = 96
+	_door_sign.outline_size = 36
+	_door_sign.outline_modulate = Color(0.0, 0.12, 0.2, 0.95)
+	_door_sign.modulate = Color.WHITE
+	_door_sign.pixel_size = 0.009
+	_door_sign.uppercase = true
+	_door_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_door_sign.position = Vector3.UP * 3.4
+	door.add_child(_door_sign)
+
+
+## To the next place.
+func _open_the_way() -> void:
 	var next: Dictionary = place_at(stop + 1)
 	Place.prepare(next["id"], true)
 	session.is_crossing = true
@@ -284,7 +355,14 @@ func _open_the_way() -> void:
 
 ## In the dark: everything is that of the next place.
 func _go_on() -> void:
+	_close_the_door()
 	stop += 1
+	# Whoever is left waits for them there.
+	var left: Array[StringName] = []
+	for enemy: Enemy in session.enemies:
+		if is_instance_valid(enemy) and enemy.health > 0.0:
+			left.append(enemy.kind)
+	session.director.bring_back(left)
 	session.spawner.weights = DEBRIS[_visit() % DEBRIS.size()]
 	session.cross_to(place_at(stop)["id"])
 	_settle()
@@ -308,6 +386,8 @@ func _settle() -> void:
 	session.arrivals.open_doors(session.arena.doors(), session.director.run_seed, _visit())
 	session.director.allowed.assign(place["kinds"])
 	session.director.suited = _suited(place)
+	_close_the_door()
+	_is_door_due = true
 
 
 ## Of the special waves of a place, those that it has on this visit: not the ones of the last

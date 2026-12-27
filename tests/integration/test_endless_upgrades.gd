@@ -38,7 +38,7 @@ func test_every_other_wave_gives_one_of_three() -> void:
 	check_eq(_endless.upgrades.level(id), 1)
 	check(not _endless.menu.visible and not tree.paused and (_main.get_node("UI/Hud") as Hud).visible, "and it goes on")
 	check(_session.enemies.is_empty(), "with some time left")
-	await _until(func() -> bool: return _session.director.wave == 3, 500)
+	await _until(func() -> bool: return _session.director.wave == 3, 200)
 	_teardown()
 
 

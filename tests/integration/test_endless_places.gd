@@ -25,15 +25,13 @@ func test_from_place_to_place_and_round_again() -> void:
 	var debris: Array[PackedFloat32Array] = []
 	var doors: Array[Array] = []
 	var events: Array[Array] = []
-	var last: Array[int] = [2, 5, 7, 10]
 	for stop: int in range(1, 5):
-		await _clear(last[stop - 1] - 1)
-		await _ticks(90)
-		if _endless.menu.visible:
-			_choose()
-		await _ticks(30)
-		check(_endless.crossing == EndlessDirector.Crossing.NONE, "not before the last wave of the place")
-		await _cross(last[stop - 1])
+		await _clear(stop * 5)
+		await _answer()
+		await _ticks(60)
+		check(_endless.crossing == EndlessDirector.Crossing.NONE and _endless.door.visible, "only if they want to")
+		await _go_in()
+		await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.NONE, 900)
 		check(_session.is_at(ORDER[stop % 3]), "stop %d: %s" % [stop, _session.arena])
 		check_eq(_endless.stop, stop)
 		debris.append(_session.spawner.weights)
@@ -54,6 +52,7 @@ func test_the_way_is_short_and_safe() -> void:
 	await _setup()
 	await _clear(5)
 	await _answer()
+	await _go_in()
 	await _until(func() -> bool: return _endless.crossing != EndlessDirector.Crossing.NONE, 90)
 	check(not tree.paused and _hud.visible, "no menu")
 	_session.is_harmless = false
@@ -94,6 +93,7 @@ func test_leaving_in_the_middle_of_the_way() -> void:
 			await _setup()
 			await _clear(5)
 			await _answer()
+			await _go_in()
 			await _until(func() -> bool: return _endless.crossing == phase, 600)
 			_main.call("_pause")
 			check(tree.paused, "%d: it can be paused" % phase)
@@ -106,6 +106,49 @@ func test_leaving_in_the_middle_of_the_way() -> void:
 				check(_session.is_at(&"reactor"), "%d %s: in the first place" % [phase, how])
 			check_eq(_session.spawner.weights, DebrisSpawner.WEIGHTS)
 			_teardown()
+
+
+## In the middle of a fight, and those that were left are there, before the rest of the wave.
+func test_the_door_is_there_at_any_moment() -> void:
+	await _setup()
+	for id: StringName in SECRET:
+		(_main.get("campaign") as CampaignDirector).data.visit(id)
+	await _until(func() -> bool: return _endless.door.visible, 60)
+	check(Vector2(_endless.door.position.x - _player.global_position.x, _endless.door.position.z - _player.global_position.z).length() > 11.0, "nobody goes in by chance")
+	check(_hud.goal.is_finite(), "an arrow says where")
+	_session.director.wave = 4
+	_session.director.begin_wave()
+	await _until(func() -> bool: return _session.enemies.size() >= 5, 900)
+	_session.director.set("_to_spawn", 2)
+	var kinds: Array = _session.enemies.map(func(enemy: Enemy) -> StringName: return enemy.kind)
+	_player.teleport(_endless.door.position)
+	await _ticks(20)
+	check(_endless.crossing == EndlessDirector.Crossing.NONE and _endless.door.progress > 0.2, "it takes a moment")
+	_player.teleport(_session.arena.player_start().origin)
+	await _ticks(60)
+	check_near(_endless.door.progress, 0.0, 0.001, "leaving undoes it")
+	await _go_in()
+	kinds = _session.enemies.map(func(enemy: Enemy) -> StringName: return enemy.kind)
+	var rest: int = _session.director.get("_to_spawn")
+	await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.NONE, 900)
+	check(_session.is_at(&"cargo_deck") and _session.director.wave == 4, "the same wave, somewhere else")
+	check_eq(_session.director.get("_returning").size() + _session.enemies.size(), kinds.size(), "all of them")
+	await _until(func() -> bool: return _session.enemies.size() == kinds.size(), 900)
+	check_eq(_session.enemies.map(func(enemy: Enemy) -> StringName: return enemy.kind), kinds, "the same ones")
+	check_eq(_session.director.get("_to_spawn"), rest, "and then the rest")
+	check(_endless.door.visible, "with another door")
+	for stop: int in 4:
+		_session.is_harmless = true
+		var start: Vector3 = _session.arena.player_start().origin
+		var far: Array = _session.arena.doors().map(func(way: Vector3) -> int:
+			var at: Vector3 = _session.ground().nearest(Vector3(way.x, 0.0, way.z))
+			return roundi(Vector2(at.x - start.x, at.z - start.z).length()))
+		check(far.any(func(metres: int) -> bool: return metres >= 12), "stop %d: %s" % [stop, far])
+		await _go_in()
+		await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.NONE, 900)
+	_main.call("go_to_menu")
+	check(not _endless.door.visible and not _hud.goal.is_finite(), "it goes with the run")
+	_teardown()
 
 
 ## Neither always in the same place, nor twice running, and never first where the menu is.
@@ -134,6 +177,7 @@ func test_a_pause_in_the_dark_goes_on_afterwards() -> void:
 	await _setup()
 	await _clear(5)
 	await _answer()
+	await _go_in()
 	await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.DARK, 600)
 	_main.call("_pause")
 	await _frames(200)
@@ -337,6 +381,7 @@ func test_a_place_that_would_spoil_the_story_waits_for_it() -> void:
 	_main.call("retry")
 	await _clear(5)
 	await _answer()
+	check(not _endless.door.visible, "no door")
 	await _ticks(200)
 	check(_session.is_at(&"reactor") and _endless.crossing == EndlessDirector.Crossing.NONE, "with only one, nothing changes")
 	_teardown()
@@ -349,8 +394,16 @@ func _gravity() -> float:
 func _cross(wave: int) -> void:
 	await _clear(wave)
 	await _answer()
+	await _go_in()
 	await _until(func() -> bool: return _endless.crossing != EndlessDirector.Crossing.NONE, 90)
 	await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.NONE, 900)
+
+
+## Through the door.
+func _go_in() -> void:
+	await _until(func() -> bool: return _endless.door.visible and _endless.crossing == EndlessDirector.Crossing.NONE, 300)
+	_player.teleport(_endless.door.position)
+	await _until(func() -> bool: return _endless.crossing != EndlessDirector.Crossing.NONE, 120)
 
 
 ## The upgrade after a wave, if it asks.

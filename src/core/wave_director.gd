@@ -30,9 +30,6 @@ const UPGRADE_EVERY: int = 2
 ## One of every so many waves is that of a miniboss, alone at first. From the second one on,
 ## somebody comes with it, each of these in turn.
 const BOSS_EVERY: int = 5
-## So many waves after each miniboss, and from the beginning, the run goes on in another place. It
-## does it after the miniboss too.
-const PLACE_AFTER: int = 2
 const BOSS_COMPANIONS: Array[StringName] = [&"escort", &"hunter", &"sniper"]
 ## What a special wave can be. One of every so many of the waves without a miniboss is one,
 ## from this wave on.
@@ -70,6 +67,8 @@ var next_is_walker: bool = false
 var next_kind: StringName = &"drone"
 
 var _to_spawn: int = enemies_in_wave(1)
+## Those that were left in another place, and come before the rest.
+var _returning: Array[StringName] = []
 var _spawn_cooldown: float = 0.0
 var _break_time: float = 0.0
 ## The latest special wave that there was.
@@ -88,11 +87,6 @@ static func gives_upgrade(n: int) -> bool:
 
 static func is_boss_wave(n: int) -> bool:
 	return n % BOSS_EVERY == 0
-
-
-## After it the run goes on somewhere else.
-static func ends_a_place(n: int) -> bool:
-	return n % BOSS_EVERY == PLACE_AFTER or is_boss_wave(n)
 
 
 ## The special wave that a run has there, or nothing. Never the same as the one before.
@@ -124,6 +118,7 @@ static func special_at(n: int, place: int) -> StringName:
 
 ## The wave that `wave` says is about to come.
 func begin_wave() -> void:
+	_returning.clear()
 	_plan.clear()
 	event = _suited(event_of(run_seed, wave)) if has_events else &""
 	_to_spawn = enemies_in_wave(wave)
@@ -144,12 +139,17 @@ func begin_wave() -> void:
 		_plan = _vary(_to_spawn)
 
 
+## The run goes on somewhere else and these were alive: they come again there.
+func bring_back(kinds: Array[StringName]) -> void:
+	_returning.append_array(kinds)
+
+
 ## Returns how many enemies to create now: 0 or 1; next_kind says which. `alive` must
 ## include the ones created after previous calls, `walkers` says how many of them take the
 ## room of a walker, and `specials` how many of each special kind there are.
 func tick(delta: float, alive: int, walkers: int = 0, specials: Dictionary = {}) -> int:
 	_spawn_cooldown = maxf(_spawn_cooldown - delta, 0.0)
-	if _to_spawn == 0:
+	if _to_spawn == 0 and _returning.is_empty():
 		if alive > 0:
 			_break_time = 0.0
 			return 0
@@ -163,7 +163,9 @@ func tick(delta: float, alive: int, walkers: int = 0, specials: Dictionary = {})
 	if _spawn_cooldown > TIME_EPSILON:
 		return 0
 	var room: int = MAX_ALIVE - alive - walkers * (WALKER_ROOM - 1)
-	if not _plan.is_empty():
+	if not _returning.is_empty():
+		next_kind = _returning[0]
+	elif not _plan.is_empty():
 		next_kind = _planned(_plan.size() - _to_spawn, room, specials)
 	else:
 		next_kind = _usual(enemies_in_wave(wave) - _to_spawn, room, specials)
@@ -171,7 +173,10 @@ func tick(delta: float, alive: int, walkers: int = 0, specials: Dictionary = {})
 	next_is_walker = next_kind == &"walker"
 	if room < (WALKER_ROOM if next_is_walker and not allowed.is_empty() else 1):
 		return 0
-	_to_spawn -= 1
+	if _returning.is_empty():
+		_to_spawn -= 1
+	else:
+		_returning.remove_at(0)
 	_spawn_cooldown = SWARM_INTERVAL if event == &"swarm" else SPAWN_INTERVAL
 	return 1
 

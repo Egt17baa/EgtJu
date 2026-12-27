@@ -159,6 +159,8 @@
 	"endless.spare_health": "+{health} de vida",
 	"endless.spare_health_note": "Ya tienes todas las mejoras",
 	"endless.wave_cleared": "Oleada {wave} superada",
+	"endless.door": "Puerta abierta",
+	"endless.door_note": "Entra en su luz para cambiar de sala cuando quieras",
 	"endless.way": "Ruta abierta",
 	"endless.next_zone": "Siguiente zona: {zone}",
 

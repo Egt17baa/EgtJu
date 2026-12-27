@@ -10,6 +10,9 @@ signal died(enemy: Enemy, position: Vector3)
 signal damaged(enemy: Enemy, position: Vector3)
 ## The hit met armor, which took nearly all of it. In place of the one before.
 signal deflected(enemy: Enemy, position: Vector3)
+
+## As GameSession.spawn_enemy() was asked for it.
+var kind: StringName = &"drone"
 ## The hit was where it hurts the most. It comes before the other two.
 signal weak_hit(enemy: Enemy, position: Vector3)
 ## It turns red: an attack will follow in so many seconds, unless it is hit hard or dies

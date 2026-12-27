@@ -10,7 +10,7 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 
 - **Historia:** una campaña en siete capítulos, con mejoras a elegir, jefes y dos finales. Dura unos 40 minutos y se guarda sola.
 - **Idioma y voces:** textos y voces en español o en inglés. Se cambia en el menú principal o en **Ajustes**, sin reiniciar. Las voces están hechas con IA de ElevenLabs.
-- **Modo infinito:** oleadas sin fin de sala en sala: cada partida empieza en una distinta y cada dos o tres oleadas pasas a otra, también a los lugares de la historia que ya hayas visitado. Hay un récord que batir en cada nivel de dificultad. Cada dos oleadas eliges una mejora, que dura hasta que acaba la partida. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
+- **Modo infinito:** oleadas sin fin de sala en sala: cada partida empieza en una distinta y en todas hay una puerta de luz siempre abierta, para pasar a la siguiente cuando quieras. También lleva a los lugares de la historia que ya hayas visitado. Hay un récord que batir en cada nivel de dificultad. Cada dos oleadas eliges una mejora, que dura hasta que acaba la partida. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
   - **Enemigos nuevos:** el Cazador (violeta) embiste en línea recta, el Escolta (verde) cubre a los demás con una cúpula y el Tirador (magenta) apunta desde lejos con una línea.
   - **Oleadas especiales:** gravedad baja, apagón parcial, lluvia de chatarra y enjambre.
   - **Demoledor:** un minijefe blindado que vuelve cada cinco oleadas. Arráncale las placas con piezas pesadas; sin ellas cambia de ataque y se cubre.

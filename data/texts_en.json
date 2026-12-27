@@ -159,6 +159,8 @@
 	"endless.spare_health": "+{health} health",
 	"endless.spare_health_note": "You already have every upgrade",
 	"endless.wave_cleared": "Wave {wave} cleared",
+	"endless.door": "The door is open",
+	"endless.door_note": "Step into its light to change rooms whenever you like",
 	"endless.way": "The way is open",
 	"endless.next_zone": "Next area: {zone}",
 

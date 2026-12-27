@@ -408,6 +408,7 @@ func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1
 			(enemy as Drone).make_gnat()
 		_:
 			enemy = Drone.new()
+	enemy.kind = kind
 	enemy.warning = warning
 	enemy.difficulty = difficulty
 	enemy.can_fire = not is_over
