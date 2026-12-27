@@ -27,6 +27,11 @@ const MOST_SETTLING: float = 4.0
 ## Between the player and its edge: they are pushed out, softly, so that it never goes over them.
 const ROOM: float = 0.7
 const PUSH_SPEED: float = 4.5
+## Whoever leans on it slides along it, to one of its ends and past it. The other way if there is
+## something there. In m/s and in seconds.
+const SLIP_SPEED: float = 2.6
+const SLIP_BLOCKED: float = 0.4
+const SLIP_FORGET: float = 0.3
 const SCRAPE_SECONDS: float = 0.16
 const RUMBLE: float = 0.13
 const GROAN_SECONDS: float = 0.9
@@ -51,6 +56,10 @@ var _settle_from: Vector3 = Vector3.ZERO
 var _settle_seconds: float = 1.0
 var _scrape_time: float = 0.0
 var _groan_time: float = 0.0
+## To which side they slide, 0 if to none, how long they have been stopped, and since they let go.
+var _slip: float = 0.0
+var _slip_stopped: float = 0.0
+var _slip_idle: float = 0.0
 var _thread: LightThread = LightThread.new()
 
 
@@ -75,6 +84,7 @@ func _begin() -> void:
 	_scrape_time = 0.0
 	_groan_time = 0.0
 	_has_told_half = false
+	_slip = 0.0
 	_trail.clear()
 	var level: Level = session.arena as Level
 	_load = level.tow_load(_step["load"]) if level != null else null
@@ -257,16 +267,46 @@ func _sweep(delta: float) -> void:
 		session.sounded.emit(&"heavy_step", -17.0, randf_range(0.42, 0.55))
 
 
-## It cannot catch them: it has no body, and would go through them.
-func _push_out(_delta: float) -> void:
-	var local: Vector3 = _load.global_basis.orthonormalized().inverse() * _flat(player.global_position - _load.global_position)
+## It cannot catch them: it has no body, and would go through them. Nor is it a wall for them.
+func _push_out(delta: float) -> void:
+	var turned: Basis = _load.global_basis.orthonormalized()
+	var local: Vector3 = turned.inverse() * _flat(player.global_position - _load.global_position)
 	var half: Vector2 = Vector2(_half.y, _half.x) if _is_long_in_z else _half
 	var over: Vector2 = Vector2(half.x + ROOM - absf(local.x), half.y + ROOM - absf(local.z))
 	if minf(over.x, over.y) <= 0.0:
 		player.drag = Vector3.ZERO
+		_slip_idle += delta
+		if _slip_idle > SLIP_FORGET:
+			_slip = 0.0
 		return
-	var out: Vector3 = Vector3(signf(local.x) if local.x != 0.0 else 1.0, 0.0, 0.0) if over.x < over.y else Vector3(0.0, 0.0, signf(local.z) if local.z != 0.0 else 1.0)
-	player.drag = _load.global_basis.orthonormalized() * out * minf(minf(over.x, over.y) * 8.0 + 0.6, PUSH_SPEED)
+	var is_beside: bool = over.x < over.y
+	var out: Vector3 = Vector3(signf(local.x) if local.x != 0.0 else 1.0, 0.0, 0.0) if is_beside \
+			else Vector3(0.0, 0.0, signf(local.z) if local.z != 0.0 else 1.0)
+	var push: Vector3 = turned * out * minf(minf(over.x, over.y) * 8.0 + 0.6, PUSH_SPEED)
+	player.drag = push + _slide(turned, local, out, is_beside, delta)
+
+
+## The way along it for whoever walks against it. The side is chosen once, or they would go back
+## and forth in front of its middle.
+func _slide(turned: Basis, local: Vector3, out: Vector3, is_beside: bool, delta: float) -> Vector3:
+	var wish: Vector3 = turned.inverse() * player.wish()
+	if wish.dot(out) > -0.2:
+		_slip_idle += delta
+		if _slip_idle > SLIP_FORGET:
+			_slip = 0.0
+		return Vector3.ZERO
+	_slip_idle = 0.0
+	var along: Vector3 = Vector3.BACK if is_beside else Vector3.RIGHT
+	if _slip == 0.0:
+		var side: float = wish.dot(along) if absf(wish.dot(along)) > 0.35 else local.dot(along)
+		_slip = 1.0 if side >= 0.0 else -1.0
+		_slip_stopped = 0.0
+	var pace: float = (turned.inverse() * player.velocity).dot(along) * _slip
+	_slip_stopped = _slip_stopped + delta if pace < SLIP_SPEED * 0.25 else 0.0
+	if _slip_stopped > SLIP_BLOCKED:
+		_slip = -_slip
+		_slip_stopped = 0.0
+	return turned * along * _slip * SLIP_SPEED
 
 
 func _arrive() -> void:

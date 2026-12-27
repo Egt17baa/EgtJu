@@ -140,6 +140,27 @@ func test_whoever_wanders_with_it() -> void:
 		_teardown()
 
 
+## With what they tow between them and the circle, and walking straight to it: it is no wall.
+func test_it_does_not_stop_who_goes_back_past_it() -> void:
+	for at: Vector3 in [Vector3(-6, 0, 24), Vector3(6, 0, 26.6), Vector3(4, 0, 0)] as Array[Vector3]:
+		for angle: float in [0.0, PI / 2.0, PI / 5.0] as Array[float]:
+			await _setup(&"tow_container", Tow.new())
+			var load: Node3D = await _hook()
+			var name: String = "it is at %s, turned %.1f" % [at, angle]
+			load.global_position = at
+			load.global_rotation.y = angle
+			var away: Vector3 = (_level().point(&"container_to")).direction_to(at)
+			var behind: Vector3 = at + away * 3.0
+			behind.z = minf(behind.z, 27.5)
+			_player.teleport(behind)
+			(_errand.get("_trail") as PackedVector3Array).clear()
+			_errand.set("_trail", PackedVector3Array([at, behind]))
+			_errand.set("_speed", 0.0)
+			await _follow(func() -> bool: return _ends > 0, 45.0)
+			check_eq(_ends, 1, "%s: they end at %s" % [name, _player.global_position])
+			_teardown()
+
+
 func test_it_can_stop_at_any_tick() -> void:
 	await _setup(&"tow_container", Tow.new())
 	await _stop_anywhere(16, 1200)

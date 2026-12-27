@@ -236,7 +236,9 @@ func _wander(seconds: float, turns: int) -> void:
 	var left: int = roundi(seconds / TICK)
 	while left > 0 and _ends == 0:
 		_player.look_yaw = rng.randf_range(-PI, PI)
-		_walk([Vector2.UP, Vector2(1, -1), Vector2.LEFT, Vector2.DOWN].pick_random() as Vector2 if turns % 2 == 0 else Vector2.UP)
+		# With its own dice: what is found once can be found again.
+		var ways: Array[Vector2] = [Vector2.UP, Vector2(1, -1), Vector2.LEFT, Vector2.DOWN]
+		_walk(ways[rng.randi_range(0, 3)] if turns % 2 == 0 else Vector2.UP)
 		var ticks: int = mini(rng.randi_range(5, 150), left)
 		await _ticks(ticks)
 		left -= ticks

@@ -84,9 +84,7 @@ func _physics_process(delta: float) -> void:
 	if is_carried:
 		_body.follow(velocity, look_yaw, look_pitch, intent.absorb, delta)
 		return
-	var move: Vector2 = intent.move.limit_length()
-	var wanted: Vector3 = Basis(Vector3.UP, look_yaw) * Vector3(move.x, 0.0, -move.y)
-	wanted *= minf(base_speed * speed_multiplier, minf(speed_limit, ground_limit))
+	var wanted: Vector3 = wish() * minf(base_speed * speed_multiplier, minf(speed_limit, ground_limit))
 	# What the pull adds must not add up from one tick to the next.
 	var was_free: bool = _is_free
 	_is_free = pull == Vector3.ZERO and drag == Vector3.ZERO and tide == Vector3.ZERO
@@ -155,6 +153,12 @@ func show_swallowed(amount: float, by: Vector3) -> void:
 
 func vortex_center() -> Vector3:
 	return global_position + Vector3.UP * VORTEX_HEIGHT
+
+
+## Which way they want to walk, over the floor, and how much, from 0 to 1.
+func wish() -> Vector3:
+	var move: Vector2 = intent.move.limit_length()
+	return Basis(Vector3.UP, look_yaw) * Vector3(move.x, 0.0, -move.y)
 
 
 ## Unit vector towards the center of the screen.
