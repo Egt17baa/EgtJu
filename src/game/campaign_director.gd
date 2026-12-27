@@ -11,7 +11,10 @@ signal changed
 signal finished
 
 ## The steps in which the player moves. In the rest nothing turns around them.
-const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat", &"truce", &"marks"]
+const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat", &"truce", &"marks", &"tow", &"tether", &"swarm", &"leap"]
+## The places where a lost fight goes on from their start, unless somebody waits for them further in.
+## In the rest, from where the story was.
+const OPEN_PLACES: Array[StringName] = [&"dock", &"cargo_deck", &"reactor"]
 ## Where the player stands in a conversation, and how far.
 const TALK_SIDE: float = 0.0
 const TALK_DISTANCE: float = 3.4
@@ -41,6 +44,13 @@ var combat: Combat = Combat.new()
 var tutorial: Tutorial = Tutorial.new()
 var truce: Truce = Truce.new()
 var marks: Marks = Marks.new()
+var stroll: Stroll = Stroll.new()
+## The player for each kind of step that is only walked. A walk is a step of marks without strikes.
+var errands: Dictionary[StringName, Errand] = {
+	&"walk": stroll, &"tow": Tow.new(), &"tether": Tether.new(), &"swarm": Bees.new(), &"leap": Leap.new(),
+}
+var line_keeper: LineKeeper = LineKeeper.new()
+var pointer: ThingPointer = ThingPointer.new()
 var box: DialogueBox = DialogueBox.new()
 var title: ChapterTitle = ChapterTitle.new()
 var upgrade_menu: UpgradeMenu = UpgradeMenu.new()
@@ -48,6 +58,10 @@ var choice_menu: ChoiceMenu = ChoiceMenu.new()
 var credits: Credits = Credits.new()
 
 var _is_active: bool = false
+## What the story has changed in the place where the game is.
+var _acts: Array[StringName] = []
+## The player has just appeared in the place: nobody has walked to where this step begins.
+var _is_fresh: bool = false
 ## The last fight that was lost, its level, and how many times in a row.
 var _lost_step: StringName = &""
 var _lost_level: int = -1
@@ -78,6 +92,17 @@ func _ready() -> void:
 	marks.vortex = vortex
 	marks.hud = hud
 	marks.story = model.story
+	for errand: Errand in errands.values() as Array[Errand]:
+		errand.session = session
+		errand.player = player
+		errand.vortex = vortex
+		errand.hud = hud
+		errand.story = model.story
+		errand.shown = _shown
+	line_keeper.session = session
+	line_keeper.player = player
+	pointer.session = session
+	pointer.cutscene = cutscene
 	combat.shown = _shown
 	truce.shown = _shown
 	marks.shown = _shown
@@ -90,8 +115,11 @@ func _ready() -> void:
 	upgrade_menu.story = model.story
 	for screen: Control in [cutscene.screen, box, upgrade_menu, choice_menu, credits, title] as Array[Control]:
 		ui.add_child(screen)
-	for part: Node in [cutscene, combat, tutorial, truce, marks] as Array[Node]:
+	for part: Node in [cutscene, combat, tutorial, truce, marks, line_keeper, pointer] as Array[Node]:
 		add_child(part)
+	for errand: Errand in errands.values() as Array[Errand]:
+		add_child(errand)
+		errand.ended.connect(_next)
 	cutscene.ended.connect(_next)
 	cutscene.shot_started.connect(_on_shot_started)
 	cutscene.settled.connect(_on_settled)
@@ -102,6 +130,8 @@ func _ready() -> void:
 	marks.ended.connect(_next)
 	combat.ended.connect(_on_combat_ended)
 	session.game_over.connect(_on_game_over)
+	session.place_changed.connect(_furnish)
+	session.acted.connect(func(id: StringName) -> void: _acts.append(id))
 	upgrade_menu.chosen.connect(_on_upgrade_chosen)
 	choice_menu.chosen.connect(_on_option_chosen)
 	credits.closed.connect(_next)
@@ -135,6 +165,8 @@ func leave() -> void:
 	_is_active = false
 	_stop_all()
 	title.stop()
+	session.arena.set_story(false)
+	_settle_weight()
 	player.has_glove = true
 	changed.emit()
 
@@ -146,7 +178,21 @@ func is_active() -> bool:
 ## If the player can move now. The rest of the time only the story goes on.
 func has_control() -> bool:
 	return _is_active and not title.is_blocking() \
-			and (tutorial.is_active() or combat.is_physics_processing() or truce.is_active() or marks.is_active())
+			and (tutorial.is_active() or combat.is_physics_processing() or truce.is_active() or marks.is_active()
+			or errand() != null)
+
+
+## The one that goes on, or null.
+func errand() -> Errand:
+	for one: Errand in errands.values() as Array[Errand]:
+		if one.is_active():
+			return one
+	return null
+
+
+## If ECO is heard through something thick: its loudspeaker of that place, until somebody uncovers it.
+func is_muffled() -> bool:
+	return _is_active and session.is_at(&"plaza") and &"uncover" not in _acts
 
 
 ## The same fight at the same level, more than once.
@@ -182,7 +228,7 @@ func show_backdrop() -> void:
 
 
 func _chapter_text(at: CampaignModel) -> String:
-	return "Capítulo %d · %s" % [at.chapter, at.story.chapter_title(at.chapter)]
+	return Texts.of("story.place", {"number": at.chapter, "title": Texts.of(at.story.chapter_title(at.chapter))})
 
 
 ## If something comes after this step in this ending.
@@ -212,6 +258,8 @@ func _begin(with_title: bool) -> void:
 		title.stop()
 		session.go_to(_level())
 		session.restart()
+		_furnish()
+		_is_fresh = true
 		_enter()
 
 
@@ -228,6 +276,8 @@ func _on_title_covered() -> void:
 	_stop_all()
 	session.go_to(_level())
 	session.place_player()
+	_furnish()
+	_is_fresh = true
 
 
 func _next() -> void:
@@ -257,6 +307,8 @@ func _enter() -> void:
 	var type: StringName = step["type"]
 	if type not in CONTROL_TYPES:
 		_let_go()
+	else:
+		_stand_in_place(step)
 	_update_glove(0)
 	if type != &"cutscene":
 		_place_guardian()
@@ -277,8 +329,13 @@ func _enter() -> void:
 		&"truce":
 			truce.play(step)
 		&"marks":
-			session.go_to(_level())
-			marks.play(step)
+			if step.has("strikes"):
+				marks.play(step)
+			else:
+				stroll.play(step, _is_fresh)
+			_prepare_after(step)
+		&"tow", &"tether", &"swarm", &"leap":
+			errands[type].play(step, _is_fresh)
 			_prepare_after(step)
 		&"dialogue":
 			_hold()
@@ -303,10 +360,93 @@ func _enter() -> void:
 			_hold()
 			var lines: PackedStringArray = []
 			for line: Dictionary in step["lines"] as Array:
-				lines.append(line["text"])
+				lines.append(Texts.of(line["text"]))
 			credits.present(step["title"], "\n".join(lines),
-					"Continuar" if _has_more() else "Menú principal")
+					"common.continue" if _has_more() else "common.main_menu")
+	_is_fresh = false
+	if type != &"tether":
+		line_keeper.watch()
 	changed.emit()
+
+
+## Before a step in which they move: they are in its place, and where the story left them if the game
+## has just come back to it.
+func _stand_in_place(step: Dictionary) -> void:
+	if not session.is_at(_level()):
+		session.go_to(_level())
+		session.place_player()
+		_is_fresh = true
+	if not _is_fresh or step.has("start") or step["type"] in [&"tutorial", &"truce"] \
+			or (_level() in OPEN_PLACES and step["type"] == &"combat" and not step.has("from")):
+		return
+	var stand: Transform3D = _last_stand()
+	if stand != Transform3D.IDENTITY:
+		player.look_yaw = stand.basis.get_euler().y
+		player.look_pitch = Player.START_PITCH
+		player.teleport(stand.origin)
+
+
+## Where the steps before this one leave the player, in this place. Transform3D.IDENTITY if they do not say.
+func _last_stand() -> Transform3D:
+	var start: Basis = session.arena.player_start().basis
+	for past: Dictionary in model.before():
+		var place: Variant = null
+		match past["type"]:
+			&"cutscene":
+				var shots: Array = _shown(past["shots"])
+				shots.reverse()
+				for shot: Dictionary in shots:
+					var level: StringName = Place.level_of_shot(shot["id"], model.ending, model.story.chapter_level(model.chapter))
+					var stand: Transform3D = session.arena.stand(shot["id"])
+					if session.is_at(level) and stand != Transform3D.IDENTITY:
+						return stand
+			&"marks":
+				if session.is_at(past.get("level", model.story.chapter_level(model.chapter))):
+					place = past["marks"].back()["place"]
+			&"tow":
+				place = past["to"]
+			&"tether", &"swarm":
+				place = past["home"]
+			&"leap":
+				place = past["jumps"].back()["to"]
+		if place is Array:
+			return Transform3D(start, Vector3(place[0], 0.0, place[1]))
+		if place is StringName and session.arena is Level:
+			var at: Vector3 = (session.arena as Level).point(place)
+			if at.is_finite():
+				return Transform3D(start, at)
+	return Transform3D.IDENTITY
+
+
+## The place is new, or as new: it gets the things of the story, as the steps before left them.
+func _furnish() -> void:
+	_acts.clear()
+	_settle_weight()
+	if not _is_active:
+		return
+	_acts = model.acts_before()
+	if session.is_at(&"outside") and model.ending == &"release":
+		if model.answers.get(&"seat", &"") == &"together":
+			_acts.append(&"speaker_on_seat")
+		if model.answers.has(&"name"):
+			_acts.append(&"bees_aboard")
+			if session.arena.find_children("*", "Stowaways", false, false).is_empty():
+				var bees: Stowaways = Stowaways.new()
+				bees.player = player
+				session.arena.add_child(bees)
+	session.arena.set_story(true)
+	session.arena.restore_acts(_acts)
+
+
+## Some places have their own weight, and one walks slowly there. The endless mode has its rules for it.
+func _settle_weight() -> void:
+	var its: Dictionary = (session.arena.get_script() as Script).get_script_constant_map()
+	player.ground_limit = its.get("WALK_SPEED", INF)
+	var part: float = its.get("GRAVITY", 1.0) if _is_active else 1.0
+	var space: RID = player.get_world_3d().space
+	var usual: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+	PhysicsServer3D.area_set_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY, usual * part)
+	Enemy.fall = remap(part, WaveEvents.LOW_GRAVITY, 1.0, WaveEvents.LOW_FALL, 1.0)
 
 
 ## Leaves only the game. keeps_camera: the next step uses the same one.
@@ -315,6 +455,9 @@ func _stop_all(keeps_camera: bool = false) -> void:
 	combat.stop()
 	truce.stop()
 	marks.stop()
+	for one: Errand in errands.values() as Array[Errand]:
+		one.stop()
+	line_keeper.stop()
 	hud.barks.clear()
 	box.stop()
 	upgrade_menu.close()
@@ -337,11 +480,14 @@ func _prepare_after(step: Dictionary) -> void:
 	if not _is_active or model.current() != step:
 		return
 	var next: Dictionary = model.next()
+	if next.is_empty() or next["chapter"] != model.chapter:
+		# Its title gives time for it.
+		return
+	var next_level: StringName = model.story.chapter_level(model.chapter)
 	if next.get("type", &"") == &"marks":
-		_prepare_level(next["level"])
+		_prepare_level(next.get("level", next_level))
 	elif step["type"] == &"marks" and next.has("shots"):
-		_prepare_level(Place.level_of_shot(next["shots"][0]["id"], model.ending,
-				model.story.chapter_level(model.chapter)))
+		_prepare_level(Place.level_of_shot(next["shots"][0]["id"], model.ending, next_level))
 
 
 func _prepare_level(level: StringName) -> void:
@@ -349,9 +495,12 @@ func _prepare_level(level: StringName) -> void:
 		Place.prepare(level)
 
 
-## To close the cage they leave the glove inside, in the first shot of that ending.
+## To close the cage they leave the glove inside, in the first shot of that ending, and they never wear
+## it again.
 func _update_glove(shot: int) -> void:
-	player.has_glove = model.ending != &"close" or (shot == 0 and model.current().has("ending"))
+	var has_left_it: bool = shot > 0 or model.before().any(func(past: Dictionary) -> bool:
+		return past.has("ending") and past["type"] == &"cutscene")
+	player.has_glove = model.ending != &"close" or (model.current().has("ending") and not has_left_it)
 
 
 ## The pieces fall where they are, and what was about to burst no longer does.

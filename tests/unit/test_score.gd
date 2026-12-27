@@ -45,8 +45,13 @@ func test_everything_that_is_named_can_sound() -> void:
 			check(Score.LAYERS.has(layer), "layer %s" % layer)
 	for layer: StringName in Score.LAYERS:
 		_check_sound(Score.LAYERS[layer]["stream"], true)
-	for about: Array in Score.SHOT_SOUNDS.values():
+	for about: Array in Score.SHOT_SOUNDS.values() + Score.ACT_SOUNDS.values():
 		_check_sound(about[0], false)
+	var acts: Array = []
+	for place: Dictionary in StoryCheck.NAMES.values():
+		acts.append_array(place["acts"])
+	for act: StringName in Score.ACT_SOUNDS:
+		check(String(act) in acts, "%s happens somewhere" % act)
 	for voice: Dictionary in Speech.VOICES.values():
 		_check_sound(voice["sound"], false)
 
@@ -64,17 +69,30 @@ func test_everyone_who_speaks_has_a_voice() -> void:
 
 ## Where the story asks or lets go, the music leaves.
 func test_the_questions_have_no_music() -> void:
-	for id: StringName in [&"farewell", &"farewell_after", &"suspicion", &"suspicion_after"] as Array[StringName]:
+	for id: StringName in [&"farewell", &"farewell_after", &"suspicion", &"suspicion_after",
+			&"seat", &"seat_after", &"name"] as Array[StringName]:
 		check_eq(Score.STEPS[id], &"hush", id)
 	check_eq(Score.CLEARED[&"cargo_2"], &"hush", "she is heard alone")
 	check_eq(Score.STEPS[&"truce"], &"alone")
 	check_eq(Score.STEPS[&"release_run"], Score.STEPS[&"ending_release"], "the same escape")
 
 
+## They are told apart without reading who talks, and all of them are recordings.
+func test_the_people_of_the_station_are_told_apart() -> void:
+	var voices: Array[StringName] = [&"ibarra", &"berrocal", &"odile", &"lito", &"nela"]
+	for voice: StringName in voices:
+		check_eq(NeonTheme.speaker_color(voice), NeonTheme.speaker_color(&"log"), "%s: a recording" % voice)
+		check_eq(NeonTheme.speaker_font(voice), NeonTheme.speaker_font(&"ibarra"), "%s: not a robot" % voice)
+		for other: StringName in voices:
+			if other != voice:
+				var ratio: float = (Speech.profile(voice)["pitch"] as float) / (Speech.profile(other)["pitch"] as float)
+				check(absf(12.0 * log(ratio) / log(2.0)) >= 1.9, "%s and %s: %.1f semitones" % [voice, other, absf(12.0 * log(ratio) / log(2.0))])
+
+
 ## The end of the story depends on it.
 func test_the_voice_of_meridiano_is_that_of_eco() -> void:
 	check_eq(Speech.profile(&"voice"), Speech.profile(&"eco"))
-	var line: String = "Buenos días, VEGA-4. Digamos que soy el asistente de la estación."
+	var line: String = "Buenos días, VEGA-4. Digamos que soy la asistente de la estación."
 	for i: int in line.length():
 		check_eq(Speech.melody(&"voice", line, i), Speech.melody(&"eco", line, i))
 	check_eq(Score.motif_for(&"voice", line), Score.motif_for(&"eco", "Buenos días, VEGA-7."))

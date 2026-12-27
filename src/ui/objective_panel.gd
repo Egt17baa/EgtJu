@@ -41,7 +41,7 @@ func _process(delta: float) -> void:
 
 
 func present(text: String, hint: String) -> void:
-	_header.text = "OBJETIVO"
+	_header.text = "hud.objective"
 	_text.text = text
 	set_hint(hint)
 	_text.add_theme_color_override(&"font_color", NeonTheme.TEXT)
@@ -62,7 +62,7 @@ func set_progress(ratio: float) -> void:
 
 func complete() -> void:
 	_ratio = 1.0
-	_header.text = "CONSEGUIDO"
+	_header.text = "hud.objective_done"
 	_text.add_theme_color_override(&"font_color", NeonTheme.CYAN)
 
 

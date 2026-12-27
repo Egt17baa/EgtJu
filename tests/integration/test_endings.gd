@@ -28,6 +28,10 @@ func test_from_the_choice_to_the_credits() -> void:
 			_jump_to_choice()
 			_campaign.call("_on_option_chosen", ending)
 			if ending == &"release":
+				# They open it with their own hands, lock by lock.
+				check_eq(_step(), &"open_locks", name)
+				_check_in_control(name)
+				await _follow(func() -> bool: return _step() != &"open_locks", 60.0)
 				check_eq(_step(), &"cage_opened", name)
 				await _frames(60)
 				await _skip()
@@ -42,6 +46,15 @@ func test_from_the_choice_to_the_credits() -> void:
 			await _frames(60)
 			check_eq(_step(), StringName("ending_" + ending), "%s: the last gesture does not skip the scene" % name)
 			await _skip()
+			if ending == &"close":
+				# One more walk, without the glove.
+				check_eq(_step(), &"close_walk", name)
+				check(_campaign.has_control() and not _player.has_glove, "%s: they walk without it" % name)
+				await _follow(func() -> bool: return _step() != &"close_walk", 60.0)
+				check_eq(_step(), &"close_ship", name)
+				await _frames(60)
+				check_eq(_step(), &"close_ship", "%s: nor this one" % name)
+				await _skip()
 			check_eq(_step(), &"credits", name)
 			check_eq(_player.has_glove, ending == &"release", "%s: the glove" % name)
 			_check_clean(name)
@@ -217,7 +230,7 @@ func _check_in_control(name: String) -> void:
 	check(not _campaign.cutscene.is_active() and not _campaign.box.visible, "%s: nothing in the way" % name)
 	check_eq(_session.is_at(_campaign.model.current()["level"]), true, "%s: its place" % name)
 	check(_session.guardian == null, "%s: no guardian" % name)
-	check(_campaign.marks.is_active() and _hud.objective.visible, "%s: somewhere to go" % name)
+	check((_campaign.marks.is_active() or _campaign.errand() != null) and _hud.objective.visible, "%s: somewhere to go" % name)
 	check(_session.is_harmless, "%s: harmless" % name)
 
 
@@ -253,6 +266,9 @@ func _jump_to_stretch(ending: StringName) -> void:
 	_jump_to_choice()
 	_campaign.call("_on_option_chosen", ending)
 	if ending == &"release":
+		var locks: Errand = _campaign.errand()
+		locks.stop()
+		locks.ended.emit()
 		_campaign.box.skip()
 	check_eq(_step(), STRETCHES[ending])
 
@@ -286,7 +302,7 @@ func _follow(condition: Callable, most: float) -> void:
 func _play_for(ticks: int) -> void:
 	for i: int in ticks:
 		if _mode != Mode.BOTH:
-			_bot.play(TICK, _campaign.marks.is_active() and not tree.paused)
+			_bot.play(TICK, (_campaign.marks.is_active() or _campaign.errand() != null) and not tree.paused)
 		await tree.physics_frame
 
 

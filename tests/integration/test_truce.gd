@@ -27,7 +27,7 @@ func test_it_is_understood_before_reading_anything() -> void:
 	var way: Vector3 = _player.global_position.direction_to(sentinel.global_position)
 	check(_player.aim_direction().angle_to(way) < 0.35, "right ahead")
 	check(_campaign.has_control() and _hud.objective.visible and _session.is_harmless, "in control, and safe")
-	check_eq(_campaign.model.checkpoint(), {"step": &"upgrade_2"})
+	check_eq(_campaign.model.checkpoint(), {"step": &"truce"}, "nobody fights again to come back here")
 	await _ticks(120)
 	check_near(sentinel.global_position.z, -12.6, 0.1, "it does not move")
 	check_near(sentinel.global_position.x, 1.0, 0.1)
@@ -101,7 +101,7 @@ func test_the_second_blow_is_an_answer() -> void:
 	var said: Array[String] = _listen()
 	await _ticks(120)
 	_hit()
-	var warning: float = BarkBox.seconds_for(said.back()) + 1.0
+	var warning: float = BarkBox.seconds_for(&"sentinel", said.back()) + 1.0
 	for i: int in floori((warning - 0.1) * 60.0 / 9.0):
 		await _ticks(9)
 		_hit()
@@ -173,7 +173,7 @@ func test_tapping_until_the_warning_is_over_is_no_answer() -> void:
 			var over: Array[int] = [1 << 60]
 			_hud.barks.line_shown.connect(func(_speaker: StringName, text: String) -> void:
 				if text == WARNING:
-					over[0] = Engine.get_physics_frames() + roundi((BarkBox.seconds_for(WARNING) + 1.0) * 60.0))
+					over[0] = Engine.get_physics_frames() + roundi((BarkBox.seconds_for(&"sentinel", WARNING) + 1.0) * 60.0))
 			var ticks: int = 0
 			while _truce.is_active() and ticks < 6000:
 				if Engine.get_physics_frames() < over[0] - 7 or answer == &"fire":
@@ -202,7 +202,7 @@ func test_only_what_is_launched_after_the_warning_counts() -> void:
 	var blows: Array[int] = [0]
 	_truce.sentinel.provoked.connect(func(_at: Vector3) -> void: blows[0] += 1)
 	_hit()
-	await _ticks(roundi((BarkBox.seconds_for(WARNING) + 1.0) * 60.0) - 6)
+	await _ticks(roundi((BarkBox.seconds_for(&"sentinel", WARNING) + 1.0) * 60.0) - 6)
 	_hold_in_front()
 	_vortex.call("_launch")
 	await _until(func() -> bool: return blows[0] > 1, 60)
@@ -260,9 +260,16 @@ func test_it_can_be_left_at_any_moment() -> void:
 			await _ticks(2)
 			if not _truce.is_active():
 				continue
+			var before: Walker = _truce.sentinel
 			_campaign.retry()
-			_check_clean(name)
-			check_eq(_campaign.model.current()["id"], &"upgrade_2", name)
+			_campaign.title.stop()
+			# Again from its first word, with another one, as if nothing had happened.
+			check_eq(_campaign.model.current()["id"], &"truce", name)
+			check(_truce.is_active() and _truce.sentinel != before, "%s: another one" % name)
+			check_eq(_session.enemies, [_truce.sentinel] as Array[Enemy], "%s: only that one" % name)
+			check(_truce.sentinel.is_calm and not _truce.sentinel.is_hostile, "%s: calm" % name)
+			check(not _campaign.cutscene.get("_is_darkening"), "%s: the picture is back" % name)
+			check(_vortex.can_take and Engine.time_scale == 1.0, "%s: the rest too" % name)
 			check(not _campaign.model.answers.has(&"truce"), "%s: not answered" % name)
 			_jump()
 			_main.call("go_to_menu")
@@ -359,6 +366,7 @@ func _jump() -> void:
 			if model.is_at_checkpoint():
 				_campaign.data.record(model, _campaign.upgrades)
 			model.advance()
+	_campaign.data.record(model, _campaign.upgrades)
 	_campaign.set("_is_active", true)
 	_session.go_to(&"cargo_deck")
 	_session.restart()

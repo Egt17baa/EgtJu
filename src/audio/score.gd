@@ -58,6 +58,8 @@ const MOODS: Dictionary[StringName, Dictionary] = {
 	&"escape": {"mix": {&"strings": -13.0, &"menu_pulse": -20.0}, "cutoff": 6000.0, "fade": 1.0},
 	&"fall": {"mix": {&"memory": -12.0}, "cutoff": 4000.0, "fade": 1.5},
 	&"answered": {"mix": {&"echo": -17.0, &"echoes": -21.0}, "cutoff": 3500.0, "fade": 1.5},
+	## Out in the open, with nobody to hear anything.
+	&"void": {"mix": {&"home_c": -25.0, &"bells": -27.0}, "cutoff": 1500.0, "fade": 2.5},
 	&"call": {"mix": {&"home_c": -20.0}, "cutoff": 1500.0, "fade": 2.0},
 }
 
@@ -70,7 +72,23 @@ const STEPS: Dictionary[StringName, StringName] = {
 	&"farewell": &"hush",
 	&"farewell_after": &"hush",
 	&"first_log": &"log",
+	&"dock_guard": &"first_fight",
 	&"leave_dock": &"eco",
+	&"hangar_arrival": &"alone",
+	&"hangar_search": &"alone",
+	&"tow_container": &"practice",
+	&"tow_engine_1": &"practice",
+	&"hangar_1": &"fight_1",
+	&"tow_engine_2": &"practice",
+	&"hangar_2": &"fight_1",
+	&"upgrade_hangar": &"after",
+	&"hangar_ready": &"eco",
+	&"seat": &"hush",
+	&"seat_after": &"hush",
+	&"hangar_lane": &"eco",
+	# Only what creaks.
+	&"hangar_line": &"silence",
+	&"hangar_back": &"log",
 	&"deck_arrival": &"alone",
 	&"cargo_1": &"fight_1",
 	&"upgrade_1": &"after",
@@ -80,21 +98,57 @@ const STEPS: Dictionary[StringName, StringName] = {
 	&"suspicion_after": &"hush",
 	&"third_log": &"log",
 	&"upgrade_2": &"after",
+	# Nothing of ECO, not even its instrument.
+	&"cargo_mute": &"danger",
 	&"truce": &"alone",
 	&"admission": &"confession",
 	&"cargo_3": &"fight_3",
 	&"upgrade_3": &"silence",
+	&"deck_door": &"alone",
+	&"plaza_arrival": &"alone",
+	&"plaza_uncover": &"alone",
+	&"plaza_street": &"log",
+	&"plaza_row": &"fight_1",
+	&"plaza_house": &"alone",
+	&"bees": &"memory",
+	&"plaza_dawn": &"sunrise",
+	&"plaza_1": &"fight_2",
+	&"upgrade_plaza": &"after",
+	&"plaza_water": &"sunrise",
+	&"house_41": &"memory",
+	&"plaza_out": &"alone",
+	&"roof_lock": &"silence",
+	&"leap_out": &"void",
+	&"roof_chairs": &"log",
+	&"roof_plate": &"hush",
+	&"name": &"hush",
+	&"roof_salute": &"silence",
+	&"roof_1": &"fight_3",
+	&"leap_back_1": &"void",
+	&"roof_2": &"fight_3",
+	&"leap_back_2": &"void",
+	&"roof_3": &"fight_4",
+	&"leap_home": &"void",
+	&"roof_voice": &"eco",
+	&"door_walk": &"alone",
+	&"door_guard": &"fight_3",
+	&"door_tag": &"alone",
 	&"truth": &"memory",
+	&"door_silence": &"hush",
 	&"confession": &"confession",
 	# Only the heart of the reactor.
 	&"core_arrival": &"silence",
+	&"round": &"farewell",
 	&"guardian_talk": &"guardian",
 	&"guardian": &"boss_1",
 	&"guardian_falls": &"silence",
 	&"last_talk": &"farewell",
 	&"final_choice": &"silence",
 	&"close_shift": &"farewell",
+	&"open_locks": &"farewell",
 	&"ending_close": &"farewell",
+	&"close_walk": &"silence",
+	&"close_ship": &"sunrise",
 	&"cage_opened": &"escape",
 	&"release_run": &"escape",
 	&"ending_release": &"escape",
@@ -107,6 +161,14 @@ const WAVES: Dictionary[StringName, Array] = {
 	&"cargo_1": [&"fight_2"],
 	&"cargo_2": [&"fight_3"],
 	&"cargo_3": [&"fight_4"],
+	&"hangar_2": [&"fight_1", &"fight_2"],
+	&"dock_guard": [&"first_fight", &"fight_1"],
+	&"cargo_mute": [&"danger", &"fight_2"],
+	&"plaza_row": [&"fight_1", &"fight_2"],
+	&"plaza_1": [&"fight_3", &"fight_3"],
+	&"door_guard": [&"fight_3", &"fight_4"],
+	&"roof_1": [&"fight_4"],
+	&"roof_2": [&"fight_4"],
 	&"guardian": [&"boss_2", &"boss_3"],
 }
 
@@ -116,6 +178,16 @@ const CLEARED: Dictionary[StringName, StringName] = {
 	&"cargo_1": &"after",
 	&"cargo_2": &"hush",
 	&"cargo_3": &"hush",
+	&"hangar_1": &"alone",
+	&"hangar_2": &"after",
+	&"dock_guard": &"alone",
+	&"cargo_mute": &"hush",
+	&"plaza_row": &"alone",
+	&"plaza_1": &"after",
+	&"door_guard": &"hush",
+	&"roof_1": &"hush",
+	&"roof_2": &"hush",
+	&"roof_3": &"hush",
 	&"guardian": &"hush",
 }
 
@@ -126,8 +198,7 @@ const SHOTS: Dictionary[StringName, StringName] = {
 	&"truth/deck_black_hole": &"hush",
 	&"core_arrival/guardian_rises": &"guardian",
 	&"ending_close/reactor_dims": &"silence",
-	&"ending_close/station_lights": &"sunrise",
-	&"ending_close/vega_window": &"farewell",
+	&"close_ship/vega_window": &"farewell",
 	&"ending_release/station_falls": &"fall",
 	&"ending_release/black_hole_close": &"answered",
 	&"ending_release/rescue_ship": &"sunrise",
@@ -142,6 +213,21 @@ const ENDLESS: Dictionary[int, StringName] = {
 	1: &"fight_1", 3: &"fight_2", 5: &"fight_3", 8: &"fight_4", 11: &"boss_1", 14: &"boss_2", 17: &"boss_3",
 }
 
+## What is heard when something changes in a place: the sound, how loud and at which pitch. What
+## happens out in the open is hardly heard: only what comes through the floor.
+const ACT_SOUNDS: Dictionary[StringName, Array] = {
+	&"engine_on": [&"core", -12.0, 0.8],
+	&"ship_ready": [&"door", -11.0, 1.2],
+	&"uncover": [&"whizz", -17.0, 0.6],
+	&"open_41": [&"door", -11.0, 1.1],
+	&"bees_home": [&"goal", -14.0, 1.2],
+	&"lock_opens": [&"door", -13.0, 0.6],
+	&"lock_air": [&"door", -10.0, 0.8],
+	&"take_tag": [&"clink", -15.0, 1.1],
+	&"take_plate": [&"clink", -13.0, 0.8],
+	&"out_falls": [&"heavy_step", -9.0, 0.4],
+}
+
 ## A sound for some shots: its name, volume in dB and speed.
 const SHOT_SOUNDS: Dictionary[StringName, Array] = {
 	&"wake/dock_alarm": [&"klaxon", -13.0, 1.0],
@@ -153,6 +239,8 @@ const SHOT_SOUNDS: Dictionary[StringName, Array] = {
 	&"truth/reactor_door": [&"door", -10.0, 0.75],
 	&"core_arrival/reactor_wide": [&"door", -11.0, 0.6],
 	&"core_arrival/guardian_rises": [&"roar", -10.0, 0.8],
+	&"hangar_arrival/hangar_mouth": [&"door", -10.0, 0.7],
+	&"plaza_arrival/plaza_street_view": [&"door", -10.0, 0.8],
 	&"ending_close/glove_in_cage": [&"servo", -9.0, 0.7],
 	&"ending_close/reactor_dims": [&"cage_close", -12.0, 0.8],
 	&"cage_opened/cage_opens": [&"door", -9.0, 0.7],
@@ -174,7 +262,7 @@ const CORE: Dictionary[StringName, float] = {
 }
 ## Who says «buenos días» as VEGA-7 taught ECO. The ones who only tell about it do not.
 const GREETERS: Array[StringName] = [&"eco", &"vega", &"voice"]
-const GREETING: String = "uenos días"
+const GREETING: String = "story.greeting"
 
 
 ## The mood of a wave of the endless mode.
@@ -188,6 +276,6 @@ static func endless(wave: int) -> StringName:
 
 ## The motif for a line, or nothing. When it is VEGA-7 who says it, it gets its last note.
 static func motif_for(speaker: StringName, text: String) -> StringName:
-	if speaker not in GREETERS or not text.to_lower().contains(GREETING):
+	if speaker not in GREETERS or not Texts.of(text).to_lower().contains(Texts.of(GREETING)):
 		return &""
 	return &"motif_home" if speaker == &"vega" else &"motif"

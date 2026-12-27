@@ -28,4 +28,4 @@ func test_the_endless_mode_has_no_fights_but_waves() -> void:
 func test_numbers_as_in_spanish() -> void:
 	var expected: Dictionary[float, String] = {0.0: "0", 3.0: "3", 12.5: "12,5", 30.000001: "30", 0.25: "0,25", 100.0: "100"}
 	for value: float in expected:
-		check_eq(UpgradeText.number(value), expected[value])
+		check_eq(Texts.number(value), expected[value])

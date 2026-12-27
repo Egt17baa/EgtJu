@@ -13,19 +13,21 @@ const FIRST_SECONDS: float = 1.2
 const BREAK_SECONDS: float = 1.8
 ## After the last enemy: least time, and most if someone is still talking.
 const LEAST_REST: float = 2.0
-const MOST_REST: float = 6.0
+const MOST_REST: float = 9.0
 ## Silence before what is said once it is over, where it has to be heard alone.
 const HUSHES: Dictionary[StringName, float] = {&"cargo_2": 1.0}
+## Where whoever has been cut off goes on in the same instant, whoever is talking.
+const AT_ONCE: Array[StringName] = [&"cargo_mute"]
 ## How to hurt the guardian in its first phase, for who has not found out: after so many
 ## hits on its armor, or so long, without a single one on its cannons. In the panel where
 ## the training says what to do.
 const HINT_HITS: int = 3
 const HINT_SECONDS: float = 20.0
-const HINT_TEXT: String = "Apunta a los cañones del Guardián"
-const HINT_HOW: String = "Tras cada ráfaga se recalientan y brillan en azul. ¡Lanza entonces!"
+const HINT_TEXT: String = "guardian.hint"
+const HINT_HOW: String = "guardian.how"
 ## With one hand the view goes to them by itself.
-const HINT_TEXT_ONE_HAND: String = "Espera a que brillen sus cañones"
-const HINT_HOW_ONE_HAND: String = "Se recalientan tras cada ráfaga, y la vista va a ellos. ¡Lanza entonces!"
+const HINT_TEXT_ONE_HAND: String = "guardian.hint_one_hand"
+const HINT_HOW_ONE_HAND: String = "guardian.how_one_hand"
 ## It stays so long once it has been understood.
 const HINT_REST: float = 1.4
 const KINDS: Dictionary[StringName, StringName] = {&"walkers": &"walker", &"drones": &"drone"}
@@ -50,6 +52,10 @@ var _wait: float = 0.0
 var _boss: Enemy
 var _said: Array[StringName] = []
 var _is_cleared: bool = false
+## Where the first ones are already standing.
+var _posts: Array[Vector3] = []
+## The physics has to know the walls before anybody comes.
+var _is_settling: bool = false
 ## What is left to say once it is over, and the silence before it.
 var _last_words: Array = []
 var _hush: float = 0.0
@@ -69,6 +75,15 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if session.is_over:
 		return
+	if _is_settling:
+		if not session.is_settled():
+			return
+		_is_settling = false
+		for post: Vector3 in _posts:
+			if post.is_finite():
+				session.ground().add_from(post)
+		_keep_off_the_line()
+		_stand_up()
 	_wait -= delta
 	if _is_cleared:
 		if not _last_words.is_empty():
@@ -109,18 +124,86 @@ func play(step: Dictionary) -> void:
 		# As when it is tried again.
 		session.health.heal(HealthModel.MAX)
 	set_physics_process(true)
+	_gather()
 	_start_wave()
-	_say(&"start")
+	if _posts.is_empty():
+		_say(&"start")
 
 
 ## Leaves nobody behind.
 func stop() -> void:
 	set_physics_process(false)
+	_disperse()
 	session.is_harmless = true
 	session.clear_enemies()
 	hud.set_status("")
 	hud.show_boss(null)
 	_end_hint()
+
+
+## Some of them happen in a part of the place, by its name. Nobody leaves it, unless there is a line
+## in it that nobody crosses: then the line does it.
+func _gather() -> void:
+	_posts.clear()
+	_is_settling = false
+	var level: Level = session.arena as Level
+	if level == null:
+		return
+	if _step.has("area"):
+		session.is_supplied = true
+		_is_settling = true
+		if not level.point(&"line").is_finite():
+			level.gather_in(_step["area"])
+			session.survey_from(player_in(level.area(_step["area"])))
+	for post: Variant in _step.get("from", []) as Array:
+		_posts.append(Vector3(post[0], 0.0, post[1]) if post is Array else level.point(post))
+	_is_settling = _is_settling or not _posts.is_empty()
+
+
+## Nobody appears nor walks beyond it.
+func _keep_off_the_line() -> void:
+	var level: Level = session.arena as Level
+	if _step.has("area") and level.point(&"line").is_finite():
+		session.ground().keep_within(level.area(_step["area"]))
+
+
+func _disperse() -> void:
+	if not _step.has("area") or not session.is_supplied:
+		return
+	session.is_supplied = false
+	var level: Level = session.arena as Level
+	if level != null:
+		level.gather_in(&"")
+	session.survey_from(Vector3.INF)
+
+
+## Where the player is, who has to be within it.
+func player_in(outline: PackedVector2Array) -> Vector3:
+	var player: Player = session.player
+	var at: Vector2 = Vector2(player.global_position.x, player.global_position.z)
+	if not outline.is_empty() and not Geometry2D.is_point_in_polygon(at, outline):
+		var middle: Vector2 = Vector2.ZERO
+		for corner: Vector2 in outline:
+			middle += corner / outline.size()
+		var curve: Curve2D = Curve2D.new()
+		for corner: Vector2 in outline:
+			curve.add_point(corner)
+		curve.add_point(outline[0])
+		at = curve.get_closest_point(at)
+		player.teleport(Vector3(at.x, 0.0, at.y) + Vector3(middle.x - at.x, 0.0, middle.y - at.y).normalized() * 1.5)
+	return player.global_position
+
+
+## The first ones have been there all the time.
+func _stand_up() -> void:
+	if _posts.is_empty():
+		return
+	_say(&"start")
+	while not _posts.is_empty() and not _queue.is_empty():
+		var at: Vector3 = _posts.pop_front()
+		var kind: StringName = _queue[0]
+		_spawn(at + Vector3.UP * Walker.CENTER if at.is_finite() and kind == &"walker" else Vector3.INF)
+	_posts.clear()
 
 
 ## Those of each kind take turns to appear.
@@ -141,16 +224,19 @@ func _start_wave() -> void:
 	session.reserves = _queue.size()
 	_wait = FIRST_SECONDS if _wave == 1 else BREAK_SECONDS
 	if _waves.size() > 1:
-		hud.set_status("OLEADA %d DE %d" % [_wave, _waves.size()])
+		hud.set_status("hud.wave_of", {"wave": _wave, "waves": _waves.size()})
 		if _wave > 1:
 			_say(StringName("wave_%d" % _wave))
 
 
-func _spawn() -> void:
+## at: already on the floor there, instead of coming from above.
+func _spawn(at: Vector3 = Vector3.INF) -> void:
 	var kind: StringName = _queue.pop_front()
 	_wait = SPAWN_INTERVAL
 	session.reserves = _queue.size()
-	var enemy: Enemy = spawn.call(kind, Vector3.INF, _step["warning"])
+	var enemy: Enemy = spawn.call(kind, at, _step["warning"])
+	if at.is_finite() and enemy is Walker:
+		(enemy as Walker).stand_up()
 	if _is_lesson and enemy is Walker:
 		(enemy as Walker).is_lesson = true
 	if kind == _step.get("boss"):
@@ -227,8 +313,13 @@ func _clear() -> void:
 	# What was already in the air must not spoil it.
 	session.is_harmless = true
 	hud.set_status("")
+	_do(&"cleared")
 	_hush = HUSHES.get(_step.get("id", &""), 0.0)
 	_last_words = _barks_of(&"cleared")
+	if not _last_words.is_empty():
+		hud.barks.drop_chatter()
+	if _step.get("id", &"") in AT_ONCE:
+		hud.barks.clear()
 	_say_last_words(0.0)
 
 
@@ -248,10 +339,21 @@ func _barks_of(moment: StringName) -> Array:
 	return (shown.call(_step["barks"]) as Array).filter(func(bark: Dictionary) -> bool: return bark["at"] == moment)
 
 
+## What changes in the place at that moment.
+func _do(moment: StringName) -> void:
+	for act: Dictionary in shown.call(_step.get("acts", [])) as Array:
+		if act["at"] == moment:
+			session.begin_act(act["act"])
+
+
 ## Each moment, only once.
 func _say(moment: StringName) -> void:
 	if moment in _said:
 		return
 	_said.append(moment)
-	for bark: Dictionary in _barks_of(moment):
+	_do(moment)
+	var barks: Array = _barks_of(moment)
+	if not barks.is_empty():
+		hud.barks.drop_chatter()
+	for bark: Dictionary in barks:
 		hud.barks.say(bark["speaker"], bark["text"])

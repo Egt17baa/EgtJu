@@ -4,6 +4,8 @@ extends Node3D
 ## smoke, and the marks that a fight leaves on the floor and the walls. All of it stays until
 ## its place is needed, and nothing in it is solid. A few draws for everything.
 
+## How fast a puff goes, in m/s, for each metre of its size.
+const PUFF_SPEED: float = 2.2
 const SPLINTERS: int = 1100
 const BOLTS: int = 360
 const DROPS: int = 700
@@ -129,7 +131,7 @@ func throw_cables(at: Vector3, way: Vector3, speed: float, some: int, size: floa
 func blow_smoke(at: Vector3, way: Vector3, some: int, size: float, seconds: float, dark: float = 1.0) -> void:
 	for i: int in _amount(some):
 		var aside: Vector3 = Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1))
-		smoke.add((way + aside) * size * 2.2, Vector3(size * randf_range(0.7, 1.2), dark, 0.65), at + aside * size * 0.4,
+		smoke.add((way + aside) * size * PUFF_SPEED, Vector3(size * randf_range(0.7, 1.2), dark, 0.65), at + aside * size * 0.4,
 				seconds * randf_range(0.6, 1.1))
 
 

@@ -53,6 +53,7 @@ var _start_msec: int = 0
 ## Seconds of play, as the player would live them.
 var _clock: float = 0.0
 var _step: StringName = &""
+var _chapter: int = 0
 var _step_clock: float = 0.0
 var _calm: float = 0.0
 var _keys: Array[Key] = []
@@ -67,6 +68,9 @@ var _still_at: Vector3 = Vector3.INF
 var _still_time: float = 0.0
 var _left_menu: bool = false
 var _is_done: bool = false
+var _lines_heard: int = 0
+## The last line that began, with its box, and when its voice ends.
+var _saying: Dictionary = {}
 
 
 func _ready() -> void:
@@ -94,13 +98,18 @@ func _ready() -> void:
 				_is_hasty = true
 			"--careless":
 				_is_careless = true
+			"--plain":
+				(load("res://tests/places/test_level.gd") as GDScript).call("enter")
 			"--difficulty":
 				_difficulty = value.to_int()
+			"--language":
+				Settings.data.language = value
 			"--budget":
 				_budget = value.to_float()
 	Settings.data.auto_launch = _auto_launch
 	# A saved story does not ask, and another game was played at another level before.
 	Settings.data.difficulty = _difficulty
+	Settings.apply()
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_campaign = _main.get("campaign")
 	_menu = _main.get("menu")
@@ -110,6 +119,7 @@ func _ready() -> void:
 	get_tree().root.add_child(_main)
 	while not _main.get("is_loaded"):
 		await get_tree().process_frame
+	_bot.campaign = _campaign
 	_bot.player = _player
 	_bot.vortex = _vortex
 	_bot.session = _session
@@ -142,6 +152,8 @@ func _ready() -> void:
 	_session.enemy_killed.connect(func(_at: Vector3, _gained: int, _last: bool) -> void: _killed += 1)
 	_vortex.launched.connect(func(_piece: Debris) -> void: _launched += 1)
 	_vortex.shielded.connect(func(_at: Vector3) -> void: _shielded += 1)
+	for box: Control in [_campaign.box, _campaign.hud.barks, _campaign.upgrade_menu] as Array[Control]:
+		box.connect(&"line_shown", _on_line_shown.bind(box))
 	while not _is_done:
 		await get_tree().process_frame
 		_clock += 1.0 / FPS
@@ -150,6 +162,7 @@ func _ready() -> void:
 
 func _play() -> void:
 	_calm += 1.0 / FPS
+	_listen()
 	if _main.get("mode") == 0:
 		_play_menu()
 		return
@@ -187,7 +200,7 @@ func _play() -> void:
 		return
 	match type:
 		&"dialogue":
-			if _campaign.box.is_complete() and _campaign.box.rest_time() >= READ_SECONDS:
+			if _campaign.box.is_over(READ_SECONDS):
 				_accept()
 		&"upgrade":
 			if _calm >= PICK_SECONDS:
@@ -221,9 +234,29 @@ func _play() -> void:
 				_hand.never_launches = _auto_launch
 				_hand.post = Vector3.INF
 			_watch_player()
-		&"marks":
+		&"marks", &"tow", &"tether", &"swarm", &"leap":
 			_set_idle(false)
 			_watch_player()
+
+
+## What nobody has recorded or translated, and what is left half said.
+func _on_line_shown(speaker: StringName, text: String, box: Control) -> void:
+	var seconds: float = VoiceBank.seconds(speaker, text)
+	if seconds <= 0.0:
+		print("      NO VOICE %s, %s: %s" % [_step, speaker, Texts.of(text)])
+	elif VoiceBank.load_line(speaker, text) == null:
+		print("      NO FILE %s, %s: %s" % [_step, speaker, Texts.of(text)])
+	if Texts.language() != Texts.LANGUAGES[0] and not TranslationServer.get_translation_object(Texts.language()).get_message(text):
+		print("      NO TEXT %s, %s: %s" % [_step, speaker, text])
+	_lines_heard += 1
+	_saying = {"box": box, "speaker": speaker, "text": text, "until": _clock + seconds}
+
+
+func _listen() -> void:
+	if not _saying.is_empty() and not (_saying["box"] as Control).call(&"is_showing", _saying["text"]):
+		if _clock < _saying["until"] - 0.1:
+			print("      CUT %s, %s, %.1f s before its end: %s" % [_step, _saying["speaker"], _saying["until"] - _clock, Texts.of(_saying["text"])])
+		_saying = {}
 
 
 ## Until it has said what a second blow means, and a second more.
@@ -303,6 +336,7 @@ func _finish() -> void:
 
 func _begin_step(id: StringName) -> void:
 	_step = id
+	_chapter = _campaign.model.chapter
 	_step_clock = _clock
 	_calm = 0.0
 	_damage = 0.0
@@ -319,7 +353,7 @@ func _begin_step(id: StringName) -> void:
 func _report_step() -> void:
 	if _step.is_empty():
 		return
-	var line: String = "STEP %-15s %6.1f s" % [_step, _clock - _step_clock]
+	var line: String = "STEP %d %-15s %6.1f s" % [_chapter, _step, _clock - _step_clock]
 	if _launched > 0 or _hits > 0 or _killed > 0:
 		line += "   damage %3d in %2d hits, deaths %d, killed %2d, launched %3d, shielded %2d, health %3d" % [
 				roundi(_damage), _hits, _deaths, _killed, _launched, _shielded, roundi(_session.health.current)]
@@ -377,7 +411,7 @@ func _play_hand() -> void:
 	if _is_done:
 		return
 	var can_play: bool = _campaign.has_control() and not _session.is_over and not get_tree().paused
-	var has_goal: bool = _campaign.marks.is_active()
+	var has_goal: bool = _campaign.marks.is_active() or _campaign.errand() != null
 	# First, the one that lets go of what it was holding.
 	(_hand if has_goal else _goals).play(1.0 / FPS, false)
 	(_goals if has_goal else _hand).play(1.0 / FPS, can_play)
@@ -396,6 +430,8 @@ func _press(key: Key) -> void:
 
 func _watch_player() -> void:
 	var at: Vector3 = _player.global_position
+	if _player.is_carried:
+		return
 	if not _session.arena.is_inside(at) and not _is_in_a_nook(at):
 		_fail_stuck("out of the room")
 		return
@@ -447,13 +483,14 @@ class PlayBot extends BotInput:
 	## Only stands there.
 	var is_idle: bool = false
 	var goals: GoalPlayer
+	var campaign: CampaignDirector
 
 	var _late: Array[PlayerIntent] = []
 
 	func poll(delta: float) -> PlayerIntent:
 		if is_idle:
 			return PlayerIntent.new()
-		var now: PlayerIntent = goals.poll(delta) if goals.marks.is_active() else super(delta)
+		var now: PlayerIntent = goals.poll(delta) if goals.marks.is_active() or campaign.errand() != null else super(delta)
 		if not is_clumsy:
 			return now
 		now.look = now.look * TURN \

@@ -35,7 +35,7 @@ func _draw() -> void:
 	match speaker:
 		&"eco", &"voice":
 			_draw_hole(center, radius, color)
-		&"log", &"ibarra":
+		&"log", &"ibarra", &"berrocal", &"odile", &"lito", &"nela":
 			_draw_wave(center, radius, color)
 		_:
 			_draw_visor(center, radius, color)

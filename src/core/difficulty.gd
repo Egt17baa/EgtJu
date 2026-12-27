@@ -5,7 +5,9 @@ extends RefCounted
 
 enum Level { EASY, MEDIUM_EASY, MEDIUM, MEDIUM_HARD, HARD }
 
-const NAMES: Array[String] = ["Fácil", "Medio fácil", "Medio", "Medio difícil", "Difícil"]
+## Their keys in Texts.
+const NAMES: Array[String] = ["difficulty.easy", "difficulty.medium_easy", "difficulty.medium",
+		"difficulty.medium_hard", "difficulty.hard"]
 ## By level: what the damage that enemies do is multiplied by, the time that they warn, the
 ## time between two of their attacks, their health, and how many robots can aim at
 ## once: with 1, nothing else aims meanwhile; if not, the drones do not count.
@@ -41,7 +43,7 @@ func _init(chosen: int = Level.MEDIUM) -> void:
 
 
 func title() -> String:
-	return NAMES[level]
+	return Texts.of(NAMES[level])
 
 
 ## How long it warns, of what it does in MEDIUM. No level goes below least, unless that one

@@ -12,23 +12,23 @@ const OFFER_SECONDS: float = 1.0
 const MEETING_SECONDS: float = 3.0
 ## Its name and how to beat it.
 const MEETINGS: Dictionary[StringName, Array] = {
-	&"hunter": ["Cazador", "Apártate de su línea: si choca, queda aturdido"],
-	&"escort": ["Escolta", "Rodéala, o rompe su cúpula con algo pesado"],
-	&"sniper": ["Tirador", "No te quedes quieto, o guarda algo en órbita"],
+	&"hunter": ["endless.hunter", "endless.hunter_note"],
+	&"escort": ["endless.escort", "endless.escort_note"],
+	&"sniper": ["endless.sniper", "endless.sniper_note"],
 }
 ## How long the banner of a special wave stays, and its name and one line of advice.
 const EVENT_SECONDS: float = 3.0
 const EVENTS: Dictionary[StringName, Array] = {
-	&"low_gravity": ["Gravedad baja", "Todo flota: caza la chatarra en el aire"],
-	&"blackout": ["Apagón parcial", "Los enemigos brillan: busca sus luces"],
-	&"rain": ["Lluvia de chatarra", "Sal de los círculos: lo que cae hiere a todos"],
-	&"swarm": ["Enjambre", "Drones frágiles y rápidos: lanza sin parar"],
+	&"low_gravity": ["endless.low_gravity", "endless.low_gravity_note"],
+	&"blackout": ["endless.blackout", "endless.blackout_note"],
+	&"rain": ["endless.rain", "endless.rain_note"],
+	&"swarm": ["endless.swarm", "endless.swarm_note"],
 }
-const BOSS_NAME: String = "Demoledor"
-const BOSS_ADVICE: String = "Arráncale las placas: tapan su punto débil"
+const BOSS_NAME: String = "endless.boss"
+const BOSS_ADVICE: String = "endless.boss_note"
 ## Once, when its last plate comes off.
-const CORNERED_NAME: String = "Sin placas"
-const CORNERED_ADVICE: String = "Se cubre: dale en cuanto acabe de atacar"
+const CORNERED_NAME: String = "endless.cornered"
+const CORNERED_ADVICE: String = "endless.cornered_note"
 ## Instead of an upgrade, once they have them all.
 const SPARE_HEALTH: float = 50.0
 
@@ -110,12 +110,12 @@ func _offer() -> void:
 	var offer: Array[StringName] = upgrades.offer(_rng)
 	if offer.is_empty():
 		session.health.heal(SPARE_HEALTH)
-		hud.announce("+%s de vida" % UpgradeText.number(SPARE_HEALTH), "Ya tienes todas las mejoras")
+		hud.announce(Texts.of("endless.spare_health", {"health": Texts.number(SPARE_HEALTH)}), "endless.spare_health_note")
 	elif answers_alone:
 		_take(offer[0])
 	else:
 		session.hold(true)
-		menu.present(offer, upgrades, [], "Oleada %d superada" % session.director.wave)
+		menu.present(offer, upgrades, [], Texts.of("endless.wave_cleared", {"wave": session.director.wave}))
 		changed.emit()
 
 

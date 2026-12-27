@@ -184,6 +184,8 @@ func _ready() -> void:
 	session.blasted.connect(_on_blasted)
 	session.struck.connect(_on_struck)
 	session.scraped.connect(_on_scraped)
+	session.thudded.connect(_on_thudded)
+	session.dusted.connect(_on_dusted)
 	session.multi_killed.connect(_on_multi_killed)
 	session.place_changed.connect(_on_place_changed)
 	if cutscene != null:
@@ -535,6 +537,23 @@ func _on_struck(at: Vector3, radius: float) -> void:
 ## Few and yellow, as metal against metal.
 func _on_scraped(at: Vector3, way: Vector3) -> void:
 	_sparks(at, Vector3.UP * 0.4 - way * 0.6, 0.5, ARMOR_SPARKS)
+
+
+## It is felt from the floor up: dust all around, if it is on the floor.
+func _on_thudded(at: Vector3, power: float) -> void:
+	shake.add((0.12 + 0.6 * power) * _nearness(at))
+	if at.y > 0.5:
+		return
+	var puffs: int = roundi(lerpf(4.0, 14.0, power))
+	for i: int in puffs:
+		var way: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / puffs)
+		_on_dusted(at + way * 0.7, way * lerpf(1.5, 4.5, power), power)
+
+
+## way: how fast it goes, in m/s.
+func _on_dusted(at: Vector3, way: Vector3, amount: float) -> void:
+	var size: float = 0.28 + 0.35 * amount
+	remains.blow_smoke(at + Vector3.UP * 0.1, way / (size * Remains.PUFF_SPEED), 1 + roundi(amount), size, 1.2, DUST_DARK)
 
 
 func _on_multi_killed(_count: int, at: Vector3) -> void:
@@ -924,8 +943,11 @@ func _start_warm_up() -> void:
 	_tether.show()
 	var zone: StrikeZone = StrikeZone.new()
 	var mark: GoalMark = GoalMark.new()
+	var thread: LightThread = LightThread.new()
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	ring.mesh = ThingPointer.make_ring()
 	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone, mark,
-			_light_outside()]
+			_light_outside(), thread, ring]
 	var enemies: Array[Enemy] = [Drone.new(), Walker.new(), Guardian.new(), Escort.new(), Hunter.new(),
 			Sniper.new(), Miniboss.new()]
 	# What the special waves draw: the halos of a blackout, and a piece of the rain on its own.
@@ -945,6 +967,8 @@ func _start_warm_up() -> void:
 		dummy.process_mode = Node.PROCESS_MODE_DISABLED
 		add_child(dummy)
 		_dummies.append(dummy)
+	ring.global_position = at + Vector3.FORWARD * 6.0
+	thread.stretch(at, at + Vector3.LEFT, 1.0)
 	zone.aim(at, 1.0, 9.0, 0.0)
 	mark.present(at + Vector3.FORWARD * 6.0, 1.0)
 	enemies[0].show_warning(at)

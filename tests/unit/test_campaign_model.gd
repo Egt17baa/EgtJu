@@ -21,18 +21,14 @@ func test_the_steps_come_in_the_order_of_the_story() -> void:
 	check_eq(chapters, sorted, "chapters in order")
 	check_eq(types[0], &"cutscene")
 	check(types.find(&"tutorial") < types.find(&"combat"), "first learn, then fight")
-	check_eq(types.count(&"combat"), 5)
-	# Every fight of the second chapter is rewarded before the next one, and only those.
-	var fights: int = 0
+	check_eq(types.count(&"combat"), 15)
+	# One upgrade in each place where they fight for long, and one for each fight of the cargo deck.
+	var rewards: Array[int] = []
 	for i: int in types.size():
-		if types[i] == &"combat" and chapters[i] == 2:
-			check_eq(fights, 0, "the last one was rewarded")
-			fights += 1
-		elif types[i] == &"upgrade":
-			check_eq(chapters[i], 2)
-			check_eq(fights, 1, "an upgrade for a fight")
-			fights -= 1
-	check_eq(fights, 0, "the last one too")
+		if types[i] == &"upgrade":
+			rewards.append(chapters[i])
+			check(types.slice(0, i).rfind(&"combat") > types.slice(0, i).rfind(&"upgrade"), "an upgrade comes after a fight")
+	check_eq(rewards, [2, 3, 3, 3, 4] as Array[int])
 
 
 func test_only_a_valid_choice_gets_past_the_choice() -> void:
@@ -50,8 +46,8 @@ func test_only_a_valid_choice_gets_past_the_choice() -> void:
 
 func test_a_question_waits_for_one_of_its_answers() -> void:
 	var questions: Dictionary[StringName, Array] = CampaignModel.new().questions()
-	check_eq(questions, {&"farewell": [&"stay", &"go"], &"suspicion": [&"tell", &"hide"],
-			&"truce": [&"listen", &"fire"]})
+	check_eq(questions, {&"farewell": [&"stay", &"go"], &"seat": [&"together", &"alone"], &"suspicion": [&"tell", &"hide"],
+			&"truce": [&"listen", &"fire"], &"name": [&"same", &"other"]})
 	var model: CampaignModel = CampaignModel.new()
 	model.answer(&"stay")
 	_check_at_the_start(model)
@@ -65,7 +61,7 @@ func test_a_question_waits_for_one_of_its_answers() -> void:
 			model.answer(wrong)
 		check_eq(model.step, at, "%s waits" % question)
 		check(not model.answers.has(question), "nothing answered")
-		check_eq(model.is_at_checkpoint(), model.current()["type"] == &"ask", "closing there does not lose the combat before it")
+		check(model.is_at_checkpoint(), "closing there does not lose the combat before it")
 		model.answer(questions[question][1])
 		check_eq(model.step, at + 1)
 		check_eq(model.answers[question], questions[question][1])
@@ -132,8 +128,8 @@ func test_each_ending_shows_only_its_own_scene() -> void:
 		while model.current()["type"] != &"credits":
 			own.append(model.current()["id"])
 			model.advance()
-		check_eq(own, ([&"close_shift", &"ending_close"] if ending == &"close"
-				else [&"cage_opened", &"release_run", &"ending_release"]) as Array)
+		check_eq(own, ([&"close_shift", &"ending_close", &"close_walk", &"close_ship"] if ending == &"close"
+				else [&"open_locks", &"cage_opened", &"release_run", &"ending_release"]) as Array)
 		check_eq(model.current()["type"], &"credits")
 		check(not model.is_finished, "the credits are part of it")
 		model.advance()
@@ -142,7 +138,7 @@ func test_each_ending_shows_only_its_own_scene() -> void:
 		model.advance()
 		check(model.is_finished, "finished")
 		check_eq(model.current(), {})
-		check_eq(model.chapter, 3)
+		check_eq(model.chapter, 7)
 		check_eq(model.checkpoint(), {})
 		model.advance()
 		check(model.is_finished, "still finished")
@@ -157,7 +153,7 @@ func test_checkpoints_are_where_closing_the_app_would_hurt() -> void:
 	while not model.is_finished:
 		var step: Dictionary = model.current()
 		var expected: bool = model.chapter != chapter \
-				or step["type"] in ([&"combat", &"upgrade", &"choice", &"marks", &"ask"] as Array[StringName]) or was_credits
+				or step["type"] in ([&"combat", &"upgrade", &"choice", &"marks", &"ask", &"truce", &"tow", &"tether", &"swarm", &"leap"] as Array[StringName]) or was_credits
 		chapter = model.chapter
 		was_credits = step["type"] == &"credits"
 		check_eq(model.is_at_checkpoint(), expected, step["id"])
@@ -172,10 +168,39 @@ func test_checkpoints_are_where_closing_the_app_would_hurt() -> void:
 		check(other.restore(model.checkpoint(), &"close"), "restores %s" % latest)
 		check_eq(other.current()["id"], latest)
 		check_eq(other.chapter, model.chapter)
-		check_eq(other.ending, &"close" if latest in ([&"close_shift", &"epilogue"] as Array[StringName]) else &"",
+		check_eq(other.ending, &"close" if latest in ([&"close_shift", &"close_walk", &"epilogue"] as Array[StringName]) else &"",
 				"only once chosen")
 		_advance(model)
-	check_eq(count, 16, "three chapters, five fights, three upgrades, two questions, the choice, its shift and the epilogue")
+	check_eq(count, 59, "seven chapters, their fights, walks, questions and the rest")
+
+
+## The ones that a game of 0.4 can have saved. Whatever is new and comes later is seen; the rest is not.
+func test_a_game_of_before_goes_on_where_it_was() -> void:
+	const NEW: Dictionary[StringName, Array] = {
+		&"wake": [&"hangar_search", &"plaza_uncover", &"leap_out", &"round"],
+		&"dock_first": [&"hangar_search", &"plaza_uncover", &"leap_out", &"round"],
+		&"farewell": [&"hangar_search", &"plaza_uncover", &"leap_out", &"round"],
+		&"deck_arrival": [&"plaza_uncover", &"leap_out", &"round"],
+		&"cargo_1": [&"plaza_uncover", &"leap_out", &"round"],
+		&"upgrade_1": [&"plaza_uncover", &"leap_out", &"round"],
+		&"suspicion": [&"plaza_uncover", &"leap_out", &"round"],
+		&"upgrade_3": [&"plaza_uncover", &"leap_out", &"round"],
+		&"core_arrival": [&"round"],
+		&"guardian": [],
+		&"final_choice": [],
+	}
+	for id: StringName in NEW:
+		var model: CampaignModel = CampaignModel.new()
+		check(model.restore({"step": id}), "%s is a checkpoint" % id)
+		check_eq(model.current()["id"], id)
+		var seen: Array[StringName] = []
+		while model.current()["type"] != &"credits":
+			seen.append(model.current()["id"])
+			_advance(model)
+		for one: StringName in NEW[&"wake"]:
+			check_eq(one in seen, one in NEW[id], "%s: %s" % [id, one])
+	for id: StringName in [&"close_shift", &"release_run", &"epilogue"] as Array[StringName]:
+		check(CampaignModel.new().restore({"step": id}, &"release" if id == &"release_run" else &"close"), "%s too" % id)
 
 
 func test_restoring_goes_back_from_a_finished_campaign() -> void:
@@ -226,3 +251,53 @@ func _advance(model: CampaignModel) -> void:
 		model.answer(model.questions()[model.current()["id"]][0])
 	else:
 		model.advance()
+
+
+# ---- The steps that are walked
+
+func _short() -> CampaignModel:
+	return CampaignModel.new(DialogueScript.from_data(TestStory.data()))
+
+
+func test_a_game_goes_on_from_whatever_is_walked() -> void:
+	for id: StringName in [&"walk", &"pull", &"line", &"south", &"asked", &"after", &"any", &"bees", &"silence", &"jump",
+			&"fight", &"pairs"] as Array[StringName]:
+		var model: CampaignModel = _short()
+		check(model.restore({"step": id}, &"", {&"asked": &"yes"}), "%s: a checkpoint" % id)
+		check_eq(model.current().get("id"), id)
+		check_eq(model.checkpoint(), {"step": id})
+
+
+func test_what_has_already_happened_in_the_chapter() -> void:
+	var model: CampaignModel = _short()
+	check_eq(model.acts_before(), [] as Array[StringName], "nothing yet")
+	model.restore({"step": &"pull"})
+	check_eq(model.acts_before(), [&"container_placed", &"engine_half"] as Array[StringName], "of a step and of its marks")
+	model.restore({"step": &"after"})
+	check_eq(model.acts_before(), [&"container_placed", &"engine_half", &"container_placed", &"engine_torn", &"ship_ready"]
+			as Array[StringName], "of all the steps")
+	model.restore({"step": &"any"})
+	check_eq(model.acts_before(), [] as Array[StringName], "another chapter, another place")
+	model.restore({"step": &"bees"})
+	check_eq(model.acts_before(), [&"uncover", &"open_41"] as Array[StringName], "and of a scene")
+
+
+## What depends on an answer that was another one has not happened, nor does pointing leave anything behind.
+func test_only_what_this_game_has_seen_has_happened() -> void:
+	var told: Dictionary = TestStory.data()
+	TestStory.step(told, "scene")["shots"] = [{"id": "house_41", "seconds": 1.0, "act": "point"},
+			{"id": "house_41", "seconds": 1.0, "act": "open_41", "if": "asked/yes"},
+			{"id": "house_41", "seconds": 1.0, "act": "dawn", "if": "asked/no"}]
+	var model: CampaignModel = CampaignModel.new(DialogueScript.from_data(told))
+	model.restore({"step": &"bees"}, &"", {&"asked": &"yes"})
+	check_eq(model.acts_before(), [&"uncover", &"open_41"] as Array[StringName])
+	model.restore({"step": &"bees"})
+	check_eq(model.acts_before(), [&"uncover"] as Array[StringName], "without an answer, neither")
+
+
+func test_the_steps_that_led_here() -> void:
+	var model: CampaignModel = _short()
+	model.restore({"step": &"line"})
+	check_eq(model.before().map(func(step: Dictionary) -> StringName: return step["id"]), [&"pull", &"walk"], "the latest one first")
+	model.restore({"step": &"any"})
+	check_eq(model.before(), [] as Array[Dictionary], "only of this chapter")

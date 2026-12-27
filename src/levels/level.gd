@@ -56,6 +56,15 @@ var _limits: StaticBody3D
 ## The solid boxes, to know what is free without asking the physics.
 var _boxes: Array[Transform3D] = []
 var _box_sizes: PackedVector3Array = []
+## What the story calls by its name: points, and outlines in x and z.
+var _points: Dictionary[StringName, Vector3] = {}
+var _areas: Dictionary[StringName, PackedVector2Array] = {}
+## The one that nobody leaves for now, and its walls. See gather_in().
+var _gathered: Curve2D
+var _gathered_walls: StaticBody3D
+## A point within it, from where the rest of it is reached: the start may be out of it.
+var _gathered_from: Vector2 = Vector2.ZERO
+var _gathered_box: Rect2 = Rect2()
 ## The squares of the floor that can be reached from the start.
 var _reached: Dictionary[Vector2i, bool] = {}
 
@@ -116,12 +125,14 @@ func player_start() -> Transform3D:
 
 
 func random_point(rng: RandomNumberGenerator, margin: float, clearance: float = OBSTACLE_CLEARANCE) -> Vector3:
+	var box: Rect2 = Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z) if _gathered == null else _gathered_box
 	for attempt: int in POINT_ATTEMPTS:
-		var point: Vector3 = Vector3(rng.randf_range(bounds.position.x, bounds.end.x), 0.0,
-				rng.randf_range(bounds.position.z, bounds.end.z))
+		var point: Vector3 = Vector3(rng.randf_range(box.position.x, box.end.x), 0.0, rng.randf_range(box.position.y, box.end.y))
 		if _is_free(point, margin, clearance):
 			return point
 	# With so little luck, any place that is known to be good.
+	if _gathered != null:
+		return Vector3(_gathered_from.x, 0.0, _gathered_from.y)
 	return debris_spawns[rng.randi() % debris_spawns.size()].position
 
 
@@ -165,8 +176,55 @@ func _wall_size(index: int) -> Vector3:
 			size.z + SHOULDER_ROOM * 2.0)
 
 
+## A point that the story calls by its name. Vector3.INF if there is none.
+func point(id: StringName) -> Vector3:
+	return _points.get(id, Vector3.INF)
+
+
+## A part of the floor that the story calls by its name: its outline, in x and z. Empty: the whole place.
+func area(id: StringName) -> PackedVector2Array:
+	return _areas.get(id, PackedVector2Array())
+
+
+## Closes a part of the floor: until it is called again, nobody leaves it and it is all that there is of the place.
+## With no name, or with one that is not known, it is the whole place again.
+func gather_in(id: StringName) -> void:
+	var outline: PackedVector2Array = area(id)
+	_gathered = null if outline.is_empty() else _closed(outline)
+	_reached.clear()
+	if _gathered_walls != null:
+		_gathered_walls.queue_free()
+		_gathered_walls = null
+	if not outline.is_empty():
+		_gathered_from = _middle_of(outline)
+		_gathered_box = _box_of(outline)
+		_gathered_walls = _add_body(LAYER_BARRIER, "GatheredLimits")
+		_add_walls(_gathered_walls, outline)
+
+
+## The story is played here, with all that only it uses, or the endless mode is, without it. That is how a place starts.
+func set_story(_is_on: bool) -> void:
+	pass
+
+
+## Leaves the place as those acts of the story left it, without seeing them happen.
+func restore_acts(_ids: Array[StringName]) -> void:
+	pass
+
+
+## Something that the player tows, by its name in the story. It has no body, and its origin is on the floor.
+func tow_load(_id: StringName) -> Node3D:
+	return null
+
+
 ## From a point of the floor to the nearest limit. Negative outside.
 func edge_distance(ground: Vector2) -> float:
+	var free: float = _limit_distance(ground)
+	return free if _gathered == null else minf(free, _distance_in(_gathered, ground))
+
+
+## The same, without what gather_in() closes.
+func _limit_distance(ground: Vector2) -> float:
 	return minf(minf(ground.x - bounds.position.x, bounds.end.x - ground.x),
 			minf(ground.y - bounds.position.z, bounds.end.z - ground.y))
 
@@ -183,6 +241,68 @@ func obstacle_distance(ground: Vector2) -> float:
 			out -= Vector2.ONE * SHOULDER_ROOM
 		least = minf(least, out.max(Vector2.ZERO).length())
 	return least
+
+
+## The middle of the largest triangle of an outline: always within it.
+static func _middle_of(outline: PackedVector2Array) -> Vector2:
+	var corners: PackedInt32Array = Geometry2D.triangulate_polygon(outline)
+	var best: Vector2 = outline[0]
+	var most: float = 0.0
+	for i: int in range(0, corners.size(), 3):
+		var a: Vector2 = outline[corners[i]]
+		var b: Vector2 = outline[corners[i + 1]]
+		var c: Vector2 = outline[corners[i + 2]]
+		var size: float = absf((b - a).cross(c - a))
+		if size > most:
+			most = size
+			best = (a + b + c) / 3.0
+	return best
+
+
+static func _box_of(outline: PackedVector2Array) -> Rect2:
+	var box: Rect2 = Rect2(outline[0], Vector2.ZERO)
+	for corner: Vector2 in outline:
+		box = box.expand(corner)
+	return box
+
+
+## An outline, to know how far its edge is.
+static func _closed(outline: PackedVector2Array) -> Curve2D:
+	var curve: Curve2D = Curve2D.new()
+	curve.bake_interval = 0.5
+	for corner: Vector2 in outline:
+		curve.add_point(corner)
+	curve.add_point(outline[0])
+	return curve
+
+
+## How far the edge is from a point that is within. Negative outside.
+static func _distance_in(outline: Curve2D, ground: Vector2) -> float:
+	var far: float = outline.get_closest_point(ground).distance_to(ground)
+	return far if Geometry2D.is_point_in_polygon(ground, outline.get_baked_points()) else -far
+
+
+## Invisible walls around an outline, out of it.
+func _add_walls(body: StaticBody3D, outline: PackedVector2Array) -> void:
+	const THICK: float = 2.0
+	var out: float = -1.0 if Geometry2D.is_polygon_clockwise(outline) else 1.0
+	for i: int in outline.size():
+		var a: Vector2 = outline[i]
+		var b: Vector2 = outline[(i + 1) % outline.size()]
+		var way: Vector2 = a.direction_to(b)
+		var side: Vector2 = way.orthogonal() * out
+		# Where the outline turns inwards, the next wall is already there; where it turns outwards there would be a gap.
+		var before: float = _gap(outline[i - 1].direction_to(a), way, side, THICK)
+		var after: float = _gap(way, b.direction_to(outline[(i + 2) % outline.size()]), side, THICK)
+		var middle: Vector2 = (a + b + way * (after - before) + side * THICK) / 2.0
+		_add_box(body, Transform3D(Basis(Vector3(way.x, 0.0, way.y), Vector3.UP, Vector3(way.x, 0.0, way.y).cross(Vector3.UP)),
+				Vector3(middle.x, LIMIT_HEIGHT / 2.0, middle.y)), Vector3(a.distance_to(b) + before + after, LIMIT_HEIGHT, THICK))
+
+
+## How much longer a wall is at a corner that turns away from its side.
+static func _gap(way: Vector2, next: Vector2, side: Vector2, thick: float) -> float:
+	var turn: float = way.angle_to(next)
+	return thick * tan(minf(absf(turn), PI / 2.0) / 2.0) if side.dot(way.rotated(turn) - way) < 0.0 else 0.0
 
 
 func apply_quality(quality: SettingsData.Quality) -> void:
@@ -219,7 +339,7 @@ func _is_free(point: Vector3, margin: float, clearance: float) -> bool:
 ## If the player can walk from the start to about there.
 func can_reach(ground: Vector2) -> bool:
 	if _reached.is_empty():
-		_reach_from(Vector2(start.position.x, start.position.z))
+		_reach_from(Vector2(start.position.x, start.position.z) if _gathered == null else _gathered_from)
 	return _reached.has(Vector2i((ground / CELL).round()))
 
 

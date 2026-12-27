@@ -253,6 +253,8 @@ func is_exposed() -> bool:
 ## For the story, out of the fight: &"rising" comes out of the pit; &"standing" waits at
 ## its post; &"down" has fallen in front of the camera, and speaks; &"ending" goes out.
 func stage(pose: StringName) -> void:
+	# Only to be seen: whoever walks around it passes by.
+	_hit_body.collision_layer &= ~LAYER_BULK
 	_stop_charging()
 	_stand_at(post if pose == &"standing" else scene_post)
 	match pose:
@@ -279,6 +281,7 @@ func stage(pose: StringName) -> void:
 
 ## From here on it is an enemy like the others.
 func fight() -> void:
+	_hit_body.collision_layer |= LAYER_BULK
 	if state == State.RISING:
 		_stand_at(post)
 	_life = 1.0

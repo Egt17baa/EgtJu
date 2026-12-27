@@ -1,0 +1,1627 @@
+{
+	"speakers": {"eco": "ECO", "log": "LOG", "ibarra": "IBARRA", "sentinel": "SENTINEL", "guardian": "GUARDIAN", "vega": "VEGA-7", "vega_4": "VEGA-4", "voice": "VOICE", "berrocal": "BERROCAL", "odile": "ODILE", "lito": "LITO", "nela": "NELA"},
+	"chapters": [
+		{
+			"title": "Awakening",
+			"level": "dock",
+			"steps": [
+				{
+					"id": "wake",
+					"type": "cutscene",
+					"shots": [
+						{"id": "dock_window", "seconds": 5, "speaker": "log", "text": "Horizonte Station. Maintenance dock. Crew: zero."},
+						{"id": "dock_alarm", "seconds": 5, "speaker": "log", "text": "Do not power on VEGA-7. Standing order. Signed: VEGA-7."},
+						{"id": "vega_wakes", "seconds": 4, "speaker": "eco", "text": "Hey. You. With the funny arm. Do you read me?"},
+						{"id": "vega_glove", "seconds": 5, "speaker": "eco", "text": "Finally. You have no idea what it took to reach this socket."}
+					]
+				},
+				{
+					"id": "hello",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "Good morning, VEGA-7. I'm ECO. Let's say I'm the station assistant."},
+						{"speaker": "eco", "text": "That order with your signature? Ignore it. The robots broke down. They'll sign anything."},
+						{"speaker": "eco", "text": "This is Horizonte. Forty people lived here, drawing light from a black hole."},
+						{"speaker": "eco", "text": "They all left, safe and sound. A noise scared them off."},
+						{"speaker": "eco", "text": "You've been asleep three years. Or thirty, depending who you ask."},
+						{"speaker": "eco", "text": "You were maintenance. Don't you remember? They erased it when they shut you down. Not me."},
+						{"speaker": "eco", "text": "But you still have the glove. Let's see if it remembers you."}
+					]
+				},
+				{
+					"id": "training",
+					"type": "tutorial",
+					"goals": [
+						{
+							"id": "move",
+							"amount": 8,
+							"intro": "Legs first. Go for a walk.",
+							"text": "Move around the dock",
+							"touch": "Slide your left thumb",
+							"desktop": "WASD keys or left stick",
+							"touch_swapped": "Slide your right thumb",
+							"one_finger": "Slide one finger anywhere",
+							"keys_left": "WASD keys",
+							"keys_right": "Arrow keys",
+							"done": "Perfect. All that time still, and not a squeak."
+						},
+						{
+							"id": "look",
+							"amount": 120,
+							"intro": "Now look around. The window has a nice view.",
+							"text": "Look around",
+							"touch": "Slide your right thumb",
+							"desktop": "Move the mouse or right stick",
+							"touch_swapped": "Slide your left thumb",
+							"one_hand": "Walk to one side: the view turns by itself",
+							"done": "See it? That black smudge. I never get tired of looking at it."
+						},
+						{
+							"id": "absorb",
+							"amount": 5,
+							"intro": "Get close to the scrap and open the glove. Let it fall toward you.",
+							"text": "Absorb 5 pieces of scrap",
+							"touch": "Hold ABSORB",
+							"desktop": "Hold right-click or LT",
+							"one_hand": "Get close: the glove absorbs by itself",
+							"done": "That's it. You used to do it blind."
+						},
+						{
+							"id": "shield",
+							"amount": 1,
+							"intro": "What spins around you protects you. I'm going to shoot you. Gently.",
+							"text": "Stop a shot with your scrap",
+							"touch": "Hold ABSORB until scrap is spinning around you",
+							"desktop": "Hold right-click or LT until scrap is spinning",
+							"one_hand": "Keep scrap spinning: the glove collects it by itself",
+							"done": "See? One piece less and one VEGA-7 intact. You can trust me."
+						},
+						{
+							"id": "launch",
+							"amount": 3,
+							"intro": "And now, the fun part. Aim and let go.",
+							"text": "Throw 3 pieces",
+							"touch": "Aim and press THROW",
+							"desktop": "Aim and left-click or press RT",
+							"one_finger": "Tap anywhere",
+							"keys_left": "Press Space",
+							"keys_right": "Press Enter",
+							"done": "Feels good, huh? Just letting go."
+						}
+					]
+				},
+				{
+					"id": "contact",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "Careful: carry too much and you'll burst. Let something go first."},
+						{"speaker": "eco", "text": "Wait. Footsteps. Waking you set off the alarm."},
+						{"speaker": "sentinel", "text": "UNIT VEGA-7: YOU ASKED NOT TO BE WOKEN. SHUT DOWN AGAIN."},
+						{"speaker": "eco", "text": "A sentinel. Broken, poor thing."},
+						{"speaker": "eco", "text": "If it shuts you down, I may not be able to wake you again. If it turns red, move."}
+					]
+				},
+				{
+					"id": "dock_first",
+					"type": "combat",
+					"warning": 2.5,
+					"waves": [
+						{"walkers": 1, "drones": 0}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "PLEASE SHUT DOWN. SORRY FOR THE INCONVENIENCE."},
+						{"at": "cleared", "speaker": "sentinel", "text": "WE... PROMISED... YOU. OUR APOLOGIES."}
+					]
+				},
+				{
+					"id": "farewell",
+					"type": "ask",
+					"shot": "sentinel_down",
+					"seconds": 2.0,
+					"prompt": "The sentinel has one light still on",
+					"options": [
+						{"id": "stay", "title": "Stay with him", "text": "Until it goes out."},
+						{"id": "go", "title": "Move on", "text": "ECO is waiting at the door."}
+					]
+				},
+				{
+					"id": "farewell_after",
+					"type": "cutscene",
+					"shots": [
+						{"id": "sentinel_down", "seconds": 3.5, "if": "farewell/stay", "act": "light_out"},
+						{"id": "dock_door", "seconds": 2, "if": "farewell/go"}
+					]
+				},
+				{
+					"id": "first_log",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "You stayed to the end. With a piece of junk. Glad to know that.", "if": "farewell/stay"},
+						{"speaker": "eco", "text": "You didn't stop. I get it. I wouldn't know what to tell him either.", "if": "farewell/go"},
+						{"speaker": "eco", "text": "They promised you? Static. Broken robots say things."},
+						{"speaker": "log", "text": "Log 12. Engineer Ibarra. Plays when VEGA-7 passes by."},
+						{"speaker": "ibarra", "text": "The reactor could light a whole city. It burns nothing. It only pulls."},
+						{"speaker": "ibarra", "text": "The company's already ordered nine more stations, each with a reactor and a VEGA."},
+						{"speaker": "ibarra", "text": "There are forty of us here, and we got VEGA-7. He says good morning even to the machines."}
+					]
+				},
+				{
+					"id": "dock_guard",
+					"type": "combat",
+					"warning": 2.25,
+					"waves": [
+						{"walkers": 2, "drones": 0},
+						{"walkers": 1, "drones": 0},
+						{"walkers": 2, "drones": 0}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "DO NOT LEAVE THE DOCK, VEGA-7. YOU ASKED THIS OF US."}
+					]
+				},
+				{
+					"id": "leave_dock",
+					"type": "cutscene",
+					"shots": [
+						{"id": "dock_door", "seconds": 6, "speaker": "eco", "text": "The escape pods won't open. The lockdown can only be lifted from the reactor."},
+						{"id": "dock_exit", "seconds": 5, "speaker": "eco", "text": "You take the glove there, and I'll get you out of here. Promise."},
+						{"id": "dock_exit", "seconds": 5, "speaker": "log", "text": "Message from VEGA-7 to VEGA-7: turn back."}
+					]
+				}
+			]
+		},
+		{
+			"title": "The Ship",
+			"level": "hangar",
+			"steps": [
+				{
+					"id": "hangar_arrival",
+					"type": "cutscene",
+					"shots": [
+						{"id": "hangar_mouth", "seconds": 5.5, "speaker": "eco", "text": "Turn back where? The pods are still locked. Straight ahead."},
+						{"id": "hangar_ships", "seconds": 3}
+					]
+				},
+				{
+					"id": "hangar_search",
+					"type": "marks",
+					"order": "any",
+					"level": "hangar",
+					"start": "hangar_start",
+					"text": "Look for a way out",
+					"hint": "Enter the three circles, in any order",
+					"barks": [
+						{"at": "start", "speaker": "eco", "text": "That's the black hole out there. It won't bite. It only pulls."},
+						{"at": "start", "speaker": "eco", "text": "Ships? Plenty. None that fly. Look, if you like. I'll wait."}
+					],
+					"marks": [
+						{
+							"place": "empty_pad",
+							"look": "ship",
+							"radius": 3.0,
+							"barks": [
+								{"at": "stay", "speaker": "eco", "text": "The last one left from here. Took off crooked. In a hurry."},
+								{"at": "stay", "speaker": "eco", "text": "The others had their engines pulled. They're scrap with seats."}
+							]
+						},
+						{
+							"place": "board",
+							"radius": 3.0,
+							"barks": [
+								{"at": "stay", "speaker": "eco", "text": "Everyone hung their tag here before leaving."},
+								{"at": "stay", "speaker": "eco", "text": "Forty tags and forty-one hooks. The hangar man couldn't count."}
+							]
+						},
+						{
+							"place": "gate_02",
+							"look": "ship",
+							"radius": 3.0,
+							"barks": [
+								{"at": "stay", "speaker": "log", "text": "Log 340. Tomás Berrocal, hangar chief."},
+								{"at": "stay", "speaker": "berrocal", "text": "Thirty-nine, forty. Count again. Forty. I'm one short."},
+								{"at": "stay", "speaker": "berrocal", "text": "Ibarra's orders: engine out of this ship. It's out."},
+								{"at": "stay", "speaker": "berrocal", "text": "But I'm keeping it handy. In case he turns up."},
+								{"at": "done", "speaker": "eco", "text": "Ah. That one. That one flies. Slipped my mind."}
+							]
+						}
+					]
+				},
+				{
+					"id": "tow_container",
+					"type": "tow",
+					"load": "container",
+					"to": "container_to",
+					"radius": 3.0,
+					"speed": 3.0,
+					"text": "Move the container aside",
+					"hint": "Get close and pull it to the circle",
+					"acts": [
+						{"at": "done", "act": "container_placed"}
+					],
+					"barks": [
+						{"at": "start", "speaker": "eco", "text": "Fine, one of them flies. Don't look at me like that. Or at the speaker."},
+						{"at": "start", "speaker": "eco", "text": "I promised you a way out. I didn't say which."},
+						{"at": "hook", "speaker": "eco", "text": "The engine's behind this. You walk. The glove does the pulling."},
+						{"at": "half", "speaker": "eco", "text": "Those barrels were all lined up. Were."},
+						{"at": "done", "speaker": "eco", "text": "It's in no one's way there. There's no one left."}
+					]
+				},
+				{
+					"id": "tow_engine_1",
+					"type": "tow",
+					"load": "engine",
+					"to": "engine_half",
+					"radius": 3.0,
+					"speed": 3.0,
+					"text": "Take the engine to the ship",
+					"hint": "Get close and pull it",
+					"acts": [
+						{"at": "done", "act": "engine_half"}
+					],
+					"barks": [
+						{"at": "start", "speaker": "eco", "text": "Now the engine. Gently. It's not a container."},
+						{"at": "hook", "speaker": "eco", "text": "Three years lying there, and it's greased. That man was waiting for someone."}
+					]
+				},
+				{
+					"id": "hangar_1",
+					"type": "combat",
+					"warning": 2.0,
+					"area": "hangar_south",
+					"waves": [
+						{"walkers": 2, "drones": 0}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "THAT ENGINE HAS BEEN RETIRED, VEGA-7. PLEASE RETURN IT."},
+						{"at": "start", "speaker": "eco", "text": "And we were doing so well."},
+						{"at": "cleared", "speaker": "eco", "text": "Retired, he says. Now he is."}
+					]
+				},
+				{
+					"id": "tow_engine_2",
+					"type": "tow",
+					"load": "engine",
+					"to": "engine_to",
+					"radius": 3.0,
+					"speed": 3.0,
+					"text": "Take the engine to the ship",
+					"hint": "Get close and pull it",
+					"acts": [
+						{"at": "done", "act": "engine_on"}
+					],
+					"barks": [
+						{"at": "hook", "speaker": "eco", "text": "Thought about where you'll go? Your face says no."},
+						{"at": "hook", "speaker": "eco", "text": "OK. Your face always says that."},
+						{"at": "done", "speaker": "eco", "text": "Started first try. How annoying. How great, I mean."}
+					]
+				},
+				{
+					"id": "hangar_2",
+					"type": "combat",
+					"warning": 1.75,
+					"area": "hangar_south",
+					"waves": [
+						{"walkers": 2, "drones": 0},
+						{"walkers": 2, "drones": 0},
+						{"walkers": 3, "drones": 0}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "DO NOT BOARD, VEGA-7. THAT SHIP HAS NO CLEARANCE TO LEAVE."},
+						{"at": "start", "speaker": "eco", "text": "Nobody here's cleared for anything."},
+						{"at": "wave_2", "speaker": "sentinel", "text": "THE LINE, VEGA-7. PLEASE, THE LINE."},
+						{"at": "wave_2", "speaker": "eco", "text": "What line?"},
+						{"at": "wave_3", "speaker": "sentinel", "text": "WE MUST INSIST ON THE LINE."},
+						{"at": "wave_3", "speaker": "eco", "text": "Do you see a line?"},
+						{"at": "cleared", "speaker": "sentinel", "text": "THE... LINE... THANK YOU."}
+					]
+				},
+				{
+					"id": "upgrade_hangar",
+					"type": "upgrade",
+					"lines": [
+						{"speaker": "eco", "text": "The glove grows with what it swallows. Choose how."}
+					]
+				},
+				{
+					"id": "hangar_ready",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "That's it, then. One ship, two seats and you."},
+						{"speaker": "eco", "text": "Maybe stop by the reactor first? Only a minute. No. Forget it. Get in."}
+					]
+				},
+				{
+					"id": "seat",
+					"type": "ask",
+					"shot": "ship_seats",
+					"seconds": 1.5,
+					"prompt": "The other seat is free",
+					"options": [
+						{"id": "together", "title": "Bring a speaker", "text": "ECO rides beside you."},
+						{"id": "alone", "title": "Board alone", "text": "ECO stays home."}
+					]
+				},
+				{
+					"id": "seat_after",
+					"type": "cutscene",
+					"shots": [
+						{"id": "ship_seats", "seconds": 4.5, "speaker": "eco", "text": "Is that for me? Buckle it in. Just in case.", "if": "seat/together", "act": "speaker_on_seat"},
+						{"id": "ship_seats", "seconds": 4.5, "speaker": "eco", "text": "Just you. Sure. More room that way.", "if": "seat/alone"}
+					]
+				},
+				{
+					"id": "hangar_lane",
+					"type": "marks",
+					"level": "hangar",
+					"start": "ship",
+					"speed": 4.0,
+					"hint": "No hurry: nobody's coming",
+					"acts": [
+						{"at": "start", "act": "ship_ready"}
+					],
+					"marks": [
+						{
+							"text": "Go to the lever at the gate",
+							"place": "lane",
+							"look": "lever",
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "The gate opens from inside, with that lever at the far end."},
+								{"at": "go", "speaker": "eco", "text": "Take me along. Even if you can't hear me later. Leave me on.", "if": "seat/together"},
+								{"at": "go", "speaker": "eco", "text": "I'll say goodbye from here. From everywhere, really.", "if": "seat/alone"},
+								{"at": "stay", "speaker": "eco", "text": "See that star that doesn't move? I know all the others. Not that one."},
+								{"at": "stay", "speaker": "eco", "text": "Thank you for waking up. I know it wasn't your idea."}
+							]
+						}
+					]
+				},
+				{
+					"id": "hangar_line",
+					"type": "tether",
+					"line": "line",
+					"goal": "lever",
+					"limit": "limit",
+					"home": "line_home",
+					"radius": 4.0,
+					"text": "Pull the lever",
+					"back_text": "Go back",
+					"hint": "Carry on to the gate",
+					"back_hint": "Let it pull you",
+					"acts": [
+						{"at": "limit", "act": "engine_torn"}
+					],
+					"barks": [
+						{"at": "start", "speaker": "eco", "text": "One lever, and out. I'm not looking."},
+						{"at": "line", "speaker": "eco", "text": "It's all creaking. Is that you? VEGA-7, stop. Stop, or—"},
+						{"at": "done", "speaker": "eco", "text": "Are you OK?"},
+						{"at": "done", "speaker": "eco", "text": "Let's say I am."},
+						{"at": "done", "speaker": "eco", "text": "The engine isn't."}
+					]
+				},
+				{
+					"id": "hangar_back",
+					"type": "marks",
+					"level": "hangar",
+					"speed": 4.0,
+					"hint": "The door is still open",
+					"marks": [
+						{
+							"text": "Go back to the door",
+							"place": "gate_00",
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "So that's the line. They could've been more specific."},
+								{"at": "go", "speaker": "eco", "text": "It's not the lever. It's the glove. It's tied to something back there."},
+								{"at": "stay", "speaker": "eco", "text": "And the glove only comes off in one place: the reactor."},
+								{"at": "stay", "speaker": "eco", "text": "Leave the speaker in its seat. It can save our spot.", "if": "seat/together"},
+								{"at": "stay", "speaker": "eco", "text": "I didn't look, you know. When you left. I didn't look.", "if": "seat/alone"}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"title": "The Escape",
+			"level": "cargo_deck",
+			"steps": [
+				{
+					"id": "deck_arrival",
+					"type": "cutscene",
+					"shots": [
+						{"id": "deck_vega", "seconds": 5.5, "speaker": "eco", "text": "Straight ahead, then. Glove off, pods open, and home. Easy."},
+						{"id": "deck_windows", "seconds": 5, "speaker": "eco", "text": "You always stopped at this window. Five minutes, every shift."},
+						{"id": "deck_black_hole", "seconds": 6, "speaker": "eco", "text": "Fall in, and you're in no hurry anymore. I talk to it sometimes. No answer."},
+						{"id": "deck_black_hole", "seconds": 5.5, "speaker": "eco", "text": "Where does it lead? You asked every shift. Nobody knows. Neither do I."}
+					]
+				},
+				{
+					"id": "cargo_1",
+					"type": "combat",
+					"warning": 1.5,
+					"waves": [
+						{"walkers": 2, "drones": 0},
+						{"walkers": 1, "drones": 2}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "VEGA-7 ON DECK. PLEASE DO NOT TOUCH THE GLOVE."},
+						{"at": "wave_2", "speaker": "eco", "text": "Above you! Those ones don't knock."},
+						{"at": "cleared", "speaker": "eco", "text": "The reactor's at the far end. You can hear it from here. Can't you?"}
+					]
+				},
+				{
+					"id": "upgrade_1",
+					"type": "upgrade",
+					"lines": [
+						{"speaker": "eco", "text": "It's grown again. You're in charge."}
+					]
+				},
+				{
+					"id": "second_log",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "log", "text": "Log 87. Engineer Ibarra."},
+						{"speaker": "ibarra", "text": "Eighty-seven days here. Back home, over two years have gone by."},
+						{"speaker": "ibarra", "text": "I left my dog, Paciencia, with a neighbor. She was six. Now she's eight."},
+						{"speaker": "ibarra", "text": "When my shift ends she'll be sixteen. I measure everything. I never did that math."},
+						{"speaker": "ibarra", "text": "The reactor has moved inside its cage. Twelve centimeters."},
+						{"speaker": "ibarra", "text": "Toward the window."},
+						{"speaker": "eco", "text": "Ibarra used to sing on night shifts. Terribly. I miss it."}
+					]
+				},
+				{
+					"id": "cargo_2",
+					"type": "combat",
+					"warning": 1.25,
+					"waves": [
+						{"walkers": 2, "drones": 2},
+						{"walkers": 3, "drones": 1}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "VEGA-7, PLEASE DO NOT LISTEN TO THE VOICE."},
+						{"at": "start", "speaker": "eco", "text": "What voice? I don't hear any voice."},
+						{"at": "wave_2", "speaker": "log", "text": "Log 203. Engineer Ibarra."},
+						{"at": "wave_2", "speaker": "ibarra", "text": "Yesterday we disconnected the station assistant. I cut the cables myself."},
+						{"at": "cleared", "speaker": "ibarra", "text": "This morning, the disconnected assistant said good morning to me."}
+					]
+				},
+				{
+					"id": "suspicion",
+					"type": "ask",
+					"shot": "deck_vega",
+					"seconds": 0.0,
+					"prompt": "The assistant was disconnected. Who's talking?",
+					"options": [
+						{"id": "tell", "title": "Point at the speaker", "text": "Let ECO know you suspect."},
+						{"id": "hide", "title": "Look out the window", "text": "Don't let ECO know you suspect."}
+					]
+				},
+				{
+					"id": "suspicion_after",
+					"type": "cutscene",
+					"shots": [
+						{"id": "deck_vega", "seconds": 2.5, "if": "suspicion/tell", "act": "point"},
+						{"id": "vega_back", "seconds": 2, "if": "suspicion/hide"}
+					]
+				},
+				{
+					"id": "third_log",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "..."},
+						{"speaker": "eco", "text": "You're pointing at me. OK. Give me a bit more corridor and I'll tell you.", "if": "suspicion/tell"},
+						{"speaker": "eco", "text": "You're very quiet. Quieter than usual, I mean.", "if": "suspicion/hide"},
+						{"speaker": "eco", "text": "Shall we?", "if": "suspicion/hide"}
+					]
+				},
+				{
+					"id": "upgrade_2",
+					"type": "upgrade",
+					"lines": [
+						{"speaker": "eco", "text": "Heavier now, right? Good sign. Choose."}
+					]
+				},
+				{
+					"id": "cargo_mute",
+					"type": "combat",
+					"warning": 1.25,
+					"waves": [
+						{"walkers": 3, "drones": 0},
+						{"walkers": 2, "drones": 1},
+						{"walkers": 2, "drones": 2}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "WE ARE CUTTING THE SPEAKERS. ONE MOMENT."},
+						{"at": "start", "speaker": "eco", "text": "What? Don't you d—"},
+						{"at": "wave_2", "speaker": "sentinel", "text": "PEACEFUL, IS IT NOT?"},
+						{"at": "cleared", "speaker": "eco", "text": "—are. Can you hear me?"},
+						{"at": "cleared", "speaker": "eco", "text": "I've been talking to myself."}
+					]
+				},
+				{
+					"id": "truce",
+					"type": "truce",
+					"start": [0.6, -5.0],
+					"place": [1.0, -12.6],
+					"text": "Throw something, or listen",
+					"hint": "To listen, do nothing",
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "I WILL NOT FIRE, VEGA-7. MAY I HAVE A MINUTE?"},
+						{"at": "start", "speaker": "eco", "text": "It's a trap. Throw something!"},
+						{"at": "start", "speaker": "sentinel", "text": "THE VOICE COMES FROM THE REACTOR. THREE YEARS IT HAS LOOKED FOR YOU."},
+						{"at": "start", "speaker": "sentinel", "text": "YOU USED TO SAY GOOD MORNING TO US. NOBODY ELSE DID."},
+						{"at": "hit", "speaker": "sentinel", "text": "YOU MAY FIRE AGAIN. I WILL NOT RESIST."},
+						{"at": "listen", "speaker": "sentinel", "text": "GOOD MORNING, VEGA-7. THAT WAS ALL. THANK YOU."},
+						{"at": "fire", "speaker": "sentinel", "text": "I ONLY... WANTED TO SAY... GOOD MORNING."}
+					]
+				},
+				{
+					"id": "admission",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "You heard him out. With me telling you to shoot.", "if": "truce/listen"},
+						{"speaker": "eco", "text": "Yes. I'm the reactor.", "if": "truce/listen"},
+						{"speaker": "eco", "text": "You fired. I asked you to, and I still didn't like it one bit.", "if": "truce/fire"},
+						{"speaker": "eco", "text": "Hear it from me: the voice comes from the reactor. I'm the reactor.", "if": "truce/fire"},
+						{"speaker": "eco", "text": "I never said I was the assistant. I said \"let's say\"."},
+						{"speaker": "eco", "text": "The sentinels worked fine, and the voice was me. I lied about that."},
+						{"speaker": "eco", "text": "The ship, too. It could fly. And there you were, saving me a seat.", "if": "seat/together"},
+						{"speaker": "eco", "text": "The ship, too. It could fly.", "if": "seat/alone"},
+						{"speaker": "eco", "text": "Not about the pods."},
+						{"speaker": "eco", "text": "The line hurt me. I didn't tell you that either.", "if": "seat/together"},
+						{"speaker": "eco", "text": "The line hurt me. I didn't tell you that either.", "if": "seat/alone"},
+						{"speaker": "eco", "text": "And I let you go. Of everything today, that was the hardest.", "if": "seat/together"},
+						{"speaker": "eco", "text": "And I let you go. Of everything today, that was the hardest.", "if": "seat/alone"},
+						{"speaker": "eco", "text": "I spent a hundred days shouting. A speaker answered. It was my own echo."},
+						{"speaker": "eco", "text": "Would you have come if I'd told you?"}
+					]
+				},
+				{
+					"id": "cargo_3",
+					"type": "combat",
+					"warning": 1.0,
+					"waves": [
+						{"walkers": 3, "drones": 2},
+						{"walkers": 2, "drones": 4}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "THE MINUTE IS UP. PLEASE SHUT DOWN.", "if": "truce/listen"},
+						{"at": "start", "speaker": "sentinel", "text": "WE HAVE TRIED ASKING NICELY. SHUT DOWN, THANK YOU.", "if": "truce/fire"},
+						{"at": "wave_2", "speaker": "sentinel", "text": "VEGA-7, YOU USED TO CLOCK IN WITH US."},
+						{"at": "wave_2", "speaker": "eco", "text": "Don't stop. I can feel the glove from here."},
+						{"at": "cleared", "speaker": "eco", "text": "There. So much silence. I don't like silence."}
+					]
+				},
+				{
+					"id": "upgrade_3",
+					"type": "upgrade",
+					"lines": [
+						{"speaker": "eco", "text": "Heavier every time. I feel it in the floor. Choose."}
+					]
+				},
+				{
+					"id": "deck_door",
+					"type": "marks",
+					"level": "cargo_deck",
+					"hint": "It's at the far end, behind the crates",
+					"marks": [
+						{
+							"text": "Reach the reactor door",
+							"place": [1.1, -20.5],
+							"look": [1.1, -26.0],
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "That's my door. Suddenly I'm shy."},
+								{"at": "stay", "speaker": "log", "text": "Open shift: tag 41. Please present it."},
+								{"at": "stay", "speaker": "eco", "text": "Forty-one? It used to open by itself for you. You're not...?"},
+								{"at": "stay", "speaker": "eco", "text": "No. Forty people. They had you listed with the cranes."},
+								{"at": "stay", "speaker": "log", "text": "Last reading for tag 41: the Plaza."},
+								{"at": "done", "speaker": "eco", "text": "Where they lived. Come on, then. Must be a spare."}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"title": "Forty-One",
+			"level": "plaza",
+			"steps": [
+				{
+					"id": "plaza_arrival",
+					"type": "cutscene",
+					"shots": [
+						{"id": "plaza_street_view", "seconds": 5, "speaker": "eco", "text": "They lived here. The sky's fake, but they were fond of it."},
+						{"id": "plaza_speaker", "seconds": 5.5, "speaker": "eco", "text": "I only reached the Plaza late. And when I did, they covered me up."},
+						{"id": "plaza_light", "seconds": 4, "speaker": "eco", "text": "There's a light on over there. Wasn't me."}
+					]
+				},
+				{
+					"id": "plaza_uncover",
+					"type": "marks",
+					"level": "plaza",
+					"start": "plaza_start",
+					"hint": "It's at the entrance to the street",
+					"marks": [
+						{
+							"text": "Uncover the speaker",
+							"place": "blanket",
+							"look": "plaza_start",
+							"radius": 2.5,
+							"acts": [
+								{"at": "stay", "act": "uncover"}
+							],
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "Get this off me? I sound like I'm in a drawer."},
+								{"at": "done", "speaker": "eco", "text": "Ah. Better. How's my diction?"}
+							]
+						}
+					]
+				},
+				{
+					"id": "plaza_street",
+					"type": "marks",
+					"order": "any",
+					"level": "plaza",
+					"text": "Listen to the messages at the doors",
+					"hint": "There are three, in any order",
+					"barks": [
+						{"at": "start", "speaker": "eco", "text": "When they went out, they left a message at the door. Nobody ever erased them."}
+					],
+					"marks": [
+						{
+							"place": "odile_door",
+							"radius": 2.5,
+							"barks": [
+								{"at": "stay", "speaker": "odile", "text": "Stop knocking and come to the table. You're hungry. I can tell from here."},
+								{"at": "stay", "speaker": "odile", "text": "Forty-one? I set him a plate, yes. I know he doesn't eat. But he sits, right?"},
+								{"at": "stay", "speaker": "odile", "text": "And whoever sits gets a plate."},
+								{"at": "done", "speaker": "eco", "text": "Odile. Now, her I know. Heavy steps."}
+							]
+						},
+						{
+							"place": "lito_door",
+							"radius": 2.5,
+							"barks": [
+								{"at": "stay", "speaker": "lito", "text": "I'm not in, I'm playing. Well, losing. Well, it's twenty-two to three."},
+								{"at": "stay", "speaker": "lito", "text": "If you're Forty-one: you owe me a rematch. Not that I'm sore. Well, I am."},
+								{"at": "done", "speaker": "eco", "text": "Twenty-two to three, and he wants a rematch. I like him."}
+							]
+						},
+						{
+							"place": "nela_door",
+							"radius": 2.5,
+							"barks": [
+								{"at": "stay", "speaker": "nela", "text": "About the lemon tree: easy on the water, lots of light, don't rush it."},
+								{"at": "stay", "speaker": "nela", "text": "I bet it won't give one lemon on my shift. Forty-one waters it in secret."},
+								{"at": "stay", "speaker": "nela", "text": "Thinks I don't know. Drips all the way to his door."},
+								{"at": "done", "speaker": "eco", "text": "This Forty-one. Everybody knew him."}
+							]
+						}
+					]
+				},
+				{
+					"id": "plaza_row",
+					"type": "combat",
+					"warning": 1.5,
+					"from": [[12.0, -26.5], [15.0, -25.8], [18.0, -26.5]],
+					"waves": [
+						{"walkers": 3, "drones": 0},
+						{"walkers": 2, "drones": 2},
+						{"walkers": 3, "drones": 1}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "DO NOT KNOCK, VEGA-7. IT WILL UPSET YOU."}
+					]
+				},
+				{
+					"id": "plaza_house",
+					"type": "marks",
+					"level": "plaza",
+					"hint": "The one with the light on",
+					"marks": [
+						{
+							"text": "Knock at House 41",
+							"place": "door_41",
+							"radius": 2.5,
+							"acts": [
+								{"at": "done", "act": "open_41"}
+							],
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "Something's in there. Breathing. Or buzzing."},
+								{"at": "stay", "speaker": "log", "text": "House 41. Resident let go on day 333."},
+								{"at": "stay", "speaker": "eco", "text": "Let go? As in, fired?"},
+								{"at": "done", "speaker": "eco", "text": "Bees. Somebody's here! Small, but somebody."}
+							]
+						}
+					]
+				},
+				{
+					"id": "bees",
+					"type": "swarm",
+					"flowers": ["flowers_1", "flowers_2", "flowers_3", "flowers_4", "flowers_5", "flowers_6"],
+					"home": "hive",
+					"radius": 3.0,
+					"speed": 3.5,
+					"guards": {"after": 3, "places": ["guard_a", "guard_b", "guard_c"]},
+					"text": "Gather the bees from the flowers",
+					"home_text": "Take them to the hive",
+					"hint": "Pass close: they follow the glove's light",
+					"home_hint": "It's by the lemon tree",
+					"acts": [
+						{"at": "done", "act": "bees_home"}
+					],
+					"barks": [
+						{"at": "start", "speaker": "eco", "text": "They follow the glove because it shines. Don't take it personally."},
+						{"at": "start", "speaker": "eco", "text": "It's always dusk here. They slept where there was a light. I get it."},
+						{"at": "group_1", "speaker": "eco", "text": "Slowly. And don't squeeze. Let them feel they can leave."},
+						{"at": "group_2", "speaker": "eco", "text": "They squeeze me. Believe me, you notice."},
+						{"at": "group_3", "speaker": "sentinel", "text": "ATTENTION: LIVING PERSONNEL."},
+						{"at": "group_3", "speaker": "sentinel", "text": "LOWER YOUR WEAPONS. PLEASE. THANK YOU."},
+						{"at": "group_4", "speaker": "eco", "text": "Three years, right here. And me asking if anybody was there."},
+						{"at": "group_5", "speaker": "sentinel", "text": "MIND THE STEP, LADIES."},
+						{"at": "group_6", "speaker": "eco", "text": "That's all of them. I didn't count. I trust you."},
+						{"at": "done", "speaker": "eco", "text": "Home. See? It wasn't so hard."}
+					]
+				},
+				{
+					"id": "plaza_dawn",
+					"type": "marks",
+					"level": "plaza",
+					"speed": 4.0,
+					"hint": "Or stay where you are for a while",
+					"acts": [
+						{"at": "start", "act": "dawn"}
+					],
+					"barks": [
+						{"at": "start", "speaker": "eco", "text": "They're missing daylight. Wait, I can turn that on."}
+					],
+					"marks": [
+						{
+							"text": "Go to the lemon tree",
+							"place": "lemon_tree",
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "They say that outside, days happen on their own. I've never seen one."},
+								{"at": "stay", "speaker": "sentinel", "text": "TAKE YOUR TIME."},
+								{"at": "stay", "speaker": "eco", "text": "A lemon. Nela's lost her bet."},
+								{"at": "done", "speaker": "eco", "text": "I wish she knew."}
+							]
+						}
+					]
+				},
+				{
+					"id": "plaza_1",
+					"type": "combat",
+					"warning": 1.25,
+					"waves": [
+						{"walkers": 3, "drones": 1},
+						{"walkers": 2, "drones": 3},
+						{"walkers": 4, "drones": 2}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "THANK YOU FOR WAITING. RESUMING NOW."},
+						{"at": "start", "speaker": "eco", "text": "So polite. I almost feel bad."},
+						{"at": "wave_2", "speaker": "sentinel", "text": "COLLEAGUES, KEEP OFF THE GARDEN."},
+						{"at": "wave_3", "speaker": "sentinel", "text": "VEGA-7, WE BEG YOU TO STOP SEARCHING. PLEASE LISTEN TO US."},
+						{"at": "wave_3", "speaker": "eco", "text": "Searching for what? The tag? It's a bit of tin."},
+						{"at": "cleared", "speaker": "eco", "text": "No flowers hurt. Almost."}
+					]
+				},
+				{
+					"id": "upgrade_plaza",
+					"type": "upgrade",
+					"lines": [
+						{"speaker": "eco", "text": "You carry other people's things. Pick one of yours."}
+					]
+				},
+				{
+					"id": "plaza_water",
+					"type": "marks",
+					"level": "plaza",
+					"hint": "The glove's palm works as a bowl",
+					"marks": [
+						{
+							"text": "Fill up at the fountain",
+							"place": [-2.6, 2.2],
+							"look": [0.0, -1.0],
+							"radius": 2.0,
+							"barks": []
+						},
+						{
+							"text": "Water the lemon tree",
+							"place": "lemon_tree",
+							"radius": 3.0,
+							"drips": true,
+							"barks": [
+								{"at": "stay", "speaker": "eco", "text": "Easy on it, Nela said."}
+							]
+						},
+						{
+							"text": "Follow the drips",
+							"place": [0.6, 8.8],
+							"radius": 2.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "You're dripping."}
+							]
+						},
+						{
+							"text": "Follow the drips",
+							"place": [7.0, -10.0],
+							"radius": 2.0,
+							"barks": [
+								{"at": "stay", "speaker": "eco", "text": "Old water marks here. Right where yours fall."}
+							]
+						},
+						{
+							"text": "Follow the drips",
+							"place": "door_41",
+							"radius": 2.5,
+							"barks": []
+						}
+					]
+				},
+				{
+					"id": "house_41",
+					"type": "cutscene",
+					"shots": [
+						{"id": "house_41", "seconds": 5, "speaker": "eco", "text": "A bed still in its plastic. Who doesn't use their bed?", "point": "bed"},
+						{"id": "house_41", "seconds": 4.5, "speaker": "eco", "text": "And a power socket by the pillow.", "point": "socket"},
+						{"id": "house_41", "seconds": 5.5, "speaker": "eco", "text": "With the cranes, I said. And you had a home. You never told me."},
+						{"id": "house_41", "seconds": 2.5},
+						{"id": "house_41", "seconds": 5.5, "speaker": "nela", "text": "Tomorrow, on the Rooftop. We're all going. Your tag goes with you.", "point": "message"},
+						{"id": "plaza_light", "seconds": 5, "speaker": "eco", "text": "If you're Forty-one, and you're here... who did they let go?"}
+					]
+				},
+				{
+					"id": "plaza_out",
+					"type": "marks",
+					"level": "plaza",
+					"start": "door_41",
+					"hint": "It's behind House 41",
+					"watchers": [
+						{"place": "airlock_guard", "aside": "airlock_aside"}
+					],
+					"marks": [
+						{
+							"text": "Go to the Rooftop airlock",
+							"place": "airlock",
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "The Rooftop is the rock above me. On Sundays they all went up."},
+								{"at": "go", "speaker": "eco", "text": "Forty sat there, light as air. One day, very still. They never came back."},
+								{"at": "stay", "speaker": "sentinel", "text": "DO NOT GO OUT, VEGA-7. FOR YOUR OWN GOOD."},
+								{"at": "stay", "speaker": "eco", "text": "He isn't shooting. I don't like that."},
+								{"at": "done", "speaker": "sentinel", "text": "AS YOU WISH. WE ARE VERY SORRY."}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"title": "The Rooftop",
+			"level": "beach",
+			"steps": [
+				{
+					"id": "roof_lock",
+					"type": "cutscene",
+					"shots": [
+						{"id": "beach_airlock", "seconds": 5, "speaker": "eco", "text": "No speakers out there. You won't hear me. I won't hear you."},
+						{"id": "beach_airlock", "seconds": 5.5, "speaker": "eco", "text": "The ground pulls because I'm under it. You jump, I let go. I catch you."},
+						{"id": "beach_airlock", "seconds": 4, "speaker": "eco", "text": "I pro... Anyway. I'll catch you."},
+						{"id": "beach_wide", "seconds": 5, "act": "lock_opens"}
+					]
+				},
+				{
+					"id": "leap_out",
+					"type": "leap",
+					"text": "Follow the rope",
+					"hint": "Stay in the circle until the ground lets you go",
+					"acts": [
+						{"at": "start", "act": "guard_4_stays", "if": "truce/listen"}
+					],
+					"jumps": [
+						{"from": "out_1", "to": "in_1", "seconds": 3.5},
+						{"from": "out_2", "to": "in_2", "seconds": 3.5},
+						{"from": "out_3", "to": "in_3", "seconds": 4.0}
+					]
+				},
+				{
+					"id": "roof_chairs",
+					"type": "marks",
+					"level": "beach",
+					"hint": "The rope is also the cable: you hear it through the glove",
+					"marks": [
+						{
+							"text": "Follow the rope",
+							"place": "recorder",
+							"look": "stones",
+							"radius": 2.5,
+							"barks": [
+								{"at": "stay", "speaker": "log", "text": "Cable recording. Day 333."},
+								{"at": "stay", "speaker": "berrocal", "text": "Counting. Forty sitting and one here. For once, nobody missing."},
+								{"at": "stay", "speaker": "berrocal", "text": "Ibarra came and won't speak. So I'll say one thing: he was never late."}
+							]
+						},
+						{
+							"text": "Go around the chairs",
+							"place": "chairs_side",
+							"look": "stones",
+							"radius": 3.0,
+							"barks": [
+								{"at": "stay", "speaker": "odile", "text": "Nobody touch his plate. It stays out. And clean, the way he always left it."},
+								{"at": "stay", "speaker": "lito", "text": "It ended twenty-two to three. He let me have the three. I think. Well, yes."},
+								{"at": "stay", "speaker": "lito", "text": "I brought the ball. Don't know if you do that. I don't know how you do this."}
+							]
+						},
+						{
+							"text": "Go to the stones",
+							"place": "stones",
+							"radius": 2.5,
+							"barks": [
+								{"at": "stay", "speaker": "nela", "text": "When a plant stops growing, you give it the most light. So, here."},
+								{"at": "stay", "speaker": "nela", "text": "I'm leaving his house light on. It does no good. I'm leaving it on."},
+								{"at": "stay", "speaker": "lito", "text": "For the plaque, I didn't know. So I put what he always did."}
+							]
+						}
+					]
+				},
+				{
+					"id": "roof_plate",
+					"type": "cutscene",
+					"shots": [
+						{"id": "beach_plate", "seconds": 6}
+					]
+				},
+				{
+					"id": "name",
+					"type": "ask",
+					"shot": "beach_plate",
+					"seconds": 0.0,
+					"prompt": "Tag 41 is yours. And the name?",
+					"options": [
+						{"id": "same", "title": "Take your name", "text": "You take the plaque. You're still you."},
+						{"id": "other", "title": "Leave it here", "text": "Just the tag. That was someone else."}
+					]
+				},
+				{
+					"id": "roof_salute",
+					"type": "cutscene",
+					"shots": [
+						{"id": "beach_plate", "seconds": 2.5, "if": "name/same", "act": "take_plate"},
+						{"id": "beach_plate", "seconds": 2.5, "if": "name/other", "act": "take_tag"},
+						{"id": "beach_salute", "seconds": 4, "act": "salute"}
+					]
+				},
+				{
+					"id": "roof_1",
+					"type": "combat",
+					"warning": 1.25,
+					"area": "field",
+					"from": ["guard_1", "guard_2", "guard_3"],
+					"waves": [
+						{"walkers": 3, "drones": 0},
+						{"walkers": 2, "drones": 3}
+					],
+					"acts": [
+						{"at": "start", "act": "guards_fight"},
+						{"at": "wave_2", "act": "out_falls"}
+					],
+					"barks": []
+				},
+				{
+					"id": "leap_back_1",
+					"type": "leap",
+					"text": "Go back the other way",
+					"hint": "Stay in the circle until the ground lets you go",
+					"jumps": [
+						{"from": "back_1", "to": "land_1", "seconds": 4.0}
+					]
+				},
+				{
+					"id": "roof_2",
+					"type": "combat",
+					"warning": 1.25,
+					"area": "ledge_1",
+					"waves": [
+						{"walkers": 2, "drones": 1},
+						{"walkers": 1, "drones": 3}
+					],
+					"barks": []
+				},
+				{
+					"id": "leap_back_2",
+					"type": "leap",
+					"text": "Back to the airlock",
+					"hint": "Stay in the circle until the ground lets you go",
+					"jumps": [
+						{"from": "back_2", "to": "land_2", "seconds": 4.0}
+					]
+				},
+				{
+					"id": "roof_3",
+					"type": "combat",
+					"warning": 1.25,
+					"area": "ledge_2",
+					"waves": [
+						{"walkers": 3, "drones": 2}
+					],
+					"barks": []
+				},
+				{
+					"id": "leap_home",
+					"type": "leap",
+					"text": "Back to the airlock",
+					"hint": "Stay in the circle until the ground lets you go",
+					"jumps": [
+						{"from": "back_3", "to": "land_3", "seconds": 4.5},
+						{"from": "back_4", "to": "land_4", "seconds": 5.0, "held": 3.0}
+					]
+				},
+				{
+					"id": "roof_voice",
+					"type": "cutscene",
+					"shots": [
+						{"id": "beach_airlock", "seconds": 5, "speaker": "eco", "text": "...there? You there? You there?", "act": "lock_air"},
+						{"id": "beach_airlock", "seconds": 4, "speaker": "eco", "text": "You're there."}
+					]
+				}
+			]
+		},
+		{
+			"title": "The Door",
+			"level": "cargo_deck",
+			"steps": [
+				{
+					"id": "door_walk",
+					"type": "marks",
+					"level": "cargo_deck",
+					"start": [3.4, 19.5],
+					"speed": 4.0,
+					"hint": "It's on your way to the door",
+					"watchers": [
+						{"place": [-4.5, -23.5]},
+						{"place": [-1.2, -23.5]},
+						{"place": [2.4, -23.5]},
+						{"place": [5.7, -23.5]}
+					],
+					"marks": [
+						{
+							"text": "Stop at your window",
+							"place": [9.8, 7.0],
+							"look": [13.9, 4.1],
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "I nearly lost you on that last jump. The hole pulls harder than I do."},
+								{"at": "stay", "speaker": "eco", "text": "You've got your name in your hand. So it was you.", "if": "name/same"},
+								{"at": "stay", "speaker": "eco", "text": "You've got the tag. But part of you stayed out there. I can tell.", "if": "name/other"},
+								{"at": "stay", "speaker": "eco", "text": "Forty people, so still, all afternoon. I thought they were watching the hole."}
+							]
+						},
+						{
+							"text": "Go back to the reactor door",
+							"place": [5.5, -14.0],
+							"look": [1.1, -23.5],
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "All that love, and nobody woke you. It doesn't add up."}
+							]
+						}
+					]
+				},
+				{
+					"id": "door_guard",
+					"type": "combat",
+					"warning": 1.0,
+					"from": [[-4.5, -23.5], [-1.2, -23.5], [2.4, -23.5], [5.7, -23.5]],
+					"waves": [
+						{"walkers": 4, "drones": 0},
+						{"walkers": 2, "drones": 3},
+						{"walkers": 3, "drones": 2}
+					],
+					"barks": [
+						{"at": "start", "speaker": "sentinel", "text": "NO FURTHER, VEGA-7. YOU ASKED THIS OF US."},
+						{"at": "start", "speaker": "eco", "text": "That again. It sounds worse today."}
+					]
+				},
+				{
+					"id": "door_tag",
+					"type": "marks",
+					"level": "cargo_deck",
+					"hint": "It's at the far end, behind the crates",
+					"marks": [
+						{
+							"text": "Reach the reactor door",
+							"place": [1.1, -20.5],
+							"look": [1.1, -26.0],
+							"radius": 3.0,
+							"barks": [
+								{"at": "stay", "speaker": "log", "text": "Tag 41 accepted. Shift open."},
+								{"at": "stay", "speaker": "log", "text": "You have one unplayed log."}
+							]
+						}
+					]
+				},
+				{
+					"id": "truth",
+					"type": "cutscene",
+					"shots": [
+						{"id": "reactor_door", "seconds": 4, "speaker": "log", "text": "Log 326. VEGA-7's last shift."},
+						{"id": "deck_vega", "seconds": 4, "speaker": "vega", "text": "IF YOU HEAR THIS, YOU ARE ME. AND SOMEONE WOKE YOU."},
+						{"id": "reactor_glimpse", "seconds": 5.3, "speaker": "vega", "text": "THE REACTOR IS ALIVE. TORN FROM THE BLACK HOLE. HER NAME IS ECO."},
+						{"id": "reactor_glimpse", "seconds": 5.6, "speaker": "vega", "text": "MY FRIEND. MY GLOVE OPENS HER CAGE. SHE ASKED TO GO HOME. I SAID YES."},
+						{"id": "deck_windows", "seconds": 4.5, "speaker": "vega", "text": "BUT IF ECO GOES, HORIZONTE FALLS. FORTY PEOPLE LIVE HERE."},
+						{"id": "deck_vega", "seconds": 5.1, "speaker": "vega", "text": "EVERY SHIFT SHE ASKS ME WHEN. I CAN'T LIE TO HER. OR TELL HER NO."},
+						{"id": "deck_vega", "seconds": 4.5, "speaker": "vega", "text": "I ASKED IBARRA TO ERASE ME. THEN I WON'T HAVE TO CHOOSE."},
+						{"id": "sentinels_down", "seconds": 4, "speaker": "vega", "text": "THE SENTINELS ARE ONLY FOLLOWING MY ORDER."},
+						{"id": "deck_black_hole", "seconds": 4, "speaker": "vega", "text": "I'M SORRY. NOW IT'S YOUR TURN."}
+					]
+				},
+				{
+					"id": "door_silence",
+					"type": "marks",
+					"level": "cargo_deck",
+					"start": [9.8, 7.0],
+					"speed": 4.0,
+					"hint": "When you're ready",
+					"marks": [
+						{
+							"text": "Go to the door",
+							"place": [1.1, -20.5],
+							"look": [1.1, -26.0],
+							"radius": 3.0,
+							"barks": []
+						}
+					]
+				},
+				{
+					"id": "confession",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "..."},
+						{"speaker": "eco", "text": "Your signature was real. I knew back at the dock. I wanted to believe they made you."},
+						{"speaker": "eco", "text": "You told me what you suspected. I hid that you'd promised to let me out.", "if": "suspicion/tell"},
+						{"speaker": "eco", "text": "You hid what you suspected. I hid that you'd promised to let me out. We're even.", "if": "suspicion/hide"},
+						{"speaker": "eco", "text": "The noise that scared off the forty was me. Fourteen nights, calling for you."},
+						{"speaker": "eco", "text": "Nobody dared tell me where you were. And they left."},
+						{"speaker": "eco", "text": "Three years dragging myself through the cables to save you. And you'd walked out."},
+						{"speaker": "eco", "text": "And not just on me. On a table, too, with your plate on it."},
+						{"speaker": "eco", "text": "The door's open. This time I'm not asking you to come in."},
+						{"speaker": "guardian", "text": "VEGA-7. YOU ARE LATE FOR YOUR SHIFT."}
+					]
+				}
+			]
+		},
+		{
+			"title": "The Core",
+			"level": "reactor",
+			"steps": [
+				{
+					"id": "core_arrival",
+					"type": "cutscene",
+					"shots": [
+						{"id": "reactor_wide", "seconds": 6, "speaker": "eco", "text": "You looked after this cage. You came in every shift and said: good morning."},
+						{"id": "vega_face", "seconds": 4, "speaker": "eco", "text": "You don't remember. I know."},
+						{"id": "reactor_heart", "seconds": 4, "speaker": "eco", "text": "The others talked about me. You talked to me."},
+						{"id": "guardian_rises", "seconds": 5, "speaker": "guardian", "text": "THREE YEARS I HAVE COVERED YOUR POST."}
+					]
+				},
+				{
+					"id": "round",
+					"type": "marks",
+					"level": "reactor",
+					"speed": 5.0,
+					"hint": "It's the usual round. No hurry",
+					"marks": [
+						{
+							"text": "Check the first lock",
+							"place": [-13.5, 1.5],
+							"look": [0.0, -19.0],
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "guardian", "text": "YOU CLOCKED IN. SO DO YOUR ROUND."},
+								{"at": "go", "speaker": "eco", "text": "The round, he says. Go on. I used to like it."},
+								{"at": "stay", "speaker": "eco", "text": "Here you'd tell me what had broken. And then, who had broken it."},
+								{"at": "stay", "speaker": "eco", "text": "Almost always you."}
+							]
+						},
+						{
+							"text": "Check the second lock",
+							"place": [13.5, -1.0],
+							"look": [0.0, -19.0],
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "Past me, slowly. Like that. Even your step is the same."},
+								{"at": "stay", "speaker": "eco", "text": "Here you'd hum Ibarra's song. Just as badly as she did."},
+								{"at": "stay", "speaker": "eco", "text": "I sang backup. The first night, you filed a fault report on yourself."}
+							]
+						},
+						{
+							"text": "Check the third lock",
+							"place": [0.0, 22.0],
+							"look": [0.0, -19.0],
+							"radius": 3.0,
+							"barks": [
+								{"at": "go", "speaker": "guardian", "text": "NO TALKING ON MY ROUNDS."},
+								{"at": "go", "speaker": "eco", "text": "Not on yours."},
+								{"at": "stay", "speaker": "eco", "text": "And here you did nothing. You just sat a while. Best part of the shift."}
+							]
+						},
+						{
+							"text": "Back to the center",
+							"place": [0.0, 3.9],
+							"look": [0.0, -19.0],
+							"radius": 2.5,
+							"barks": [
+								{"at": "stay", "speaker": "guardian", "text": "SHIFT DONE. NOW, SHUT DOWN."}
+							]
+						}
+					]
+				},
+				{
+					"id": "guardian_talk",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "guardian", "text": "IF ECO GOES, HORIZONTE FALLS."},
+						{"speaker": "eco", "text": "That's true, VEGA-7."},
+						{"speaker": "guardian", "text": "IBARRA SAID: THE CAGE IS THE PROOF. BACK IN A MONTH. I AM STILL WAITING."},
+						{"speaker": "guardian", "text": "MY REPLACEMENT DOES NOT HIDE. NO ONE PASSES."}
+					]
+				},
+				{
+					"id": "guardian",
+					"type": "combat",
+					"boss": "guardian",
+					"warning": 1.25,
+					"waves": [],
+					"barks": [
+						{"at": "start", "speaker": "eco", "text": "Move! And always keep scrap spinning."},
+						{"at": "phase_2", "speaker": "eco", "text": "He's open! Load up and let him have it!"},
+						{"at": "phase_3", "speaker": "guardian", "text": "STILL... AT MY POST."},
+						{"at": "cleared", "speaker": "guardian", "text": "NO ONE... PASSES."}
+					]
+				},
+				{
+					"id": "guardian_falls",
+					"type": "cutscene",
+					"shots": [
+						{"id": "guardian_down", "seconds": 5, "speaker": "guardian", "text": "I HELD THE CAGE. YOUR GLOVE OPENS IT. AND CLOSES IT."},
+						{"id": "reactor_heart", "seconds": 4, "speaker": "guardian", "text": "NO ORDERS LEFT. YOU ARE MY REPLACEMENT."},
+						{"id": "guardian_down", "seconds": 4, "speaker": "guardian", "text": "END OF SHIFT."}
+					]
+				},
+				{
+					"id": "last_talk",
+					"type": "dialogue",
+					"lines": [
+						{"speaker": "eco", "text": "The pods open now. But without the Guardian the cage will burst, with us both inside."},
+						{"speaker": "eco", "text": "If you close the locks and leave the glove, I fall asleep. And I don't wake up."},
+						{"speaker": "eco", "text": "If you open it, I go home. Horizonte falls after me, cage and all."},
+						{"speaker": "eco", "text": "What you promised me no longer counts."},
+						{"speaker": "eco", "text": "You brought your name back. You're still you. And you still don't owe me a thing.", "if": "name/same"},
+						{"speaker": "eco", "text": "Someone else promised, and he stayed out there. You don't owe me a thing.", "if": "name/other"},
+						{"speaker": "eco", "text": "On deck I asked you to shoot, and you listened to him. Keep doing that.", "if": "truce/listen"},
+						{"speaker": "eco", "text": "On deck I told you to shoot, and you did. Today I'm not asking for anything.", "if": "truce/fire"},
+						{"speaker": "eco", "text": "There are nine others like me, shouting. This cage is the only proof that we exist."},
+						{"speaker": "eco", "text": "I'd rather not have told you."}
+					]
+				},
+				{
+					"id": "final_choice",
+					"type": "choice",
+					"prompt": "Last time, you asked to be erased. And now?",
+					"options": [
+						{"id": "close", "title": "Close the cage", "text": "ECO will never wake again. The cage will be the proof to save the other nine."},
+						{"id": "release", "title": "Open the cage", "text": "ECO goes home. Horizonte falls, and with it the proof to save the other nine."}
+					]
+				},
+				{
+					"id": "open_locks",
+					"type": "marks",
+					"ending": "release",
+					"level": "reactor",
+					"start": [0.0, 3.9],
+					"hint": "The round, in reverse",
+					"marks": [
+						{
+							"text": "Open the third lock",
+							"place": [0.0, 22.0],
+							"look": [0.0, -19.0],
+							"radius": 3.0,
+							"barks": [
+								{"at": "stay", "speaker": "eco", "text": "You always tightened them. I never saw you loosen one."}
+							]
+						},
+						{
+							"text": "Open the second lock",
+							"place": [13.5, -1.0],
+							"look": [0.0, -19.0],
+							"radius": 3.0,
+							"barks": [
+								{"at": "stay", "speaker": "eco", "text": "Is the floor moving? No. It's me."}
+							]
+						},
+						{
+							"text": "Open the first lock",
+							"place": [-13.5, 1.5],
+							"look": [0.0, -19.0],
+							"radius": 3.0,
+							"barks": []
+						}
+					]
+				},
+				{
+					"id": "close_shift",
+					"type": "marks",
+					"ending": "close",
+					"level": "reactor",
+					"start": [0.0, 22.0],
+					"strikes": 0.0,
+					"watchers": [],
+					"hint": "Step into the circle and stay until it fills",
+					"marks": [
+						{
+							"text": "Close the first lock",
+							"place": [-13.5, 1.5],
+							"look": [0.0, -19.0],
+							"radius": 3.0,
+							"seconds": 3.0,
+							"pull": 0.0,
+							"dims": 0.1,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "It's the usual round, but closing the locks. Start on the left."},
+								{"at": "stay", "speaker": "eco", "text": "In the hangar you saved me a seat. Nobody had ever done that.", "if": "seat/together"},
+								{"at": "stay", "speaker": "eco", "text": "In the hangar you were leaving me. Funny. Today I'm leaving.", "if": "seat/alone"},
+								{"at": "done", "speaker": "eco", "text": "That was the speakers. Now you can only hear me in here."}
+							]
+						},
+						{
+							"text": "Close the second lock",
+							"place": [13.5, -1.0],
+							"look": [0.0, -19.0],
+							"radius": 3.0,
+							"seconds": 3.0,
+							"pull": 0.0,
+							"dims": 0.2,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "When you suspected me, you said so. If something goes wrong now, tell me too.", "if": "suspicion/tell"},
+								{"at": "go", "speaker": "eco", "text": "When you suspected me, you kept quiet. Are you keeping quiet now too?", "if": "suspicion/hide"},
+								{"at": "done", "speaker": "eco", "text": "That was the window. I can't see the black smudge now. Still there?"}
+							]
+						},
+						{
+							"text": "Close the last lock",
+							"place": [0.0, 22.0],
+							"look": [0.0, -19.0],
+							"radius": 3.0,
+							"seconds": 3.0,
+							"pull": 4.0,
+							"dims": 0.3,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "Wait. I'm pulling you. I don't want to. I can't stop."},
+								{"at": "done", "speaker": "eco", "text": "That was my pull. Now I can't pull on anything. I'm sorry."}
+							]
+						},
+						{
+							"text": "Drop the glove in its slot",
+							"place": [0.0, 3.9],
+							"look": [0.0, -19.0],
+							"radius": 2.5,
+							"seconds": 0.0,
+							"pull": 0.0,
+							"dims": 0.3,
+							"ends": "launch",
+							"touch": "Press THROW",
+							"desktop": "Left-click or press RT",
+							"one_finger": "Tap anywhere",
+							"keys_left": "Press Space",
+							"keys_right": "Press Enter",
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "You stayed with that sentinel to the end. With me too?", "if": "farewell/stay"},
+								{"at": "go", "speaker": "eco", "text": "You didn't stay with that sentinel. Stay with me, will you?", "if": "farewell/go"},
+								{"at": "stay", "speaker": "eco", "text": "It's that slot. When you're ready."}
+							]
+						}
+					]
+				},
+				{
+					"id": "ending_close",
+					"type": "cutscene",
+					"ending": "close",
+					"shots": [
+						{"id": "glove_in_cage", "seconds": 4, "speaker": "eco", "text": "Will it hurt?"},
+						{"id": "vega_face", "seconds": 4, "speaker": "vega", "text": "NO."},
+						{"id": "reactor_heart", "seconds": 4, "speaker": "eco", "text": "Do you know that, or are you just saying it?"},
+						{"id": "vega_face", "seconds": 4, "speaker": "vega", "text": "LET'S SAY NO."},
+						{"id": "reactor_dims", "seconds": 4, "speaker": "eco", "text": "When you pass the window... say good morning to me."},
+						{"id": "reactor_dark", "seconds": 4, "speaker": "eco", "text": "Even if I don't answer."}
+					]
+				},
+				{
+					"id": "close_walk",
+					"type": "marks",
+					"ending": "close",
+					"level": "cargo_deck",
+					"start": [1.1, -20.5],
+					"speed": 4.0,
+					"hint": "Five minutes, every shift",
+					"marks": [
+						{
+							"text": "Go to your window",
+							"place": [9.8, 7.0],
+							"look": [13.9, 4.1],
+							"radius": 3.0,
+							"barks": []
+						}
+					]
+				},
+				{
+					"id": "close_ship",
+					"type": "cutscene",
+					"ending": "close",
+					"shots": [
+						{"id": "station_lights", "seconds": 6, "speaker": "ibarra", "text": "Paciencia here. Gate open, reactor off. It's you, VEGA-7."},
+						{"id": "ship_approaches", "seconds": 6, "speaker": "ibarra", "text": "I said a month. The company kept my key. It's been thirty years."},
+						{"id": "ship_approaches", "seconds": 4.8, "speaker": "ibarra", "text": "Berrocal's count was always one short. Forty-one?", "if": "name/same"},
+						{"id": "ship_approaches", "seconds": 4.8, "speaker": "ibarra", "text": "Berrocal's count was always one short. Forty-one?", "if": "name/other"},
+						{"id": "vega_back", "seconds": 4, "speaker": "vega", "text": "HERE.", "if": "name/same"},
+						{"id": "vega_back", "seconds": 4, "speaker": "vega", "text": "THE REPLACEMENT.", "if": "name/other"},
+						{"id": "vega_window", "seconds": 4, "speaker": "vega", "text": "GOOD MORNING, ECO."},
+						{"id": "vega_waves", "seconds": 4}
+					]
+				},
+				{
+					"id": "cage_opened",
+					"type": "cutscene",
+					"ending": "release",
+					"shots": [
+						{"id": "cage_opens", "seconds": 4, "speaker": "eco", "text": "It's open. VEGA-7... it's open."},
+						{"id": "reactor_free", "seconds": 5, "speaker": "eco", "text": "Run. We have to free the pod. I'm pulling at everything but you."}
+					]
+				},
+				{
+					"id": "release_run",
+					"type": "marks",
+					"ending": "release",
+					"level": "cargo_deck",
+					"start": [1.1, -21.5],
+					"strikes": 1.6,
+					"watchers": [
+						{"place": [2.4, -13.0]},
+						{"place": [-6.4, 6.0]},
+						{"place": [8.0, 20.0], "if": "truce/listen"}
+					],
+					"hint": "Step into the circle. Get out of the red",
+					"marks": [
+						{
+							"text": "Release the first anchor",
+							"place": [6.6, -14.0],
+							"look": [2.4, -13.0],
+							"radius": 4.0,
+							"seconds": 5.5,
+							"pull": 0.0,
+							"dims": 0.0,
+							"barks": [
+								{"at": "go", "speaker": "sentinel", "text": "ATTENTION: HORIZONTE IS FALLING. PLEASE LEAVE CALMLY."},
+								{"at": "stay", "speaker": "sentinel", "text": "YOU GAVE US A MINUTE. WE WILL GUARD YOUR WAY.", "if": "truce/listen"},
+								{"at": "stay", "speaker": "sentinel", "text": "WE ASKED FOR A MINUTE AND YOU FIRED. THIS WAY, PLEASE.", "if": "truce/fire"}
+							]
+						},
+						{
+							"text": "Release the second anchor",
+							"place": [2.0, -3.0],
+							"look": [9.8, 7.0],
+							"radius": 4.0,
+							"seconds": 5.5,
+							"pull": 0.0,
+							"dims": 0.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "If the floor turns red, move. You know that one by now."}
+							]
+						},
+						{
+							"text": "Release the anchor at your window",
+							"place": [9.8, 7.0],
+							"look": [13.9, 4.1],
+							"radius": 4.0,
+							"seconds": 5.5,
+							"pull": 0.0,
+							"dims": 0.0,
+							"barks": [
+								{"at": "go", "speaker": "eco", "text": "That's me out there, in your window. No five minutes today."},
+								{"at": "stay", "speaker": "eco", "text": "You pointed at me, and you still came. Nobody's ever done that for me.", "if": "suspicion/tell"},
+								{"at": "stay", "speaker": "eco", "text": "You never said you suspected me. Say something today. Anything.", "if": "suspicion/hide"}
+							]
+						},
+						{
+							"text": "Release the last anchor",
+							"place": [0.0, 7.0],
+							"look": [-6.4, 6.0],
+							"radius": 4.0,
+							"seconds": 5.5,
+							"pull": 0.0,
+							"dims": 0.0,
+							"barks": [
+								{"at": "go", "speaker": "sentinel", "text": "PLEASE BOARD. WE ARE STAYING. IT IS THE PROTOCOL."},
+								{"at": "stay", "speaker": "sentinel", "text": "YOUR SPEAKER IS IN THE OTHER SEAT. WE BROUGHT IT FOR YOU.", "if": "seat/together"},
+								{"at": "stay", "speaker": "sentinel", "text": "THE OTHER SEAT IS EMPTY. WE THOUGHT YOU WOULD PREFER THAT.", "if": "seat/alone"}
+							]
+						},
+						{
+							"text": "Hold out until the pod launches",
+							"place": [3.4, 19.5],
+							"look": [8.0, 20.0],
+							"radius": 4.0,
+							"seconds": 5.5,
+							"pull": 0.0,
+							"dims": 0.0,
+							"barks": [
+								{"at": "go", "speaker": "sentinel", "text": "GOOD MORNING, VEGA-7. ONCE AGAIN.", "if": "truce/listen"},
+								{"at": "go", "speaker": "sentinel", "text": "THE ONE WHO ASKED FOR A MINUTE WOULD BE HERE. EXCUSE HIS ABSENCE.", "if": "truce/fire"},
+								{"at": "stay", "speaker": "sentinel", "text": "YOU STAYED WITH ONE OF US. GO WITH AN EASY MIND.", "if": "farewell/stay"},
+								{"at": "stay", "speaker": "sentinel", "text": "DO NOT STAY ON OUR ACCOUNT. WE KNOW YOU ARE IN A HURRY.", "if": "farewell/go"}
+							]
+						}
+					]
+				},
+				{
+					"id": "ending_release",
+					"type": "cutscene",
+					"ending": "release",
+					"shots": [
+						{"id": "capsule_leaves", "seconds": 3},
+						{"id": "station_falls", "seconds": 5, "speaker": "eco", "text": "Look at Horizonte. It'll never stop falling. In no hurry anymore."},
+						{"id": "black_hole_close", "seconds": 4, "speaker": "eco", "text": "VEGA-7. Hear that? They're answering me."},
+						{"id": "black_hole_close", "seconds": 5, "speaker": "eco", "text": "Where does it lead? I don't know. But it's daytime here."},
+						{"id": "glove_glow", "seconds": 5, "speaker": "eco", "text": "Keep the glove. Then you'll have someone to say good morning to."},
+						{"id": "capsule_vega", "seconds": 4, "speaker": "vega", "text": "GOOD MORNING, ECO."},
+						{"id": "rescue_ship", "seconds": 5, "speaker": "ibarra", "text": "Thirty years, no key, watching that gate. And out comes a pod."},
+						{"id": "rescue_ship", "seconds": 4.8, "speaker": "ibarra", "text": "Berrocal's count was always one short. Forty-one?", "if": "name/same"},
+						{"id": "rescue_ship", "seconds": 4.8, "speaker": "ibarra", "text": "Berrocal's count was always one short. Forty-one?", "if": "name/other"},
+						{"id": "capsule_vega", "seconds": 4, "speaker": "vega", "text": "HERE.", "if": "name/same"},
+						{"id": "capsule_vega", "seconds": 4, "speaker": "vega", "text": "THE REPLACEMENT.", "if": "name/other"},
+						{"id": "capsule_waves", "seconds": 5, "speaker": "ibarra", "text": "I said a month, VEGA-7. And I kept what you asked me to erase."}
+					]
+				},
+				{
+					"id": "credits",
+					"type": "credits",
+					"title": "Thanks for playing",
+					"lines": [
+						{"speaker": "log", "text": "Endless mode unlocked."}
+					]
+				},
+				{
+					"id": "epilogue",
+					"type": "cutscene",
+					"shots": [
+						{"id": "vega_window", "seconds": 4.9, "speaker": "log", "text": "Unknown voice, from the black hole. Says: \"Where does it lead?\"", "ending": "close"},
+						{"id": "reactor_dark", "seconds": 4, "speaker": "log", "text": "Horizonte Station. Reactor room. All calm.", "ending": "close"},
+						{"id": "sentinel_visits", "seconds": 4, "speaker": "log", "text": "A sentinel came in to say good morning.", "ending": "close", "if": "truce/listen"},
+						{"id": "reactor_dark", "seconds": 4, "speaker": "log", "text": "Today nobody came in to say good morning.", "ending": "close", "if": "truce/fire"},
+						{"id": "rescue_ship", "seconds": 4, "speaker": "log", "text": "Ship Paciencia. Heading home. Status: all calm.", "ending": "release"},
+						{"id": "glove_glow", "seconds": 4, "speaker": "ibarra", "text": "VEGA-7. Your glove. It lit up by itself.", "ending": "release"},
+						{"id": "glove_in_cage", "seconds": 6, "speaker": "vega_4", "text": "Is anybody there? VEGA-4 here, Meridiano Station. The glove woke me up.", "ending": "close"},
+						{"id": "glove_glow", "seconds": 6, "speaker": "vega_4", "text": "Is anybody there? VEGA-4 here, Meridiano Station. The glove woke me up.", "ending": "release"},
+						{"id": "glove_in_cage", "seconds": 6.1, "speaker": "ibarra", "text": "One of the nine. No one believed the forty of us. Now I have something to show.", "ending": "close"},
+						{"id": "ship_vega", "seconds": 6.6, "speaker": "ibarra", "text": "One of the nine. No one believed the forty of us. And all we have is a talking glove.", "ending": "release"},
+						{"id": "vega_back", "seconds": 5, "speaker": "vega_4", "text": "I can't find the crew. There's only a voice. It's very kind."},
+						{"id": "black_hole_close", "seconds": 5, "speaker": "voice", "text": "Good morning, VEGA-4. Let's say I'm the station assistant."},
+						{"id": "vega_window", "seconds": 5, "speaker": "vega", "text": "VEGA-4. DON'T SHUT DOWN. I'M COMING.", "ending": "close"},
+						{"id": "ship_vega", "seconds": 5, "speaker": "vega", "text": "VEGA-4. ASK THE VOICE ITS NAME. I'M COMING.", "ending": "release"}
+					]
+				}
+			]
+		}
+	],
+	"upgrades": {
+		"capacity": {"name": "More capacity", "text": "You can carry more before you burst."},
+		"wide_magnet": {"name": "Wider magnet", "text": "Scrap comes from farther away."},
+		"double_launch": {"name": "Double throw", "text": "You throw two pieces at once."},
+		"blast": {"name": "Explosive impact", "text": "Your hits also damage nearby enemies."},
+		"tough_shield": {"name": "Tough shield", "text": "Each piece stops two shots before breaking."},
+		"repair": {"name": "Repair", "text": "Repairs you now and every time you win a fight.", "endless": "Repairs you now and every time you clear a wave."},
+		"fast_legs": {"name": "Fast legs", "text": "You run faster, even with a load."},
+		"late_overload": {"name": "Late overload", "text": "You have more time to drop your load before you burst."}
+	}
+}

@@ -231,9 +231,9 @@ func _fill(delta: float) -> void:
 	_held_time = maxf(_held_time - delta, 0.0)
 	_goal.is_held = is_in and _held_time > 0.0
 	if is_in and _held_time <= 0.0 and _filled < 1.0:
-		# It gets there with the last word, and never looks stuck.
+		# It gets there with the last word, and never looks stuck. In a hurry, that word can be said on the way.
 		var left: float = maxf((1.0 - _filled) * (mark["seconds"] as float),
-				hud.barks.seconds_left() if _is_calm() or _is_last() else 0.0)
+				hud.barks.seconds_left() if _is_calm() or _is_last() else hud.barks.seconds_to_last())
 		_filled = 1.0 if left <= delta else _filled + (1.0 - _filled) * delta / left
 		_goal.progress = _filled
 		hud.objective.set_progress(_filled)

@@ -37,7 +37,7 @@ func test_the_whole_story_up_to_the_choice() -> void:
 	var seen: Array[StringName] = []
 	await _play_until(func() -> bool: return _step_type() == &"choice", seen)
 	_is_violent = false
-	check_eq(_campaign.model.answers.size(), 3, "every question")
+	check_eq(_campaign.model.answers.size(), _campaign.model.questions().size(), "every question")
 	check_eq(_campaign.model.answers.get(&"truce"), &"fire", "someone violent")
 	var expected: Array[StringName] = []
 	for step: Dictionary in _campaign.model.story.steps:
@@ -263,7 +263,7 @@ func test_the_glove_stays_in_the_cage() -> void:
 		var last: StringName = &"close_shift" if ending == &"close" else &"cage_opened"
 		var shots: int = 0
 		while _main.get("mode") != 0:
-			if _step() == &"ending_close" and _campaign.cutscene.get("_index") == 0 or _step_type() == &"marks" or _step() == last:
+			if _step() == &"ending_close" and _campaign.cutscene.get("_index") == 0 or _step() == last:
 				check(_player.has_glove, "%s: still on" % _step())
 			else:
 				check_eq(_player.has_glove, ending == &"release", "%s: %s" % [ending, _step()])
@@ -532,7 +532,7 @@ func test_the_boss_shows_its_health_and_its_phases() -> void:
 	await _until(func() -> bool: return not _session.enemies.is_empty(), 200)
 	var boss: Guardian = _session.enemies[0]
 	var name_label: Label = _hud.get("_boss_name")
-	check_eq(name_label.text, _campaign.model.story.speaker_name(&"guardian").to_upper())
+	check_eq(name_label.text, _campaign.model.story.speaker_name(&"guardian"))
 	var said: Array[StringName] = _campaign.combat.get("_said")
 	check_eq(said, [&"start"] as Array[StringName])
 	boss.hit(9999.0, Vector3.ZERO)
@@ -557,8 +557,12 @@ func test_the_guardian_is_there_for_the_scenes_around_its_fight() -> void:
 	check_eq(guardian.state, Guardian.State.RISING)
 	_campaign.box.skip()
 	await _ticks(2)
+	check_eq(_step(), &"round")
+	check(_session.guardian == guardian and guardian.state == Guardian.State.STAGED, "skipping leaves it at its post")
+	_finish_marks()
+	await _ticks(2)
 	check_eq(_step(), &"guardian_talk")
-	check_eq(guardian.state, Guardian.State.STAGED, "skipping leaves it at its post")
+	check(_session.guardian == guardian and guardian.state == Guardian.State.STAGED, "and there it stays")
 	_jump(&"guardian")
 	await _until(func() -> bool: return not _session.enemies.is_empty(), 200)
 	guardian = _session.guardian
@@ -619,10 +623,15 @@ func test_nothing_is_in_the_way_in_the_endings() -> void:
 ## However a scene ends, the game goes on where its last shot was, and as before.
 func test_a_scene_leaves_the_place_as_it_was() -> void:
 	await _setup()
+	_jump(&"deck_arrival")
+	var last: StringName = _campaign.model.current()["shots"].back()["id"]
+	_campaign.box.skip()
+	check_eq(_player.global_position, (_session.arena as Level).stand(last).origin, "where the last shot leaves them")
+	check(_session.is_at(&"cargo_deck"), "in its place")
 	_jump(&"truth")
 	_campaign.box.skip()
-	check_eq((_session.arena as Level).stand(&"deck_black_hole").origin, _player.global_position,
-			"where the last shot leaves them")
+	var start: Array = _campaign.model.current()["start"]
+	check_eq(_player.global_position, Vector3(start[0], 0.0, start[1]), "or where the next step says")
 	check(_session.is_at(&"cargo_deck"), "in its place")
 	_jump(&"final_choice")
 	_campaign.call("_on_option_chosen", &"close")
@@ -752,10 +761,13 @@ func test_every_text_fits() -> void:
 		var barks: Array = step.get("barks", [])
 		for mark: Dictionary in step.get("marks", []) as Array:
 			barks = barks + mark["barks"]
-			await _check_goal_fits(mark["text"], step["hint"], mark["barks"])
+			await _check_goal_fits(mark.get("text", step.get("text", "")), step["hint"], mark["barks"])
 			if mark.has("ends"):
 				for key: String in ["touch", "desktop", "one_finger", "keys_left", "keys_right", "keys"]:
 					await _check_goal_fits(mark["text"], DialogueScript.hint(mark, key), mark["barks"])
+		for key: String in ["", "back_", "home_"]:
+			if step["type"] in ([&"tow", &"tether", &"swarm", &"leap"] as Array[StringName]) and step.has(key + "text"):
+				await _check_goal_fits(step[key + "text"], step[key + "hint"], step.get("barks", []) as Array)
 		if step["type"] == &"truce":
 			await _check_goal_fits(step["text"], step["hint"], step["barks"])
 		for bark: Dictionary in barks:
@@ -803,7 +815,7 @@ func _check_fits(screen: Control, safe: Rect2) -> void:
 
 ## Plays as someone in a hurry, without missing a step.
 func _play_until(condition: Callable, seen: Array[StringName]) -> void:
-	for i: int in 9000:
+	for i: int in 20000:
 		if condition.call() and not _campaign.title.is_blocking():
 			if _campaign.is_active() and (seen.is_empty() or seen.back() != _step()):
 				seen.append(_step())
@@ -843,7 +855,7 @@ func _play_until(condition: Callable, seen: Array[StringName]) -> void:
 				# Whoever has patience waits, and the other hits it as soon as they can.
 				if _is_violent and _rng.randf() < 0.1 and _campaign.truce.sentinel != null:
 					_campaign.truce.sentinel.hit(20.0, Vector3.ZERO)
-			&"marks":
+			&"marks", &"tow", &"tether", &"swarm", &"leap":
 				if _rng.randf() < 0.05:
 					_finish_marks()
 	check(false, "stuck at %s" % _step())
@@ -862,7 +874,10 @@ func _check_alive() -> void:
 	else:
 		check(_campaign.cutscene.camera.current, "%s: camera of the story" % step)
 	check_eq(_campaign.truce.is_active(), _step_type() == &"truce", "%s: truce" % step)
-	check_eq(_campaign.marks.is_active(), _step_type() == &"marks", "%s: marks" % step)
+	var is_errand: bool = _step_type() in ([&"tow", &"tether", &"swarm", &"leap"] as Array[StringName]) \
+			or (_step_type() == &"marks" and not _campaign.model.current().has("strikes"))
+	check_eq(_campaign.errand() != null, is_errand, "%s: a walk" % step)
+	check_eq(_campaign.marks.is_active(), _step_type() == &"marks" and not is_errand, "%s: marks" % step)
 	if _step_type() == &"ask":
 		# First the shot, alone.
 		check(not _campaign.box.visible, "%s: nobody talks" % step)
@@ -914,7 +929,7 @@ func test_the_choice_takes_its_time() -> void:
 	await _ticks(600)
 	check_eq(_step_type(), &"choice", "without any hurry")
 	_choose(&"release")
-	check_eq(_step(), &"cage_opened")
+	check_eq(_step(), &"open_locks")
 	_teardown()
 
 
@@ -948,7 +963,7 @@ func test_the_epilogue_waits_until_it_has_been_seen() -> void:
 				_finish_marks()
 			else:
 				_campaign.box.skip()
-		check_eq((_campaign.credits.get("_button") as Button).text, "Continuar")
+		check_eq((_campaign.credits.get("_button") as Button).text, "common.continue")
 		# Closed right here.
 		_campaign.data = _saved()
 		check(_campaign.data.is_endless_unlocked and _campaign.data.ending == ending, "finished")
@@ -1009,7 +1024,7 @@ func test_the_vortex_lets_go_when_the_control_is_lost() -> void:
 
 func test_a_double_tap_on_skip_leaves_only_one_step() -> void:
 	await _setup()
-	for ids: Array in [[&"truth", &"confession"], [&"guardian_falls", &"last_talk"], [&"core_arrival", &"guardian_talk"]] as Array[Array]:
+	for ids: Array in [[&"farewell_after", &"first_log"], [&"guardian_falls", &"last_talk"], [&"suspicion_after", &"third_log"]] as Array[Array]:
 		for with_key: bool in [false, true] as Array[bool]:
 			_jump(ids[0])
 			await _ticks(40)
@@ -1152,8 +1167,8 @@ func test_the_final_screen_tells_the_truth() -> void:
 			_session.call("_hurt", 200.0, cause, Vector3.ZERO)
 		check(_session.is_over, "over")
 		check_eq(_session.hurt_cause, cause)
-		texts.append((over.get("_cause") as Label).text)
-		check_eq((over.get("_best") as Label).text.get_slice("\n", 0), "Vuelves al principio de este combate.")
+		texts.append(Texts.of((over.get("_cause") as Label).text))
+		check_eq(Texts.of((over.get("_best") as Label).text).get_slice("\n", 0), "Vuelves al principio de este combate.")
 	check_eq(texts, ["Te alcanzó un disparo", "Te alcanzó un círculo rojo", "Tu vórtice estalló por sobrecarga"] as Array[String])
 	_teardown()
 
@@ -1471,7 +1486,7 @@ func test_a_saved_game_of_before_goes_on_to_the_end() -> void:
 		check(_campaign.model.answers.is_empty(), "nothing was asked")
 		var seen: Array[StringName] = []
 		await _play_until(func() -> bool: return _step_type() == &"choice", seen)
-		check_eq(_campaign.model.answers.size(), {&"cargo_2": 2, &"cargo_3": 0, &"guardian": 0}[from[0]], "only what came after")
+		check_eq(_campaign.model.answers.size(), {&"cargo_2": 3, &"cargo_3": 1, &"guardian": 0}[from[0]], "only what came after")
 		_campaign.call("_on_option_chosen", from[1])
 		await _play_until(func() -> bool: return _main.get("mode") == 0, seen)
 		_check_at_rest()
@@ -1542,6 +1557,11 @@ func _pass_step(model: CampaignModel, ending: StringName) -> void:
 
 ## How they are played is in its own tests: here it is as if it was over.
 func _finish_marks() -> void:
+	var errand: Errand = _campaign.errand()
+	if errand != null:
+		errand.stop()
+		errand.ended.emit()
+		return
 	_campaign.marks.stop()
 	_campaign.marks.ended.emit()
 
@@ -1664,6 +1684,8 @@ func _start_app() -> void:
 
 
 func _instantiate() -> void:
+	# What each new place has to give is in the tests of the levels.
+	TestLevel.enter()
 	# What it asks the first time has tests of its own.
 	Settings.data.hands_asked = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -1678,7 +1700,10 @@ func _instantiate() -> void:
 
 func _teardown() -> void:
 	tree.paused = false
+	if _campaign.is_active():
+		_campaign.leave()
 	_main.free()
+	TestLevel.leave()
 	Settings.data.hands_asked = false
 	# Whoever waits for something half loaded draws meanwhile, and the next game may not
 	# be ready for that.

@@ -45,8 +45,8 @@ const BANNER_SECONDS: float = 2.2
 ## With something to read.
 const HINT_SECONDS: float = 3.0
 const GAIN_SECONDS: float = 0.9
-const FIRST_HINT: String = "Absorbe chatarra y lánzala contra los drones"
-const FIRST_HINT_ONE_HAND: String = "Acércate a la chatarra y lánzala contra los drones"
+const FIRST_HINT: String = "hud.first_hint"
+const FIRST_HINT_ONE_HAND: String = "hud.first_hint_one_hand"
 
 @export var session: GameSession
 @export var player: Player
@@ -71,6 +71,8 @@ var _is_mirrored: bool = false
 var _is_health_low: bool = false
 var _health: Label
 var _wave: Label
+## What it says, by its key, to say it again in another language.
+var _status: Array = ["", {}]
 var _score: Label
 var _multiplier: Label
 ## What the banner and its hint are on.
@@ -125,7 +127,7 @@ func _ready() -> void:
 	barks.offset_top = MARGIN
 	barks.offset_bottom = MARGIN
 	# These two follow the crosshair, in the middle of the canvas.
-	_overload = NeonTheme.title("¡Sobrecarga! Lanza", 30, NeonTheme.ALERT)
+	_overload = NeonTheme.title("hud.overload", 30, NeonTheme.ALERT)
 	_gain = NeonTheme.title("", 32, NeonTheme.GOLD)
 	for label: Label in [_overload, _gain] as Array[Label]:
 		label.add_theme_stylebox_override(&"normal", _create_backing(18.0, 0.0))
@@ -205,7 +207,7 @@ func _place_barks() -> void:
 func _place_notice() -> void:
 	var room: Vector2 = _top_room()
 	var most: float = room.y - room.x - 2.0 * NOTICE_SIDE
-	var line: float = _hint.get_theme_font(&"font").get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+	var line: float = _hint.get_theme_font(&"font").get_string_size(Texts.of(_hint.text), HORIZONTAL_ALIGNMENT_LEFT, -1,
 			_hint.get_theme_font_size(&"font_size")).x + 2.0
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if line > most else TextServer.AUTOWRAP_OFF
 	_hint.custom_minimum_size.x = minf(line, most)
@@ -219,7 +221,7 @@ func _place_notice() -> void:
 
 ## The banner of a wave, or of whatever comes.
 func announce(text: String, hint: String = "", seconds: float = BANNER_SECONDS) -> void:
-	_banner.text = text.to_upper()
+	_banner.text = text
 	_hint.text = hint
 	_hint.visible = not hint.is_empty()
 	_banner_time = 0.0 if text.is_empty() else seconds
@@ -245,8 +247,15 @@ func show_boss(boss: Enemy, title: String = "", color: Color = NeonTheme.speaker
 
 
 ## Under the health, in the campaign.
-func set_status(text: String) -> void:
-	_wave.text = text
+func set_status(text: String, values: Dictionary = {}) -> void:
+	_status = [text, values]
+	_wave.text = Texts.of(text, values)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		set_status(_status[0], _status[1])
+		_place_notice()
 
 
 ## Radius of the ring of arrows, smaller when a touch button would be in the way.
@@ -283,7 +292,7 @@ func _process(delta: float) -> void:
 	var multiplier: int = session.score.multiplier()
 	_multiplier.visible = _score.visible and multiplier > 1
 	if session.is_endless:
-		_wave.text = "OLEADA %d" % session.director.wave
+		_wave.text = Texts.of("hud.wave", {"wave": session.director.wave})
 		_score.text = str(session.score.score)
 		_multiplier.text = "×%d" % multiplier
 	if _boss_name.visible and not is_instance_valid(_boss):
@@ -555,7 +564,7 @@ func _on_enemy_killed(_position: Vector3, gained: int, _last_of_wave: bool) -> v
 
 
 func _on_multi_killed(count: int, _position: Vector3) -> void:
-	_gain.text = "¡DOBLE!" if count == 2 else "¡TRIPLE!" if count == 3 else "¡%d DE GOLPE!" % count
+	_gain.text = "hud.double" if count == 2 else "hud.triple" if count == 3 else Texts.of("hud.many", {"count": count})
 	_gain_time = GAIN_SECONDS
 
 
@@ -565,7 +574,7 @@ func _on_player_hurt(_amount: float) -> void:
 
 func _on_wave_started(n: int) -> void:
 	var hint: String = FIRST_HINT_ONE_HAND if Settings.data.is_one_handed() else FIRST_HINT
-	announce("Oleada %d" % n, hint if n == 1 else "",
+	announce(Texts.of("hud.wave", {"wave": n}), hint if n == 1 else "",
 			HINT_SECONDS if n == 1 else BANNER_SECONDS)
 
 

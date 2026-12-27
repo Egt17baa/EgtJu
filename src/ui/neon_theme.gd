@@ -54,7 +54,8 @@ static func label(text: String, font_size: int, color: Color = TEXT) -> Label:
 
 ## Wide capitals, for titles and for the small texts that name something.
 static func title(text: String, font_size: int, color: Color = TEXT) -> Label:
-	var made: Label = label(text.to_upper(), font_size, color)
+	var made: Label = label(text, font_size, color)
+	made.uppercase = true
 	made.add_theme_font_override(&"font", title_font())
 	return made
 
@@ -76,7 +77,7 @@ static func speaker_color(speaker: StringName) -> Color:
 	match speaker:
 		&"eco", &"voice":
 			return VIOLET
-		&"log", &"ibarra":
+		&"log", &"ibarra", &"berrocal", &"odile", &"lito", &"nela":
 			return AMBER
 		&"vega":
 			return CYAN

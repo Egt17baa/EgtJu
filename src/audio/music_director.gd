@@ -6,6 +6,9 @@ extends Node
 
 ## While someone talks, and how fast it goes down and comes back, in dB per second.
 const DUCK_DB: float = -5.0
+## The effects step aside too for a voice with words: less in a fight, where they tell what is coming.
+const EFFECTS_DUCK_DB: float = -5.0
+const FIGHT_DUCK_DB: float = -3.0
 const DUCK_RATE: float = 18.0
 const RETURN_RATE: float = 6.0
 ## After the player's end: far, as from under water.
@@ -21,6 +24,9 @@ var mood: StringName = &"silence"
 ## Lowers and muffles it all.
 var is_fallen: bool = false
 var is_talking: bool = false
+## And with words.
+var is_voiced: bool = false
+var is_fighting: bool = false
 
 var _players: Dictionary[StringName, AudioStreamPlayer] = {}
 ## Of each layer, from 0 to 1 of its own volume.
@@ -31,6 +37,7 @@ var _volumes: Dictionary[StringName, float] = {}
 var _next: StringName = &""
 var _wait: float = 0.0
 var _duck: float = 0.0
+var _effects_duck: float = 0.0
 var _cutoff: float = AudioMix.OPEN_HZ
 ## In the background. What is held says that it does not play, so nothing may be started.
 var _is_held: bool = false
@@ -59,6 +66,9 @@ func _process(delta: float) -> void:
 	var goal: float = (DUCK_DB if is_talking else 0.0) + (FALLEN_DB if is_fallen else 0.0)
 	_duck = move_toward(_duck, goal, (DUCK_RATE if goal < _duck else RETURN_RATE) * real)
 	AudioMix.set_duck(_duck)
+	var aside: float = (FIGHT_DUCK_DB if is_fighting else EFFECTS_DUCK_DB) if is_voiced else 0.0
+	_effects_duck = move_toward(_effects_duck, aside, (DUCK_RATE if aside < _effects_duck else RETURN_RATE) * real)
+	AudioMix.set_effects_duck(_effects_duck)
 	var open: float = FALLEN_HZ if is_fallen else Score.MOODS[mood].get("cutoff", _cutoff) as float
 	_cutoff *= pow(2.0, clampf(log(open / _cutoff) / log(2.0), -FILTER_RATE * real, FILTER_RATE * real))
 	AudioMix.set_cutoff(_cutoff)
