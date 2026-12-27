@@ -71,6 +71,28 @@ func _flat_speed() -> float:
 	return Vector2(_player.velocity.x, _player.velocity.z).length()
 
 
+## The place says how it lies there, and it gets there turning, never in one go.
+func test_it_turns_into_its_place() -> void:
+	for id: StringName in [&"tow_container", &"tow_engine_1", &"tow_engine_2"] as Array[StringName]:
+		await _setup(id, Tow.new())
+		_errand.play(_step, true)
+		var load: Node3D = _level().tow_load(_step["load"])
+		var yaws: Array[float] = [load.global_rotation.y]
+		var look: Callable = func() -> void: yaws.append(load.global_rotation.y)
+		tree.physics_frame.connect(look)
+		await _follow(func() -> bool: return _ends > 0, 60.0)
+		await _ticks(10)
+		tree.physics_frame.disconnect(look)
+		var most: float = 0.0
+		for i: int in yaws.size() - 1:
+			most = maxf(most, absf(angle_difference(yaws[i], yaws[i + 1])))
+		var last: float = yaws.back()
+		check(_ends == 1, "%s: done" % id)
+		check(most < 0.12, "%s: %.0f degrees in one tick" % [id, rad_to_deg(most)])
+		check_near(absf(angle_difference(last, _level().tow_turn(_step["load"], _step["to"]))), 0.0, 0.02, "%s: as the place says" % id)
+		_teardown()
+
+
 ## What it leaves in its place is where the place itself would put it.
 func test_it_ends_in_its_place() -> void:
 	await _setup(&"tow_container", Tow.new())

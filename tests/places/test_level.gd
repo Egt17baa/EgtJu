@@ -11,6 +11,9 @@ var acts: Array[StringName] = []
 var restored: Array[StringName] = []
 var is_story: bool = false
 var _loads: Dictionary[StringName, Node3D] = {}
+## Of each load, its body, and where it is solid: nobody bumps into it while it is towed.
+var _load_bodies: Dictionary[StringName, StaticBody3D] = {}
+var _load_places: Dictionary[StringName, Transform3D] = {}
 
 
 ## From here on, and until leave(), the game goes to these.
@@ -52,6 +55,19 @@ func tow_load(id: StringName) -> Node3D:
 	return _loads.get(id)
 
 
+func _physics_process(_delta: float) -> void:
+	for id: StringName in _loads:
+		if not _loads[id].transform.is_equal_approx(_load_places[id]):
+			_load_bodies[id].collision_layer = 0
+
+
+## Put down there, or put back. turn: its yaw.
+func _put_load(id: StringName, at: Vector3, turn: float = 0.0) -> void:
+	_loads[id].transform = Transform3D(Basis(Vector3.UP, turn), at)
+	_load_places[id] = _loads[id].transform
+	_load_bodies[id].collision_layer = LAYER_WORLD
+
+
 ## What an act leaves behind.
 func _change(_id: StringName) -> void:
 	pass
@@ -91,8 +107,13 @@ func _add_load(id: StringName, at: Vector2, size: Vector3, color: Color) -> void
 	var node: Node3D = Node3D.new()
 	node.position = Vector3(at.x, 0.0, at.y)
 	add_child(node)
-	_paint(node, Transform3D(Basis.IDENTITY, Vector3.UP * size.y / 2.0), size, color)
+	var middle: Transform3D = Transform3D(Basis.IDENTITY, Vector3.UP * size.y / 2.0)
+	_paint(node, middle, size, color)
 	_loads[id] = node
+	_load_places[id] = node.transform
+	_load_bodies[id] = _add_body(LAYER_WORLD, String(id))
+	_load_bodies[id].reparent(node, false)
+	_add_box(_load_bodies[id], middle, size)
 
 
 func _add_floor(outline: Rect2) -> void:

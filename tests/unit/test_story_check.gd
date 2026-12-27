@@ -42,6 +42,10 @@ func test_each_mistake_is_told() -> void:
 		["jump", func(step: Dictionary) -> void: step["jumps"][0]["held"] = 3.0, "jump: only the last jump can be held"],
 		["jump", func(step: Dictionary) -> void: step["barks"] = [], "jump has an unknown field 'barks'"],
 		["fight", func(step: Dictionary) -> void: step["area"] = "moon", "fight: there is no area 'moon' in beach"],
+		["fight", func(step: Dictionary) -> void: step["stand"] = "moon", "fight: there is no point 'moon' in beach"],
+		["fight", func(step: Dictionary) -> void:
+			step["stand"] = [1.0, 2.0]
+			step.erase("from"), "fight: 'stand' is only for where somebody waits"],
 		["fight", func(step: Dictionary) -> void: step["from"] = ["guard_1", "guard_2", "guard_3"], "fight: 3 enemies wait and the first wave has 2"],
 		["fight", func(step: Dictionary) -> void: step["acts"] = [{"at": "wave_9", "act": "salute"}], "fight: an act at 'wave_9', which never happens"],
 		["scene", func(step: Dictionary) -> void: step["shots"][0]["point"] = "sofa", "scene: there is nothing called 'sofa' to point at"],

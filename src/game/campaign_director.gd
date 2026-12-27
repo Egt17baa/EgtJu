@@ -380,11 +380,60 @@ func _stand_in_place(step: Dictionary) -> void:
 	if not _is_fresh or step.has("start") or step["type"] in [&"tutorial", &"truce"] \
 			or (_level() in OPEN_PLACES and step["type"] == &"combat" and not step.has("from")):
 		return
-	var stand: Transform3D = _last_stand()
+	var stand: Transform3D = _stand_before(step) if step.has("stand") else _last_stand()
 	if stand != Transform3D.IDENTITY:
 		player.look_yaw = stand.basis.get_euler().y
 		player.look_pitch = Player.START_PITCH
 		player.teleport(stand.origin)
+
+
+## A fight with somebody waiting far from where the story was says from where it is tried again: with
+## all of them ahead.
+func _stand_before(step: Dictionary) -> Transform3D:
+	var at: Vector3 = _spot(step["stand"])
+	var middle: Vector3 = Vector3.ZERO
+	for post: Variant in step["from"] as Array:
+		middle += _spot(post) / (step["from"] as Array).size()
+	return Transform3D(Basis.looking_at(middle - at), at)
+
+
+## By its name or by its numbers. Vector3.INF if the place does not know it.
+func _spot(place: Variant) -> Vector3:
+	if place is Array:
+		return Vector3(place[0], 0.0, place[1])
+	return (session.arena as Level).point(place) if session.arena is Level else Vector3.INF
+
+
+## Beside something that has been left there, and not in it: in front of it, or wherever there is room.
+func _beside(at: Vector3, start: Basis) -> Vector3:
+	const AWAY: Array[float] = [4.5, 6.0]
+	const TURNS: Array[float] = [0.0, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0]
+	# What has just been put there is told to the physics now, and not at the end of the frame.
+	for body: Node in session.arena.find_children("*", "StaticBody3D", true, false):
+		(body as StaticBody3D).force_update_transform()
+	for away: float in AWAY:
+		for turn: float in TURNS:
+			var spot: Vector3 = at + start.z.rotated(Vector3.UP, deg_to_rad(turn)) * away
+			if _has_room(spot):
+				return spot
+	return at
+
+
+func _has_room(at: Vector3) -> bool:
+	const ROOM: float = 0.6
+	const HEIGHT: float = 1.7
+	var level: Level = session.arena as Level
+	var ground: Vector2 = Vector2(at.x, at.z)
+	if level.edge_distance(ground) < ROOM or level.obstacle_distance(ground) < ROOM or not level.can_reach(ground):
+		return false
+	var body: CapsuleShape3D = CapsuleShape3D.new()
+	body.radius = ROOM
+	body.height = HEIGHT
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.transform.origin = at + Vector3.UP * (HEIGHT / 2.0 + 0.1)
+	query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+	return player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 ## Where the steps before this one leave the player, in this place. Transform3D.IDENTITY if they do not say.
@@ -410,12 +459,11 @@ func _last_stand() -> Transform3D:
 				place = past["home"]
 			&"leap":
 				place = past["jumps"].back()["to"]
-		if place is Array:
-			return Transform3D(start, Vector3(place[0], 0.0, place[1]))
-		if place is StringName and session.arena is Level:
-			var at: Vector3 = (session.arena as Level).point(place)
-			if at.is_finite():
-				return Transform3D(start, at)
+		if place == null:
+			continue
+		var at: Vector3 = _spot(place)
+		if at.is_finite():
+			return Transform3D(start, _beside(at, start) if past["type"] == &"tow" else at)
 	return Transform3D.IDENTITY
 
 

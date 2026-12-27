@@ -28,20 +28,25 @@ func _ready() -> void:
 	_add_spawns([], [Vector2(3, 17), Vector2(-3, 12), Vector2(4, 4), Vector2(-3, -2), Vector2(4, -10), Vector2(-5, -17), Vector2(3, -20)])
 
 
+## Each one ends turned in its own way, whichever way it comes.
+func tow_turn(_load: StringName, to: StringName) -> float:
+	return {&"container_to": 0.0, &"engine_half": deg_to_rad(60.0), &"engine_to": deg_to_rad(-100.0)}.get(to, NAN)
+
+
 func _change(id: StringName) -> void:
 	match id:
 		&"container_placed":
-			_loads[&"container"].position = _points[&"container_to"]
+			_put_load(&"container", _points[&"container_to"])
 		&"engine_half":
-			_loads[&"engine"].position = _points[&"engine_half"]
+			_put_load(&"engine", _points[&"engine_half"], deg_to_rad(60.0))
 		&"engine_on":
-			_loads[&"engine"].position = Vector3(12, 1.0, -6)
+			_put_load(&"engine", Vector3(12, 1.0, -6), deg_to_rad(-100.0))
 		&"engine_torn":
 			_loads[&"engine"].hide()
 
 
 func forget() -> void:
 	super()
-	_loads[&"container"].position = Vector3(-8, 0, 4)
-	_loads[&"engine"].position = Vector3(17, 0, 13)
+	_put_load(&"container", Vector3(-8, 0, 4))
+	_put_load(&"engine", Vector3(17, 0, 13))
 	_loads[&"engine"].show()
