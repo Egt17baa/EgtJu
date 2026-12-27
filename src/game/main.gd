@@ -126,11 +126,13 @@ func _input(event: InputEvent) -> void:
 
 func start_campaign() -> void:
 	_start(Mode.CAMPAIGN)
+	endless.leave()
 	campaign.start_new()
 
 
 func continue_campaign() -> void:
 	_start(Mode.CAMPAIGN)
+	endless.leave()
 	campaign.resume()
 
 
@@ -140,8 +142,7 @@ func start_endless() -> void:
 	_session.is_endless = true
 	_session.is_harmless = false
 	_session.equip(UpgradeModel.new())
-	_session.go_to(HOME_LEVEL)
-	_session.restart()
+	endless.begin()
 
 
 ## Another go, after losing or from the pause.
@@ -149,7 +150,7 @@ func retry() -> void:
 	if mode == Mode.CAMPAIGN:
 		campaign.retry()
 	else:
-		_session.restart()
+		endless.begin(true)
 
 
 func _retry_easier() -> void:
@@ -167,6 +168,7 @@ func go_to_menu() -> void:
 func _prepare_menu() -> void:
 	mode = Mode.MENU
 	campaign.leave()
+	endless.leave()
 	_session.is_waiting = true
 	_session.is_endless = true
 	_session.equip(UpgradeModel.new())
@@ -208,6 +210,7 @@ func _pause() -> void:
 		return
 	if mode == Mode.ENDLESS:
 		_pause_menu.describe("Pausa", true, false, endless.upgrades)
+		_prepare_way_back()
 	else:
 		_pause_menu.describe(campaign.place_text(), campaign.can_retry(), campaign.tutorial.is_active(),
 				campaign.upgrades)
@@ -216,15 +219,14 @@ func _pause() -> void:
 
 
 func _on_game_over(_score: int, _best: int) -> void:
-	if mode == Mode.CAMPAIGN:
-		_prepare_way_back()
-		if campaign.is_stuck():
-			_game_over.offer_easier()
+	_prepare_way_back()
+	if mode == Mode.CAMPAIGN and campaign.is_stuck():
+		_game_over.offer_easier()
 	_refresh()
 
 
-## From here they may go to the menu, which happens in another place: it is loaded while
-## they decide.
+## From here they may go to the menu, or begin another run of the endless mode, which happens in
+## another place: it is loaded while they decide.
 func _prepare_way_back() -> void:
 	if not _session.is_at(HOME_LEVEL):
 		Place.prepare(HOME_LEVEL, true)
@@ -244,7 +246,7 @@ func _on_pause_changed(paused: bool) -> void:
 ## touch buttons and the mouse.
 func _refresh() -> void:
 	var can_play: bool = mode != Mode.MENU and not _session.is_over \
-			and (not _session.is_held if mode == Mode.ENDLESS else campaign.has_control())
+			and (not (_session.is_held or endless.is_dark()) if mode == Mode.ENDLESS else campaign.has_control())
 	SettingsMenu.is_level_fixed = mode == Mode.ENDLESS and not _session.is_over
 	Settings.is_still = is_loaded and (mode == Mode.MENU or get_tree().paused)
 	var is_shown: bool = can_play and not get_tree().paused
@@ -283,9 +285,12 @@ func _add_endless() -> void:
 	endless.session = _session
 	endless.hud = _hud
 	endless.menu.story = campaign.model.story
+	endless.data = campaign.data
 	endless.answers_alone = _input_source is BotInput
 	_ui.add_child(endless.menu)
 	_ui.move_child(endless.menu, campaign.ui.get_index() + 1)
+	_ui.add_child(endless.curtain)
+	_ui.move_child(endless.curtain, endless.menu.get_index())
 	_world.add_child(endless)
 
 

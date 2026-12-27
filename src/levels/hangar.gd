@@ -31,6 +31,8 @@ func _ready() -> void:
 	bounds = AABB(Vector3(-HALF_WIDTH, -1.0, NORTH), Vector3(HALF_WIDTH * 2.0, 15.0, SOUTH - NORTH))
 	_add_model("hangar", 36.0, Vector3(0.0, 3.0, 6.0), Vector2(32.0, 21.0))
 	look.environment.tonemap_exposure *= EXPOSURE
+	# It is all dark metal: with any less, a median of 55 of 255.
+	blackout_light = 0.75
 	_add_lights()
 	_add_outside()
 	_add_floor_and_limits()

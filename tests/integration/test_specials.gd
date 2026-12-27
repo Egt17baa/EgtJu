@@ -400,10 +400,12 @@ func test_a_sniper_never_takes_a_post_against_the_core() -> void:
 	await _setup()
 	_player.teleport(Vector3(0, 0, 4))
 	var sniper: Sniper = _session.spawn_enemy(&"sniper", Vector3(10, 7, -6))
-	check(sniper.hides_in_the_core(Vector3(0, 7, -12)), "right below the core")
+	check(not sniper.hides_in_the_glare(Vector3(0, 7, -12)), "where nothing shines, it can go anywhere")
+	sniper.glare = Reactor.CORE_POSITION
+	check(sniper.hides_in_the_glare(Vector3(0, 7, -12)), "right below the core")
 	for i: int in 40:
 		sniper.call("_choose_post")
-		check(not sniper.hides_in_the_core(sniper.post()), "post %s" % sniper.post())
+		check(not sniper.hides_in_the_glare(sniper.post()), "post %s" % sniper.post())
 		var far: float = Vector2(sniper.post().x, sniper.post().z - 4.0).length()
 		check(far < 19.0, "near enough to be seen: %.0f" % far)
 	_teardown()

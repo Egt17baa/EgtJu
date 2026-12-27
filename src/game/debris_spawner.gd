@@ -23,6 +23,8 @@ const WEIGHTS: PackedFloat32Array = [45.0, 30.0, 18.0, 7.0]
 @export var arena: Place
 @export var player: Player
 var max_count: int = MAX_COUNT
+## How often each kind comes: WEIGHTS, unless somebody wants another mixture.
+var weights: PackedFloat32Array = WEIGHTS
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _refill_time: float = 0.0
@@ -69,7 +71,7 @@ func drop_at(kind: Debris.Kind, at: Vector3, variant: int = -1) -> Debris:
 	if _count() >= max_count:
 		_remove_farthest_loose()
 	var piece: Debris = Debris.create(kind, variant)
-	_place(piece, Vector3(at.x, piece.size.y / 2.0 + 0.02, at.z))
+	_place(piece, Vector3(at.x, arena.floor_height(at) + piece.size.y / 2.0 + 0.02, at.z))
 	return piece
 
 
@@ -100,7 +102,7 @@ func _bring_back_the_lost(delta: float) -> void:
 
 func _refill(height: float) -> void:
 	for i: int in max_count - _count():
-		_drop(_rng.rand_weighted(WEIGHTS) as Debris.Kind, height)
+		_drop(_rng.rand_weighted(weights) as Debris.Kind, height)
 
 
 ## Returns false if it found no place.
@@ -109,7 +111,7 @@ func _drop(kind: Debris.Kind, height: float) -> bool:
 	if at == Vector3.INF:
 		return false
 	var piece: Debris = Debris.create(kind)
-	at.y = piece.size.y / 2.0 + 0.02
+	at.y += piece.size.y / 2.0 + 0.02
 	_place(piece, at if height <= 0.0 else Place.below_ceiling(arena, at, height))
 	return true
 

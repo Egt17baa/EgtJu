@@ -18,6 +18,9 @@ var clearance: float = 1.0
 ## The middle of every free cell, on the floor.
 var free_places: PackedVector3Array = []
 
+## Of the floor, by cell. Empty where all of it is flat.
+var _heights: Dictionary[Vector2i, float] = {}
+var _climb: float = 0.0
 var _astar: AStarGrid2D = AStarGrid2D.new()
 var _space: PhysicsDirectSpaceState3D
 var _origin: Vector3 = Vector3.ZERO
@@ -25,17 +28,19 @@ var _sight: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
 ## start: any point that can be reached. The bodies must have been there for one tick.
-func _init(space: PhysicsDirectSpaceState3D, start: Vector3, width: float) -> void:
+## climb: how much the floor can rise from a cell to the next one.
+func _init(space: PhysicsDirectSpaceState3D, start: Vector3, width: float, climb: float = 0.0) -> void:
+	_climb = climb
 	_space = space
 	clearance = width
-	_origin = Vector3(start.x, 0.0, start.z)
+	_origin = Vector3(start.x, 0.0 if climb <= 0.0 else start.y, start.z)
 	_sight.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 	var region: Rect2i = Rect2i(-REACH, -REACH, REACH * 2 + 1, REACH * 2 + 1)
 	_astar.region = region
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_astar.update()
 	_astar.fill_solid_region(region)
-	_spread()
+	_spread(Vector2i.ZERO, _origin.y)
 
 
 func is_empty() -> bool:
@@ -46,7 +51,7 @@ func is_empty() -> bool:
 ## the start. Nobody goes from one side to the other on foot.
 func add_from(at: Vector3) -> void:
 	if not is_near(at, 2):
-		_spread(_cell(at))
+		_spread(_cell(at), at.y)
 
 
 ## From here on, only what is within an outline, in x and z.
@@ -80,12 +85,20 @@ func is_near(at: Vector3, cells: int = 1) -> bool:
 
 func nearest(at: Vector3) -> Vector3:
 	if is_free(at) or is_empty():
-		return Vector3(at.x, 0.0, at.z)
+		return Vector3(at.x, height_at(at), at.z)
 	var best: Vector3 = free_places[0]
 	for place: Vector3 in free_places:
 		if place.distance_squared_to(at) < best.distance_squared_to(at):
 			best = place
 	return best
+
+
+## The height of the floor at a point, or at the nearest free cell.
+func height_at(at: Vector3) -> float:
+	if _heights.is_empty():
+		return 0.0
+	var cell: Vector2i = _cell(at)
+	return _heights[cell] if _heights.has(cell) else nearest(at).y
 
 
 ## The corners of the way, without the start. Empty if there is none.
@@ -136,7 +149,8 @@ func sees(from: Vector3, to: Vector3) -> bool:
 	return _space.intersect_ray(_sight).is_empty()
 
 
-func _spread(first: Vector2i = Vector2i.ZERO) -> void:
+## height: of the floor at the first one.
+func _spread(first: Vector2i, height: float) -> void:
 	var body: CylinderShape3D = CylinderShape3D.new()
 	body.radius = clearance
 	body.height = HEADROOM
@@ -152,7 +166,7 @@ func _spread(first: Vector2i = Vector2i.ZERO) -> void:
 		for x: int in range(-ring, ring + 1):
 			for y: int in range(-ring, ring + 1):
 				var cell: Vector2i = first + Vector2i(x, y)
-				if queue.is_empty() and maxi(absi(x), absi(y)) == ring and _fits(cell, query, floor_query):
+				if queue.is_empty() and maxi(absi(x), absi(y)) == ring and _fits(cell, height, query, floor_query):
 					queue.append(cell)
 					seen[cell] = true
 	var next: int = 0
@@ -164,21 +178,41 @@ func _spread(first: Vector2i = Vector2i.ZERO) -> void:
 			if seen.has(other) or not _astar.region.has_point(other):
 				continue
 			seen[other] = true
-			if _fits(other, query, floor_query):
+			if _fits(other, _heights.get(cell, _origin.y), query, floor_query):
 				queue.append(other)
 	for cell: Vector2i in queue:
 		_astar.set_point_solid(cell, false)
 		free_places.append(_place(cell))
 
 
-func _fits(cell: Vector2i, query: PhysicsShapeQueryParameters3D, floor_query: PhysicsRayQueryParameters3D) -> bool:
+## from: the height of the floor that it is reached from.
+func _fits(cell: Vector2i, from: float, query: PhysicsShapeQueryParameters3D, floor_query: PhysicsRayQueryParameters3D) -> bool:
 	var at: Vector3 = _place(cell)
+	if _climb > 0.0:
+		return _fits_uneven(cell, from, query, floor_query)
 	query.transform.origin = at + Vector3.UP * (STEP + HEADROOM / 2.0)
 	if not _space.intersect_shape(query, 1).is_empty():
 		return false
 	floor_query.from = at + Vector3.UP * STEP
 	floor_query.to = at + Vector3.DOWN * STEP
 	return not _space.intersect_ray(floor_query).is_empty()
+
+
+## On a floor that goes up and down: what is higher than that is a step, and not a slope.
+func _fits_uneven(cell: Vector2i, from: float, query: PhysicsShapeQueryParameters3D, floor_query: PhysicsRayQueryParameters3D) -> bool:
+	var at: Vector3 = _origin + Vector3(cell.x, 0.0, cell.y) * CELL
+	floor_query.from = Vector3(at.x, from + _climb + STEP, at.z)
+	floor_query.to = Vector3(at.x, from - _climb - STEP, at.z)
+	var hit: Dictionary = _space.intersect_ray(floor_query)
+	if hit.is_empty() or absf((hit["position"] as Vector3).y - from) > _climb:
+		return false
+	# The slope itself must not count as an obstacle for its width.
+	var lift: float = STEP + _climb * clearance
+	query.transform.origin = (hit["position"] as Vector3) + Vector3.UP * (lift + HEADROOM / 2.0)
+	if not _space.intersect_shape(query, 1).is_empty():
+		return false
+	_heights[cell] = (hit["position"] as Vector3).y
+	return true
 
 
 ## If all the cells that the line between two crosses are free.
@@ -200,4 +234,6 @@ func _cell(at: Vector3) -> Vector2i:
 
 
 func _place(cell: Vector2i) -> Vector3:
-	return _origin + Vector3(cell.x, 0.0, cell.y) * CELL
+	var at: Vector3 = _origin + Vector3(cell.x, 0.0, cell.y) * CELL
+	at.y = _heights.get(cell, at.y)
+	return at

@@ -74,6 +74,9 @@ const DEATH_SLOW_SCALE: float = 0.35
 const DEATH_SLOW_SECONDS: float = 0.7
 ## Moment of the player's end when the hole collapses, in real seconds.
 const COLLAPSE_SECONDS: float = 0.62
+## Where one of the endless mode comes down: over the floor, and how large it is.
+const ARRIVAL_HEIGHT: float = 2.2
+const ARRIVAL_RADIUS: float = 2.6
 const FLASH_FADE: float = 3.2
 ## How white the whole screen turns: a veil. The rooms are bright, and the punch comes from
 ## the blast, which only takes a part of it.
@@ -177,6 +180,7 @@ func _ready() -> void:
 	vortex.overloaded.connect(_on_overloaded)
 	session.shot_fired.connect(_on_shot_fired)
 	session.enemy_spawned.connect(_on_enemy_spawned)
+	session.arrived.connect(_on_arrived)
 	session.enemy_killed.connect(_on_enemy_killed)
 	session.player_hurt.connect(_on_player_hurt)
 	session.game_over.connect(_on_game_over)
@@ -377,6 +381,12 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 	if enemy is Walker:
 		(enemy as Walker).shield_lost.connect(_on_shield_lost.bind(enemy))
 		(enemy as Walker).toppled.connect(_on_toppled)
+
+
+## The light under one that comes down: from behind, the place itself lights up.
+func _on_arrived(_enemy: Enemy, over: Vector3, is_unseen: bool) -> void:
+	_ring(over + Vector3.UP * 0.1, Vector3.UP, ARRIVAL_RADIUS, PALE, 0.7)
+	_light(over + Vector3.UP * ARRIVAL_HEIGHT, PALE, 7.0 if is_unseen else 4.0, 12.0 if is_unseen else 7.0, 0.8)
 
 
 ## What it is made of comes out. The light comes later: see _on_enemy_killed().
@@ -669,6 +679,10 @@ func _on_restarted() -> void:
 ## Another place: nothing of the last one is there.
 func _on_place_changed() -> void:
 	_apply_settings()
+	if session.is_crossing:
+		# What was still burning or flying stays behind.
+		for pool: EffectPool in _pools():
+			pool.stop()
 	if is_warm:
 		_sweep()
 
@@ -969,7 +983,7 @@ func _start_warm_up() -> void:
 		_dummies.append(dummy)
 	ring.global_position = at + Vector3.FORWARD * 6.0
 	thread.stretch(at, at + Vector3.LEFT, 1.0)
-	zone.aim(at, 1.0, 9.0, 0.0)
+	zone.aim(at * Vector3(1.0, 0.0, 1.0), 1.0, 9.0, 0.0)
 	mark.present(at + Vector3.FORWARD * 6.0, 1.0)
 	enemies[0].show_warning(at)
 	for enemy: Enemy in enemies.slice(3):

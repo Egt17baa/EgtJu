@@ -17,6 +17,9 @@ signal pause_changed(paused: bool)
 ## Of the endless mode: nobody is left, and its break begins.
 signal wave_cleared(wave: int)
 signal enemy_spawned(enemy: Enemy)
+## Of the endless mode: that enemy comes down over that point of the floor. is_unseen: from
+## where the player does not look. Right after the one before.
+signal arrived(enemy: Enemy, over: Vector3, is_unseen: bool)
 signal shot_fired(projectile: Projectile)
 ## An impact hurt everything around it.
 signal blasted(position: Vector3, radius: float)
@@ -100,6 +103,9 @@ var is_paused: bool = false
 var is_held: bool = false
 ## With its own waves, and a record. In the campaign, others ask for the enemies.
 var is_endless: bool = true
+## Of the endless mode: the player goes from one place to the next one. Nobody comes, and
+## nothing hurts.
+var is_crossing: bool = false
 ## Outside the combats of the campaign nothing hurts the player.
 var is_harmless: bool = false
 ## Where the camera looks with one hand while there are no enemies, instead of where they
@@ -122,6 +128,8 @@ var is_new_record: bool = false
 var hurt_cause: HurtCause = HurtCause.NONE
 ## Where the shot was fired from, or the player's position if it was the vortex.
 var hurt_from: Vector3 = Vector3.ZERO
+## Of the endless mode.
+var arrivals: Arrivals = Arrivals.new()
 var record_path: String = "user://record.cfg"
 
 ## By level. The one that there was before the levels is that of MEDIUM.
@@ -183,9 +191,12 @@ func _physics_process(delta: float) -> void:
 	_supply(delta)
 	if not is_endless:
 		return
+	_look_for_the_unseen()
 	if _boss_ground == null and _settling < 0:
 		# Now, and not in the middle of the fight.
 		boss_ground()
+	if is_crossing:
+		return
 	# With nobody to hit, the combo waits: the break is as long as its window.
 	if not enemies.is_empty():
 		score.tick(delta)
@@ -215,6 +226,26 @@ func begin_act(id: StringName) -> void:
 func go_to(level: StringName) -> void:
 	if Place.resolve(level) == _place:
 		return
+	_change_place(level)
+	spawner.restock()
+	place_changed.emit()
+
+
+## The same in the middle of a run of the endless mode, which goes on there: the player is
+## already at its start when the rest is placed.
+func cross_to(level: StringName) -> void:
+	_change_place(level)
+	place_player()
+	spawner.restock()
+	place_changed.emit()
+
+
+## If everybody knows the place where the game is, and nothing slow is still to come.
+func is_settled() -> bool:
+	return _settling < 0 and _boss_ground != null
+
+
+func _change_place(level: StringName) -> void:
 	_place = Place.resolve(level)
 	point_of_interest = Vector3.INF
 	clear_enemies()
@@ -237,8 +268,6 @@ func go_to(level: StringName) -> void:
 	_boss_ground = null
 	_settling = SETTLE_TICKS
 	spawner.arena = next
-	spawner.restock()
-	place_changed.emit()
 
 
 func is_at(level: StringName) -> bool:
@@ -283,6 +312,7 @@ func place_player() -> void:
 ## Works at any moment, also during a pause or after the end.
 func restart() -> void:
 	point_of_interest = Vector3.INF
+	is_crossing = false
 	arena.forget()
 	rumble = 0.0
 	if arena is Reactor:
@@ -355,8 +385,9 @@ func spawn_drone(at: Vector3) -> Drone:
 func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1.0) -> Enemy:
 	var enemy: Enemy
 	# Before it is one of them.
-	var place: Vector3 = at if at.is_finite() or kind == &"guardian" \
-			else _boss_place() if kind == &"miniboss" else _spawn_place()
+	var is_sent: bool = at.is_finite() or kind == &"guardian"
+	var place: Vector3 = at if is_sent else _boss_place() if kind == &"miniboss" \
+			else _arrival_place(kind) if is_endless else _spawn_place()
 	match kind:
 		&"guardian":
 			enemy = _call_guardian()
@@ -386,8 +417,14 @@ func spawn_enemy(kind: StringName, at: Vector3 = Vector3.INF, warning: float = 1
 	else:
 		_introduce(enemy, boss_ground() if enemy is Miniboss else ground())
 		enemy.position = place
+		if is_endless:
+			enemy.return_grace = Arrivals.GRACE.x
+			if not is_sent:
+				enemy.grace = Arrivals.grace_of(Arrivals.angle_from(player, place))
 		add_child(enemy)
 	enemy_spawned.emit(enemy)
+	if is_endless and not is_sent:
+		arrived.emit(enemy, Vector3(place.x, arena.floor_height(place), place.z), enemy.grace > 0.0)
 	return enemy
 
 
@@ -475,6 +512,7 @@ func _on_rammed(from: Vector3, amount: float) -> void:
 
 ## The floor turns red there, and bursts.
 func aim_strike(at: Vector3, radius: float, seconds: float, damage: float) -> StrikeZone:
+	at.y = arena.floor_height(at)
 	var free: int = _zones.find_custom(func(one: StrikeZone) -> bool: return not one.is_active())
 	var zone: StrikeZone = _zones[maxi(free, 0)]
 	zone.aim(at, radius, seconds, damage)
@@ -523,7 +561,7 @@ func _hurt(amount: float, cause: HurtCause, from: Vector3) -> void:
 	if cause != HurtCause.OVERLOAD:
 		amount *= difficulty.damage
 	# The burst is the price of the overload: a shot just before does not avoid it.
-	if is_over or is_harmless or not health.damage(amount, cause == HurtCause.OVERLOAD):
+	if is_over or is_harmless or is_crossing or not health.damage(amount, cause == HurtCause.OVERLOAD):
 		return
 	hurt_cause = cause
 	hurt_from = from
@@ -579,8 +617,22 @@ func _spawn_place() -> Vector3:
 	return Place.below_ceiling(arena, best, SPAWN_HEIGHT)
 
 
+## In the air as well, from whichever side has its turn.
+func _arrival_place(kind: StringName) -> Vector3:
+	var place: Vector3 = arrivals.choose(_rng, ground(), player.global_position, enemies, kind)
+	return Place.below_ceiling(arena, place, arrivals.height(_rng, kind)) if place.is_finite() else _spawn_place()
+
+
+## Once the player has it in sight, whoever came from out of it has little left to wait.
+func _look_for_the_unseen() -> void:
+	for enemy: Enemy in enemies:
+		if enemy.grace > Arrivals.SEEN_GRACE and enemy.sees_player \
+				and Arrivals.angle_from(player, enemy.global_position) <= Arrivals.SEEN_ANGLE:
+			enemy.grace = Arrivals.SEEN_GRACE
+
+
 func _survey(from: Vector3, clearance: float) -> WalkGrid:
-	return WalkGrid.new(arena.get_world_3d().direct_space_state, from, clearance)
+	return WalkGrid.new(arena.get_world_3d().direct_space_state, from, clearance, arena.climb)
 
 
 ## What every enemy needs to know.
@@ -595,6 +647,8 @@ func _introduce(enemy: Enemy, floor_plan: WalkGrid) -> void:
 	enemy.strike_aimed.connect(aim_strike)
 	if enemy is Hunter:
 		(enemy as Hunter).rammed.connect(_on_rammed)
+	elif enemy is Sniper:
+		(enemy as Sniper).glare = arena.glare()
 
 
 func _call_guardian() -> Guardian:

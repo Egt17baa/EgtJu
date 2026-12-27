@@ -132,6 +132,7 @@ func _ready() -> void:
 	session.game_over.connect(_on_game_over)
 	session.place_changed.connect(_furnish)
 	session.acted.connect(func(id: StringName) -> void: _acts.append(id))
+	session.place_changed.connect(_on_place_changed)
 	upgrade_menu.chosen.connect(_on_upgrade_chosen)
 	choice_menu.chosen.connect(_on_option_chosen)
 	credits.closed.connect(_next)
@@ -566,6 +567,15 @@ func _on_game_over(_score: int, _best: int) -> void:
 	_losses = _losses + 1 if id == _lost_step and level == _lost_level else 1
 	_lost_step = id
 	_lost_level = level
+
+
+## The endless mode only shows some places once the story has.
+func _on_place_changed() -> void:
+	if not _is_active:
+		return
+	for place: Dictionary in EndlessDirector.PLACES:
+		if place["is_secret"] and session.is_at(place["id"]):
+			data.visit(place["id"])
 
 
 func _on_upgrade_chosen(id: StringName) -> void:

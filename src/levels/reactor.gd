@@ -54,8 +54,6 @@ const SLEEP_SECONDS: float = 4.0
 const ASLEEP_LIGHT: float = 1.15
 const ASLEEP_KEY: Color = Color(0.8, 0.92, 1.0)
 const CORE_LAMP_ENERGY: float = 3.0
-## What is left of its lamps in a partial blackout: a median of 60 of 255 at least, also in LOW.
-const BLACKOUT_LIGHT: float = 0.58
 ## Where the sentinel stands before the cage, turned a little so that its light is seen, and
 ## who looks at it.
 const VISIT: Vector3 = Vector3(-1.5, 0.0, 4.6)
@@ -78,13 +76,6 @@ var dim: float = 0.0:
 	set(value):
 		if value != dim:
 			dim = value
-			_shine()
-
-## From 0 to 1, how far the partial blackout of the endless mode has gone.
-var blackout: float = 0.0:
-	set(value):
-		if value != blackout:
-			blackout = value
 			_shine()
 
 var _core_material: ShaderMaterial = ShaderMaterial.new()
@@ -127,6 +118,10 @@ func edge_distance(ground: Vector2) -> float:
 	var out: Vector2 = (ground - CLOSED_GAP.get_center()).abs() - CLOSED_GAP.size / 2.0
 	var gap: float = out.max(Vector2.ZERO).length() + minf(maxf(out.x, out.y), 0.0)
 	return minf(gap, _wall_distance(ground))
+
+
+func glare() -> Vector3:
+	return CORE_POSITION
 
 
 func _wall_distance(ground: Vector2) -> float:

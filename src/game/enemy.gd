@@ -84,6 +84,10 @@ var can_fire: bool = true:
 			_stop_charging()
 var max_health: float = 40.0
 var health: float = max_health
+## Until it can attack for the first time, for whoever comes from where the player does not
+## look, and the same each time that it comes back from being lost.
+var grace: float = 0.0
+var return_grace: float = 0.0
 ## Multiplies the time that it warns before each attack.
 var warning: float = 1.0
 ## How bright its eyes and outline are: more when the lamps are low. Set it once it is in
@@ -152,6 +156,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_look_out(delta)
 	_shot_in -= delta
+	grace = maxf(grace - delta, 0.0)
 	_act(delta)
 	_glow(delta)
 
@@ -293,6 +298,7 @@ func _look_out(delta: float) -> void:
 		if place.is_finite():
 			_stop_charging()
 			_appear(place)
+			grace = maxf(grace, return_grace)
 
 
 ## The player has nothing in orbit to stop a shot: that is when to attack.
@@ -310,6 +316,8 @@ func _is_other_aiming() -> bool:
 ## If its shot would not come together with that of another, and nobody who is ready too
 ## has waited longer. To be asked on each tick that it could attack.
 func _has_turn(seconds: float) -> bool:
+	if grace > 0.0:
+		return false
 	var now: int = Engine.get_physics_frames()
 	_waited = _waited + 1 if _asked_at >= now - 1 else 1
 	_asked_at = now
@@ -445,6 +453,11 @@ func _add_light(is_ball: bool) -> MeshInstance3D:
 	light.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(light)
 	return light
+
+
+## Of the floor under it.
+func _floor_height() -> float:
+	return ground.height_at(global_position) if ground != null else 0.0
 
 
 ## A free path of its own among the others, on the floor plane.
