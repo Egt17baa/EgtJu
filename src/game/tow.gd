@@ -12,11 +12,11 @@ const THREAD: float = 3.5
 const THREAD_ROOM: float = 1.9
 ## How fast the player goes while it does not move yet, and how fast it can start and stop, in m/s
 ## and in m/s for each second.
-const HEAVE_SPEED: float = 0.9
-const START: float = 1.5
+const HEAVE_SPEED: float = 2.0
+const START: float = 4.0
 ## Of the speed of the step, the one with which it no longer holds them back.
 const EASED: float = 0.85
-const BRAKE: float = 2.2
+const BRAKE: float = 4.0
 ## It may go faster than who tows it, to catch up.
 const CATCH_UP: float = 1.35
 const TURN_RATE: float = 2.4

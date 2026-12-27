@@ -7,7 +7,7 @@ extends Level
 
 const DUST_SHADER: Shader = preload("res://src/levels/dust.gdshader")
 ## Over the dust one goes slowly, and what falls does it like on a small moon: part of the usual weight.
-const WALK_SPEED: float = 5.0
+const WALK_SPEED: float = 8.0
 const GRAVITY: float = 0.35
 
 ## Where the black hole is seen from here, the axis of its disc and how large it is: more than from any window.

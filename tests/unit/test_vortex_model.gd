@@ -55,9 +55,9 @@ func test_load_ratio_has_no_upper_limit() -> void:
 
 func test_speed_multiplier() -> void:
 	check_near(_model([]).speed_multiplier(), 1.0)
-	check_near(_model([50.0]).speed_multiplier(), 0.775)
-	check_near(_model([100.0]).speed_multiplier(), 0.55)
-	check_near(_model([100.0, 80.0]).speed_multiplier(), 0.55)
+	check_near(_model([50.0]).speed_multiplier(), 0.9)
+	check_near(_model([100.0]).speed_multiplier(), 0.8)
+	check_near(_model([100.0, 80.0]).speed_multiplier(), 0.8)
 
 
 func test_launch_takes_heaviest_with_damage_from_previous_load() -> void:

@@ -480,3 +480,14 @@ func test_the_places_that_they_have_been_to_are_not_forgotten() -> void:
 	saved.record(CampaignModel.new(), UpgradeModel.new())
 	check_eq(_loaded().visited, [&"garden"] as Array[StringName], "nor with a new game")
 	_remove()
+
+
+## Only what weighs holds them back: walking slowly for a while feels like a fault.
+func test_nothing_but_a_load_slows_the_player() -> void:
+	for language: String in Texts.LANGUAGES:
+		var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign_%s.json" % language))
+		for chapter: Dictionary in story["chapters"]:
+			for step: Dictionary in chapter["steps"]:
+				if step.has("speed"):
+					check_eq(step["type"], "tow", "%s: %s" % [language, step["id"]])
+					check(step["speed"] >= 5.0, "%s: %s at %.1f" % [language, step["id"], step["speed"]])

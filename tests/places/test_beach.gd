@@ -1,7 +1,7 @@
 extends TestLevel
 ## See TestLevel. Loose slabs with nothing between them, and little weight.
 
-const WALK_SPEED: float = 5.0
+const WALK_SPEED: float = 8.0
 const GRAVITY: float = 0.35
 const SLABS: Dictionary[StringName, Rect2] = {
 	&"lock": Rect2(-27.0, 16.0, 12.0, 12.0), &"out_a": Rect2(-27.0, -2.0, 11.0, 10.0), &"out_b": Rect2(-27.0, -24.0, 11.0, 12.0),

@@ -194,7 +194,7 @@ func test_retrying_puts_everything_back() -> void:
 func test_each_place_has_its_weight() -> void:
 	await _setup()
 	await _continue_at(&"roof_chairs")
-	check_eq(_player.ground_limit, 5.0)
+	check_eq(_player.ground_limit, 8.0)
 	check_near(_player.get_gravity().y, -9.8 * 0.35, 0.1, "little weight")
 	check(Enemy.fall < 0.6, "also for the enemies")
 	_main.call("go_to_menu")

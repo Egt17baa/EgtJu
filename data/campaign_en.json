@@ -231,7 +231,7 @@
 					"load": "container",
 					"to": "container_to",
 					"radius": 3.0,
-					"speed": 3.0,
+					"speed": 5.0,
 					"text": "Move the container aside",
 					"hint": "Get close and pull it to the circle",
 					"acts": [
@@ -251,7 +251,7 @@
 					"load": "engine",
 					"to": "engine_half",
 					"radius": 3.0,
-					"speed": 3.0,
+					"speed": 5.0,
 					"text": "Take the engine to the ship",
 					"hint": "Get close and pull it",
 					"acts": [
@@ -282,7 +282,7 @@
 					"load": "engine",
 					"to": "engine_to",
 					"radius": 3.0,
-					"speed": 3.0,
+					"speed": 5.0,
 					"text": "Take the engine to the ship",
 					"hint": "Get close and pull it",
 					"acts": [
@@ -353,7 +353,6 @@
 					"type": "marks",
 					"level": "hangar",
 					"start": "ship",
-					"speed": 4.0,
 					"hint": "No hurry: nobody's coming",
 					"acts": [
 						{"at": "start", "act": "ship_ready"}
@@ -401,7 +400,6 @@
 					"id": "hangar_back",
 					"type": "marks",
 					"level": "hangar",
-					"speed": 4.0,
 					"hint": "The door is still open",
 					"marks": [
 						{
@@ -742,7 +740,6 @@
 					"flowers": ["flowers_1", "flowers_2", "flowers_3", "flowers_4", "flowers_5", "flowers_6"],
 					"home": "hive",
 					"radius": 3.0,
-					"speed": 3.5,
 					"guards": {"after": 3, "places": ["guard_a", "guard_b", "guard_c"]},
 					"text": "Gather the bees from the flowers",
 					"home_text": "Take them to the hive",
@@ -768,7 +765,6 @@
 					"id": "plaza_dawn",
 					"type": "marks",
 					"level": "plaza",
-					"speed": 4.0,
 					"hint": "Or stay where you are for a while",
 					"acts": [
 						{"at": "start", "act": "dawn"}
@@ -1078,7 +1074,6 @@
 					"type": "marks",
 					"level": "cargo_deck",
 					"start": [3.4, 19.5],
-					"speed": 4.0,
 					"hint": "It's on your way to the door",
 					"watchers": [
 						{"place": [-4.5, -23.5]},
@@ -1163,7 +1158,6 @@
 					"type": "marks",
 					"level": "cargo_deck",
 					"start": [9.8, 7.0],
-					"speed": 4.0,
 					"hint": "When you're ready",
 					"marks": [
 						{
@@ -1211,7 +1205,6 @@
 					"id": "round",
 					"type": "marks",
 					"level": "reactor",
-					"speed": 5.0,
 					"hint": "It's the usual round. No hurry",
 					"marks": [
 						{
@@ -1444,7 +1437,6 @@
 					"ending": "close",
 					"level": "cargo_deck",
 					"start": [1.1, -20.5],
-					"speed": 4.0,
 					"hint": "Five minutes, every shift",
 					"marks": [
 						{

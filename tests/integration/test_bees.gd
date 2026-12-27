@@ -5,7 +5,7 @@ extends ErrandCase
 func _check_done() -> void:
 	for bark: Dictionary in _shown(_step["barks"]):
 		check(_said.count(bark["text"]) == 1 or (bark["speaker"] == &"eco" and not _said.has(bark["text"])), bark["text"])
-	check(_said.size() >= _shown(_step["barks"]).size() - 2, "almost everything is said: %d" % _said.size())
+	check(_said.size() >= _shown(_step["barks"]).size() - 3, "almost everything is said: %d" % _said.size())
 	check_eq(_acts, [&"bees_home"] as Array[StringName])
 	check_eq(_hurt, 0, "nothing hurts")
 
@@ -139,7 +139,7 @@ func test_whoever_wanders() -> void:
 
 func test_it_can_stop_at_any_tick() -> void:
 	await _setup(&"bees", Bees.new())
-	await _stop_anywhere(14, 1800)
+	await _stop_anywhere(14, 1300)
 	check(_marked().is_empty(), "no bed shines")
 	check((_errand.get("_guards") as Array).is_empty(), "nobody follows")
 	_teardown()

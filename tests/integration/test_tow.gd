@@ -48,7 +48,7 @@ func test_it_weighs() -> void:
 	var from: Vector3 = load.global_position
 	_walk_to(_player.global_position + Vector3(0, 0, 20))
 	await _ticks(30)
-	check(_flat_speed() < 1.6, "half a second later they hardly move: %.1f" % _flat_speed())
+	check(_flat_speed() < _step["speed"] * 0.8, "half a second later they hardly move: %.1f" % _flat_speed())
 	await _ticks(170)
 	var pace: float = _step["speed"]
 	check_near(_flat_speed(), pace, 0.25, "and then, slowly")

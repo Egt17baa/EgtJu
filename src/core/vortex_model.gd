@@ -11,7 +11,7 @@ const LAUNCH_INTERVAL: float = 0.12
 const SHIELD_HITS: int = 1
 
 const DAMAGE_PER_MASS: float = 2.0
-const FULL_LOAD_SLOWDOWN: float = 0.45
+const FULL_LOAD_SLOWDOWN: float = 0.2
 ## Absorbs the rounding error of adding up many deltas.
 const TIME_EPSILON: float = 0.000001
 

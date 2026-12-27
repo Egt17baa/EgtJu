@@ -153,7 +153,7 @@ func test_the_ground_of_the_way_there_falls() -> void:
 ## The place says how much things weigh and how fast one walks: nobody else keeps those numbers.
 func test_says_its_own_weight() -> void:
 	var numbers: Dictionary = (Beach as GDScript).get_script_constant_map()
-	check_eq(numbers.get("WALK_SPEED"), 5.0, "one goes slowly over the dust")
+	check_eq(numbers.get("WALK_SPEED"), 8.0, "one goes a bit slower over the dust")
 	var gravity: float = numbers.get("GRAVITY")
 	check(gravity > 0.1 and gravity < 0.6, "little weight: %.2f" % gravity)
 

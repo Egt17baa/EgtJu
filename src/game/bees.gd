@@ -8,7 +8,7 @@ extends Errand
 const REACH: float = 3.0
 ## Where they go in, over the circle, unless the place knows it better.
 const HIVE_HEIGHT: float = 1.0
-const SWARM_SPEED: float = 6.0
+const SWARM_SPEED: float = 12.0
 ## The swarm goes by the glove, and to its side.
 const SIDE: Vector3 = Vector3(0.5, 0.5, -0.3)
 ## The sentinels: how far behind they stay, how far of the hive they stop, and their light.
@@ -16,11 +16,11 @@ const BEHIND: float = 6.0
 const HIVE_DISTANCE: float = 8.0
 const GUARD_LIGHT: float = 0.45
 ## Enough to keep up with who leads the bees.
-const GUARD_SPEED: float = 3.8
+const GUARD_SPEED: float = 5.0
 const GUARD_SECONDS: float = 0.8
 const GUARD_GAP: float = 3.0
 ## With more lines than this waiting, the oldest one of ECO is not said.
-const MOST_WAITING: int = 2
+const MOST_WAITING: int = 3
 
 enum Phase { GATHERING, GOING_HOME, ENTERING, ENDING }
 
