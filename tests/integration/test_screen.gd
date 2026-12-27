@@ -90,24 +90,138 @@ func test_losing_the_focus_pauses_and_comes_back() -> void:
 	_teardown()
 
 
+## A phone that is not here.
+class Phone extends PhoneScreen:
+	var rate: float = 60.0
+	var most: float = 120.0
+	var obeys: bool = true
+	var asked: Array[float] = []
+	var remakes: int = 0
+
+
+	func _read_rate() -> float:
+		return rate
+
+
+	func _read_peak() -> float:
+		return most
+
+
+	func _ask(wanted: float) -> void:
+		asked.append(wanted)
+		if obeys and wanted > 0.0:
+			rate = wanted
+
+
+	func _remake() -> void:
+		remakes += 1
+
+
+	func pass_seconds(seconds: float) -> void:
+		for i: int in ceili(seconds * 10.0):
+			add(0.1)
+
+
+func test_a_phone_of_120() -> void:
+	var phone: Phone = Phone.new()
+	phone.want(60)
+	phone.pass_seconds(5.0)
+	check_eq([phone.limit, phone.asked, phone.remakes], [63, [] as Array[float], 0], "nothing to ask for 60")
+	phone.want(30)
+	check_eq(phone.limit, 30)
+	phone.want(120)
+	check_eq(phone.limit, 63, "not until the screen says so")
+	phone.pass_seconds(0.2)
+	check_eq([phone.limit, phone.remakes], [126, 1])
+	phone.pass_seconds(2.0)
+	check_eq(phone.asked, [120.0, 0.0] as Array[float], "then the pacing of the engine asks by itself")
+	phone.want(60)
+	check_eq(phone.limit, 60, "in the menu")
+	phone.want(120)
+	check_eq([phone.limit, phone.remakes, phone.asked.size()], [126, 1, 2], "and back without more")
+	phone.rate = 60.0
+	phone.wake()
+	phone.pass_seconds(4.0)
+	check_eq([phone.limit, phone.asked.size()], [126, 4], "it asks again after being away")
+
+
+func test_a_phone_that_does_not_reach_120() -> void:
+	var phone: Phone = Phone.new()
+	phone.obeys = false
+	phone.want(120)
+	phone.pass_seconds(5.0)
+	check_eq([phone.limit, phone.remakes, phone.asked], [63, 0, [120.0, 0.0] as Array[float]], "refused: it stays at 60")
+	phone = Phone.new()
+	phone.obeys = false
+	phone.want(120)
+	phone.want(60)
+	check_eq(phone.asked, [120.0, 0.0] as Array[float], "it no longer wants it")
+	phone = Phone.new()
+	phone.most = 60.0
+	phone.want(120)
+	check_eq([phone.limit, phone.asked.size()], [63, 0], "an old screen is not even asked")
+	phone = Phone.new()
+	phone.most = 0.0
+	check_eq(phone.peak(), 60, "nor one that does not say")
+	# Without Android, nothing breaks.
+	var none: PhoneScreen = PhoneScreen.new()
+	none.want(120)
+	none.add(10.0)
+	check_eq(none.peak(), 60)
+
+
+func test_the_frames_of_a_phone_in_the_settings() -> void:
+	Settings.is_pc = false
+	var before: PhoneScreen = Settings.phone
+	var phone: Phone = Phone.new()
+	Settings.phone = phone
+	await _setup()
+	Settings.is_paced = true
+	Settings.data.frame_limit = 60
+	var menu: SettingsMenu = (_main.get("menu") as MainMenu).settings_menu
+	menu.open()
+	var seen: Array[int] = []
+	for i: int in 3:
+		menu.frames_button.pressed.emit()
+		seen.append(Settings.data.frame_limit)
+	check_eq(seen, [120, 30, 60] as Array[int])
+	Settings.data.frame_limit = 120
+	Settings.apply()
+	check(phone.asked.is_empty(), "no more than 60 in the menus")
+	_main.call("start_endless")
+	check_eq(phone.asked, [120.0] as Array[float], "playing")
+	phone.pass_seconds(2.0)
+	_session.set_paused(true)
+	check_eq(Engine.max_fps, 60, "in the pause")
+	phone.set("_peak", 60.0)
+	menu.open()
+	check_eq((menu.get("_frames_text") as Label).text, "60", "the truth, whatever was saved")
+	check_eq((menu.frames_button.get("_note_label") as Label).text, Texts.of("settings.frames_screen", {"amount": 60}))
+	menu.frames_button.pressed.emit()
+	menu.frames_button.pressed.emit()
+	check_eq(Settings.data.frame_limit, 60, "120 is not offered")
+	_teardown()
+	check_eq(Engine.max_fps, 0)
+	Settings.phone = before
+	Settings.is_pc = true
+
+
 func test_a_phone_does_not_change() -> void:
 	Settings.is_pc = false
 	await _setup()
 	Settings.data.quality = SettingsData.Quality.MEDIUM
 	Settings.data.auto_resolution = true
-	Settings.data.frame_limit = 30
 	Settings.is_paced = true
-	check(not Settings.is_paced, "it is not for a phone")
 	Settings.apply()
 	_main.call("start_endless")
 	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_IN] as Array[int]:
 		Settings.notification(what)
-		check_eq(Engine.max_fps, 0, "no limit of ours")
+		check_eq(Engine.max_fps, FramePace.phone_limit(60, DisplayServer.screen_get_refresh_rate()), "60, wherever it is")
 	check(not tree.process_frame.is_connected(Settings._measure_frame), "nor is anything measured")
 	check_near(tree.root.scaling_3d_scale, 0.85, 0.001, "the size of always")
 	var menu: SettingsMenu = (_main.get("menu") as MainMenu).settings_menu
 	check(menu.screen_button == null and menu.screen_menu == null, "nor offered")
-	check_eq(menu.quality_button.custom_minimum_size.x, OptionsMenu.ROW_WIDTH, "a row of its own, as always")
+	check(menu.frames_button != null, "but how many frames")
 	_teardown()
 	Settings.is_pc = true
 

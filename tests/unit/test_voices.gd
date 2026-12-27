@@ -212,11 +212,7 @@ func _speak(language: String) -> void:
 func _setup() -> void:
 	AudioMix.build()
 	SoundBank.start()
-	for i: int in 600:
-		SoundBank.check()
-		if SoundBank.sound(&"voice_eco") != null:
-			break
-		await tree.process_frame
+	SoundBank.finish()
 	_box = BarkBox.new()
 	_box.story = DialogueScript.load_default()
 	_speech = Speech.new()

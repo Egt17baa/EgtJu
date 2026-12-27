@@ -449,6 +449,13 @@ func _spots(place: Vector3, radius: float) -> Array[Vector3]:
 	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.collision_mask = Level.LAYER_WORLD
+	# Part of a circle can be out of where one can walk: there, as far as the player gets.
+	for i: int in spots.size():
+		for step: int in 20:
+			var ground: Vector2 = Vector2(spots[i].x, spots[i].z)
+			if (_session.arena as Level).edge_distance(ground) >= shape.radius:
+				break
+			spots[i] = spots[i].move_toward(place, 0.1)
 	return spots.filter(func(spot: Vector3) -> bool:
 		query.transform.origin = spot + Vector3.UP * 0.8
 		return _player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty())

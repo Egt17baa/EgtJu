@@ -1,11 +1,12 @@
 class_name FramePace
 extends RefCounted
 ## How many frames a second a computer draws: no more than the player wants, evenly for its screen, and few when
-## nobody looks. A phone has its own limits, and none of this is for it.
+## nobody looks. A phone only has the three limits: see PhoneScreen.
 
 ## What can be chosen. 0 is as many as the screen shows.
 const LIMITS: Array[int] = [30, 60, 120, 0]
 const DEFAULT: int = 60
+const PHONE_LIMITS: Array[int] = [30, 60, 120]
 ## In the menus and in the pause, where almost nothing moves.
 const STILL: int = 30
 ## With another window in front. Enough for the clock of the engine: it does no more than 8 ticks of 60 in a frame,
@@ -37,8 +38,15 @@ static func even(wanted: int, refresh: float) -> float:
 	return refresh / times
 
 
-## The frames a second that it should hold, to know if it is late. Nobody asked for more than 60 by asking for no limit.
+## The frames a second that it should hold, to know if it is late. Never more than 60: the
+## picture is not made worse to reach 120.
 static func goal(wanted: int, refresh: float) -> float:
 	if refresh < 1.0:
-		return wanted if wanted > 0 else DEFAULT
-	return even(wanted, refresh) if wanted > 0 else minf(refresh, DEFAULT)
+		return mini(wanted, DEFAULT) if wanted > 0 else DEFAULT
+	return even(mini(wanted, DEFAULT), refresh) if wanted > 0 else minf(refresh, DEFAULT)
+
+
+## The same for a phone, which changes the rate of its screen by itself. rate: the one that it had when its pictures
+## were made.
+static func phone_limit(wanted: int, rate: float) -> int:
+	return wanted if rate < 1.0 or wanted < rate / MARGIN else ceili(rate * MARGIN)
