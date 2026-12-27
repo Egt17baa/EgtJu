@@ -45,6 +45,8 @@ const COVERED_WORTH: float = -2.0
 const SWITCH_WORTH: float = 1.5
 const SWITCH_SECONDS: float = 1.2
 const LEFT_SECONDS: float = 5.0
+## Whoever came from out of sight will be able to attack in less than this: it is time to turn.
+const TURN_AHEAD: float = 2.0
 ## Whoever charges this close to the crosshair is already seen.
 const SEEN_ANGLE: float = deg_to_rad(40.0)
 
@@ -203,6 +205,8 @@ func _worth(enemy: Enemy) -> float:
 		worth += COVERED_WORTH
 	if not enemy.is_hostile:
 		worth += FRIENDLY_WORTH
+	elif enemy.grace > 0.0 and enemy.grace < TURN_AHEAD and angle > SEEN_ANGLE:
+		worth += CHARGING_WORTH
 	elif enemy.is_charging() and (_target == null or enemy == _target or angle > SEEN_ANGLE):
 		worth += CHARGING_WORTH
 	if enemy.get_instance_id() == _left and _time < _left_until:

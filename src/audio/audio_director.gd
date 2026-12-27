@@ -30,6 +30,8 @@ const CORE_DB: float = -9.0
 ## there is none.
 const PLACES: Dictionary[StringName, Vector3] = {
 	&"Dock": Vector3(-24.0, 1.0, 0.07), &"CargoDeck": Vector3(-25.0, 0.8, 0.15), &"Reactor": Vector3(-27.0, 0.6, 0.16),
+	# The largest one, open to space: a low wind, far away, and a long echo.
+	&"Hangar": Vector3(-24.5, 0.55, 0.22),
 	&"Outside": Vector3(-60.0, 0.5, 0.0),
 }
 const ANY_PLACE: Vector3 = Vector3(-26.0, 0.8, 0.08)
@@ -41,6 +43,8 @@ const STEP_DB: Vector2 = Vector2(-24.0, -15.0)
 const SLOWEST_STEP: float = 0.8
 ## An enemy shot comes out no further than this from who made it.
 const SHOOTER_REACH: float = 7.0
+## One that comes, in dB: in sight and, louder, from out of it.
+const ARRIVAL_DB: Vector2 = Vector2(-12.0, -3.0)
 ## Between two pieces that fall to the floor, in seconds of real time, and how loud they are,
 ## from the lightest touch to the heaviest.
 const CLINK_GAP: float = 0.1
@@ -129,6 +133,7 @@ func _ready() -> void:
 	session.enemy_killed.connect(_on_enemy_killed)
 	session.player_hurt.connect(_on_player_hurt)
 	session.shot_fired.connect(_on_shot_fired)
+	session.arrived.connect(_on_arrived)
 	session.blasted.connect(func(at: Vector3, _radius: float) -> void: play(&"explosion", at, -7.0, 1.5))
 	session.struck.connect(_on_struck)
 	session.sounded.connect(play_flat)
@@ -312,6 +317,19 @@ func _walk(delta: float) -> void:
 func _on_place_changed() -> void:
 	_air = PLACES.get(EnemySounds.kind_of(session.arena), ANY_PLACE)
 	AudioMix.set_echo(_air.z)
+	if session.is_crossing:
+		# What was sounding stays behind. The music goes on.
+		for voice: AudioStreamPlayer3D in _voices + ([_blow, _clang, _beep] as Array[AudioStreamPlayer3D]):
+			voice.stop()
+		enemies.stop_all()
+		_core_level = 0.0
+
+
+## It is heard from where it is: that tells the player where to look.
+func _on_arrived(enemy: Enemy, over: Vector3, is_unseen: bool) -> void:
+	var is_flying: bool = enemy is Drone or enemy is Sniper
+	play(&"launch" if is_flying else &"door", over + Vector3.UP * 2.0, ARRIVAL_DB.y if is_unseen else ARRIVAL_DB.x,
+			0.7 if is_flying else 1.4, is_unseen)
 
 
 func _on_absorbed(_piece: Debris) -> void:

@@ -40,6 +40,8 @@ const HURT_WIDTH: float = 18.0
 const ENEMY_RADIUS: float = 225.0
 ## From the ring of the arrows to the tip of the largest one.
 const ARROW_REACH: float = 51.0
+## How much larger the arrow of one that has just come is.
+const NEW_ARROW: float = 1.3
 const HURT_SECONDS: float = 1.2
 const BANNER_SECONDS: float = 2.2
 ## With something to read.
@@ -412,7 +414,8 @@ func _draw_enemies() -> void:
 		if not _is_seen(camera, enemy.global_position):
 			# About to shoot.
 			var is_charging: bool = enemy.is_charging()
-			_draw_arrow(enemy.global_position, radius, 1.5 if is_charging else 1.0,
+			# One that has just come from there is seen to be new.
+			_draw_arrow(enemy.global_position, radius, 1.5 if is_charging else lerpf(1.0, NEW_ARROW, minf(enemy.grace, 1.0)),
 					NeonTheme.DANGER if is_charging else NeonTheme.TEXT)
 	if goal.is_finite() and not _is_seen(camera, goal):
 		_draw_arrow(goal, radius, 1.5, NeonTheme.CYAN)
