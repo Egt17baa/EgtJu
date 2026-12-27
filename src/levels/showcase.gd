@@ -2,12 +2,12 @@ extends Node3D
 ## Development aid: a level with the characters in it, seen from fixed cameras. It is how
 ## the look of the game is judged and measured. Arguments, after --:
 ## --level=reactor|cargo_deck|dock|outside|hangar|plaza|beach --quality=low|medium|high --shot=FILE.png --shot-after=SECONDS
-## --cast=no leaves the room alone, to measure it,
+## --cast=no leaves the room alone, to measure it; --cast=all brings one enemy of each kind and the Demoledor, and
+## --cast=guardian, only the Guardian,
 ## and what to look at: --view=NUMBER, --at=X,Y,Z --to=X,Y,Z, or --framing=ID --ending=close|release
 ## for a shot of the story. --acts=ID,ID (or only --acts=) shows the place as the story has it once those have happened;
 ## --act=ID begins one.
 
-const ROBOT: PackedScene = Walker.ROBOT
 const PROPS: PackedScene = preload("res://assets/polyhaven/debris.glb")
 ## In the reactor room. In the other levels, the player is at the start.
 const PLAYER_AT: Vector3 = Vector3(0.0, 0.0, 17.0)
@@ -25,6 +25,12 @@ const LOOSE: Array[Array] = [
 	["drum_blue", Vector3(-3.4, 0.0, 13.2), -30.0], ["instrument", Vector3(4.6, 0.0, 15.4), 70.0],
 ]
 const ROBOTS: Array[Vector3] = [Vector3(-3.2, 0.0, 4.6), Vector3(5.4, 0.0, 2.6), Vector3(12.5, 0.0, 9.5)]
+## One of each, from the player: ahead is to -Z.
+const EACH: Dictionary[StringName, Vector3] = {
+	&"walker": Vector3(-4.6, 0.0, -11.5), &"hunter": Vector3(-2.2, 0.0, -7.5), &"escort": Vector3(5.6, 0.0, -11.0),
+	&"drone": Vector3(3.2, 2.6, -8.5), &"sniper": Vector3(-6.4, 4.4, -13.0), &"miniboss": Vector3(0.8, 0.0, -16.5),
+}
+const GUARDIAN_AT: Vector3 = Vector3(0.0, 0.0, -17.0)
 ## Where each camera is and what it looks at. The first one is what CameraRig does with
 ## the player at PLAYER_AT, looking to the core.
 const VIEWS: Dictionary[StringName, Array] = {
@@ -88,6 +94,7 @@ var options: Dictionary[String, String] = {"level": "reactor", "view": "0", "qua
 
 var _level: Level
 var _player_at: Vector3
+var _player: Player
 
 
 func _ready() -> void:
@@ -136,14 +143,22 @@ func _ready() -> void:
 
 ## Everybody, as in a combat.
 func _add_cast(is_reactor: bool) -> void:
-	_add_player(Transform3D(Basis.IDENTITY if is_reactor else _level.player_start().basis, _player_at))
-	var robots: Array[Vector3] = ROBOTS
-	if not is_reactor:
-		robots = []
-		for marker: Marker3D in _level.enemy_spawns.slice(0, 3):
-			robots.append(marker.position)
-	for at: Vector3 in robots:
-		_add_robot(at)
+	var stands: Basis = Basis.IDENTITY if is_reactor else _level.player_start().basis
+	_add_player(Transform3D(stands, _player_at))
+	match options["cast"]:
+		"all":
+			for kind: StringName in EACH:
+				_add_enemy(kind, _player_at + stands * EACH[kind])
+		"guardian":
+			_add_enemy(&"guardian", _player_at + stands * GUARDIAN_AT)
+		_:
+			var robots: Array[Vector3] = ROBOTS
+			if not is_reactor:
+				robots = []
+				for marker: Marker3D in _level.enemy_spawns.slice(0, 3):
+					robots.append(marker.position)
+			for at: Vector3 in robots:
+				_add_enemy(&"walker", at)
 	var library: Node = PROPS.instantiate()
 	for i: int in LOOSE.size() if is_reactor else _level.debris_spawns.size():
 		var entry: Array = LOOSE[i % LOOSE.size()]
@@ -158,10 +173,10 @@ func _add_cast(is_reactor: bool) -> void:
 
 
 func _add_player(at: Transform3D) -> void:
-	var player: Player = Player.new()
-	add_child(player)
-	player.look_yaw = at.basis.get_euler().y
-	player.teleport(at.origin)
+	_player = Player.new()
+	add_child(_player)
+	_player.look_yaw = at.basis.get_euler().y
+	_player.teleport(at.origin)
 
 
 func _point(text: String) -> Vector3:
@@ -169,23 +184,38 @@ func _point(text: String) -> Vector3:
 	return Vector3(numbers[0], numbers[1], numbers[2])
 
 
-func _add_robot(at: Vector3) -> void:
-	var robot: Node3D = ROBOT.instantiate()
-	add_child(robot)
-	robot.look_at_from_position(at, _player_at, Vector3.UP, true)
-	# As the ones that fight.
-	var skeleton: Skeleton3D = robot.get_node(^"Armature/Skeleton3D")
-	for part: Node in skeleton.get_children():
-		if part is MeshInstance3D:
-			part.free()
-	var body: MeshInstance3D = MeshInstance3D.new()
-	body.mesh = Walker.MESH
-	body.lod_bias = Enemy.LOD_BIAS
-	skeleton.add_child(body)
-	body.skeleton = ^".."
-	body.set_instance_shader_parameter(&"power", 1.0)
-	robot.add_child(Look.contact_shadow(Vector2(3.6, 3.0)))
-	_play(robot, &"Idle-cycle")
+## The ones that fight, but they only stand there. at: of what is under them.
+func _add_enemy(kind: StringName, at: Vector3) -> void:
+	var enemy: Enemy
+	match kind:
+		&"walker":
+			enemy = Walker.new()
+			at.y = Walker.CENTER
+		&"escort":
+			enemy = Escort.new()
+			at.y = Walker.CENTER
+		&"miniboss":
+			enemy = Miniboss.new()
+			at.y = Miniboss.CENTER * Miniboss.SIZE
+		&"hunter":
+			enemy = Hunter.new()
+			at.y = Hunter.CENTER
+		&"sniper":
+			enemy = Sniper.new()
+		&"guardian":
+			enemy = Guardian.new()
+			(enemy as Guardian).post = at
+		_:
+			enemy = Drone.new()
+	enemy.player = _player
+	enemy.position = at
+	add_child(enemy)
+	if enemy is Guardian:
+		(enemy as Guardian).stage(&"standing")
+	enemy.set_physics_process(false)
+	enemy.set_process(false)
+	if enemy is Walker:
+		_play(enemy, &"Idle-cycle")
 
 
 ## One in the air, stopped, to check that nothing hides it. It looks like Projectile.
