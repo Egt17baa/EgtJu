@@ -49,7 +49,7 @@ void fragment() {
 #ifdef SPILL
 	float near = 1.0 - off;
 	// Less on the floor, where it is played.
-	ALBEDO = color * near * near * (place.y < 1.0 ? 0.075 : 0.17) * power;
+	ALBEDO = color * near * near * mix(0.075, 0.17, smoothstep(0.1, 1.2, place.y)) * power;
 #else
 	float wide = max(fwidth(off), 0.12);
 	float tube = 1.0 - smoothstep(TUBE, TUBE + wide, off);

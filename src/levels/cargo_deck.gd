@@ -14,13 +14,34 @@ const SILL: float = 0.9
 const BEND: float = 8.7
 const TOP: Vector2 = Vector2(9.7, 12.9)
 
+## The door to the reactor, in the middle of its lock, and what reads the tags beside it.
+const DOOR: Vector3 = Vector3(0.0, 3.7, -29.9)
+const READER: Vector3 = Vector3(6.75, 1.4, -27.6)
+## The lines of light of the floor are gold up to the first of these distances from that door, and blue from the second.
+const AZURE: Color = Color(0.10, 0.45, 1.0)
+const WARM_REACH: Vector2 = Vector2(5.0, 24.0)
+## The floor is waxed, and shows the black hole: as a ball of this radius, this far away.
+const POLISH: float = 0.6
+const HOLE_FAR: float = 60.0
+const HOLE_RADIUS: float = 10.0
+const HOLE_MIRRORED: Color = Color(1.0, 0.62, 0.26)
+
 ## Where the two sentinels of a scene lie.
 const FALLEN: Array[Vector3] = [Vector3(5.2, 0.0, -21.2), Vector3(8.8, 0.0, -23.4)]
 
 
 func _ready() -> void:
 	bounds = AABB(Vector3(WEST, -1.0, -HALF_LENGTH), Vector3(EAST - WEST, 15.0, HALF_LENGTH * 2.0))
-	_add_model("cargo_deck", 30.0, Vector3(3.0, 3.0, 0.0), Vector2(22.0, 14.0))
+	var hole: Vector3 = SpaceSky.HOLE.normalized() * HOLE_FAR
+	_add_model("cargo_deck", 30.0, Vector3(3.0, 3.0, 0.0), Vector2(22.0, 14.0), {
+		&"polish": POLISH,
+		&"ball": Vector4(hole.x, hole.y, hole.z, HOLE_RADIUS),
+		&"ball_light": HOLE_MIRRORED,
+		&"source": Vector2(DOOR.x, DOOR.z),
+		&"warm_reach": WARM_REACH,
+		&"cold": AZURE,
+		&"brightness": 1.6,
+	})
 	_add_lights()
 	_add_outside()
 	_add_floor_and_limits()
