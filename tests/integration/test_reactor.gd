@@ -3,9 +3,10 @@ extends TestCase
 
 const ASSETS: String = "res://assets"
 const MAX_FILE: int = 50_000_000
-## 135 MB, the 25 more that the new designs can take, and 15 for the rock and what the story adds to the hangar.
-const MAX_ASSETS: int = 175_000_000
-const MAX_TEXTURE: int = 1024
+## The 191.6 MB of all the places and characters, the 23.7 of the voices, and 5 % more.
+const MAX_ASSETS: int = 226_000_000
+## The two large machines have the largest ones.
+const MAX_TEXTURE: int = 1536
 ## What holds the textures of many things.
 const MAX_ATLAS: int = 2048
 
