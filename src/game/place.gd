@@ -1,7 +1,8 @@
 class_name Place
 extends Node3D
 ## Where the game happens. The rest of the game knows a place only through this, so
-## that the levels of the campaign can be swapped. The floor is at y = 0.
+## that the levels of the campaign can be swapped. The floor is at y = 0, but for the places
+## that say otherwise with climb and floor_height().
 
 ## Free space that random_point() leaves around the obstacles, unless told otherwise.
 const OBSTACLE_CLEARANCE: float = 1.0
@@ -33,12 +34,26 @@ const SHOT_LEVELS: Dictionary[StringName, StringName] = {
 ## The other level is the reactor room.
 const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside", &"hangar"]
 
+## Places that are not levels of the game, by their name: those of the tests.
+static var guests: Dictionary[StringName, GDScript] = {}
+
 var environment: Environment
+## How much the way up can grow from one metre to the next, for whoever walks: 0 where the
+## floor is flat.
+var climb: float = 0.0
+## From 0 to 1, how far its lamps have gone down, in the endless mode.
+var blackout: float = 0.0:
+	set(value):
+		if value != blackout:
+			blackout = value
+			_shine()
 
 
 ## The place for each level of the story. This is the only function that knows which
 ## ones exist. What is not known is the reactor room.
 static func create(level: StringName) -> Place:
+	if guests.has(level):
+		return guests[level].new()
 	match resolve(level):
 		&"dock":
 			return Dock.new()
@@ -57,9 +72,14 @@ static func prepare(level: StringName, keeps_others: bool = false) -> void:
 	Level.load_ahead(resolve(level), keeps_others)
 
 
+## If that has ended, or nobody has asked for it.
+static func is_prepared(level: StringName) -> bool:
+	return Level.is_loaded_ahead(resolve(level))
+
+
 ## Two levels with the same name here are the same place.
 static func resolve(level: StringName) -> StringName:
-	return level if level in LEVELS else &"reactor"
+	return level if level in LEVELS or guests.has(level) else &"reactor"
 
 
 ## Where a shot of the story is filmed. level: the one of its chapter.
@@ -70,6 +90,21 @@ static func level_of_shot(id: StringName, ending: StringName, level: StringName)
 ## Where the player appears, and where they look.
 func player_start() -> Transform3D:
 	return Transform3D.IDENTITY
+
+
+## Points of the floor by its doors, where whoever comes walking can come from.
+func doors() -> Array[Vector3]:
+	return []
+
+
+## Something so bright that whoever is in front of it is not seen. Vector3.INF if there is none.
+func glare() -> Vector3:
+	return Vector3.INF
+
+
+## The height of the floor there.
+func floor_height(_at: Vector3) -> float:
+	return 0.0
 
 
 ## A point on the floor where something can stand, at least clearance metres away from
@@ -145,4 +180,9 @@ func stand(_id: StringName) -> Transform3D:
 
 
 func apply_quality(_quality: SettingsData.Quality) -> void:
+	pass
+
+
+## Its lights, as what has gone down of them asks for.
+func _shine() -> void:
 	pass

@@ -26,6 +26,8 @@ const HIGHEST_TAKEN: float = 9.0
 ## are taller than this keep the player this far, so that the shoulder is never inside.
 const SHOULDER_HEIGHT: float = 2.5
 const SHOULDER_ROOM: float = 1.2
+## What is left of its lamps in a partial blackout: a median of 60 of 255 at least, also in LOW.
+const BLACKOUT_LIGHT: float = 0.58
 ## Side of the squares in which the floor is split to know what can be reached.
 const CELL: float = 1.0
 ## Each level has its own folder there.
@@ -51,6 +53,8 @@ var _shot_ending: StringName = &""
 var _model: Node3D
 ## What is only there for some shots, and in which ones.
 var _extras: Dictionary[Node3D, Array] = {}
+## Of its key light, before any blackout; negative until the first one.
+var _key_energy: float = -1.0
 var _solids: StaticBody3D
 var _limits: StaticBody3D
 ## The solid boxes, to know what is free without asking the physics.
@@ -64,6 +68,11 @@ func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_solids = _add_body(LAYER_WORLD, "Solids")
 	_limits = _add_body(LAYER_BARRIER, "Limits")
+
+
+func _exit_tree() -> void:
+	# What it is made of may still be in use, for the next one like it.
+	blackout = 0.0
 
 
 ## Starts to load what a level is made of, in the background. Nothing keeps it: when the
@@ -104,6 +113,12 @@ static func _paths(title: String) -> Array[String]:
 	return paths
 
 
+## If nothing of what was asked for is still being loaded.
+static func is_loaded_ahead(title: String) -> bool:
+	return _paths(title).all(func(path: String) -> bool:
+		return ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+
+
 ## It waits, if it was being loaded, or loads it now.
 static func _take(path: String) -> Resource:
 	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -113,6 +128,13 @@ static func _take(path: String) -> Resource:
 
 func player_start() -> Transform3D:
 	return start.transform
+
+
+func doors() -> Array[Vector3]:
+	var places: Array[Vector3] = []
+	for marker: Marker3D in enemy_spawns:
+		places.append(marker.position)
+	return places
 
 
 func random_point(rng: RandomNumberGenerator, margin: float, clearance: float = OBSTACLE_CLEARANCE) -> Vector3:
@@ -187,6 +209,14 @@ func obstacle_distance(ground: Vector2) -> float:
 
 func apply_quality(quality: SettingsData.Quality) -> void:
 	look.apply_quality(quality)
+
+
+func _shine() -> void:
+	if _key_energy < 0.0:
+		_key_energy = look.key.light_energy
+	var mains: float = lerpf(1.0, BLACKOUT_LIGHT, blackout)
+	look.dim(mains, mains)
+	look.key.light_energy = _key_energy * mains
 
 
 func begin_shot(id: StringName, ending: StringName) -> void:

@@ -34,9 +34,9 @@ const KNOCKBACK: float = 6.0
 ## The ring at the end of its barrel, as its mesh has it.
 const MUZZLE: Vector3 = Vector3(0, -0.35, -1.75) * SIZE
 const REACH: int = 8
-## It never gets between the player and less than this angle from the core, which would
-## hide it in its light.
-const CORE_CLEAR: float = deg_to_rad(24.0)
+## It never gets between the player and less than this angle from what shines so much that it
+## would hide it: the core of the reactor.
+const GLARE_CLEAR: float = deg_to_rad(24.0)
 ## The flare of its lens when it starts to aim.
 const GLINT_SECONDS: float = 0.6
 const GLINT_SIZE: float = 4.0
@@ -48,6 +48,9 @@ const BEAM_ALPHA: Vector2 = Vector2(0.4, 0.95)
 static var _glint_mesh: Mesh
 
 var state: State = State.MOVING
+
+## See Place.glare().
+var glare: Vector3 = Vector3.INF
 
 var _post: Vector3 = Vector3.INF
 var _state_time: float = 0.0
@@ -111,7 +114,7 @@ func _act(delta: float) -> void:
 			_fly(delta)
 			if can_fire and sees_player and _state_time >= WAIT_SECONDS * difficulty.rest - 0.001 \
 					and _may_aim() and _has_turn(_warned(WARNING_SECONDS)):
-				if hides_in_the_core(global_position):
+				if hides_in_the_glare(global_position):
 					_choose_post()
 					_enter(State.MOVING)
 				else:
@@ -161,10 +164,12 @@ func show_warning(target: Vector3) -> void:
 	_show_aim(0.5)
 
 
-## Whether, from where the player is, it would be seen against the core.
-func hides_in_the_core(at: Vector3) -> bool:
+## Whether, from where the player is, it would be seen against that light.
+func hides_in_the_glare(at: Vector3) -> bool:
+	if not glare.is_finite():
+		return false
 	var eye: Vector3 = player.global_position + Vector3.UP * 2.0
-	return (at - eye).angle_to(Reactor.CORE_POSITION - eye) < CORE_CLEAR
+	return (at - eye).angle_to(glare - eye) < GLARE_CLEAR
 
 
 ## The line, twice as thick as that of others, and brighter the nearer the shot.
@@ -222,7 +227,7 @@ func _choose_post() -> void:
 	for distance: Vector2 in [Vector2(NEAREST, FURTHEST), Vector2(11.0, 22.0), Vector2(8.0, 26.0)] as Array[Vector2]:
 		for attempt: int in 6:
 			var one: Vector3 = ground.sample(rng, player.global_position, distance.x, distance.y, FLY_HEIGHT)
-			if one.is_finite() and not hides_in_the_core(one + Vector3.UP * FLY_HEIGHT) and one.distance_to(Vector3(global_position.x, 0.0, global_position.z)) >= MOVE_AWAY:
+			if one.is_finite() and not hides_in_the_glare(one + Vector3.UP * FLY_HEIGHT) and one.distance_to(Vector3(global_position.x, one.y, global_position.z)) >= MOVE_AWAY:
 				place = one
 				break
 		if place.is_finite():

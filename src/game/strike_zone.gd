@@ -50,12 +50,13 @@ static func circle() -> Mesh:
 	return _mesh
 
 
+## at: a point of the floor.
 func aim(at: Vector3, new_radius: float, seconds: float, new_damage: float) -> void:
 	radius = new_radius
 	damage = new_damage
 	_seconds = seconds
 	_time = 0.0
-	position = Vector3(at.x, HEIGHT, at.z)
+	position = Vector3(at.x, at.y + HEIGHT, at.z)
 	scale = Vector3(radius, 1.0, radius)
 	_visual.set_instance_shader_parameter(&"progress", 0.0)
 	show()

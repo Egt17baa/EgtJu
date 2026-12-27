@@ -146,7 +146,7 @@ func _move(delta: float) -> void:
 	var wanted: Vector3 = towards * pull + towards.cross(Vector3.UP) * _side * circling
 	wanted += _separation(SEPARATION) * 1.5
 	wanted = wanted.limit_length()
-	wanted.y = clampf((HOVER_HEIGHT - global_position.y) * 1.5, -1.0, 1.0)
+	wanted.y = clampf((_floor_height() + HOVER_HEIGHT - global_position.y) * 1.5, -1.0, 1.0)
 	var speed: float = SPEED * (FLANKING if is_flanking else 1.0) * (GNAT_SPEED if is_gnat else 1.0)
 	velocity = velocity.move_toward(wanted.limit_length() * speed, ACCELERATION * delta)
 	move_and_slide()
