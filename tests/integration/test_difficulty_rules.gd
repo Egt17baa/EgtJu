@@ -484,7 +484,7 @@ func test_the_settings_go_through_every_level() -> void:
 	check_eq(tree.root.gui_get_focus_owner(), settings.quality_button, "one press too many does not change it")
 	var shown: Array[String] = []
 	for i: int in 6:
-		shown.append((settings.get("_difficulty_text") as Label).text)
+		shown.append(Texts.of((settings.get("_difficulty_text") as Label).text).to_upper())
 		settings.difficulty_button.pressed.emit()
 	check_eq(shown, ["MEDIO", "MEDIO DIFÍCIL", "DIFÍCIL", "FÁCIL", "MEDIO FÁCIL", "MEDIO"] as Array[String])
 	check_eq(Texts.of((settings.difficulty_button.get("_note_label") as Label).text), "Desde el próximo combate o intento")

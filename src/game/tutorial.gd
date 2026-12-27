@@ -133,8 +133,7 @@ func _add(amount: float) -> void:
 		_is_done = true
 		_wait = REST_SECONDS
 		hud.objective.complete()
-		# Whoever is quick still hears how it began.
-		hud.barks.say(&"eco", next["done"])
+		hud.barks.interrupt(&"eco", next["done"])
 
 
 ## At the player, from the first side with enough room, or from the one that has the most.

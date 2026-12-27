@@ -1167,7 +1167,7 @@ func test_the_final_screen_tells_the_truth() -> void:
 			_session.call("_hurt", 200.0, cause, Vector3.ZERO)
 		check(_session.is_over, "over")
 		check_eq(_session.hurt_cause, cause)
-		texts.append((over.get("_cause") as Label).text)
+		texts.append(Texts.of((over.get("_cause") as Label).text))
 		check_eq(Texts.of((over.get("_best") as Label).text).get_slice("\n", 0), "Vuelves al principio de este combate.")
 	check_eq(texts, ["Te alcanzó un disparo", "Te alcanzó un círculo rojo", "Tu vórtice estalló por sobrecarga"] as Array[String])
 	_teardown()

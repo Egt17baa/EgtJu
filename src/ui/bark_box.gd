@@ -143,6 +143,11 @@ func seconds_left() -> float:
 	return seconds
 
 
+## Until the last one that is waiting is on the screen for sure; 0 if none is waiting.
+func seconds_to_last() -> float:
+	return seconds_left() - seconds_for(_queue.back()["speaker"], _queue.back()["text"]) + 0.1 if not _queue.is_empty() else 0.0
+
+
 ## That a line of the story stays: to be read, and until its voice is over.
 static func seconds_for(speaker_id: StringName, text: String) -> float:
 	return maxf(LEAST_SECONDS + Texts.of(text).length() * (1.0 / LETTERS_PER_SECOND + SECONDS_PER_LETTER), VoiceBank.stay(speaker_id, text))
