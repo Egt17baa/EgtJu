@@ -18,7 +18,9 @@ const BAKED: Array[StringName] = [&"press", &"focus", &"absorb", &"pad_echo", &"
 		&"impact", &"shield", &"clang", &"explosion", &"hurt", &"burst", &"overload", &"alert", &"voice_sentinel",
 		&"voice_ibarra", &"voice_vega", &"voice_vega_4", &"voice_guardian", &"hover", &"drone_shot", &"cannon", &"thud", &"whizz", &"cleared", &"crunch", &"wreck", &"clink",
 		&"upgrade", &"core", &"pulse_level", &"pulse_menu", &"heavy_step", &"roar", &"cage_close", &"cage_open",
-		&"choice"]
+		&"choice", &"strain", &"drag", &"bees", &"creak", &"engine_torn", &"set_down", &"blanket", &"air_out", &"air_in",
+		&"floor_breaks", &"let_go", &"weight", &"landing", &"water_take", &"water_pour", &"drip", &"ram_rise", &"ram",
+		&"barrels", &"vent"]
 
 static var _bank: Dictionary[StringName, AudioStream] = {}
 ## The files that are still being loaded.

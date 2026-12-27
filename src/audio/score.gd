@@ -218,14 +218,20 @@ const ENDLESS: Dictionary[int, StringName] = {
 const ACT_SOUNDS: Dictionary[StringName, Array] = {
 	&"engine_on": [&"core", -12.0, 0.8],
 	&"ship_ready": [&"door", -11.0, 1.2],
-	&"uncover": [&"whizz", -17.0, 0.6],
+	&"uncover": [&"blanket", -9.0, 1.0],
 	&"open_41": [&"door", -11.0, 1.1],
 	&"bees_home": [&"goal", -14.0, 1.2],
-	&"lock_opens": [&"door", -13.0, 0.6],
-	&"lock_air": [&"door", -10.0, 0.8],
+	&"lock_opens": [&"air_out", -10.0, 1.0],
+	&"lock_air": [&"air_in", -8.0, 1.0],
 	&"take_tag": [&"clink", -15.0, 1.1],
 	&"take_plate": [&"clink", -13.0, 0.8],
-	&"out_falls": [&"heavy_step", -9.0, 0.4],
+	&"out_falls": [&"floor_breaks", -13.0, 0.85],
+}
+
+## The same for a circle that is stepped on, by its step and its place in it, from 0.
+const MARK_SOUNDS: Dictionary[StringName, Array] = {
+	&"plaza_water/0": [&"water_take", -13.0, 1.0],
+	&"plaza_water/1": [&"water_pour", -14.0, 1.0],
 }
 
 ## A sound for some shots: its name, volume in dB and speed.

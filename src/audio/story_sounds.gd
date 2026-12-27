@@ -32,6 +32,7 @@ func _ready() -> void:
 	campaign.changed.connect(_muffle)
 	session.acted.connect(_on_acted)
 	(campaign.errands[&"leap"] as Leap).floated.connect(_on_floated)
+	campaign.stroll.stepped_on.connect(_on_stepped_on)
 	campaign.cutscene.shot_started.connect(_on_shot_started)
 	campaign.title.covered.connect(func() -> void: audio.play_flat(&"title", -9.0))
 	campaign.upgrade_menu.chosen.connect(func(_id: StringName) -> void: audio.play_flat(&"upgrade", -12.0))
@@ -82,6 +83,12 @@ func _on_acted(id: StringName) -> void:
 	_muffle()
 	if Score.ACT_SOUNDS.has(id):
 		var about: Array = Score.ACT_SOUNDS[id]
+		audio.play_flat(about[0], about[1], about[2])
+
+
+func _on_stepped_on(step: StringName, index: int) -> void:
+	var about: Array = Score.MARK_SOUNDS.get(StringName("%s/%d" % [step, index]), [])
+	if not about.is_empty():
 		audio.play_flat(about[0], about[1], about[2])
 
 

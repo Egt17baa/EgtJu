@@ -40,6 +40,15 @@ func test_sounds_end_in_silence_and_the_loop_has_no_seam() -> void:
 			check_near(samples[0], 0.0, 0.2, "%s starts without a click" % kind)
 
 
+## Somebody talks over them, and what is said is between 300 Hz and 3 kHz.
+func test_what_goes_on_in_a_walk_leaves_room_for_the_voices() -> void:
+	for kind: StringName in [&"strain", &"drag", &"bees"] as Array[StringName]:
+		var samples: PackedFloat32Array = _samples(Synth.render(kind))
+		var part: float = _energy(SynthStory.filtered(SynthStory.filtered(samples, SynthStory.Filter.HIGH, 300.0, 0.707, 2),
+				SynthStory.Filter.LOW, 3000.0, 0.707, 2)) / _energy(samples)
+		check(part < 0.16, "%s: %.0f %% of it is there" % [kind, part * 100.0])
+
+
 func test_the_game_has_every_file_that_it_expects() -> void:
 	var files: Array[StringName] = []
 	for file: String in DirAccess.get_files_at(BAKED):
@@ -85,6 +94,13 @@ func test_the_files_sound_like_the_formulas() -> void:
 		# What is mostly noise loses more.
 		check(error < energy * 0.06, "%s: %.1f dB of difference; run tools/bake_audio.gd" % [kind,
 				10.0 * log(error / energy) / log(10.0)])
+
+
+func _energy(samples: PackedFloat32Array) -> float:
+	var energy: float = 0.0
+	for sample: float in samples:
+		energy += sample * sample
+	return energy
 
 
 func _play(wav: AudioStreamWAV, count: int) -> PackedVector2Array:

@@ -146,7 +146,7 @@ func _take_off(to: Vector3) -> void:
 	_goal.progress = 1.0
 	hud.goal = Vector3.INF
 	session.rumble = 0.0
-	session.sounded.emit(&"launch", -12.0, 0.4)
+	session.sounded.emit(&"let_go", -14.0, 1.0)
 	session.dusted.emit(_from, Vector3.UP * 3.0, 1.0)
 	player.is_carried = true
 
@@ -186,7 +186,7 @@ func _fly(delta: float) -> void:
 func _catch() -> void:
 	_float(false)
 	session.thudded.emit(player.global_position + Vector3.DOWN * player.global_position.y, 0.0)
-	session.sounded.emit(&"cage_close", -7.0, 0.5)
+	session.sounded.emit(&"weight", -3.0, 1.0)
 
 
 ## Where they are at that part of the leap, if they do not steer.
@@ -236,6 +236,7 @@ func _come_down() -> void:
 	player.global_position.y = _land.y
 	_goal.stop()
 	session.thudded.emit(player.global_position, 0.85)
+	session.sounded.emit(&"landing", -7.0, 1.0)
 	for i: int in 10:
 		var way: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 10.0)
 		session.dusted.emit(player.global_position + way * 0.7, way * 3.2 + Vector3.UP * 0.5, 0.7)

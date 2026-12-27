@@ -4,10 +4,15 @@ extends Errand
 ## stepped on: it starts to talk, and they can go on walking meanwhile. The circle is done when
 ## everything of it has been heard. It is what a step with `marks` and without `strikes` is.
 
+## One of the circles of that step has been stepped on.
+signal stepped_on(step: StringName, index: int)
+
 ## One that is stepped on takes at least this long.
 const LEAST_SECONDS: float = 0.6
 ## A sentinel steps aside after a circle that has it this close.
 const ASIDE_REACH: float = 12.0
+## Metres between two drops that are heard to fall, when water falls from them.
+const DROP_WAY: float = 1.4
 
 enum Phase { GOING, HEARING, RESTING, ENDING }
 
@@ -23,6 +28,8 @@ var _heard_time: float = 0.0
 var _to_hear: float = 1.0
 var _watchers: Array[Walker] = []
 var _asides: Array[Vector3] = []
+var _is_dripping: bool = false
+var _last_drop: Vector3 = Vector3.ZERO
 
 
 func _begin() -> void:
@@ -52,6 +59,9 @@ func _begin() -> void:
 
 
 func _act(delta: float) -> void:
+	if _is_dripping and _apart(_last_drop, player.global_position) > DROP_WAY:
+		_last_drop = player.global_position
+		session.sounded.emit(&"drip", randf_range(-21.0, -16.0), randf_range(0.8, 1.35))
 	match _phase:
 		Phase.GOING:
 			if _is_any:
@@ -110,6 +120,7 @@ func _step_on(index: int) -> void:
 	_index = index
 	_heard_time = 0.0
 	var mark: Dictionary = _marks[index]
+	stepped_on.emit(_step["id"], index)
 	_tell(&"stay", mark)
 	_to_hear = maxf(hud.barks.seconds_left(), LEAST_SECONDS)
 	hud.goal = Vector3.INF
@@ -164,6 +175,8 @@ func _go_on() -> void:
 ## From that circle on, and until the walk is over or left, water falls from them, where the place
 ## knows how to show it.
 func _drip(who: Node3D) -> void:
+	_is_dripping = who != null
+	_last_drop = player.global_position
 	if session.arena.has_method(&"set_dripping"):
 		session.arena.call(&"set_dripping", who)
 

@@ -89,6 +89,21 @@ func _leave() -> void:
 	_is_taken.clear()
 
 
+## The ones that fly now; null if there are none.
+func swarm() -> BeeCloud:
+	return _cloud if is_active() else null
+
+
+## Of the beds where some still wait, the nearest one. Vector3.INF if there is none.
+func nearest_bed() -> Vector3:
+	var nearest: Vector3 = Vector3.INF
+	for i: int in _flowers.size():
+		if not _is_taken[i] and (not nearest.is_finite()
+				or _apart(_flowers[i], player.global_position) < _apart(nearest, player.global_position)):
+			nearest = _flowers[i]
+	return nearest
+
+
 func _swarm_place() -> Vector3:
 	return player.glove_position() + Basis(Vector3.UP, player.look_yaw) * SIDE
 

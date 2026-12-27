@@ -25,6 +25,8 @@ const HOVER_SECONDS: float = 0.25
 const HEAVY_STEP: float = 0.3
 ## A hit of this damage sounds as heavy as any can.
 const HEAVY_HIT: float = 40.0
+## What is heard while they charge, which their shot cuts.
+const WHINES: Array[StringName] = [&"robot_charge", &"ram_rise", &"barrels"]
 
 
 ## One warning that is sounding.
@@ -110,7 +112,7 @@ func _on_spawned(enemy: Enemy) -> void:
 	if enemy.charging_started.is_connected(_on_charging_started):
 		return
 	enemy.charging_started.connect(_on_charging_started)
-	enemy.stepped.connect(_on_stepped)
+	enemy.stepped.connect(_on_stepped.bind(enemy))
 	enemy.strike_aimed.connect(_on_strike_aimed)
 	enemy.weak_hit.connect(_on_weak_hit)
 	enemy.damaged.connect(_on_damaged)
@@ -154,7 +156,7 @@ func _on_fired(_origin: Vector3, _direction: Vector3, enemy: Enemy) -> void:
 func _end_whine(enemy: Enemy) -> void:
 	var voice: AudioStreamPlayer3D = _whines.get(enemy.get_instance_id())
 	_whines.erase(enemy.get_instance_id())
-	if voice != null and voice.stream == SoundBank.sound(&"robot_charge"):
+	if voice != null and WHINES.any(func(kind: StringName) -> bool: return voice.stream == SoundBank.sound(kind)):
 		voice.stop()
 
 
@@ -162,8 +164,9 @@ func _on_charging_started(enemy: Enemy, seconds: float) -> void:
 	_start_alarm(enemy, enemy.global_position, seconds, KINDS[kind_of(enemy)])
 	if enemy is not Drone:
 		_end_whine(enemy)
-		var voice: AudioStreamPlayer3D = audio.play(&"robot_charge", enemy.global_position, -9.0,
-				0.6 if enemy is Miniboss else 1.15 if enemy is Walker else 1.5 if enemy is Hunter else 0.75)
+		var voice: AudioStreamPlayer3D = _play_arms(enemy as Miniboss, seconds) if enemy is Miniboss \
+				else audio.play(&"robot_charge", enemy.global_position, -9.0,
+				1.15 if enemy is Walker else 1.5 if enemy is Hunter else 0.75)
 		if voice != null:
 			var other: Variant = _whines.find_key(voice)
 			if other != null:
@@ -171,12 +174,26 @@ func _on_charging_started(enemy: Enemy, seconds: float) -> void:
 			_whines[enemy.get_instance_id()] = voice
 
 
+## Its rams go up for as long as it warns, or its barrels start to turn.
+func _play_arms(boss: Miniboss, seconds: float) -> AudioStreamPlayer3D:
+	if _is_slamming(boss):
+		return audio.play(&"ram_rise", boss.global_position, -8.0, clampf(1.0 / seconds, 0.7, 1.4))
+	return audio.play(&"barrels", boss.global_position, -6.0, 1.0)
+
+
+## The next attack is always the other one.
+static func _is_slamming(boss: Miniboss) -> bool:
+	return boss.next_attack == Miniboss.Attack.SWEEP
+
+
 func _on_strike_aimed(at: Vector3, radius: float, seconds: float, _damage: float) -> void:
 	_start_alarm(null, at, seconds, FLOOR_PITCH * (0.8 if radius > 4.0 else 1.0))
 
 
-func _on_stepped(at: Vector3, weight: float) -> void:
-	if weight < HEAVY_STEP:
+func _on_stepped(at: Vector3, weight: float, enemy: Enemy) -> void:
+	if enemy is Miniboss and (enemy as Miniboss).state == Walker.State.SHOOTING and _is_slamming(enemy as Miniboss):
+		audio.play(&"ram", at, -3.0)
+	elif weight < HEAVY_STEP:
 		audio.play(&"robot_step", at, -8.0, 1.05)
 	else:
 		audio.play(&"heavy_step", at, lerpf(-10.0, 0.0, weight), lerpf(1.25, 0.9, weight))
@@ -215,7 +232,8 @@ func _on_deflected(_enemy: Enemy, at: Vector3) -> void:
 
 ## The arms of the miniboss go down.
 func _on_arms_down(at: Vector3) -> void:
-	audio.play(&"servo", at, 0.0, 0.6)
+	audio.play(&"servo", at, -4.0, 0.6)
+	audio.play(&"vent", at, -5.0)
 
 
 func _on_shield_lost(_part: StringName, from: Transform3D) -> void:
@@ -233,6 +251,8 @@ func _on_phase_changed(phase: int) -> void:
 
 func _on_opened(is_open: bool) -> void:
 	audio.play(&"servo", _boss_place(), 0.0, 0.85 if is_open else 0.6)
+	if is_open:
+		audio.play(&"vent", _boss_place(), -5.0, 0.8)
 
 
 ## Its circles go away with it.

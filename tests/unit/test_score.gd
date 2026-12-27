@@ -25,6 +25,15 @@ func test_every_shot_of_the_tables_exists() -> void:
 			check(place in shots, "%s is in the story" % place)
 
 
+func test_every_circle_of_the_tables_exists() -> void:
+	var circles: Array[StringName] = []
+	for step: Dictionary in _story.steps:
+		for i: int in (step.get("marks", []) as Array).size():
+			circles.append(StringName("%s/%d" % [step["id"], i]))
+	for circle: StringName in Score.MARK_SOUNDS:
+		check(circle in circles, "%s is in the story" % circle)
+
+
 func test_every_wave_of_a_combat_has_a_mood() -> void:
 	for step: Dictionary in _story.steps:
 		if step["type"] != &"combat":
@@ -45,7 +54,7 @@ func test_everything_that_is_named_can_sound() -> void:
 			check(Score.LAYERS.has(layer), "layer %s" % layer)
 	for layer: StringName in Score.LAYERS:
 		_check_sound(Score.LAYERS[layer]["stream"], true)
-	for about: Array in Score.SHOT_SOUNDS.values() + Score.ACT_SOUNDS.values():
+	for about: Array in Score.SHOT_SOUNDS.values() + Score.ACT_SOUNDS.values() + Score.MARK_SOUNDS.values():
 		_check_sound(about[0], false)
 	var acts: Array = []
 	for place: Dictionary in StoryCheck.NAMES.values():

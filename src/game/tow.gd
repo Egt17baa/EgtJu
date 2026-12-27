@@ -128,6 +128,24 @@ func _leave() -> void:
 	_load = null
 
 
+## How fast it scrapes the floor, from 0 to 1.
+func scraping() -> float:
+	if not is_active():
+		return 0.0
+	match _phase:
+		Phase.TOWING:
+			return clampf(_speed / (_step.get("speed", 3.0) as float), 0.0, 1.0)
+		Phase.SETTLING:
+			var part: float = clampf(_phase_time / _settle_seconds, 0.0, 1.0)
+			return 4.0 * part * (1.0 - part)
+	return 0.0
+
+
+## Where it is, while there is something to tow.
+func load_place() -> Vector3:
+	return _load.global_position
+
+
 func _hook_reach() -> float:
 	return maxf(HOOK_REACH, _half.x + HOOK_ROOM)
 
@@ -264,7 +282,7 @@ func _sweep(delta: float) -> void:
 	_groan_time -= delta
 	if _groan_time <= 0.0:
 		_groan_time = GROAN_SECONDS * randf_range(0.8, 1.3)
-		session.sounded.emit(&"heavy_step", -17.0, randf_range(0.42, 0.55))
+		session.sounded.emit(&"creak", -23.0, randf_range(0.6, 0.75))
 
 
 ## It cannot catch them: it has no body, and would go through them. Nor is it a wall for them.
@@ -337,5 +355,5 @@ func _settle() -> void:
 	_hide_goal()
 	_open_glove(player.has_glove)
 	session.thudded.emit(_to, 0.6)
-	session.sounded.emit(&"cage_close", -10.0, 0.7)
+	session.sounded.emit(&"set_down", -4.0, 1.0)
 	_tell(&"done")
