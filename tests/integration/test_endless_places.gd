@@ -47,7 +47,8 @@ func test_after_each_miniboss_another_place_and_round_again() -> void:
 	_teardown()
 
 
-## Without a menu, in three seconds, and nobody comes until the player is in control.
+## Without a menu, in three seconds, and nobody comes until the player is in control. What the disk
+## takes to bring the place, in the light and with the player in control, is another matter.
 func test_the_way_is_short_and_safe() -> void:
 	await _setup()
 	await _clear(5)
@@ -57,18 +58,24 @@ func test_the_way_is_short_and_safe() -> void:
 	_session.is_harmless = false
 	var health: float = _session.health.current
 	var frames: int = 0
+	var waited: int = 0
 	var dark: int = 0
 	var wave: int = _session.director.wave
-	while _endless.crossing != EndlessDirector.Crossing.NONE and frames < 900:
+	while _endless.crossing != EndlessDirector.Crossing.NONE and frames + waited < 900:
 		check(_session.enemies.is_empty() and _session.director.wave == wave, "nobody yet")
 		_session.call("_hurt", 30.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
 		if _endless.is_dark():
 			dark += 1
 		if _endless.crossing == EndlessDirector.Crossing.DARK:
 			check_near(_endless.curtain.color.a, 1.0, 0.001, "the change is not seen")
+		var is_loading: bool = _endless.crossing == EndlessDirector.Crossing.OPENING \
+				and not Place.is_prepared(_endless.place_at(_endless.stop + 1)["id"])
 		await tree.process_frame
-		frames += 1
-	check(frames <= 185, "it took %d frames" % frames)
+		if is_loading:
+			waited += 1
+		else:
+			frames += 1
+	check(frames <= 185, "it took %d frames, and %d of the disk" % [frames, waited])
 	check(dark > 20 and dark < 100, "%d in the dark" % dark)
 	check_eq(_session.health.current, health, "nothing hurts")
 	check(not _endless.curtain.visible, "light again")
