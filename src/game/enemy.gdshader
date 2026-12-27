@@ -112,6 +112,13 @@ void fragment() {
 		naked = 0.0;
 		coat = SENTINEL_COATS[own - 1];
 	}
+	// Those with a transparent color say themselves which one they have: see color_of() in tools/build_characters.py.
+	bool tells = COLOR.a < 0.5;
+	if (tells) {
+		paint = 1.0;
+		naked = 0.0;
+		coat = pow(COLOR.rgb, vec3(2.2));
+	}
 #endif
 #ifndef WRECK
 	if (accent.a > 0.0) {
@@ -150,7 +157,7 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.15;
 
 	float glow = texture(emission_map, UV).b;
-	float is_core = COLOR.r;
+	float is_core = COLOR.r * step(0.5, COLOR.a);
 	vec3 eyes = mix(calm_color, alert_color, alert) * glow * power * (3.0 + 5.0 * alert);
 	vec3 heart = mix(calm_color, vec3(1.0), 0.35) * core_power * 2.4 * (0.35 + 0.65 * glow);
 	EMISSION += mix(eyes, heart, is_core);
@@ -165,12 +172,14 @@ void fragment() {
 #ifdef WRECK
 	// Soot over bare metal: a dead thing, not another robot.
 	float soot = smoothstep(0.15, 0.8, clouds(place * 1.6 + grain * 19.0));
-	float scratch = smoothstep(0.55, 0.8, clouds(place * vec3(5.0, 17.0, 5.0) + grain * 7.0));
+	float scratch = smoothstep(0.55, 0.8, clouds(place * vec3(5.0, 17.0, 5.0) * (tells ? 3.0 : 1.0) + grain * 7.0));
 	// The paint has burnt: what is left of its color is not that of a robot, nor of scrap.
 	// That of the sentinel is told by both of its paints, and keeps more.
-	ALBEDO = mix(vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))), ALBEDO, own > 0 ? 0.85 : 0.45);
+	ALBEDO = mix(vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))), ALBEDO, own > 0 || tells ? 0.85 : 0.45);
 	vec3 bare = vec3(0.34, 0.35, 0.37) * clamp(value * 5.0, 0.25, 1.0);
-	ALBEDO = mix(mix(ALBEDO * 0.75, bare, 0.35 + 0.65 * scratch), vec3(0.018, 0.017, 0.017), 0.15 + 0.75 * soot);
+	// One whose coat is all that it has is told by it, so it is covered less.
+	vec2 covered = tells ? vec2(0.1 + 0.75 * scratch, 0.05 + 0.65 * soot) : vec2(0.35 + 0.65 * scratch, 0.15 + 0.75 * soot);
+	ALBEDO = mix(mix(ALBEDO * 0.75, bare, covered.x), vec3(0.018, 0.017, 0.017), covered.y);
 	METALLIC = mix(0.6, 0.1, soot);
 	ROUGHNESS = mix(0.42, 0.9, soot);
 	// Only its torn edges are hot, and not for long.

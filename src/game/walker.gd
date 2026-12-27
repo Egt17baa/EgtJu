@@ -193,7 +193,7 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 	provoked.emit(at if at.is_finite() else global_position)
 
 
-## The name in pieces.res of one of its parts.
+## The name of one of its parts among those of Wreckage.
 func _piece(part: StringName) -> StringName:
 	return StringName("sentinel_" + part)
 
@@ -553,19 +553,6 @@ func _lob() -> void:
 		strike_aimed.emit(player.global_position + ahead, LOB_RADIUS, _warned(LOB_SECONDS, Difficulty.LEAST_DODGE), LOB_DAMAGE)
 	_stop_charging()
 	_enter(State.WALKING)
-
-
-## Its cannon lights up with it.
-func _show_charge(muzzle: Vector3, target: Vector3, progress: float, scale_of_it: float = 1.0, cannon: int = 0) -> void:
-	super(muzzle, target, progress, scale_of_it, cannon)
-	_skin.set_instance_shader_parameter(&"charge", progress)
-
-
-func _stop_charging() -> void:
-	# It can be told not to fire before it is built.
-	if _is_charging:
-		_skin.set_instance_shader_parameter(&"charge", 0.0)
-	super()
 
 
 ## The shot throws the cannon back, and the whole body leans with it. Only what is seen.

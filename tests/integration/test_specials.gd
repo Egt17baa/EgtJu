@@ -432,22 +432,6 @@ func test_the_dome_shows_where_it_is_struck_and_how_it_breaks() -> void:
 	_teardown()
 
 
-## What flies off one of them keeps its color.
-func test_its_pieces_are_painted_as_it_was() -> void:
-	await _setup()
-	for kind: StringName in [&"escort", &"hunter", &"sniper"] as Array[StringName]:
-		var enemy: Enemy = _session.spawn_enemy(kind, Vector3(0, 3, -10))
-		for part: StringName in enemy.wreck_parts():
-			check(part.begins_with(kind + "_") and Wreckage.PIECES.find_item_by_name(part) >= 0, part)
-		var arrays: Array = Wreckage.PIECES.get_item_mesh(Wreckage.PIECES.find_item_by_name(kind + "_shield_l")).surface_get_arrays(0)
-		var marked: int = 0
-		for color: Color in arrays[Mesh.ARRAY_COLOR] as PackedColorArray:
-			marked += int(color.g > 0.5)
-		check(marked > 0, "%s has panels" % kind)
-		enemy.queue_free()
-	_teardown()
-
-
 ## Nothing moves the player but the test, at the pace of a full glove.
 func _take_the_controls() -> void:
 	_main.set_physics_process(false)

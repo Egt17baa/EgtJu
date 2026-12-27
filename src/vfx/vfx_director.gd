@@ -410,7 +410,8 @@ func _break_walker(enemy: Enemy, touch: Vector3, push: Vector3) -> void:
 ## It loses its lift; the rest comes when it crashes.
 func _break_drone(drone: Drone, touch: Vector3, push: Vector3) -> void:
 	var husk: Node3D = falling.drop(drone)
-	var side: StringName = &"shield_l" if (touch - drone.global_position).dot(drone.global_basis.x) < 0.0 else &"shield_r"
+	# As all the robots, it was modelled with its left on +X; but it looks to -Z.
+	var side: StringName = &"drone_wing_r" if (touch - drone.global_position).dot(drone.global_basis.x) < 0.0 else &"drone_wing_l"
 	wreckage.throw(side, drone.wreck_transform(), push, touch)
 	_grind(touch, Vector3.UP * 0.4 - push * 0.3, 1.4)
 	remains.smolder(Vector3.ZERO, FallingDrones.SECONDS, 0.5, 0.045, husk)
@@ -425,7 +426,7 @@ func _break_drone(drone: Drone, touch: Vector3, push: Vector3) -> void:
 func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 	var way: Vector3 = Vector3(speed.x, 0.0, speed.z).limit_length(4.0) / 4.0
 	var place: Vector3 = at.origin
-	wreckage.break_up([&"body", &"shield_l", &"cannon", &"tank"] as Array[StringName], Drone.wreck_of(at), way, place, 0.7)
+	wreckage.break_up([&"drone_body", &"drone_nose", &"drone_wing_l", &"drone_engine_l"] as Array[StringName], Drone.wreck_of(at), way, place, 0.7)
 	_grind(place, way + Vector3.UP * 0.8, 1.7)
 	wreckage.touched.emit(place, 1.0)
 	shake.add(0.3 * _nearness(place))

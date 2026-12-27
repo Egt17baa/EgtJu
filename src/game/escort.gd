@@ -8,9 +8,9 @@ extends Walker
 ## The dome broke: a heavy piece.
 signal dome_broken(position: Vector3)
 
-const ESCORT_MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/escort.res")
-const ESCORT_SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/escort_shadow.res")
-const COLOR: Color = Color(0.2, 0.85, 0.35)
+const ESCORT_MESH: Mesh = preload("res://assets/vortice/characters/escort.res")
+const ESCORT_SHADOW: Mesh = preload("res://assets/vortice/characters/escort_shadow.res")
+const COLOR: Color = Color(0.12, 0.88, 0.48)
 const ESCORT_HEALTH: float = 90.0
 const ESCORT_SPEED: float = 2.0
 ## Besides itself.
@@ -58,7 +58,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	super()
-	_wear(COLOR)
 	_burst = 1
 	_is_lob = false
 	_attack_time = ATTACK_SECONDS * 0.6

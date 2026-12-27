@@ -1,10 +1,10 @@
 class_name Drone
 extends Enemy
 ## An enemy that flies: comes down from above, circles the player at a distance and
-## shoots. Before each shot it stops circling and turns red.
+## shoots. Before each shot it stops circling and turns red. Its body is made by tools/build_characters.py.
 
-const MESH: Mesh = preload("res://assets/godot_tps_demo/enemies/drone.res")
-const SHADOW: Mesh = preload("res://assets/godot_tps_demo/enemies/drone_shadow.res")
+const MESH: Mesh = preload("res://assets/vortice/characters/drone.res")
+const SHADOW: Mesh = preload("res://assets/vortice/characters/drone_shadow.res")
 const HEALTH: float = 40.0
 const SPEED: float = 6.0
 const ACCELERATION: float = 16.0
@@ -94,7 +94,7 @@ func _ready() -> void:
 
 
 func wreck_parts() -> Array[StringName]:
-	return [&"body", &"shield_l", &"shield_r", &"cannon", &"tank"]
+	return [&"drone_body", &"drone_nose", &"drone_wing_l", &"drone_wing_r", &"drone_engine_l", &"drone_engine_r"]
 
 
 func model_transform() -> Transform3D:

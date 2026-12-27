@@ -114,7 +114,7 @@ func test_each_robot_that_walks_has_its_own_body_and_pieces() -> void:
 		meshes.append(skin.mesh)
 		check_eq(robot.wreck_parts().size(), 9, "%s: all of its parts" % kind)
 		for part: StringName in robot.wreck_parts():
-			check(Wreckage.PIECES.find_item_by_name(part) >= 0, "%s: there is a piece %s" % [kind, part])
+			check(Wreckage.has_piece(part), "%s: there is a piece %s" % [kind, part])
 			check(String(part).trim_prefix(starts[kind]) in ["body", "arm_l", "arm_r", "leg_l", "leg_r", "cannon", "tank", "shield_l", "shield_r"],
 					"%s: %s is one of its own" % [kind, part])
 	_teardown()
