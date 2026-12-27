@@ -16,6 +16,8 @@ from .plants import Leaves, cypress, planter, ring_planter, tree
 from .village import PAVING_METRES, STUCCO_METRES, TIMBER_METRES, TURF_METRES
 
 HAS_DAY = True
+#: It is in many small pieces between the grass and the rings of tiles: none is left out because nobody was seen to see it.
+KEEPS_FLOOR = True
 FLOOR_HALF = 34.0
 PANORAMA_EYE = (0.0, 2.2, 0.0)
 METRES = STUCCO_METRES
@@ -36,9 +38,9 @@ FLOWERS = ((17.4, -20.0, 0, ("lavender", "daisy")), (3.6, -17.6, 20, ("poppy", "
            (-18.5, -1.5, 90, ("bell", "lavender")), (1.0, 5.0, -25, ("marigold", "poppy")), (15.6, 10.4, 90, ("bell", "daisy")))
 FLOWER_BOX = (3.4, 0.46, 1.4)
 #: The trees that give shade: x, z and the side of their box.
-SHADE = ((-6.5, -7.0, 2.6), (8.5, 14.5, 2.6))
+SHADE = ((-6.5, -7.0, 2.6), (8.4, 14.5, 2.6))
 #: The benches in the open: x, z and turn.
-BENCHES = ((-9.4, 9.2, 130), (6.2, -20.5, 200), (-3.5, 17.5, 100), (19.8, 8.6, 270))
+BENCHES = ((-8.0, 13.2, 95), (6.2, -20.5, 200), (-3.5, 17.5, 100), (19.8, 8.6, 270))
 FOUNTAIN = (0.0, -1.0)
 #: The lamps of the garden, one beside each bed and some more: x and z. The camera goes over them.
 LAMPS = ((20.4, -20.6), (6.2, -16.4), (-13.0, -17.2), (-18.5, 0.8), (3.3, 6.0), (18.5, 19.8), (-9.0, 16.4), (5.6, 12.4), (-9.6, -8.6), (10.6, 5.4), (10.6, -9.8))
@@ -100,7 +102,9 @@ def _room():
     hole = (0.35, 1.25, 1.35, 2.15)
     parts.append(houses.wall("stucco_sky", x0, x1, 0, high, [hole], z0))
     parts += houses.window(*hole, z=z0, bars=0, curtain=False, lit=houses.WARM, deep=0.2)
-    parts += placed(slab("metal_white", (0, hole[1], 0), (0.96, hole[3], 0.04), METRES), translation(hole[0], 0, z0 + 0.04) @ turn(-68))
+    # Two shutters, folded against the wall.
+    for side, x in ((-1, hole[0] - 0.27), (1, hole[2] + 0.27)):
+        parts += placed(slab("cloth_teal", (0, hole[1] - 0.03, 0), (0.5, hole[3] + 0.03, 0.04), METRES), translation(x - 0.25, 0, z0 + 0.02))
     # The bed, still in its plastic.
     bx, bz = -1.55, -3.35
     parts += _box("planks", bx, 0.02, bz, 1.5, 0.32, 2.3, TIMBER_METRES)
@@ -127,8 +131,20 @@ def _room():
     parts += placed(_box("metal_dark", 0, 0, 0, 0.42, 0.30, 0.03) + _box("teal_line", 0, 0.03, 0.017, 0.36, 0.24, 0.004), translation(1.35, 0.79, -3.75) @ turn(-14))
     parts += _box("metal_dark", 1.35, 0.78, -3.77, 0.2, 0.02, 0.14)
     parts += placed(houses.bench("planks", 0.9), translation(1.5, 0, -2.6) @ turn(180))
-    parts += _box("cloth_teal", 0.1, 0.02, -2.4, 1.9, 0.02, 1.3)
+    parts += _box("cloth_teal", 0.1, 0.02, -2.4, 1.9, 0.02, 1.3) + _box("cloth_white", 0.1, 0.025, -2.4, 1.6, 0.02, 1.0) + _box("cloth_teal", 0.1, 0.03, -2.4, 1.45, 0.02, 0.85)
+    # What the neighbours have brought: drawings of the children over the bed, and a shelf with pots.
+    for i, (color, mark) in enumerate((("cloth_yellow", "cloth_blue"), ("chalk", "cloth_rose"), ("chalk", "cloth_teal"), ("cloth_yellow", "cloth_rose"))):
+        at = translation(x0 + 0.012, 1.32 + (i % 2) * 0.12, -4.0 + i * 0.42) @ turn(90) @ _roll((-1) ** i * 5)
+        parts += placed([houses.quad(color, -0.15, 0, 0.15, 0.22, 0.0), houses.quad(mark, -0.10, 0.04, 0.02, 0.15, 0.004), houses.quad("metal_dark", 0.05, 0.05, 0.09, 0.18, 0.004)], at)
+    parts += _box("planks", 1.9, 2.1, z0 + 0.12, 0.8, 0.04, 0.22, TIMBER_METRES)
+    for x, color in ((1.68, "clay"), (2.08, "china")):
+        parts += placed([lathe(color, [(0.0, 0.0), (0.055, 0.0), (0.08, 0.14), (0.065, 0.14), (0.0, 0.11)], 12, METRES)], translation(x, 2.14, z0 + 0.13) @ _standing())
     return parts + _box("window_soft", 0.0, high - 0.05, -2.5, 0.9, 0.05, 0.9)
+
+
+def _roll(degrees):
+    c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+    return np.array([[c, -s, 0, 0], [s, c, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]], float)
 
 
 def _standing():
@@ -328,9 +344,9 @@ def _ribs():
         return np.concatenate([[(w, 0.0)], curve, [(-w, 0.0)]])
 
     for z in (-1.5 * SLOT, -0.5 * SLOT, 0.5 * SLOT, 1.5 * SLOT):
-        steps = [(0.0, z - 0.42), (0.55, z - 0.42), (0.7, z - 0.25), (0.7, z - 0.07), (0.66, z - 0.05), (0.66, z + 0.05), (0.7, z + 0.07), (0.7, z + 0.25),
+        steps = [(0.0, z - 0.42), (0.55, z - 0.42), (0.7, z - 0.25), (0.7, z - 0.10), (0.66, z - 0.08), (0.66, z + 0.08), (0.7, z + 0.10), (0.7, z + 0.25),
                  (0.55, z + 0.42), (0.0, z + 0.42)]
-        materials = [FRAME, FRAME, FRAME, DARK, LINE, DARK, FRAME, FRAME, FRAME]
+        materials = [FRAME, FRAME, FRAME, FRAME, LINE, FRAME, FRAME, FRAME, FRAME]
         rings = [arch(out) for out, _ in steps]
         for material, p, q, (_, z0), (_, z1) in zip(materials, rings, rings[1:], steps, steps[1:]):
             quads = [[(*p[i], z0), (*q[i], z1), (*q[i + 1], z1), (*p[i + 1], z0)] for i in range(len(p) - 1)]
@@ -352,7 +368,7 @@ def _strings():
         t = np.linspace(-1, 1, 23)
         x, y = t * (FRONT_X + 0.4), 7.5 + 1.3 * t ** 2
         points = np.c_[x, y, np.full(23, z) + np.sin(t * 3 + i) * 0.5]
-        parts.append(tube(DARK, points, 0.018, 4))
+        parts.append(tube(DARK, points, 0.024, 4))
         bulbs = np.concatenate([sphere(p - [0, 0.17, 0], 0.095, 4) for p in points[1:-1]])
         parts.append(faces("bulb", bulbs, METRES))
         parts.append(faces(DARK, [q for p in points[1:-1] for q in _cap(p)], METRES))
@@ -377,11 +393,11 @@ def _speaker(tag):
     angles = np.arange(count) / count * 2 * np.pi
     c, s = np.cos(angles), np.sin(angles)
     square = 1.0 / np.maximum(np.abs(c), np.abs(s))
-    for y, grow, wave in ((0.84, 0.0, 0.0), (0.84, 0.9, 0.0), (0.77, 1.04, 0.0), (0.45, 1.12, 0.05), (0.12, 1.2, 0.09), (-0.16, 1.26, 0.13)):
+    for y, grow, wave in ((0.84, 0.0, 0.0), (0.84, 0.9, 0.0), (0.77, 1.04, 0.0), (0.45, 1.12, 0.05), (0.12, 1.2, 0.09), (-0.16, 1.26, 0.13), (-0.16, 0.0, 0.0)):
         k = square ** 0.8 * grow * (1 + wave * np.cos(angles * 6 + 0.6))
-        drop = (square - 1.0) * 0.45 * (y < 0.2)
+        drop = (square - 1.0) * 0.45 * (y < 0.2) * (grow > 0.0)
         rings.append(np.c_[c * k * 0.31, y - drop, s * k * 0.24])
-    return parts, loft(np.array(rings), "cloth_rose" + tag, METRES, (None, "metal_dark" + tag)) + _stripes(rings, tag)
+    return parts, loft(np.array(rings), [["cloth_rose" + tag] * 5 + ["metal_dark" + tag]] * count, METRES) + _stripes(rings, tag)
 
 
 def _stripes(rings, tag):
@@ -506,7 +522,7 @@ def _litter(leaves):
     for x, z, wide in spots:
         for _ in range(int(5 + wide * 6)):
             a, r = rng.uniform(0, 6.28), wide * rng.uniform(0.75, 1.5)
-            leaves.tuft(("grass", "herb", "grass")[rng.integers(3)], (x + np.cos(a) * r, 0, z + np.sin(a) * r), rng.uniform(0.10, 0.19))
+            leaves.tuft("grass", (x + np.cos(a) * r, 0, z + np.sin(a) * r), rng.uniform(0.07, 0.14))
 
 
 def _is_way(x, z):
@@ -555,6 +571,69 @@ def _hive():
     return placed(parts, _at(x, z, 125))
 
 
+def _wheel(x, radius):
+    a = np.arange(17) / 16 * 2 * np.pi
+    round_ = lambda r: np.stack([x + np.cos(a) * r, radius + np.sin(a) * r, a * 0], 1)
+    spokes = [tube("metal_white", [round_(radius)[i], round_(radius)[i + 8]], 0.006, 3) for i in range(0, 8, 2)]
+    return [tube(DARK, round_(radius), 0.022, 5), *spokes]
+
+
+def _bicycle(color, basket=True):
+    """Along X, 1.7 m, leaning a little on what is behind it."""
+    pipe = lambda *points, material=color, r=0.02: tube(material, points, r, 6)
+    parts = _wheel(-0.52, 0.33) + _wheel(0.52, 0.33)
+    parts += [pipe((-0.52, 0.33, 0), (-0.12, 0.30, 0)), pipe((-0.52, 0.33, 0), (-0.22, 0.74, 0)), pipe((-0.12, 0.30, 0), (-0.25, 0.86, 0)),
+              pipe((-0.12, 0.30, 0), (0.36, 0.72, 0)), pipe((-0.22, 0.74, 0), (0.33, 0.80, 0)), pipe((0.52, 0.33, 0), (0.30, 0.98, 0)),
+              pipe((0.25, 1.0, -0.26), (0.30, 1.0, 0.0), (0.25, 1.0, 0.26), material=DARK, r=0.016)]
+    parts += _box("planks", -0.27, 0.86, 0, 0.26, 0.06, 0.14, TIMBER_METRES, 0.03) + _box(DARK, -0.12, 0.22, 0.07, 0.1, 0.16, 0.02)
+    if basket:
+        parts += _box("planks", 0.56, 0.74, 0, 0.3, 0.2, 0.3, TIMBER_METRES)
+    return parts
+
+
+def _crate(x, y, z, fruit=None):
+    parts = []
+    for i in range(3):
+        for side in (-1, 1):
+            parts += _box("planks", x, y + 0.02 + i * 0.1, z + side * 0.19, 0.56, 0.08, 0.02, TIMBER_METRES) + _box("planks", x + side * 0.27, y + 0.02 + i * 0.1, z, 0.02, 0.08, 0.36, TIMBER_METRES)
+    parts += _box("planks", x, y, z, 0.54, 0.02, 0.36, TIMBER_METRES)
+    if fruit:
+        for i in range(12):
+            parts.append(faces(fruit, sphere((x - 0.2 + (i % 4) * 0.13, y + 0.25 + (i % 3) * 0.02, z - 0.11 + (i // 4) * 0.11), 0.068, 4), METRES))
+    return parts
+
+
+def _ladder(high):
+    parts = [part for x in (-0.21, 0.21) for part in prism("planks", [(-0.03, -0.02), (0.03, -0.02), (0.03, 0.02), (-0.03, 0.02)], (x, 0, 0), (1, 0, 0), (0, 0, 1), (0, high, 0), TIMBER_METRES)]
+    for i in range(int(high / 0.32)):
+        parts += _box("planks", 0, 0.25 + i * 0.32, 0, 0.42, 0.04, 0.03, TIMBER_METRES)
+    return parts
+
+
+def _watering_can(color):
+    parts = [lathe(color, [(0.0, 0.0), (0.11, 0.0), (0.10, 0.22), (0.085, 0.22), (0.085, 0.16), (0.0, 0.16)], 12, METRES)]
+    return placed(parts, _standing()) + [tube(color, [(0.09, 0.06, 0), (0.22, 0.17, 0), (0.30, 0.27, 0)], 0.016, 6), tube(color, [(-0.09, 0.05, 0), (-0.19, 0.12, 0), (-0.16, 0.24, 0), (-0.02, 0.27, 0)], 0.011, 5)]
+
+
+def _clutter():
+    """What people leave before their houses and beside the flowers, out of the way of who walks."""
+    lean = lambda degrees: np.array([[1, 0, 0, 0], [0, np.cos(np.radians(degrees)), -np.sin(np.radians(degrees)), 0], [0, np.sin(np.radians(degrees)), np.cos(np.radians(degrees)), 0], [0, 0, 0, 1]], float)
+    w, e, n, s = (lambda z, off=0.4: _at(-FRONT_X + off, z, 90)), (lambda z, off=0.4: _at(FRONT_X - off, z, 270)), (lambda x, off=0.4: _at(x, -FRONT_Z + off, 0)), (lambda x, off=0.4: _at(x, FRONT_Z - off, 180))
+    parts = []
+    for at, color, basket in ((w(-28.4, 0.98), "door_yellow", True), (e(-22.0, 0.98), "door_green", True), (e(4.0, 0.98), "door_blue", False), (s(19.3, 0.98), "cloth_rose", True)):
+        parts += placed(_bicycle(color, basket), at @ lean(-4))
+    for at, high in ((w(16.6, 0.75), 2.7), (e(-17.4, 0.8), 3.0), (n(-9.3, 0.6), 2.4)):
+        parts += placed(_ladder(high), at @ lean(-12))
+    fruit = ("lemon_skin", "clay", None)
+    for i, at in enumerate((w(9.2), e(-4.6), e(21.6), n(-19.6), s(-11.4), s(12.0))):
+        parts += placed(_crate(0, 0, 0, None) + _crate(0.05, 0.32, 0.02, fruit[i % 3]) + _crate(0.62, 0, 0.04, fruit[(i + 1) % 3]), at)
+    for i, (x, z, degrees) in enumerate(((15.4, -19.1, 20), (-12.3, -15.6, 200), (-19.0, 16.0, 80), (-1.0, 6.2, 150), (-24.9, 14.4, 40), (24.9, -10.0, 220), (10.2, 13.2, 10))):
+        parts += placed(_watering_can(("glaze", "cloth_rose", "door_yellow")[i % 3]), _at(x, z, degrees))
+    # Before the goal, a ball in its corner.
+    parts.append(faces("chalk", sphere((-FRONT_X + 0.5, 0.13, -SLOT - 3.2), 0.13, 8), METRES))
+    return parts
+
+
 DOORS = ((-FRONT_X, -2 * SLOT), (-FRONT_X, -1.4), (-FRONT_X, SLOT), (-FRONT_X, 2 * SLOT + 1.8), (FRONT_X, -2 * SLOT - 1.5), (FRONT_X, -SLOT + 1.6), (FRONT_X, -1.2),
          (FRONT_X, 2 * SLOT), (-15.0, -FRONT_Z), HOME, (-16.5, FRONT_Z), (15.0, FRONT_Z))
 
@@ -589,22 +668,29 @@ def _floor():
             ground.lay([(px - wide, np.sign(pz) * (z + 2)), (px - wide, np.sign(pz) * (z - 1.4)), (px + wide, np.sign(pz) * (z - 1.4)), (px + wide, np.sign(pz) * (z + 2))], "slabs_pale")
     # Before the goal there is no grass.
     ground.lay([(-x - 1, -SLOT - 5.0), (-x + 1.4, -SLOT - 5.0), (-x + 1.4, -SLOT + 5.0), (-x - 1, -SLOT + 5.0)], "slabs_pale")
-    # The ways, of paler stone, from door to door.
-    ground.strip([(0, -z + 1.4), (0, z - 1.4)], 3.0, "slabs_pale")
-    ground.strip([(-x + 1.4, 0.0), (x - 1.4, 0.0)], 2.4, "slabs_pale")
+    # The round ones: they change the square where they are, so they come before what ends at them.
+    ground.pad(*FOUNTAIN, [(4.7, "stone_edge"), (4.5, "glaze"), (4.24, "stone_edge"), (4.12, "slabs_pale"), (3.1, "glaze"), (3.0, "slabs"), (2.2, "stone_edge"), (2.08, "slabs_pale")], 48)
+    ground.pad(*LEMON, [(3.5, "stone_edge"), (3.3, "turf")], 40)
+    for tx, tz, side in SHADE:
+        ground.pad(tx, tz, [(side / 2 + 1.35, "stone_edge"), (side / 2 + 1.2, "turf")], 32)
+    # The ways, of paler stone, from door to door, with a line of tiles at each side. They end at the round one.
+    fx, fz = FOUNTAIN
+    for a, b, wide in (((0, -z + 1.4), (0, fz - 4.55), 3.0), ((0, fz + 4.55), (0, z - 1.4), 3.0), ((-x + 1.4, 0), (fx - 4.5, 0), 2.4), ((fx + 4.5, 0), (x - 1.4, 0), 2.4)):
+        ground.strip([a, b], wide, "slabs_pale")
+        for side in (-1, 1):
+            off = np.array([side * 1.72, 0] if wide == 3.0 else [0, side * 1.42])
+            # Under the round one, they start further back.
+            back = 0.35 * np.sign(np.subtract(b, a))
+            ends = np.add(a, off) - (back if a[0] ** 2 + a[1] ** 2 < 40 else 0), np.add(b, off) + (back if b[0] ** 2 + b[1] ** 2 < 40 else 0)
+            ground.strip(ends, 0.14, "glaze")
     # The field of the children, painted before the goal.
     line = lambda points: ground.strip(points, 0.09, "chalk")
     gx, gz = -x + 1.5, -SLOT
     line([(gx, gz - 4.4), (gx + 5.0, gz - 4.4), (gx + 5.0, gz + 4.4), (gx, gz + 4.4)])
-    # A round one in the middle, with a ring of tiles, and the grass around the trees.
-    for side in (-1, 1):
-        ground.strip([(side * 1.72, -z + 1.4), (side * 1.72, z - 1.4)], 0.14, "glaze")
-        ground.strip([(-x + 1.4, side * 1.42), (x - 1.4, side * 1.42)], 0.14, "glaze")
-    ground.pad(*FOUNTAIN, [(4.7, "stone_edge"), (4.5, "glaze"), (4.24, "stone_edge"), (4.12, "slabs_pale"), (3.1, "glaze"), (3.0, "slabs"), (2.2, "stone_edge"), (2.08, "slabs_pale")], 48)
     # Water, in a channel that nobody has to jump: from the fountain to the lemon tree.
     way = np.array(LEMON) - FOUNTAIN
     way /= np.hypot(*way)
-    ends = [np.array(FOUNTAIN) + way * 4.6, np.array(LEMON) - way * 3.2]
+    ends = [np.array(FOUNTAIN) + way * 4.62, np.array(LEMON) - way * 3.4]
     for width, material in ((0.86, "stone_edge"), (0.54, "glaze"), (0.42, "water")):
         ground.strip(ends, width, material)
     # Something that the children have painted.
@@ -612,9 +698,6 @@ def _floor():
     for i, (a, b) in enumerate(((-0.35, 0.35), (-0.35, 0.35), (-0.7, 0.0), (0.0, 0.7), (-0.35, 0.35), (-0.7, 0.0), (0.0, 0.7), (-0.35, 0.35))):
         row = (0, 1, 2, 2, 3, 4, 4, 5)[i] * 0.72
         ground.strip([(hx + a, hz - row), (hx + b, hz - row), (hx + b, hz - row - 0.7), (hx + a, hz - row - 0.7), (hx + a, hz - row)], 0.05, "chalk")
-    ground.pad(*LEMON, [(3.5, "stone_edge"), (3.3, "turf")], 40)
-    for tx, tz, side in SHADE:
-        ground.pad(tx, tz, [(side / 2 + 1.35, "stone_edge"), (side / 2 + 1.2, "turf")], 32)
     return ground.parts()
 
 
@@ -677,7 +760,7 @@ def _around():
 
 
 def compose():
-    parts = _floor() + _around() + _ribs() + _houses() + _strings() + _speakers() + _table() + _garden() + _hive() + _fountain() + _lamps()
+    parts = _floor() + _around() + _ribs() + _houses() + _strings() + _speakers() + _table() + _garden() + _hive() + _fountain() + _lamps() + _clutter()
     parts += placed(_goal(), _at(-FRONT_X, -SLOT, 90)) + placed(_greenhouse(), _at(FRONT_X, SLOT, 270))
     parts += placed(_airlock(), _at(0, -FRONT_Z, 0)) + placed(_gate(), _at(0, FRONT_Z, 180))
     for x, z, degrees in BENCHES:
@@ -719,8 +802,8 @@ def _sun(day):
 
 
 #: The light of each hour: of the sun, of the screens overhead, and of the ones low at each side (west, east, north, south).
-LIGHT = {False: ((1.0, 0.60, 0.33), 560.0, (0.62, 0.58, 0.92), 0.20, ((1.0, 0.56, 0.42), 0.55), ((0.50, 0.50, 0.95), 0.26), ((0.90, 0.60, 0.68), 0.30), ((0.66, 0.54, 0.80), 0.26)),
-         True: ((1.0, 0.93, 0.80), 520.0, (0.56, 0.76, 1.0), 0.32, ((0.60, 0.80, 1.0), 0.32), ((1.0, 0.92, 0.80), 0.40), ((0.66, 0.84, 1.0), 0.34), ((0.70, 0.86, 1.0), 0.34))}
+LIGHT = {False: ((1.0, 0.62, 0.36), 1100.0, (0.55, 0.56, 1.0), 0.17, ((1.0, 0.56, 0.42), 0.40), ((0.46, 0.50, 1.0), 0.20), ((0.80, 0.58, 0.78), 0.20), ((0.60, 0.54, 0.90), 0.20)),
+         True: ((1.0, 0.93, 0.80), 700.0, (0.50, 0.74, 1.0), 0.28, ((0.56, 0.78, 1.0), 0.24), ((1.0, 0.92, 0.80), 0.28), ((0.62, 0.82, 1.0), 0.26), ((0.66, 0.84, 1.0), 0.26))}
 
 
 def emitters(parts, surfaces, day=False):

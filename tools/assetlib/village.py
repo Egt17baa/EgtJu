@@ -68,8 +68,8 @@ def paving():
     pits = np.clip(_noise(rng, side, 2.2) - 0.42, 0, 1) * 2.0
     gray = 0.60 + tone + veins - pits * 0.10
     stone = np.stack([gray * (1 + 0.045 * warm), gray * (1 + 0.008 * warm), gray * (1.03 - 0.055 * warm)], 2)
-    stone *= 1 - np.clip(1.0 - soft, 0, 1)[..., None] * 0.45
-    joint = np.array([0.235, 0.27, 0.24]) * (1 + _noise(rng, side, 6)[..., None] * 0.35)
+    stone *= 1 - np.clip(1.0 - soft, 0, 1)[..., None] * 0.32
+    joint = np.array([0.30, 0.325, 0.29]) * (1 + _noise(rng, side, 6)[..., None] * 0.35)
     color = joint + (stone - joint) * slabs[..., None]
     relief = gaussian_filter(height, 2.4, mode="wrap") * 5.0 + veins * 6.0 - pits * 0.6
     rough = np.clip(0.62 + _noise(rng, side, 40) * 0.13 - tone + pits * 0.2, 0.3, 1) * slabs + 0.95 * (1 - slabs)

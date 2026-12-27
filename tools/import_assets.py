@@ -295,6 +295,9 @@ def build_level(name, layout, library, sources, draft):
             continue
         mask = seen[start:start + len(part.tris)]
         start += len(part.tris)
+        if getattr(layout, "KEEPS_FLOOR", False) and part.material.endswith(FLOOR):
+            kept.append(part)
+            continue
         if part.material.endswith(BACKING):
             # Seen only through the narrowest joints, which no sample may have found.
             part.material = part.material.replace(BACKING, "")

@@ -208,7 +208,7 @@ def cornice(wide, y, out=0.3, line=True):
     """The edge under a roof, with its line of light in a groove."""
     half = wide / 2 + 0.14
     outline = [(0, -0.2), (out * 0.55, -0.2), (out, 0.02), (out, 0.10), (out - 0.05, 0.11), (out - 0.05, 0.17), (out, 0.18), (out, 0.28), (0, 0.28)]
-    material = [FRAME, FRAME, FRAME, DARK, LINE if line else DARK, DARK, FRAME, FRAME, FRAME]
+    material = [FRAME, FRAME, FRAME, FRAME, LINE if line else FRAME, FRAME, FRAME, FRAME, FRAME]
     return prism(material, outline, (-half, y, 0), (0, 0, 1), (0, 1, 0), (2 * half, 0, 0), METRES)
 
 
@@ -225,7 +225,7 @@ def flat_roof(leaves, wide, y, deep, rng, planted=True, things=("tank",)):
         if thing == "tank":
             a = np.arange(13) / 12 * 2 * np.pi
             ring = lambda r, h: np.c_[x + np.cos(a) * r, np.full(13, top + h), -1.9 + np.sin(a) * r]
-            for (r0, h0), (r1, h1) in zip([(0.75, 0.35), (0.75, 1.7), (0.2, 2.0)], [(0.75, 1.7), (0.2, 2.0), (0.01, 2.0)]):
+            for (r0, h0), (r1, h1) in zip([(0.01, 0.35), (0.75, 0.35), (0.75, 1.7), (0.2, 2.0)], [(0.75, 0.35), (0.75, 1.7), (0.2, 2.0), (0.01, 2.0)]):
                 p, q = ring(r0, h0), ring(r1, h1)
                 parts.append(faces("glaze", [[p[k + 1], p[k], q[k], q[k + 1]] for k in range(12)], METRES))
             for k in range(4):
@@ -262,6 +262,8 @@ def barrel_roof(wide, y, deep, color, lit=True, high=None):
         p, q = arch(k0), arch(k1)
         quads = [[(*q[i], z1), (*p[i], z0), (*p[i + 1], z0), (*q[i + 1], z1)] for i in range(16)]
         parts.append(_outward(material, quads, (0, y, 0.12), k0 >= 1.0 or z0 != 0.34 or k1 != 0.86))
+    # Its two feet, seen from below.
+    parts.append(faces(FRAME, [[(side * half * a_, y, z) for a_, z in ((0.86, 0.0), (1.06, 0.0), (1.06, 0.34), (0.86, 0.34))][::side] for side in (1, -1)], METRES))
     inner = arch(0.86)
     foot = half * 0.86 * np.sqrt(1 - (0.27 / (high * 0.86)) ** 2)
     parts.append(faces(WARM if lit else DIM, [[(foot, y + 0.27, 0.0)] + [(*p, 0.0) for p in inner if p[1] > y + 0.28] + [(-foot, y + 0.27, 0.0)]], METRES))
