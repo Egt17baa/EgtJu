@@ -116,6 +116,7 @@ static func create(new_kind: Kind, new_variant: int = -1) -> Debris:
 	piece.collision_layer = LAYER_DEBRIS
 	piece.collision_mask = LOOSE_MASK
 	piece.angular_damp = 0.6
+	piece.continuous_cd = true
 	var collider: CollisionShape3D = CollisionShape3D.new()
 	collider.shape = _shapes[piece.variant]
 	piece.add_child(collider)
@@ -244,7 +245,7 @@ func _leave_orbit(from: Transform3D) -> void:
 func _become_loose() -> void:
 	state = State.LOOSE
 	collision_mask = LOOSE_MASK
-	continuous_cd = false
+	continuous_cd = true
 	contact_monitor = false
 	gravity_scale = 1.0
 	_hit = null

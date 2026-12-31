@@ -91,6 +91,9 @@ func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_solids = _add_body(LAYER_WORLD, "Solids")
 	_limits = _add_body(LAYER_BARRIER, "Limits")
+	# What flies into the wedge between two of them slides down, instead of staying up there.
+	_limits.physics_material_override = PhysicsMaterial.new()
+	_limits.physics_material_override.friction = 0.0
 
 
 func _exit_tree() -> void:
@@ -351,7 +354,17 @@ static func _closed(outline: PackedVector2Array) -> Curve2D:
 ## How far the edge is from a point that is within. Negative outside.
 static func _distance_in(outline: Curve2D, ground: Vector2) -> float:
 	var far: float = outline.get_closest_point(ground).distance_to(ground)
-	return far if Geometry2D.is_point_in_polygon(ground, outline.get_baked_points()) else -far
+	var points: PackedVector2Array = outline.get_baked_points()
+	var is_in: bool = Geometry2D.is_point_in_polygon(ground, points)
+	# From some points its answer is the opposite: those whose line to the outside goes right through a corner. A hair's
+	# breadth away it does not, and of three two are right.
+	if is_in != Geometry2D.is_point_in_polygon(ground + Vector2(0.0013, 0.0007), points):
+		is_in = Geometry2D.is_point_in_polygon(ground + Vector2(-0.0009, 0.0017), points)
+	return far if is_in else -far
+
+
+## How far each wall of an outline goes into the next one, at least.
+const WALL_JOINT: float = 1.0
 
 
 ## Invisible walls around an outline, out of it.
@@ -371,10 +384,11 @@ func _add_walls(body: StaticBody3D, outline: PackedVector2Array) -> void:
 				Vector3(middle.x, LIMIT_HEIGHT / 2.0, middle.y)), Vector3(a.distance_to(b) + before + after, LIMIT_HEIGHT, THICK))
 
 
-## How much longer a wall is at a corner that turns away from its side.
+## How much longer a wall is at a corner that turns away from its side. Where it hardly turns, enough for the two to be one
+## for what hits them there: if they only touch, it is pushed aside by both and goes through.
 static func _gap(way: Vector2, next: Vector2, side: Vector2, thick: float) -> float:
 	var turn: float = way.angle_to(next)
-	return thick * tan(minf(absf(turn), PI / 2.0) / 2.0) if side.dot(way.rotated(turn) - way) < 0.0 else 0.0
+	return maxf(thick * tan(minf(absf(turn), PI / 2.0) / 2.0), WALL_JOINT) if side.dot(way.rotated(turn) - way) < 0.0 else 0.0
 
 
 func apply_quality(quality: SettingsData.Quality) -> void:
