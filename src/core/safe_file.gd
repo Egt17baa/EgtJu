@@ -35,6 +35,22 @@ static func store(to: String, text: String) -> Error:
 	return OK
 
 
+## To call before writing over a file that may be of a newer version, or broken: it stays
+## as path.old. One there that is understood is never written over. is_understood takes the
+## path of a file. If it cannot be kept it says so, and then it must not be written over.
+static func keep(path: String, is_understood: Callable) -> Error:
+	var copy: String = find(path)
+	var kept: String = path + ".old"
+	if not FileAccess.file_exists(copy) or is_understood.call(copy) \
+			or (FileAccess.file_exists(kept) and is_understood.call(kept)):
+		return OK
+	# Not moved: if the save after this fails, the file is still where it was.
+	var error: Error = DirAccess.copy_absolute(copy, kept)
+	if error == OK and FileAccess.get_md5(kept) != FileAccess.get_md5(copy):
+		error = ERR_FILE_CANT_WRITE
+	return error
+
+
 ## Where the latest whole copy is.
 static func find(path: String) -> String:
 	return path if FileAccess.file_exists(path) else path + ".tmp"
