@@ -278,7 +278,7 @@ func _launch_piece(piece: Debris, damage: float, target: Node3D, aimed: Vector3)
 ## null if there is none.
 func clear_target() -> Node3D:
 	var target: Node3D = _find_target()
-	return target if target != null and _is_in_sight(global_position, target.global_position) else null
+	return target if target != null and is_in_sight(global_position, target) else null
 
 
 ## The target closest to the crosshair, inside the cone and in sight; null if none.
@@ -292,16 +292,18 @@ func _find_target() -> Node3D:
 	for target: Node3D in targets:
 		var angle: float = player.aim_direction().angle_to(target.global_position - from)
 		if angle <= smallest and not target.is_queued_for_deletion() \
-				and _is_in_sight(from, target.global_position):
+				and is_in_sight(from, target):
 			best = target
 			smallest = angle
 	return best
 
 
-func _is_in_sight(from: Vector3, to: Vector3) -> bool:
+## If there is nothing before it, other than what it is the middle of.
+func is_in_sight(from: Vector3, target: Node3D) -> bool:
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-			from, to, _path_query.collision_mask)
-	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+			from, target.global_position, _path_query.collision_mask)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.is_empty() or hit["collider"] is MovingLoad and target.get_parent() == hit["collider"]
 
 
 ## Towards the target, or towards the aimed point if there is none.

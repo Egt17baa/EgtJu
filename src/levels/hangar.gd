@@ -91,10 +91,11 @@ const STAR_SIZE: float = 14.0
 const STAR_COLOR: Color = Color(0.72, 0.95, 1.0)
 ## The way of the engine through the air, up to where it hangs, and from there to its ship.
 const HOVER_WAY: Array[Vector3] = [Vector3(9.0, 0.0, 0.4), Vector3(3.0, 0.0, 14.0)]
-const RIDE_WAY: Array[Vector3] = [Vector3(-2.0, 0.0, -9.0), Vector3(-17.0, 0.0, -5.0)]
-## The cargo that hangs, by where it is on the floor and how it is turned.
-const HANGING: Array[Vector3] = [Vector3(-6.5, 0.0, 5.0), Vector3(16.5, 0.0, 15.5), Vector3(5.6, 0.0, -9.6)]
-const HANGING_TURNS: Array[float] = [70.0, -12.0, 25.0]
+const RIDE_WAY: Array[Vector3] = [Vector3(-4.0, 0.0, -1.0), Vector3(-17.0, 0.0, -4.0)]
+## The cargo that hangs, by where it is on the floor, and how it is turned: x, z and degrees. It is where the enemies walk,
+## in each mode, and not over the way of the engine.
+const HANGING: Array[Vector3] = [Vector3(-6.0, -7.8, 4.0), Vector3(-3.5, 14.0, -14.0), Vector3(3.0, 20.6, 80.0)]
+const HANGING_ENDLESS: Array[Vector3] = [Vector3(12.5, 8.5, -12.0), Vector3(5.0, 13.8, 70.0)]
 ## The columns of the story, in the steps of its chapter: always these, and more of them as it goes on.
 const STORY_STEPS: Array[StringName] = [&"hangar_arrival", &"hangar_search", &"tow_container", &"tow_engine_1", &"hangar_1", &"tow_engine_2",
 	&"hangar_2", &"upgrade_hangar", &"hangar_ready", &"seat", &"seat_after"]
@@ -105,7 +106,7 @@ const STORY_LIFTS: Array[Dictionary] = [
 ]
 const FIGHT_ZONES: Array[Dictionary] = [
 	{"kind": GravityField.Kind.LIFT, "at": Vector3(-14.0, 0.0, -4.0), "radius": 3.0, "height": 7.0, "on": 6.0, "off": 4.0, "from": 7.0},
-	{"kind": GravityField.Kind.HEAVY, "at": Vector3(-3.0, 0.0, -9.0), "radius": 3.6, "height": 8.0},
+	{"kind": GravityField.Kind.HEAVY, "at": Vector3(3.0, 0.0, -7.0), "radius": 3.6, "height": 8.0},
 ]
 ## Loose things that wait on the way of the engine, for whoever tows it to sweep them.
 const TOW_LITTER: Array[Vector3] = [Vector3(9.6, 0.0, 3.4), Vector3(7.4, 0.0, 1.8), Vector3(5.2, 0.0, 3.6), Vector3(-2.6, 0.0, 5.2),
@@ -282,9 +283,10 @@ func gravity(step: StringName) -> Array[Dictionary]:
 
 func hanging(step: StringName) -> Array[Transform3D]:
 	var places: Array[Transform3D] = []
+	var all: Array[Vector3] = HANGING_ENDLESS if step.is_empty() else HANGING
 	if step.is_empty() or step in STORY_STEPS:
-		for i: int in HANGING.size():
-			places.append(_upright(HANGING[i], HANGING_TURNS[i]))
+		for one: Vector3 in all:
+			places.append(_upright(Vector3(one.x, 0.0, one.y), one.z))
 	return places
 
 
@@ -296,7 +298,8 @@ func hanging_view() -> Node3D:
 	seen.mesh = model.mesh
 	seen.transform = model.transform
 	seen.layers = model.layers
-	seen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# The ring of its beam says where it would fall.
+	seen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	whole.add_child(seen)
 	return whole
 

@@ -13,7 +13,8 @@ const RISE_SECONDS: float = 2.6
 const RADIUS: float = 3.2
 const DAMAGE: float = 80.0
 ## Under it, for the glove: a bit less, so that a launch arrives in time.
-const UNDER: float = 2.7
+const UNDER: float = 3.0
+const OFFER_SECONDS: float = 4.0
 const PUSH_SPEED: float = 7.0
 const ROOM: float = 0.7
 const BOB: float = 0.14
@@ -28,6 +29,9 @@ var state: State = State.HANGING
 var session: GameSession
 var _view: Node3D
 var _body: MovingLoad
+var _aim: Node3D = Node3D.new()
+## For how long there has been somebody under it.
+var _offered: float = 0.0
 var _box: AABB
 var _beam: GravityView.Beam
 var _time: float = 0.0
@@ -62,6 +66,8 @@ func _ready() -> void:
 	_body = MovingLoad.new(_box)
 	_body.collision_layer |= Debris.LAYER_TARGET
 	add_child(_body)
+	_aim.position = _box.get_center()
+	_body.add_child(_aim)
 	_time = GravityField.own_height(get_instance_id(), 0.0, 6.0)
 	_pose(0.0)
 
@@ -77,9 +83,14 @@ func is_ready_for(enemy: Enemy) -> bool:
 			and Vector2(enemy.global_position.x - global_position.x, enemy.global_position.z - global_position.z).length() < UNDER
 
 
-## What to aim at.
+## The same, for who cannot aim: only for a while, so that nothing waits for a blow that never comes.
+func is_offered_to(enemy: Enemy) -> bool:
+	return _offered < OFFER_SECONDS and is_ready_for(enemy)
+
+
+## What to aim at: its middle.
 func aim_node() -> Node3D:
-	return _body
+	return _aim
 
 
 func drop() -> void:
@@ -94,6 +105,7 @@ func drop() -> void:
 func _physics_process(delta: float) -> void:
 	_time += delta
 	_state_time += delta
+	_offered = _offered + delta if session != null and session.enemies.any(is_ready_for) else 0.0
 	match state:
 		State.HANGING:
 			_height = move_toward(_height, HEIGHT + BOB * sin(_time * 1.4), delta)

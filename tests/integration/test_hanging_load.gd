@@ -1,8 +1,8 @@
 extends ErrandCase
 ## The cargo that hangs over the hall, for whoever cuts its beam. In the real hangar.
 
-func _begin() -> HangingLoad:
-	await _setup(&"tow_container", Tow.new())
+func _begin(hands: int = SettingsData.Hands.BOTH) -> HangingLoad:
+	await _setup(&"tow_container", Tow.new(), hands, hands != SettingsData.Hands.BOTH)
 	for piece: Debris in Debris.active.duplicate() as Array[Debris]:
 		piece.free()
 	var one: HangingLoad = HangingLoad.new(_level().hanging_view())
@@ -44,6 +44,45 @@ func test_it_comes_down_on_whoever_is_under_it() -> void:
 	_teardown()
 
 
+## With one hand nobody can aim at it: the glove does, instead of at whoever is under it. But a fight never depends on it.
+func test_one_hand_drops_it() -> void:
+	var one: HangingLoad = await _begin(SettingsData.Hands.LEFT)
+	_player.teleport(Vector3(4, 0, 16))
+	var under: Enemy = _session.spawn_enemy(&"walker", Vector3(-6.4, 1.2, 12.2))
+	under.can_fire = false
+	under.process_mode = Node.PROCESS_MODE_DISABLED
+	await _ticks(10)
+	var targets: Array = _session.call("_targets")
+	check(one.aim_node() in targets and under.aim_node() not in targets, "the cargo, and not the one under it")
+	var angles: Vector2 = Assist.angles_to(CameraRig.aim_origin(_player), one.aim_node().global_position)
+	_player.look_yaw = angles.x
+	_player.look_pitch = angles.y
+	await _ticks(2)
+	check(_vortex.clear_target() == one.aim_node(), "it is aimed at: %s" % _vortex.clear_target())
+	await _ticks(roundi(HangingLoad.OFFER_SECONDS * 60.0))
+	targets = _session.call("_targets")
+	check(under.aim_node() in targets, "if it does not fall in a while, the enemy again")
+	_session.clear_enemies()
+	await _ticks(3)
+	# Behind something, it is not worth it.
+	var wall: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(1, 30, 30)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(0, 0, 14)
+	_session.arena.add_child(wall)
+	var hidden: Enemy = _session.spawn_enemy(&"walker", Vector3(-6.4, 1.2, 12.2))
+	hidden.process_mode = Node.PROCESS_MODE_DISABLED
+	await _ticks(10)
+	check(hidden.aim_node() in (_session.call("_targets") as Array), "nor out of sight")
+	_session.clear_enemies()
+	wall.free()
+	one.free()
+	_teardown()
+
+
 func test_the_player_slides_out_unhurt() -> void:
 	var one: HangingLoad = await _begin()
 	_session.is_harmless = false
@@ -63,7 +102,7 @@ func test_the_player_slides_out_unhurt() -> void:
 func test_the_hall_has_them_in_its_steps() -> void:
 	await _setup(&"tow_container", Tow.new())
 	check_eq(_level().hanging(&"hangar_1").size(), 3)
-	check_eq(_level().hanging(&"").size(), 3)
+	check_eq(_level().hanging(&"").size(), 2)
 	check_eq(_level().hanging(&"hangar_line").size(), 0, "nothing hangs where the story is dark")
 	check_eq(_level().gravity(&"hangar_line").size(), 0)
 	check_eq(_level().gravity(&"hangar_1").size(), 3)
