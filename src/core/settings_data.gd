@@ -66,6 +66,8 @@ var frame_limit: int = FramePace.DEFAULT:
 		if value in FramePace.LIMITS:
 			frame_limit = value
 var auto_resolution: bool = default_auto_resolution()
+## How the game runs, on the screen and in a file of theirs: see Meter.
+var meter: bool = false
 
 
 static func default_quality() -> Quality:
@@ -118,6 +120,7 @@ func to_dict() -> Dictionary:
 		"full_screen": full_screen,
 		"frame_limit": frame_limit,
 		"auto_resolution": auto_resolution,
+		"meter": meter,
 	}
 
 
@@ -139,7 +142,7 @@ static func from_dict(d: Dictionary) -> SettingsData:
 	if saved_limit is int:
 		data.frame_limit = saved_limit
 	for key: String in ["reduce_flashes", "hands_asked", "auto_launch", "swap_sides", "vibration",
-			"full_screen", "auto_resolution"]:
+			"full_screen", "auto_resolution", "meter"]:
 		if d.get(key) is bool:
 			data.set(key, d[key])
 	data.sensitivity = _number(d.get("sensitivity"), MIN_SENSITIVITY, MAX_SENSITIVITY, data.sensitivity)

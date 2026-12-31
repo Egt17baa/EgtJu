@@ -25,6 +25,7 @@ var campaign: CampaignDirector = CampaignDirector.new()
 var endless: EndlessDirector = EndlessDirector.new()
 var menu: MainMenu = MainMenu.new()
 var stage: MenuStage = MenuStage.new()
+var meter: Meter = Meter.new()
 ## The loading screen is gone.
 var is_loaded: bool = false
 
@@ -59,6 +60,7 @@ func _ready() -> void:
 	ControlsMenu.has_touch = _touch_controls != null
 	_add_campaign()
 	_add_endless()
+	_add_meter()
 	_ui.add_child(menu)
 	stage.name = "Stage"
 	stage.player = _player
@@ -301,6 +303,16 @@ func _add_endless() -> void:
 	_ui.add_child(endless.curtain)
 	_ui.move_child(endless.curtain, endless.menu.get_index())
 	_world.add_child(endless)
+
+
+## Over the game, and under all that has to be read or pressed.
+func _add_meter() -> void:
+	meter.name = "Meter"
+	meter.session = _session
+	meter.has_touch = _touch_controls != null
+	meter.tell_mode = func() -> String: return {Mode.MENU: "menu", Mode.ENDLESS: "endless", Mode.CAMPAIGN: "story"}[mode]
+	_ui.add_child(meter)
+	_ui.move_child(meter, _hud.get_index() + 1)
 
 
 ## They only listen, but not all is for show: the slow motion of Vfx, through

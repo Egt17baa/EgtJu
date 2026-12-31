@@ -22,6 +22,9 @@ var frames_button: NeonButton
 var flashes_button: NeonButton
 var controls_menu: ControlsMenu = ControlsMenu.new()
 var controls_button: NeonButton
+var meter_menu: MeterMenu = MeterMenu.new()
+## Next to the one that goes back: there is no height left for a row of its own.
+var meter_button: NeonButton
 var volume_slider: NeonSlider
 var music_slider: NeonSlider
 var voice_slider: NeonSlider
@@ -62,7 +65,14 @@ func _ready() -> void:
 	column.add_child(row)
 	music_slider = _add_half_slider(row, "settings.music")
 	voice_slider = _add_half_slider(row, "settings.voices")
-	add_button("common.back", go_back, NeonButton.PRIMARY)
+	var last: HBoxContainer = _add_pair()
+	meter_button = _add_half(last, func() -> void: open_submenu(meter_menu))
+	_name_row(meter_button, "settings.meter").text = "»"
+	add_submenu(meter_menu, meter_button)
+	var back: NeonButton = _add_half(last, go_back)
+	back.theme_type_variation = NeonButton.PRIMARY
+	back.text = "common.back"
+	_share_row(meter_button, back)
 	_sample.volume_db = -8.0
 	add_child(_sample)
 	_show_values()

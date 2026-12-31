@@ -17,6 +17,7 @@ func test_defaults() -> void:
 	check_eq(data.quality, SettingsData.default_quality())
 	check_eq(data.frame_limit, 60)
 	check(data.full_screen, "the whole screen of a computer")
+	check(not data.meter, "nothing is measured until they say so")
 	check_eq(data.reduce_flashes, false)
 	check_eq(data.sensitivity, 1.0)
 	check(data.volume > 0.0 and data.volume <= 1.0, "it sounds")
@@ -59,11 +60,11 @@ func test_goes_through_a_dictionary() -> void:
 	var data: SettingsData = SettingsData.from_dict(
 			{"language": "en", "quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0,
 			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true, "vibration": true,
-			"difficulty": 4, "full_screen": false, "frame_limit": 0, "auto_resolution": false})
+			"difficulty": 4, "full_screen": false, "frame_limit": 0, "auto_resolution": false, "meter": true})
 	check_eq(data.to_dict(), {"language": "en", "quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
 			"music_volume": 0.5, "voice_volume": 0.0, "hands": 2, "hands_asked": true, "auto_launch": true,
 			"button_scale": 1.5, "swap_sides": true, "vibration": true, "difficulty": 4,
-			"full_screen": false, "frame_limit": 0, "auto_resolution": false})
+			"full_screen": false, "frame_limit": 0, "auto_resolution": false, "meter": true})
 	check(data.is_one_handed(), "the right one")
 	check_eq(SettingsData.from_dict(data.to_dict()).to_dict(), data.to_dict())
 
@@ -75,7 +76,7 @@ func test_nonsense_becomes_the_default() -> void:
 				{"quality": bad, "reduce_flashes": bad, "sensitivity": bad, "volume": bad,
 				"music_volume": bad, "voice_volume": bad, "hands": bad, "hands_asked": bad, "auto_launch": bad,
 				"button_scale": bad, "swap_sides": bad, "vibration": bad, "difficulty": bad,
-				"full_screen": bad, "frame_limit": bad, "auto_resolution": bad})
+				"full_screen": bad, "frame_limit": bad, "auto_resolution": bad, "meter": bad})
 		check_eq(data.to_dict(), defaults, str(bad))
 	check_eq(SettingsData.from_dict({}).to_dict(), defaults)
 	check_eq(SettingsData.from_dict({"quality": 1.5}).to_dict(), defaults)
