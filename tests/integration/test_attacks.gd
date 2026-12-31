@@ -238,6 +238,8 @@ func test_a_pause_does_not_stretch_the_real_seconds() -> void:
 		check(presser.is_pressed, "it has been pressed")
 		for one: float in presser.seconds:
 			check_near(one, 1.0 / 60.0, 0.0005, "from %.2f to %.2f" % [change.x, change.y])
+		event.pressed = false
+		Input.parse_input_event(event)
 	RealTime.set_scale(1.0)
 	presser.free()
 

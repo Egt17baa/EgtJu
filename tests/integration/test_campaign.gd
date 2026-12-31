@@ -1303,6 +1303,8 @@ func test_the_focus_and_the_keys_show_with_what_is_used() -> void:
 	await _frames(2)
 	check(skip.text.contains("[Tab]"), "keyboard")
 	check(skip.get_global_rect().end.x <= tree.root.get_visible_rect().end.x, "inside")
+	key.pressed = false
+	Input.parse_input_event(key)
 	_teardown()
 
 

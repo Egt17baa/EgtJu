@@ -289,6 +289,7 @@ func test_scrap_is_told_from_the_wreck() -> void:
 		_free_debris()
 		await _frames(1)
 	view.free()
+	_teardown()
 
 
 ## It shrinks in orbit and shines, more or less, for as long as the vortex has to do with it.

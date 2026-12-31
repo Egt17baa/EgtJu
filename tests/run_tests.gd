@@ -3,10 +3,16 @@ extends SceneTree
 ## First checks that every script in src compiles, even if nothing loads it yet.
 ## Usage: tools/test.sh [filter | --compile-only]. The filter matches "path::method".
 ## With --part=K/N it runs only one of every N tests, so that N processes share them.
+## With --seed=N the global generator begins each test there. It is always the same one if nothing is said, so that a
+## failure repeats, alone or with the others; --seed=random takes another one and says which.
+## After each test everything goes back to how it was, and what it left is said below it: see Leftovers.
 
 const SOURCE_DIR: String = "res://src"
 const COMPILE_ONLY_ARG: String = "--compile-only"
 const PART_ARG: String = "--part="
+const SEED_ARG: String = "--seed="
+const RANDOM_SEED: String = "random"
+const DEFAULT_SEED: int = 1
 const TEST_DIRS: Array[String] = ["res://tests/unit", "res://tests/integration"]
 ## Limit per test, so that awaiting something that never happens fails that test instead
 ## of hanging the run. In game time, which is the same however busy the machine is.
@@ -22,6 +28,9 @@ var _failed: int = 0
 var _part: int = 0
 var _parts: int = 1
 var _found: int = 0
+var _seed: int = DEFAULT_SEED
+## A Leftovers. Without its type: it needs the autoloads, which are not there yet when this is compiled.
+var _leftovers: RefCounted
 
 
 func _initialize() -> void:
@@ -32,12 +41,13 @@ func _run_all() -> void:
 	# Let the root window enter the tree before any test uses it.
 	await process_frame
 	(load("res://src/game/endless_director.gd") as GDScript).set("starts_anywhere", false)
-	var args: PackedStringArray = OS.get_cmdline_user_args()
-	var filter: String = args[0] if args.size() > 0 else ""
-	if filter.begins_with(PART_ARG):
-		_part = filter.trim_prefix(PART_ARG).get_slice("/", 0).to_int()
-		_parts = filter.get_slice("/", 1).to_int()
-		filter = ""
+	_leftovers = (load("res://tests/leftovers.gd") as GDScript).new(self)
+	var args: Dictionary = read_args(OS.get_cmdline_user_args())
+	var filter: String = args["filter"]
+	_part = args["part"]
+	_parts = args["parts"]
+	_seed = args["seed"]
+	print("Seed: %d" % _seed)
 	if _part == 0:
 		_check_sources_compile(SOURCE_DIR)
 	if filter == COMPILE_ONLY_ARG:
@@ -58,6 +68,20 @@ func _run_all() -> void:
 	# As the game does: with tasks in the queue, the engine may never end.
 	await AppExit.drain(self)
 	quit(0 if ok else 1)
+
+
+static func read_args(args: PackedStringArray) -> Dictionary:
+	var read: Dictionary = {"filter": "", "part": 0, "parts": 1, "seed": DEFAULT_SEED}
+	for arg: String in args:
+		if arg.begins_with(PART_ARG):
+			read["part"] = arg.trim_prefix(PART_ARG).get_slice("/", 0).to_int()
+			read["parts"] = arg.get_slice("/", 1).to_int()
+		elif arg.begins_with(SEED_ARG):
+			var wanted: String = arg.trim_prefix(SEED_ARG)
+			read["seed"] = RandomNumberGenerator.new().randi() if wanted == RANDOM_SEED else wanted.to_int()
+		else:
+			read["filter"] = arg
+	return read
 
 
 func _check_sources_compile(dir: String) -> void:
@@ -110,8 +134,16 @@ func _run_script(path: String, filter: String) -> void:
 
 
 func _run_test(script: GDScript, method_name: String, id: String) -> void:
-	var test: TestCase = script.new()
+	var result: Dictionary = await try_test(script.new(), method_name)
+	_report(id, result["problems"])
+	for what: String in result["left"]:
+		print("      left: ", what)
+
+
+## Runs it and puts back what it touched. Returns its "problems", and what it "left".
+func try_test(test: TestCase, method_name: String, max_ticks: int = MAX_TICKS, least_msec: int = LEAST_MSEC) -> Dictionary:
 	test.tree = self
+	seed(_seed)
 	var state: Dictionary[String, bool] = {"done": false}
 	var run: Callable = func() -> void:
 		await test.call(method_name)
@@ -122,19 +154,20 @@ func _run_test(script: GDScript, method_name: String, id: String) -> void:
 	while not state["done"]:
 		var spent: int = Time.get_ticks_msec() - start
 		var ticks: int = Engine.get_physics_frames() - first_tick
-		if spent > MAX_MSEC or (spent > LEAST_MSEC and ticks > MAX_TICKS):
+		if spent > MAX_MSEC or (spent > least_msec and ticks > max_ticks):
 			break
 		await process_frame
-	# Do not let one test's pause or slow motion leak into the next.
-	paused = false
-	Engine.time_scale = 1.0
 	var problems: PackedStringArray = test.failures.duplicate()
 	if not state["done"]:
 		problems.append("did not finish in %d ticks and %d s" % [
 				Engine.get_physics_frames() - first_tick, (Time.get_ticks_msec() - start) / 1000])
+		# It would go on behind the next ones: this way it breaks as soon as it wakes up, before all is put back.
+		test.tree = null
+		await physics_frame
+		await process_frame
 	elif test.checks == 0:
 		problems.append("made no checks")
-	_report(id, problems)
+	return {"problems": problems, "left": await _leftovers.call("sweep")}
 
 
 func _report(id: String, problems: PackedStringArray) -> void:
