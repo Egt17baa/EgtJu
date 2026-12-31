@@ -20,6 +20,19 @@ const EXPOSURE: float = 0.73
 const HAULER: Vector2 = Vector2(14.0, -7.5)
 ## The inner edge of the frame of the opening, from the floor to the middle of the top.
 const FRAME: Array[Vector2] = [Vector2(25.6, 0.0), Vector2(25.6, 10.56), Vector2(18.55, 17.5)]
+## With the high quality its floor is waxed, and shows the hole: as a ball of this radius, this far away. See cargo_deck.gd.
+const POLISH: float = 0.7
+const HOLE_FAR: float = 90.0
+const HOLE_RADIUS: float = 9.0
+const HOLE_MIRRORED: Color = Color(1.0, 0.66, 0.34)
+## The displays, on the walls of the sides, between the numbers of the gates.
+const SCREENS: Array[Vector3] = [Vector3(-28.2, 9.8, -28.0), Vector3(-28.2, 9.8, 4.0), Vector3(28.2, 9.8, -16.0), Vector3(28.2, 9.8, 16.0)]
+## The lamps of the ceiling whose light is seen.
+const LAMPS: Array[Vector2] = [Vector2(-9.0, -20.0), Vector2(9.0, -20.0), Vector2(-9.0, 0.0), Vector2(9.0, 0.0), Vector2(-9.0, 20.0), Vector2(9.0, 20.0)]
+const LAMP_HEIGHT: float = 17.0
+const LAMP_LIGHT: Color = Color(0.24, 0.34, 0.42)
+const GRATINGS: PackedVector3Array = [Vector3(-26.0, 0.0, -28.0), Vector3(26.0, 0.0, -28.0), Vector3(-26.0, 0.0, -10.0), Vector3(26.0, 0.0, -10.0),
+	Vector3(-26.0, 0.0, 14.0), Vector3(26.0, 0.0, 14.0)]
 const FIELD_Z: float = -35.6
 ## How far into the opening the field can be seen.
 const FIELD_WIDTH: float = 2.6
@@ -93,12 +106,17 @@ var _are_solids_new: bool = true
 
 func _ready() -> void:
 	bounds = AABB(Vector3(-HALF_WIDTH, -1.0, NORTH), Vector3(HALF_WIDTH * 2.0, 15.0, SOUTH - NORTH))
-	_add_model("hangar", 36.0, Vector3(0.0, 3.0, 6.0), Vector2(32.0, 21.0))
+	var hole: Vector3 = HOLE.normalized() * HOLE_FAR
+	_add_model("hangar", 36.0, Vector3(0.0, 3.0, 6.0), Vector2(32.0, 21.0), {
+		&"ball": Vector4(hole.x, hole.y, hole.z, HOLE_RADIUS),
+		&"ball_light": HOLE_MIRRORED,
+	})
 	look.environment.tonemap_exposure *= EXPOSURE
 	# It is all dark metal: with any less, a median of 55 of 255.
 	blackout_light = 0.75
 	_add_lights()
 	_add_outside()
+	_add_life()
 	_add_floor_and_limits()
 	_add_solids_of_model()
 	# The one of the model is higher than the invisible walls: scrap would stay on them.
@@ -118,6 +136,24 @@ func _add_lights() -> void:
 	look.key.light_energy = 1.5
 	for z: float in [-19.0, 0.0, 19.0] as Array[float]:
 		look.add_lamp(Vector3(0.0, 13.0, z), Color(0.82, 0.93, 1.0), 2.6, 34.0)
+
+
+func apply_quality(quality: SettingsData.Quality) -> void:
+	super(quality)
+	look.set_value(&"polish", POLISH if quality == SettingsData.Quality.HIGH else 0.0)
+
+
+func _add_life() -> void:
+	var screens: Array[Transform3D] = []
+	for at: Vector3 in SCREENS:
+		screens.append(Transform3D(Basis.looking_at(Vector3(at.x, 0.0, 0.0)), at))
+	look.life.add_screens(screens, Vector2(5.0, 2.6))
+	look.life.add_vapor(GRATINGS, 7.0, 3.4, Color(0.3, 0.36, 0.42), Color(0.3, 0.36, 0.42))
+	look.life.add_dust(bounds, 150, Color(0.8, 0.92, 1.0))
+	var beams: Array[Transform3D] = []
+	for at: Vector2 in LAMPS:
+		beams.append(Transform3D(Basis.from_scale(Vector3(1.0, LAMP_HEIGHT, 1.0)), Vector3(at.x, LAMP_HEIGHT, at.y)))
+	look.add_shafts(beams, Vector2(1.6, 5.0), LAMP_LIGHT, true)
 
 
 func _add_outside() -> void:

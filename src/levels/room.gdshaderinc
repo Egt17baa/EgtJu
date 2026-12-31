@@ -40,6 +40,13 @@ uniform float reflection_energy = 1.0;
 uniform float lamp_energy = 1.0;
 /// From 0 to 1, how much of the orange fire that was baked with the rest is gone.
 uniform float fire_lost = 0.0;
+#ifdef RICH
+/// From 0 to 1, the energy of the station: it goes by along the lamps, as in neon.gdshader. How long each wave is, in
+/// metres, and how many go by each second.
+uniform float powered = 0.0;
+const float PULSE = 24.0;
+const float PULSE_RATE = 0.3;
+#endif
 
 /// Metres from the camera at which that starts, and at which it is whole.
 const float BLUR_NEAR = 7.0;
@@ -353,6 +360,14 @@ void fragment() {
 		glow = texture(emission_map, UV).rgb * emission_energy * lamp_energy;
 #ifdef DAY
 		glow *= mix(1.0, day_lamps, day);
+#endif
+#ifdef RICH
+		if (powered > 0.0) {
+			float pulse = fract(length(world_position) / PULSE - TIME * PULSE_RATE);
+			pulse = pulse * pulse * pulse * smoothstep(1.0, 0.94, pulse);
+			// Whiter too: a cyan that is only brighter turns green.
+			glow = mix(glow, vec3(max(glow.r, max(glow.g, glow.b))), powered * (0.2 + 0.4 * pulse)) * (1.0 + powered * 0.7 * pulse);
+		}
 #endif
 		// The orange lamps take their light from there.
 		glow *= 1.0 - fire_lost * smoothstep(0.1, 0.4, (glow.r - glow.b) / max(glow.r, 0.001));

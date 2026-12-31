@@ -26,6 +26,12 @@ const HOLE_FAR: float = 60.0
 const HOLE_RADIUS: float = 10.0
 const HOLE_MIRRORED: Color = Color(1.0, 0.62, 0.26)
 
+## The light of the black hole that comes in through each window: where in z, how high it comes in, and its color.
+const WINDOWS: Array[float] = [-22.5, -13.5, -4.5, 4.5, 13.5, 22.5]
+const WINDOW_LIGHT: Color = Color(0.66, 0.48, 0.28)
+## Where warm air comes out, by the windows.
+const GRATINGS: PackedVector3Array = [Vector3(12.9, 0.0, -20.0), Vector3(12.9, 0.0, -8.0), Vector3(12.9, 0.0, 3.0), Vector3(12.9, 0.0, 13.0)]
+
 ## Where the two sentinels of a scene lie.
 const FALLEN: Array[Vector3] = [Vector3(5.2, 0.0, -21.2), Vector3(8.8, 0.0, -23.4)]
 
@@ -44,6 +50,7 @@ func _ready() -> void:
 	})
 	_add_lights()
 	_add_outside()
+	_add_life()
 	_add_floor_and_limits()
 	_add_solids_of_model()
 	_add_markers()
@@ -58,6 +65,24 @@ func _add_lights() -> void:
 	look.key.light_energy = 1.5
 	for z: float in [-18.0, 4.0, 22.0] as Array[float]:
 		look.add_lamp(Vector3(-4.0, 10.0, z), Color(0.8, 0.92, 1.0), 4.0, 26.0)
+
+
+func _add_life() -> void:
+	look.life.add_screens([
+		Transform3D(Basis.IDENTITY, Vector3(9.6, 5.6, -27.7)),
+		Transform3D(Basis(Vector3.UP, PI), Vector3(-7.4, 6.2, 27.6)),
+		Transform3D(Basis(Vector3.UP, PI), Vector3(7.4, 6.2, 27.6)),
+	], Vector2(3.6, 2.0))
+	look.life.add_vapor(GRATINGS, 6.0, 2.6, Color(0.36, 0.31, 0.26), Color(0.3, 0.3, 0.3))
+	look.life.add_dust(bounds, 130, Color(1.0, 0.86, 0.66))
+	# As the key light comes in, down to the floor.
+	var way: Vector3 = -look.key.global_basis.z
+	var turned: Basis = Basis(Quaternion(Vector3.DOWN, way))
+	var beams: Array[Transform3D] = []
+	for z: float in WINDOWS:
+		var from: Vector3 = Vector3(GLASS - 0.6, BEND, z)
+		beams.append(Transform3D(turned.scaled_local(Vector3(1.0, from.y / -way.y, 1.0)), from))
+	look.add_shafts(beams, Vector2(1.7, 2.6), WINDOW_LIGHT, true)
 
 
 func _add_outside() -> void:

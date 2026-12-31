@@ -37,6 +37,12 @@ const FILL_SECOND: Color = Color(0.12, 0.13, 0.145)
 const LAMP_FIRST: Color = Color(1.0, 0.80, 0.62)
 const LAMP_SECOND: Color = Color(0.86, 0.94, 1.0)
 const LAMP_ENERGY: Vector2 = Vector2(1.7, 1.9)
+## The sun that gets through the leaves, at each hour: where its beams reach the ground, how long they are, and their color.
+const BEAMS: Array[Vector2] = [Vector2(-13.0, -13.0), Vector2(-6.0, 12.0), Vector2(5.0, -7.0), Vector2(12.0, -18.0), Vector2(16.0, 5.0), Vector2(-2.0, -21.0)]
+const BEAM_LENGTH: float = 24.0
+const BEAM_FIRST: Color = Color(0.74, 0.46, 0.28)
+const BEAM_SECOND: Color = Color(0.6, 0.54, 0.38)
+const POLLEN: Color = Color(1.0, 0.84, 0.5)
 ## Seconds from one light to the other.
 const DAWN_TIME: float = 20.0
 
@@ -120,6 +126,8 @@ var _sky: ShaderMaterial
 ## Of all the levels, before this one changes it.
 var _exposure: float = 1.0
 var _lamps: Array[OmniLight3D] = []
+## Of the beams of each sun.
+var _beams: Array[ShaderMaterial] = []
 ## Going from one light to the other.
 var _dawning: bool = false
 var _things: Dictionary[String, Node3D] = {}
@@ -144,6 +152,7 @@ func _ready() -> void:
 	for at: Vector3 in [Vector3(-9.0, 10.5, -15.0), Vector3(9.0, 10.5, 0.0), Vector3(-9.0, 10.5, 15.0)] as Array[Vector3]:
 		_lamps.append(look.add_lamp(at, LAMP_FIRST, LAMP_ENERGY.x, 34.0))
 	add_child(_create_vault())
+	_add_life()
 	_add_floor_and_limits()
 	_add_solids_of_model()
 	_add_limit(Transform3D(Basis.IDENTITY, Vector3(0.0, TOP + 0.5, 0.0)), Vector3(bounds.size.x + 4.0, 1.0, bounds.size.z + 4.0))
@@ -183,11 +192,25 @@ func set_daylight(value: float) -> void:
 	look.key.light_color = KEY_SECOND if is_morning else KEY_FIRST
 	_key_energy = (KEY_ENERGY.y if is_morning else KEY_ENERGY.x) * smoothstep(0.0, 0.85, absf(day * 2.0 - 1.0))
 	look.key.light_energy = _key_energy * _key_part()
+	_beams[0].set_shader_parameter(&"color", BEAM_FIRST * smoothstep(0.5, 0.0, day))
+	_beams[1].set_shader_parameter(&"color", BEAM_SECOND * smoothstep(0.5, 1.0, day))
 	look.environment.tonemap_exposure = _exposure * lerpf(EXPOSURE.x, EXPOSURE.y, day)
 	look.environment.fog_light_color = FOG_FIRST.lerp(FOG_SECOND, day)
 	look.environment.background_color = look.environment.fog_light_color
 	_show_old_drops()
 	_light_lamps()
+
+
+## What the sun and the flowers leave in the air.
+func _add_life() -> void:
+	for sun: Vector3 in [SUN_FIRST, SUN_SECOND] as Array[Vector3]:
+		var out: Vector3 = sun.normalized()
+		var turned: Basis = Basis(Quaternion(Vector3.UP, out)).scaled_local(Vector3(1.0, BEAM_LENGTH, 1.0))
+		var beams: Array[Transform3D] = []
+		for at: Vector2 in BEAMS:
+			beams.append(Transform3D(turned, Vector3(at.x, 0.0, at.y) + out * BEAM_LENGTH))
+		_beams.append(look.add_shafts(beams, Vector2(1.1, 1.8), BEAM_FIRST, true))
+	look.life.add_dust(bounds, 120, POLLEN)
 
 
 func _light_lamps() -> void:

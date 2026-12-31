@@ -4,8 +4,11 @@ extends TestCase
 
 const PLACES: Array[StringName] = [&"reactor", &"cargo_deck", &"hangar", &"plaza", &"beach"]
 const STEPS: Array[float] = [0.0, 0.25, 0.5, 0.75, 1.0]
-## At a glance: the lamps, by half at least; the rest, a little, so that nothing burns.
+## At a glance: the lines of light, by nearly half at least; the painted lamps, less, or a cyan one would turn green; the
+## rest, a little, so that nothing burns.
 const LEAST_LAMPS: float = 1.4
+const LEAST_PAINTED: float = 1.2
+const MOST_PAINTED: float = 1.35
 const MOST_LIGHT: float = 1.3
 
 var _level: Level
@@ -22,7 +25,10 @@ func test_power_only_adds_light() -> void:
 			for what: String in now:
 				check(now[what] >= last[what] - 0.0001, "%s: %s goes down at %.2f, from %.3f to %.3f" % [title, what, amount, last[what], now[what]])
 			last = now
-		check(last["lamps"] >= before["lamps"] * LEAST_LAMPS, "%s: its lamps are seen to be powered" % title)
+		var painted: float = last["lamps"] / before["lamps"]
+		check(painted >= LEAST_PAINTED and painted <= MOST_PAINTED, "%s: its painted lamps are %.2f times what they were" % [title, painted])
+		if "tubes" in last:
+			check(last["tubes"] >= before["tubes"] * LEAST_LAMPS, "%s: its lines are seen to be powered" % title)
 		for what: String in ["light", "key"] as Array[String]:
 			check(last[what] > before[what] and last[what] <= before[what] * MOST_LIGHT, "%s: %s, from %.3f to %.3f" % [title, what, before[what], last[what]])
 		_level.set_power(0.0)
@@ -82,6 +88,7 @@ func _lights() -> Dictionary[String, float]:
 		found["lamps"] = _number(material, &"lamp_energy", Look.EMISSION)
 	for neon: ShaderMaterial in look._neons:
 		found["lines"] = _number(neon, &"powered", 0.0)
+		found["tubes"] = _number(neon, &"lamp_energy", Look.EMISSION)
 	for lamp: OmniLight3D in look._lamps:
 		found["lamp %s" % lamp.position] = lamp.light_energy
 	return found

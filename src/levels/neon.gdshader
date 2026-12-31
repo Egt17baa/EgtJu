@@ -56,6 +56,8 @@ void fragment() {
 		pulse = fract(UV.y / PULSE - TIME * PULSE_RATE);
 		pulse = powered * pulse * pulse * pulse * smoothstep(1.0, 0.95, pulse);
 		power *= 1.0 + 0.15 * powered + 1.1 * pulse;
+		// As bright as this, the green of a cyan would be as strong as its blue.
+		color = pow(color, vec3(1.0 + 0.4 * powered));
 	}
 	float off = abs(UV.x - 0.5) * 2.0;
 #ifdef SPILL
