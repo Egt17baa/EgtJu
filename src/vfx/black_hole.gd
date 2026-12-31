@@ -22,6 +22,10 @@ const GROW_RATE: float = 7.0
 const SPARK_COUNT: int = 150
 ## Of its light, in the room and on the pieces: with a radius of 1 m, calm, and what the overload adds.
 const LIGHT: Vector2 = Vector2(16.0, 9.0)
+## With the high quality it reaches further, and more of the room is seen in its color.
+const HIGH_LIGHT: float = 1.4
+const REACH: Vector2 = Vector2(10.0, 13.0)
+const HIGH_SPARKS: float = 1.7
 ## Of the threads that reach the pieces, empty and full.
 const STREAM_POWER: Vector2 = Vector2(0.45, 1.0)
 ## Where they end, in its disc, in radiuses.
@@ -44,6 +48,7 @@ var vortex: Vortex
 ## Fewer flashes: a dim swirl that does not change with the overload.
 var is_soft: bool = false
 
+var _is_high: bool = true
 ## The hole itself: 0 when there is none.
 var _presence: float = 0.0
 var _pull: float = 0.0
@@ -80,7 +85,6 @@ func _ready() -> void:
 	add_child(_swirl)
 	add_child(_streams)
 	_light.light_color = Color(0.66, 0.24, 1.0)
-	_light.omni_range = 10.0
 	add_child(_light)
 	apply_quality(SettingsData.Quality.HIGH)
 	reset()
@@ -145,8 +149,10 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	_core_material = VfxKit.material("black_hole", "" if quality == SettingsData.Quality.LOW else "DISTORTION")
 	_core_material.set_shader_parameter(&"steps", [18, 26, 44][quality])
 	_core.material_override = _core_material
-	_threads.mesh = VfxKit.sparks(roundi(SPARK_COUNT * Explosion.LOW_QUALITY_PARTICLES)
-			if quality == SettingsData.Quality.LOW else SPARK_COUNT)
+	_is_high = quality == SettingsData.Quality.HIGH
+	_light.omni_range = REACH.y if _is_high else REACH.x
+	var sparks: float = HIGH_SPARKS if _is_high else Explosion.LOW_QUALITY_PARTICLES if quality == SettingsData.Quality.LOW else 1.0
+	_threads.mesh = VfxKit.sparks(roundi(SPARK_COUNT * sparks))
 
 
 func _radius() -> float:
@@ -193,7 +199,7 @@ func _update() -> void:
 		_core_material.set_shader_parameter(&"disk_normal", normal)
 		_core_material.set_shader_parameter(&"disk_outer", lerpf(DISK_OUTER.x, DISK_OUTER.y, minf(_load, 1.0)))
 	_light.global_position = at + Vector3.UP * 0.6 - ahead * 0.4
-	_light.light_energy = radius * (LIGHT.x + LIGHT.y * heat)
+	_light.light_energy = radius * (LIGHT.x + LIGHT.y * heat) * (HIGH_LIGHT if _is_high and not is_soft else 1.0)
 	_light.visible = _core.visible
 
 	if is_processing():
