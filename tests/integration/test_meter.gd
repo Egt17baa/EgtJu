@@ -15,6 +15,18 @@ class RecordedMenu extends MeterMenu:
 		copied.append(text)
 
 
+class RecordedMeter extends Meter:
+	var watched: Array[bool] = []
+
+
+	func _watch_gpu(is_on: bool) -> void:
+		watched.append(is_on)
+
+
+	func _gpu() -> float:
+		return 9.34
+
+
 var _main: Node
 var _session: GameSession
 var _meter: Meter
@@ -33,6 +45,28 @@ func test_it_is_off_until_they_want_it() -> void:
 	_turn(false)
 	check(not _meter.visible and not _meter.is_processing(), "and off again")
 	check(not FileAccess.file_exists(MEASURES_PATH), "nothing written")
+	_teardown()
+
+
+## Left on the last time, it has nothing to change when the game opens.
+func test_it_measures_the_graphics_from_the_start() -> void:
+	await _setup()
+	Settings.data.meter = true
+	var meter: RecordedMeter = RecordedMeter.new()
+	meter.session = _session
+	meter.tell_mode = func() -> String: return "endless"
+	tree.root.add_child(meter)
+	check(meter.visible and meter.is_processing(), "on")
+	check_eq(meter.watched, [true] as Array[bool])
+	meter.set_process(false)
+	for i: int in 60:
+		meter.add(0.02)
+	check(meter.text().ends_with(" · GPU 9,3"), meter.text())
+	Settings.data.meter = false
+	Settings.apply()
+	Settings.apply()
+	check_eq(meter.watched, [true, false] as Array[bool], "and it leaves them alone")
+	meter.free()
 	_teardown()
 
 

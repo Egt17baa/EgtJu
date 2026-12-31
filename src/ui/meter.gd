@@ -32,6 +32,8 @@ func _ready() -> void:
 	add_child(_area)
 	_area.add_child(_label)
 	Settings.changed.connect(_follow_settings)
+	hide()
+	set_process(false)
 	_follow_settings()
 
 
@@ -126,9 +128,9 @@ func _follow_settings() -> void:
 	_label.offset_right = _label.offset_left
 	_label.offset_top = -BOTTOM
 	_label.offset_bottom = -BOTTOM
-	if visible != data.meter or is_processing() != data.meter:
+	if visible != data.meter:
 		visible = data.meter
-		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), visible)
+		_watch_gpu(visible)
 		if visible:
 			_begin()
 		else:
@@ -143,9 +145,13 @@ func _begin() -> void:
 	_label.text = ""
 
 
-## Alone, as the next one, for the tests.
+## Alone, as the next ones, for the tests.
 func _usec() -> int:
 	return Time.get_ticks_usec()
+
+
+func _watch_gpu(is_on: bool) -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), is_on)
 
 
 func _gpu() -> float:
