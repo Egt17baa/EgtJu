@@ -1033,6 +1033,8 @@ func _setup(level: int = Difficulty.Level.MEDIUM) -> void:
 	_player = _main.get_node("World/Player")
 	_vortex = _main.get_node("World/Vortex")
 	_main.call("start_endless")
+	# What the generator of the first place does is told at the beginning: here only what this one has to say is looked at.
+	((_main.get("endless") as EndlessDirector).get("_explained") as Array).append(EndlessDirector.PLACES[0]["id"])
 	Arena.enter(_session)
 	_session.spawner.restock()
 	_clear_scrap()
