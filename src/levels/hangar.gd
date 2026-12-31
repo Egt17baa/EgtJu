@@ -30,7 +30,7 @@ const SCREENS: Array[Vector3] = [Vector3(-28.2, 9.8, -28.0), Vector3(-28.2, 9.8,
 ## The lamps of the ceiling whose light is seen.
 const LAMPS: Array[Vector2] = [Vector2(-9.0, -20.0), Vector2(9.0, -20.0), Vector2(-9.0, 0.0), Vector2(9.0, 0.0), Vector2(-9.0, 20.0), Vector2(9.0, 20.0)]
 const LAMP_HEIGHT: float = 17.0
-const LAMP_LIGHT: Color = Color(0.24, 0.34, 0.42)
+const LAMP_LIGHT: Color = Color(0.17, 0.25, 0.31)
 const GRATINGS: PackedVector3Array = [Vector3(-26.0, 0.0, -28.0), Vector3(26.0, 0.0, -28.0), Vector3(-26.0, 0.0, -10.0), Vector3(26.0, 0.0, -10.0),
 	Vector3(-26.0, 0.0, 14.0), Vector3(26.0, 0.0, 14.0)]
 const FIELD_Z: float = -35.6

@@ -58,7 +58,7 @@ const AMBIENT: float = 1.15
 ## The air of a large hall: what is far is a little bluer, so that it is seen to be far. Little: more of it is a grey
 ## veil over everything. What warns has none of it.
 const FOG_COLOR: Color = Color(0.17, 0.3, 0.48)
-const FOG_DENSITY: float = 0.0036
+const FOG_DENSITY: float = 0.0028
 ## Of the glow, by quality, and how many times that with all the energy of the station.
 const GLOW: Array[float] = [0.68, 0.68, 0.8]
 const POWERED_GLOW: float = 1.2
