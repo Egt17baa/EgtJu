@@ -3,12 +3,12 @@ extends RefCounted
 ## The saved campaign: the latest checkpoint, with the upgrades the player had there and
 ## what they had answered, what has been unlocked and the ending reached.
 ##
-## The file has the look of a ConfigFile, but it is read here line by line: ConfigFile
-## would build any object written in it, and the file cannot be trusted. Anything
-## unexpected in it counts as if there was no file, except for a step that is no longer
-## in the story, or more upgrades than it had given by then, which only lose the
-## progress, and an unknown ending or answer, which only loses that. The answers and the
-## chosen ending may be missing: in 0.2.0 there were none.
+## The file cannot be trusted: see LineFile. Anything unexpected in it counts as if there was
+## no file, except for a step that is no longer in the story, or more upgrades than it had
+## given by then, which only lose the progress, and an unknown ending or answer, which only
+## loses that. The answers and the chosen ending may be missing: in 0.2.0 there were none.
+## A file that counts as none, or whose progress is lost, is kept apart before the first save:
+## see SafeFile.keep().
 
 const PATH: String = "user://campaign.cfg"
 const VERSION: int = 1
@@ -16,8 +16,6 @@ const HEADER: String = "[campaign]"
 const UPGRADE_PREFIX: String = "upgrade_"
 const ANSWER_PREFIX: String = "answer_"
 const VISITED_PREFIX: String = "visited_"
-const MAX_BYTES: int = 4096
-const MAX_DIGITS: int = 9
 
 var path: String = PATH
 ## Once the story has been finished; a new game does not lock it again.
@@ -35,6 +33,9 @@ var _levels: Dictionary = {}
 var _chosen: StringName = &""
 ## At the checkpoint or, once the story is over, all of them: they are for the next game too.
 var _answers: Dictionary[StringName, StringName] = {}
+## What is on the disk was understood, with its progress, or written here, so it can be
+## written over.
+var _is_file_known: bool = false
 
 
 func has_progress() -> bool:
@@ -84,45 +85,32 @@ func load_file() -> void:
 	_checkpoint = {}
 	_levels = {}
 	_answers = {}
-	var values: Dictionary = _read()
-	if values.get("version") is not int or values["version"] != VERSION \
-			or values.get("endless_unlocked") is not bool or values.get("step") is not String \
-			or values.get("ending") is not String:
+	var values: Dictionary = _read(SafeFile.find(path))
+	_is_file_known = false
+	if values.is_empty():
 		return
-	var levels: Dictionary = {}
-	for id: StringName in UpgradeModel.IDS:
-		levels[id] = values.get(UPGRADE_PREFIX + id)
 	var campaign: CampaignModel = CampaignModel.new()
 	var questions: Dictionary[StringName, Array] = campaign.questions()
-	var answers: Dictionary[StringName, StringName] = {}
-	for question: StringName in questions:
-		if values.has(ANSWER_PREFIX + question):
-			var answer: Variant = values[ANSWER_PREFIX + question]
-			answers[question] = StringName(answer as String) if answer is String else &""
-	var places: Array[StringName] = []
-	for key: String in values:
-		if key.begins_with(VISITED_PREFIX) and values[key] is bool:
-			places.append(StringName(key.trim_prefix(VISITED_PREFIX)))
-	var known: int = 4 + places.size() + levels.size() + answers.size() + (1 if values.has("chosen") else 0)
-	if values.size() != known or not UpgradeModel.new().restore(levels):
-		return
+	var levels: Dictionary = _levels_in(values)
 	# A StringName, like the checkpoints of the model: record() compares them.
 	var checkpoint: Dictionary = {"step": StringName(values["step"] as String)}
 	is_endless_unlocked = values["endless_unlocked"]
-	visited.assign(places)
+	visited.assign(_places_in(values))
 	if StringName(values["ending"] as String) in campaign.endings():
 		ending = StringName(values["ending"] as String)
 	if values.get("chosen") is String and StringName(values["chosen"] as String) in campaign.endings():
 		_chosen = StringName(values["chosen"] as String)
-	for question: StringName in answers:
-		if answers[question] in questions[question]:
-			_answers[question] = answers[question]
+	for question: StringName in questions:
+		var answer: Variant = values.get(ANSWER_PREFIX + question)
+		if answer is String and StringName(answer as String) in questions[question]:
+			_answers[question] = StringName(answer as String)
 	var taken: int = 0
 	for amount: int in levels.values():
 		taken += amount
 	if campaign.restore(checkpoint, _reached()) and taken <= campaign.upgrades_before():
 		_checkpoint = checkpoint
 		_levels = levels
+	_is_file_known = has_progress() or values["step"] == ""
 
 
 ## The ending that the game to continue is in, or comes after.
@@ -143,7 +131,10 @@ func save_file() -> void:
 	for place: StringName in visited:
 		lines.append("%s%s=true" % [VISITED_PREFIX, place])
 	var text: String = "\n".join(lines) + "\n"
-	var error: Error = SafeFile.save(path, text, _store)
+	var error: Error = OK if _is_file_known else SafeFile.keep(path, _is_understood)
+	if error == OK:
+		error = SafeFile.save(path, text, _store)
+		_is_file_known = _is_file_known or error == OK
 	if error != OK:
 		push_warning("Could not save the campaign: %s" % error_string(error))
 
@@ -153,41 +144,41 @@ func _store(to: String, text: String) -> Error:
 	return SafeFile.store(to, text)
 
 
-## The values of the file, only numbers, booleans and plain names; {} if there is
-## anything else in it. An answer that is none of them is false: it only loses itself.
-func _read() -> Dictionary:
-	var copy: String = SafeFile.find(path)
-	if not FileAccess.file_exists(copy):
-		return {}
-	var file: FileAccess = FileAccess.open(copy, FileAccess.READ)
-	if file == null or file.get_length() > MAX_BYTES:
-		return {}
-	var bytes: PackedByteArray = file.get_buffer(file.get_length())
-	for byte: int in bytes:
-		if byte >= 127 or (byte < 32 and byte != 10 and byte != 13):
-			return {}
-	var lines: PackedStringArray = bytes.get_string_from_ascii().replace("\r", "").split("\n", false)
-	if lines.is_empty() or lines[0] != HEADER:
-		return {}
-	var values: Dictionary = {}
-	for line: String in lines.slice(1):
-		var key: String = line.get_slice("=", 0)
-		var value: Variant = _scalar(line.trim_prefix(key + "="))
-		if value == null and key.begins_with(ANSWER_PREFIX):
-			value = false
-		if value == null or values.has(key):
-			return {}
-		values[key] = value
-	return values
+## From each version of the file, what turns its values into those of the next one: see
+## LineFile.migrate(). There has only been one. Apart, so that the tests can invent some.
+func _migrations() -> Dictionary[int, Callable]:
+	return {}
 
 
-## null if it is not a number, a boolean or a plain name in quotes.
-func _scalar(text: String) -> Variant:
-	if text == "true" or text == "false":
-		return text == "true"
-	if text.is_valid_int() and text.length() <= MAX_DIGITS:
-		return text.to_int()
-	var inside: String = text.trim_prefix("\"").trim_suffix("\"")
-	if text == "\"%s\"" % inside and (inside.is_empty() or inside.is_valid_ascii_identifier()):
-		return inside
-	return null
+## The values of a file as they are now; {} if it is not one of these.
+func _read(file: String) -> Dictionary:
+	var values: Dictionary = LineFile.migrate(LineFile.read(file, HEADER, ANSWER_PREFIX), VERSION, _migrations())
+	if values.get("endless_unlocked") is not bool or values.get("step") is not String \
+			or values.get("ending") is not String or not UpgradeModel.new().restore(_levels_in(values)):
+		return {}
+	var known: int = 4 + UpgradeModel.IDS.size() + _places_in(values).size() + (1 if values.has("chosen") else 0)
+	for question: StringName in CampaignModel.new().questions():
+		known += 1 if values.has(ANSWER_PREFIX + question) else 0
+	return values if values.size() == known else {}
+
+
+func _is_understood(file: String) -> bool:
+	var other: CampaignData = (get_script() as GDScript).new()
+	other.path = file
+	other.load_file()
+	return other._is_file_known
+
+
+func _levels_in(values: Dictionary) -> Dictionary:
+	var levels: Dictionary = {}
+	for id: StringName in UpgradeModel.IDS:
+		levels[id] = values.get(UPGRADE_PREFIX + id)
+	return levels
+
+
+func _places_in(values: Dictionary) -> Array[StringName]:
+	var places: Array[StringName] = []
+	for key: String in values:
+		if key.begins_with(VISITED_PREFIX) and values[key] is bool:
+			places.append(StringName(key.trim_prefix(VISITED_PREFIX)))
+	return places

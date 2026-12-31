@@ -146,6 +146,17 @@ func item_ids() -> Array[int]:
 	return ids
 
 
+## 0 without any.
+func heaviest_mass() -> float:
+	return _items.values().max() if not _items.is_empty() else 0.0
+
+
+## Takes out the heaviest item for something else than a launch. Returns its id, or -1 if there
+## is none.
+func give_heaviest() -> int:
+	return _take_heaviest()["id"] if not _items.is_empty() else -1
+
+
 func _take_heaviest() -> Dictionary:
 	var heaviest: int = _items.keys()[0]
 	for id: int in _items:

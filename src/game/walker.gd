@@ -383,7 +383,7 @@ func _fall(delta: float) -> void:
 	if away.length() < LANDING_SPACE * size:
 		dodge = (away.normalized() if away.length() > 0.01 else global_basis.z) * LANDING_DODGE
 	velocity = Vector3(dodge.x, maxf(velocity.y - GRAVITY * fall * delta, -FALL_SPEED * fall), dodge.z)
-	move_and_slide()
+	_advance()
 	if is_on_floor():
 		stepped.emit(global_position + Vector3.DOWN * _height(), 1.0)
 		_enter(State.LANDING)
@@ -410,7 +410,7 @@ func _stand(delta: float) -> void:
 func _slide(wanted: Vector3, delta: float) -> void:
 	var flat: Vector3 = Vector3(velocity.x, 0, velocity.z).move_toward(wanted, ACCELERATION * delta)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
-	move_and_slide()
+	_advance()
 
 
 ## Somewhere with a view of the player and away from the others.
@@ -645,6 +645,8 @@ func _turn_turret(delta: float) -> void:
 
 
 func _play(title: StringName, speed: float = 1.0) -> void:
+	if title == &"Walk-cycle":
+		speed *= pace
 	if title != _animation or _animator.speed_scale != speed:
 		_animator.speed_scale = speed
 	if title != _animation:

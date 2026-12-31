@@ -447,8 +447,9 @@ func _write(content: PackedByteArray) -> void:
 
 
 func _remove() -> void:
-	if FileAccess.file_exists(_path):
-		DirAccess.remove_absolute(_path)
+	for file: String in [_path, _path + ".old"] as Array[String]:
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
 
 
 ## Takes the first option of everything, except for the ending.

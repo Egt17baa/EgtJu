@@ -31,6 +31,8 @@ const PLATE_SHARE: float = 0.3
 const WEAK_FACTOR: float = 1.6
 ## Of a hit on its arms, what gets through.
 const GUARD_SHARE: float = 0.12
+## And of what pushes it away.
+const PUSH_SHARE: float = 0.3
 ## How long its arms stay down after its attacks, at least that in any level, and how long
 ## they take to move.
 const OPEN_SECONDS: float = 2.8
@@ -212,6 +214,16 @@ func _weigh(damage: float, _from: Vector3, _at: Vector3) -> float:
 	if _plate_health <= 0.0:
 		_tear_off()
 	return damage * PLATE_SHARE
+
+
+func _weigh_plain(damage: float) -> float:
+	_is_deflected = true
+	return damage * (GUARD_SHARE if is_guarding() else PLATE_SHARE)
+
+
+## Too heavy to go far.
+func be_pushed(push: Vector3) -> void:
+	super(push * PUSH_SHARE)
 
 
 func _tear_off() -> void:

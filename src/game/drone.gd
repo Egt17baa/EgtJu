@@ -149,7 +149,7 @@ func _move(delta: float) -> void:
 	wanted.y = clampf((_floor_height() + HOVER_HEIGHT - global_position.y) * 1.5, -1.0, 1.0)
 	var speed: float = SPEED * (FLANKING if is_flanking else 1.0) * (GNAT_SPEED if is_gnat else 1.0)
 	velocity = velocity.move_toward(wanted.limit_length() * speed, ACCELERATION * delta)
-	move_and_slide()
+	_advance()
 	# Blocked: turns around, unless it is already leaving.
 	if is_on_wall() and get_wall_normal().dot(towards.cross(Vector3.UP) * _side) < -0.3:
 		_side = -_side

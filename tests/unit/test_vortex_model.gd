@@ -262,3 +262,17 @@ func test_a_volley_launches_as_many_pieces_as_the_upgrade_says() -> void:
 	model.try_absorb(11, 5.0)
 	check_eq(model.launch()["id"], 10, "a single launch is still one piece")
 	check_eq(model.item_ids(), [11] as Array[int])
+
+
+func test_gives_the_heaviest_item_away() -> void:
+	var model: VortexModel = VortexModel.new()
+	check_eq([model.heaviest_mass(), model.give_heaviest()], [0.0, -1], "empty")
+	model.try_absorb(1, 5.0)
+	model.try_absorb(2, 12.0)
+	model.try_absorb(3, 3.0)
+	check_eq(model.heaviest_mass(), 12.0)
+	check_eq(model.give_heaviest(), 2)
+	check_eq(model.load_mass(), 8.0, "it weighs no more")
+	check_eq(model.item_ids(), [1, 3] as Array[int])
+	model.launch_count = 1
+	check(not model.launch_volley().is_empty(), "and it is no launch: the next one does not wait")

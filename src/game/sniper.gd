@@ -120,7 +120,7 @@ func _act(delta: float) -> void:
 					_enter(State.AIMING)
 		State.AIMING:
 			velocity = velocity.move_toward(Vector3.ZERO, ACCELERATION * delta)
-			move_and_slide()
+			_advance()
 			_take_aim()
 	_pose(delta)
 
@@ -240,7 +240,7 @@ func _fly(delta: float) -> void:
 	var way: Vector3 = _post - global_position
 	var wanted: Vector3 = way.limit_length(1.0) * SPEED + _separation(4.0) * 3.0
 	velocity = velocity.move_toward(wanted, ACCELERATION * delta)
-	move_and_slide()
+	_advance()
 	if state == State.MOVING and (way.length() < 0.8 or _state_time >= MOVE_SECONDS):
 		_post = global_position if way.length() >= 0.8 else _post
 		_enter(State.WATCHING)

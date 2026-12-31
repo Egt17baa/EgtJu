@@ -201,7 +201,7 @@ func _fall(delta: float) -> void:
 	if away.length() < LANDING_SPACE:
 		dodge = (away.normalized() if away.length() > 0.01 else global_basis.z) * 10.0
 	velocity = Vector3(dodge.x, maxf(velocity.y - GRAVITY * fall * delta, -FALL_SPEED * fall), dodge.z)
-	move_and_slide()
+	_advance()
 	if is_on_floor():
 		stepped.emit(global_position + Vector3.DOWN * CENTER, 0.5)
 		_enter(State.LANDING)
@@ -210,7 +210,7 @@ func _fall(delta: float) -> void:
 func _slide(wanted: Vector3, delta: float) -> void:
 	var flat: Vector3 = Vector3(velocity.x, 0, velocity.z).move_toward(wanted, ACCELERATION * delta)
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * delta, flat.z)
-	move_and_slide()
+	_advance()
 
 
 ## Around the player, never still for long, until it is time to charge.
@@ -299,7 +299,7 @@ func _charge(delta: float) -> void:
 		return
 	var from: Vector3 = global_position
 	velocity = _heading * CHARGE_SPEED + Vector3.UP * (velocity.y - GRAVITY * delta)
-	move_and_slide()
+	_advance()
 	_run += Vector2(global_position.x - from.x, global_position.z - from.z).length()
 	_show_line(1.0)
 	_ram(from)
@@ -315,7 +315,7 @@ func _charge(delta: float) -> void:
 			else:
 				_enter(State.STUNNED)
 			return
-	if _run >= _line_length - REACH_PLAYER or _state_time > CHARGE_MOST / CHARGE_SPEED + 0.5:
+	if _run >= _line_length - REACH_PLAYER or _state_time > CHARGE_MOST / (CHARGE_SPEED * pace) + 0.5:
 		_end_charge()
 		velocity *= 0.3
 		_enter(State.STALKING)

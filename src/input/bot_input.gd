@@ -19,6 +19,13 @@ const FORGET_SECONDS: float = 12.0
 ## Where it goes when it is stuck, and how much that turns each time: some way is free.
 const DODGE_WAY: Vector2 = Vector2(-0.95, -0.3)
 const DODGE_TURN: float = 2.4
+## Of the times that its load is full, one of so many goes to the generator, if it needs it, and
+## not for longer than that.
+const FEED_EVERY: int = 3
+const FEED_SECONDS: float = 12.0
+## A generator with more than this left is let be.
+const FED_ENOUGH: float = 0.25
+const PATH_SECONDS: float = 0.5
 ## Changes sides this often, so that the shots of the drones do not follow it.
 const WEAVE_SECONDS: float = 1.3
 
@@ -26,6 +33,8 @@ var player: Player
 var vortex: Vortex
 ## Optional.
 var session: GameSession
+## Optional: with it, it feeds the generators of the endless mode.
+var station: Station
 
 var _launching: bool = false
 var _stuck_time: float = 0.0
@@ -36,6 +45,11 @@ var _wanted: Debris
 var _wanted_time: float = 0.0
 ## Until when it leaves each piece alone, by its id.
 var _ignored: Dictionary[int, float] = {}
+var _loads: int = 0
+## Until when it goes on feeding the generator.
+var _feed_until: float = 0.0
+var _way: PackedVector3Array = []
+var _way_time: float = 0.0
 
 
 func poll(delta: float) -> PlayerIntent:
@@ -43,11 +57,16 @@ func poll(delta: float) -> PlayerIntent:
 	_time += delta
 	var load_mass: float = vortex.model.load_mass()
 	if load_mass >= FULL_LOAD:
+		if not _launching:
+			_loads += 1
+			_feed_until = _time + FEED_SECONDS if _loads % FEED_EVERY == 1 else 0.0
 		_launching = true
 	elif load_mass <= 0.0:
 		_launching = false
 	if _launching and _is_waiting():
 		_wait_for_heart(intent, delta)
+	elif _launching and _time < _feed_until and _is_hungry():
+		_go_to_feed(intent, delta)
 	elif _launching:
 		_attack(intent, delta)
 	else:
@@ -75,6 +94,27 @@ func _gather(intent: PlayerIntent, delta: float) -> void:
 	_look_at(intent, piece.global_position, GATHER_PITCH, delta)
 	if _distance(piece) > STOP_DISTANCE:
 		intent.move = Vector2(0, 1)
+
+
+func _is_hungry() -> bool:
+	return station != null and not station.place.is_empty() \
+			and not (station.is_on and station.grid.charge(station.place) > FED_ENOUGH)
+
+
+## To its circle, and there it only waits: the generator takes what it wants.
+func _go_to_feed(intent: PlayerIntent, delta: float) -> void:
+	var at: Vector3 = (station.generator as Node3D).global_position
+	_look_at(intent, at, 0.0, delta)
+	if station.generator.covers(player.global_position):
+		return
+	if _time >= _way_time:
+		_way_time = _time + PATH_SECONDS
+		_way = session.ground().path(player.global_position, at)
+	while not _way.is_empty() and Vector2(_way[0].x - player.global_position.x, _way[0].z - player.global_position.z).length() < 1.0:
+		_way.remove_at(0)
+	var goal: Vector3 = at if _way.is_empty() else _way[0]
+	var way: Vector3 = (goal - player.global_position).rotated(Vector3.UP, -player.look_yaw)
+	intent.move = Vector2(way.x, -way.z).normalized()
 
 
 ## The guardian is not worth a launch while nothing of it can be hurt.
