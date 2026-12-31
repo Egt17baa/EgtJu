@@ -233,6 +233,13 @@ func is_charging() -> bool:
 	return _is_charging
 
 
+## In how many seconds it could begin to warn of an attack, if its turn comes; 0 while it warns. INF if it cannot from here.
+func warns_in() -> float:
+	if _is_charging:
+		return 0.0
+	return maxf(_ready_in(), grace) if can_fire and sees_player and health > 0.0 else INF
+
+
 ## at: where it was touched; anywhere if it is not given.
 func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 	if is_queued_for_deletion() or health <= 0.0:
@@ -279,6 +286,11 @@ func aim_node() -> Node3D:
 
 
 @abstract func _act(delta: float) -> void
+
+
+## Until it has rested enough to attack, on its own.
+func _ready_in() -> float:
+	return INF
 
 
 ## Puts it in another place, from the air, as when it came.

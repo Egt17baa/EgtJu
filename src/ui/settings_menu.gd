@@ -23,8 +23,9 @@ var flashes_button: NeonButton
 var controls_menu: ControlsMenu = ControlsMenu.new()
 var controls_button: NeonButton
 var meter_menu: MeterMenu = MeterMenu.new()
-## Next to the one that goes back: there is no height left for a row of its own.
+## Next to the one that goes back: there is no height left for rows of their own.
 var meter_button: NeonButton
+var companion_button: NeonButton
 var volume_slider: NeonSlider
 var music_slider: NeonSlider
 var voice_slider: NeonSlider
@@ -33,6 +34,7 @@ var _difficulty_text: Label
 var _quality_text: Label
 var _frames_text: Label
 var _flashes_text: Label
+var _companion_text: Label
 var _volume_text: Label
 ## Lets the volume be heard, also when the game is paused.
 var _sample: AudioStreamPlayer = AudioStreamPlayer.new()
@@ -69,10 +71,13 @@ func _ready() -> void:
 	meter_button = _add_half(last, func() -> void: open_submenu(meter_menu))
 	_name_row(meter_button, "settings.meter").text = "»"
 	add_submenu(meter_menu, meter_button)
+	companion_button = _add_half(last, _toggle_companion)
+	_companion_text = _name_row(companion_button, "settings.companion")
 	var back: NeonButton = _add_half(last, go_back)
 	back.theme_type_variation = NeonButton.PRIMARY
 	back.text = "common.back"
-	_share_row(meter_button, back)
+	_share_row(meter_button, companion_button)
+	_share_row(companion_button, back)
 	_sample.volume_db = -8.0
 	add_child(_sample)
 	_show_values()
@@ -144,6 +149,7 @@ func _show_values() -> void:
 	_difficulty_text.modulate.a = 0.6 if is_level_fixed else 1.0
 	_quality_text.text = QUALITIES[data.quality]
 	_flashes_text.text = _yes(data.reduce_flashes)
+	_companion_text.text = _yes(data.companion)
 	if frames_button != null:
 		_show_frames()
 	_volume_text.text = _percent(data.volume)
@@ -194,6 +200,11 @@ func _next_frames() -> void:
 
 func _toggle_flashes() -> void:
 	Settings.data.reduce_flashes = not Settings.data.reduce_flashes
+	_apply()
+
+
+func _toggle_companion() -> void:
+	Settings.data.companion = not Settings.data.companion
 	_apply()
 
 

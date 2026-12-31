@@ -9,7 +9,7 @@ const PATH: String = "res://data/campaign_es.json"
 ## the name of a point of its level, or x and z.
 const ID_FIELDS: Array[String] = ["id", "type", "level", "speaker", "at", "boss", "ending",
 		"if", "shot", "act", "ends", "order", "load", "area", "point", "start", "place", "look", "aside",
-		"to", "from", "line", "goal", "limit", "home", "flowers", "places", "via"]
+		"to", "from", "line", "goal", "limit", "home", "flowers", "places", "via", "nexo"]
 ## JSON does not tell whole numbers apart. All are whole except these.
 const DECIMAL_FIELDS: Array[String] = ["seconds", "warning", "radius", "pull", "strikes", "dims", "speed", "held",
 		"start", "place", "look", "aside", "to", "from", "line", "goal", "limit", "home", "flowers", "places", "via"]
