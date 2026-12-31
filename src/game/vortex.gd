@@ -307,9 +307,12 @@ func _shot_direction(from: Vector3, target: Node3D, aimed: Vector3) -> Vector3:
 	var at: Vector3 = target.global_position
 	if target is CharacterBody3D:
 		# Aims where it will be. Twice is precise enough for something this slow.
+		var moves: Vector3 = (target as CharacterBody3D).velocity
+		if target is Enemy:
+			moves = Vector3(moves.x * Enemy.pace, moves.y, moves.z * Enemy.pace)
 		for step: int in 2:
 			var seconds: float = from.distance_to(at) / Debris.LAUNCH_SPEED
-			at = target.global_position + (target as CharacterBody3D).velocity * seconds
+			at = target.global_position + moves * seconds
 	return from.direction_to(at)
 
 

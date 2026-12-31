@@ -189,6 +189,8 @@
 	"endless.pulse_note": "Dale chatarra y apartará a enemigos y disparos",
 	"endless.next_zone": "Siguiente zona: {zone}",
 
+	"place.dock": "Muelle",
+	"place.outside": "Exterior",
 	"place.reactor": "Sala del reactor",
 	"place.cargo_deck": "Cubierta de carga",
 	"place.hangar": "Hangar",

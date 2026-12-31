@@ -85,7 +85,7 @@ func test_the_summary() -> void:
 	check_near(places[2]["minutes"], 10.0)
 	check_near(summary["first"], 60.0, 0.2, "the first 5 minutes")
 	check_near(summary["last"], 45.0, 0.2, "and the last ones")
-	check_eq(Measures.tell(summary), "\n".join(["Vórtice, medidor", "dock: 30 fps, 1 % peor 20, 0,1 min",
+	check_eq(Measures.tell(summary), "\n".join(["Vórtice, medidor", "Muelle: 30 fps, 1 % peor 20, 0,1 min",
 			"Sala del reactor: 60 fps, 1 % peor 40, 5 min", "Plaza: 47,5 fps, 1 % peor 40, 10 min",
 			"Calor: %s fps los 5 primeros minutos y %s los 5 últimos (%d %%)" % [Measures.number(summary["first"]),
 			Measures.number(summary["last"]), roundi((summary["last"] / summary["first"] - 1.0) * 100.0)]]))

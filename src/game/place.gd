@@ -172,6 +172,7 @@ func restore_acts(_ids: Array[StringName]) -> void:
 ## The loose pieces that lie there go somewhere else.
 func clear_floor(at: Vector3, radius: float) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = randi()
 	for piece: Debris in Debris.active:
 		if piece.state != Debris.State.LOOSE:
 			continue

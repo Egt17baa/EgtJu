@@ -252,6 +252,53 @@ func test_a_second_door_while_it_runs_and_the_first_one_always() -> void:
 	await _teardown()
 
 
+## Coming back to one that still runs, both are there, and none over the circle of the machine.
+func test_back_in_a_place_that_runs_there_are_two_doors() -> void:
+	await _setup()
+	await _cross()
+	check_eq(_station.place, &"cargo_deck")
+	_calm_enemy()
+	_power()
+	var places: int = EndlessDirector.PLACES.size()
+	for i: int in places:
+		await _cross()
+	check_eq(_station.place, &"cargo_deck", "back")
+	check(_station.is_on, "it was still running")
+	check(_endless.door.visible and _endless.side_door.visible, "both")
+	var least: float = Generator.RADIUS + EndlessDirector.DOOR_RADIUS
+	for i: int in 20:
+		_endless.call("_open_the_side_door")
+		check(_flat(_endless.side_door.position, _machine().global_position) > least, "%d: whoever feeds it is not taken away" % i)
+	await _teardown()
+
+
+func test_the_arc_reaches_who_is_next_to_it_and_leaves_who_is_covered() -> void:
+	await _setup()
+	var at: Vector3 = _machine().global_position
+	var inwards: Vector3 = (Station.middle_of(_session.ground()) - at).normalized()
+	var near: Enemy = _session.spawn_enemy(&"hunter", at + inwards * 1.9 + Vector3.UP)
+	near.set_physics_process(false)
+	await _ticks(2)
+	_power()
+	await _ticks(2)
+	check(near.health < near.max_health, "its own body does not hide them")
+	_session.clear_enemies()
+	await _ticks(2)
+	var escort: Enemy = _session.spawn_enemy(&"escort", at + inwards * 6.0 + Vector3.UP)
+	near = _session.spawn_enemy(&"walker", at + inwards * 5.0 + Vector3.UP)
+	var free: Enemy = _session.spawn_enemy(&"drone", at + inwards * 14.0 + Vector3.UP * 3.0)
+	for enemy: Enemy in [escort, near, free] as Array[Enemy]:
+		enemy.set_physics_process(false)
+	# Its dome, up towards the machine.
+	escort.set("_covered", [escort, near] as Array[Enemy])
+	escort.set("_front", -inwards)
+	escort.set("state", Walker.State.WALKING)
+	check(Escort.cover_of(_session.enemies, near, at + Vector3.UP * 3.0) != null, "covered")
+	await _ticks(100)
+	check(free.health < free.max_health, "farther, but nothing covers it")
+	await _teardown()
+
+
 ## With only two places both doors would be the same.
 func test_without_a_third_place_there_is_no_second_door() -> void:
 	await _setup()

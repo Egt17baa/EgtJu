@@ -62,7 +62,7 @@ class Source:
 	var level: float = 1.0
 	var wanted: float = 1.0
 	var rate: float = 0.0
-	## From 0 to 1: what a blackout or a silence leaves of it.
+	## From 0 to 1: what a blackout, a silence or the menu leaves of it.
 	var life: float = 0.0
 	## Until the next time, if it only comes now and then.
 	var wait: float = 0.0
@@ -96,7 +96,7 @@ func _process(delta: float) -> void:
 	var is_dark: bool = session.arena.blackout > 0.0
 	for source: Source in _sources:
 		source.level = move_toward(source.level, source.wanted, source.rate * real)
-		var is_on: bool = not audio.is_hushed() and (not is_dark or source.level > 1.0)
+		var is_on: bool = not session.is_waiting and not audio.is_hushed() and (not is_dark or source.level > 1.0)
 		source.life = move_toward(source.life, 1.0 if is_on else 0.0, real / (TURN_SECONDS if is_on else CUT_SECONDS))
 		_sound(source, ear.global_position.distance_to(source.player.global_position) < HEARD, real)
 

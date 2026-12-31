@@ -295,6 +295,54 @@ func test_music_waits_for_the_beat() -> void:
 	_teardown()
 
 
+## Falling in the middle of the silence before a boss, that silence ends.
+func test_a_game_over_does_not_stay_in_silence() -> void:
+	await _setup()
+	await _ready_sounds()
+	_main.call("start_endless")
+	_session.set_physics_process(false)
+	var director: WaveDirector = _session.director
+	director.wave = 4
+	director.cleared = 4
+	director.set("_break_time", WaveDirector.BREAK_SECONDS - 1.4)
+	_session.is_crossing = true
+	await _frames(100)
+	check(_audio.music.mood != Tension.STILL, "not on the way to another place, where the break stands still")
+	_session.is_crossing = false
+	await _frames(60)
+	check_eq(_audio.music.mood, Tension.STILL)
+	_session.is_over = true
+	await _frames(60)
+	check_eq(_audio.music.mood, Tension.CALM)
+	check(not _audio.music.playing().is_empty(), "there is music")
+	check(not _audio.is_hushed(), "and the place is heard")
+	_teardown()
+
+
+## The pulse of an overloaded vortex takes nothing from the warnings of the enemies.
+func test_the_warnings_step_aside_for_no_pulse() -> void:
+	await _setup()
+	for alarm: Object in _audio.enemies.get("_alarms") as Array:
+		check_eq((alarm.get("player") as AudioStreamPlayer3D).bus, AudioMix.WARNINGS)
+	var index: int = AudioServer.get_bus_index(AudioMix.WARNINGS)
+	check_near(AudioServer.get_bus_volume_db(index), AudioServer.get_bus_volume_db(AudioServer.get_bus_index(AudioMix.EFFECTS)), 0.001, "as loud as before")
+	for i: int in AudioServer.get_bus_effect_count(index):
+		var one: AudioEffectCompressor = AudioServer.get_bus_effect(index, i) as AudioEffectCompressor
+		check(one != null and one.sidechain != AudioMix.PULSE, "effect %d" % i)
+	_teardown()
+
+
+## Behind the menu there is only its music and the air of the place.
+func test_the_machines_wait_behind_the_menu() -> void:
+	await _setup()
+	await _ready_sounds()
+	_main.call("go_to_menu")
+	await _frames(200)
+	for player: AudioStreamPlayer3D in _audio.machines.loops():
+		check(not player.playing, "%s" % player.stream)
+	_teardown()
+
+
 ## As the waves go: what Tension asks for is what sounds.
 func test_the_endless_mode_has_the_music_of_what_happens() -> void:
 	await _setup()
@@ -375,7 +423,7 @@ func test_no_warning_is_ever_lost() -> void:
 	for i: int in 5:
 		check_eq(_alarms_at(Vector3(i * 3, 0, 5)).size(), 1, "a circle stays")
 	for alarm: AudioStreamPlayer3D in _alarms():
-		check_eq(alarm.bus, AudioMix.EFFECTS)
+		check_eq(alarm.bus, AudioMix.WARNINGS)
 		check(alarm.volume_db >= -14.0 and alarm.stream == SoundBank.sound(&"alert"), "loud")
 	_session.call("_hurt", 200.0, GameSession.HurtCause.SHOT, Vector3.ZERO)
 	check_eq(_audio.enemies.alarms_playing(), 0, "nobody else to warn")

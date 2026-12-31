@@ -278,16 +278,23 @@ func _work(delta: float) -> void:
 		_beat = _system["every"]
 
 
-## An arc for the nearest enemy that it sees. Returns false if there is none: it waits, ready.
+## An arc for the nearest enemy that it sees, and rather for one that no dome covers. Returns false if there is none: it waits, ready.
 func _strike() -> bool:
 	var from: Vector3 = _at + Vector3.UP * ARC_HEIGHT
 	var target: Enemy = null
-	var nearest: float = _system["reach"]
+	var reach: float = _system["reach"]
+	var least: float = INF
 	for enemy: Enemy in session.enemies:
 		var distance: float = from.distance_to(enemy.global_position)
-		if distance <= nearest and enemy.health > 0.0 and session.ground().sees(from, enemy.global_position):
+		if distance > reach or enemy.health <= 0.0:
+			continue
+		var worth: float = distance + (reach if Escort.cover_of(session.enemies, enemy, from) != null else 0.0)
+		# From its edge: its own body would hide whoever is next to it.
+		var side: Vector3 = Vector3(enemy.global_position.x - from.x, 0.0, enemy.global_position.z - from.z)
+		var edge: Vector3 = from + side.limit_length(Generator.BODY_RADIUS + 0.15)
+		if worth < least and session.ground().sees(edge, enemy.global_position):
 			target = enemy
-			nearest = distance
+			least = worth
 	if target == null:
 		return false
 	var to: Vector3 = target.global_position

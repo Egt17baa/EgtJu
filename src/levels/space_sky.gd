@@ -21,6 +21,8 @@ static var _paths: ImageTexture
 static func create_material(hole: Vector3 = HOLE) -> ShaderMaterial:
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = SHADER
+	# Behind all that is transparent: the panes of a hall are one mesh, and by its middle they would cover what is in front.
+	material.render_priority = Material.RENDER_PRIORITY_MIN
 	material.set_shader_parameter(&"paths", _light_paths())
 	material.set_shader_parameter(&"gas", GAS)
 	material.set_shader_parameter(&"hole", hole.normalized())

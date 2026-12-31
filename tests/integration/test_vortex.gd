@@ -106,6 +106,25 @@ func test_leads_a_moving_target() -> void:
 	_teardown()
 
 
+## With the weight of the powered hangar they go slower than their velocity says.
+func test_leads_an_enemy_at_the_pace_it_really_has() -> void:
+	await _setup()
+	var enemy: Drone = Drone.new()
+	enemy.player = _player
+	enemy.position = Vector3(0, 3, -18)
+	enemy.set_physics_process(false)
+	enemy.set_process(false)
+	tree.root.add_child(enemy)
+	enemy.velocity = Vector3(9, 0, 0)
+	var usual: Vector3 = _vortex.call("_shot_direction", Vector3(0, 3, 0), enemy, Vector3.ZERO)
+	Enemy.pace = 0.5
+	var slow: Vector3 = _vortex.call("_shot_direction", Vector3(0, 3, 0), enemy, Vector3.ZERO)
+	Enemy.pace = 1.0
+	check_near(slow.x / -slow.z, usual.x / -usual.z * 0.5, 0.02)
+	enemy.free()
+	_teardown()
+
+
 func test_launch_ends_after_three_seconds() -> void:
 	await _setup()
 	var piece: Debris = _add_debris(Debris.Kind.CRATE, Vector3(0, 40, 0))

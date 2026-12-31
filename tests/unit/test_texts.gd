@@ -79,9 +79,9 @@ func test_the_keys_of_the_code_exist() -> void:
 		groups[key.get_slice(".", 0)] = true
 	for one: RegExMatch in RegEx.create_from_string("\"((%s)\\.[a-z_]+)\"" % "|".join(groups.keys())).search_all(code):
 		check(texts.has(one.get_string(1)), "%s is in no file" % one.get_string(1))
-	# These are put together: "upgrade.%s", "credits.%s_text", "language.%s", "%s_note".
+	# These are put together: "upgrade.%s", "credits.%s_text", "language.%s", "place.%s", "%s_note".
 	for key: String in texts:
-		check(code.contains("\"%s\"" % key) or key.get_slice(".", 0) in ["upgrade", "credits", "language"]
+		check(code.contains("\"%s\"" % key) or key.get_slice(".", 0) in ["upgrade", "credits", "language", "place"]
 				or code.contains("\"%s\"" % key.trim_suffix("_note")), "nobody uses %s" % key)
 
 

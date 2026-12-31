@@ -382,6 +382,7 @@ func _speed(enemy: Node3D) -> float:
 func _add_alarm() -> Alarm:
 	var alarm: Alarm = Alarm.new()
 	alarm.player = _add_player(1.2)
+	alarm.player.bus = AudioMix.WARNINGS
 	_alarms.append(alarm)
 	audio.count(alarm.player)
 	return alarm

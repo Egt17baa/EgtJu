@@ -189,6 +189,8 @@
 	"endless.pulse_note": "Feed it scrap and it pushes back enemies and shots",
 	"endless.next_zone": "Next area: {zone}",
 
+	"place.dock": "Dock",
+	"place.outside": "Outside",
 	"place.reactor": "Reactor room",
 	"place.cargo_deck": "Cargo deck",
 	"place.hangar": "Hangar",

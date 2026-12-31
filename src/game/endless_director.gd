@@ -325,16 +325,19 @@ func _open_the_door() -> void:
 		_open(door, _door_sign, spot, place_at(stop + 1))
 
 
-## While the generator runs, to a place that the first one does not lead to.
+## While the generator runs, to a place that the first one does not lead to. Also on coming back to one that runs.
+## Never over its circle: whoever stands there to feed it would be taken away.
 func _open_the_side_door() -> void:
 	var ids: Array[StringName] = []
 	for one: Dictionary in open_places():
 		ids.append(one["id"])
 	side_place = StationSystems.second_way(ids, place_at(stop)["id"], place_at(stop + 1)["id"], _rng.randf())
-	if side_place.is_empty() or not door.visible or crossing != Crossing.NONE:
+	if side_place.is_empty() or not door.visible or crossing in [Crossing.OPENING, Crossing.CLOSING]:
 		return
+	var machine: Vector3 = station.generator.global_position
 	var spot: Vector3 = _choose_door(func(at: Vector3) -> bool:
-		return Vector2(at.x - door.position.x, at.z - door.position.z).length() >= SIDE_DOOR_DISTANCE)
+		return Vector2(at.x - door.position.x, at.z - door.position.z).length() >= SIDE_DOOR_DISTANCE \
+				and Vector2(at.x - machine.x, at.z - machine.z).length() >= Generator.RADIUS + DOOR_RADIUS + 0.5)
 	if spot.is_finite():
 		_open(side_door, _side_sign, spot, open_places()[ids.find(side_place)])
 
@@ -433,7 +436,8 @@ func _create_sign() -> Label3D:
 	title.pixel_size = 0.009
 	title.uppercase = true
 	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	title.position = Vector3.UP * 3.4
+	# Over the walkers and the domes of the escorts.
+	title.position = Vector3.UP * 4.4
 	return title
 
 

@@ -56,6 +56,9 @@ func _process(delta: float) -> void:
 		_watch_goal()
 	if _is_endless() and not session.is_over:
 		_follow_the_run(RealTime.of(delta))
+	elif _is_endless() and audio.music.mood == Tension.STILL:
+		# They fell in the middle of a silence: it ends with them.
+		audio.music.change(Tension.CALM)
 
 
 ## What sounds now. is_new: also if it is the same step again, as after losing.
@@ -98,7 +101,8 @@ func _follow_the_run(real: float) -> void:
 	_now.is_boss = WaveDirector.is_boss_wave(waves.wave)
 	_now.is_break = waves.cleared == waves.wave
 	_now.break_left = waves.break_left()
-	_now.is_boss_next = WaveDirector.is_boss_wave(waves.wave + 1)
+	# The break stands still while they cross, and the silence before it would last as long.
+	_now.is_boss_next = WaveDirector.is_boss_wave(waves.wave + 1) and not session.is_crossing
 	audio.music.change(_tension.advance(real, _now))
 
 
