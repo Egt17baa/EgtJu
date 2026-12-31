@@ -1,7 +1,7 @@
 {
-	"reactor": {"system": "defence", "every": 1.5, "damage": 9, "reach": 26},
-	"cargo_deck": {"system": "supply", "every": 6, "light": 2, "heavy": 1, "near": 3, "far": 7},
+	"reactor": {"system": "defence", "every": 1.5, "damage": 14, "reach": 26},
+	"cargo_deck": {"system": "supply", "every": 7, "light": 2, "heavy": 1, "near": 3, "far": 7},
 	"hangar": {"system": "weight", "pace": 0.7},
 	"plaza": {"system": "repair", "health": 1.5},
-	"beach": {"system": "pulse", "every": 6, "reach": 9, "push": 14}
+	"beach": {"system": "pulse", "every": 6, "reach": 11, "push": 18}
 }
