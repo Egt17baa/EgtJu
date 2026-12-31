@@ -1,0 +1,120 @@
+"""What a robot is while it is modelled: parts, each with the bones that carry it, and in them solids with their coats."""
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from . import shapes
+
+
+@dataclass(frozen=True)
+class Coat:
+    """What something is made of. color: sRGB. edge: how round its edges look, in metres. chips: how much its edges have lost,
+    from 0 to 1, and under: what is seen there. grain: how rough its surface is to the touch. smudge: how uneven its shine is."""
+    color: tuple
+    metallic: float
+    roughness: float
+    edge: float = 0.003
+    chips: float = 0.0
+    under: tuple = (0.42, 0.44, 0.47)
+    grain: float = 0.0
+    smudge: float = 0.25
+
+
+COATS = {
+    "white": Coat((0.865, 0.89, 0.92), 0.0, 0.26, 0.0032, 0.22),
+    "pearl": Coat((0.60, 0.655, 0.72), 0.25, 0.34, 0.0028, 0.3),
+    "blue": Coat((0.015, 0.30, 0.66), 0.35, 0.26, 0.0028, 0.45, (0.62, 0.66, 0.72)),
+    "violet": Coat((0.30, 0.13, 0.86), 0.45, 0.24, 0.0028, 0.3, (0.62, 0.62, 0.72)),
+    "graphite": Coat((0.155, 0.17, 0.205), 0.55, 0.42, 0.0026, 0.55, (0.55, 0.57, 0.6), 0.35),
+    "gun": Coat((0.33, 0.35, 0.40), 0.9, 0.36, 0.0022, 0.4, (0.72, 0.74, 0.77), 0.15),
+    "steel": Coat((0.70, 0.72, 0.75), 1.0, 0.30, 0.0018, 0.0, smudge=0.4),
+    "copper": Coat((0.86, 0.50, 0.29), 1.0, 0.30, 0.0015, 0.0, smudge=0.4),
+    "rubber": Coat((0.075, 0.08, 0.095), 0.0, 0.62, 0.0025, 0.0, grain=0.6),
+    "glass": Coat((0.012, 0.018, 0.035), 0.0, 0.07, 0.002, 0.0, smudge=0.1),
+    "ink": Coat((0.13, 0.15, 0.19), 0.0, 0.42, 0.0, 0.0),
+}
+
+
+@dataclass
+class Part:
+    name: str
+    #: A bone, or a function that says for some points how much of each one they have: {bone: weights}.
+    bone: object
+    #: Of the same thing on the other side of x: its bones are the same ones with .R.
+    twin: bool
+    #: The same thing again, with the same textures: see again().
+    copies: tuple = ()
+    #: How far the triangles of the game can be from it, in metres, and how fine what they come from is.
+    error: float = 0.0015
+    voxel: float = 0.0028
+    #: Of the textures, by the metre, from the usual.
+    share: float = 1.0
+    #: If it is a light: how bright it is, and the order of each point. See UV2 in machine.gdshaderinc.
+    glow: float = 0.0
+    order: object = 0.0
+    #: What moves it by itself in the shader.
+    limb: int = 0
+    #: How much use its surface shows, from the usual.
+    use: float = 1.0
+    #: Whether it is large enough for its shadow to be seen.
+    casts: bool = True
+    solids: list = field(default_factory=list)
+
+    @property
+    def is_neon(self):
+        return self.glow > 0.5
+
+
+def again(rename=("", ""), move=(0.0, 0.0, 0.0), turn=("y", 0.0), limb=0, order=0.0):
+    """One more of the same part: what changes in the names of its bones, how it is turned around the origin and then moved, and
+    what is added to its limb and to the order of its lights."""
+    return {"rename": rename, "move": move, "turn": turn, "limb": limb, "order": order}
+
+
+class Model:
+    def __init__(self):
+        self.parts = {}
+        self._part = None
+
+    def part(self, name, bone, twin=False, **more):
+        self._part = self.parts[name] = Part(name, bone, twin, **more)
+
+    def add(self, solid, coat):
+        """solid: one, or several."""
+        for one in solid if isinstance(solid, (list, tuple)) else [solid]:
+            if one.is_empty:
+                raise ValueError("nothing left of something of %s, %s" % (self._part.name, coat))
+            self._part.solids.append((one, coat))
+
+    def fine(self, make, coat):
+        """Only for what is baked: make gives the solids, and is not even called for the triangles of the game."""
+        if shapes.fine:
+            self.add(make(), coat)
+
+    def lamp(self, solid, glow, order, bone=None, twin=None, limb=None, error=0.0012):
+        """A light of the part in hand: it is apart, as it has no textures."""
+        host = self._part
+        name = "%s_lamp%d" % (host.name, sum(p.startswith(host.name + "_lamp") for p in self.parts))
+        self.parts[name] = Part(name, bone or host.bone, host.twin if twin is None else twin, host.copies, error, glow=glow, order=order,
+                                limb=host.limb if limb is None else limb, casts=False, solids=[(solid, "neon")])
+
+
+def blend(axis, *stops):
+    """The bones of something that bends. stops: (where along the axis, bone), in order."""
+    at = [s[0] for s in stops]
+
+    def weights(points):
+        spot = points[:, "xyz".index(axis)] if isinstance(axis, str) else axis(points)
+        result = {}
+        for k, (_, bone) in enumerate(stops):
+            level = np.interp(spot, at, [float(i == k) for i in range(len(stops))])
+            result[bone] = result.get(bone, 0.0) + level
+        return result
+    return weights
+
+
+def between(start, end, first, last):
+    """Of a rod that goes from one bone to another."""
+    start, end = np.asarray(start, float), np.asarray(end, float)
+    way = (end - start) / ((end - start) @ (end - start))
+    return blend(lambda p: np.clip((p - start) @ way, 0.0, 1.0), (0.0, first), (1.0, last))
