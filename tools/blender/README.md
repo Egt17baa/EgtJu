@@ -12,14 +12,15 @@ The other Python needs numpy, scipy, pillow, embreex and xatlas. Godot has to be
 
 | File | What it is for |
 | --- | --- |
-| `shapes.py` | The shapes: `loft`, `lathe`, `prism`, `box`, `tube`, `curve`, `ring`, `ball`, `bolt`... `Solid` has `-`, `&`, `\|`, `move`, `turn`, `mirror`. Over a *shell*, a function that gives a shape larger or smaller by some metres: `inlay` (something fitted into it), `gap` and `slab` (cuts between plates), `under` (what is seen at the bottom of them), `bolts` (screws where some lines meet it) and `strokes` (letters). |
-| `model.py` | `Model`: parts, the bones that carry them, and their solids with their coats (`COATS`: white, blue, steel, copper, rubber...). |
+| `shapes.py` | The shapes: `loft`, `lathe`, `prism`, `box`, `tube`, `curve`, `ring`, `ball`, `bolt`... `Solid` has `-`, `&`, `\|`, `move`, `turn`, `mirror`. Over a *shell*, a function that gives a shape larger or smaller by some metres: `inlay` (something fitted into it), `gap` and `slab` (cuts between plates), `under` (what is seen at the bottom of them), `bolts` (screws where some lines meet it) and `strokes` (letters). `facets` is what is left between some planes, `plate` a prism with its edges cut. |
+| `model.py` | `Model`: parts, the bones that carry them, and their solids with their coats (`COATS`: white, blue, steel, copper, rubber...). `Model(scale, coarse)`: how many times larger than a robot it is, for its screws, its edges and what the light reaches; and how much further the game's surface can be from it. |
 | `surface.py` | The coats as materials: rounded edges, chips where it is used, dirt in the corners, uneven shine. |
 | `look.py` | A quick picture of the fine model or of some of its parts, in seconds. |
 | `sets.py` | What can be built, and where it goes. |
 | `build.py` | All the steps, or from one of them on (`--from low`). It runs `model_step.py`, `bake.py` and `save.gd`. |
 | `turntable.gd` | A sheet of the saved mesh from all around, with its levels of detail. |
 | `things/` | The models: only these know about a robot, a crate or a door. |
+| `things/machinery.py` | What the enemies share: armour over a shell (`pad`), hoses, coils, pistons, hubs, stripes of danger, and what is seen where one is torn (`tears`). |
 
 ## How to add a model
 
@@ -36,6 +37,16 @@ The other Python needs numpy, scipy, pillow, embreex and xatlas. Godot has to be
    of its own lamps falls there; `orm_map` is shade, roughness and metal; `normal_map` is as Godot wants it.
 5. `build.py NAME --size 1024 --samples 8`, then the turntable, then the game. The last one, with neither option.
 
+## What breaks
+
+An enemy is also the pieces it falls apart into. Each part says of which one it is (`piece="wing_l"`), and those with `torn=True`
+only exist in them: the edges of the metal, the cables and the bolts that `tears()` puts where two pieces were joined. The pieces wear
+the same textures; `pieces` in `sets.py` says where they are saved, with `torn.gdshader`, and in how many triangles. Many of them lie
+on the floor at once, with no levels of detail.
+
+A limb is what its shader moves by itself, or tells from the rest (`limb=`, in the fourth value of `CUSTOM0`). The orders of its lights
+are in each shader: see `plated.gdshaderinc`.
+
 ## Times
 
 With 4 cores that are also doing other things; the robot has 390 solids, 60 parts and 480 000 faces.
@@ -48,8 +59,10 @@ With 4 cores that are also doing other things; the robot has 390 solids, 60 part
 | bake | 100 s | 8 min |
 | save | 12 s | 30 s |
 
+An enemy, at 1K with 8 samples: 40 s, 15 s, 1 to 3 min and 13 s.
+
 Changing a coat or how it is worn: `--from bake --pictures color,made_of`. Changing only how many triangles a part has, or how
-large it is in the textures: `--from low`.
+large it is in the textures: `--from low`. `--to low` stops there: to see what each part costs.
 
 ## Budgets
 
@@ -69,6 +82,7 @@ large it is in the textures: `--from low`.
 - **A lamp has to be 3 or 4 mm over what is around it.** The rough model has its corners rounded, and a lamp that is lower
   is buried in it: the eyes of the robot were.
 - **What is on one side only leaves its shade on the other one too**, if it is over something with `twin`: the textures are the same.
+- **A part with only `fine` solids has nothing to be baked on.** `model_step.py` says so.
 - **Two solids of the same part must not have a face in the same place.** Make one of them end inside the other one.
 - **A mirror turns triangles inside out.** `Solid.mirror()` and `twin` take care of it; a matrix by hand does not.
 - **Ribs, springs and bellows** are a plain cylinder in the rough model, and ribs in the fine one.

@@ -75,15 +75,73 @@ func _save_meshes() -> void:
 		var material: Material = load(made["material"] as String)
 		var whole: ImporterMesh = _with_details(arrays, material, flags)
 		_save((_with_lamps(whole, arrays, material, flags) if made.has("keeps_lamps") else whole).get_mesh(), made["mesh"] as String)
+		if made.has("pieces"):
+			_save_pieces(made["pieces"] as Dictionary)
 		if made.has("shadow"):
 			arrays[Mesh.ARRAY_INDEX] = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, (made["casting"] as int) * 3)
 			_save(_shadow_of(_with_details(arrays, material, flags), arrays), made["shadow"] as String)
 
 
-## The names of what a mesh can hang from, in order: those of a skin, or the bones of the skeleton of a scene.
+## What it breaks into, each one around its own middle, with the names that Wreckage looks for.
+func _save_pieces(made: Dictionary) -> void:
+	var material: Material = load(made["material"] as String)
+	var library: MeshLibrary = MeshLibrary.new()
+	var total: int = 0
+	for piece: Dictionary in made["list"] as Array:
+		var file: FileAccess = FileAccess.open(_work.path_join(piece["file"] as String), FileAccess.READ)
+		var count: int = piece["points"]
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = file.get_buffer(count * 12).to_vector3_array()
+		arrays[Mesh.ARRAY_NORMAL] = file.get_buffer(count * 12).to_vector3_array()
+		arrays[Mesh.ARRAY_TANGENT] = file.get_buffer(count * 16).to_float32_array()
+		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
+		arrays[Mesh.ARRAY_TEX_UV2] = file.get_buffer(count * 8).to_vector2_array()
+		arrays[Mesh.ARRAY_INDEX] = file.get_buffer((piece["triangles"] as int) * 12).to_int32_array()
+		var mesh: ArrayMesh = _with_fewer(arrays, material, piece["most"] as int)
+		var middle: Array = piece["middle"]
+		var id: int = library.get_item_count()
+		library.create_item(id)
+		library.set_item_name(id, piece["name"] as String)
+		library.set_item_mesh(id, mesh)
+		library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(middle[0] as float, middle[1] as float, middle[2] as float)))
+		var left: float = mesh.surface_get_array_index_len(0) / 3.0
+		total += int(left)
+		print("  %s: %d triangles of %d, %s" % [piece["name"], left, piece["triangles"], mesh.get_aabb().size])
+	print("%s: %d triangles" % [(made["mesh"] as String).get_file(), total])
+	var error: Error = ResourceSaver.save(library, made["mesh"] as String, ResourceSaver.FLAG_COMPRESS)
+	if error != OK:
+		push_error("Could not save %s: %s" % [made["mesh"], error_string(error)])
+
+
+## The same surface with that many triangles at most, or a few more, and with its levels of detail.
+func _with_fewer(arrays: Array, material: Material, most: int) -> ArrayMesh:
+	var whole: ImporterMesh = _with_details(arrays, null, 0)
+	var chosen: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for lod: int in whole.get_surface_lod_count(0):
+		if chosen.size() <= most * 3:
+			break
+		chosen = whole.get_surface_lod_indices(0, lod)
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+	for i: int in chosen:
+		tool.set_normal((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i])
+		tool.set_tangent(Plane(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2], tangents[i * 4 + 3]))
+		tool.set_uv((arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[i])
+		tool.set_uv2((arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)[i])
+		tool.add_vertex((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
+	tool.index()
+	return _with_details(tool.commit_to_arrays(), material, 0).get_mesh()
+
+
+## The names of what a mesh can hang from, in order: those that it says, those of a skin, or the bones of the skeleton of a scene.
 func _binds(made: Dictionary) -> Array[StringName]:
 	var names: Array[StringName] = []
-	if made.has("skin"):
+	if made.has("binds"):
+		for bone: String in made["binds"] as Array:
+			names.append(StringName(bone))
+	elif made.has("skin"):
 		var skin: Skin = load(made["skin"] as String)
 		for i: int in skin.get_bind_count():
 			names.append(skin.get_bind_name(i))

@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from blender import surface  # noqa: E402
 
 PICTURES = ("normal", "color", "made_of", "near", "far", "spill")
-#: From one part to the next one, in metres.
+#: From one part to the next one, in metres. This and what follows, of a thing whose scale is 1: see Model.
 APART = 4.0
 #: How far over the triangles the rays start, and how far they go.
 OVER, REACH = 0.009, 0.024
@@ -96,6 +96,9 @@ def main():
     work, size, samples = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
     wanted = sys.argv[4].split(",") if len(sys.argv) > 4 else PICTURES
     began = time.time()
+    listed = json.loads((work / "low.json").read_text())
+    scale = surface.scale = listed[0]["scale"]
+    apart = APART * scale
     bpy.ops.wm.open_mainfile(filepath=str(work / "fine.blend"))
     # The coats, as they are now: they may have changed since the model was made.
     for name in surface.COATS:
@@ -106,13 +109,12 @@ def main():
     scene.cycles.use_denoising = False
     world = scene.world = bpy.data.worlds.new("world")
     world.use_nodes = True
-    listed = json.loads((work / "low.json").read_text())
     material, image = picture_material(size)
     lows, places = [], {}
     owners = [part for part in listed if not part["neon"]]
     for k, part in enumerate(owners):
         data = np.load(work / part["low"])
-        at = (k * APART, 0.0, 0.0)
+        at = (k * apart, 0.0, 0.0)
         mesh = mesh_of("low", data["points"], data["triangles"], data["normals"], data["uv"])
         mesh.materials.append(material)
         lows.append(thing_of(mesh, at))
@@ -134,7 +136,7 @@ def main():
     low = lows[0]
     bake = scene.render.bake
     bake.margin, bake.margin_type = max(size // 128, 4), "EXTEND"
-    bake.use_selected_to_active, bake.cage_extrusion, bake.max_ray_distance = True, OVER, REACH
+    bake.use_selected_to_active, bake.cage_extrusion, bake.max_ray_distance = True, OVER * scale, REACH * scale
 
     def run(kind, title, count, **more):
         if title not in wanted:
@@ -153,7 +155,7 @@ def main():
     surface.show("made_of")
     run("EMIT", "made_of", max(samples // 2, 4))
     # The shade of what is small, next to it.
-    world.light_settings.distance = 0.06
+    world.light_settings.distance = 0.06 * scale
     run("AO", "near", samples)
     for thing in fine:
         bpy.data.objects.remove(thing)
@@ -165,8 +167,8 @@ def main():
     titles = sorted({part["thing"] for part in listed})
     for part in listed:
         places = dict(np.load(work / (part["low"] + ".places.npz")))
-        # Each thing far from the others: their places are not those that they have in the game.
-        places["moves"] = places["moves"] + [titles.index(part["thing"]) * APART * 5.0, 0.0, 0.0]
+        # Each thing far from the others, and what a tear shows from what it is torn from: their places are not those that they have in the game.
+        places["moves"] = places["moves"] + [(titles.index(part["thing"]) * 2 + part["torn"]) * apart * 3.0, 0.0, 0.0]
         parts.append((part, np.load(work / part["low"]), places))
     glow = lamp_material()
     groups = {}
@@ -194,7 +196,7 @@ def main():
         for thing in groups["again"]:
             thing.data.materials.clear()
             thing.data.materials.append(plain)
-    world.light_settings.distance = 0.35
+    world.light_settings.distance = 0.35 * scale
     run("AO", "far", samples)
     world.node_tree.nodes["Background"].inputs[1].default_value = 0.0
     if "lamps" in groups:

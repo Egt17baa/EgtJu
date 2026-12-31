@@ -52,6 +52,7 @@ def main():
     began = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     made = {thing: build(thing) for thing in things}
+    scale = surface.scale = max(model.scale for model in made.values())
     if which == "fine":
         kept = set()
         for thing, model in made.items():
@@ -71,6 +72,8 @@ def main():
         listed = []
         for thing, model in made.items():
             for part in model.parts.values():
+                if not part.solids:
+                    raise RuntimeError("%s of %s: it only has fine detail, that needs something under it" % (part.name, thing))
                 if part.is_neon:
                     points, triangles = arrays(shapes.together([solid for solid, _ in part.solids]).thing.data)
                 else:
@@ -81,7 +84,7 @@ def main():
                 file = "%s.%s.npz" % (thing, part.name)
                 np.savez(work / file, points=points, triangles=triangles, order=order, weights=np.column_stack(list(weights.values())))
                 listed.append({"thing": thing, "name": part.name, "file": file, "bones": list(weights), "twin": part.twin, "copies": part.copies, "error": part.error,
-                               "share": part.share, "glow": part.glow, "limb": part.limb, "casts": part.casts, "neon": part.is_neon})
+                               "share": part.share, "glow": part.glow, "limb": part.limb, "casts": part.casts, "neon": part.is_neon, "piece": part.piece, "torn": part.torn, "scale": scale})
         (work / "parts.json").write_text(json.dumps(listed))
         print("rough: %d parts" % len(listed))
     print("%s: %.0f s" % (which, time.time() - began))

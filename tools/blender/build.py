@@ -2,7 +2,7 @@
 """Models things with Blender and leaves in assets/ what the game loads: meshes with levels of detail and their textures.
 How to add one, how long each step takes and what to avoid: README.md, next to this.
 
-    python3 tools/blender/build.py SET [--size 1024] [--samples 16] [--from model|low|bake|save] [--pictures color,made_of] [--work DIR]
+    python3 tools/blender/build.py SET [--size 1024] [--samples 16] [--from model|low|bake|save] [--to model|low|bake|save] [--pictures color,made_of] [--work DIR]
 
 It needs numpy, scipy, pillow, embreex and xatlas, Godot, and the module bpy, that is run with BLENDER_PYTHON (the python that
 has it). 1. model: the fine and the rough model (model_step.py). 2. low: the rough one, down to the triangles that it needs, with its
@@ -44,22 +44,27 @@ def rotation(axis, degrees):
 
 
 def places_of(part):
-    """Each time that a part is there: how it is turned, whether that turns it inside out, how it is moved, and its bones, its limb
-    and what is added to its order. The first one is itself."""
+    """Each time that a part is there: how it is turned, whether that turns it inside out, how it is moved, and its bones, its limb,
+    what is added to its order and its piece. The first one is itself."""
     result = []
-    for copy in ({"rename": ("", ""), "move": (0, 0, 0), "turn": ("y", 0.0), "limb": 0, "order": 0.0}, *part["copies"]):
+    for copy in ({"rename": ("", ""), "move": (0, 0, 0), "turn": ("y", 0.0), "limb": 0, "order": 0.0, "piece": ""}, *part["copies"]):
         turn, move = rotation(*copy["turn"]), np.array(copy["move"], float)
         bones = [bone.replace(*copy["rename"]) if copy["rename"][0] else bone for bone in part["bones"]]
         limb = part["limb"] + copy["limb"]
-        result.append((turn, 1, move, bones, limb, copy["order"]))
+        piece = copy["piece"] or part["piece"]
+        result.append((turn, 1, move, bones, limb, copy["order"], piece))
         if part["twin"]:
             flip = np.diag([-1.0, 1.0, 1.0])
-            result.append((flip @ turn, -1, flip @ move, [_other_side(bone) for bone in bones], limb, copy["order"]))
+            result.append((flip @ turn, -1, flip @ move, [_other_side(bone) for bone in bones], limb, copy["order"], _other_side(piece)))
     return result
 
 
-def _other_side(bone):
-    return bone[:-2] + ".R" if bone.endswith(".L") else bone.replace(".L.", ".R.")
+def _other_side(name):
+    """Of a bone or a piece: hand.L, L-Hand and arm_l are at the left."""
+    for left, right in ((".L", ".R"), ("_l", "_r")):
+        if name.endswith(left):
+            return name[:-2] + right
+    return "R-" + name[2:] if name.startswith("L-") else name.replace(".L.", ".R.")
 
 
 def blender(script, *args):
@@ -125,24 +130,25 @@ def make_low(work, size):
         np.savez(work / part["low"], points=points, triangles=triangles, normals=normals, uv=where, order=data["order"][origin], weights=data["weights"][origin])
         places = places_of(part)
         np.savez(work / (part["low"] + ".places.npz"), turns=[p[0] for p in places], flips=[p[1] for p in places], moves=[p[2] for p in places])
-        totals.setdefault(part["thing"], []).append((len(triangles) * len(places), part["name"], len(places)))
+        totals.setdefault(part["thing"] + ", torn" * part["torn"], []).append((len(triangles) * len(places), part["name"], len(places)))
     for thing, counts in totals.items():
         print("%s: %d triangles; %s" % (thing, sum(c[0] for c in counts), ", ".join("%s %d%s" % (name, count, " in %d" % many if many > 1 else "") for count, name, many in sorted(counts, reverse=True))))
     (work / "low.json").write_text(json.dumps(parts))
 
 
 def uncover(parts, shapes, far=0.7, rays=48):
-    """Takes away the triangles that nobody can ever see, because what moves with them is all around."""
+    """Takes away the triangles that nobody can ever see, because what moves with them, and breaks with them, is all around."""
+    far *= parts[0]["scale"]
     around = {}
     for part, (points, triangles, _, _) in zip(parts, shapes):
-        for turn, flip, move, bones, limb, _ in places_of(part):
-            around.setdefault((tuple(bones), limb), []).append((points @ turn.T + move)[triangles[:, ::flip]])
+        for turn, flip, move, bones, limb, _, piece in places_of(part):
+            around.setdefault((tuple(bones), limb, piece, part["torn"]), []).append((points @ turn.T + move)[triangles[:, ::flip]])
     i = np.arange(rays) + 0.5
     up, turned = 1.0 - i / rays, i * 2.399963
     side = np.sqrt(1.0 - up * up)
     for k, (part, (points, triangles, normals, origin)) in enumerate(zip(parts, shapes)):
         scene = rtcore_scene.EmbreeScene()
-        mesh_construction.TriangleMesh(scene, np.concatenate(around[tuple(part["bones"]), part["limb"]]).astype(np.float32))
+        mesh_construction.TriangleMesh(scene, np.concatenate(around[tuple(part["bones"]), part["limb"], part["piece"], part["torn"]]).astype(np.float32))
         corners = points[triangles]
         out = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
         out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-20
@@ -168,8 +174,8 @@ def unwrap(shapes, shares, size):
     options = xatlas.ChartOptions()
     options.max_cost, options.max_iterations = 5.0, 3
     options.normal_deviation_weight, options.roundness_weight, options.straightness_weight = 1.2, 0.02, 3.0
-    low, high, best = size / 20.0, size / 2.0, None
-    for _ in range(9):
+    low, high, best = size / 80.0, size / 2.0, None
+    for _ in range(10):
         pack = xatlas.PackOptions()
         pack.resolution, pack.padding, pack.bilinear = size, max(size // 512, 2), True
         pack.texels_per_unit = (low * high) ** 0.5
@@ -227,16 +233,17 @@ def make_meshes(work, chosen):
     parts = json.loads((work / "low.json").read_text())
     listed = []
     for thing, target in chosen["things"].items():
-        mine = [part for part in parts if part["thing"] == thing]
+        mine = [part for part in parts if part["thing"] == thing and not part["torn"]]
+        torn = [part for part in parts if part["thing"] == thing and part["torn"]]
         # What casts a shadow goes first: see save.gd.
         mine.sort(key=lambda part: not part["casts"])
-        names = sorted({bone for part in mine for place in places_of(part) for bone in place[3]})
+        names = sorted({bone for part in mine + torn for place in places_of(part) for bone in place[3]})
         lamps = []
-        columns, triangles, count, casting = [], [], 0, 0
-        for part in mine:
+        columns, triangles, pieces, count, casting = [], [], [], 0, 0
+        for part in mine + torn:
             data = np.load(work / part["low"])
             if part["neon"]:
-                for turn, _, move, _, _, order in places_of(part):
+                for turn, _, move, _, _, order, _ in places_of(part):
                     lamps.append(np.column_stack([data["points"] @ turn.T + move, data["order"] + order]))
         near = cKDTree(np.concatenate(lamps)[:, :3]) if lamps else None
         orders = np.concatenate(lamps)[:, 3] if lamps else None
@@ -244,7 +251,7 @@ def make_meshes(work, chosen):
             data = np.load(work / part["low"])
             points, tris, normals = data["points"], data["triangles"], data["normals"]
             tangents = _by_point(np.load(work / (part["low"] + ".tangents.npy")), tris, len(points)) if not part["neon"] else _any_tangent(normals)
-            for turn, flip, move, bones, limb, more in places_of(part):
+            for turn, flip, move, bones, limb, more, piece in places_of(part):
                 at = points @ turn.T + move
                 order = data["order"] + more
                 if part["glow"] == 0.0 and near is not None:
@@ -254,12 +261,18 @@ def make_meshes(work, chosen):
                 columns.append((at, normals @ turn.T, np.column_stack([tangents[:, :3] @ turn.T, tangents[:, 3] * flip]), data["uv"] * [1.0, -1.0] + [0.0, 1.0],
                                 np.column_stack([np.full(len(at), part["glow"]), order]), np.column_stack([at, np.full(len(at), limb)]), held, strength))
                 triangles.append(tris[:, ::flip] + count)
+                pieces += [piece] * len(tris)
                 count += len(at)
-            if part["casts"]:
+            if part["casts"] and not part["torn"]:
                 casting = sum(len(t) for t in triangles)
+            if not part["torn"]:
+                whole, whole_count = sum(len(t) for t in triangles), count
         merged = [np.concatenate(column) for column in zip(*columns)]
         # The engine draws the ones that go around clockwise.
         order = np.concatenate(triangles)[:, ::-1]
+        if "pieces" in target:
+            target = {**target, "pieces": {**target["pieces"], "list": break_up(work, thing, merged[:5], order, np.array(pieces), target["pieces"])}}
+        merged, order, count = [column[:whole_count] for column in merged], order[:whole], whole_count
         with open(work / (thing + ".mesh"), "wb") as file:
             for column in merged[:5]:
                 file.write(column.astype(np.float32).tobytes())
@@ -267,6 +280,27 @@ def make_meshes(work, chosen):
             file.write(order.astype(np.int32).tobytes())
         listed.append({"file": thing + ".mesh", "points": count, "triangles": len(order), "casting": casting, "bones": names if names != [""] else [], **target})
     (work / "meshes.json").write_text(json.dumps(listed))
+
+
+def break_up(work, thing, columns, triangles, pieces, wanted):
+    """What it breaks into, each one around its own middle, with the same textures. The engine leaves in them fewer triangles."""
+    listed = []
+    names = sorted(set(pieces) - {""})
+    large = [name for name in names if name not in wanted.get("whole", ())]
+    share = wanted["triangles"] / np.isin(pieces, large).sum()
+    for name in names:
+        mine = triangles[pieces == name]
+        used, back = np.unique(mine, return_inverse=True)
+        points = columns[0][used]
+        middle = (points.min(0) + points.max(0)) / 2.0
+        file = "%s.%s.piece" % (thing, name)
+        with open(work / file, "wb") as out:
+            for column in (points - middle, *(column[used] for column in columns[1:])):
+                out.write(column.astype(np.float32).tobytes())
+            out.write(back.reshape(-1, 3).astype(np.int32).tobytes())
+        listed.append({"name": "%s_%s" % (thing, name), "file": file, "points": len(points), "triangles": len(mine),
+                       "most": int(len(mine) * share) if name in large else len(mine), "middle": middle.tolist()})
+    return listed
 
 
 def _by_point(loops, triangles, count):
@@ -299,6 +333,7 @@ def main():
     parser.add_argument("--size", type=int, default=0)
     parser.add_argument("--samples", type=int, default=16)
     parser.add_argument("--from", dest="first", choices=STEPS, default="model")
+    parser.add_argument("--to", dest="last", choices=STEPS, default="save")
     parser.add_argument("--pictures", default="", help="of the bake, only these ones: see bake.py")
     parser.add_argument("--work", default=os.path.join(tempfile.gettempdir(), "vortice_blender"))
     options = parser.parse_args()
@@ -306,7 +341,7 @@ def main():
     size = options.size or chosen["size"]
     work = Path(options.work) / options.set
     work.mkdir(parents=True, exist_ok=True)
-    for step in STEPS[STEPS.index(options.first):]:
+    for step in STEPS[STEPS.index(options.first):STEPS.index(options.last) + 1]:
         began = time.time()
         if step == "model":
             things = ",".join(chosen["things"])
