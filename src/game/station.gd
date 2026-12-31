@@ -35,7 +35,9 @@ const FROM_WAY: float = 3.5
 ## So much worse than the best one is as good.
 const NEARLY: float = 0.9
 ## Of the good places, how many are compared, by how much of the floor sees them.
-const COMPARED: int = 10
+const COMPARED: int = 6
+## The most places that are looked at: it is done in one tick, on phones too.
+const CANDIDATES: int = 400
 ## The least that has to be left of the floor of the miniboss, which needs much more room.
 const LEAST_FOR_BOSS: float = 0.85
 const WITNESSES: int = 14
@@ -322,7 +324,10 @@ static func choose_spot(ground: WalkGrid, boss_ground: WalkGrid, start: Vector3,
 		ways.append(start)
 		ways.append_array(ground.path(start, way_out))
 	var spots: Array[Dictionary] = []
+	var share: float = minf(float(CANDIDATES) / ground.free_places.size(), 1.0)
 	for at: Vector3 in ground.free_places:
+		if rng.randf() > share:
+			continue
 		var merit: float = minf(_flat(at, start) / FROM_START, _flat(at, middle) / FROM_MIDDLE)
 		for door: Vector3 in entrances:
 			merit = minf(merit, _flat(at, door) / FROM_DOORS)
