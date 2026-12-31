@@ -15,6 +15,7 @@ const CATEGORIAS := {
 const TRAIDORES := ["Sargento Rivas", "Inspectora Duarte", "Comisario Salcedo", "Marcos"]
 
 var fase := "titulo"
+var fase_guardada := "dia"     ## A la que vuelve «Continuar»; puede ir por delante de la visible.
 var dia := 1
 var vidas := 3
 var dinero := 80
@@ -73,11 +74,15 @@ func nueva() -> void:
 
 func ir(nueva_fase: String) -> void:
 	fase = nueva_fase
-	if fase == "titulo":
-		pass
-	else:
-		guardar()
+	if fase != "titulo":
+		comprometer(fase)
 	fase_cambiada.emit(fase)
+
+
+## Guarda ya el resultado, antes de cualquier diálogo: cerrar la app no deshace una captura.
+func comprometer(f: String) -> void:
+	fase_guardada = f
+	guardar()
 
 
 func total_pruebas() -> int:
@@ -113,49 +118,63 @@ func perder_vida() -> bool:
 	if vidas == 0:
 		ruta = "malo"
 		zona_prision = 0
+		comprometer("traicion")
 		return true
 	return false
 
 
-## Cierre del día: lo que no se borró pasa al expediente.
-func cerrar_dia() -> void:
+## Cierre del día: lo que no se borró pasa al expediente. Devuelve y guarda la fase siguiente.
+func cerrar_dia() -> String:
 	for p in pistas:
 		sumar_prueba(p, PESO_PISTA)
 	pistas = []
 	if total_pruebas() >= LIMITE_PRUEBAS:
-		empezar_error()
+		_preparar_error()
 	else:
-		ir("noche")
+		comprometer("noche")
+	return fase_guardada
 
 
 ## Cierre de la noche: cada crimen acerca la investigación, salga bien o mal.
-func cerrar_noche(hubo_crimen: bool) -> void:
+func cerrar_noche(hubo_crimen: bool) -> String:
 	if hubo_crimen:
 		sumar_prueba("patron", 5 + dia * 2)
 	dia += 1
 	if dia > NOCHES_MAX or total_pruebas() >= LIMITE_PRUEBAS:
-		empezar_error()
+		_preparar_error()
 	else:
-		ir("dia")
+		comprometer("dia")
+	return fase_guardada
 
 
-func empezar_error() -> void:
+func _preparar_error() -> void:
 	ruta = "bueno"
 	zona_prision = 0
-	ir("error")
+	comprometer("error")
 
 
 func guardar() -> void:
 	if not persistir:
 		return
-	var f := FileAccess.open(ARCHIVO, FileAccess.WRITE)
+	# se escribe aparte y se renombra: si Android mata la app a medias, queda la copia anterior
+	var f := FileAccess.open(ARCHIVO + ".tmp", FileAccess.WRITE)
 	if f == null:
 		push_warning("No se pudo guardar la partida")
 		return
 	f.store_string(JSON.stringify({
-		"version": 1, "fase": fase, "dia": dia, "vidas": vidas, "dinero": dinero, "victimas": victimas, "pruebas": pruebas,
+		"version": 1, "fase": fase_guardada, "dia": dia, "vidas": vidas, "dinero": dinero, "victimas": victimas, "pruebas": pruebas,
 		"pistas": pistas, "ruta": ruta, "zona_prision": zona_prision, "traidores_muertos": traidores_muertos, "ultimo_barrio": ultimo_barrio,
 	}))
+	f.close()
+	DirAccess.rename_absolute(ARCHIVO + ".tmp", ARCHIVO)
+
+
+## Al llegar a un final ya no hay nada que continuar.
+func terminar() -> void:
+	ruta = ""
+	if persistir and FileAccess.file_exists(ARCHIVO):
+		DirAccess.remove_absolute(ARCHIVO)
+	ir("titulo")
 
 
 func hay_partida() -> bool:

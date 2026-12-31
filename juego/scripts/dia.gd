@@ -158,12 +158,14 @@ func pillado(_por: Node3D) -> void:
 		return
 	terminado = true
 	Sonido.tocar("alerta")
+	var ultima := Juego.perder_vida()
+	var sigue := "traicion" if ultima else Juego.cerrar_dia()
 	await UI.conversar([["Agente", "¡Eh! ¿Qué estás haciendo con eso? Eso es una prueba."], ["Tú", "(Piensa. Rápido.)"]])
-	if Juego.perder_vida():
+	if ultima:
 		Juego.ir("traicion")
 		return
 	await UI.decir("", "Convences al agente de que era un error de protocolo. No te cree del todo. Te quedan %d vidas." % Juego.vidas)
-	Juego.cerrar_dia()
+	Juego.ir(sigue)
 
 
 var terminado := false
@@ -175,4 +177,4 @@ func _a_casa() -> void:
 	terminado = true
 	if not Juego.pistas.is_empty():
 		await UI.decir("Tú", "(He dejado pistas ahí fuera. Mañana estarán en el expediente.)")
-	Juego.cerrar_dia()
+	Juego.ir(Juego.cerrar_dia())

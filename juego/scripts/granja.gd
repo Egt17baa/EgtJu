@@ -84,5 +84,4 @@ func _vida() -> void:
 		["Tú", "(Son patatas pequeñas y feas. Son lo primero que he hecho crecer.)"],
 		["", "No es redención. Los muertos siguen muertos y tú sigues debiéndoles una vida entera. Pero mañana hay que regar, y nadie más tendrá que tenerte miedo."],
 		["", "FINAL BUENO: TIERRA"]])
-	Juego.ruta = ""
-	Juego.ir("titulo")
+	Juego.terminar()

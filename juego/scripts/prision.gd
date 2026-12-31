@@ -55,8 +55,7 @@ func _ready() -> void:
 		add_child(to)
 		obstaculo(to.position, 3, 3, 10)
 	for k in 17:
-		if k != 11:
-			_verja(Vector3(40, 0, -32 + k * 4), true)
+		_verja(Vector3(40, 0, -32 + k * 4), true)
 	for p in [Vector3(-27, 3.5, 24), Vector3(-27, 3.5, -8), Vector3(-7, 3.5, 14), Vector3(-7, 3.5, -18), Vector3(20, 6, 0)]:
 		var l := OmniLight3D.new()
 		l.position = p
@@ -163,6 +162,7 @@ func _foco(origen: Vector3, centro_f: Vector3, rx: float, rz: float, v: float, f
 
 
 func _vigilancia() -> void:
+	t = 0.0
 	for g in guardias:
 		g.queue_free()
 	guardias.clear()
@@ -184,8 +184,8 @@ func _vigilancia() -> void:
 			_guardia([Vector3(10, 0, 10), Vector3(36, 0, 14)], 12.0, 1.5, 2.0)
 			_guardia([Vector3(36, 0, -10), Vector3(9, 0, -8)], 12.0, 1.5, 2.0)
 			_guardia([Vector3(20, 0, -29), Vector3(29, 0, -20), Vector3(27, 0, -29)], 9.0, 2.5, 1.5)
-			_foco(Vector3(36, 9.5, -30), Vector3(22, 0, -10), 12, 12, .42, 0.0)
-			_foco(Vector3(36, 9.5, 30), Vector3(23, 0, 14), 13, 11, .5, 2.0)
+			_foco(Vector3(36, 9.5, -30), Vector3(22, 0, -10), 11, 12, .42, 0.0)
+			_foco(Vector3(36, 9.5, 30), Vector3(24, 0, 14), 10, 11, .5, 2.0)
 
 
 func _fuga() -> void:

@@ -60,6 +60,9 @@ func _input(e: InputEvent) -> void:
 			dedos.erase(e.index)
 	elif e is InputEventScreenDrag:
 		var l: InputEventScreenDrag = make_input_local(e)
+		if dedo_mover < 0 and not dedos.has(e.index) and l.position.x < size.x * .42:
+			dedo_mover = e.index   # el dedo seguía apoyado al cerrarse un diálogo
+			origen = l.position
 		if e.index == dedo_mover:
 			actual = l.position
 			Juego.mover = ((actual - origen) / 75.0).limit_length(1.0)

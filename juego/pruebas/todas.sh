@@ -13,5 +13,8 @@ for m in bueno malo dia prision andar calle; do
   sed -i "/RID allocations/d" "$S/$m.log"
   if grep -q "ERROR" "$S/$m.log"; then r=1; grep -A2 ERROR "$S/$m.log" | sort | uniq -c | sort -rn | head -12; fi
 done
-timeout 60 godot --headless --fixed-fps 60 --path . pruebas/toques.tscn 2>&1 | grep -E "RESULTADO|  FALLO" || r=1
+for m in toques reglas; do
+  timeout 100 godot --headless --fixed-fps 60 --path . pruebas/$m.tscn > "$S/$m.log" 2>&1 || r=1
+  grep -E "RESULTADO|  FALLO|SCRIPT ERROR" -A1 "$S/$m.log" || r=1
+done
 echo "registros en $S"; exit $r

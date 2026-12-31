@@ -96,7 +96,9 @@ func paso_directo(a: Vector3, b: Vector3) -> bool:
 
 
 func linea_libre(ojo: Vector3) -> bool:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojo, jugador.global_position + Vector3.UP * (0.7 if jugador.agachado else 1.4), 1)).is_empty()
+	var q := PhysicsRayQueryParameters3D.create(ojo, jugador.global_position + Vector3.UP * (0.7 if jugador.agachado else 1.4), 1)
+	q.hit_from_inside = true   # nadie ve desde dentro de una pared
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 ## 0 si no ve al jugador; si lo ve, más cuanto más cerca esté.
@@ -170,6 +172,10 @@ func grabado_por(_c: CamaraSeg) -> void:
 	pass
 
 
+func cuerpo_soltado() -> void:
+	pass
+
+
 func puede_subir(_c: Coche) -> bool:
 	return true
 
@@ -177,6 +183,8 @@ func puede_subir(_c: Coche) -> bool:
 func meter_en_maletero(c: Coche) -> void:
 	var n := jugador.quitar_carga()
 	c.cuerpo = n
+	c.ruta.clear()
+	c.rapidez = 0.0
 	n.reparent(c, false)
 	n.visible = false
 	Sonido.tocar("golpe", -10.0)

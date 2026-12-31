@@ -198,6 +198,8 @@ func _barra(b: ProgressBar, c: Color) -> void:
 
 
 func limpiar() -> void:
+	if pausa:
+		alternar_pausa()
 	hud.visible = false
 	panel.visible = false
 	menu.visible = false
@@ -300,7 +302,7 @@ func elegir(titulo: String, opciones: Array, detalle := "") -> int:
 
 func _input(e: InputEvent) -> void:
 	if en_dialogo and pausa == null:
-		var si: bool = e.is_action_pressed("accion") or e.is_action_pressed("ui_accept") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)
+		var si: bool = e.is_action_pressed("accion") or e.is_action_pressed("ui_accept") or (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and e.device != InputEvent.DEVICE_ID_EMULATION)
 		if si:
 			get_viewport().set_input_as_handled()
 			if lb_texto.visible_ratio < 1.0:
@@ -402,6 +404,8 @@ func _process(dt: float) -> void:
 	var hint := ""
 	if q:
 		hint = q.texto if es_tactil else ("[E] " + ("Mantén: " if q.duracion > 0.0 else "") + q.texto)
+	if j.carga and hint == "":
+		hint = "SIGILO: soltar el cuerpo" if es_tactil else "[C] Soltar el cuerpo"
 	var c := j.coche_cercano() if j.coche == null and j.carga == null else null
 	tactil.con_coche = c != null or j.coche != null
 	if not es_tactil and c and hint == "":

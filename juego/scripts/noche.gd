@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-extends Ciudad
+class_name Noche extends Ciudad
 ## Caza nocturna: elegir objetivo, seguirlo, actuar sin testigos y deshacerse del cuerpo.
 
 const EXPEDIENTES := [
@@ -138,7 +138,6 @@ func _matar(q: Punto) -> void:
 	objetivo_npc.add_child(c)
 	c.condicion = func() -> bool: return jugador.carga == null
 	c.usado.connect(func() -> void:
-		c.queue_free()
 		jugador.coger(objetivo_npc)
 		_ir_a_verter())
 	fijar_objetivo("Recoge el cuerpo (o huye a casa y déjalo)", objetivo_npc)
@@ -149,7 +148,7 @@ func _matar(q: Punto) -> void:
 
 
 func _ir_a_verter() -> void:
-	for s in [[PUERTO, Vector3(0, 0, 0), "Hundirlo en el puerto"], [BOSQUE, Vector3(0, 0, 0), "Enterrarlo en el pinar"], [OBRA, Vector3(0, 0, 0), "Ocultarlo en la obra"]]:
+	for s in ([] if not vertederos.is_empty() else [[PUERTO, Vector3(0, 0, 0), "Hundirlo en el puerto"], [BOSQUE, Vector3(0, 0, 0), "Enterrarlo en el pinar"], [OBRA, Vector3(0, 0, 0), "Ocultarlo en la obra"]]):
 		var q := poner_punto(Punto.crear(s[2], 6.0, 2.5), centro(s[0]) + s[1])
 		q.ilegal = true
 		q.en_coche = true
@@ -161,6 +160,10 @@ func _ir_a_verter() -> void:
 		if q.global_position.distance_to(jugador.global_position) < cerca.global_position.distance_to(jugador.global_position):
 			cerca = q
 	fijar_objetivo("Mételo en un maletero y deshazte de él", cerca)
+
+
+func cuerpo_soltado() -> void:
+	fijar_objetivo("Recoge el cuerpo (o huye a casa y déjalo)", objetivo_npc)
 
 
 func _tiene_cuerpo(q: Punto) -> bool:
@@ -200,8 +203,9 @@ func _fin() -> void:
 		Juego.agregar_pista("cuerpo")
 		Juego.sumar_prueba("cuerpo", 6)
 	Sonido.tocar("exito", -6.0)
+	var sigue := Juego.cerrar_noche(true)
 	await UI.decir("Tú", "(Ducha. Lavadora. Dos horas de sueño. Luego, la placa.)")
-	Juego.cerrar_noche(true)
+	Juego.ir(sigue)
 
 
 func es_sospechoso(n: Npc) -> bool:
@@ -269,10 +273,12 @@ func pillado(_por: Node3D) -> void:
 	Sonido.tocar("alerta")
 	if muerto and not resuelto:
 		Juego.agregar_pista("cuerpo")
-	if Juego.perder_vida():
+	var ultima := Juego.perder_vida()
+	var sigue := "traicion" if ultima else Juego.cerrar_noche(muerto)
+	if ultima:
 		await UI.decir("Policía", "¡Quieto! Quítate la capucha. Despacio.")
 		Juego.ir("traicion")
 		return
 	await UI.conversar([["Policía", "¡Quieto! ¡Las manos donde pueda verlas!"],
 		["", ["Te revuelves y escapas por los tejados, pero ahora conocen tu altura y tu voz.", "Un forcejeo, un disparo al aire, un callejón. Escapas con un rasguño y sin margen."][clampi(2 - Juego.vidas, 0, 1)] + " Vidas restantes: %d." % Juego.vidas]])
-	Juego.cerrar_noche(muerto)
+	Juego.ir(sigue)

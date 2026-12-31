@@ -48,7 +48,7 @@ static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) 
 	c.maletero.ilegal = true
 	c.maletero.position.z = 2.0
 	c.add_child(c.maletero)
-	c.maletero.condicion = func() -> bool: return n.jugador.carga != null and c.cuerpo == null
+	c.maletero.condicion = func() -> bool: return n.jugador.carga != null and c.cuerpo == null and absf(c.rapidez) < 1.5
 	c.maletero.usado.connect(func() -> void: n.meter_en_maletero(c))
 	c.motor.stream = Sonido.pista("motor", true)
 	c.motor.unit_size = 5.0

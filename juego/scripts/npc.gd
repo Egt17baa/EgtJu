@@ -20,6 +20,7 @@ var rapidez := 1.0             ## Velocidad a la que se llena la alerta.
 var persigue := false
 var huye := false
 var investiga := Vector3.INF
+var t_investiga := 0.0
 var sin_ver := 0.0
 var muerto := false
 var quieto := false
@@ -79,8 +80,10 @@ func morir() -> void:
 
 func investigar(pos: Vector3) -> void:
 	if not muerto and not persigue:
+		if investiga == Vector3.INF:
+			t_investiga = 0.0
+			recalcular = 0.0
 		investiga = pos
-		recalcular = 0.0
 
 
 func _physics_process(dt: float) -> void:
@@ -105,15 +108,21 @@ func _physics_process(dt: float) -> void:
 		_seguir(vel_carrera, dt)
 	elif investiga != Vector3.INF:
 		_ir_a(investiga, 3.2, dt, 1.0)
-		if global_position.distance_to(investiga) < 2.0:
+		t_investiga += dt
+		var sin_paso := i_camino >= camino.size() and not nivel.paso_directo(global_position, investiga)
+		if global_position.distance_to(investiga) < 2.0 or t_investiga > 14.0 or sin_paso:
 			investiga = Vector3.INF
+			recalcular = 0.0
 			espera = 2.5
 	elif espera > 0.0:
 		espera -= dt
 		if vigila:
 			rotate_y(sin(espera * 2.0) * dt * 0.9)
 	elif not ruta.is_empty() and not quieto:
-		if _hacia(ruta[i_ruta], vel, dt):
+		# un vigilante que se ha salido de su ronda vuelve por la calle, no a través de los edificios
+		if vigila and not nivel.paso_directo(global_position, ruta[i_ruta]):
+			_ir_a(ruta[i_ruta], vel, dt, 1.0)
+		elif _hacia(ruta[i_ruta], vel, dt):
 			i_ruta = (i_ruta + 1) % ruta.size()
 			espera = pausa_ruta
 	_apartarse(jug, dt)
@@ -142,6 +151,7 @@ func _mirar(dt: float, jug: Jugador, d: float) -> void:
 				persigue = false
 				alerta = 0.5
 				espera = 2.0
+				recalcular = 0.0
 				investiga = Vector3.INF
 	elif visto > 0.0:
 		alerta = minf(alerta + visto * rapidez * dt, 1.0)

@@ -106,7 +106,10 @@ func _physics_process(dt: float) -> void:
 
 func _andar(dt: float) -> void:
 	if Input.is_action_just_pressed("agachar"):
-		agachado = not agachado
+		if carga:
+			soltar_cuerpo()
+		else:
+			agachado = not agachado
 	var e := entrada()
 	var dir := Vector3(e.x, 0, e.y).rotated(Vector3.UP, guinada)
 	var corre := Input.is_action_pressed("correr") and e.length() > 0.3 and not agotado and carga == null
@@ -211,6 +214,7 @@ func bajar() -> void:
 			forma.disabled = false
 			figura.visible = true
 			return
+	UI.aviso("Aquí no puedes abrir la puerta.")
 
 
 func coger(n: Npc) -> void:
@@ -220,6 +224,15 @@ func coger(n: Npc) -> void:
 	n.position = Vector3(0, 1.0, -0.45)
 	n.rotation = Vector3(0, PI / 2, 0)
 	n.figura.position = Vector3(0, 0, 0.9)
+
+
+func soltar_cuerpo() -> void:
+	var n := quitar_carga()
+	n.reparent(nivel, false)
+	n.position = global_position
+	n.rotation = Vector3.ZERO
+	n.figura.position = Vector3(0, .16, 0)
+	nivel.cuerpo_soltado()
 
 
 func quitar_carga() -> Npc:

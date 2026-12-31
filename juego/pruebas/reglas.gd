@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+extends Node
+## Comprueba casos concretos que las partidas automáticas no cubren.
+## Uso: godot --headless --fixed-fps 60 --path juego pruebas/reglas.tscn
+## Usa el archivo de guardado real, así que lo aparta y lo repone al terminar.
+
+var mal := 0
+var m: Node
+
+
+func _comprobar(que: String, ok: bool) -> void:
+	print("  ", "ok   " if ok else "FALLO", " ", que)
+	mal += 0 if ok else 1
+
+
+func _f(n: int) -> void:
+	for k in n:
+		await get_tree().physics_frame
+
+
+func _abrir(fase: String) -> Nivel:
+	Juego.bloqueado = false
+	Juego.ir(fase)
+	await _f(40)
+	return m.nivel
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var copia := ""
+	if FileAccess.file_exists(Juego.ARCHIVO):
+		copia = FileAccess.get_file_as_string(Juego.ARCHIVO)
+	UI.automatico = true
+	m = load("res://main.tscn").instantiate()
+	add_child(m)
+	await _f(20)
+	await _guardado()
+	await _patrullas()
+	await _cuerpo()
+	await _prision()
+	if copia != "":
+		FileAccess.open(Juego.ARCHIVO, FileAccess.WRITE).store_string(copia)
+	else:
+		DirAccess.remove_absolute(Juego.ARCHIVO)
+	print("RESULTADO reglas ", "OK" if mal == 0 else "FALLO")
+	get_tree().quit(mal)
+
+
+func _guardado() -> void:
+	Juego.nueva()
+	await _f(40)
+	var n: Noche = await _abrir("noche")
+	UI.automatico = false      # el diálogo de captura queda abierto, como si se cerrara la app ahí
+	n.pillado(null)
+	await _f(5)
+	var d := Juego._leer()
+	_comprobar("cerrar la app al ser capturado no devuelve la vida", int(d.vidas) == 2 and d.fase == "dia")
+	UI.automatico = true
+	while Juego.fase == "noche":
+		UI.seguir.emit()
+		await _f(2)
+	await _f(40)
+	Juego.vidas = 1
+	n = await _abrir("noche")
+	n.pillado(null)
+	d = Juego._leer()
+	_comprobar("la tercera captura guarda la traición", d.fase == "traicion" and int(d.vidas) == 0)
+	await _f(60)
+	Juego.terminar()
+	await _f(20)
+	_comprobar("tras un final no queda partida que continuar", not Juego.hay_partida())
+	Juego.nueva()
+	await _f(20)
+
+
+func _patrullas() -> void:
+	var n: Noche = await _abrir("noche")
+	n.jugador.global_position = Vector3(0, 0, 250)
+	var c := Ciudad.centro(Vector2i(6, 3))
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = 0.0
+	var g := n.patrulla(Vector2i(6, 3), 0)
+	g.vigilar(0.0, .5, 1.0)
+	await _f(2)
+	g.investigar(c + Vector3(19, 0, 19))
+	var dentro := 0
+	for k in 60 * 45:
+		await get_tree().physics_frame
+		for r in n.bloques:
+			if r.grow(-0.4).has_point(Vector2(g.global_position.x, g.global_position.z)):
+				dentro += 1
+	_comprobar("la patrulla no atraviesa edificios (%d fotogramas)" % dentro, dentro == 0)
+	_comprobar("la patrulla retoma la ronda", g.investiga == Vector3.INF and g.velocidad_real > 0.5 or g.espera > 0.0)
+	g.investigar(c + Vector3(9.5, 0, 9.5))   # dentro de un edificio: inalcanzable
+	await _f(60 * 20)
+	_comprobar("no se congela si no puede llegar", g.investiga == Vector3.INF)
+	g.vigilar(14.0, .5, 1.0)
+	n.jugador.global_position = c + Vector3(0, 0, 9)   # callejón
+	g.global_position = c + Vector3(0, 0, 19)
+	g.persigue = true
+	var cerca := 99.0
+	for k in 60 * 6:
+		await get_tree().physics_frame
+		if not is_instance_valid(g):
+			break
+		cerca = minf(cerca, g.global_position.distance_to(Vector3(c.x, 0, c.z + 9)))
+	_comprobar("un callejón no es refugio (%.1f m)" % cerca, cerca < 2.0)
+	await _f(60)
+
+
+func _cuerpo() -> void:
+	Juego.vidas = 3
+	var n: Noche = await _abrir("noche")
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = 0.0
+	var j := n.jugador
+	n.objetivo_npc.quieto = true
+	j.global_position = n.objetivo_npc.global_position + Vector3(1, 0, 0)
+	for q in n.objetivo_npc.get_children():
+		if q is Punto:
+			q.usar()
+	await _f(10)
+	for q in n.objetivo_npc.get_children():
+		if q is Punto and not q.is_queued_for_deletion():
+			q.usar()
+	await _f(5)
+	_comprobar("se carga el cuerpo", j.carga == n.objetivo_npc and n.vertederos.size() == 3)
+	j.soltar_cuerpo()
+	await _f(5)
+	_comprobar("se puede soltar e irse a casa", j.carga == null and n.casa.disponible(j) and n.objetivo_npc.global_position.distance_to(j.global_position) < 1.0)
+	j.coger(n.objetivo_npc)
+	n._ir_a_verter()
+	_comprobar("volver a cargarlo no duplica los vertederos", n.vertederos.size() == 3)
+
+
+func _prision() -> void:
+	Juego.ruta = "bueno"
+	Juego.zona_prision = 0
+	var n: Nivel = await _abrir("prision")
+	var p := n.jugador.global_position
+	_comprobar("se empieza dentro de la celda", p.z > 21.6 and p.z < 26.4 and p.x < -33.0)
+	n.jugador.global_position = Vector3(38, 0, 12)
+	Juego.mover = Vector2(1, 0)
+	n.jugador.guinada = 0.0
+	await _f(120)
+	Juego.mover = Vector2.ZERO
+	_comprobar("la valla está entera", n.jugador.global_position.x < 40.0)

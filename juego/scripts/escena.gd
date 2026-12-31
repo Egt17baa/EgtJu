@@ -208,5 +208,4 @@ func _fin_malo() -> void:
 		["Noticias", "Las policías de treinta países coordinan la mayor búsqueda de la historia. El sospechoso fue uno de los suyos."],
 		["", "Empezaste matando a quien escapaba de la ley. Terminaste matando a quien la llevaba puesta. En el espejo ya no queda nadie a quien hacer justicia."],
 		["", "Nunca hay un último nombre.\n\nFINAL MALO: LA LISTA INFINITA"]])
-	Juego.ruta = ""
-	Juego.ir("titulo")
+	Juego.terminar()
