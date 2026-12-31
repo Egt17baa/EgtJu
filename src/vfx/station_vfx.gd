@@ -119,6 +119,7 @@ func _mouth() -> Vector3:
 	return station.generator.global_transform * (Generator.MOUTH + Generator.OUT * 0.25)
 
 
+## Behind the loading screen, as VfxDirector does with the rest: the first time that a shader is drawn takes long.
 func _draw_once() -> void:
 	var at: Vector3 = session.player.global_position + Vector3(0.0, 2.0, -6.0)
 	_sample = Generator.new()
@@ -129,6 +130,11 @@ func _draw_once() -> void:
 	(arcs.next() as StationArc).play(at, at + Vector3.RIGHT)
 	(waves.next() as StationWave).play(at + Vector3.DOWN, 1.0, 1.0, CYAN, 9.0)
 	(drops.next() as StationDrop).play(at + Vector3.DOWN, 1.0, 0.1)
+	(sparks.next() as Explosion).play_sparks(at, Vector3.UP, 1.0, PALE)
+	# They stay as they are until it ends, however long the first frames take.
+	for pool: EffectPool in [arcs, sparks, waves, drops] as Array[EffectPool]:
+		for effect: Effect in pool.items:
+			effect.set_process(false)
 	motes.flow(true, at, at + Vector3.LEFT, 1.0)
 	weight.show()
 	weight.multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, at))

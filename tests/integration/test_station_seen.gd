@@ -173,6 +173,37 @@ func test_where_it_is_is_said_when_there_is_scrap_for_it() -> void:
 	await _teardown()
 
 
+## What is drawn for the first time stutters: all of it is, behind the loading screen, however long that takes.
+func test_everything_is_drawn_while_loading() -> void:
+	_open()
+	var vfx: VfxDirector = _main.get_node("World/Vfx")
+	_seen = _main.get_node("World/StationVfx")
+	var missing: Array[String] = []
+	for folder: String in ["res://src/vfx/", "res://src/game/"]:
+		for file: String in DirAccess.get_files_at(folder):
+			if file.get_extension() == "gdshader" and (file.begins_with("station_") or file.begins_with("generator")):
+				missing.append(folder + file)
+	check(missing.size() >= 8, "%s" % [missing])
+	for frame: int in 3:
+		check(not vfx.is_warm, "still loading")
+		# A first start: a frame may take many seconds there.
+		for effect: Node in _seen.get_children().filter(func(one: Node) -> bool: return one.is_processing()):
+			effect.call("_process", 5.0)
+		var left: Array[String] = missing.duplicate()
+		for material: Material in _drawn_by(_seen):
+			if material is ShaderMaterial:
+				left.erase((material as ShaderMaterial).shader.resource_path)
+		check(left.is_empty(), "frame %d: without %s" % [frame, left])
+		for pool: EffectPool in [_seen.arcs, _seen.waves, _seen.drops, _seen.sparks] as Array[EffectPool]:
+			check(pool.playing() > 0, "frame %d: every kind of effect" % frame)
+		await tree.process_frame
+	while not _main.get("is_loaded"):
+		await tree.process_frame
+	await _ticks(2)
+	check_eq(_drawn_by(_seen).size(), 0, "nothing of it is left")
+	await _teardown()
+
+
 # ---- What is heard
 
 func test_feeding_is_heard_to_rise() -> void:
@@ -292,6 +323,21 @@ func test_what_is_being_fed_is_not_launched_by_itself() -> void:
 
 
 # ---- Helpers
+
+func _drawn_by(who: Node) -> Array[Material]:
+	var found: Array[Material] = []
+	for node: Node in who.find_children("*", "GeometryInstance3D", true, false):
+		var part: GeometryInstance3D = node as GeometryInstance3D
+		if not part.is_visible_in_tree():
+			continue
+		var mesh: Mesh = (part as MeshInstance3D).mesh if part is MeshInstance3D else (part as MultiMeshInstance3D).multimesh.mesh
+		if part.material_override != null:
+			found.append(part.material_override)
+			continue
+		for i: int in mesh.get_surface_count():
+			found.append(mesh.surface_get_material(i))
+	return found
+
 
 func _begin(place: StringName) -> void:
 	await _setup(place)

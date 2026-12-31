@@ -71,7 +71,8 @@ func _go_in(through: GoalMark) -> void:
 		return _endless.crossing != EndlessDirector.Crossing.NONE, 200)
 
 
-func _setup(first: StringName = &"reactor") -> void:
+## The game, still behind the loading screen.
+func _open() -> void:
 	_heard.clear()
 	_fed.clear()
 	_settings = Settings.data
@@ -83,6 +84,10 @@ func _setup(first: StringName = &"reactor") -> void:
 	_session = _main.get_node("World/GameSession")
 	_session.record_path = RECORD_PATH % [OS.get_process_id(), ""]
 	tree.root.add_child(_main)
+
+
+func _setup(first: StringName = &"reactor") -> void:
+	_open()
 	while not _main.get("is_loaded"):
 		await tree.process_frame
 	_player = _main.get_node("World/Player")
