@@ -70,7 +70,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = randi()
 	ui.name = "Story"
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

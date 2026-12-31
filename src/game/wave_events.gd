@@ -71,7 +71,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = randi()
 	session.wave_started.connect(_on_wave_started)
 	session.wave_cleared.connect(func(_wave: int) -> void: finish())
 	session.restarted.connect(finish.bind(true))

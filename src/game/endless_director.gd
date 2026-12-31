@@ -122,7 +122,7 @@ var _offer_in: float = 0.0
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = randi()
 	menu.is_endless = true
 	menu.chosen.connect(_on_chosen)
 	events.session = session

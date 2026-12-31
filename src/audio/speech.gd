@@ -73,7 +73,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = randi()
 	for i: int in PLAYERS:
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
 		player.bus = AudioMix.VOICE

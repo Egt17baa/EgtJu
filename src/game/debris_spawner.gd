@@ -34,7 +34,7 @@ var _check_time: float = 0.0
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = randi()
 	# Internal: all the other children are pieces.
 	add_child(DebrisView.new(), false, Node.INTERNAL_MODE_BACK)
 	_refill(0.0)

@@ -94,7 +94,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = randi()
 	add_child(_goal)
 	session.struck.connect(_on_struck)
 	set_physics_process(false)

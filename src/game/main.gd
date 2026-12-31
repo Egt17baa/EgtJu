@@ -100,6 +100,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	Settings.is_paced = false
 	Settings.is_still = false
+	Settings.view_share = 1.0
 
 
 func _physics_process(delta: float) -> void:

@@ -155,7 +155,7 @@ var _supply_time: float = 0.0
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = randi()
 	load_record()
 	vortex.target_provider = _targets
 	vortex.launched.connect(_on_launched)
