@@ -50,6 +50,7 @@ var burden: float = 1.0
 var grip: float = 1.0
 ## The same, of something large that comes down on them: how fast it pushes them out, over the floor.
 var swept: Vector3 = Vector3.ZERO
+var _is_contact_seen: bool = true
 ## Where the player looks, in radians. Yaw 0 is -Z, and grows to the left.
 var look_yaw: float = 0.0
 var look_pitch: float = START_PITCH
@@ -121,7 +122,10 @@ func _shed_field() -> void:
 
 ## In the air there is nothing under their feet.
 func _show_contact() -> void:
-	_contact.scale = Vector3(CONTACT_SIZE.x, 1.0, CONTACT_SIZE.y) * (1.0 if is_on_floor() and not is_carried else 0.01)
+	var is_seen: bool = is_on_floor() and not is_carried
+	if is_seen != _is_contact_seen:
+		_is_contact_seen = is_seen
+		_contact.scale = Vector3(CONTACT_SIZE.x, 1.0, CONTACT_SIZE.y) * (1.0 if is_seen else 0.01)
 
 
 ## Moves the player at once, without sweeping across the space in between.

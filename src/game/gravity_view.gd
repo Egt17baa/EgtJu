@@ -22,6 +22,10 @@ class Beam:
 	var strength: float = 1.0
 	var warning: float = 0.0
 	var is_on: bool = true
+	## The last that was drawn, and where in the list.
+	var shown_at: Vector3 = Vector3.INF
+	var shown_state: Color = Color.BLACK
+	var shown_index: int = -1
 
 
 static var _beams: Array[Beam] = []
@@ -79,14 +83,20 @@ func _process(delta: float) -> void:
 		if shown >= MOST:
 			break
 		var state: Color = Color(beam.look, beam.strength, beam.warning, 1.0 if beam.is_on else 0.0)
+		var index: int = shown
+		shown += 1
+		if beam.shown_index == index and beam.shown_at == beam.at and beam.shown_state == state:
+			continue
+		beam.shown_index = index
+		beam.shown_at = beam.at
+		beam.shown_state = state
 		# One that does not work has no column.
 		var high: float = beam.height if beam.strength > 0.0 or beam.warning > 0.0 else 0.0
-		_columns.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3(beam.radius, maxf(high, 0.001), beam.radius)), beam.at + Vector3.UP * high / 2.0))
+		_columns.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3(beam.radius, maxf(high, 0.001), beam.radius)), beam.at + Vector3.UP * high / 2.0))
 		var wide: float = beam.floor_radius * FLOOR_ROOM
-		_floors.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3(wide, 1.0, wide)), beam.at + Vector3.UP * StrikeZone.HEIGHT))
-		_columns.set_instance_custom_data(shown, state)
-		_floors.set_instance_custom_data(shown, state)
-		shown += 1
+		_floors.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3(wide, 1.0, wide)), beam.at + Vector3.UP * StrikeZone.HEIGHT))
+		_columns.set_instance_custom_data(index, state)
+		_floors.set_instance_custom_data(index, state)
 	_columns.visible_instance_count = shown
 	_floors.visible_instance_count = shown
 	visible = shown > 0

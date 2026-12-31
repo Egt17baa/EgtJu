@@ -12,9 +12,13 @@ signal turned(zone: GravityZone, is_on: bool)
 signal felt(zone: GravityZone, at: Vector3)
 
 ## Loose pieces that hang in it at most, and from how much further than its edge it draws them, in m/s.
-const STORE: int = 7
+const STORE: int = 5
 const DRAWN_FROM: float = 4.5
 const DRAWN_SPEED: float = 1.9
+## How often it looks for the pieces around it.
+const LOOK_TICKS: int = 6
+## Of what lies on the floor, in m/s, squared.
+const STILL_SQUARED: float = 0.04
 const LOWEST_PIECE: float = 1.3
 ## Where it leaves the player and the enemies: in a LIFT, this far from its top; in ZERO, so high.
 const HEAD: float = 1.9
@@ -42,6 +46,9 @@ var is_on: bool = false
 var _beam: GravityView.Beam
 var _is_told: bool = false
 var _has_player: bool = false
+## Instances, since they may be gone.
+var _near: PackedInt64Array = []
+var _next_look: int = 0
 
 
 func _init(of_kind: GravityField.Kind = GravityField.Kind.LIFT, wide: float = 2.2, high: float = 6.0, when: GravityBeat = GravityBeat.new()) -> void:
@@ -138,23 +145,25 @@ func _move_enemies(_delta: float) -> void:
 
 
 func _move_pieces() -> void:
-	var held: int = 0
 	var now: int = Engine.get_physics_frames()
-	for piece: Debris in Debris.active:
+	if kind == GravityField.Kind.HEAVY:
+		_press_pieces(now)
+		return
+	if now >= _next_look:
+		_next_look = now + LOOK_TICKS
+		_near.clear()
+		for piece: Debris in Debris.active:
+			if flat_distance(piece.global_position) <= radius + DRAWN_FROM + 0.5:
+				_near.append(piece.get_instance_id())
+	var held: int = 0
+	for id: int in _near:
+		var piece: Debris = instance_from_id(id) as Debris
+		# The vortex is stronger.
+		if piece == null or piece.state != Debris.State.LOOSE or now - piece.pulled_tick < 3 or not piece.is_inside_tree():
+			continue
 		var at: Vector3 = piece.global_position
 		var away: float = flat_distance(at)
 		if away > radius + DRAWN_FROM or at.y > global_position.y + height + 0.5 or at.y < global_position.y - 0.5:
-			continue
-		if piece.state == Debris.State.LAUNCHED:
-			if kind == GravityField.Kind.HEAVY and away <= radius and not piece.is_pressed:
-				_press(piece)
-			continue
-		# The vortex is stronger.
-		if piece.state != Debris.State.LOOSE or now - piece.pulled_tick < 3:
-			continue
-		if kind == GravityField.Kind.HEAVY:
-			if away <= radius:
-				piece.apply_central_force(piece.get_gravity() * piece.mass * (GravityField.HEAVY_FALL - 1.0) * strength)
 			continue
 		if held >= STORE and kind == GravityField.Kind.LIFT:
 			continue
@@ -164,6 +173,18 @@ func _move_pieces() -> void:
 		elif kind == GravityField.Kind.LIFT and at.y < global_position.y + 1.5:
 			held += 1
 			_draw_in(piece, at)
+
+
+## What falls, falls harder, and what is launched strikes more. What lies still goes on asleep.
+func _press_pieces(now: int) -> void:
+	for piece: Debris in Debris.active:
+		if piece.sleeping or not covers(piece.global_position):
+			continue
+		if piece.state == Debris.State.LAUNCHED:
+			if not piece.is_pressed:
+				_press(piece)
+		elif piece.state == Debris.State.LOOSE and now - piece.pulled_tick >= 3 and piece.linear_velocity.length_squared() > STILL_SQUARED:
+			piece.apply_central_force(piece.get_gravity() * piece.mass * (GravityField.HEAVY_FALL - 1.0) * strength)
 
 
 ## Up to a height of its own, turning slowly around the middle.
