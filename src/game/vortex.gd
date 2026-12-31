@@ -74,7 +74,7 @@ func _ready() -> void:
 	var probe: SphereShape3D = SphereShape3D.new()
 	probe.radius = CLEAR_RADIUS
 	_path_query.shape = probe
-	_path_query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+	_path_query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER | MovingLoad.LAYER
 	_overlap_query.collision_mask = _path_query.collision_mask
 	player.teleported.connect(_follow_teleport)
 	_follow_teleport()
@@ -243,7 +243,11 @@ func _move_orbits(delta: float) -> void:
 		var axis: Vector3 = piece.orbit_spin / spin
 		piece.orbit_spin = axis * lerpf(spin, SPIN_SPEED, 1.0 - exp(-SPIN_DECAY * delta))
 		var turned: Basis = (Basis(axis, spin * delta) * piece.global_basis).orthonormalized()
-		piece.move_in_orbit(Transform3D(turned, at + piece.orbit_velocity * delta), shrink)
+		var next: Vector3 = at + piece.orbit_velocity * delta
+		for load: MovingLoad in MovingLoad.active:
+			# Something large on its way, unlike the walls, is right there to be seen: they go round it.
+			next = load.keep_out(next, piece.size.length() * piece.visual_scale / 2.0)
+		piece.move_in_orbit(Transform3D(turned, next), shrink)
 
 
 func _launch() -> void:

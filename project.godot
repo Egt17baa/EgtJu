@@ -200,6 +200,7 @@ locale/fallback="es"
 3d_physics/layer_5="target"
 3d_physics/layer_6="bulk"
 3d_physics/layer_7="camera"
+3d_physics/layer_8="load"
 
 [physics]
 

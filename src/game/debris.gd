@@ -50,9 +50,9 @@ const MODELS: Array[PackedScene] = [preload("res://assets/polyhaven/debris.glb")
 const THINNEST: float = 0.25
 
 ## Not the player, who would crush pieces through a wall. The vortex shoves them.
-const LOOSE_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_DEBRIS
+const LOOSE_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_DEBRIS | MovingLoad.LAYER
 ## Launched pieces push the loose ones aside without being stopped by them.
-const LAUNCHED_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_TARGET
+const LAUNCHED_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_TARGET | MovingLoad.LAYER
 ## Contacts flatter than this against the scenery are grazes, not impacts. Any
 ## touch counts on a target.
 const GRAZE: float = 0.12
