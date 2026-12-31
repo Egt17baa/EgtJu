@@ -42,16 +42,17 @@ func test_every_mood_exists_waits_for_the_beat_and_makes_a_sound() -> void:
 		check_eq((Score.MOODS[mood]["mix"] as Dictionary).is_empty(), mood == Tension.STILL, mood)
 
 
-## However much things change, the music does not flutter.
-func test_there_are_six_seconds_between_two_changes() -> void:
+## However much things change, the music does not flutter: it only rises at once.
+func test_there_are_six_seconds_before_it_goes_down_or_aside() -> void:
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 7
 	var before: StringName = _tension.advance(0.0, _now)
 	var since: float = INF
 	var changes: int = 0
+	var rises: int = 0
+	_now.wave = 7
 	for i: int in 6000:
 		if i % 5 == 0:
-			_now.wave = random.randi_range(1, 20)
 			_now.alive = random.randi_range(0, 8)
 			_now.health = random.randf()
 			_now.event = [&"", &"swarm", &"blackout"][random.randi() % 3]
@@ -60,10 +61,47 @@ func test_there_are_six_seconds_between_two_changes() -> void:
 		since += TICK
 		if mood != before:
 			changes += 1
-			check(since >= Tension.LEAST_SECONDS - 0.001, "%.1f s from %s to %s" % [since, before, mood])
+			if Tension.rank(mood) > Tension.rank(before):
+				rises += 1
+			else:
+				check(since >= Tension.LEAST_SECONDS - 0.001, "%.1f s from %s to %s" % [since, before, mood])
 			since = 0.0
 			before = mood
-	check(changes > 40, "but it does change: %d" % changes)
+	check(changes > 40 and rises > 10, "but it does change: %d, and %d of them up" % [changes, rises])
+
+
+## A wave that begins, a danger and a boss do not wait: whoever plays is already in it.
+func test_a_rise_comes_at_once() -> void:
+	_now.wave = 3
+	_now.is_break = true
+	_now.break_left = 1.0
+	check_eq(_tension.advance(TICK, _now), &"calm")
+	_now = Tension.Moment.new()
+	_now.wave = 4
+	_now.alive = 1
+	check_eq(_tension.advance(TICK, _now), &"fight_1", "a wave begins")
+	_now.alive = 6
+	check_eq(_tension.advance(TICK, _now), &"fight_2", "they are many")
+	_now.health = 0.1
+	check_eq(_tension.advance(TICK, _now), &"fight_4", "and it goes badly")
+	_now.health = 1.0
+	_now.alive = 1
+	check_eq(_tension.advance(TICK, _now), &"fight_4", "relief waits")
+	_pass(Tension.LEAST_SECONDS + TICK)
+	check_eq(_tension.mood, &"fight_2", "its time")
+	_now.is_boss = true
+	check_eq(_tension.advance(TICK, _now), &"colossus_1", "a boss")
+
+
+## With no time for the calm in between, the color of a wave comes with it, and not later.
+func test_a_wave_brings_its_color_at_once() -> void:
+	_now.wave = 6
+	_now.alive = 5
+	check_eq(_tension.advance(TICK, _now), &"fight_2")
+	_now.event = &"swarm"
+	check_eq(_tension.advance(TICK, _now), &"fight_2", "only the color, in the middle of one: it waits")
+	_now.wave = 7
+	check_eq(_tension.advance(TICK, _now), &"swarm_2", "it is another wave")
 
 
 ## One enemy who comes and goes at the edge of a step changes nothing.

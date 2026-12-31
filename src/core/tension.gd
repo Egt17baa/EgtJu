@@ -4,8 +4,8 @@ extends RefCounted
 ## the wave, the more enemies there are and the less health is left. The special waves and the
 ## miniboss have their own colors. It only decides: MusicDirector plays it, on the beat.
 
-## Between two changes, in seconds. A silence is not one of them: it comes when it has to, and what
-## breaks it comes at once.
+## Before it goes down or to another color, in seconds. What rises does not wait, nor does a silence, which
+## comes when it has to and is broken at once.
 const LEAST_SECONDS: float = 6.0
 ## Before the wave of a miniboss: a bit to leave, and 1.2 s with nothing.
 const SILENCE_BEFORE: float = 1.5
@@ -55,6 +55,8 @@ var mood: StringName = &""
 var _step: int = 0
 var _since: float = 0.0
 var _rested: float = 0.0
+## The wave of the last moment.
+var _wave: int = 0
 
 
 ## Another run.
@@ -70,10 +72,13 @@ func advance(delta: float, now: Moment) -> StringName:
 	_since += delta
 	_rested = _rested + delta if now.is_break else 0.0
 	_climb(strain(now))
+	var is_another_wave: bool = now.wave != _wave
+	_wave = now.wave
 	var wanted: StringName = _wanted(now)
 	if wanted == mood:
 		return mood
-	if mood.is_empty() or mood == STILL or wanted == STILL or _since >= LEAST_SECONDS:
+	if mood.is_empty() or mood == STILL or wanted == STILL or _since >= LEAST_SECONDS or rank(wanted) > rank(mood) \
+			or is_another_wave and _ladder(wanted) != _ladder(mood):
 		mood = wanted
 		_since = 0.0
 	return mood
@@ -86,10 +91,30 @@ static func strain(now: Moment) -> float:
 			+ OF_HEALTH * (1.0 - clampf(now.health, 0.0, 1.0))
 
 
+## How high a mood is, whatever its color. Whatever a miniboss has is over the rest.
+static func rank(of: StringName) -> int:
+	var ladder: Array = _ladder(of)
+	return ladder.find(of) + 1 + (STEPS.size() + 1 if ladder == BOSS else 0)
+
+
+## The ones of its same color; empty for the calm and the silence.
+static func _ladder(of: StringName) -> Array:
+	for ladder: Array in _ladders():
+		if of in ladder:
+			return ladder
+	return []
+
+
+static func _ladders() -> Array[Array]:
+	var found: Array[Array] = [FIGHT, LATE, BOSS]
+	found.append_array(EVENTS.values())
+	return found
+
+
 ## All the ones that it can ask for.
 static func moods() -> Array[StringName]:
 	var found: Array[StringName] = [STILL, CALM]
-	for ladder: Array in [FIGHT, LATE, BOSS] + EVENTS.values():
+	for ladder: Array in _ladders():
 		for one: StringName in ladder:
 			if one not in found:
 				found.append(one)
