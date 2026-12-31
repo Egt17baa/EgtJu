@@ -11,7 +11,7 @@ that are kept at half of it. Of each thing, whose model is things/NAME.py:
 SETS = {
     "vega": {
         "textures": "assets/vortice/characters/vega",
-        "size": 2048,
+        "size": 1024,
         "half": ("orm",),
         "things": {
             "vega": {"mesh": "res://assets/vortice/characters/vega.res", "material": "res://assets/vortice/characters/vega.tres",
