@@ -149,7 +149,10 @@ func is_fighting() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if place.is_empty() or session.is_over or session.is_waiting:
+	if place.is_empty() or session.is_waiting:
+		return
+	_turn_the_lamps(delta)
+	if session.is_over:
 		return
 	facts.advance(delta)
 	if not session.is_crossing:
@@ -160,11 +163,14 @@ func _physics_process(delta: float) -> void:
 			_work(delta)
 	if is_on and session.director.event == &"blackout":
 		_hold_the_blackout()
+	_show()
+
+
+func _turn_the_lamps(delta: float) -> void:
 	var wanted: float = 1.0 if is_on else 0.0
 	if _light != wanted:
 		_light = move_toward(_light, wanted, delta / LIGHT_SECONDS)
 		_light_up(_light)
-	_show()
 
 
 func _show() -> void:
