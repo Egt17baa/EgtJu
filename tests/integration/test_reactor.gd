@@ -3,8 +3,8 @@ extends TestCase
 
 const ASSETS: String = "res://assets"
 const MAX_FILE: int = 50_000_000
-## The 194.3 MB of all the places and characters, the 24.0 of the voices, and 5 % more.
-const MAX_ASSETS: int = 229_000_000
+## What there is, and room for what Blender remakes. What it replaces has to go.
+const MAX_ASSETS: int = 260_000_000
 ## The two large machines have the largest ones.
 const MAX_TEXTURE: int = 1536
 ## What holds the textures of many things.
