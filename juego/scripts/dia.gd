@@ -49,7 +49,10 @@ func _turno() -> void:
 	else:
 		await UI.decir("Marcos", "Otro caso anoche. Salcedo ha creado un grupo especial y estamos dentro. Vamos a por el asesino.")
 		var q: Array = COARTADAS[(Juego.dia - 2) % COARTADAS.size()]
-		if await UI.elegir("Marcos: «" + q[0] + "»", q[1]) == q[2]:
+		Sonido.hablar("Marcos", [q[0]])
+		var elegida := await UI.elegir("Marcos: «" + q[0] + "»", q[1])
+		Sonido.callar()
+		if elegida == q[2]:
 			await UI.decir("Marcos", "Ya. Perdona, es que con este caso sospecho de todo el mundo.")
 		else:
 			Juego.sumar_prueba("coartada", 8)
@@ -381,7 +384,8 @@ func pillado(_por: Node3D) -> void:
 	if ultima:
 		Juego.ir("traicion")
 		return
-	await UI.decir("", "Convences al agente de que era un error de protocolo. No te cree del todo. Te quedan %d vidas." % Juego.vidas)
+	await UI.decir("", "Convences al agente de que era un error de protocolo. No te cree del todo. Vidas restantes: %d." % Juego.vidas,
+		["Convences al agente de que era un error de protocolo. No te cree del todo.", "Vidas restantes: %d." % Juego.vidas])
 	Juego.ir(sigue)
 
 

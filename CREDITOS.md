@@ -32,3 +32,9 @@ Origen: <https://polyhaven.com>. Dominio público; el crédito no es obligatorio
 - **Texturas:** asphalt_04, concrete_pavement, red_brick_03, factory_brick, painted_plaster_wall, concrete_wall_008, leafy_grass, brown_mud_02, bark_brown_02, clay_roof_tiles_02, wood_planks, box_profile_metal_sheet, concrete_floor_worn_001.
 - **Cielos:** kloofendal_48d_partly_cloudy_puresky, qwantani_night_puresky, qwantani_sunset_puresky.
 - **Modelos reducidos u horneados:** modular_urban_apartments_facade, jacaranda_tree, covered_car (ruedas incluidas), fire_hydrant, metal_trash_can, utility_box_02, trashbag, water_manhole_cover.
+
+## Voces
+
+Las locuciones de `juego/voces/` son voces sintéticas generadas con [ElevenLabs](https://elevenlabs.io) (modelo Eleven v4)
+a partir del guion `juego/voces/guion.json`. El guion es AGPL-3.0 como el resto del juego; los audios se rigen por las
+condiciones de ElevenLabs y no forman parte de la licencia AGPL. El juego funciona igual sin ellos, con subtítulos.

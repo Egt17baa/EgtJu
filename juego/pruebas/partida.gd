@@ -207,6 +207,9 @@ func _ir_y_usar(n: Nivel) -> void:
 
 
 func _fin(ok: bool, txt: String) -> void:
+	if not Sonido.sin_voz.is_empty():
+		print("  SIN VOZ ", Sonido.sin_voz.keys())
+		ok = false
 	print("RESULTADO ", modo, " ", "OK" if ok else "FALLO", " t=", int(t), "s | ", txt)
 	set_physics_process(false)
 	get_tree().quit(0 if ok else 1)

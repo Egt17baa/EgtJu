@@ -255,8 +255,10 @@ func aviso(t: String, mal := false) -> void:
 	Sonido.tocar("alerta" if mal else "clic", -8.0)
 
 
-func decir(quien: String, texto: String) -> void:
+## `voz`: frases locutadas que corresponden al texto, si no coinciden con él. Vacío = sin locución.
+func decir(quien: String, texto: String, voz: Array = [texto]) -> void:
 	historial.append(quien + ": " + texto)
+	Sonido.hablar(quien, voz)
 	if automatico:
 		await get_tree().process_frame
 		return
@@ -268,6 +270,7 @@ func decir(quien: String, texto: String) -> void:
 	lb_texto.text = texto
 	lb_texto.visible_ratio = 0.0
 	await seguir
+	Sonido.callar()
 	panel.visible = false
 	en_dialogo = false
 	Juego.bloqueado = false
@@ -275,7 +278,10 @@ func decir(quien: String, texto: String) -> void:
 
 func conversar(lineas: Array) -> void:
 	for l in lineas:
-		await decir(l[0], l[1])
+		if l.size() > 2:
+			await decir(l[0], l[1], l[2])
+		else:
+			await decir(l[0], l[1])
 
 
 func elegir(titulo: String, opciones: Array, detalle := "") -> int:
@@ -369,6 +375,16 @@ func alternar_pausa() -> void:
 	d.custom_minimum_size.y = 36
 	d.value_changed.connect(func(x: float) -> void: Juego.sensibilidad = x)
 	v.add_child(d)
+	var vz := CheckButton.new()
+	vz.text = "Voces"
+	vz.button_pressed = Sonido.voces_activas
+	vz.custom_minimum_size.y = 44
+	vz.toggled.connect(func(si: bool) -> void:
+		Sonido.voces_activas = si
+		Juego.guardar_ajuste("voces", si)
+		if not si:
+			Sonido.callar())
+	v.add_child(vz)
 	if not es_tactil:
 		var c := Label.new()
 		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo · Mayús correr · Esc pausa"

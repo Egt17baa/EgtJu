@@ -5,6 +5,11 @@ extends Node
 var voces: Array[AudioStreamPlayer] = []
 var ambiente := AudioStreamPlayer.new()
 var latido := AudioStreamPlayer.new()
+var habla := AudioStreamPlayer.new()
+var cola: Array[String] = []          ## Locuciones que faltan por sonar.
+var sin_voz := {}                     ## Frases sin locución (lo revisan las pruebas).
+var voces_activas := true
+var db_ambiente := -8.0
 var cache := {}
 
 
@@ -16,6 +21,9 @@ func _ready() -> void:
 		voces.append(v)
 	add_child(ambiente)
 	add_child(latido)
+	add_child(habla)
+	habla.finished.connect(_siguiente_locucion)
+	voces_activas = Juego.ajuste("voces", true)
 	latido.stream = pista("latido", true)
 	latido.volume_db = -60
 
@@ -43,6 +51,7 @@ func tocar(nombre: String, db := 0.0, tono := 1.0) -> void:
 
 func poner_ambiente(nombre: String, db := -8.0) -> void:
 	ambiente.stream = pista(nombre, true)
+	db_ambiente = db
 	ambiente.volume_db = db
 	ambiente.play()
 
@@ -57,3 +66,39 @@ func tension(x: float) -> void:
 	latido.pitch_scale = lerpf(0.9, 1.6, x)
 	if not latido.playing:
 		latido.play()
+
+
+## Archivo de la locución de una frase. La clave es la misma que calcula herramientas/guion_voces.py.
+func ruta_voz(quien: String, texto: String) -> String:
+	return "res://voces/%s.ogg" % (quien + "|" + texto).md5_text().substr(0, 10)
+
+
+## Encadena las locuciones de esas frases. Si falta alguna, se queda solo el subtítulo.
+func hablar(quien: String, textos: Array) -> void:
+	callar()
+	for t: String in textos:
+		var r := ruta_voz(quien, t)
+		if ResourceLoader.exists(r):
+			cola.append(r)
+		else:
+			sin_voz[quien + "|" + t] = true
+	if voces_activas and not UI.automatico:
+		_siguiente_locucion()
+
+
+func _siguiente_locucion() -> void:
+	if cola.is_empty():
+		return
+	habla.stream = load(cola.pop_front())
+	habla.play()
+
+
+func callar() -> void:
+	cola.clear()
+	habla.stop()
+	habla.stream = null
+
+
+func _process(dt: float) -> void:
+	# el ambiente baja mientras alguien habla
+	ambiente.volume_db = move_toward(ambiente.volume_db, db_ambiente - (9.0 if habla.playing else 0.0), dt * 30.0)

@@ -62,7 +62,7 @@ func _traidor(k: int) -> void:
 	if k < 3:
 		await UI.decir(Juego.TRAIDORES[k], FRASES[k])
 	else:
-		await UI.conversar([["Marcos", "Sabía que serías tú. Dejé la puerta abierta, ¿sabes? Estoy cansado."], ["Marcos", "No te llamé asesino en el juicio. Dije que eras mi amigo. Las dos cosas eran verdad."], ["Tú", "(...)"]])
+		await UI.conversar([["Marcos", "Sabía que serías tú. Dejé la puerta abierta, ¿sabes? Estoy cansado."], ["Marcos", "No te llamé asesino en el juicio. Dije que eras mi amigo. Las dos cosas eran verdad."], ["Tú", "(...)", []]])
 	Juego.bloqueado = true   # nadie te captura durante el fundido
 	await UI.fundir(1.0, 0.15)
 	Sonido.tocar("golpe")

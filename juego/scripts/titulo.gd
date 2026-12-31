@@ -49,10 +49,11 @@ func _menu() -> void:
 					["Tres vidas", "Si te atrapan pierdes una, sea de día o de noche. Lo que descuides se acumula en la investigación policial."]])
 			"Créditos":
 				await UI.conversar([
-					["Doble Turno", "Software libre bajo licencia AGPL-3.0. Hecho con Godot y Blender."],
-					["Microsoft Rocketbox", "Personajes y movimientos adaptados. Copyright (c) 2020 Microsoft, licencia MIT."],
-					["MIT", "Se permite usar, copiar, modificar, publicar, distribuir, sublicenciar y vender copias, siempre que se incluya este aviso. El software se entrega «tal cual», sin garantía de ningún tipo. Texto íntegro en creditos.txt."],
-					["Poly Haven", "Texturas, cielos, árboles, ventanas y mobiliario escaneados. Dominio público (CC0)."]])
+					["Doble Turno", "Software libre bajo licencia AGPL-3.0. Hecho con Godot y Blender.", []],
+					["Microsoft Rocketbox", "Personajes y movimientos adaptados. Copyright (c) 2020 Microsoft, licencia MIT.", []],
+					["MIT", "Se permite usar, copiar, modificar, publicar, distribuir, sublicenciar y vender copias, siempre que se incluya este aviso. El software se entrega «tal cual», sin garantía de ningún tipo. Texto íntegro en creditos.txt.", []],
+					["Poly Haven", "Texturas, cielos, árboles, ventanas y mobiliario escaneados. Dominio público (CC0).", []],
+					["ElevenLabs", "Voces sintéticas generadas con ElevenLabs. Ningún personaje imita a una persona real.", []]])
 			"Salir":
 				get_tree().quit()
 				return

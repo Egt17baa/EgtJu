@@ -1,0 +1,1062 @@
+{
+ "voces": {
+  "tu": {
+   "elevenlabs": "Martin Osborne",
+   "voice_id": "z3kTTwYbQrmL7ckdGcJi"
+  },
+  "marcos": {
+   "elevenlabs": "Ricky",
+   "voice_id": "yv3vt90rgveHul7WsJb3"
+  },
+  "narrador": {
+   "elevenlabs": "Antonio López",
+   "voice_id": "Mp0FxvmcFw5jcgtdbXmd"
+  },
+  "salcedo": {
+   "elevenlabs": "Gaspar",
+   "voice_id": "nMvZRihyU408YNgNXHuX"
+  },
+  "duarte": {
+   "elevenlabs": "Inmaculada",
+   "voice_id": "KJks7FFRbBYP1Sb4Ojf9"
+  },
+  "rivas": {
+   "elevenlabs": "Jorge",
+   "voice_id": "U62VbhcRtDhKaKU23lzX"
+  },
+  "emisora": {
+   "elevenlabs": "David Portillo",
+   "voice_id": "x4ORmg0HwHDM7jXXhkff"
+  },
+  "jueza": {
+   "elevenlabs": "Montserrat",
+   "voice_id": "dubKHhgsG7CuDP2q9AE9"
+  },
+  "fiscal": {
+   "elevenlabs": "David Portillo",
+   "voice_id": "x4ORmg0HwHDM7jXXhkff"
+  },
+  "policia": {
+   "elevenlabs": "Jorge",
+   "voice_id": "U62VbhcRtDhKaKU23lzX"
+  },
+  "agente": {
+   "elevenlabs": "Manu",
+   "voice_id": "mIZ8msGi8zg48xzxIiiA"
+  },
+  "guardia": {
+   "elevenlabs": "Anselmo",
+   "voice_id": "9ZO1spxvhrxOOrY16KSJ"
+  },
+  "noticias": {
+   "elevenlabs": "Juanjo",
+   "voice_id": "xDBQcgkcIkVTnR4ef6Cy"
+  },
+  "medica": {
+   "elevenlabs": "Itziar",
+   "voice_id": "EYsgjI5J4tfkfjtgnlrF"
+  },
+  "tendera": {
+   "elevenlabs": "Engracia",
+   "voice_id": "CAUZuxZlJAKTgeXNvW7T"
+  },
+  "vecina": {
+   "elevenlabs": "Fuensanta",
+   "voice_id": "9IHug8Bl51zNAM8JEBJI"
+  },
+  "ladron": {
+   "elevenlabs": "Daniel",
+   "voice_id": "KU1CYCFsZtASTp1xujHS"
+  },
+  "estudiante": {
+   "elevenlabs": "Diego",
+   "voice_id": "QsTDFJEiyr4lxTvPVk8E"
+  },
+  "conductor": {
+   "elevenlabs": "Toribio",
+   "voice_id": "iQXWnPwmu2KxbSS9c8R6"
+  }
+ },
+ "frases": [
+  {
+   "id": "d4a5514ffd",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Buenos días, compañero. Café, placa y a la calle. Lo de siempre.",
+   "locucion": "[warmly] Buenos días, compañero. Café, placa y a la calle. Lo de siempre."
+  },
+  {
+   "id": "c0918dba12",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Marcos es mi mejor amigo. Es también quien mejor me conoce. Eso es un problema.)",
+   "locucion": "[quietly, thinking to himself] Marcos es mi mejor amigo. Es también quien mejor me conoce. Eso es un problema."
+  },
+  {
+   "id": "a8a4137d04",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Otro caso anoche. Salcedo ha creado un grupo especial y estamos dentro. Vamos a por el asesino.",
+   "locucion": "[tired] Otro caso anoche. Salcedo ha creado un grupo especial y estamos dentro. Vamos a por el asesino."
+  },
+  {
+   "id": "c9f6f7c5f0",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Ya. Perdona, es que con este caso sospecho de todo el mundo.",
+   "locucion": "[sighs] Ya. Perdona, es que con este caso sospecho de todo el mundo."
+  },
+  {
+   "id": "543a360746",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "...Vale. Me lo apunto.",
+   "locucion": "[cautiously] ...Vale. Me lo apunto."
+  },
+  {
+   "id": "5a6e8ca898",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "A todas las unidades: turismo negro a la fuga tras embestir un control. Pégate a él hasta que pare.",
+   "locucion": "[urgent] A todas las unidades: turismo negro a la fuga tras embestir un control. Pégate a él hasta que pare."
+  },
+  {
+   "id": "d888ea964e",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¡No disparen! El coche es robado, sí, pero yo no soy el que buscan. ¡Yo no mato a nadie!",
+   "locucion": "[panicked] ¡No disparen! El coche es robado, sí, pero yo no soy el que buscan. ¡Yo no mato a nadie!"
+  },
+  {
+   "id": "2c993bba2f",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Ya. Eso lo sé mejor que nadie.)",
+   "locucion": "[quietly, thinking to himself] Ya. Eso lo sé mejor que nadie."
+  },
+  {
+   "id": "8437e5ebf5",
+   "personaje": "Herido",
+   "voz": "agente",
+   "texto": "No me deje morir... por favor.",
+   "locucion": "[breathless] [weak voice] No me deje morir... por favor."
+  },
+  {
+   "id": "97223fabb4",
+   "personaje": "Médica",
+   "voz": "medica",
+   "texto": "Dos minutos más y no lo cuenta. Le ha salvado la vida.",
+   "locucion": "[relieved] Dos minutos más y no lo cuenta. Le ha salvado la vida."
+  },
+  {
+   "id": "3909d963e6",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Una vida. ¿Cuántas noches descuenta eso?)",
+   "locucion": "[quietly, thinking to himself] Una vida. ¿Cuántas noches descuenta eso?"
+  },
+  {
+   "id": "c6ddfff4c9",
+   "personaje": "Médica",
+   "voz": "medica",
+   "texto": "Ha perdido mucha sangre. Haremos lo que podamos.",
+   "locucion": "[serious] Ha perdido mucha sangre. Haremos lo que podamos."
+  },
+  {
+   "id": "6121e8d6b3",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Ese vende información de la comisaría. Síguelo a entre 6 y 30 metros. De vez en cuando se gira: ponte a cubierto.",
+   "locucion": "Ese vende información de la comisaría. Síguelo a entre 6 y 30 metros. De vez en cuando se gira: ponte a cubierto."
+  },
+  {
+   "id": "ebbe79475d",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Te ha visto. Raro en ti, con lo bien que se te da pasar desapercibido.",
+   "locucion": "[suspicious] Te ha visto. Raro en ti, con lo bien que se te da pasar desapercibido."
+  },
+  {
+   "id": "1848eccbd6",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Ha entregado un sobre. Dentro había turnos de patrulla. Con esto, el asesino sabría por dónde moverse.",
+   "locucion": "Ha entregado un sobre. Dentro había turnos de patrulla. Con esto, el asesino sabría por dónde moverse."
+  },
+  {
+   "id": "a5109063e8",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(No necesito comprarlos. Los escribo yo.)",
+   "locucion": "[quietly, thinking to himself] No necesito comprarlos. Los escribo yo."
+  },
+  {
+   "id": "8aea0be9c2",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Gracias, agente. Con usted en el barrio una duerme tranquila.",
+   "locucion": "[relieved] Gracias, agente. Con usted en el barrio una duerme tranquila."
+  },
+  {
+   "id": "6feb9ee9ab",
+   "personaje": "Salcedo",
+   "voz": "salcedo",
+   "texto": "Hoy, tráfico. Sí, usted también. Cuatro multas y a casa.",
+   "locucion": "[annoyed] Hoy, tráfico. Sí, usted también. Cuatro multas y a casa."
+  },
+  {
+   "id": "2e57d06f90",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Este coche es de Marcos. Aparcado a una calle del último crimen. ¿Qué hacía él aquí?)",
+   "locucion": "[quietly, thinking to himself] Este coche es de Marcos. Aparcado a una calle del último crimen. ¿Qué hacía él aquí?"
+  },
+  {
+   "id": "6642478706",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "¡Vale, vale! Me rindo. Con lo que anda suelto por las noches, casi prefiero la celda.",
+   "locucion": "[breathless] ¡Vale, vale! Me rindo. Con lo que anda suelto por las noches, casi prefiero la celda."
+  },
+  {
+   "id": "b3cabd6fbf",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "Haces bien.",
+   "locucion": "Haces bien."
+  },
+  {
+   "id": "3018687ffb",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Vi a alguien con capucha. Andaba tranquilo, como si la calle fuera suya.",
+   "locucion": "[nervous] Vi a alguien con capucha. Andaba tranquilo, como si la calle fuera suya."
+  },
+  {
+   "id": "b01ced82f0",
+   "personaje": "Quiosquero",
+   "voz": "guardia",
+   "texto": "¿El Justiciero? Yo le invitaba a un café. El muerto pegaba a su mujer.",
+   "locucion": "[mischievously] ¿El Justiciero? Yo le invitaba a un café. El muerto pegaba a su mujer."
+  },
+  {
+   "id": "fc79492680",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Se movía como un policía. No sé explicarlo. Miraba las esquinas como miran ustedes.",
+   "locucion": "[nervous] Se movía como un policía. No sé explicarlo. Miraba las esquinas como miran ustedes."
+  },
+  {
+   "id": "b4b9308634",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Anoche dejé rastro. Si lo borro antes de que lo procesen, nunca existió. Pero mis compañeros ya están vigilando la zona.)",
+   "locucion": "[quietly, thinking to himself] Anoche dejé rastro. Si lo borro antes de que lo procesen, nunca existió. Pero mis compañeros ya están vigilando la zona."
+  },
+  {
+   "id": "cf46681419",
+   "personaje": "Agente",
+   "voz": "agente",
+   "texto": "¡Eh! ¿Qué estás haciendo con eso? Eso es una prueba.",
+   "locucion": "[surprised] ¡Eh! ¿Qué estás haciendo con eso? Eso es una prueba."
+  },
+  {
+   "id": "2060c4520b",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Piensa. Rápido.)",
+   "locucion": "[quietly, thinking to himself] Piensa. Rápido."
+  },
+  {
+   "id": "4c0b46291d",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(He dejado pistas ahí fuera. Mañana estarán en el expediente.)",
+   "locucion": "[quietly, thinking to himself] He dejado pistas ahí fuera. Mañana estarán en el expediente."
+  },
+  {
+   "id": "98ad06ade9",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(El uniforme, en el armario. La ley ya tuvo su oportunidad con ellos.)",
+   "locucion": "[quietly, thinking to himself] El uniforme, en el armario. La ley ya tuvo su oportunidad con ellos."
+  },
+  {
+   "id": "f38144866b",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(«Señoría, soy del juzgado. Hay un problema con la transferencia. Baje al callejón. Sola.»)",
+   "locucion": "[quietly, thinking to himself] «Señoría, soy del juzgado. Hay un problema con la transferencia. Baje al callejón. Sola.»"
+  },
+  {
+   "id": "c1bc27d2b2",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Ducha. Lavadora. Dos horas de sueño. Luego, la placa.)",
+   "locucion": "[quietly, thinking to himself] Ducha. Lavadora. Dos horas de sueño. Luego, la placa."
+  },
+  {
+   "id": "371b61c89b",
+   "personaje": "Policía",
+   "voz": "policia",
+   "texto": "¡Quieto! Quítate la capucha. Despacio.",
+   "locucion": "[shouting] ¡Quieto! Quítate la capucha. Despacio."
+  },
+  {
+   "id": "b0bc6edcf8",
+   "personaje": "Policía",
+   "voz": "policia",
+   "texto": "¡Quieto! ¡Las manos donde pueda verlas!",
+   "locucion": "[shouting] ¡Quieto! ¡Las manos donde pueda verlas!"
+  },
+  {
+   "id": "591911fec4",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "No quedan excusas, ni callejones, ni vidas. Pero no te han encontrado ellos.",
+   "locucion": "No quedan excusas, ni callejones, ni vidas. Pero no te han encontrado ellos."
+  },
+  {
+   "id": "abdd9a25dd",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Los he llamado yo.",
+   "locucion": "[sad] Los he llamado yo."
+  },
+  {
+   "id": "b7418b8b01",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "Marcos...",
+   "locucion": "[whispers] Marcos..."
+  },
+  {
+   "id": "06fd7ab909",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Encontré la capucha en tu taquilla hace un mes. Me dije que habría una explicación. Hoy he dejado de buscarla.",
+   "locucion": "[sad] Encontré la capucha en tu taquilla hace un mes. Me dije que habría una explicación. Hoy he dejado de buscarla."
+  },
+  {
+   "id": "33e9ba0ef7",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "Tú sabes a quiénes he matado. Sabes lo que hicieron.",
+   "locucion": "[angry] Tú sabes a quiénes he matado. Sabes lo que hicieron."
+  },
+  {
+   "id": "a809b719d5",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Y sé que ya no parabas por ellos. Te estabas pasando. Te gustaba.",
+   "locucion": "[sad] Y sé que ya no parabas por ellos. Te estabas pasando. Te gustaba."
+  },
+  {
+   "id": "bf8662ccfa",
+   "personaje": "Comisario Salcedo",
+   "voz": "salcedo",
+   "texto": "Quitadle la placa. Rivas, Duarte: esposadlo.",
+   "locucion": "[coldly] Quitadle la placa. Rivas, Duarte: esposadlo."
+  },
+  {
+   "id": "30fccbb1a8",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Rivas. Duarte. Salcedo. Marcos. Cuatro nombres. Tengo mucho tiempo para aprendérmelos.)",
+   "locucion": "[quietly, thinking to himself] Rivas. Duarte. Salcedo. Marcos. Cuatro nombres. Tengo mucho tiempo para aprendérmelos."
+  },
+  {
+   "id": "6f9c23f10a",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "No está detenido. Solo queremos aclarar un par de cosas.",
+   "locucion": "No está detenido. Solo queremos aclarar un par de cosas."
+  },
+  {
+   "id": "15104ce19b",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Díselo. Diles que es un error. Por favor.",
+   "locucion": "[trembling voice] Díselo. Diles que es un error. Por favor."
+  },
+  {
+   "id": "baaf2a1469",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "Está en su derecho. No cambiará lo que hay en esta mesa.",
+   "locucion": "Está en su derecho. No cambiará lo que hay en esta mesa."
+  },
+  {
+   "id": "c2988689a4",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "...Apague la grabadora un segundo. No. Déjela. Que quede todo.",
+   "locucion": "[softly] ...Apague la grabadora un segundo. No. Déjela. Que quede todo."
+  },
+  {
+   "id": "bb33a8481c",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Creo que llevo años desayunando con alguien a quien no conozco.",
+   "locucion": "[sad] Creo que llevo años desayunando con alguien a quien no conozco."
+  },
+  {
+   "id": "f5d59070d1",
+   "personaje": "Fiscal",
+   "voz": "fiscal",
+   "texto": "Señoría, estas son las pruebas:",
+   "locucion": "Señoría, estas son las pruebas:"
+  },
+  {
+   "id": "3bacc12dd2",
+   "personaje": "Jueza",
+   "voz": "jueza",
+   "texto": "¿Algo que decir antes de la sentencia?",
+   "locucion": "¿Algo que decir antes de la sentencia?"
+  },
+  {
+   "id": "49294bf4e3",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "Que ellos nunca se sentaron en esta silla.",
+   "locucion": "[coldly] Que ellos nunca se sentaron en esta silla."
+  },
+  {
+   "id": "266f0a54d1",
+   "personaje": "Jueza",
+   "voz": "jueza",
+   "texto": "Y usted sí. En eso consiste la justicia. Prisión permanente.",
+   "locucion": "[coldly] Y usted sí. En eso consiste la justicia. Prisión permanente."
+  },
+  {
+   "id": "737966e61f",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Los cuatro nombres estaban tachados. Esperaste sentir algo. No llegó nada.",
+   "locucion": "Los cuatro nombres estaban tachados. Esperaste sentir algo. No llegó nada."
+  },
+  {
+   "id": "0ac55f686b",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(No eran ellos cuatro. Es el uniforme. Todos los uniformes.)",
+   "locucion": "[quietly, thinking to himself] No eran ellos cuatro. Es el uniforme. Todos los uniformes."
+  },
+  {
+   "id": "d20ee5a669",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Lisboa. Marsella. Nápoles. Un pasaporte distinto en cada frontera, la misma sombra en cada comisaría.",
+   "locucion": "Lisboa. Marsella. Nápoles. Un pasaporte distinto en cada frontera, la misma sombra en cada comisaría."
+  },
+  {
+   "id": "41142baab5",
+   "personaje": "Noticias",
+   "voz": "noticias",
+   "texto": "Las policías de treinta países coordinan la mayor búsqueda de la historia. El sospechoso fue uno de los suyos.",
+   "locucion": "Las policías de treinta países coordinan la mayor búsqueda de la historia. El sospechoso fue uno de los suyos."
+  },
+  {
+   "id": "9b6cda797b",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Empezaste matando a quien escapaba de la ley. Terminaste matando a quien la llevaba puesta. En el espejo ya no queda nadie a quien hacer justicia.",
+   "locucion": "Empezaste matando a quien escapaba de la ley. Terminaste matando a quien la llevaba puesta. En el espejo ya no queda nadie a quien hacer justicia."
+  },
+  {
+   "id": "44612c2ee3",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Nunca hay un último nombre.\n\nFINAL MALO: LA LISTA INFINITA",
+   "locucion": "Nunca hay un último nombre. [long pause] Final malo: la lista infinita."
+  },
+  {
+   "id": "111e7751ba",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Módulo de alta seguridad. Dicen que nadie ha salido de aquí andando.",
+   "locucion": "Módulo de alta seguridad. Dicen que nadie ha salido de aquí andando."
+  },
+  {
+   "id": "eb07bd3584",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Al otro lado de la valla solo hay oscuridad y once kilómetros hasta la ciudad.",
+   "locucion": "Al otro lado de la valla solo hay oscuridad y once kilómetros hasta la ciudad."
+  },
+  {
+   "id": "a20aa84084",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Rivas. Duarte. Salcedo. Marcos.)",
+   "locucion": "[quietly, thinking to himself] Rivas. Duarte. Salcedo. Marcos."
+  },
+  {
+   "id": "a35572bc9b",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Corres hasta que dejas de oír los perros. Delante, dos carreteras: una vuelve a la ciudad.",
+   "locucion": "Corres hasta que dejas de oír los perros. Delante, dos carreteras: una vuelve a la ciudad."
+  },
+  {
+   "id": "f9e4a55fec",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(La otra no lleva a ninguna parte. Perfecto.)",
+   "locucion": "[quietly, thinking to himself] La otra no lleva a ninguna parte. Perfecto."
+  },
+  {
+   "id": "000323bca2",
+   "personaje": "Radio",
+   "voz": "noticias",
+   "texto": "...fugado esta madrugada. Exagente de policía. Armado y extremadamente peligroso. No se acerquen.",
+   "locucion": "...fugado esta madrugada. Exagente de policía. Armado y extremadamente peligroso. No se acerquen."
+  },
+  {
+   "id": "63ae9a5f86",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Necesito un coche, dinero y ropa. En ese orden. Las tiendas de la ciudad no me van a echar de menos nada.)",
+   "locucion": "[quietly, thinking to himself] Necesito un coche, dinero y ropa. En ese orden. Las tiendas de la ciudad no me van a echar de menos nada."
+  },
+  {
+   "id": "d8e2e1d845",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Sabía que serías tú. Dejé la puerta abierta, ¿sabes? Estoy cansado.",
+   "locucion": "[tired] Sabía que serías tú. Dejé la puerta abierta, ¿sabes? Estoy cansado."
+  },
+  {
+   "id": "455c793d6f",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "No te llamé asesino en el juicio. Dije que eras mi amigo. Las dos cosas eran verdad.",
+   "locucion": "[sad] No te llamé asesino en el juicio. Dije que eras mi amigo. Las dos cosas eran verdad."
+  },
+  {
+   "id": "1d8260527d",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Te acorralan. Escapas herido por las alcantarillas y vuelves al pinar. Los nombres tachados siguen tachados.",
+   "locucion": "Te acorralan. Escapas herido por las alcantarillas y vuelves al pinar. Los nombres tachados siguen tachados."
+  },
+  {
+   "id": "2683556ba1",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Ocho meses después. A muchos kilómetros de cualquier comisaría.",
+   "locucion": "Ocho meses después. A muchos kilómetros de cualquier comisaría."
+  },
+  {
+   "id": "1c1868037c",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(El dueño anterior dejó un saco de patatas de siembra. No sé nada de patatas.)",
+   "locucion": "[quietly, thinking to himself] El dueño anterior dejó un saco de patatas de siembra. No sé nada de patatas."
+  },
+  {
+   "id": "c6cb5a35c4",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Pasa la primavera. Llueve. Por primera vez en años, duermes de noche.",
+   "locucion": "Pasa la primavera. Llueve. Por primera vez en años, duermes de noche."
+  },
+  {
+   "id": "9f5e8e4f91",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Son patatas pequeñas y feas. Son lo primero que he hecho crecer.)",
+   "locucion": "[quietly, thinking to himself] Son patatas pequeñas y feas. Son lo primero que he hecho crecer."
+  },
+  {
+   "id": "b0f43c8fb7",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "No es redención. Los muertos siguen muertos y tú sigues debiéndoles una vida entera. Pero mañana hay que regar, y nadie más tendrá que tenerte miedo.",
+   "locucion": "No es redención. Los muertos siguen muertos y tú sigues debiéndoles una vida entera. Pero mañana hay que regar, y nadie más tendrá que tenerte miedo."
+  },
+  {
+   "id": "8a9fe42b84",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "FINAL BUENO: TIERRA",
+   "locucion": "[softly] Final bueno: tierra."
+  },
+  {
+   "id": "63f501e41e",
+   "personaje": "De día",
+   "voz": "narrador",
+   "texto": "Elige un servicio: persecuciones, atracos, seguimientos, urgencias... Después, borra las pistas que dejaste anoche antes de que las encuentren tus compañeros. Que nadie te vea hacerlo.",
+   "locucion": "Elige un servicio: persecuciones, atracos, seguimientos, urgencias... Después, borra las pistas que dejaste anoche antes de que las encuentren tus compañeros. Que nadie te vea hacerlo."
+  },
+  {
+   "id": "54eb0924c7",
+   "personaje": "De noche",
+   "voz": "narrador",
+   "texto": "Elige objetivo, y lee su ficha: cada uno tiene rutina, escoltas o manías distintas. Acércate por la espalda. Luego deshazte del cuerpo en el puerto, la obra o el pinar, y vuelve a casa.",
+   "locucion": "Elige objetivo, y lee su ficha: cada uno tiene rutina, escoltas o manías distintas. Acércate por la espalda. Luego deshazte del cuerpo en el puerto, la obra o el pinar, y vuelve a casa."
+  },
+  {
+   "id": "ab0752122a",
+   "personaje": "Vigilancia",
+   "voz": "narrador",
+   "texto": "Los conos del suelo muestran lo que ven policías y cámaras. Agachado te ven desde menos lejos. Correr hace ruido.",
+   "locucion": "Los conos del suelo muestran lo que ven policías y cámaras. Agachado te ven desde menos lejos. Correr hace ruido."
+  },
+  {
+   "id": "0ea5177c37",
+   "personaje": "Trucos",
+   "voz": "narrador",
+   "texto": "Desde una cabina puedes dar un aviso falso y alejar a los policías. Y si la investigación aprieta, de vuelta a casa puedes colarte por detrás de la comisaría y hacer desaparecer pruebas.",
+   "locucion": "Desde una cabina puedes dar un aviso falso y alejar a los policías. Y si la investigación aprieta, de vuelta a casa puedes colarte por detrás de la comisaría y hacer desaparecer pruebas."
+  },
+  {
+   "id": "f357df0d8b",
+   "personaje": "Tres vidas",
+   "voz": "narrador",
+   "texto": "Si te atrapan pierdes una, sea de día o de noche. Lo que descuides se acumula en la investigación policial.",
+   "locucion": "Si te atrapan pierdes una, sea de día o de noche. Lo que descuides se acumula en la investigación policial."
+  },
+  {
+   "id": "89cac0db3f",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre herido en Ensanche Norte. La ambulancia no llega. Ve en el patrulla y llévalo tú.",
+   "locucion": "[urgent] Hombre herido en Ensanche Norte. La ambulancia no llega. Ve en el patrulla y llévalo tú."
+  },
+  {
+   "id": "1fcad06abc",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre herido en La Torre. La ambulancia no llega. Ve en el patrulla y llévalo tú.",
+   "locucion": "[urgent] Hombre herido en La Torre. La ambulancia no llega. Ve en el patrulla y llévalo tú."
+  },
+  {
+   "id": "bdb712a8d0",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre herido en Puerto Gris. La ambulancia no llega. Ve en el patrulla y llévalo tú.",
+   "locucion": "[urgent] Hombre herido en Puerto Gris. La ambulancia no llega. Ve en el patrulla y llévalo tú."
+  },
+  {
+   "id": "827234cf79",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre herido en Malasombra. La ambulancia no llega. Ve en el patrulla y llévalo tú.",
+   "locucion": "[urgent] Hombre herido en Malasombra. La ambulancia no llega. Ve en el patrulla y llévalo tú."
+  },
+  {
+   "id": "3d62bcbacb",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre herido en Gran Vía. La ambulancia no llega. Ve en el patrulla y llévalo tú.",
+   "locucion": "[urgent] Hombre herido en Gran Vía. La ambulancia no llega. Ve en el patrulla y llévalo tú."
+  },
+  {
+   "id": "56c5ac498f",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre herido en Almacenes. La ambulancia no llega. Ve en el patrulla y llévalo tú.",
+   "locucion": "[urgent] Hombre herido en Almacenes. La ambulancia no llega. Ve en el patrulla y llévalo tú."
+  },
+  {
+   "id": "dba616c8ba",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre herido en El Pinar. La ambulancia no llega. Ve en el patrulla y llévalo tú.",
+   "locucion": "[urgent] Hombre herido en El Pinar. La ambulancia no llega. Ve en el patrulla y llévalo tú."
+  },
+  {
+   "id": "0dfdb930a0",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre herido en Las Letras. La ambulancia no llega. Ve en el patrulla y llévalo tú.",
+   "locucion": "[urgent] Hombre herido en Las Letras. La ambulancia no llega. Ve en el patrulla y llévalo tú."
+  },
+  {
+   "id": "23771ccc13",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre herido en Colina Sur. La ambulancia no llega. Ve en el patrulla y llévalo tú.",
+   "locucion": "[urgent] Hombre herido en Colina Sur. La ambulancia no llega. Ve en el patrulla y llévalo tú."
+  },
+  {
+   "id": "827e4070c2",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Atraco en curso en Ensanche Norte. Son dos y van nerviosos. Si te ven, echarán a correr.",
+   "locucion": "[urgent] Atraco en curso en Ensanche Norte. Son dos y van nerviosos. Si te ven, echarán a correr."
+  },
+  {
+   "id": "d56720b492",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Atraco en curso en La Torre. Son dos y van nerviosos. Si te ven, echarán a correr.",
+   "locucion": "[urgent] Atraco en curso en La Torre. Son dos y van nerviosos. Si te ven, echarán a correr."
+  },
+  {
+   "id": "d8f963c669",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Atraco en curso en Puerto Gris. Son dos y van nerviosos. Si te ven, echarán a correr.",
+   "locucion": "[urgent] Atraco en curso en Puerto Gris. Son dos y van nerviosos. Si te ven, echarán a correr."
+  },
+  {
+   "id": "8122f3297a",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Atraco en curso en Malasombra. Son dos y van nerviosos. Si te ven, echarán a correr.",
+   "locucion": "[urgent] Atraco en curso en Malasombra. Son dos y van nerviosos. Si te ven, echarán a correr."
+  },
+  {
+   "id": "e2f9dd43b1",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Atraco en curso en Gran Vía. Son dos y van nerviosos. Si te ven, echarán a correr.",
+   "locucion": "[urgent] Atraco en curso en Gran Vía. Son dos y van nerviosos. Si te ven, echarán a correr."
+  },
+  {
+   "id": "484eccbaea",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Atraco en curso en Almacenes. Son dos y van nerviosos. Si te ven, echarán a correr.",
+   "locucion": "[urgent] Atraco en curso en Almacenes. Son dos y van nerviosos. Si te ven, echarán a correr."
+  },
+  {
+   "id": "e2a81cff56",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Atraco en curso en El Pinar. Son dos y van nerviosos. Si te ven, echarán a correr.",
+   "locucion": "[urgent] Atraco en curso en El Pinar. Son dos y van nerviosos. Si te ven, echarán a correr."
+  },
+  {
+   "id": "ded3c0c4f3",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Atraco en curso en Las Letras. Son dos y van nerviosos. Si te ven, echarán a correr.",
+   "locucion": "[urgent] Atraco en curso en Las Letras. Son dos y van nerviosos. Si te ven, echarán a correr."
+  },
+  {
+   "id": "070d3927e9",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Atraco en curso en Colina Sur. Son dos y van nerviosos. Si te ven, echarán a correr.",
+   "locucion": "[urgent] Atraco en curso en Colina Sur. Son dos y van nerviosos. Si te ven, echarán a correr."
+  },
+  {
+   "id": "d9a5306019",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Tirón en Ensanche Norte. El sospechoso va a pie. A por él.",
+   "locucion": "[urgent] Tirón en Ensanche Norte. El sospechoso va a pie. A por él."
+  },
+  {
+   "id": "7c95969bb1",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Tirón en La Torre. El sospechoso va a pie. A por él.",
+   "locucion": "[urgent] Tirón en La Torre. El sospechoso va a pie. A por él."
+  },
+  {
+   "id": "47f70ce634",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Tirón en Puerto Gris. El sospechoso va a pie. A por él.",
+   "locucion": "[urgent] Tirón en Puerto Gris. El sospechoso va a pie. A por él."
+  },
+  {
+   "id": "2e7b233abe",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Tirón en Malasombra. El sospechoso va a pie. A por él.",
+   "locucion": "[urgent] Tirón en Malasombra. El sospechoso va a pie. A por él."
+  },
+  {
+   "id": "b4dfc94362",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Tirón en Gran Vía. El sospechoso va a pie. A por él.",
+   "locucion": "[urgent] Tirón en Gran Vía. El sospechoso va a pie. A por él."
+  },
+  {
+   "id": "4aca7c5c41",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Tirón en Almacenes. El sospechoso va a pie. A por él.",
+   "locucion": "[urgent] Tirón en Almacenes. El sospechoso va a pie. A por él."
+  },
+  {
+   "id": "46126e3a0f",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Tirón en El Pinar. El sospechoso va a pie. A por él.",
+   "locucion": "[urgent] Tirón en El Pinar. El sospechoso va a pie. A por él."
+  },
+  {
+   "id": "0ddbbcc6fa",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Tirón en Las Letras. El sospechoso va a pie. A por él.",
+   "locucion": "[urgent] Tirón en Las Letras. El sospechoso va a pie. A por él."
+  },
+  {
+   "id": "39fba47a59",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Tirón en Colina Sur. El sospechoso va a pie. A por él.",
+   "locucion": "[urgent] Tirón en Colina Sur. El sospechoso va a pie. A por él."
+  },
+  {
+   "id": "4819e43800",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Anoche pasé por tu casa sobre las dos. Todo a oscuras. ¿Estabas?",
+   "locucion": "[curious] Anoche pasé por tu casa sobre las dos. Todo a oscuras. ¿Estabas?"
+  },
+  {
+   "id": "24393d2698",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Te llamé tres veces anoche y saltaba el buzón. ¿Qué hacías?",
+   "locucion": "[suspicious] Te llamé tres veces anoche y saltaba el buzón. ¿Qué hacías?"
+  },
+  {
+   "id": "586911bce9",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Traes barro en las botas. Y ayer no llovió.",
+   "locucion": "[curious] Traes barro en las botas. Y ayer no llovió."
+  },
+  {
+   "id": "9c74e6b667",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "El asesino conoce nuestros turnos de patrulla. ¿Quién puede saber eso?",
+   "locucion": "[serious] El asesino conoce nuestros turnos de patrulla. ¿Quién puede saber eso?"
+  },
+  {
+   "id": "a95f5cdcb3",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Salcedo pide las localizaciones de todos los móviles de la unidad. ¿Problema?",
+   "locucion": "[cautiously] Salcedo pide las localizaciones de todos los móviles de la unidad. ¿Problema?"
+  },
+  {
+   "id": "17101001b4",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Convences al agente de que era un error de protocolo. No te cree del todo.",
+   "locucion": "Convences al agente de que era un error de protocolo. No te cree del todo."
+  },
+  {
+   "id": "6aa88d5d89",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Te revuelves y escapas por los tejados, pero ahora conocen tu altura y tu voz.",
+   "locucion": "Te revuelves y escapas por los tejados, pero ahora conocen tu altura y tu voz."
+  },
+  {
+   "id": "0e64d1b30c",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Un forcejeo, un disparo al aire, un callejón. Escapas con un rasguño y sin margen.",
+   "locucion": "Un forcejeo, un disparo al aire, un callejón. Escapas con un rasguño y sin margen."
+  },
+  {
+   "id": "d2a0d7a0f6",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Vidas restantes: 2.",
+   "locucion": "Vidas restantes: dos."
+  },
+  {
+   "id": "39dcd50429",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Vidas restantes: 1.",
+   "locucion": "Vidas restantes: una."
+  },
+  {
+   "id": "78a2582feb",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: una cámara de un cajero que nunca viste. Once segundos de tu cara sin capucha.",
+   "locucion": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: una cámara de un cajero que nunca viste. Once segundos de tu cara sin capucha."
+  },
+  {
+   "id": "819c5ee1b9",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: un botón de tu uniforme junto a unos restos.",
+   "locucion": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: un botón de tu uniforme junto a unos restos."
+  },
+  {
+   "id": "b524f0306e",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: una testigo que reconoció tu voz por la radio de la patrulla.",
+   "locucion": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: una testigo que reconoció tu voz por la radio de la patrulla."
+  },
+  {
+   "id": "78c83e80e8",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: un recibo: plástico, guantes y gasolina, pagados con tu tarjeta la noche de un crimen.",
+   "locucion": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: un recibo: plástico, guantes y gasolina, pagados con tu tarjeta la noche de un crimen."
+  },
+  {
+   "id": "5de04640d8",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: tu propia coartada. Tres versiones distintas de la misma noche.",
+   "locucion": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: tu propia coartada. Tres versiones distintas de la misma noche."
+  },
+  {
+   "id": "4d07d34402",
+   "personaje": "",
+   "voz": "narrador",
+   "texto": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: un mapa. Todos los crímenes ocurrieron donde no había patrulla, y solo tú hacías los turnos.",
+   "locucion": "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: un mapa. Todos los crímenes ocurrieron donde no había patrulla, y solo tú hacías los turnos."
+  },
+  {
+   "id": "f0ba55ef1b",
+   "personaje": "Fiscal",
+   "voz": "fiscal",
+   "texto": "Cámaras de seguridad.",
+   "locucion": "Cámaras de seguridad."
+  },
+  {
+   "id": "e6753b5d43",
+   "personaje": "Fiscal",
+   "voz": "fiscal",
+   "texto": "Restos y cuerpos.",
+   "locucion": "Restos y cuerpos."
+  },
+  {
+   "id": "bdd28f44b9",
+   "personaje": "Fiscal",
+   "voz": "fiscal",
+   "texto": "Testigos.",
+   "locucion": "Testigos."
+  },
+  {
+   "id": "55ff4d8e45",
+   "personaje": "Fiscal",
+   "voz": "fiscal",
+   "texto": "Compras sospechosas.",
+   "locucion": "Compras sospechosas."
+  },
+  {
+   "id": "49bf6a01ff",
+   "personaje": "Fiscal",
+   "voz": "fiscal",
+   "texto": "Coartadas falsas.",
+   "locucion": "Coartadas falsas."
+  },
+  {
+   "id": "a6a75342a3",
+   "personaje": "Fiscal",
+   "voz": "fiscal",
+   "texto": "Patrón de los crímenes.",
+   "locucion": "Patrón de los crímenes."
+  },
+  {
+   "id": "8f166e0b05",
+   "personaje": "Guardia",
+   "voz": "guardia",
+   "texto": "¿Adónde vas? De vuelta, y esta vez con recuerdo.",
+   "locucion": "[mocking] ¿Adónde vas? De vuelta, y esta vez con recuerdo."
+  },
+  {
+   "id": "db6e7ae335",
+   "personaje": "Guardia",
+   "voz": "guardia",
+   "texto": "¡Preso fuera de zona! ¡Al suelo!",
+   "locucion": "[shouting] ¡Preso fuera de zona! ¡Al suelo!"
+  },
+  {
+   "id": "96fd3b5d16",
+   "personaje": "Guardia",
+   "voz": "guardia",
+   "texto": "Otra vez tú. ¿No te cansas?",
+   "locucion": "[mocking] Otra vez tú. ¿No te cansas?"
+  },
+  {
+   "id": "fa4ef9b061",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Cuatro nombres. No pienso morirme antes que ellos.)",
+   "locucion": "[quietly, thinking to himself] Cuatro nombres. No pienso morirme antes que ellos."
+  },
+  {
+   "id": "f26116e08e",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(No quiero vengarme de nadie. Solo quiero que se callen las voces. Y aquí dentro gritan.)",
+   "locucion": "[quietly, thinking to himself] No quiero vengarme de nadie. Solo quiero que se callen las voces. Y aquí dentro gritan."
+  },
+  {
+   "id": "c9918d43da",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Andrés Lobo. No recuerdo su cara. Recuerdo la mía en el escaparate.)",
+   "locucion": "[quietly, thinking to himself] Andrés Lobo. No recuerdo su cara. Recuerdo la mía en el escaparate."
+  },
+  {
+   "id": "9333f73c10",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Decía que era por ella. Mi hermana lloraba cuando alguien pisaba un caracol.)",
+   "locucion": "[quietly, thinking to himself] Decía que era por ella. Mi hermana lloraba cuando alguien pisaba un caracol."
+  },
+  {
+   "id": "8bef6c0108",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Cada uno tenía a alguien que le esperaba despierto. Yo lo sabía. Lo apuntaba en el expediente.)",
+   "locucion": "[quietly, thinking to himself] Cada uno tenía a alguien que le esperaba despierto. Yo lo sabía. Lo apuntaba en el expediente."
+  },
+  {
+   "id": "c9777dceb1",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Un policía que no creía en la ley. Un verdugo que se creía juez. No fui bueno en nada.)",
+   "locucion": "[quietly, thinking to himself] Un policía que no creía en la ley. Un verdugo que se creía juez. No fui bueno en nada."
+  },
+  {
+   "id": "729c14ba8b",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Marcos me escribió a la cárcel. Una línea: «¿Alguna vez fuiste de verdad?». Aún no sé contestarle.)",
+   "locucion": "[quietly, thinking to himself] Marcos me escribió a la cárcel. Una línea: «¿Alguna vez fuiste de verdad?». Aún no sé contestarle."
+  },
+  {
+   "id": "7554c31f16",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Nadie va a perdonarme aquí. No he venido a eso. He venido a no hacer daño.)",
+   "locucion": "[quietly, thinking to himself] Nadie va a perdonarme aquí. No he venido a eso. He venido a no hacer daño."
+  },
+  {
+   "id": "dc733951ad",
+   "personaje": "Sargento Rivas",
+   "voz": "rivas",
+   "texto": "¿Tú? Estabas dentro. Estabas...",
+   "locucion": "[terrified] ¿Tú? Estabas dentro. Estabas..."
+  },
+  {
+   "id": "ed15c45995",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "Yo solo te puse las esposas.",
+   "locucion": "[nervous] Yo solo te puse las esposas."
+  },
+  {
+   "id": "9a6ef42621",
+   "personaje": "Comisario Salcedo",
+   "voz": "salcedo",
+   "texto": "Puedo hacer que esto desaparezca. Dime una cifra.",
+   "locucion": "[cautiously] Puedo hacer que esto desaparezca. Dime una cifra."
+  }
+ ]
+}

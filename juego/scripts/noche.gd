@@ -444,6 +444,7 @@ func pillado(_por: Node3D) -> void:
 		await UI.decir("Policía", "¡Quieto! Quítate la capucha. Despacio.")
 		Juego.ir("traicion")
 		return
-	await UI.conversar([["Policía", "¡Quieto! ¡Las manos donde pueda verlas!"],
-		["", ["Te revuelves y escapas por los tejados, pero ahora conocen tu altura y tu voz.", "Un forcejeo, un disparo al aire, un callejón. Escapas con un rasguño y sin margen."][clampi(2 - Juego.vidas, 0, 1)] + " Vidas restantes: %d." % Juego.vidas]])
+	var huida: String = ["Te revuelves y escapas por los tejados, pero ahora conocen tu altura y tu voz.", "Un forcejeo, un disparo al aire, un callejón. Escapas con un rasguño y sin margen."][clampi(2 - Juego.vidas, 0, 1)]
+	var quedan := "Vidas restantes: %d." % Juego.vidas
+	await UI.conversar([["Policía", "¡Quieto! ¡Las manos donde pueda verlas!"], ["", huida + " " + quedan, [huida, quedan]]])
 	Juego.ir(sigue)

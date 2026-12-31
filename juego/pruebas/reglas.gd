@@ -39,6 +39,7 @@ func _ready() -> void:
 	await _cuerpo()
 	await _avisos()
 	await _prision()
+	await _voces()
 	if copia != "":
 		FileAccess.open(Juego.ARCHIVO, FileAccess.WRITE).store_string(copia)
 	else:
@@ -175,3 +176,31 @@ func _prision() -> void:
 	await _f(120)
 	Juego.mover = Vector2.ZERO
 	_comprobar("la valla está entera", n.jugador.global_position.x < 40.0)
+
+
+func _voces() -> void:
+	var g: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://voces/guion.json"))
+	var faltan := 0
+	for f: Dictionary in g.frases:
+		if Sonido.ruta_voz(f.personaje, f.texto) != "res://voces/%s.ogg" % f.id or not ResourceLoader.exists("res://voces/%s.ogg" % f.id):
+			faltan += 1
+	_comprobar("todas las frases del guion tienen locución (faltan %d de %d)" % [faltan, g.frases.size()], faltan == 0)
+	UI.automatico = false
+	var antes: bool = Sonido.voces_activas
+	Sonido.voces_activas = true
+	UI.decir("Policía", "¡Quieto! ¡Las manos donde pueda verlas!")
+	await _f(3)
+	_comprobar("el diálogo suena", Sonido.habla.playing)
+	UI.seguir.emit()
+	await _f(3)
+	_comprobar("al pasar el diálogo se corta la voz", not Sonido.habla.playing and not UI.en_dialogo)
+	Sonido.voces_activas = false
+	UI.decir("Policía", "¡Quieto! ¡Las manos donde pueda verlas!")
+	await _f(3)
+	_comprobar("con las voces apagadas solo hay subtítulo", not Sonido.habla.playing and UI.en_dialogo)
+	UI.seguir.emit()
+	await _f(2)
+	Sonido.voces_activas = antes
+	OS.delay_msec(300)      # el hilo de audio va en tiempo real: que suelte la última voz antes de salir
+	await _f(5)
+	UI.automatico = true

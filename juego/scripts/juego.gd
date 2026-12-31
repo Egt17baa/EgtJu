@@ -5,6 +5,7 @@ extends Node
 signal fase_cambiada(fase: String)
 
 const ARCHIVO := "user://partida.json"
+const AJUSTES := "user://ajustes.cfg"
 const NOCHES_MAX := 6        ## Tras esta noche el error es inevitable.
 const LIMITE_PRUEBAS := 100
 const PESO_PISTA := 10
@@ -234,3 +235,17 @@ func continuar() -> bool:
 	ultimo_barrio = str(d.get("ultimo_barrio", ""))
 	ir(d.fase)
 	return true
+
+
+func ajuste(nombre: String, por_defecto: Variant) -> Variant:
+	var c := ConfigFile.new()
+	c.load(AJUSTES)
+	var v: Variant = c.get_value("juego", nombre, por_defecto)
+	return v if typeof(v) == typeof(por_defecto) else por_defecto
+
+
+func guardar_ajuste(nombre: String, valor: Variant) -> void:
+	var c := ConfigFile.new()
+	c.load(AJUSTES)
+	c.set_value("juego", nombre, valor)
+	c.save(AJUSTES)

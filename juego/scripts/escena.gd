@@ -162,7 +162,7 @@ func _error() -> void:
 	await UI.decir("Fiscal", "Señoría, estas son las pruebas:")
 	for k in Juego.pruebas:
 		if int(Juego.pruebas[k]) > 0:
-			await UI.decir("Fiscal", "%s. Peso en el expediente: %d puntos." % [Juego.CATEGORIAS[k], Juego.pruebas[k]])
+			await UI.decir("Fiscal", "%s. Peso en el expediente: %d puntos." % [Juego.CATEGORIAS[k], Juego.pruebas[k]], [Juego.CATEGORIAS[k] + "."])
 	await UI.conversar([
 		["Jueza", "¿Algo que decir antes de la sentencia?"],
 		["Tú", "Que ellos nunca se sentaron en esta silla."],

@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Saca de los guiones todas las frases habladas y escribe juego/voces/guion.json.
+Cada entrada: archivo, personaje, texto tal como sale en pantalla y texto que se locuta (con indicaciones de tono).
+Uso: python guion_voces.py [--lotes]   (--lotes imprime las frases agrupadas por voz, en orden)"""
+import glob, hashlib, json, re, sys
+R = __file__.rsplit("/herramientas", 1)[0] if "/herramientas" in __file__ else "."
+CARA = r'"((?:[^"\\]|\\.)*)"'
+VOCES = {  # personaje -> (identificador, voz de ElevenLabs, voice_id)
+    "Tú": ("tu", "Martin Osborne", "z3kTTwYbQrmL7ckdGcJi"),
+    "Marcos": ("marcos", "Ricky", "yv3vt90rgveHul7WsJb3"),
+    "": ("narrador", "Antonio López", "Mp0FxvmcFw5jcgtdbXmd"),
+    "Comisario Salcedo": ("salcedo", "Gaspar", "nMvZRihyU408YNgNXHuX"),
+    "Inspectora Duarte": ("duarte", "Inmaculada", "KJks7FFRbBYP1Sb4Ojf9"),
+    "Sargento Rivas": ("rivas", "Jorge", "U62VbhcRtDhKaKU23lzX"),
+    "Emisora": ("emisora", "David Portillo", "x4ORmg0HwHDM7jXXhkff"),
+    "Jueza": ("jueza", "Montserrat", "dubKHhgsG7CuDP2q9AE9"),
+    "Fiscal": ("fiscal", "David Portillo", "x4ORmg0HwHDM7jXXhkff"),
+    "Policía": ("policia", "Jorge", "U62VbhcRtDhKaKU23lzX"),
+    "Agente": ("agente", "Manu", "mIZ8msGi8zg48xzxIiiA"),
+    "Guardia": ("guardia", "Anselmo", "9ZO1spxvhrxOOrY16KSJ"),
+    "Noticias": ("noticias", "Juanjo", "xDBQcgkcIkVTnR4ef6Cy"),
+    "Médica": ("medica", "Itziar", "EYsgjI5J4tfkfjtgnlrF"),
+    "Tendera": ("tendera", "Engracia", "CAUZuxZlJAKTgeXNvW7T"),
+    "Vecina": ("vecina", "Fuensanta", "9IHug8Bl51zNAM8JEBJI"),
+    "Ladrón": ("ladron", "Daniel", "KU1CYCFsZtASTp1xujHS"),
+    "Estudiante": ("estudiante", "Diego", "QsTDFJEiyr4lxTvPVk8E"),
+    "Conductor": ("conductor", "Toribio", "iQXWnPwmu2KxbSS9c8R6"),
+}
+ALIAS = {"Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias"}
+AYUDA = ("De día", "De noche", "Vigilancia", "Trucos", "Tres vidas")
+TONO = [  # comienzo de la frase -> indicación
+    ("Buenos días, comp", "warmly"), ("Otro caso anoche", "tired"), ("Ya. Perdona", "sighs"), ("...Vale", "cautiously"),
+    ("Te ha visto", "suspicious"), ("Los he llamado yo", "sad"), ("Marcos...", "whispers"), ("Encontré la capucha", "sad"),
+    ("Tú sabes a qui", "angry"), ("Y sé que ya no", "sad"), ("Quitadle la placa", "coldly"), ("Díselo", "trembling voice"),
+    ("...Apague", "softly"), ("Creo que llevo", "sad"), ("¡No disparen", "panicked"), ("No me deje morir", "breathless"),
+    ("Dos minutos", "relieved"), ("Ha perdido mucha", "serious"), ("Gracias, agente", "relieved"), ("Hoy, tráfico", "annoyed"),
+    ("¡Vale, vale", "breathless"), ("Vi a alguien", "nervous"), ("¿El Justiciero", "mischievously"), ("Se movía como", "nervous"),
+    ("¡Eh! ¿Qué", "surprised"), ("¡Quieto", "shouting"), ("¡Preso fuera", "shouting"), ("¿Adónde vas", "mocking"),
+    ("Otra vez tú", "mocking"), ("¿Tú? Estabas", "terrified"), ("Yo solo te puse", "nervous"), ("Puedo hacer que", "cautiously"),
+    ("Sabía que serías", "tired"), ("No te llamé ases", "sad"), ("Que ellos nunca", "coldly"), ("Y usted sí", "coldly"),
+    ("Anoche pasé", "curious"), ("Te llamé tres", "suspicious"), ("Traes barro", "curious"), ("El asesino conoce", "serious"),
+    ("Salcedo pide", "cautiously"), ("Atraco en curso", "urgent"), ("Tirón en", "urgent"), ("Hombre herido", "urgent"), ("A todas las un", "urgent"),
+]
+
+
+def clave(quien, texto):
+    return hashlib.md5((quien + "|" + texto).encode()).hexdigest()[:10]
+
+
+def leer(n):
+    return open(f"{R}/juego/scripts/{n}.gd").read()
+
+
+frases = []
+def pon(q, t):
+    t = t.replace("\\n", "\n")
+    if (q, t) not in frases:
+        frases.append((q, t))
+
+
+personajes = set(VOCES) | set(ALIAS)
+for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "titulo"):
+    for m in re.finditer(r"\[\s*" + CARA + r",\s*" + CARA + r"\s*\]|UI\.decir\(" + CARA + r",\s*" + CARA, leer(n)):
+        q, t = (m[1], m[2]) if m[2] is not None else (m[3], m[4])
+        if (q in personajes or q in AYUDA) and "%" not in t and t != "(...)":
+            pon(q, t)
+barrios = re.findall(CARA, re.search(r"const BARRIOS := (.*)", leer("ciudad"))[1])
+for t in re.findall(r'"Emisora", "([^"]*%s[^"]*)"', leer("dia")):
+    for b in barrios:
+        pon("Emisora", t.replace("%s", b))
+for t in re.findall(r'\n\t\["([^"]+)", \[', leer("dia")):
+    pon("Marcos", t)
+pon("", "Convences al agente de que era un error de protocolo. No te cree del todo.")
+for t in re.findall(CARA, re.search(r"\[\"Te revuelves.*?\]", leer("noche"))[0]):
+    pon("", t)
+for t in ("Vidas restantes: 2.", "Vidas restantes: 1."):
+    pon("", t)
+e = leer("escena")
+for t in re.findall(r'"(?:camaras|cuerpo|testigos|compras|coartada|patron)": "([^"]+)"', e):
+    pon("", "Meses de doble vida. Turnos de doce horas, noches sin dormir. Y al final, un solo error: %s." % t)
+for t in re.findall(r'"\w+": "([^"]+)"', re.search(r"const CATEGORIAS := \{(.*?)\}", leer("juego"), re.S)[1]):
+    pon("Fiscal", t + ".")
+for t in re.findall(CARA, re.search(r'UI\.decir\("Guardia", \[(.*?)\]\[', leer("prision"))[1]):
+    pon("Guardia", t)
+p = re.search(r'\["Tú", "\(%s\)" % \("([^"]+)" if .*? else "([^"]+)"', leer("prision"))
+for t in p.groups():
+    pon("Tú", f"({t})")
+for t in re.findall(r'\n\t"(\([^"]+\))"', leer("granja")):
+    pon("Tú", t)
+f = re.findall(CARA, re.search(r"const FRASES := (.*)", leer("venganza"))[1])
+for q, t in zip(("Sargento Rivas", "Inspectora Duarte", "Comisario Salcedo"), f):
+    pon(q, t)
+
+guion, lotes = [], {}
+for q, t in frases:
+    v = VOCES.get(ALIAS.get(q, "" if q in AYUDA else q))
+    dicho = t.replace("\n\n", " ").replace("FINAL MALO: LA LISTA INFINITA", "[long pause] Final malo: la lista infinita.").replace("FINAL BUENO: TIERRA", "[softly] Final bueno: tierra.")
+    dicho = dicho.replace("Vidas restantes: 1.", "Vidas restantes: una.").replace("Vidas restantes: 2.", "Vidas restantes: dos.")
+    if dicho.startswith("(") and dicho.endswith(")"):
+        dicho = "[quietly, thinking to himself] " + dicho[1:-1]
+    for ini, tono in TONO:
+        if t.startswith(ini):
+            dicho = f"[{tono}] " + dicho
+            break
+    if q == "Herido":
+        dicho = dicho.replace("[breathless]", "[breathless] [weak voice]")
+    guion.append({"id": clave(q, t), "personaje": q, "voz": v[0], "texto": t, "locucion": dicho})
+    lotes.setdefault(v[0], []).append(dicho)
+if __name__ == "__main__":
+    assert len({g["id"] for g in guion}) == len(guion)
+    json.dump({"voces": {v[0]: {"elevenlabs": v[1], "voice_id": v[2]} for v in VOCES.values()}, "frases": guion},
+              open(f"{R}/juego/voces/guion.json", "w"), ensure_ascii=False, indent=1)
+    if "--lotes" in sys.argv:
+        for v, l in lotes.items():
+            print(f"### {v} {len(l)}\n" + json.dumps([{"text": x} for x in l], ensure_ascii=False))
+    print(len(guion), "frases,", sum(len(g["locucion"]) for g in guion), "caracteres")
