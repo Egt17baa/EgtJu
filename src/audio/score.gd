@@ -1,6 +1,6 @@
 class_name Score
 extends RefCounted
-## What sounds at each moment of the story. A mood is a mix of layers; the steps and the
+## What sounds at each moment of the story, and in the endless mode what Tension asks for. A mood is a mix of layers; the steps and the
 ## shots of data/campaign_es.json choose one by their id. What a table does not mention
 ## goes on as it was.
 
@@ -22,6 +22,11 @@ const LAYERS: Dictionary[StringName, Dictionary] = {
 	&"bells": {"stream": &"bells"},
 	&"level_pulse": {"stream": &"pulse_level", "bar": 3.11835, "beats": 4, "with": [&"low", &"high"]},
 	&"menu_pulse": {"stream": &"pulse_menu", "bar": 4.00157, "beats": 4, "with": [&"strings", &"return", &"theme"]},
+	# Of the endless mode, over the ones of their same bar.
+	&"march": {"stream": &"march", "bar": 4.00157, "beats": 4, "with": [&"strings", &"return", &"theme"]},
+	&"rush": {"stream": &"rush", "bar": 3.11835, "beats": 4, "with": [&"low", &"high"]},
+	&"heart": {"stream": &"heart", "bar": 3.11835, "beats": 4, "with": [&"low", &"high"]},
+	&"glass": {"stream": &"glass", "bar": 3.11835, "beats": 4, "with": [&"low", &"high"]},
 }
 
 ## mix: volume of each layer in dB; the rest stop. cutoff: of the filter, in Hz. fade: in
@@ -61,6 +66,18 @@ const MOODS: Dictionary[StringName, Dictionary] = {
 	## Out in the open, with nobody to hear anything.
 	&"void": {"mix": {&"home_c": -25.0, &"bells": -27.0}, "cutoff": 1500.0, "fade": 2.5},
 	&"call": {"mix": {&"home_c": -20.0}, "cutoff": 1500.0, "fade": 2.0},
+	## Of the endless mode: see Tension. Nothing at all, not even the machines: only the robot.
+	&"still": {"mix": {}, "fade": 0.3},
+	&"calm": {"mix": {&"home": -20.0, &"low": -22.0}, "cutoff": 900.0, "fade": 1.8, "waits": true},
+	## In the dark, one hears oneself.
+	&"dark_1": {"mix": {&"echo": -18.0, &"heart": -13.0}, "cutoff": 1100.0, "fade": 1.0, "waits": true},
+	&"dark_2": {"mix": {&"low": -13.0, &"echo": -20.0, &"heart": -10.0}, "cutoff": 1600.0, "fade": 1.0, "waits": true},
+	&"float_1": {"mix": {&"low": -15.0, &"home": -21.0, &"glass": -21.0}, "cutoff": 2600.0, "fade": 1.0, "waits": true},
+	&"float_2": {"mix": {&"low": -11.0, &"home": -22.0, &"glass": -18.0}, "cutoff": 5000.0, "fade": 1.0, "waits": true},
+	&"swarm_1": {"mix": {&"low": -11.0, &"rush": -15.0}, "cutoff": 9000.0, "fade": 0.5, "waits": true},
+	&"swarm_2": {"mix": {&"high": -9.5, &"rush": -12.0}, "cutoff": 18000.0, "fade": 0.5, "waits": true},
+	&"colossus_1": {"mix": {&"strings": -14.0, &"march": -11.0}, "cutoff": 7000.0, "fade": 0.4, "waits": true},
+	&"colossus_2": {"mix": {&"return": -11.5, &"march": -8.5, &"menu_pulse": -19.0}, "cutoff": 18000.0, "fade": 0.4, "waits": true},
 }
 
 const STEPS: Dictionary[StringName, StringName] = {
@@ -208,11 +225,6 @@ const SHOTS: Dictionary[StringName, StringName] = {
 	&"epilogue/ship_vega": &"hush",
 }
 
-## In the endless mode, from each wave on.
-const ENDLESS: Dictionary[int, StringName] = {
-	1: &"fight_1", 3: &"fight_2", 5: &"fight_3", 8: &"fight_4", 11: &"boss_1", 14: &"boss_2", 17: &"boss_3",
-}
-
 ## What is heard when something changes in a place: the sound, how loud and at which pitch. What
 ## happens out in the open is hardly heard: only what comes through the floor.
 const ACT_SOUNDS: Dictionary[StringName, Array] = {
@@ -269,15 +281,6 @@ const CORE: Dictionary[StringName, float] = {
 ## Who says «buenos días» as VEGA-7 taught ECO. The ones who only tell about it do not.
 const GREETERS: Array[StringName] = [&"eco", &"vega", &"voice"]
 const GREETING: String = "story.greeting"
-
-
-## The mood of a wave of the endless mode.
-static func endless(wave: int) -> StringName:
-	var mood: StringName = ENDLESS[1]
-	for first: int in ENDLESS:
-		if wave >= first:
-			mood = ENDLESS[first]
-	return mood
 
 
 ## The motif for a line, or nothing. When it is VEGA-7 who says it, it gets its last note.

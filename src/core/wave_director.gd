@@ -181,6 +181,11 @@ func tick(delta: float, alive: int, walkers: int = 0, specials: Dictionary = {})
 	return 1
 
 
+## How much is left of the break, in seconds; 0 if there is none.
+func break_left() -> float:
+	return BREAK_SECONDS - _break_time if cleared == wave else 0.0
+
+
 ## The same one, or another one that the place takes and that is not the one before.
 func _suited(wanted: StringName) -> StringName:
 	if wanted == &"":

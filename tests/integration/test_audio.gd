@@ -266,6 +266,7 @@ func test_losing_the_focus_does_not_rewind_the_music() -> void:
 	_session.set_paused(false)
 	await _frames(20)
 	check(low.playing and low.get_playback_position() >= 19.9, "and a pause in a fight too")
+	_audio.story.set_process(false)
 	_audio.music.change(&"menu")
 	await _frames(120)
 	check_eq(_audio.music.playing(), [&"menu"] as Array[StringName], "which goes on changing")
@@ -276,17 +277,53 @@ func test_music_waits_for_the_beat() -> void:
 	await _setup()
 	await _ready_sounds()
 	_main.call("start_endless")
+	_session.set_physics_process(false)
 	await _frames(80)
 	var low: AudioStreamPlayer = _player_of(&"low")
 	var beat: float = (Score.LAYERS[&"low"]["bar"] as float) / 4.0
 	low.seek(beat * 4.0)
 	await _wait(0.1)
-	_session.wave_started.emit(5)
+	_session.director.wave = 9
+	_session.health.current = 50.0
+	(_audio.story.get("_tension") as Tension).advance(Tension.LEAST_SECONDS, Tension.Moment.new())
+	await _frames(1)
 	check_eq(_audio.music.mood, &"fight_1", "not yet")
 	var wait: float = _audio.music.get("_wait")
 	check(wait > 0.0 and wait < beat, "but before a beat: %.2f" % wait)
 	await _frames(60)
-	check_eq(_audio.music.mood, &"fight_3", "later waves have more music")
+	check_eq(_audio.music.mood, &"fight_3", "later waves, and less health, have more music")
+	_teardown()
+
+
+## As the waves go: what Tension asks for is what sounds.
+func test_the_endless_mode_has_the_music_of_what_happens() -> void:
+	await _setup()
+	await _ready_sounds()
+	_main.call("start_endless")
+	_session.set_physics_process(false)
+	var enemy: Enemy = _session.spawn_enemy(&"walker", _player.global_position + Vector3(0, 1.2, -9))
+	enemy.set_physics_process(false)
+	var director: WaveDirector = _session.director
+	director.wave = 4
+	await _frames(70)
+	check_eq(_audio.music.mood, &"fight_1")
+	_session.clear_enemies()
+	director.cleared = 4
+	director.set("_break_time", WaveDirector.BREAK_SECONDS - 1.4)
+	await _frames(40)
+	check_eq(_audio.music.mood, Tension.STILL, "the one that comes is a boss")
+	check(_audio.music.playing().is_empty(), "nothing")
+	director.wave = 5
+	enemy = _session.spawn_enemy(&"walker", _player.global_position + Vector3(0, 1.2, -9))
+	enemy.set_physics_process(false)
+	await _frames(20)
+	check_eq(_audio.music.mood, &"colossus_1")
+	check(&"march" in _audio.music.playing(), "it walks")
+	_session.set_paused(true)
+	_session.set_paused(false)
+	_main.call("go_to_menu")
+	await _frames(2)
+	check_eq(_audio.music.mood, &"menu", "and out of there, nobody asks for it")
 	_teardown()
 
 
