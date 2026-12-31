@@ -157,4 +157,5 @@ def main():
                               export_materials="NONE", export_animations=False, export_normals=True, export_all_vertex_colors=True)
 
 
-main()
+if __name__ == "__main__":
+    main()
