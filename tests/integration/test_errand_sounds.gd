@@ -329,7 +329,7 @@ func _teardown() -> void:
 	for level: String in ["reactor", "dock", "cargo_deck", "outside"] as Array[String]:
 		for path: String in Level._paths(level):
 			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				ResourceLoader.load_threaded_get(path)
+				Level._take(path)
 	Settings.data = _settings_data
 	Settings.apply()
 	Settings.set_process(false)

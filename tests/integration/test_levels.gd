@@ -716,3 +716,15 @@ func test_what_is_being_taken_is_not_thrown_away() -> void:
 			check(Level._take(path) != null, "%s is there" % path.get_file())
 		await tree.process_frame
 		check(Level.is_loaded_ahead(title), "and nothing is left behind")
+
+
+## Each waits for what is being loaded, and meanwhile the engine runs the others.
+func test_a_level_can_be_thrown_away_twice_at_once() -> void:
+	for title: String in ["hangar", "cargo_deck", "hangar"] as Array[String]:
+		Level.load_ahead(title)
+		Level._forget_others("")
+		Level._drop.call_deferred(title)
+		Level._drop.call_deferred(title)
+		await tree.process_frame
+		await tree.process_frame
+		check(Level.is_loaded_ahead(title), "%s is gone" % title)
