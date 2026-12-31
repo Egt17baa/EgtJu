@@ -9,11 +9,12 @@ enum Character { AIR, GLASS, MAGNET }
 ## The one of the game: change it here to have another.
 const CHARACTER: Character = Character.GLASS
 ## Of each character: the end of the name of its sounds, the volume of its bed, of its swell and of its warning
-## in dB, and how much its pitch rises until it is full. What has notes hardly moves, to stay with the music.
+## in dB, how much its pitch rises until it is full, and how much louder its warning gets in a fight, in dB. What has
+## notes hardly moves, to stay with the music.
 const ABOUT: Dictionary[Character, Array] = {
-	Character.AIR: ["air", -26.5, -23.5, -28.7, 1.25],
-	Character.GLASS: ["glass", -30.0, -26.5, -35.5, 1.0],
-	Character.MAGNET: ["magnet", -29.0, -26.0, -33.3, 1.03],
+	Character.AIR: ["air", -26.5, -23.5, -28.7, 1.25, 19.5],
+	Character.GLASS: ["glass", -30.0, -26.5, -35.5, 1.0, 15.0],
+	Character.MAGNET: ["magnet", -29.0, -26.0, -33.3, 1.03, 15.5],
 }
 ## How fast the bed comes and goes, per second, and the swell.
 const BED_RATE: Vector2 = Vector2(2.4, 1.7)
@@ -29,6 +30,11 @@ const ASIDE: float = 0.5
 ## Between two pulses, at the beginning and at the end, and how much they rise.
 const WARNING_SECONDS: Vector2 = Vector2(0.62, 0.36)
 const WARNING_PITCH: float = 1.06
+## With nothing around, the warning is as soft as the rest. In a fight it has to come through, so it follows how
+## loud the effects, the blows and the shots are: from which level on, in dB, and up to which one.
+const AROUND_DB: Vector2 = Vector2(-20.0, -12.0)
+## How fast it notices, per second, and forgets.
+const AROUND_RATE: Vector2 = Vector2(8.0, 0.8)
 ## No two are the same: in pitch and in dB.
 const SPREAD: Vector2 = Vector2(0.012, 1.0)
 const LEAST_DB: float = -60.0
@@ -46,6 +52,8 @@ var _bed_level: float = 0.0
 var _swell_level: float = 0.0
 var _lately: float = 0.0
 var _wait: float = 0.0
+## How loud the effects are lately, in dB.
+var _around: float = AudioMix.SILENCE_DB
 
 
 func _ready() -> void:
@@ -53,6 +61,7 @@ func _ready() -> void:
 		loop.bus = AudioMix.EFFECTS
 		loop.volume_db = AudioMix.SILENCE_DB
 		add_child(loop)
+	_pulse.bus = AudioMix.PULSE
 	add_child(_pulse)
 	vortex.absorbed.connect(func(_piece: Debris) -> void: _lately += 1.0)
 
@@ -68,6 +77,7 @@ func _process(delta: float) -> void:
 	var pitch: float = lerpf(1.0, about[4], load_ratio / 1.2) * AudioDirector.tempo()
 	_sound(_bed, StringName("bed_" + (about[0] as String)), (about[1] as float) + _db(_bed_level), pitch)
 	_sound(_swell, StringName("swell_" + (about[0] as String)), (about[2] as float) + _db(_swell_level), pitch)
+	_around = _go(_around, AudioMix.loudness([AudioMix.EFFECTS, AudioMix.BLOWS, AudioMix.SHOTS]), AROUND_RATE, RealTime.of(delta))
 	_warn(about, delta)
 
 
@@ -77,6 +87,11 @@ func stop_all() -> void:
 	_swell_level = 0.0
 	_lately = 0.0
 	_wait = 0.0
+
+
+## How much of what the warning can rise is needed with that around, from 0 to 1.
+static func over(around_db: float) -> float:
+	return smoothstep(AROUND_DB.x, AROUND_DB.y, around_db)
 
 
 ## From 0 to 1, from how many pieces have come in lately: the second one adds less than the first.
@@ -121,6 +136,6 @@ func _warn(about: Array, delta: float) -> void:
 	if _pulse.stream == null:
 		return
 	_pulse.global_position = vortex.global_position
-	_pulse.volume_db = (about[3] as float) - randf() * SPREAD.y
+	_pulse.volume_db = (about[3] as float) + (about[5] as float) * over(_around) - randf() * SPREAD.y
 	_pulse.pitch_scale = lerpf(1.0, WARNING_PITCH, progress) * randf_range(1.0 - SPREAD.x, 1.0 + SPREAD.x) * AudioDirector.tempo()
 	_pulse.play()

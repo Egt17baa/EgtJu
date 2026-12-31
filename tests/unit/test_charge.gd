@@ -47,6 +47,31 @@ func test_the_warning_hurries_but_does_not_rattle() -> void:
 			"at most three in a second")
 
 
+## Alone it is as soft as the rest of the charge; among blows it rises, to be told apart.
+func test_the_warning_rises_only_in_a_fight() -> void:
+	check_eq(ChargeSounds.over(AudioMix.SILENCE_DB), 0.0, "nothing around")
+	check_eq(ChargeSounds.over(-21.0), 0.0, "only the charge itself")
+	check_eq(ChargeSounds.over(-10.0), 1.0, "blows")
+	for one: Array in ChargeSounds.ABOUT.values():
+		check((one[5] as float) >= 12.0 and (one[3] as float) + (one[5] as float) <= -9.0, "%s: up to %.1f dB" % [one[0], (one[3] as float) + (one[5] as float)])
+
+
+## What sounds in a fight steps aside for each pulse, but only a little; the voices do not.
+func test_the_fight_gives_way_a_little_to_the_warning() -> void:
+	AudioMix.build()
+	for bus: StringName in [AudioMix.MUSIC, AudioMix.EFFECTS, AudioMix.BLOWS, AudioMix.SHOTS, AudioMix.VOICE] as Array[StringName]:
+		var index: int = AudioServer.get_bus_index(bus)
+		var found: AudioEffectCompressor = null
+		for i: int in AudioServer.get_bus_effect_count(index):
+			var effect: AudioEffectCompressor = AudioServer.get_bus_effect(index, i) as AudioEffectCompressor
+			if effect != null and effect.sidechain == AudioMix.PULSE:
+				found = effect
+		if bus == AudioMix.VOICE:
+			check(found == null, "the voices stay")
+		else:
+			check(found != null and found.ratio <= 1.5, "%s gives way, hardly" % bus)
+
+
 func _samples(kind: StringName) -> PackedFloat32Array:
 	var data: PackedByteArray = Synth.render(kind).data
 	var samples: PackedFloat32Array = []
