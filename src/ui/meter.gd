@@ -46,7 +46,7 @@ func _notification(what: int) -> void:
 
 
 func _process(_delta: float) -> void:
-	var now: int = _usec()
+	var now: int = Time.get_ticks_usec()
 	if _last_frame >= 0:
 		add((now - _last_frame) / 1e6)
 	_last_frame = now
@@ -90,7 +90,7 @@ func _write() -> void:
 	var fps: float = measures.fps(Measures.LINE_SECONDS)
 	var mode: String = _mode()
 	var error: Error = measures.write({
-		"seconds": _usec() / 1e6,
+		"seconds": Time.get_ticks_usec() / 1e6,
 		"mode": mode,
 		"place": _place(),
 		"wave": session.director.wave if session.is_endless and mode != "menu" else 0,
@@ -146,10 +146,6 @@ func _begin() -> void:
 
 
 ## Alone, as the next ones, for the tests.
-func _usec() -> int:
-	return Time.get_ticks_usec()
-
-
 func _watch_gpu(is_on: bool) -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), is_on)
 
