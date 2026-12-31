@@ -1,0 +1,427 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+extends CanvasLayer
+## Toda la interfaz: HUD, diálogos, elecciones, pausa y controles táctiles.
+
+signal seguir
+signal elegido(i: int)
+
+const AMBAR := Color(1, .76, .25)
+const ROJO := Color(.95, .25, .2)
+var raiz := Control.new()
+var hud := Control.new()
+var estado := Label.new()
+var barra := ProgressBar.new()
+var barra_txt := Label.new()
+var lb_objetivo := Label.new()
+var lb_accion := Label.new()
+var pr_accion := ProgressBar.new()
+var pr_aguante := ProgressBar.new()
+var lb_aviso := Label.new()
+var marca := Label.new()
+var vineta := ColorRect.new()
+var minimapa: Control
+var tactil: Control
+var negro := ColorRect.new()
+var panel := PanelContainer.new()
+var lb_nombre := Label.new()
+var lb_texto := Label.new()
+var lb_seguir := Label.new()
+var menu_marco := CenterContainer.new()
+var menu := PanelContainer.new()
+var menu_caja := VBoxContainer.new()
+var pausa: Control
+var es_tactil := false
+var en_dialogo := false
+var en_menu := false
+var t_aviso := 0.0
+var automatico := false        ## Pruebas: los diálogos avanzan solos.
+var responder := func(_titulo: String, _ops: Array) -> int: return 0
+var historial: Array[String] = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 10
+	es_tactil = OS.has_feature("mobile")
+	if es_tactil:
+		Engine.max_fps = 60
+		get_window().scaling_3d_scale = 0.8
+	raiz.set_anchors_preset(Control.PRESET_FULL_RECT)
+	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.theme = _tema()
+	add_child(raiz)
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(hud)
+	vineta.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vineta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := Shader.new()
+	s.code = "shader_type canvas_item; uniform float a = 0.0; void fragment(){ float d = distance(UV, vec2(0.5)); COLOR = vec4(0.55,0.0,0.0, smoothstep(0.38,0.8,d) * a); }"
+	var sm := ShaderMaterial.new()
+	sm.shader = s
+	vineta.material = sm
+	hud.add_child(vineta)
+	_poner(estado, Vector2(24, 16), 21)
+	_poner(barra_txt, Vector2(24, 48), 14)
+	_barra(barra, ROJO)
+	barra.position = Vector2(24, 74)
+	barra.custom_minimum_size = Vector2(230, 9)
+	barra.size = Vector2(230, 9)
+	hud.add_child(barra)
+	lb_objetivo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_centrar(lb_objetivo, 18, 20)
+	lb_aviso.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_centrar(lb_aviso, 108, 22)
+	lb_aviso.modulate = AMBAR
+	lb_accion.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_centrar(lb_accion, -150, 20)
+	for q in [[pr_accion, -112, 220, AMBAR], [pr_aguante, -24, 180, Color(.75, .85, 1)]]:
+		var b: ProgressBar = q[0]
+		_barra(b, q[3])
+		b.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		b.offset_left = -q[2] / 2.0
+		b.offset_right = q[2] / 2.0
+		b.offset_top = q[1]
+		b.offset_bottom = q[1] + 8
+		hud.add_child(b)
+	minimapa = preload("res://scripts/minimapa.gd").new()
+	minimapa.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimapa.offset_left = -194
+	minimapa.offset_right = -24
+	minimapa.offset_top = 18
+	minimapa.offset_bottom = 188
+	minimapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(minimapa)
+	marca.add_theme_font_size_override("font_size", 17)
+	marca.modulate = AMBAR
+	marca.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud.add_child(marca)
+	tactil = preload("res://scripts/tactil.gd").new()
+	tactil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tactil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tactil.visible = false
+	raiz.add_child(tactil)
+	negro.color = Color.BLACK
+	negro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	negro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(negro)
+	# diálogo, por encima del fundido para poder narrar en negro
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.offset_left = 150
+	panel.offset_right = -150
+	panel.offset_top = -200
+	panel.offset_bottom = -28
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(panel)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(v)
+	lb_nombre.modulate = AMBAR
+	lb_nombre.add_theme_font_size_override("font_size", 20)
+	lb_texto.add_theme_font_size_override("font_size", 22)
+	lb_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lb_texto.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lb_seguir.text = "Toca para seguir" if es_tactil else "E o clic para seguir"
+	lb_seguir.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	lb_seguir.modulate = Color(1, 1, 1, .5)
+	lb_seguir.add_theme_font_size_override("font_size", 14)
+	for l in [lb_nombre, lb_texto, lb_seguir]:
+		v.add_child(l)
+	panel.visible = false
+	menu_marco.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_marco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(menu_marco)
+	menu.custom_minimum_size.x = 640
+	menu_caja.add_theme_constant_override("separation", 10)
+	menu.add_child(menu_caja)
+	menu.visible = false
+	menu_marco.add_child(menu)
+	hud.visible = false
+
+
+func _tema() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 18
+	var est := func(c: Color, borde: Color, m: int) -> StyleBoxFlat:
+		var s := StyleBoxFlat.new()
+		s.bg_color = c
+		s.border_color = borde
+		s.set_border_width_all(1)
+		s.set_corner_radius_all(6)
+		s.set_content_margin_all(m)
+		return s
+	t.set_stylebox("panel", "PanelContainer", est.call(Color(.03, .035, .05, .93), Color(1, 1, 1, .12), 22))
+	t.set_stylebox("normal", "Button", est.call(Color(.1, .11, .14), Color(1, 1, 1, .1), 13))
+	t.set_stylebox("hover", "Button", est.call(Color(.17, .18, .22), AMBAR, 13))
+	t.set_stylebox("pressed", "Button", est.call(Color(.3, .23, .08), AMBAR, 13))
+	t.set_stylebox("focus", "Button", est.call(Color(0, 0, 0, 0), AMBAR, 13))
+	return t
+
+
+func _poner(l: Label, p: Vector2, t: int) -> void:
+	l.position = p
+	_contorno(l, t)
+	hud.add_child(l)
+
+
+func _contorno(l: Label, t: int) -> void:
+	l.add_theme_font_size_override("font_size", t)
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, .75))
+
+
+func _centrar(l: Label, y: float, t: int) -> void:
+	_contorno(l, t)
+	l.offset_left = -330
+	l.offset_right = 330
+	l.offset_top = y
+	l.offset_bottom = y + 30
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud.add_child(l)
+
+
+func _barra(b: ProgressBar, c: Color) -> void:
+	b.show_percentage = false
+	b.add_theme_font_size_override("font_size", 1)
+	b.max_value = 1.0
+	b.step = 0.001
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var f := StyleBoxFlat.new()
+	f.bg_color = Color(0, 0, 0, .55)
+	f.set_corner_radius_all(3)
+	var l := StyleBoxFlat.new()
+	l.bg_color = c
+	l.set_corner_radius_all(3)
+	b.add_theme_stylebox_override("background", f)
+	b.add_theme_stylebox_override("fill", l)
+
+
+func limpiar() -> void:
+	hud.visible = false
+	panel.visible = false
+	menu.visible = false
+	en_dialogo = false
+	en_menu = false
+	tactil.soltar_todo()
+	vineta.material.set_shader_parameter("a", 0.0)
+	lb_aviso.text = ""
+	Sonido.tension(0.0)
+
+
+func mostrar_hud(n: Nivel) -> void:
+	hud.visible = true
+	minimapa.nivel = n
+
+
+func fundir(a: float, seg := 0.45) -> void:
+	if automatico:
+		negro.color.a = a
+		return
+	var t := create_tween()
+	t.tween_property(negro, "color:a", a, seg)
+	await t.finished
+
+
+func objetivo(t: String) -> void:
+	lb_objetivo.text = t
+
+
+func aviso(t: String, mal := false) -> void:
+	historial.append(t)
+	lb_aviso.text = t
+	lb_aviso.modulate = ROJO.lightened(.25) if mal else AMBAR
+	t_aviso = 4.5
+	Sonido.tocar("alerta" if mal else "clic", -8.0)
+
+
+func decir(quien: String, texto: String) -> void:
+	historial.append(quien + ": " + texto)
+	if automatico:
+		await get_tree().process_frame
+		return
+	Juego.bloqueado = true
+	en_dialogo = true
+	panel.visible = true
+	lb_nombre.text = quien
+	lb_nombre.visible = quien != ""
+	lb_texto.text = texto
+	lb_texto.visible_ratio = 0.0
+	await seguir
+	panel.visible = false
+	en_dialogo = false
+	Juego.bloqueado = false
+
+
+func conversar(lineas: Array) -> void:
+	for l in lineas:
+		await decir(l[0], l[1])
+
+
+func elegir(titulo: String, opciones: Array, detalle := "") -> int:
+	historial.append("? " + titulo)
+	if automatico:
+		await get_tree().process_frame
+		return responder.call(titulo, opciones)
+	Juego.bloqueado = true
+	en_menu = true
+	for h in menu_caja.get_children():
+		h.free()
+	var l := Label.new()
+	l.text = titulo
+	l.add_theme_font_size_override("font_size", 25)
+	l.modulate = AMBAR
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	menu_caja.add_child(l)
+	if detalle != "":
+		var d := Label.new()
+		d.text = detalle
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		menu_caja.add_child(d)
+	for i in opciones.size():
+		var b := Button.new()
+		b.text = opciones[i]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(590, 52)
+		b.pressed.connect(func() -> void:
+			Sonido.tocar("clic")
+			elegido.emit(i))
+		menu_caja.add_child(b)
+		if i == 0:
+			b.grab_focus.call_deferred()
+	menu.visible = true
+	var r: int = await elegido
+	menu.visible = false
+	en_menu = false
+	Juego.bloqueado = false
+	return r
+
+
+func _input(e: InputEvent) -> void:
+	if en_dialogo and pausa == null:
+		var si: bool = e.is_action_pressed("accion") or e.is_action_pressed("ui_accept") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)
+		if si:
+			get_viewport().set_input_as_handled()
+			if lb_texto.visible_ratio < 1.0:
+				lb_texto.visible_ratio = 1.0
+			else:
+				Sonido.tocar("clic", -8.0)
+				seguir.emit()
+	elif e.is_action_pressed("pausa") and hud.visible and not en_menu and not en_dialogo:
+		alternar_pausa()
+
+
+func _notification(que: int) -> void:
+	if que in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST] and hud.visible and pausa == null and not en_menu and not en_dialogo:
+		alternar_pausa()
+
+
+func alternar_pausa() -> void:
+	if pausa:
+		pausa.queue_free()
+		pausa = null
+		get_tree().paused = false
+		return
+	get_tree().paused = true
+	tactil.soltar_todo()
+	pausa = CenterContainer.new()
+	pausa.set_anchors_preset(Control.PRESET_FULL_RECT)
+	raiz.add_child(pausa)
+	var p := PanelContainer.new()
+	p.custom_minimum_size.x = 440
+	pausa.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	var l := Label.new()
+	l.text = "Pausa"
+	l.add_theme_font_size_override("font_size", 28)
+	v.add_child(l)
+	var st := Label.new()
+	st.text = "Sensibilidad de la cámara"
+	v.add_child(st)
+	var d := HSlider.new()
+	d.min_value = .3
+	d.max_value = 2.5
+	d.step = .1
+	d.value = Juego.sensibilidad
+	d.custom_minimum_size.y = 36
+	d.value_changed.connect(func(x: float) -> void: Juego.sensibilidad = x)
+	v.add_child(d)
+	if not es_tactil:
+		var c := Label.new()
+		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo · Mayús correr · Esc pausa"
+		c.modulate = Color(1, 1, 1, .65)
+		v.add_child(c)
+	for q in [["Seguir", alternar_pausa], ["Salir al título", func() -> void:
+		alternar_pausa()
+		Juego.ir("titulo")]]:
+		var b := Button.new()
+		b.text = q[0]
+		b.pressed.connect(q[1])
+		v.add_child(b)
+		if q[0] == "Seguir":
+			b.grab_focus.call_deferred()
+
+
+func _process(dt: float) -> void:
+	if en_dialogo:
+		lb_texto.visible_ratio = minf(1.0, lb_texto.visible_ratio + dt * 55.0 / maxf(lb_texto.text.length(), 1.0))
+	var jugando := hud.visible and not en_dialogo and not en_menu and pausa == null
+	if not es_tactil and not automatico:
+		var m := Input.MOUSE_MODE_CAPTURED if jugando else Input.MOUSE_MODE_VISIBLE
+		if Input.mouse_mode != m:
+			Input.mouse_mode = m
+	var ver := es_tactil and jugando
+	if tactil.visible and not ver:
+		tactil.soltar_todo()
+	tactil.visible = ver
+	lb_accion.offset_top = -190.0 if es_tactil else -150.0
+	t_aviso -= dt
+	lb_aviso.modulate.a = clampf(t_aviso, 0.0, 1.0)
+	if not hud.visible:
+		return
+	var n: Nivel = minimapa.nivel
+	if not is_instance_valid(n) or n.jugador == null:
+		return
+	var j := n.jugador
+	var ciudad := n is Ciudad
+	minimapa.visible = true
+	var cab := {"dia": "DÍA %d" % Juego.dia, "noche": "NOCHE %d" % Juego.dia, "prision": "PRISIÓN", "venganza": "FUGITIVO", "granja": "LEJOS DE TODO"}
+	var txt: String = cab.get(Juego.fase, "")
+	var doble := Juego.fase in ["dia", "noche"]
+	if doble:
+		txt += "    VIDAS " + "● ".repeat(Juego.vidas) + "○ ".repeat(3 - Juego.vidas) + "   %d €" % Juego.dinero
+	estado.text = txt
+	barra.visible = doble
+	barra_txt.visible = ciudad
+	barra_txt.text = ("Investigación policial · " if doble else "Barrio: ") + Ciudad.barrio(j.global_position)
+	barra.value = Juego.total_pruebas() / 100.0
+	var q := j.objetivo_accion
+	var hint := ""
+	if q:
+		hint = q.texto if es_tactil else ("[E] " + ("Mantén: " if q.duracion > 0.0 else "") + q.texto)
+	var c := j.coche_cercano() if j.coche == null and j.carga == null else null
+	tactil.con_coche = c != null or j.coche != null
+	if not es_tactil and c and hint == "":
+		hint = "[F] Subir al coche"
+	lb_accion.text = hint if jugando else ""
+	pr_accion.visible = j.progreso > 0.0
+	pr_accion.value = j.progreso
+	pr_aguante.visible = j.aguante < 0.99
+	pr_aguante.value = j.aguante
+	var al := n.alerta_maxima()
+	vineta.material.set_shader_parameter("a", al * .85)
+	Sonido.tension(al if not Juego.bloqueado else 0.0)
+	var o := n.posicion_objetivo()
+	marca.visible = o != Vector3.INF and jugando
+	if marca.visible:
+		var cam := j.camara
+		var p := o + Vector3.UP * 2.6
+		var lim := raiz.size
+		var s := cam.unproject_position(p)
+		if cam.is_position_behind(p):
+			s = Vector2(lim.x - s.x, lim.y - 230)
+		marca.text = "▼\n%d m" % int(j.global_position.distance_to(o))
+		marca.position = s.clamp(Vector2(60, 150), lim - Vector2(280 if es_tactil else 60, 230)) - marca.size / 2

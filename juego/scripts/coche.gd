@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+class_name Coche extends CharacterBody3D
+## Coche arcade. Lo conduce el jugador o sigue una ruta de tráfico.
+
+const COLORES := [Color(.5, .05, .04), Color(.75, .74, .7), Color(.05, .05, .06), Color(.08, .16, .3), Color(.3, .32, .34), Color(.5, .36, .1)]
+var nivel: Nivel
+var modelo: Node3D
+var rapidez := 0.0
+var maxima := 21.0
+var ruta: Array[Vector3] = []
+var i_ruta := 0
+var conductor: Jugador
+var policial := false
+var persigue := false
+var cuerpo: Npc                ## Lo que llevas en el maletero.
+var maletero: Punto
+var ruedas: Array[Node3D] = []
+var motor := AudioStreamPlayer3D.new()
+var luces: Array[OmniLight3D] = []
+var faros: SpotLight3D
+var camino := PackedVector3Array()
+var i_camino := 0
+var recalcular := 0.0
+var t := 0.0
+
+
+static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) -> Coche:
+	var c := Coche.new()
+	c.nivel = n
+	c.policial = poli
+	c.position = pos
+	c.rotation.y = giro
+	c.collision_layer = 2
+	c.collision_mask = 1 | 2
+	c.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	c.modelo = Recursos.modelo("coche", {"pintura": Color(.82, .84, .88) if poli else COLORES[col % COLORES.size()]})
+	c.add_child(c.modelo)
+	for r in ["RuedaDI", "RuedaDD", "RuedaTI", "RuedaTD"]:
+		c.ruedas.append(c.modelo.find_child(r, true, false))
+	c.modelo.find_child("Sirena", true, false).visible = poli
+	var f := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(1.8, 1.3, 4.4)
+	f.shape = b
+	f.position.y = 0.8
+	c.add_child(f)
+	c.maletero = Punto.crear("Meter en el maletero", 3.2, 1.0, Color.TRANSPARENT)
+	c.maletero.ilegal = true
+	c.maletero.position.z = 2.0
+	c.add_child(c.maletero)
+	c.maletero.condicion = func() -> bool: return n.jugador.carga != null and c.cuerpo == null
+	c.maletero.usado.connect(func() -> void: n.meter_en_maletero(c))
+	c.motor.stream = Sonido.pista("motor", true)
+	c.motor.unit_size = 5.0
+	c.motor.max_distance = 45.0
+	c.motor.volume_db = -10
+	c.add_child(c.motor)
+	c.add_to_group("coches")
+	n.add_child(c)
+	return c
+
+
+func sirena(si: bool) -> void:
+	if si and luces.is_empty():
+		for k in 2:
+			var l := OmniLight3D.new()
+			l.light_color = Color(.15, .3, 1) if k == 0 else Color(1, .1, .1)
+			l.omni_range = 14
+			l.position = Vector3(-.4 + .8 * k, 2, .3)
+			add_child(l)
+			luces.append(l)
+		var s := AudioStreamPlayer3D.new()
+		s.name = "SonidoSirena"
+		s.stream = Sonido.pista("sirena", true)
+		s.unit_size = 9.0
+		s.max_distance = 90.0
+		s.volume_db = -12
+		add_child(s)
+		s.play()
+	elif not si:
+		for l in luces:
+			l.queue_free()
+		luces.clear()
+		if has_node("SonidoSirena"):
+			get_node("SonidoSirena").queue_free()
+
+
+func ocupar(j: Jugador) -> void:
+	conductor = j
+	ruta.clear()
+	rapidez = 0.0
+	motor.play()
+	if nivel.noche and faros == null:
+		faros = SpotLight3D.new()
+		faros.position = Vector3(0, 0.8, -2.3)
+		faros.rotation.x = -0.06
+		faros.spot_range = 32
+		faros.spot_angle = 34
+		faros.light_energy = 5.0
+		faros.light_color = Color(1, .93, .78)
+		add_child(faros)
+
+
+func soltar() -> void:
+	conductor = null
+	rapidez = 0.0
+	motor.stop()
+
+
+func _physics_process(dt: float) -> void:
+	t += dt
+	for k in luces.size():
+		luces[k].light_energy = 5.0 if (int(t * 5.0) + k) % 2 == 0 else 0.0
+	if Juego.bloqueado or nivel.jugador == null:
+		return
+	var giro := 0.0
+	if conductor:
+		var e := conductor.entrada()
+		var gas := -e.y
+		if gas * rapidez < 0.0:
+			rapidez = move_toward(rapidez, 0.0, 26.0 * dt)
+		else:
+			rapidez = move_toward(rapidez, gas * (maxima if gas > 0.0 else 7.0), (9.0 if gas != 0.0 else 5.0) * dt)
+		giro = -e.x * clampf(absf(rapidez) / 7.0, 0.0, 1.0) * lerpf(2.1, 1.1, absf(rapidez) / maxima) * signf(rapidez)
+		motor.pitch_scale = 0.8 + absf(rapidez) / maxima * 1.6
+	elif persigue:
+		giro = _perseguir(dt)
+	elif not ruta.is_empty():
+		giro = _trafico(dt)
+	else:
+		return
+	rotate_y(giro * dt)
+	velocity = -global_basis.z * rapidez
+	if absf(rapidez) > 0.05:
+		move_and_slide()
+		position.y = 0.0
+		if get_slide_collision_count() > 0 and conductor:
+			var n := get_slide_collision(0).get_normal()
+			var frontal := absf(n.dot(global_basis.z))
+			if frontal > 0.5:
+				if absf(rapidez) > 6.0:
+					Sonido.tocar("golpe", -8.0, 1.4)
+				rapidez *= -0.15
+			else:
+				rapidez *= 1.0 - dt
+	for k in ruedas.size():
+		ruedas[k].rotate_object_local(Vector3.RIGHT, -rapidez * dt / 0.34) if k > 1 else ruedas[k].set("rotation", Vector3(ruedas[k].rotation.x - rapidez * dt / 0.34, clampf(giro * 0.35, -0.38, 0.38), 0))
+
+
+func _hacia(p: Vector3) -> float:
+	var l := global_transform.affine_inverse() * p
+	return clampf(atan2(-l.x, -l.z) * 2.6, -2.4, 2.4)
+
+
+func _trafico(dt: float) -> float:
+	var p := ruta[i_ruta]
+	if global_position.distance_to(p) < 5.5:
+		i_ruta = (i_ruta + 1) % ruta.size()
+		p = ruta[i_ruta]
+	var meta := 7.0
+	var g := _hacia(p)
+	if absf(g) > 0.6:
+		meta = 4.0
+	var inv := global_transform.affine_inverse()
+	for o: Node3D in get_tree().get_nodes_in_group("coches"):
+		if o != self and global_position.distance_squared_to(o.global_position) < 76.0 and _delante(inv * o.global_position):
+			meta = 0.0
+			break
+	if _delante(inv * nivel.jugador.global_position):
+		meta = 0.0
+	rapidez = move_toward(rapidez, meta, (14.0 if meta < rapidez else 4.0) * dt)
+	return g if rapidez > 0.3 else 0.0
+
+
+func _delante(l: Vector3) -> bool:
+	return l.z < 0.0 and l.z > -8.5 and absf(l.x) < 1.6
+
+
+func _perseguir(dt: float) -> float:
+	var j := nivel.jugador
+	recalcular -= dt
+	if recalcular <= 0.0:
+		recalcular = 0.6
+		camino = nivel.camino(global_position, j.global_position)
+		i_camino = mini(2, camino.size())
+	while i_camino < camino.size() and global_position.distance_to(camino[i_camino]) < 4.0:
+		i_camino += 1
+	var d := global_position.distance_to(j.global_position)
+	var p := j.global_position if i_camino >= camino.size() else camino[i_camino]
+	var g := _hacia(p)
+	rapidez = move_toward(rapidez, 5.0 if absf(g) > 1.4 else 14.5, 9.0 * dt)
+	if d < 5.0:
+		rapidez = move_toward(rapidez, 0.0, 30.0 * dt)
+		if (j.coche == null and d < 3.0) or (j.coche and absf(j.coche.rapidez) < 3.0):
+			nivel.pillado(self)
+	return g

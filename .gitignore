@@ -1,0 +1,6 @@
+.godot/
+construido/
+__pycache__/
+*.apk
+*.exe
+*.idsig

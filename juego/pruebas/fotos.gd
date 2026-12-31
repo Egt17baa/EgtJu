@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+extends Node
+## Capturas de cada nivel. Uso: xvfb-run godot --path juego pruebas/fotos.tscn -- <carpeta> [nivel...]
+
+var principal: Node
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	Juego.persistir = false
+	UI.automatico = true
+	principal = load("res://main.tscn").instantiate()
+	add_child(principal)
+	await _espera(10)
+	for f in a.slice(1):
+		await _nivel(f, a[0])
+	get_tree().quit()
+
+
+func _espera(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _foto(ruta: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(ruta)
+	print("FOTO ", ruta)
+
+
+func _nivel(f: String, c: String) -> void:
+	if f == "titulo":
+		UI.automatico = false
+		Juego.ir("titulo")
+		await get_tree().create_timer(3.0).timeout
+		await _foto(c + "/titulo.png")
+		UI.automatico = true
+		return
+	Juego.ruta = "bueno" if f in ["error", "granja"] else "malo"
+	Juego.zona_prision = 0
+	if f in ["traicion", "error", "fin_malo"]:
+		UI.automatico = false
+		Juego.pruebas = {"camaras": 30}
+		Juego.ir(f)
+		await get_tree().create_timer(4.0).timeout
+		await _foto(c + "/%s.png" % f)
+		UI.automatico = true
+		return
+	Juego.ir(f)
+	await _espera(30)
+	var n: Nivel = principal.nivel
+	var j := n.jugador
+	if f == "prision":
+		j.global_position = Vector3(-29, 0, 6)
+		j.guinada = 0.2
+	if f == "granja":
+		j.global_position = Vector3(3, 0, 2)
+		j.guinada = 0.4
+	await _espera(25)
+	await _foto(c + "/%s_1.png" % f)
+	if n is Ciudad:
+		j.global_position = Ciudad.centro(Vector2i(3, 4)) + Vector3(28, 0, 10) if f != "noche" else n.objetivo_npc.global_position - n.objetivo_npc.frente() * 5.0
+		j.guinada = -0.5 if f != "noche" else n.objetivo_npc.rotation.y
+		await _espera(20)
+		await _foto(c + "/%s_2.png" % f)
+		var car := Coche.crear(n, Ciudad.centro(Vector2i(5, 5)) + Vector3(28, 0, 12), 0, 0)
+		j.global_position = car.global_position + Vector3(2, 0, 0)
+		j._subir_cercano()
+		if j.coche == null:
+			return
+		UI.es_tactil = true
+		Input.action_press("adelante")
+		await _espera(25)
+		await _foto(c + "/%s_3.png" % f)
+		Input.action_release("adelante")
+		UI.es_tactil = false

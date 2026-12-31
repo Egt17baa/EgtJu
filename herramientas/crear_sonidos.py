@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Sintetiza los sonidos del juego. Uso: python herramientas/crear_sonidos.py juego/sonidos"""
+import numpy as np, wave, sys, os
+R = 22050; S = sys.argv[-1]; os.makedirs(S, exist_ok=True); g = np.random.default_rng(7)
+t = lambda d: np.arange(int(R * d)) / R
+def baja(x, k): return np.convolve(x, np.ones(k) / k, "same")
+def ciclo(x, n):  # funde el final con el principio para que el bucle no chasquee
+    f = np.linspace(0, 1, n); y = x[:-n].copy(); y[:n] = x[:n] * f + x[-n:] * (1 - f); return y
+def w(n, x, v=.8):
+    x = x / np.abs(x).max() * v
+    with wave.open(f"{S}/{n}.wav", "wb") as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(R); f.writeframes((x * 32767).astype("<i2").tobytes())
+ruido = lambda d: g.normal(size=int(R * d))
+a = t(.12); w("paso", baja(ruido(.12), 9) * np.exp(-a * 45), .5)
+a = t(.08); w("clic", np.sin(2 * np.pi * 900 * a) * np.exp(-a * 60), .4)
+a = t(.5); w("exito", np.sin(2 * np.pi * np.where(a < .15, 523, np.where(a < .3, 659, 784)) * a) * np.exp(-a * 3), .5)
+a = t(.9); w("alerta", (np.sin(2 * np.pi * 185 * a) + np.sin(2 * np.pi * 196 * a) + .5 * np.sin(2 * np.pi * 392 * a)) * np.exp(-a * 3), .7)
+a = t(.7); w("golpe", (np.sin(2 * np.pi * (70 - 40 * a) * a) + .4 * baja(ruido(.7), 30)) * np.exp(-a * 7), .9)
+a = t(2); w("sirena", np.sin(2 * np.pi * 800 * a - 150 / .5 * np.cos(2 * np.pi * .5 * a)), .4)
+a = t(1); m = sum(np.sin(2 * np.pi * 45 * k * a) / k for k in range(1, 9)); w("motor", m, .5)
+a = t(1); w("latido", (np.sin(2 * np.pi * 52 * a) * np.exp(-a * 16)) + np.where(a > .28, np.sin(2 * np.pi * 46 * a) * np.exp(-np.abs(a - .28) * 18), 0), .9)
+a = t(13); w("ambiente_dia", ciclo(baja(ruido(13), 60) * (1 + .4 * np.sin(2 * np.pi * a / 6)), R), .25)
+n = sum(np.sin(2 * np.pi * f * a + p) * (1 + .5 * np.sin(2 * np.pi * a / q)) for f, p, q in ((55, 0, 6), (65.4, 1, 4), (82.4, 2, 12), (110.3, 0, 3)))
+w("ambiente_noche", ciclo(n + 6 * baja(ruido(13), 90), R), .4)
+x = baja(ruido(13), 80) * .5
+for k in range(22):
+    i = int(g.uniform(0, 12) * R); d = t(.15); x[i:i + len(d)] += .05 * np.sin(2 * np.pi * (2600 + 900 * np.sin(2 * np.pi * 18 * d)) * d) * np.sin(np.pi * d / .15)
+w("ambiente_campo", ciclo(x, R), .3)

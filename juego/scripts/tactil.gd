@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+extends Control
+## Controles táctiles: joystick flotante a la izquierda, cámara a la derecha y botones.
+
+var dedo_mover := -1
+var origen := Vector2.ZERO
+var actual := Vector2.ZERO
+var dedos := {}                ## índice -> acción pulsada o "camara"
+var botones := {}
+var con_coche := false
+
+
+func _process(_dt: float) -> void:
+	var s := size
+	botones = {
+		"accion": [Vector2(s.x - 105, s.y - 120), 62.0, "ACCIÓN"], "correr": [Vector2(s.x - 240, s.y - 80), 46.0, "CORRER"],
+		"agachar": [Vector2(s.x - 95, s.y - 255), 44.0, "SIGILO"], "coche": [Vector2(s.x - 225, s.y - 205), 44.0, "COCHE"],
+		"pausa": [Vector2(s.x / 2 + 230, 42), 28.0, "II"],
+	}
+	queue_redraw()
+
+
+func soltar_todo() -> void:
+	dedo_mover = -1
+	Juego.mover = Vector2.ZERO
+	for d in dedos:
+		if dedos[d] != "camara":
+			Input.action_release(dedos[d])
+	dedos.clear()
+
+
+func _input(e: InputEvent) -> void:
+	if not visible:
+		return
+	if e is InputEventScreenTouch:
+		var p: Vector2 = make_input_local(e).position
+		if e.pressed:
+			for b in botones:
+				if b == "coche" and not con_coche:
+					continue
+				if p.distance_to(botones[b][0]) < botones[b][1] * 1.15:
+					dedos[e.index] = b
+					Input.action_press(b)
+					return
+			if p.x < size.x * .42 and dedo_mover < 0:
+				dedo_mover = e.index
+				origen = p
+				actual = p
+			else:
+				dedos[e.index] = "camara"
+		elif e.index == dedo_mover:
+			dedo_mover = -1
+			Juego.mover = Vector2.ZERO
+		elif dedos.has(e.index):
+			if dedos[e.index] != "camara":
+				Input.action_release(dedos[e.index])
+			dedos.erase(e.index)
+	elif e is InputEventScreenDrag:
+		var l: InputEventScreenDrag = make_input_local(e)
+		if e.index == dedo_mover:
+			actual = l.position
+			Juego.mover = ((actual - origen) / 75.0).limit_length(1.0)
+		elif dedos.get(e.index, "") == "camara":
+			Juego.girar += l.relative * 0.0052
+
+
+func _draw() -> void:
+	if botones.is_empty():
+		return
+	var f := get_theme_default_font()
+	var c := origen if dedo_mover >= 0 else Vector2(150, size.y - 150)
+	draw_circle(c, 78, Color(1, 1, 1, .07))
+	draw_arc(c, 78, 0, TAU, 48, Color(1, 1, 1, .3), 2, true)
+	draw_circle(c + (Juego.mover * 60 if dedo_mover >= 0 else Vector2.ZERO), 32, Color(1, 1, 1, .32))
+	for b in botones:
+		if b == "coche" and not con_coche:
+			continue
+		var q: Array = botones[b]
+		var on: bool = b in dedos.values()
+		draw_circle(q[0], q[1], Color(1, .75, .2, .45) if on else Color(.05, .06, .08, .5))
+		draw_arc(q[0], q[1], 0, TAU, 40, Color(1, 1, 1, .45), 2, true)
+		var t := 15 if q[1] > 30 else 18
+		var w := f.get_string_size(q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, t)
+		draw_string(f, q[0] + Vector2(-w.x / 2, t * .36), q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, t)

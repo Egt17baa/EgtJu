@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+extends Node
+## Estado global de la partida, reglas de la doble vida y guardado.
+
+signal fase_cambiada(fase: String)
+
+const ARCHIVO := "user://partida.json"
+const NOCHES_MAX := 6        ## Tras esta noche el error es inevitable.
+const LIMITE_PRUEBAS := 100
+const PESO_PISTA := 10
+const CATEGORIAS := {
+	"camaras": "Cámaras de seguridad", "cuerpo": "Restos y cuerpos", "testigos": "Testigos",
+	"compras": "Compras sospechosas", "coartada": "Coartadas falsas", "patron": "Patrón de los crímenes",
+}
+const TRAIDORES := ["Sargento Rivas", "Inspectora Duarte", "Comisario Salcedo", "Marcos"]
+
+var fase := "titulo"
+var dia := 1
+var vidas := 3
+var dinero := 80
+var victimas: Array = []       ## Índices de expedientes ya usados.
+var pruebas := {}              ## Categoría -> puntos en el expediente policial.
+var pistas: Array = []         ## Pistas de anoche que aún se pueden borrar de día.
+var ruta := ""                 ## "malo" (3 vidas perdidas) o "bueno" (error inevitable).
+var zona_prision := 0
+var traidores_muertos := 0
+var ultimo_barrio := ""
+
+var bloqueado := false         ## Diálogos y menús congelan el mundo.
+var mover := Vector2.ZERO      ## Joystick táctil.
+var girar := Vector2.ZERO      ## Arrastre de cámara acumulado.
+var sensibilidad := 1.0
+var persistir := true
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var t := {
+		"adelante": [KEY_W, KEY_UP], "atras": [KEY_S, KEY_DOWN], "izquierda": [KEY_A, KEY_LEFT], "derecha": [KEY_D, KEY_RIGHT],
+		"accion": [KEY_E], "coche": [KEY_F], "agachar": [KEY_C, KEY_CTRL], "correr": [KEY_SHIFT], "pausa": [KEY_ESCAPE],
+	}
+	var mando := {"accion": JOY_BUTTON_X, "coche": JOY_BUTTON_Y, "agachar": JOY_BUTTON_B, "correr": JOY_BUTTON_LEFT_SHOULDER, "pausa": JOY_BUTTON_START}
+	var ejes := {"adelante": [JOY_AXIS_LEFT_Y, -1.0], "atras": [JOY_AXIS_LEFT_Y, 1.0], "izquierda": [JOY_AXIS_LEFT_X, -1.0], "derecha": [JOY_AXIS_LEFT_X, 1.0]}
+	for a in t:
+		InputMap.add_action(a, 0.2)
+		for k in t[a]:
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			InputMap.action_add_event(a, e)
+		if mando.has(a):
+			var b := InputEventJoypadButton.new()
+			b.button_index = mando[a]
+			InputMap.action_add_event(a, b)
+		if ejes.has(a):
+			var j := InputEventJoypadMotion.new()
+			j.axis = ejes[a][0]
+			j.axis_value = ejes[a][1]
+			InputMap.action_add_event(a, j)
+
+
+func nueva() -> void:
+	dia = 1
+	vidas = 3
+	dinero = 80
+	victimas = []
+	pruebas = {}
+	pistas = []
+	ruta = ""
+	zona_prision = 0
+	traidores_muertos = 0
+	ir("dia")
+
+
+func ir(nueva_fase: String) -> void:
+	fase = nueva_fase
+	if fase == "titulo":
+		pass
+	else:
+		guardar()
+	fase_cambiada.emit(fase)
+
+
+func total_pruebas() -> int:
+	var s := 0
+	for k in pruebas:
+		s += int(pruebas[k])
+	return mini(s, LIMITE_PRUEBAS)
+
+
+func sumar_prueba(cat: String, puntos: int) -> void:
+	pruebas[cat] = int(pruebas.get(cat, 0)) + puntos
+
+
+## Categoría que acaba condenando al jugador en la ruta del error.
+func prueba_principal() -> String:
+	var mejor := "patron"
+	for k in pruebas:
+		if k != "patron" and int(pruebas[k]) > (0 if mejor == "patron" else int(pruebas[mejor])):
+			mejor = k
+	return mejor
+
+
+func agregar_pista(cat: String) -> void:
+	for p in pistas:
+		if p == cat:
+			return
+	pistas.append(cat)
+
+
+## Resta una vida. Devuelve true si era la última (empieza la ruta mala).
+func perder_vida() -> bool:
+	vidas = maxi(vidas - 1, 0)
+	if vidas == 0:
+		ruta = "malo"
+		zona_prision = 0
+		return true
+	return false
+
+
+## Cierre del día: lo que no se borró pasa al expediente.
+func cerrar_dia() -> void:
+	for p in pistas:
+		sumar_prueba(p, PESO_PISTA)
+	pistas = []
+	if total_pruebas() >= LIMITE_PRUEBAS:
+		empezar_error()
+	else:
+		ir("noche")
+
+
+## Cierre de la noche: cada crimen acerca la investigación, salga bien o mal.
+func cerrar_noche(hubo_crimen: bool) -> void:
+	if hubo_crimen:
+		sumar_prueba("patron", 5 + dia * 2)
+	dia += 1
+	if dia > NOCHES_MAX or total_pruebas() >= LIMITE_PRUEBAS:
+		empezar_error()
+	else:
+		ir("dia")
+
+
+func empezar_error() -> void:
+	ruta = "bueno"
+	zona_prision = 0
+	ir("error")
+
+
+func guardar() -> void:
+	if not persistir:
+		return
+	var f := FileAccess.open(ARCHIVO, FileAccess.WRITE)
+	if f == null:
+		push_warning("No se pudo guardar la partida")
+		return
+	f.store_string(JSON.stringify({
+		"version": 1, "fase": fase, "dia": dia, "vidas": vidas, "dinero": dinero, "victimas": victimas, "pruebas": pruebas,
+		"pistas": pistas, "ruta": ruta, "zona_prision": zona_prision, "traidores_muertos": traidores_muertos, "ultimo_barrio": ultimo_barrio,
+	}))
+
+
+func hay_partida() -> bool:
+	return not _leer().is_empty()
+
+
+func _leer() -> Dictionary:
+	if not FileAccess.file_exists(ARCHIVO):
+		return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(ARCHIVO))
+	if d is Dictionary and d.get("version") == 1 and d.get("fase") in ["dia", "noche", "traicion", "error", "prision", "venganza", "fin_malo", "granja"]:
+		return d
+	return {}
+
+
+func continuar() -> bool:
+	var d := _leer()
+	if d.is_empty():
+		return false
+	dia = clampi(int(d.get("dia", 1)), 1, NOCHES_MAX + 1)
+	vidas = clampi(int(d.get("vidas", 3)), 0, 3)
+	dinero = maxi(int(d.get("dinero", 0)), 0)
+	victimas = []
+	if d.get("victimas") is Array:
+		for v in d.victimas:
+			victimas.append(int(v))
+	pruebas = {}
+	if d.get("pruebas") is Dictionary:
+		for k in d.pruebas:
+			if CATEGORIAS.has(k):
+				pruebas[k] = int(d.pruebas[k])
+	pistas = []
+	if d.get("pistas") is Array:
+		for p in d.pistas:
+			if CATEGORIAS.has(p):
+				pistas.append(p)
+	ruta = str(d.get("ruta", ""))
+	zona_prision = clampi(int(d.get("zona_prision", 0)), 0, 2)
+	traidores_muertos = clampi(int(d.get("traidores_muertos", 0)), 0, TRAIDORES.size())
+	ultimo_barrio = str(d.get("ultimo_barrio", ""))
+	ir(d.fase)
+	return true

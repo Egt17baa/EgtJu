@@ -1,0 +1,319 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+class_name Ciudad extends Nivel
+## Nueva Almudena: 9 x 9 manzanas generadas siempre igual (semilla fija), con peatones y tráfico reciclados.
+
+const N := 9
+const PASO := 56.0
+const MEDIO := 258.0
+const LEJOS := 105.0           ## Más allá, peatones y tráfico se recolocan cerca del jugador.
+const COMISARIA := Vector2i(3, 5)
+const CASA := Vector2i(6, 6)
+const PUERTO := Vector2i(8, 1)
+const BOSQUE := Vector2i(0, 8)
+const OBRA := Vector2i(1, 1)
+const PARQUE := [Vector2i(4, 3), Vector2i(5, 3), Vector2i(4, 4), Vector2i(5, 4)]
+const BARRIOS := [["Ensanche Norte", "La Torre", "Puerto Gris"], ["Malasombra", "Gran Vía", "Almacenes"], ["El Pinar", "Las Letras", "Colina Sur"]]
+
+var peatones: Array[Npc] = []
+var trafico: Array[Coche] = []
+var farolas: Array[Vector3] = []
+var luces: Array[OmniLight3D] = []
+var azar := RandomNumberGenerator.new()
+var reloj := 0.0
+var hay_objetivos_libres: Array[Vector2i] = []
+
+
+static func centro(b: Vector2i) -> Vector3:
+	return Vector3((b.x - 4) * PASO, 0, (b.y - 4) * PASO)
+
+
+static func manzana(p: Vector3) -> Vector2i:
+	return Vector2i(clampi(roundi(p.x / PASO) + 4, 0, N - 1), clampi(roundi(p.z / PASO) + 4, 0, N - 1))
+
+
+static func barrio(p: Vector3) -> String:
+	var b := manzana(p)
+	return BARRIOS[b.y / 3][b.x / 3]
+
+
+func acera(b: Vector2i, r := 19.6) -> Array[Vector3]:
+	var c := centro(b)
+	return [c + Vector3(-r, 0, -r), c + Vector3(r, 0, -r), c + Vector3(r, 0, r), c + Vector3(-r, 0, r)]
+
+
+func calzada(b: Vector2i) -> Array[Vector3]:
+	var c := centro(b)
+	return [c + Vector3(-25, 0, 19), c + Vector3(-25, 0, -19), c + Vector3(-19, 0, -25), c + Vector3(19, 0, -25),
+		c + Vector3(25, 0, -19), c + Vector3(25, 0, 19), c + Vector3(19, 0, 25), c + Vector3(-19, 0, 25)]
+
+
+func construir(de_noche: bool) -> void:
+	ambientar(de_noche, 0.006 if de_noche else 0.0016)
+	preparar(MEDIO, MEDIO)
+	azar.seed = 2025
+	var asfalto := Recursos.color(Color(.075, .078, .085), .95)
+	var losa := Recursos.color(Color(.3, .3, .29))
+	var cesped := Recursos.color(Color(.11, .19, .07), 1.0)
+	caja(Vector3(0, -.25, 0), Vector3(MEDIO * 2 + 500, .5, MEDIO * 2 + 500), asfalto).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ed := {}
+	var arboles: Array[Transform3D] = []
+	var postes: Array[Transform3D] = []
+	var bancos: Array[Transform3D] = []
+	var basura: Array[Transform3D] = []
+	var cajas: Array[Transform3D] = []
+	var losas := {false: [] as Array[Transform3D], true: [] as Array[Transform3D]}
+	for i in N:
+		for j in N:
+			var b := Vector2i(i, j)
+			var c := centro(b)
+			var verde: bool = b in PARQUE or b == CASA or b == BOSQUE
+			losas[verde].append(Transform3D(Basis(), c + Vector3(0, .02, 0)))
+			for k in 4:
+				var g := k * PI / 2
+				var q := c + Vector3(0, 0, -21.2).rotated(Vector3.UP, g) + Vector3(11, 0, 0).rotated(Vector3.UP, g)
+				postes.append(Transform3D(Basis(Vector3.UP, g), q))
+				farolas.append(q + Vector3(0, 5.6, -1.5).rotated(Vector3.UP, g))
+				if not verde and azar.randf() < .7:
+					arboles.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3.ONE * azar.randf_range(.8, 1.1)), c + Vector3(-6, 0, -20.9).rotated(Vector3.UP, g)))
+				if azar.randf() < .4:
+					bancos.append(Transform3D(Basis(Vector3.UP, g + PI), c + Vector3(3, 0, -20.6).rotated(Vector3.UP, g)))
+			if b == COMISARIA:
+				_edificio("comisaria", c, 30, 18, 9)
+			elif b == CASA:
+				_edificio("casa", c + Vector3(0, 0, 2), 10, 8, 3.2)
+				for k in 9:
+					_arbol(arboles, c + Vector3((12 + azar.randf() * 4) * (1 if k % 2 else -1), 0, azar.randf_range(-15, 15)), azar)
+			elif b in PARQUE or b == BOSQUE:
+				for k in (34 if b == BOSQUE else 15):
+					var q := c + Vector3(azar.randf_range(-16, 16), 0, azar.randf_range(-16, 16))
+					if q.distance_to(c) > 5.0:
+						_arbol(arboles, q, azar)
+			elif b == PUERTO:
+				for k in 8:
+					var q := c + Vector3(-13.5 + 9 * (k % 4), 0, -11 if k < 4 else 9)
+					var m := Recursos.modelo("carga", {"pintura": [Color(.5, .12, .06), Color(.08, .2, .35), Color(.45, .35, .1), Color(.12, .3, .22)][azar.randi() % 4]})
+					m.position = q
+					add_child(m)
+					obstaculo(q, 2.5, 6.2, 2.6)
+			elif b == OBRA:
+				for k in 26:
+					var q := c + Vector3(azar.randi_range(-7, 7) * 2 + 1, 0, azar.randi_range(-7, 7) * 2 + 1)
+					if q.distance_to(c) > 6.0 and libre(q):
+						cajas.append(Transform3D(Basis(Vector3.UP, 0).scaled(Vector3(1.8, 1.4, 1.8)), q))
+						obstaculo(q, 1.1, 1.1, 1.4, false)
+			else:
+				var central := maxi(absi(i - 4), absi(j - 4))
+				for k in 4:
+					var q := c + Vector3(9.5 if k % 2 else -9.5, 0, 9.5 if k > 1 else -9.5)
+					var tipos: Array = ["edificio_e", "edificio_c", "edificio_c", "edificio_d"] if central <= 2 else (["edificio_c", "edificio_d", "edificio_a", "edificio_b"] if central == 3 else ["edificio_a", "edificio_b", "edificio_a", "edificio_d"])
+					var tipo: String = tipos[azar.randi() % 4]
+					# troceado por distritos para que la GPU descarte lo que no se ve
+					var clave := "%s/%d/%d" % [tipo, i / 3, j / 3]
+					if not ed.has(clave):
+						ed[clave] = [] as Array[Transform3D]
+					ed[clave].append(Transform3D(Basis(Vector3.UP, (azar.randi() % 4) * PI / 2).scaled(Vector3(1, azar.randf_range(.9, 1.15), 1)), q))
+					obstaculo(q, 15, 15, 30)
+				if azar.randf() < .7:
+					var q := c + Vector3(0, 0, azar.randf_range(-12, 12))
+					basura.append(Transform3D(Basis(Vector3.UP, PI / 2), q))
+					colision(q + Vector3(0, .7, 0), Vector3(1.3, 1.4, 2.2))
+	for k: String in ed:
+		Recursos.repetir(self, k.get_slice("/", 0), ed[k])
+	for k in losas:
+		var b := BoxMesh.new()
+		b.size = Vector3(44, .1, 44)
+		b.material = cesped if k else losa
+		Recursos.multiplicar(self, b, losas[k]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Recursos.repetir_trozos(self, "arbol", arboles)
+	Recursos.repetir_trozos(self, "farola", postes)
+	Recursos.repetir_trozos(self, "banco", bancos)
+	Recursos.repetir_trozos(self, "contenedor", basura)
+	Recursos.repetir(self, "caja", cajas)
+	_marcas()
+	_aparcados()
+	if noche:
+		_charcos()
+		for k in (4 if OS.has_feature("mobile") else 5):
+			var l := OmniLight3D.new()
+			l.light_color = Color(1, .68, .36)
+			l.light_energy = 5.0
+			l.omni_range = 15.0
+			l.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(l)
+			luces.append(l)
+	azar.randomize()
+	Sonido.poner_ambiente("ambiente_noche" if noche else "ambiente_dia")
+
+
+func _edificio(m: String, p: Vector3, w: float, d: float, h: float) -> void:
+	var n := Recursos.modelo(m)
+	n.position = p
+	add_child(n)
+	obstaculo(p, w, d, h)
+
+
+func _arbol(lista: Array[Transform3D], p: Vector3, r: RandomNumberGenerator) -> void:
+	lista.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(.9, 1.35)), p))
+	colision(p + Vector3(0, 1, 0), Vector3(.5, 2, .5))
+
+
+func _marcas() -> void:
+	var raya: Array[Transform3D] = []
+	var cebra: Array[Transform3D] = []
+	var giro := Basis(Vector3.UP, PI / 2)
+	for i in range(N + 1):
+		var e := (i - 4.5) * PASO
+		for j in N:
+			for k in range(-4, 5):
+				var s := (j - 4) * PASO + k * 4.6
+				raya.append(Transform3D(Basis(), Vector3(e, .005, s)))
+				raya.append(Transform3D(giro, Vector3(s, .005, e)))
+			for l in [-20.0, 20.0]:
+				for k in 6:
+					cebra.append(Transform3D(Basis(), Vector3(e - 4.6 + k * 1.85, .005, (j - 4) * PASO + l)))
+					cebra.append(Transform3D(giro, Vector3((j - 4) * PASO + l, .005, e - 4.6 + k * 1.85)))
+	var blanco := Recursos.color(Color(.62, .62, .58))
+	for par in [[raya, Vector3(.14, .02, 2.2)], [cebra, Vector3(.7, .02, 2.6)]]:
+		var b := BoxMesh.new()
+		b.size = par[1]
+		b.material = blanco
+		Recursos.multiplicar(self, b, par[0]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Luz pintada bajo cada farola: toda la ciudad iluminada sin luces dinámicas.
+func _charcos() -> void:
+	var s := Shader.new()
+	s.code = "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled; void fragment(){ float d = 1.0 - smoothstep(0.0, 0.5, distance(UV, vec2(0.5))); ALBEDO = vec3(1.0, 0.62, 0.3); ALPHA = d * d * 0.30; }"
+	var m := ShaderMaterial.new()
+	m.shader = s
+	var q := PlaneMesh.new()
+	q.size = Vector2(19, 19)
+	q.material = m
+	var t: Array[Transform3D] = []
+	for f in farolas:
+		t.append(Transform3D(Basis(), Vector3(f.x, .085, f.z)))
+	Recursos.multiplicar(self, q, t).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _aparcados() -> void:
+	for i in N:
+		for j in N:
+			if azar.randf() < .75:
+				var lado := azar.randi() % 4
+				Coche.crear(self, centro(Vector2i(i, j)) + Vector3(23.0, 0, azar.randf_range(-10, 10)).rotated(Vector3.UP, lado * PI / 2), lado * PI / 2 + PI, azar.randi())
+
+
+## Llena las calles alrededor del jugador.
+func poblar(gente: int, coches: int) -> void:
+	for k in gente:
+		var n := Npc.crear(self, "civil", Vector3.ZERO, k + 1)
+		n.vel = azar.randf_range(1.1, 1.8)
+		peatones.append(n)
+		_recolocar(n, 12.0)
+	for k in coches:
+		var c := Coche.crear(self, Vector3(0, 0, 900 + k * 9), 0, k)
+		c.maxima = 12.0
+		trafico.append(c)
+		_recolocar_coche(c, 25.0)
+
+
+func _manzana_cercana() -> Vector2i:
+	var b := manzana(jugador.global_position)
+	return Vector2i(clampi(b.x + azar.randi_range(-1, 1), 0, N - 1), clampi(b.y + azar.randi_range(-1, 1), 0, N - 1))
+
+
+func _recolocar(n: Npc, minimo := 45.0) -> void:
+	for intento in 8:
+		var b := _manzana_cercana()
+		var r := acera(b, azar.randf_range(18.3, 20.2))
+		var k := azar.randi() % 4
+		var p := r[k].lerp(r[(k + 1) % 4], azar.randf())
+		if p.distance_to(jugador.global_position) > minimo and p.distance_to(jugador.global_position) < LEJOS:
+			if azar.randf() < .5:
+				r.reverse()
+				n.i_ruta = (4 - k) % 4
+			else:
+				n.i_ruta = (k + 1) % 4
+			n.ruta = r
+			n.global_position = p
+			n.reset_physics_interpolation()
+			return
+
+
+func _recolocar_coche(c: Coche, minimo := 55.0) -> void:
+	for intento in 8:
+		var r := calzada(_manzana_cercana())
+		var k := (azar.randi() % 4) * 2
+		var p := r[k].lerp(r[k + 1], .3)
+		var ok := p.distance_to(jugador.global_position) > minimo
+		for o: Node3D in get_tree().get_nodes_in_group("coches"):
+			if o != c and o.global_position.distance_to(p) < 9.0:
+				ok = false
+		if ok:
+			c.ruta = r
+			c.i_ruta = k + 1
+			c.global_position = p
+			var d := (r[k + 1] - r[k]).normalized()
+			c.rotation = Vector3(0, atan2(-d.x, -d.z), 0)
+			c.reset_physics_interpolation()
+			return
+
+
+func _process(dt: float) -> void:
+	super(dt)
+	reloj -= dt
+	if jugador == null or reloj > 0.0:
+		return
+	reloj = 0.4
+	var pj := jugador.global_position
+	for n in peatones:
+		if is_instance_valid(n) and not n.muerto and not n.huye and n.global_position.distance_to(pj) > LEJOS:
+			_recolocar(n)
+	for c in trafico:
+		if not c.ruta.is_empty() and c.global_position.distance_to(pj) > LEJOS + 15.0:
+			_recolocar_coche(c)
+	if not luces.is_empty():
+		var f := farolas.duplicate()
+		f.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(pj) < b.distance_squared_to(pj))
+		for k in luces.size():
+			luces[k].global_position = f[k]
+
+
+func punto_lejano(de: Vector3) -> Vector3:
+	for intento in 12:
+		var b := _manzana_cercana()
+		var p := acera(b)[azar.randi() % 4]
+		if p.distance_to(de) > 45.0:
+			return p
+	return acera(Vector2i(4, 4))[0]
+
+
+## Manzana con edificios, a una distancia dada en manzanas de un punto.
+func manzana_a(de: Vector3, minimo: int, maximo: int) -> Vector2i:
+	var o := manzana(de)
+	for intento in 60:
+		var b := Vector2i(azar.randi_range(0, N - 1), azar.randi_range(0, N - 1))
+		var d := maxi(absi(b.x - o.x), absi(b.y - o.y))
+		if d >= minimo and d <= maximo and b not in PARQUE and b not in [COMISARIA, CASA, PUERTO, BOSQUE, OBRA]:
+			return b
+	return Vector2i(4, 5)
+
+
+func patrulla(b: Vector2i, semilla: int) -> Npc:
+	var r := acera(b, 20.0)
+	if semilla % 2:
+		r.reverse()
+	var k := semilla % 4
+	var n := Npc.crear(self, "policia", r[k], semilla + 50)
+	n.ruta = r
+	n.i_ruta = (k + 1) % 4
+	n.vel = 1.5
+	return n
+
+
+func frente_casa() -> Vector3:
+	return centro(CASA) + Vector3(0, 0, -4.5)
+
+
+func frente_comisaria() -> Vector3:
+	return centro(COMISARIA) + Vector3(0, 0, -14)
