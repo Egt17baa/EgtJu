@@ -7,6 +7,7 @@ signal tick                    ## Un pulso por fotograma; muere con el nivel, as
 const CELDA := 2.0
 var jugador: Jugador
 var noche := false
+var lluvia := false
 var rejilla := AStarGrid2D.new()
 var bloques: Array[Rect2] = []   ## Huellas de paredes y edificios (minimapa).
 var estatico := StaticBody3D.new()
@@ -194,10 +195,7 @@ func meter_en_maletero(c: Coche) -> void:
 # --- Ayudas de construcción ---
 func caja(centro: Vector3, tam: Vector3, mat: Material, padre: Node3D = self) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = tam
-	b.material = mat
-	m.mesh = b
+	m.mesh = Recursos.malla_caja(tam, mat)
 	m.position = centro
 	padre.add_child(m)
 	return m
@@ -207,43 +205,117 @@ func muro(centro: Vector3, ancho: float, fondo: float, alto: float, mat: Materia
 	return [caja(Vector3(centro.x, alto / 2, centro.z), Vector3(ancho, alto, fondo), mat), obstaculo(centro, ancho, fondo, alto)]
 
 
+## Altura visual del suelo (la acera está unos centímetros por encima de la calzada).
+func altura(_p: Vector3) -> float:
+	return 0.0
+
+
+const CIELO := """
+shader_type sky;
+uniform float noche = 0.0;
+uniform float cubierto = 0.3;
+uniform float calido = 0.0;
+uniform sampler2D nubes : repeat_enable, filter_linear_mipmap;
+void sky(){
+	vec3 d = EYEDIR;
+	float h = max(d.y, 0.0);
+	vec3 cen = mix(mix(vec3(0.09,0.25,0.56), vec3(0.20,0.27,0.48), calido), vec3(0.008,0.012,0.032), noche);
+	vec3 hor = mix(mix(vec3(0.60,0.72,0.84), vec3(0.98,0.62,0.36), calido), vec3(0.115,0.075,0.085), noche);
+	vec3 c = mix(hor, cen, pow(h, 0.42));
+	float s = LIGHT0_ENABLED ? max(dot(d, LIGHT0_DIRECTION), 0.0) : 0.0;
+	if (noche < 0.5) c += vec3(1.0,0.80,0.52) * (pow(s, 900.0) * 6.0 + pow(s, 7.0) * 0.22);
+	else {
+		vec3 q = floor(d * 210.0);
+		float e = fract(sin(dot(q, vec3(12.98,78.23,37.7))) * 43758.5);
+		c += vec3(0.8,0.85,1.0) * step(0.9985, e) * smoothstep(0.15, 0.5, d.y) * 0.7;
+		c += vec3(0.85,0.90,1.0) * (smoothstep(0.9988, 0.9992, s) * 1.1 + pow(s, 60.0) * 0.10);
+	}
+	if (d.y > 0.0) {
+		vec2 p = d.xz / (d.y + 0.14) * 0.075;
+		float n = texture(nubes, p).r * 0.62 + texture(nubes, p * 3.1).g * 0.38;
+		float m = smoothstep(0.62 - cubierto * 0.4, 0.86 - cubierto * 0.35, n) * smoothstep(0.0, 0.2, d.y);
+		vec3 cl = mix(mix(vec3(0.97), vec3(1.0,0.78,0.60), calido) * (1.15 - 0.4 * n), vec3(0.075,0.06,0.075), noche);
+		c = mix(c, cl, m * 0.85);
+	}
+	COLOR = c;
+}"""
+
+
 func ambientar(de_noche: bool, niebla := 0.0035) -> void:
 	noche = de_noche
 	Recursos.poner_noche(de_noche)
-	var cielo := ProceduralSkyMaterial.new()
-	if de_noche:
-		cielo.sky_top_color = Color(.012, .018, .045)
-		cielo.sky_horizon_color = Color(.1, .085, .12)
-		cielo.ground_horizon_color = Color(.08, .07, .1)
-		cielo.ground_bottom_color = Color(.02, .02, .03)
-		cielo.sun_angle_max = 3.0
-	else:
-		cielo.sky_top_color = Color(.17, .36, .65)
-		cielo.sky_horizon_color = Color(.72, .74, .74)
-		cielo.ground_horizon_color = Color(.62, .62, .6)
-		cielo.ground_bottom_color = Color(.3, .3, .3)
+	var sh := Shader.new()
+	sh.code = CIELO
+	var cielo := ShaderMaterial.new()
+	cielo.shader = sh
+	cielo.set_shader_parameter("noche", 1.0 if de_noche else 0.0)
+	cielo.set_shader_parameter("cubierto", 1.0 if lluvia else 0.35)
+	cielo.set_shader_parameter("nubes", load("res://texturas/nubes.png"))
 	var c := Sky.new()
 	c.sky_material = cielo
 	c.radiance_size = Sky.RADIANCE_SIZE_64
 	entorno.background_mode = Environment.BG_SKY
 	entorno.sky = c
 	entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	entorno.ambient_light_color = Color(.42, .5, .78) if de_noche else Color(.62, .7, .82)
-	entorno.ambient_light_energy = 0.95 if de_noche else 0.75
-	entorno.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	entorno.tonemap_exposure = 1.0 if de_noche else 1.3
+	entorno.ambient_light_color = Color(.44, .47, .62) if de_noche else Color(.63, .7, .8)
+	entorno.ambient_light_energy = 2.1 if de_noche else 0.7
+	entorno.tonemap_mode = Environment.TONE_MAPPER_ACES
+	entorno.tonemap_white = 5.0
+	entorno.glow_enabled = true
+	entorno.glow_intensity = 0.9 if de_noche else 0.35
+	entorno.glow_bloom = 0.04 if de_noche else 0.0
+	entorno.glow_hdr_threshold = 0.95
+	entorno.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	entorno.adjustment_enabled = true
+	entorno.adjustment_contrast = 1.05
+	entorno.adjustment_saturation = 1.08
+	entorno.tonemap_exposure = 1.3 if de_noche else 1.5
 	entorno.fog_enabled = true
-	entorno.fog_light_color = Color(.07, .07, .11) if de_noche else Color(.66, .76, .88)
+	entorno.fog_light_color = Color(.085, .07, .085) if de_noche else Color(.6, .65, .7)
 	entorno.fog_density = niebla
 	entorno.fog_sky_affect = 0.15
 	var we := WorldEnvironment.new()
 	we.environment = entorno
 	add_child(we)
 	sol.rotation = Vector3(-0.75, 0.6, 0) if de_noche else Vector3(-0.85, -0.7, 0)
-	sol.light_color = Color(.5, .62, 1) if de_noche else Color(1, .93, .8)
-	sol.light_energy = 0.55 if de_noche else 1.9
+	sol.light_color = Color(.62, .7, .95) if de_noche else Color(1, .92, .8)
+	sol.light_energy = 0.8 if de_noche else 2.9
 	var movil := OS.has_feature("mobile")
 	sol.shadow_enabled = not (movil and de_noche)
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if movil else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol.directional_shadow_max_distance = 45.0 if movil else 80.0
 	add_child(sol)
+
+
+## Lluvia sin partículas: un MultiMesh que envuelve la cámara y cae en el shader.
+func llover() -> void:
+	var s := Shader.new()
+	s.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform;
+varying float a;
+void vertex(){
+	vec3 o = MODEL_MATRIX[3].xyz;
+	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	vec3 caja = vec3(26.0, 15.0, 26.0);
+	o.y -= TIME * (17.0 + fract(o.x * 3.7) * 6.0);
+	o = cam + mod(o - cam, caja) - caja * 0.5;
+	vec3 lado = normalize(cross(vec3(0.0, 1.0, 0.0), cam - o));
+	vec3 w = o + lado * VERTEX.x + vec3(0.06, 1.0, 0.0) * VERTEX.y;
+	a = smoothstep(0.8, 3.0, distance(o, cam)) * step(0.0, w.y);
+	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
+	NORMAL = vec3(0.0, 0.0, 1.0);
+}
+void fragment(){ ALBEDO = vec3(0.62, 0.70, 0.85); ALPHA = a * 0.20 * (1.0 - abs(UV.y - 0.5) * 2.0); }"""
+	var m := ShaderMaterial.new()
+	m.shader = s
+	var q := QuadMesh.new()
+	q.size = Vector2(0.014, 0.75)
+	q.material = m
+	var r := RandomNumberGenerator.new()
+	var t: Array[Transform3D] = []
+	for k in (450 if OS.has_feature("mobile") else 900):
+		t.append(Transform3D(Basis(), Vector3(r.randf() * 26.0, r.randf() * 15.0, r.randf() * 26.0)))
+	var mi := Recursos.multiplicar(self, q, t)
+	mi.custom_aabb = AABB(Vector3(-5000, -100, -5000), Vector3(10000, 300, 10000))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

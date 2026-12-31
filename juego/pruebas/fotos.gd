@@ -25,7 +25,7 @@ func _espera(n: int) -> void:
 func _foto(ruta: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(ruta)
-	print("FOTO ", ruta)
+	print("FOTO ", ruta.get_file(), " dibujos=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " triangulos=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " vram_MB=", int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
 
 
 func _nivel(f: String, c: String) -> void:
@@ -46,6 +46,13 @@ func _nivel(f: String, c: String) -> void:
 		await _foto(c + "/%s.png" % f)
 		UI.automatico = true
 		return
+	var caso := f.get_slice(":", 1) if ":" in f else ""
+	f = f.get_slice(":", 0)
+	if f == "dia" and caso:
+		Juego.servicio_forzado = caso
+	if f == "noche" and caso:      # noche:3 -> expediente 3
+		Juego.dia = 2
+		Juego.victimas = range(8).filter(func(i: int) -> bool: return i != int(caso))
 	Juego.ir(f)
 	await _espera(30)
 	var n: Nivel = principal.nivel
@@ -57,7 +64,17 @@ func _nivel(f: String, c: String) -> void:
 		j.global_position = Vector3(3, 0, 2)
 		j.guinada = 0.4
 	await _espera(25)
-	await _foto(c + "/%s_1.png" % f)
+	await _foto(c + "/%s%s_1.png" % [f, caso])
+	if caso:
+		if n.objetivo:
+			var o := n.posicion_objetivo()
+			j.global_position = o + Vector3(1.5, 0, 6)
+			j.guinada = 0.15
+			for v in get_tree().get_nodes_in_group("vigilantes"):
+				v.vigila = false
+			await _espera(20)
+			await _foto(c + "/%s%s_2.png" % [f, caso])
+		return
 	if n is Ciudad:
 		j.global_position = Ciudad.centro(Vector2i(3, 4)) + Vector3(28, 0, 10) if f != "noche" else n.objetivo_npc.global_position - n.objetivo_npc.frente() * 5.0
 		j.guinada = -0.5 if f != "noche" else n.objetivo_npc.rotation.y

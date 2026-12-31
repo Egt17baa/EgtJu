@@ -26,6 +26,8 @@ var ruta := ""                 ## "malo" (3 vidas perdidas) o "bueno" (error ine
 var zona_prision := 0
 var traidores_muertos := 0
 var ultimo_barrio := ""
+var servicios: Array = []      ## Servicios de día ya hechos, para no repetir.
+var servicio_forzado := ""      ## Solo pruebas.
 
 var bloqueado := false         ## Diálogos y menús congelan el mundo.
 var mover := Vector2.ZERO      ## Joystick táctil.
@@ -69,6 +71,7 @@ func nueva() -> void:
 	ruta = ""
 	zona_prision = 0
 	traidores_muertos = 0
+	servicios = []
 	ir("dia")
 
 
@@ -83,6 +86,13 @@ func ir(nueva_fase: String) -> void:
 func comprometer(f: String) -> void:
 	fase_guardada = f
 	guardar()
+
+
+## Quita puntos de la categoría más grave (robo en la sala de pruebas).
+func rebajar_pruebas(puntos: int) -> String:
+	var k := prueba_principal()
+	pruebas[k] = maxi(0, int(pruebas.get(k, 0)) - puntos)
+	return k
 
 
 func total_pruebas() -> int:
@@ -163,7 +173,7 @@ func guardar() -> void:
 		return
 	f.store_string(JSON.stringify({
 		"version": 1, "fase": fase_guardada, "dia": dia, "vidas": vidas, "dinero": dinero, "victimas": victimas, "pruebas": pruebas,
-		"pistas": pistas, "ruta": ruta, "zona_prision": zona_prision, "traidores_muertos": traidores_muertos, "ultimo_barrio": ultimo_barrio,
+		"pistas": pistas, "ruta": ruta, "zona_prision": zona_prision, "traidores_muertos": traidores_muertos, "ultimo_barrio": ultimo_barrio, "servicios": servicios,
 	}))
 	f.close()
 	DirAccess.rename_absolute(ARCHIVO + ".tmp", ARCHIVO)
@@ -214,6 +224,10 @@ func continuar() -> bool:
 	ruta = str(d.get("ruta", ""))
 	zona_prision = clampi(int(d.get("zona_prision", 0)), 0, 2)
 	traidores_muertos = clampi(int(d.get("traidores_muertos", 0)), 0, TRAIDORES.size())
+	servicios = []
+	if d.get("servicios") is Array:
+		for x in d.servicios:
+			servicios.append(str(x))
 	ultimo_barrio = str(d.get("ultimo_barrio", ""))
 	ir(d.fase)
 	return true

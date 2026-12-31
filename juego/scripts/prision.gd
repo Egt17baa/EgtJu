@@ -10,8 +10,8 @@ var focos: Array[Dictionary] = []
 var reiniciando := false
 var acabado := false
 var t := 0.0
-var pared := Recursos.color(Color(.36, .38, .36))
-var oscuro := Recursos.color(Color(.16, .17, .18))
+var pared := Recursos.tex(Color(.38, .4, .37), "hormigon", 3.0)
+var oscuro := Recursos.tex(Color(.2, .21, .22), "revoco", 2.0, .7)
 
 
 func _ready() -> void:
@@ -19,8 +19,8 @@ func _ready() -> void:
 	entorno.ambient_light_energy = 0.85
 	preparar(44, 36)
 	Sonido.poner_ambiente("ambiente_noche")
-	caja(Vector3(0, -.1, 0), Vector3(200, .2, 200), Recursos.color(Color(.12, .125, .12)))
-	caja(Vector3(-22, .01, 0), Vector3(56, .02, 68), Recursos.color(Color(.24, .24, .22)))
+	caja(Vector3(0, -.1, 0), Vector3(200, .2, 200), Recursos.tex(Color(.15, .155, .15), "asfalto", 4.0))
+	caja(Vector3(-22, .01, 0), Vector3(56, .02, 68), Recursos.tex(Color(.27, .27, .24), "losa", 3.0, .6))
 	# muros exteriores y divisiones
 	for w in [[0, -34, 80, 1], [0, 34, 80, 1], [-40, 0, 1, 68]]:
 		muro(Vector3(w[0], 0, w[1]), w[2], w[3], 4.5, pared)

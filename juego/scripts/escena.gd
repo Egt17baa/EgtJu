@@ -71,7 +71,7 @@ func _limpiar() -> void:
 
 
 func _calle() -> void:
-	caja(Vector3(0, -.1, 0), Vector3(80, .2, 80), Recursos.color(Color(.07, .07, .08)), decorado)
+	caja(Vector3(0, -.1, 0), Vector3(80, .2, 80), Recursos.mojado(Color(.085, .087, .095), "asfalto", 4.0), decorado)
 	for x in [-16, 0, 16]:
 		var e := Recursos.modelo("edificio_a" if x else "edificio_d")
 		e.position = Vector3(x, 0, -14)
@@ -88,14 +88,14 @@ func _calle() -> void:
 
 
 func _sala(largo: float, col: Color) -> void:
-	caja(Vector3(0, -.1, 0), Vector3(largo, .2, 12), Recursos.color(Color(.12, .11, .1)), decorado)
-	caja(Vector3(0, 3, -6), Vector3(largo, 6, .2), Recursos.color(col), decorado)
-	caja(Vector3(-largo / 2, 3, 0), Vector3(.2, 6, 12), Recursos.color(col), decorado)
-	caja(Vector3(largo / 2, 3, 0), Vector3(.2, 6, 12), Recursos.color(col), decorado)
+	caja(Vector3(0, -.1, 0), Vector3(largo, .2, 12), Recursos.tex(Color(.16, .14, .12), "losa", 2.4, .6), decorado)
+	caja(Vector3(0, 3, -6), Vector3(largo, 6, .2), Recursos.tex(col, "revoco", 3.0), decorado)
+	caja(Vector3(-largo / 2, 3, 0), Vector3(.2, 6, 12), Recursos.tex(col, "revoco", 3.0), decorado)
+	caja(Vector3(largo / 2, 3, 0), Vector3(.2, 6, 12), Recursos.tex(col, "revoco", 3.0), decorado)
 
 
 func _mesa(p: Vector3, tam: Vector3) -> void:
-	caja(p + Vector3(0, tam.y / 2, 0), tam, Recursos.color(Color(.17, .09, .05)), decorado)
+	caja(p + Vector3(0, tam.y / 2, 0), tam, Recursos.tex(Color(.22, .12, .06), "madera", 1.2, .5), decorado)
 
 
 func _traicion() -> void:

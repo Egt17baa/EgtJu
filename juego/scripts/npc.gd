@@ -129,6 +129,7 @@ func _physics_process(dt: float) -> void:
 	velocidad_real = lerpf(velocidad_real, antes.distance_to(global_position) / maxf(dt, 0.001), 0.3)
 	figura.visible = d < 110.0
 	if figura.visible:
+		figura.position.y = move_toward(figura.position.y, nivel.altura(global_position), dt * .6)
 		figura.animar(dt, velocidad_real)
 	if cono:
 		cono.visible = d < 45.0

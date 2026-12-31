@@ -14,6 +14,7 @@ const PIELES := [Color(.78, .55, .42), Color(.6, .39, .27), Color(.36, .21, .14)
 const PELOS := [Color(.05, .03, .02), Color(.2, .1, .05), Color(.45, .3, .12), Color(.35, .34, .33)]
 
 var modelo: Node3D
+var sombra: MeshInstance3D
 var p := {}
 var t := 0.0
 var agachado := 0.0
@@ -37,10 +38,19 @@ func vestir(ropa: String, semilla := 0) -> Figura:
 		p[String(n.name)] = n
 	p["Gorra"].visible = ropa in ["policia", "guardia"]
 	p["Capucha"].visible = ropa == "asesino"
+	p["Equipo"].visible = ropa in ["policia", "guardia"]
+	p["Melena"].visible = semilla % 2 == 1 and ropa in ["civil", "policia", "traje"]
+	modelo.scale = Vector3.ONE * (1.0 if semilla == 0 else r.randf_range(.93, 1.05))
+	for l in ["I", "D"]:
+		p["Brazo" + l].rotation.z = -.07 if l == "I" else .07
+	if sombra == null:
+		sombra = Recursos.sombra(.95, .95, .6)
+		add_child(sombra)
 	return self
 
 
 func tumbar() -> void:
+	sombra.visible = false
 	rotation.x = -PI / 2
 	position.y = 0.16
 	p["BrazoI"].rotation.z = -0.7

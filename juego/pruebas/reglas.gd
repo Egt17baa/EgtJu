@@ -37,6 +37,7 @@ func _ready() -> void:
 	await _guardado()
 	await _patrullas()
 	await _cuerpo()
+	await _avisos()
 	await _prision()
 	if copia != "":
 		FileAccess.open(Juego.ARCHIVO, FileAccess.WRITE).store_string(copia)
@@ -131,6 +132,35 @@ func _cuerpo() -> void:
 	j.coger(n.objetivo_npc)
 	n._ir_a_verter()
 	_comprobar("volver a cargarlo no duplica los vertederos", n.vertederos.size() == 3)
+
+
+func _avisos() -> void:
+	Juego.pruebas = {"camaras": 30, "testigos": 4}
+	var n: Noche = await _abrir("noche")
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = 0.0
+	var cab: Punto = null
+	for q in get_tree().get_nodes_in_group("puntos"):
+		if q.texto == "Dar un aviso falso" and cab == null:
+			cab = q
+	_comprobar("hay cabina para avisos falsos", cab != null)
+	if cab:
+		var g := n.patrulla(Vector2i(6, 3), 0)
+		g.vigilar(0.0, .5, 1.0)
+		g.global_position = cab.global_position + Vector3(4, 0, 0)
+		await _f(2)
+		var sitio := cab.global_position
+		cab.usar()
+		await _f(60 * 10)
+		_comprobar("el aviso falso aleja a la patrulla (%.0f m)" % g.global_position.distance_to(sitio), g.global_position.distance_to(sitio) > 15.0)
+	n._sala_de_pruebas()
+	await _f(3)
+	for q in get_tree().get_nodes_in_group("puntos"):
+		if q.texto == "Forzar la sala de pruebas":
+			_comprobar("la puerta trasera es accesible", n.libre(q.global_position))
+			q.usar()
+	_comprobar("robar pruebas baja la más grave", Juego.pruebas.camaras == 15 and Juego.pruebas.testigos == 4)
+	Juego.pruebas = {}
 
 
 func _prision() -> void:

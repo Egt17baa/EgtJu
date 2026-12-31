@@ -18,9 +18,11 @@ var ruedas: Array[Node3D] = []
 var motor := AudioStreamPlayer3D.new()
 var luces: Array[OmniLight3D] = []
 var faros: SpotLight3D
+var haz: MeshInstance3D
 var camino := PackedVector3Array()
 var i_camino := 0
 var recalcular := 0.0
+var crucero := 7.0
 var t := 0.0
 
 
@@ -38,6 +40,12 @@ static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) 
 	for r in ["RuedaDI", "RuedaDD", "RuedaTI", "RuedaTD"]:
 		c.ruedas.append(c.modelo.find_child(r, true, false))
 	c.modelo.find_child("Sirena", true, false).visible = poli
+	c.modelo.find_child("Taxi", true, false).visible = not poli and col % 6 == 1
+	c.add_child(Recursos.sombra(2.5, 5.4, .8))
+	if n.noche:
+		c.haz = Recursos.haz_faros()
+		c.haz.visible = false
+		c.add_child(c.haz)
 	var f := CollisionShape3D.new()
 	var b := BoxShape3D.new()
 	b.size = Vector3(1.8, 1.3, 4.4)
@@ -92,11 +100,11 @@ func ocupar(j: Jugador) -> void:
 	motor.play()
 	if nivel.noche and faros == null:
 		faros = SpotLight3D.new()
-		faros.position = Vector3(0, 0.8, -2.3)
-		faros.rotation.x = -0.06
+		faros.position = Vector3(0, 1.1, -2.2)
+		faros.rotation.x = -0.16
 		faros.spot_range = 32
 		faros.spot_angle = 34
-		faros.light_energy = 5.0
+		faros.light_energy = 14.0
 		faros.light_color = Color(1, .93, .78)
 		add_child(faros)
 
@@ -111,6 +119,8 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	for k in luces.size():
 		luces[k].light_energy = 5.0 if (int(t * 5.0) + k) % 2 == 0 else 0.0
+	if haz:
+		haz.visible = conductor == null and (persigue or not ruta.is_empty())
 	if Juego.bloqueado or nivel.jugador == null:
 		return
 	var giro := 0.0
@@ -157,10 +167,10 @@ func _trafico(dt: float) -> float:
 	if global_position.distance_to(p) < 5.5:
 		i_ruta = (i_ruta + 1) % ruta.size()
 		p = ruta[i_ruta]
-	var meta := 7.0
+	var meta := crucero
 	var g := _hacia(p)
 	if absf(g) > 0.6:
-		meta = 4.0
+		meta = minf(crucero, 8.5) * .6
 	var inv := global_transform.affine_inverse()
 	for o: Node3D in get_tree().get_nodes_in_group("coches"):
 		if o != self and global_position.distance_squared_to(o.global_position) < 76.0 and _delante(inv * o.global_position):

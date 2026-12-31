@@ -136,6 +136,7 @@ func _andar(dt: float) -> void:
 		if paso > (2.1 if corre else 1.4):
 			paso = 0.0
 			Sonido.tocar("paso", -20.0 if agachado else (-6.0 if corre else -12.0), randf_range(0.85, 1.15))
+	figura.position.y = move_toward(figura.position.y, nivel.altura(global_position), dt * .6)
 	figura.agachado = move_toward(figura.agachado, 1.0 if agachado else 0.0, dt * 5.0)
 	figura.cargando = carga != null
 	figura.trabajando = progreso > 0.0

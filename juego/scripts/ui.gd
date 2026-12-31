@@ -68,6 +68,24 @@ func _ready() -> void:
 	barra.custom_minimum_size = Vector2(230, 9)
 	barra.size = Vector2(230, 9)
 	hud.add_child(barra)
+	# velo superior: el texto se lee igual de día sobre fachadas claras
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, .62))
+	g.set_color(1, Color(0, 0, 0, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 4
+	gt.height = 64
+	gt.fill_from = Vector2.ZERO
+	gt.fill_to = Vector2(0, 1)
+	var velo := TextureRect.new()
+	velo.texture = gt
+	velo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	velo.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	velo.offset_bottom = 110
+	hud.add_child(velo)
+	hud.move_child(velo, 0)
 	lb_objetivo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_centrar(lb_objetivo, 18, 20)
 	lb_aviso.set_anchors_preset(Control.PRESET_CENTER_TOP)

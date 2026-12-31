@@ -7,7 +7,7 @@ var t := 0.0
 
 
 func _ready() -> void:
-	construir(true)
+	construir(true, true)
 	add_child(cam)
 	cam.far = 400
 	cam.fov = 60
@@ -42,9 +42,10 @@ func _menu() -> void:
 				return
 			"Cómo se juega":
 				await UI.conversar([
-					["De día", "Haz tu turno de policía. Después, borra las pistas que dejaste anoche antes de que las encuentren tus compañeros. Que nadie te vea hacerlo."],
-					["De noche", "Elige objetivo, síguelo en sigilo y acércate por la espalda. Luego deshazte del cuerpo en el puerto, la obra o el pinar, y vuelve a casa."],
+					["De día", "Elige un servicio: persecuciones, atracos, seguimientos, urgencias... Después, borra las pistas que dejaste anoche antes de que las encuentren tus compañeros. Que nadie te vea hacerlo."],
+					["De noche", "Elige objetivo, y lee su ficha: cada uno tiene rutina, escoltas o manías distintas. Acércate por la espalda. Luego deshazte del cuerpo en el puerto, la obra o el pinar, y vuelve a casa."],
 					["Vigilancia", "Los conos del suelo muestran lo que ven policías y cámaras. Agachado te ven desde menos lejos. Correr hace ruido."],
+					["Trucos", "Desde una cabina puedes dar un aviso falso y alejar a los policías. Y si la investigación aprieta, de vuelta a casa puedes colarte por detrás de la comisaría y hacer desaparecer pruebas."],
 					["Tres vidas", "Si te atrapan pierdes una, sea de día o de noche. Lo que descuides se acumula en la investigación policial."]])
 			"Salir":
 				get_tree().quit()

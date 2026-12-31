@@ -29,6 +29,10 @@ func _ready() -> void:
 	UI.responder = func(titulo: String, ops: Array) -> int:
 		return mini(1, ops.size() - 1) if titulo.begins_with("Equipo") and modo == "bueno" else 0
 	Juego.fase_cambiada.connect(func(f: String) -> void: fases.append(f); print("FASE ", f, " dia=", Juego.dia, " vidas=", Juego.vidas, " pruebas=", Juego.pruebas, " pistas=", Juego.pistas))
+	if modo == "calle":
+		Juego.servicio_forzado = "ladron"
+	if modo.begins_with("servicios"):
+		Juego.fase_cambiada.connect(_siguiente_servicio)
 	principal = load("res://main.tscn").instantiate()
 	add_child(principal)
 	await get_tree().create_timer(0.5).timeout
@@ -42,6 +46,25 @@ func _ready() -> void:
 		Juego.ir("prision")
 	else:
 		Juego.nueva()
+
+
+## servicios1 y servicios2 repasan entre los dos los 8 servicios de día y los 8 expedientes de noche.
+var hechos: Array[String] = []
+var modos_noche: Array[String] = []
+func _siguiente_servicio(f: String) -> void:
+	var todos := ["patrulla", "ladron", "testigos", "persecucion", "herido", "vigilancia", "atraco", "multas"]
+	var k := hechos.size() + (4 if modo == "servicios2" else 0)
+	if hechos.size() == 4 and f == "dia":
+		_fin(true, " ".join(hechos) + " | noches: " + " ".join(modos_noche))
+	elif f == "dia":
+		Juego.dia = 2 + k % 3
+		Juego.pruebas = {"testigos": 20}
+		Juego.servicio_forzado = todos[k]
+	elif f == "noche":
+		# solo queda libre el expediente que toca, para que salga seguro
+		Juego.victimas = range(8).filter(func(i: int) -> bool: return i != k)
+		modos_noche.append(Noche.EXPEDIENTES[k][3])
+		hechos.append(Juego.servicio_forzado)
 
 
 func _physics_process(dt: float) -> void:
@@ -104,7 +127,25 @@ func _jugar(n: Nivel) -> void:
 			return
 		_caminar(n)
 		return
+	if n.get("necesita_coche"):
+		_al_volante(n)
+		return
 	_ir_y_usar(n)
+
+
+## Servicios que se hacen conduciendo: sube al patrulla y lo coloca junto al objetivo.
+func _al_volante(n: Nivel) -> void:
+	var j := n.jugador
+	var c: Coche = get_tree().get_first_node_in_group("mio")
+	if j.coche == null:
+		j.global_position = c.global_position + Vector3(2, 0, 0)
+		j._subir_cercano()
+		return
+	var o := n.posicion_objetivo()
+	if o != Vector3.INF and n.objetivo != c:
+		c.global_position = Vector3(o.x, 0, o.z) + Vector3(4, 0, 0)
+		j.global_position = c.global_position
+		_pulsar(j.objetivo_accion != null)
 
 
 ## Recorre a pie, con el joystick, el camino de la rejilla hasta el objetivo.
@@ -139,6 +180,10 @@ func _caminar(n: Nivel) -> void:
 
 func _ir_y_usar(n: Nivel) -> void:
 	var j := n.jugador
+	if j.coche:
+		j.coche.rapidez = 0.0
+		j.bajar()
+		return
 	if j.carga:
 		for c: Coche in get_tree().get_nodes_in_group("mio"):
 			j.global_position = c.global_position + c.global_basis.z * 3.2
@@ -156,7 +201,7 @@ func _ir_y_usar(n: Nivel) -> void:
 		return
 	var atras := Vector3.ZERO
 	if n.objetivo is Npc:
-		atras = -(n.objetivo as Npc).frente() * 1.2
+		atras = -(n.objetivo as Npc).frente() * (12.0 if n.get("sospechoso") == n.objetivo else 1.2)
 	j.global_position = Vector3(o.x, 0, o.z) + atras
 	_pulsar(j.objetivo_accion != null)
 

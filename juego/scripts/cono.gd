@@ -5,8 +5,8 @@ class_name Cono extends MeshInstance3D
 const RAYOS := 10
 var malla := ArrayMesh.new()
 var espera := 0.0
-var verde := Recursos.brillo(Color(.95, .85, .35), 1.0, .16)
-var rojo := Recursos.brillo(Color(1, .15, .1), 1.0, .3)
+var verde := Recursos.brillo(Color(.42, .33, .1), 1.0, .16)
+var rojo := Recursos.brillo(Color(.6, .05, .03), 1.0, .3)
 
 
 func _init() -> void:
