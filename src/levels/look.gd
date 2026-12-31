@@ -57,6 +57,9 @@ const FILL: float = 0.26
 const AMBIENT: float = 1.15
 const FOG_COLOR: Color = Color(0.13, 0.2, 0.32)
 const FOG_DENSITY: float = 0.0022
+## Of the glow, by quality, and how many times that with all the energy of the station.
+const GLOW: Array[float] = [0.68, 0.68, 0.8]
+const POWERED_GLOW: float = 1.2
 const VOLUMETRIC_DENSITY: float = 0.0008
 
 ## Its medium quality is lighter than the one of a phone, as in Settings.
@@ -76,6 +79,8 @@ var _leaves: Array[ShaderMaterial] = []
 var _details: Array[GeometryInstance3D] = []
 var _day_sky: ShaderMaterial
 var _sky_step: float = 0.0
+var _glow: float = GLOW[SettingsData.Quality.MEDIUM]
+var _power: float = 0.0
 
 
 ## surroundings: a panorama of the level, which lights what moves and shines on the metals.
@@ -291,7 +296,8 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	var is_high: bool = quality == SettingsData.Quality.HIGH
 	key.shadow_enabled = quality != SettingsData.Quality.LOW
 	environment.glow_enabled = quality != SettingsData.Quality.LOW
-	environment.glow_intensity = 0.8 if is_high else 0.68
+	_glow = GLOW[quality]
+	set_power(_power)
 	# The Mobile renderer has none of these.
 	var has_all: bool = is_high and _is_forward_plus()
 	environment.ssao_enabled = has_all
@@ -329,6 +335,15 @@ func dim(light: float, lamps: float) -> void:
 		neon.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
 	for shaft: ShaderMaterial in _shafts:
 		shaft.set_shader_parameter(&"lamps", lamps)
+
+
+## Shows the energy of the station in the lines of light, from 0, as always, to 1: it is seen going by. The light that it
+## adds goes in dim().
+func set_power(amount: float) -> void:
+	_power = amount
+	environment.glow_intensity = _glow * lerpf(1.0, POWERED_GLOW, amount)
+	for neon: ShaderMaterial in _neons:
+		neon.set_shader_parameter(&"powered", amount)
 
 
 ## Takes away the orange light that a fire left on the fixed parts, from 0, none of it, to 1.

@@ -202,6 +202,11 @@ func vary(_luck: float) -> void:
 	pass
 
 
+## How much of the energy of the station reaches it, from 0 to 1. Without any it is as always: power only adds light.
+func set_power(_amount: float) -> void:
+	pass
+
+
 ## Its lights, as what has gone down of them asks for.
 func _shine() -> void:
 	pass

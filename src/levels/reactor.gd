@@ -311,13 +311,14 @@ func _shine() -> void:
 	_core_material.set_shader_parameter(&"asleep", _seen_sleep)
 	_dust_material.set_shader_parameter(&"asleep", _seen_sleep)
 	_halo_material.set_shader_parameter(&"strength", HALO_STRENGTH * fire)
-	var mains: float = lerpf(1.0, BLACKOUT_LIGHT, blackout)
+	var mains: float = _mains()
 	_core_lamp.light_energy = CORE_LAMP_ENERGY * (1.0 - _seen_sleep) * mains
 	var light: float = 1.0 if _shot.is_empty() else FACE_LIGHT if _shot == &"vega_face" else SHOT_LIGHT
-	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep) * mains, (1.0 - 0.35 * weak) * mains)
+	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep) * mains * lerpf(1.0, POWERED_LIGHT, power),
+			(1.0 - 0.35 * weak) * _lamp_part())
 	look.lose_fire(_seen_sleep)
 	look.set_value(&"ball_light", CORE_MIRRORED * CORE_ENERGY * fire)
-	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * weak) * mains
+	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * weak) * _key_part()
 	look.key.light_color = AMBER.lerp(Color.WHITE, 0.9).lerp(ASLEEP_KEY, _seen_sleep)
 
 

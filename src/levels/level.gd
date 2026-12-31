@@ -28,6 +28,11 @@ const SHOULDER_HEIGHT: float = 2.5
 const SHOULDER_ROOM: float = 1.2
 ## What is left of its lamps in a partial blackout: a median of 60 of 255 at least, also in LOW.
 const BLACKOUT_LIGHT: float = 0.58
+## Of its light, of its lamps and of its key light, how many times what they are, with all the energy of the station.
+## See set_power(). More of the first one and the pale places would burn.
+const POWERED_LIGHT: float = 1.12
+const POWERED_LAMPS: float = 1.6
+const POWERED_KEY: float = 1.12
 ## Side of the squares in which the floor is split to know what can be reached.
 const CELL: float = 1.0
 ## Each level has its own folder there.
@@ -60,6 +65,8 @@ var _model: Node3D
 var _extras: Dictionary[Node3D, Array] = {}
 ## BLACKOUT_LIGHT, but for the levels that would be too dark with it.
 var blackout_light: float = BLACKOUT_LIGHT
+## From 0, as always, to 1, with all the energy of the station. See set_power().
+var power: float = 0.0
 ## Of its key light, before any blackout; negative until the first one.
 var _key_energy: float = -1.0
 var _solids: StaticBody3D
@@ -348,16 +355,32 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	look.apply_quality(quality)
 
 
+func set_power(amount: float) -> void:
+	var wanted: float = clampf(amount, 0.0, 1.0)
+	if wanted != power:
+		power = wanted
+		look.set_power(power)
+		_shine()
+
+
 func _shine() -> void:
 	if _key_energy < 0.0:
 		_key_energy = look.key.light_energy
-	look.dim(_mains(), _mains())
-	look.key.light_energy = _key_energy * _mains()
+	look.dim(_mains() * lerpf(1.0, POWERED_LIGHT, power), _lamp_part())
+	look.key.light_energy = _key_energy * _key_part()
 
 
 ## Which part of its light there is.
 func _mains() -> float:
 	return lerpf(1.0, blackout_light, blackout)
+
+
+func _lamp_part() -> float:
+	return _mains() * lerpf(1.0, POWERED_LAMPS, power)
+
+
+func _key_part() -> float:
+	return _mains() * lerpf(1.0, POWERED_KEY, power)
 
 
 func begin_shot(id: StringName, ending: StringName) -> void:
