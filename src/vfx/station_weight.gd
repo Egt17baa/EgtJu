@@ -4,7 +4,7 @@ extends MultiMeshInstance3D
 
 const COLOR: Color = Color(0.5, 0.55, 1.0)
 const MOST: int = 20
-const ARROWS: int = 14
+const ARROWS: int = 9
 const RATE: float = 1.8
 ## Around the body, over its own size, and the least of it.
 const GROWN: float = 1.2

@@ -4,7 +4,7 @@ extends MeshInstance3D
 ## there is something to mend.
 
 const COLOR: Color = Color(0.25, 1.0, 0.72)
-const COUNT: int = 34
+const COUNT: int = 52
 ## How fast it begins and ends, per second.
 const RATE: float = 1.6
 

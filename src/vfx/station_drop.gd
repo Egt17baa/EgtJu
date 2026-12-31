@@ -21,8 +21,8 @@ var _fall_seconds: float = 1.0
 func _ready() -> void:
 	if _beam_mesh == null:
 		_beam_mesh = CylinderMesh.new()
-		_beam_mesh.top_radius = 0.16
-		_beam_mesh.bottom_radius = 0.16
+		_beam_mesh.top_radius = 0.09
+		_beam_mesh.bottom_radius = 0.09
 		_beam_mesh.height = 1.0
 		_beam_mesh.radial_segments = 10
 		_beam_mesh.rings = 0

@@ -19,7 +19,7 @@ void vertex() {
 	float height = mix(1.25, -1.05, t * (0.55 + 0.45 * t));
 	vec3 at = MODEL_MATRIX[3].xyz + vec3(side.x * half_size.x, height * half_size.y, side.y * half_size.z);
 	vec3 seen = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
-	float size = 0.1 + 0.006 * -seen.z;
+	float size = 0.17 + 0.01 * -seen.z;
 	// Upright, whatever the view does.
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec3 across = normalize(cross(up, -seen));

@@ -16,7 +16,8 @@ const DROPS: int = 6
 ## The wave of light: how far, how high and how long it goes on.
 const START_WAVE: Vector3 = Vector3(38.0, 7.0, 1.7)
 const STOP_WAVE: Vector3 = Vector3(20.0, 3.5, 1.3)
-const STOP_POWER: float = 0.55
+const START_POWER: float = 0.6
+const STOP_POWER: float = 0.7
 const PULSE_HEIGHT: float = 1.7
 const PULSE_SECONDS: float = 0.75
 ## Real light: only in High.
@@ -82,7 +83,7 @@ func clear() -> void:
 
 ## The place wakes up, from its machine outwards.
 func _start() -> void:
-	(waves.next() as StationWave).play(station.generator.global_position, START_WAVE.x, START_WAVE.y, CYAN, START_WAVE.z)
+	(waves.next() as StationWave).play(station.generator.global_position, START_WAVE.x, START_WAVE.y, CYAN, START_WAVE.z, START_POWER)
 	_shine(_mouth() + Vector3.UP, START_LIGHT)
 
 

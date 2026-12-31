@@ -1,7 +1,7 @@
 extends Node
 ## Development aid: pictures of the living station at work, in the whole game and from the camera of the player.
 ## godot --path . --rendering-method mobile --fixed-fps 60 --resolution 1280x720 res://tools/station_shots.tscn --
-##   --out=DIR  --level=reactor|cargo_deck|hangar|plaza|beach  --only=empty,feed,start,work,stop,away
+##   --out=DIR  --level=reactor|cargo_deck|hangar|plaza|beach  --only=empty,feed,start,work,stop,away (each one leaves the place as it is: away, alone)
 ##   --quality=low|medium|high  --reduced  with fewer flashes  --touch  as on a phone  --tag=NAME  goes in the names
 
 ## How far from the machine the player is, how far to one side, and how many degrees the view is turned from it.
@@ -46,9 +46,9 @@ func _ready() -> void:
 	_station = _endless.station
 	while not _main.get("is_loaded"):
 		await get_tree().process_frame
-	RenderingServer.render_loop_enabled = false
+	# Many times faster than turning off the loop of the RenderingServer, which goes on drawing.
+	get_viewport().disable_3d = true
 	await _take_all()
-	RenderingServer.render_loop_enabled = true
 	AppExit.quit(get_tree(), 0)
 
 
@@ -180,14 +180,14 @@ func _save(title: String) -> void:
 	# Nothing moves while it is drawn.
 	var world: Node = _main.get_node("World")
 	world.process_mode = Node.PROCESS_MODE_DISABLED
-	RenderingServer.render_loop_enabled = true
+	get_viewport().disable_3d = false
 	for i: int in 2:
 		await RenderingServer.frame_post_draw
 	var path: String = "%s/%s%s_%s.png" % [_args["--out"], _station.place, _args.get("--tag", ""), title]
 	DirAccess.make_dir_recursive_absolute(_args["--out"])
 	get_viewport().get_texture().get_image().save_png(path)
 	print("%s: %d draws, at %d s" % [path.get_file(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), Time.get_ticks_msec() / 1000.0])
-	RenderingServer.render_loop_enabled = false
+	get_viewport().disable_3d = true
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 
 
