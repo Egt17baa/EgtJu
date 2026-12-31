@@ -55,10 +55,8 @@ const EMISSION: float = 0.6
 const FILL_COLOR: Color = Color(0.62, 0.8, 1.0)
 const FILL: float = 0.26
 const AMBIENT: float = 1.15
-## The air of a large hall: what is far is a little bluer, so that it is seen to be far. Little: more of it is a grey
-## veil over everything. What warns has none of it.
-const FOG_COLOR: Color = Color(0.17, 0.3, 0.48)
-const FOG_DENSITY: float = 0.0028
+const FOG_COLOR: Color = Color(0.13, 0.2, 0.32)
+const FOG_DENSITY: float = 0.0022
 ## Of the glow, by quality, and how many times that with all the energy of the station.
 const GLOW: Array[float] = [0.68, 0.68, 0.8]
 const POWERED_GLOW: float = 1.2
@@ -100,7 +98,7 @@ func _init(surroundings: Texture2D) -> void:
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	environment.sky = sky
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.0455, 0.07, 0.112)
+	environment.background_color = FOG_COLOR * 0.35
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_energy = AMBIENT
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY

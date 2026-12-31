@@ -31,11 +31,14 @@ const SCREEN_SIZE: Vector2 = Vector2(5.2, 2.7)
 const PIT_AIR: float = 14.0
 const PIT_PUFFS: int = 9
 const PIT_FLOOR: float = -3.5
-## The light of the core that gets out between the arms of its cage: where each beam goes, and its color.
+## The light of the core that gets out between the arms of its cage: where each beam goes, its radiuses and its color. They
+## end long before the walls, which they would veil, and they are nearly white: over the blue, an orange one looks red, and
+## red is only for what attacks.
 const RAYS: Array[Vector3] = [Vector3(-0.62, -0.22, 0.75), Vector3(-0.27, -0.1, 0.96), Vector3(0.2, -0.13, 0.97), Vector3(0.58, -0.2, 0.79),
 	Vector3(-0.85, 0.2, 0.5), Vector3(0.83, 0.24, 0.5)]
-const RAY_LENGTH: float = 30.0
-const RAY_LIGHT: Color = Color(0.46, 0.23, 0.08)
+const RAY_LENGTH: float = 13.0
+const RAY_WIDTH: Vector2 = Vector2(0.45, 1.5)
+const RAY_LIGHT: Color = Color(0.7, 0.58, 0.36)
 const AMBER: Color = Color(1.0, 0.55, 0.22)
 const CYAN: Color = Color(0.3, 0.85, 1.0)
 
@@ -238,13 +241,14 @@ func _add_life() -> void:
 	for way: Vector3 in RAYS:
 		var turned: Basis = Basis(Quaternion(Vector3.DOWN, way.normalized()))
 		rays.append(Transform3D(turned.scaled_local(Vector3(1.0, RAY_LENGTH, 1.0)), CORE_POSITION + way.normalized() * CORE_RADIUS))
-	_ray_material = look.add_shafts(rays, Vector2(1.0, 4.6), RAY_LIGHT, true)
+	_ray_material = look.add_shafts(rays, RAY_WIDTH, RAY_LIGHT, true)
+	_ray_material.set_shader_parameter(&"birth", 0.12)
 	# Only in front of the core: what is behind it is not seen.
 	var gratings: PackedVector3Array = []
 	for i: int in PIT_PUFFS:
 		var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, lerpf(-1.75, 1.75, i / (PIT_PUFFS - 1.0)))
 		gratings.append(Vector3(0.0, PIT_FLOOR, CORE_POSITION.z) + out * PIT_AIR)
-	look.life.add_vapor(gratings, 13.0, 6.0, Color(0.5, 0.27, 0.12), Color(0.13, 0.19, 0.25))
+	look.life.add_vapor(gratings, 13.0, 6.0, Color(0.36, 0.28, 0.17), Color(0.13, 0.19, 0.25))
 
 
 func _add_colliders() -> void:
