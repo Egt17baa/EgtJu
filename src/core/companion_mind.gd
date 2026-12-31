@@ -194,5 +194,14 @@ func clear_of_goal(spot: Vector3, goal: Vector3) -> Vector3:
 	return spot
 
 
+## If it has to go to the other side of the crosshair from where it is now, it does it low and behind the player.
+func clear_of_the_way(spot: Vector3, now: Vector3) -> Vector3:
+	var aim: Dictionary = rules.of(&"aim")
+	if (spot.x > aim["line"]) != (now.x > aim["line"]):
+		spot.y = aim["under"]
+		spot.z = MOST_BACK
+	return spot
+
+
 func _by_bond(field: String) -> float:
 	return lerpf(rules.of(&"shy")[field], rules.of(&"close")[field], memory.bond)

@@ -74,6 +74,7 @@ var _view: CompanionMind.View = CompanionMind.View.new()
 var _is_new_run: bool = true
 var _is_new_visit: bool = true
 var _think_in: float = 0.0
+var _thought_at: float = 0.0
 var _goal: Vector3 = Vector3.ZERO
 var _velocity: Vector3 = Vector3.ZERO
 ## How long it has been doing what it does, and behind something.
@@ -211,6 +212,7 @@ func _appear() -> void:
 	_view = CompanionMind.View.new()
 	mind.wish = Wish.FOLLOW
 	_think_in = 0.0
+	_thought_at = _clock
 	_glance_in = 0.0
 	_fetch_in = rules.of(&"fetch")["every"] * 0.5
 	_show_in = 0.0
@@ -296,8 +298,10 @@ func _count(delta: float) -> void:
 # ---- What it sees
 
 func _think() -> void:
-	var every: float = rules.of(&"think")["every"]
-	_think_in = every
+	_think_in = rules.of(&"think")["every"]
+	# What happens may have made it think before its time.
+	var every: float = _clock - _thought_at
+	_thought_at = _clock
 	_grow("minute", every / 60.0)
 	_look_around(every)
 	var before: CompanionMind.Wish = mind.wish
@@ -308,6 +312,8 @@ func _think() -> void:
 
 
 func _look_around(every: float) -> void:
+	# First: coming back leaves what it was doing, and then there is something else to see.
+	_look_for_the_way_back(every)
 	_view.is_still = session.is_crossing or manner == CompanionRules.STILL
 	_look_at_the_goal(every)
 	if session.is_crossing:
@@ -331,7 +337,6 @@ func _look_around(every: float) -> void:
 	if mind.wish != Wish.INVESTIGATE:
 		_sight = _choose_sight()
 	_view.has_sight = _sight.is_finite()
-	_look_for_the_way_back(every)
 
 
 ## The most dangerous of those that are out of the screen.
@@ -643,8 +648,10 @@ func _beside(spot: Vector3) -> Vector3:
 	var player: Player = session.player
 	var from: Vector3 = player.vortex_center()
 	var turn: Basis = Basis(Vector3.UP, player.look_yaw)
-	var to: Vector3 = player.global_position + turn * mind.clear_of_goal(spot, (hud.goal - player.global_position) * turn
-			if hud.goal.is_finite() else Vector3.INF)
+	if hud.goal.is_finite():
+		spot = mind.clear_of_goal(spot, (hud.goal - player.global_position) * turn)
+	spot = mind.clear_of_the_way(spot, (global_position - player.global_position) * turn)
+	var to: Vector3 = player.global_position + turn * spot
 	return from.lerp(to, _free_part(from, to))
 
 
@@ -696,6 +703,7 @@ func _jump_back() -> void:
 		mind.wish = Wish.FOLLOW
 	_lost = 0.0
 	_velocity = Vector3.ZERO
+	global_position = session.player.global_position
 	_goal = _beside(mind.follow_spot())
 	global_position = _goal
 	reset_physics_interpolation()

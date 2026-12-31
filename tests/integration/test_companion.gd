@@ -59,7 +59,7 @@ func test_it_warns_of_who_is_out_of_sight() -> void:
 	worse.set("_is_charging", false)
 	_session.enemies.erase(worse)
 	worse.queue_free()
-	await _ticks(130)
+	await _ticks(230)
 	check(_told.has("warned drone"), "then the other one: %s" % [_told])
 	check(_local(_friend.global_position).x > CameraRig.SHOULDER + 1.0, "on its side: %s" % _local(_friend.global_position))
 	await _stop()
@@ -167,6 +167,23 @@ func test_it_looks_at_each_thing_once() -> void:
 	check(looked.size() >= 1 and looked.size() <= 4, "%d of them" % looked.size())
 	for i: int in looked.size():
 		check(looked[i].is_finite() and looked.find(looked[i]) == i, "only once")
+	await _stop()
+
+
+func test_it_comes_back_from_far_and_leaves_what_it_did() -> void:
+	await _start()
+	for wish: CompanionMind.Wish in [CompanionMind.Wish.INVESTIGATE, CompanionMind.Wish.SHOW, CompanionMind.Wish.FETCH] as Array[CompanionMind.Wish]:
+		_friend.mind.wish = wish
+		_friend.set("_sight", _player.global_position + Vector3(2.0, 1.0, 2.0))
+		_friend.set("_shown", &"door")
+		_friend.set("_piece", _put_piece(Debris.Kind.CRATE))
+		_friend.get("_view").quiet = 5.0
+		_friend.global_position = _player.global_position + Vector3.UP * 60.0
+		_friend.set("_think_in", 0.0)
+		for i: int in 40:
+			await _ticks(1)
+			check(_friend.global_position.is_finite(), "it is somewhere, after %d" % wish)
+		check(_friend.global_position.distance_to(_player.vortex_center()) < 12.0, "with them, after %d" % wish)
 	await _stop()
 
 

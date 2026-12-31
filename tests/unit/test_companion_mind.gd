@@ -145,3 +145,12 @@ func test_it_does_not_cover_where_they_have_to_go() -> void:
 				check(absf(over.x - free.x) > 0.65, "%s for %s" % [free, goal])
 		check_eq(_mind.clear_of_goal(spot, Vector3.INF), spot)
 		_mind.memory.grow(1.0)
+
+
+func test_it_goes_to_the_other_side_under_the_crosshair() -> void:
+	var right: Vector3 = _mind.warn_spot(Vector3.RIGHT)
+	var left: Vector3 = _mind.follow_spot()
+	for ends: Array in [[left, right], [right, left]] as Array[Array]:
+		var way: Vector3 = _mind.clear_of_the_way(ends[1], ends[0])
+		check(way.x == ends[1].x and way.y < 1.3 and way.z >= 0.0, "low and behind: %s" % way)
+	check_eq(_mind.clear_of_the_way(left, left + Vector3(-1.0, 0.0, 2.0)), left, "on its side, straight there")
