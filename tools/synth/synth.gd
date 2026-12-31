@@ -1,8 +1,8 @@
 class_name Synth
 extends RefCounted
 ## Makes from formulas every sound that is not in assets/: the effects are here, those of the
-## steps that are walked in SynthStory, the voices in SynthVoices and the music in SynthMusic. tools/bake_audio.gd
-## writes them to assets/vortice/audio, and none of this goes into the game.
+## steps that are walked in SynthStory, those of the station and of the robot in SynthStation, those of the vortex in SynthCharge, the voices in
+## SynthVoices and the music in SynthMusic. tools/bake_audio.gd writes them to assets/vortice/audio, and none of this goes into the game.
 ## The speaker of a phone plays almost nothing below 200 Hz, so even the deepest
 ## sounds carry something above that.
 
@@ -25,7 +25,6 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"klaxon": 1.6,
 	&"servo": 0.8,
 	&"goal": 0.6,
-	&"glove": 4.0,
 	&"launch": 0.45,
 	&"impact": 0.55,
 	&"shield": 0.6,
@@ -33,7 +32,6 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"explosion": 1.5,
 	&"hurt": 0.75,
 	&"burst": 2.2,
-	&"overload": 0.34,
 	&"alert": 0.5,
 	&"voice_sentinel": 0.11,
 	&"voice_ibarra": 0.09,
@@ -79,14 +77,51 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"ram": 1.0,
 	&"barrels": 1.4,
 	&"vent": 1.5,
+	&"mach_hum": 3.0,
+	&"mach_fan": 4.0,
+	&"mach_pipe": 5.0,
+	&"mach_field": 4.0,
+	&"mach_rail": 1.7,
+	&"mach_knock": 1.0,
+	&"mach_relay": 0.4,
+	&"mach_cable": 2.4,
+	&"servo_turn": 0.34,
+	&"servo_stop": 0.26,
+	&"step_tile": 0.2,
+	&"step_plate": 0.3,
+	&"step_grate": 0.3,
+	&"step_stone": 0.2,
+	&"step_dust": 0.28,
+	&"gen_feed": 0.6,
+	&"gen_loop": 4.0,
+	&"gen_start": 3.0,
+	&"gen_stop": 2.4,
+	&"gen_arc": 0.6,
+	&"gen_pulse": 1.3,
+	&"gen_repair": 1.2,
+	&"bed_air": 4.0,
+	&"swell_air": 4.0,
+	&"warn_air": 0.45,
+	&"bed_glass": 4.0,
+	&"swell_glass": 4.0,
+	&"warn_glass": 0.5,
+	&"bed_magnet": 4.0,
+	&"swell_magnet": 4.0,
+	&"warn_magnet": 0.45,
+	&"march": SynthMusic.MENU_BAR,
+	&"rush": SynthMusic.LEVEL_BAR,
+	&"heart": SynthMusic.LEVEL_BAR,
+	&"glass": SynthMusic.LEVEL_BAR * 2.0,
 }
 ## These start again when they end, with no seam.
-const LOOPS: Array[StringName] = [&"ambient", &"glove", &"alert", &"hover", &"core", &"pad_echo", &"pad_home",
-		&"bells", &"pulse_level", &"pulse_menu", &"strain", &"drag", &"bees", &"fountain"]
+const LOOPS: Array[StringName] = [&"ambient", &"alert", &"hover", &"core", &"pad_echo", &"pad_home",
+		&"bells", &"pulse_level", &"pulse_menu", &"strain", &"drag", &"bees", &"fountain", &"mach_hum", &"mach_fan", &"mach_pipe", &"mach_field",
+		&"gen_loop", &"bed_air", &"swell_air", &"bed_glass", &"swell_glass",
+		&"bed_magnet", &"swell_magnet", &"march", &"rush", &"heart", &"glass"]
 ## The ones with nothing high in them need fewer samples.
-const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000, &"glove": 8000,
+const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000,
 		&"bells": 11025, &"motif": 11025, &"motif_home": 11025, &"cleared": 11025, &"choice": 11025, &"goal": 11025,
-		&"upgrade": 11025}
+		&"upgrade": 11025, &"glass": 11025}
 
 
 static func render(kind: StringName) -> AudioStreamWAV:
@@ -111,14 +146,10 @@ static func render(kind: StringName) -> AudioStreamWAV:
 		&"burst":
 			_explosion(samples, 105.0, 2.0, 23)
 			_add_dive(samples)
-		&"overload":
-			_overload(samples)
 		&"alert":
 			_alert(samples)
 		&"ambient":
 			_ambient(samples)
-		&"glove":
-			_glove(samples)
 		&"hover":
 			_hover(samples)
 		&"drone_shot":
@@ -159,6 +190,10 @@ static func render(kind: StringName) -> AudioStreamWAV:
 		_:
 			if String(kind).begins_with("voice_"):
 				SynthVoices.fill(kind, samples)
+			elif kind in SynthStation.KINDS:
+				SynthStation.fill(kind, samples)
+			elif kind in SynthCharge.KINDS:
+				SynthCharge.fill(kind, samples)
 			else:
 				SynthMusic.fill(kind, samples, rate)
 	if kind not in LOOPS:
@@ -292,17 +327,6 @@ static func _hurt(samples: PackedFloat32Array) -> void:
 				* minf(t * 1200.0, 1.0)
 
 
-## Two round knocks on wood and glass, the second one higher: it is noticed, it does not hurt.
-static func _overload(samples: PackedFloat32Array) -> void:
-	for i: int in samples.size():
-		var t: float = float(i) / RATE
-		for note: Vector2 in [Vector2(0.0, 523.3), Vector2(0.13, 698.5)] as Array[Vector2]:
-			var own: float = t - note.x
-			if own > 0.0:
-				samples[i] += (sin(TAU * note.y * own) + 0.22 * sin(TAU * note.y * 2.0 * own) * exp(-own * 25.0)) \
-						* (1.0 - exp(-own * 160.0)) * exp(-own * 15.0)
-
-
 ## The air of a large metal place, and the hum of its wires. The hum fits a whole number
 ## of times in the loop.
 static func _ambient(samples: PackedFloat32Array) -> void:
@@ -314,23 +338,6 @@ static func _ambient(samples: PackedFloat32Array) -> void:
 		for i: int in samples.size():
 			var t: float = TAU * i / samples.size()
 			samples[i] += (sin(t * turns) + 0.3 * sin(t * turns * 2.0)) * note.y * (0.8 + 0.2 * sin(t + note.x))
-
-
-## The pull of the glove: a low chord that breathes, with a little warm air. It may last a
-## minute, so nothing in it whistles, hisses nor beats fast.
-static func _glove(samples: PackedFloat32Array) -> void:
-	_noise_loop(samples, 0.06, 43)
-	# Turns in the whole loop, and how loud. Two of each, a quarter of a turn a second apart:
-	# they swell and fade by themselves.
-	const NOTES: Array[Vector2] = [Vector2(440, 0.55), Vector2(660, 0.4), Vector2(661, 0.3), Vector2(880, 0.65),
-			Vector2(881, 0.45), Vector2(1320, 0.26), Vector2(1322, 0.16)]
-	for i: int in samples.size():
-		var t: float = TAU * i / samples.size()
-		var breath: float = 0.78 + 0.22 * sin(t)
-		var chord: float = 0.0
-		for note: Vector2 in NOTES:
-			chord += sin(t * note.x) * note.y
-		samples[i] = (chord * 0.4 + samples[i] * 0.09) * breath
 
 
 ## Two rotors that do not turn quite the same.

@@ -33,10 +33,12 @@ const BLOWS: StringName = &"Blows"
 ## The shots, away from the compressor of the effects: it would flatten them against the
 ## warnings.
 const SHOTS: StringName = &"Shots"
+## The warning of the vortex that is about to burst. The rest steps aside, a little, for as long as each pulse.
+const PULSE: StringName = &"Pulse"
 ## Of each one with the settings at their most: a crowded fight comes to about -16 LUFS,
 ## and the limiter only touches its worst blows.
 const LEVELS: Dictionary[StringName, float] = {MUSIC: 6.0, EFFECTS: 5.0, VOICE: 5.0, INTERFACE: 5.0, BLOWS: 4.0,
-		SHOTS: 2.0}
+		SHOTS: 2.0, PULSE: 5.0}
 ## With nothing to cut.
 const OPEN_HZ: float = 18000.0
 ## Quieter than everything: this is off.
@@ -44,9 +46,13 @@ const SILENCE_DB: float = -60.0
 ## Changing what the audio thread is using on every frame can crash the engine, so
 ## volumes move in steps, too small to be heard.
 const STEP_DB: float = 0.1
+## How much of the echo of the place the voices that come from it have: the words come first.
+const VOICE_ECHO: float = 0.35
 
 static var _filter: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
 static var _reverb: AudioEffectReverb = AudioEffectReverb.new()
+## The same room, for the recorded voices that are in it. Whoever does not speak costs nothing.
+static var _voice_room: AudioEffectReverb = AudioEffectReverb.new()
 ## How much lower the music is while someone talks.
 static var _duck_db: float = 0.0
 ## And the effects.
@@ -57,7 +63,7 @@ static var _effects_duck_db: float = 0.0
 static func build() -> void:
 	if AudioServer.get_bus_index(MUSIC) != -1:
 		return
-	for bus: StringName in [MUSIC, EFFECTS, VOICE, INTERFACE, BLOWS, SHOTS] as Array[StringName]:
+	for bus: StringName in [MUSIC, EFFECTS, VOICE, INTERFACE, BLOWS, SHOTS, PULSE] as Array[StringName]:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 		AudioServer.set_bus_send(AudioServer.bus_count - 1, &"Master")
@@ -76,16 +82,13 @@ static func build() -> void:
 	compressor.ratio = 3.5
 	compressor.attack_us = 4000.0
 	compressor.release_ms = 160.0
-	_reverb.room_size = 0.72
-	_reverb.damping = 0.6
-	_reverb.spread = 0.8
-	_reverb.hipass = 0.25
-	_reverb.wet = 0.0
-	_reverb.dry = 1.0
+	set_room(Rooms.of(&""), 0.0)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(EFFECTS), _reverb)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(EFFECTS), compressor)
 	for bus: StringName in [MUSIC, EFFECTS] as Array[StringName]:
 		AudioServer.add_bus_effect(AudioServer.get_bus_index(bus), _step_aside())
+	for bus: StringName in [MUSIC, EFFECTS, BLOWS, SHOTS] as Array[StringName]:
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(bus), _give_way())
 	Settings.changed.connect(apply_settings)
 	apply_settings()
 
@@ -95,6 +98,7 @@ static func apply_settings() -> void:
 	_set_bus(EFFECTS, _effects_duck_db)
 	_set_bus(INTERFACE, 0.0)
 	_set_bus(BLOWS, 0.0)
+	_set_bus(PULSE, 0.0)
 	_set_bus(SHOTS, _effects_duck_db)
 	_set_bus(VOICE, linear_to_db(maxf(Settings.data.voice_volume, 0.001)))
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(MUSIC), Settings.data.music_volume <= 0.0)
@@ -120,9 +124,30 @@ static func set_cutoff(hz: float) -> void:
 		_filter.cutoff_hz = hz
 
 
-## How much a place answers, from 0.
-static func set_echo(amount: float) -> void:
+## How a place answers, and how much, from 0. Only on entering it: see STEP_DB.
+static func set_room(room: Rooms.Room, amount: float) -> void:
+	for reverb: AudioEffectReverb in [_reverb, _voice_room] as Array[AudioEffectReverb]:
+		reverb.room_size = room.size
+		reverb.damping = room.damping
+		reverb.predelay_msec = room.first_ms
+		reverb.predelay_feedback = room.again
+		reverb.hipass = room.thin
+		reverb.spread = room.spread
+		reverb.dry = 1.0
 	_reverb.wet = amount
+	_voice_room.wet = amount * VOICE_ECHO
+	# The bass of a voice in a room is only mud.
+	_voice_room.hipass = maxf(room.thin, 0.25)
+
+
+## The peak of the loudest of some buses now, in dB.
+static func loudness(buses: Array[StringName]) -> float:
+	var most: float = SILENCE_DB
+	for bus: StringName in buses:
+		var index: int = AudioServer.get_bus_index(bus)
+		most = maxf(most, AudioServer.get_bus_peak_volume_left_db(index, 0))
+		most = maxf(most, AudioServer.get_bus_peak_volume_right_db(index, 0))
+	return most
 
 
 ## For what is playing.
@@ -133,12 +158,12 @@ static func set_volume(player: Node, volume_db: float) -> void:
 
 
 static func _build_voices() -> void:
-	_add_voice(RADIO, [_cut_below(260.0), _cut_above(5200.0), _room(0.25, 0.07)])
-	_add_voice(NEAR, [_cut_below(110.0), _cut_above(9500.0)])
-	_add_voice(COVERED, [_cut_above(1500.0)])
-	_add_voice(METAL, [_cut_below(150.0), _echo(9.0, -9.0)])
-	# It talks over the loudest music of all.
-	_add_voice(GIANT, [_room(0.85, 0.12)], 2.0)
+	_add_voice(RADIO, [_cut_below(260.0), _cut_above(5200.0), _room(0.25, 0.04), _voice_room])
+	_add_voice(NEAR, [_cut_below(110.0), _cut_above(9500.0), _voice_room])
+	_add_voice(COVERED, [_cut_above(1500.0), _voice_room])
+	_add_voice(METAL, [_cut_below(150.0), _echo(9.0, -9.0), _voice_room])
+	# It talks over the loudest music of all, and its chest is a room too.
+	_add_voice(GIANT, [_room(0.85, 0.07), _voice_room], 2.0)
 	# What these two take away, in volume, they give back.
 	_add_voice(TAPE, [_cut_below(340.0), _cut_above(4300.0)], 1.5)
 	_add_voice(CABLE, [_cut_below(380.0), _cut_above(3800.0), _echo(95.0, -17.0)], 2.0)
@@ -198,6 +223,17 @@ static func _step_aside() -> AudioEffectCompressor:
 	made.ratio = 2.5
 	made.attack_us = 1500.0
 	made.release_ms = 220.0
+	return made
+
+
+## The same for the pulse of the overload, but hardly: a few dB when it has to be loud, nothing when it is soft.
+static func _give_way() -> AudioEffectCompressor:
+	var made: AudioEffectCompressor = AudioEffectCompressor.new()
+	made.sidechain = PULSE
+	made.threshold = -30.0
+	made.ratio = 1.4
+	made.attack_us = 15000.0
+	made.release_ms = 180.0
 	return made
 
 

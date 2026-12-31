@@ -44,7 +44,7 @@ func test_every_wave_of_a_combat_has_a_mood() -> void:
 
 
 func test_everything_that_is_named_can_sound() -> void:
-	var moods: Array = Score.STEPS.values() + Score.CLEARED.values() + Score.SHOTS.values() + Score.ENDLESS.values()
+	var moods: Array = Score.STEPS.values() + Score.CLEARED.values() + Score.SHOTS.values() + Tension.moods()
 	for later: Array in Score.WAVES.values():
 		moods += later
 	for mood: StringName in moods:
@@ -121,12 +121,6 @@ func test_a_question_goes_up_and_a_sentence_goes_down() -> void:
 	check(Speech.melody(&"eco", question, question.length() - 2) > Speech.melody(&"eco", question, 2) + 2.0, "up")
 	var sentence: String = "Se acaba la pena."
 	check(Speech.melody(&"eco", sentence, 15) < Speech.melody(&"eco", sentence, 1), "down")
-
-
-func test_the_endless_mode_grows() -> void:
-	check_eq(Score.endless(1), &"fight_1")
-	check_eq(Score.endless(4), &"fight_2")
-	check_eq(Score.endless(99), &"boss_3")
 
 
 func _check_sound(kind: StringName, is_music: bool) -> void:

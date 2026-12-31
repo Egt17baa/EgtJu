@@ -151,6 +151,11 @@ func show_swallowed(amount: float, by: Vector3) -> void:
 	_body.scale = Vector3(thin, lerpf(sqrt(left), 1.0, thin), thin).max(Vector3.ONE * 0.01)
 
 
+## Where its legs point.
+func body_yaw() -> float:
+	return _body.rotation.y
+
+
 func vortex_center() -> Vector3:
 	return global_position + Vector3.UP * VORTEX_HEIGHT
 

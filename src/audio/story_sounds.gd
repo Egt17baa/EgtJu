@@ -1,7 +1,7 @@
 class_name StorySounds
 extends Node
 ## Follows the story, or the endless mode, and tells the music and the rest what each moment
-## asks for. What it asks for is in Score.
+## asks for. What the story asks for is in Score; the endless mode, in Tension.
 
 const MOTIF_DB: float = -15.0
 ## Before the first note of the greeting: it answers the words.
@@ -19,6 +19,9 @@ var _wave: int = 1
 var _goal: StringName = &""
 var _motif: StringName = &""
 var _motif_time: float = 0.0
+## Of the endless mode.
+var _tension: Tension = Tension.new()
+var _now: Tension.Moment = Tension.Moment.new()
 
 
 func _ready() -> void:
@@ -51,11 +54,17 @@ func _process(delta: float) -> void:
 			_motif = &""
 	if campaign != null:
 		_watch_goal()
+	if _is_endless() and not session.is_over:
+		_follow_the_run(RealTime.of(delta))
 
 
 ## What sounds now. is_new: also if it is the same step again, as after losing.
 func _refresh(is_new: bool = false) -> void:
-	if campaign != null and campaign.is_active():
+	if _is_endless():
+		_leave()
+		_tension.reset()
+		_follow_the_run(0.0)
+	elif campaign != null and campaign.is_active():
 		if campaign.title.is_blocking():
 			_leave()
 			audio.music.change(&"title")
@@ -67,12 +76,30 @@ func _refresh(is_new: bool = false) -> void:
 			_shot = &""
 			_wave = 1
 			audio.music.change(Score.STEPS.get(step, audio.music.mood))
-	elif session.is_waiting or not session.is_endless:
-		_leave()
-		audio.music.change(&"menu")
 	else:
 		_leave()
-		audio.music.change(Score.endless(session.director.wave))
+		audio.music.change(&"menu")
+
+
+func _is_endless() -> bool:
+	return session.is_endless and not session.is_waiting and (campaign == null or not campaign.is_active())
+
+
+## Tension decides, and the music comes on its beat.
+func _follow_the_run(real: float) -> void:
+	var waves: WaveDirector = session.director
+	if session.is_crossing and waves.cleared != waves.wave and not _tension.mood.is_empty():
+		# They are coming along: that nobody is there now means nothing.
+		return
+	_now.wave = waves.wave
+	_now.alive = session.enemies.size()
+	_now.health = session.health.current / HealthModel.MAX
+	_now.event = waves.event
+	_now.is_boss = WaveDirector.is_boss_wave(waves.wave)
+	_now.is_break = waves.cleared == waves.wave
+	_now.break_left = waves.break_left()
+	_now.is_boss_next = WaveDirector.is_boss_wave(waves.wave + 1)
+	audio.music.change(_tension.advance(real, _now))
 
 
 ## While its loudspeaker is covered, ECO is heard through it.
@@ -138,7 +165,6 @@ func _on_line_shown(speaker: StringName, text: String) -> void:
 
 
 func _on_wave_started(wave: int) -> void:
-	audio.music.change(Score.endless(wave))
 	if wave > 1:
 		audio.play_flat(&"cleared", -16.0, 0.75)
 

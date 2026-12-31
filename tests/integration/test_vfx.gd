@@ -89,11 +89,11 @@ func test_the_loops_leave_their_volume_alone_once_settled() -> void:
 	await _setup()
 	var audio: AudioDirector = _main.get_node("World/Audio")
 	var ambient: AudioStreamPlayer = audio.get("_ambient")
-	var hum: AudioStreamPlayer = audio.get("_hum")
+	var hum: AudioStreamPlayer = audio.charge.get("_bed")
 	await _frames(300)
 	var wanted: float = (audio.get("_air") as Vector3).x
 	check_near(ambient.volume_db, wanted, 0.21, "the fade gets to its end")
-	check_near(hum.volume_db, AudioMix.SILENCE_DB, 0.11)
+	check(not hum.playing, "nothing to hold")
 	ambient.volume_db = wanted - 0.05
 	hum.volume_db = AudioMix.SILENCE_DB + 0.05
 	var before: Vector2 = Vector2(ambient.volume_db, hum.volume_db)
@@ -101,7 +101,7 @@ func test_the_loops_leave_their_volume_alone_once_settled() -> void:
 	check_eq(Vector2(ambient.volume_db, hum.volume_db), before, "too little to write it")
 	_player.intent.absorb = true
 	await _frames(180)
-	check_near(hum.volume_db, AudioDirector.HUM_DB, 0.11, "and the hum rises")
+	check(hum.playing and hum.volume_db > AudioMix.SILENCE_DB + 10.0, "and the hum rises")
 	_teardown()
 
 

@@ -35,6 +35,18 @@ static func fill(kind: StringName, samples: PackedFloat32Array, rate: int) -> vo
 			_pulse(samples, 4, 73.4)
 		&"pulse_menu":
 			_pulse(samples, 8, 65.4)
+		&"march":
+			_march(samples)
+		&"rush":
+			_rush(samples)
+		&"heart":
+			_heart(samples)
+		&"glass":
+			# D minor, slowly, with nothing to hold it: each note comes a little before or after its beat.
+			for note: Vector3 in [Vector3(0.0, 587.3, 0.8), Vector3(0.79, 880.0, 0.5), Vector3(1.60, 698.5, 0.65), Vector3(2.71, 1174.7, 0.3),
+					Vector3(3.14, 659.3, 0.75), Vector3(3.93, 880.0, 0.5), Vector3(4.70, 523.3, 0.65), Vector3(5.83, 1046.5, 0.28)] as Array[Vector3]:
+				Synth.chime(samples, note.x, note.y, note.z, 1.9, rate, true)
+				Synth.chime(samples, note.x + 0.39, note.y, note.z * 0.35, 2.2, rate, true)
 		&"core":
 			_core(samples)
 		&"motif":
@@ -107,6 +119,64 @@ static func _pulse(samples: PackedFloat32Array, beats: int, pitch: float) -> voi
 			if step % 2 == 1:
 				value += rng.randf_range(-0.18, 0.18) * exp(-t * 70.0)
 			samples[(first + i) % count] += value * minf(t * 300.0, 1.0)
+
+
+## What comes with the miniboss: tons that walk, one step on each beat and a drag before the first one.
+static func _march(samples: PackedFloat32Array) -> void:
+	var count: int = samples.size()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 73
+	for blow: Vector3 in [Vector3(0.0, 1.0, 1.0), Vector3(4.0, 0.62, 1.0), Vector3(8.0, 0.85, 1.0), Vector3(11.0, 0.35, 1.5), Vector3(12.0, 0.62, 1.0),
+			Vector3(14.0, 0.42, 1.5), Vector3(15.0, 0.5, 1.5)] as Array[Vector3]:
+		var first: int = roundi(count * blow.x / 16.0)
+		var kick: float = 0.0
+		var air: float = 0.0
+		for i: int in roundi(0.9 * Synth.RATE):
+			var t: float = float(i) / Synth.RATE
+			kick += (49.0 * blow.z + 120.0 * exp(-t * 26.0)) / Synth.RATE
+			air += (rng.randf_range(-1.0, 1.0) - air) * 0.18
+			# The skin of the drum, which is what a phone can play, and a plate far behind.
+			var skin: float = sin(TAU * 196.0 * blow.z * t) * exp(-t * 15.0) * 0.5 + sin(TAU * 311.1 * t) * exp(-t * 9.0) * 0.16
+			samples[(first + i) % count] += (tanh(sin(TAU * kick) * 2.2) * exp(-t * 7.5) + skin + air * 1.3 * exp(-t * 26.0)) \
+					* blow.y * minf(t * 500.0, 1.0)
+	# A low note that swells into the next bar: C, with its fifth.
+	for i: int in count:
+		var part: float = float(i) / count
+		var swell: float = pow(sin(PI * part), 2.0) * (0.4 + 0.6 * part)
+		for note: Vector2 in [Vector2(65.4, 0.5), Vector2(98.0, 0.34), Vector2(196.0, 0.3), Vector2(261.6, 0.16)] as Array[Vector2]:
+			samples[i] += sin(TAU * roundf(note.x * count / Synth.RATE) * part) * note.y * swell * 0.7
+
+
+## A swarm: small wings of metal in sixteenths, never twice as loud, over a bass that runs.
+static func _rush(samples: PackedFloat32Array) -> void:
+	const LOUD: Array[float] = [0.8, 0.3, 0.5, 0.35, 0.7, 0.3, 0.6, 0.45]
+	var count: int = samples.size()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 79
+	for step: int in 16:
+		var first: int = roundi(count * step / 16.0)
+		var note: float = 146.8 * [1.0, 1.0, 1.1892, 1.0, 1.4983, 1.0, 1.1892, 1.3348][step % 8]
+		var air: float = 0.0
+		for i: int in roundi(0.2 * Synth.RATE):
+			var t: float = float(i) / Synth.RATE
+			var noise: float = rng.randf_range(-1.0, 1.0)
+			air += (noise - air) * 0.45
+			samples[(first + i) % count] += ((noise - air) * 0.36 * exp(-t * 60.0)
+					+ (sin(TAU * note * t) + 0.5 * sin(TAU * note * 2.0 * t) + 0.3 * sin(TAU * note * 3.0 * t)) * exp(-t * 24.0)) \
+					* LOUD[step % 8] * minf(t * 600.0, 1.0)
+
+
+## In the dark one hears oneself: two beats of a heart in each half of the bar.
+static func _heart(samples: PackedFloat32Array) -> void:
+	var count: int = samples.size()
+	for beat: Vector2 in [Vector2(0.0, 1.0), Vector2(1.5, 0.6), Vector2(8.0, 0.9), Vector2(9.5, 0.55)] as Array[Vector2]:
+		var first: int = roundi(count * beat.x / 16.0)
+		var phase: float = 0.0
+		for i: int in roundi(0.6 * Synth.RATE):
+			var t: float = float(i) / Synth.RATE
+			phase += (58.0 + 70.0 * exp(-t * 28.0)) / Synth.RATE
+			samples[(first + i) % count] += (tanh(sin(TAU * phase) * 1.8) * exp(-t * 11.0) + 0.4 * sin(TAU * phase * 3.0) * exp(-t * 16.0)) \
+					* beat.y * minf(t * 250.0, 1.0)
 
 
 ## The heart of the fragment: two beats and a long rest, over a voice that never stops.
