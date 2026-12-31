@@ -21,6 +21,7 @@ var _key: String = ""
 
 func _ready() -> void:
 	name = "Gravity"
+	add_child(GravityView.new())
 	# Before them.
 	process_physics_priority = -20
 	session.place_changed.connect(_forget)
@@ -51,7 +52,10 @@ func _physics_process(_delta: float) -> void:
 	var wanted: Array[Dictionary] = _wanted(step)
 	if not _is_same(wanted):
 		open(wanted)
-	_hang((session.arena as Level).hanging(step) if session.arena is Level else [] as Array[Transform3D], step.is_empty())
+	var hangs: Array[Transform3D] = []
+	if session.arena is Level:
+		hangs = (session.arena as Level).hanging(step)
+	_hang(hangs, step.is_empty())
 
 
 ## For the endless mode, only the ones that leave free what is played around.

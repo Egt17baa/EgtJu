@@ -116,6 +116,7 @@ const GRAVITY_ZONES: Array[Dictionary] = [
 	{"kind": GravityField.Kind.LIFT, "at": Vector3(-1.5, 0.0, 9.0), "radius": 2.4, "height": 6.4},
 	{"kind": GravityField.Kind.LIFT, "at": Vector3(-14.5, 0.0, 1.0), "radius": 2.6, "height": 7.0, "on": 6.0, "off": 4.0},
 	{"kind": GravityField.Kind.LIFT, "at": Vector3(14.5, 0.0, 16.5), "radius": 2.4, "height": 6.4, "on": 6.0, "off": 4.0, "from": 5.0},
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(2.0, 0.0, 0.5), "radius": 2.4, "height": 6.4, "on": 7.0, "off": 3.0, "from": 2.0},
 	{"kind": GravityField.Kind.HEAVY, "at": Vector3(2.0, 0.0, -9.0), "radius": 4.0, "height": 8.0},
 	{"kind": GravityField.Kind.ZERO, "at": Vector3(1.0, 0.0, -21.0), "radius": 5.0, "height": 5.0},
 ]

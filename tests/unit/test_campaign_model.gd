@@ -153,7 +153,7 @@ func test_checkpoints_are_where_closing_the_app_would_hurt() -> void:
 	while not model.is_finished:
 		var step: Dictionary = model.current()
 		var expected: bool = model.chapter != chapter \
-				or step["type"] in ([&"combat", &"upgrade", &"choice", &"marks", &"ask", &"truce", &"tow", &"tether", &"swarm", &"leap"] as Array[StringName]) or was_credits
+				or step["type"] in ([&"combat", &"upgrade", &"choice", &"marks", &"ask", &"truce", &"tow", &"hover", &"ride", &"tether", &"swarm", &"leap"] as Array[StringName]) or was_credits
 		chapter = model.chapter
 		was_credits = step["type"] == &"credits"
 		check_eq(model.is_at_checkpoint(), expected, step["id"])

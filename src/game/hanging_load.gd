@@ -29,7 +29,7 @@ var session: GameSession
 var _view: Node3D
 var _body: MovingLoad
 var _box: AABB
-var _beam: Array[MeshInstance3D] = []
+var _beam: GravityView.Beam
 var _time: float = 0.0
 var _state_time: float = 0.0
 var _height: float = HEIGHT
@@ -44,10 +44,12 @@ func _init(view: Node3D = null) -> void:
 
 func _enter_tree() -> void:
 	active.append(self)
+	_beam = GravityView.add(GravityView.HANGS, position, BEAM, HEIGHT + 0.6, RADIUS)
 
 
 func _exit_tree() -> void:
 	active.erase(self)
+	GravityView.remove(_beam)
 
 
 func _ready() -> void:
@@ -60,12 +62,6 @@ func _ready() -> void:
 	_body = MovingLoad.new(_box)
 	_body.collision_layer |= Debris.LAYER_TARGET
 	add_child(_body)
-	# Violet, as all that lifts; its floor tells where it comes down.
-	_beam = GravityZone.beam(GravityField.Kind.LIFT, BEAM, HEIGHT + 0.6)
-	_beam[1].scale = Vector3(RADIUS, 1.0, RADIUS) * 2.3
-	_beam[1].set_instance_shader_parameter(&"edge", GravityZone.EDGES[GravityField.Kind.HEAVY])
-	for part: MeshInstance3D in _beam:
-		add_child(part)
 	_time = GravityField.own_height(get_instance_id(), 0.0, 6.0)
 	_pose(0.0)
 
@@ -167,7 +163,5 @@ func _pose(_delta: float) -> void:
 	var at: Transform3D = Transform3D(swing, Vector3.UP * _height)
 	_view.transform = at
 	_body.go(global_transform * at)
-	var power: float = 1.0 if state in [State.HANGING, State.RISING] else 0.0
-	for part: MeshInstance3D in _beam:
-		part.set_instance_shader_parameter(&"state", Vector4(power * 0.75, 0.0, 1.0, _time))
-	_beam[0].visible = power > 0.0
+	_beam.at = global_position
+	_beam.strength = 0.75 if state in [State.HANGING, State.RISING] else 0.0

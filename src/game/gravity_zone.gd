@@ -11,10 +11,6 @@ signal turned(zone: GravityZone, is_on: bool)
 ## Somebody comes into a LIFT, or a launch goes through a HEAVY one.
 signal felt(zone: GravityZone, at: Vector3)
 
-const SHADER: Shader = preload("res://src/game/gravity_zone.gdshader")
-## By kind: of what is seen of it, and of its edge.
-const COLORS: Array[Color] = [Color(0.62, 0.5, 1.0), Color(0.72, 0.82, 1.0), Color(0.06, 0.16, 0.75)]
-const EDGES: Array[Color] = [Color(0.9, 0.86, 1.0), Color(0.85, 0.8, 1.0), Color(1.0, 0.55, 0.08)]
 ## Loose pieces that hang in it at most, and from how much further than its edge it draws them, in m/s.
 const STORE: int = 7
 const DRAWN_FROM: float = 4.5
@@ -30,12 +26,7 @@ const HEAVY_ENEMY: float = 0.5
 const HEAVY_WEIGHT: float = 2.4
 ## It pulls a little to its middle whoever does not steer, in m/s for each metre: nobody falls out of it by chance.
 const CENTRED: float = 0.9
-## With few pieces of floor drawn over others: of what the light of its column is, in Low.
-const RINGS: int = 28
-
 static var active: Array[GravityZone] = []
-static var _column: CylinderMesh
-static var _floor: QuadMesh
 
 var kind: GravityField.Kind = GravityField.Kind.LIFT
 var radius: float = 2.2
@@ -48,8 +39,7 @@ var time: float = 0.0
 var strength: float = 0.0
 var is_on: bool = false
 
-var _wall: MeshInstance3D
-var _pad: MeshInstance3D
+var _beam: GravityView.Beam
 var _is_told: bool = false
 var _has_player: bool = false
 
@@ -64,21 +54,18 @@ func _init(of_kind: GravityField.Kind = GravityField.Kind.LIFT, wide: float = 2.
 
 func _enter_tree() -> void:
 	active.append(self)
+	_beam = GravityView.add(kind, position, radius, height)
 
 
 func _exit_tree() -> void:
 	active.erase(self)
+	GravityView.remove(_beam)
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	# Before the player and the enemies: what it says is for this same tick.
 	process_physics_priority = -10
-	var seen: Array[MeshInstance3D] = beam(kind, radius, height)
-	_wall = seen[0]
-	_pad = seen[1]
-	add_child(_wall)
-	add_child(_pad)
 	strength = beat.strength(time)
 	is_on = beat.is_on(time)
 	_show()
@@ -213,52 +200,8 @@ func _press(piece: Debris) -> void:
 		felt.emit(self, piece.global_position)
 
 
-## Only what is seen of one, for something else that hangs: its column and its floor, to be given their `state`.
-static func beam(of_kind: GravityField.Kind, wide: float, high: float) -> Array[MeshInstance3D]:
-	if _column == null:
-		_build()
-	var wall: MeshInstance3D = MeshInstance3D.new()
-	wall.mesh = _column
-	wall.scale = Vector3(wide, high, wide)
-	wall.position.y = high / 2.0
-	var pad: MeshInstance3D = MeshInstance3D.new()
-	pad.mesh = _floor
-	# The ring of its edge goes a little further.
-	pad.scale = Vector3(wide, 1.0, wide) * 2.3
-	pad.position.y = StrikeZone.HEIGHT
-	for part: MeshInstance3D in [wall, pad] as Array[MeshInstance3D]:
-		part.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		part.set_instance_shader_parameter(&"kind", float(of_kind))
-		part.set_instance_shader_parameter(&"color", COLORS[of_kind])
-		part.set_instance_shader_parameter(&"edge", EDGES[of_kind])
-	return [wall, pad]
-
-
 func _show() -> void:
-	var warning: float = beat.warning(time)
-	_wall.visible = strength > 0.0 or warning > 0.0
-	for part: MeshInstance3D in [_wall, _pad] as Array[MeshInstance3D]:
-		part.set_instance_shader_parameter(&"state", Vector4(strength, warning, 1.0 if is_on else 0.0, time))
-
-
-static func _build() -> void:
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = SHADER
-	_column = CylinderMesh.new()
-	_column.top_radius = 1.0
-	_column.bottom_radius = 1.0
-	_column.height = 1.0
-	_column.radial_segments = RINGS
-	_column.rings = 0
-	_column.cap_top = false
-	_column.cap_bottom = false
-	_column.material = material
-	var on_floor: ShaderMaterial = ShaderMaterial.new()
-	var shader: Shader = Shader.new()
-	shader.code = SHADER.code.replace("//VARIANT", "#define PAD")
-	on_floor.shader = shader
-	_floor = QuadMesh.new()
-	_floor.orientation = PlaneMesh.FACE_Y
-	_floor.size = Vector2.ONE
-	_floor.material = on_floor
+	_beam.at = global_position
+	_beam.strength = strength
+	_beam.warning = beat.warning(time)
+	_beam.is_on = is_on

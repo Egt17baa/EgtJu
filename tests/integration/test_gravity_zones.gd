@@ -173,6 +173,7 @@ func test_nothing_is_left() -> void:
 				_main.call("go_to_menu")
 		await _ticks(2)
 		check_eq(GravityZone.active.size(), 0, "%s: no zone" % way)
+		check_eq(GravityView.count(), 0, "%s: nor its light" % way)
 		await _ticks(100)
 		check(is_nan(_player.lift) and _player.weight == 1.0 and _player.burden == 1.0 and _player.grip == 1.0, "%s: as always" % way)
 		check(way == "menu" or _player.is_on_floor(), "%s: on the floor" % way)
@@ -186,7 +187,6 @@ func test_in_the_endless_mode() -> void:
 	_is_plain = false
 	await _setup(&"tow_container", Tow.new())
 	var endless: EndlessDirector = _main.get("endless")
-	EndlessDirector.starts_anywhere = false
 	for id: StringName in [&"hangar", &"cargo_deck"] as Array[StringName]:
 		var its_own: Array[Dictionary] = endless.places.filter(func(one: Dictionary) -> bool: return one["id"] == id)
 		endless.places = its_own + endless.places.filter(func(one: Dictionary) -> bool: return one["id"] != id)
@@ -212,7 +212,6 @@ func test_in_the_endless_mode() -> void:
 		check(seen >= 8, "%s: there are %d in 4 runs" % [id, seen])
 	_main.call("go_to_menu")
 	await _ticks(3)
-	check_eq(GravityZone.active.size() + HangingLoad.active.size(), 0, "nothing in the menu")
-	EndlessDirector.starts_anywhere = true
+	check_eq(GravityZone.active.size() + HangingLoad.active.size() + GravityView.count(), 0, "nothing in the menu")
 	_teardown()
 	_is_plain = true
