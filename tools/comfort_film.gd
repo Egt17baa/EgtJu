@@ -141,6 +141,8 @@ func _start(scene: String) -> void:
 		await get_tree().process_frame
 	if _args.has("--replay"):
 		_read_steps(_args["--replay"])
+	if _args.has("--no-shake"):
+		main.find_children("*", "VfxDirector", true, false).map(func(one: VfxDirector) -> void: one.shake.process_mode = Node.PROCESS_MODE_DISABLED)
 	if scene not in ["fight", "endless"]:
 		_session.is_endless = false
 
@@ -164,6 +166,8 @@ func _go_on(scene: String) -> void:
 		"kills":
 			# As fast as somebody very good could, and every fourth time two at once.
 			_next = _seconds + 0.45
+			# Only one in six is the last of its wave, which shines the most. Somebody else always waits behind the others.
+			_session.reserves = 0 if _count % 6 == 0 else 1
 			for i: int in (2 if _count % 4 == 0 else 1):
 				var one: Enemy = _session.spawn_enemy(&"drone", ahead + Vector3(sin(_count * 2.4 + i * 3.0) * 4.0, 2.6, 0.0))
 				one.hit(1000.0, _player.vortex_center(), one.global_position)

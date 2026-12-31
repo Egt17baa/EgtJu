@@ -62,7 +62,7 @@ const CRUMBS_A_FRAME: int = 2
 const CRUMB_FRAMES: int = 4
 ## Seconds from the end of a machine to the wave of light: its matter comes first. Then the
 ## same for the last one, which is seen in slow motion.
-const LATE_LIGHT: float = 0.3
+const LATE_LIGHT: float = 0.36
 const LATE_LIGHT_LAST: float = 0.12
 ## A hit of this damage throws all the chips that a hit can.
 const HEAVY_HIT: float = 40.0
@@ -96,8 +96,9 @@ const OVERLOAD_WAVE: float = 0.3
 const BURST_REST: float = 1.0
 const REPEATED_LIGHT: float = 0.15
 ## Whatever shines within SHINE_SPAN of a light is part of the same flash. What comes later than that, but before SHINE_REST
-## real seconds, is dim: however many end one after another, there are never three flashes in a second.
-const SHINE_REST: float = 0.4
+## real seconds, is dim: however many end one after another, there are never more than three flashes in a second. It is a
+## bit less than LATE_LIGHT, so that a kill shines after the hit that made it.
+const SHINE_REST: float = 0.34
 const SHINE_SPAN: float = 0.07
 const DIM: float = 0.2
 ## The red of the edges when the player is hurt: its opacity at the very edge, how far it
@@ -885,7 +886,7 @@ func _grind(at: Vector3, aim: Vector3, size: float) -> void:
 
 
 func _sparks(at: Vector3, aim: Vector3, size: float, color: Color) -> void:
-	(explosions.next() as Explosion).play_sparks(at, aim, size, color, 1.0 if _may_shine() else DIM)
+	(explosions.next() as Explosion).play_sparks(at, aim, size, color, 1.0 if _may_shine(false) else DIM)
 
 
 func _ring(at: Vector3, facing: Vector3, radius: float, color: Color, duration: float) -> void:
@@ -897,9 +898,12 @@ func _light(at: Vector3, color: Color, energy: float, reach: float, duration: fl
 	(lights.next() as BlastLight).play(at, color, energy * (1.0 if _may_shine() else DIM), reach, duration)
 
 
-func _may_shine() -> bool:
+## The sparks do not count as a flash for what comes after them: they are small.
+func _may_shine(counts: bool = true) -> bool:
 	if _shine_rest <= 0.0:
-		_shine_rest = SHINE_REST
+		if counts:
+			_shine_rest = SHINE_REST
+		return true
 	return _shine_rest > SHINE_REST - SHINE_SPAN
 
 
