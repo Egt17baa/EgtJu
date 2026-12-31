@@ -135,7 +135,7 @@ def trolley(t):
     """It rolls along the bridge, and what it carries hangs from it."""
     t.box(DARK, (-1.0, 0.60, -1.1), (1.0, 1.05, 1.1), 0.08)
     t.box(AMBER, (-0.55, -0.95, -0.45), (0.55, 0.62, 0.45), 0.08)
-    low = -2.6
+    low = -1.7
     for x in (-0.8, 0.8):
         for z in (-1.4, 1.4):
             t.bar(DARK, (0.0, low + 1.2, 0.0), (x, low, z), 0.03, 4)
