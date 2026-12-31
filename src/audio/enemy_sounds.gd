@@ -301,6 +301,7 @@ func _start_alarm(enemy: Node3D, at: Vector3, seconds: float, pitch: float) -> v
 	chosen.player.volume_db = ALARM_DB.x + BEHIND_DB * chosen.behind
 	chosen.player.set_meta(&"has_enemy", enemy != null)
 	chosen.player.play()
+	audio.is_fuller = true
 
 
 ## Until the shot, or until something stops the one who was going to make it.
@@ -371,6 +372,7 @@ func _choose_hovers() -> void:
 		_hovers[free].volume_db = HOVER_DB
 		_hovers[free].global_position = drone.global_position
 		_hovers[free].play()
+		audio.is_fuller = true
 
 
 func _speed(enemy: Node3D) -> float:

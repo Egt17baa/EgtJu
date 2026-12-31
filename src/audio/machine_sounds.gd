@@ -186,6 +186,7 @@ func _sound(source: Source, is_near: bool, real: float) -> void:
 		player.max_db = (source.about["db"] as float) + POWERED_DB
 		player.volume_db = _volume(source, strength)
 		player.play(0.0 if gap else _rng.randf() * stream.get_length())
+		audio.is_fuller = true
 	AudioMix.set_volume(player, _volume(source, strength))
 	player.pitch_scale = (source.about["pitch"] as float) * pitch_of(source.level) * lerpf(0.8, 1.0, source.life) * AudioDirector.tempo()
 

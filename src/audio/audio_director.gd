@@ -42,6 +42,8 @@ const PLACES: Dictionary[StringName, Vector3] = {
 const ANY_PLACE: Vector3 = Vector3(-26.0, 0.8, 0.08)
 ## Of all the players of the game at once, music and voices too: a phone has to mix them.
 const MOST_VOICES: int = 32
+## They are counted when a sound starts and, for the music and who speaks, every so many frames.
+const COUNT_FRAMES: int = 12
 ## Between two rays from the ear to a sound that goes on, in seconds.
 const WALL_SECONDS: float = 0.3
 ## How fast the place itself goes quiet before a miniboss, per second, and comes back.
@@ -79,6 +81,8 @@ var errands: ErrandSounds
 var interface: InterfaceSounds = InterfaceSounds.new()
 ## How alive the heart of the reactor is: 1 as always, 0 gone.
 var core_life: float = 1.0
+## Something else has started since the players were counted.
+var is_fuller: bool = false
 
 ## The one that started the longest ago comes first.
 var _voices: Array[AudioStreamPlayer3D] = []
@@ -205,7 +209,9 @@ func _process(delta: float) -> void:
 	_sound_loops(delta)
 	_warn(delta)
 	_look_for_walls(RealTime.of(delta))
-	_keep_to_the_most()
+	if is_fuller or Engine.get_process_frames() % COUNT_FRAMES == 0:
+		is_fuller = false
+		_keep_to_the_most()
 
 
 ## What each machine of a place works: 0 stopped, 1 as usual and more, up to 2, powered. It gets there in a second
@@ -279,6 +285,7 @@ func play(kind: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 
 	voice.unit_size = Hearing.reach(kind)
 	_dull(voice)
 	voice.play()
+	is_fuller = true
 	return voice
 
 
@@ -298,6 +305,7 @@ func play_flat(kind: StringName, volume_db: float = 0.0, pitch: float = 1.0) -> 
 	voice.volume_db = volume_db
 	voice.pitch_scale = pitch
 	voice.play()
+	is_fuller = true
 
 
 func stop_all() -> void:
