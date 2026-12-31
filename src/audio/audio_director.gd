@@ -357,7 +357,8 @@ func _dull(voice: AudioStreamPlayer3D, part: float = 1.0) -> void:
 		return
 	var at: Vector3 = voice.global_position
 	var is_own: bool = at.distance_to(player.global_position) < Hearing.OWN_REACH
-	Hearing.dull(voice, ear.global_position, not is_own and Hearing.is_walled(self, ear.global_position, at), is_own or _has_air, part)
+	var leans: float = MachineSounds.BODY if voice.get_parent() == machines else Hearing.LEANS
+	Hearing.dull(voice, ear.global_position, not is_own and Hearing.is_walled(self, ear.global_position, at, leans), is_own or _has_air, part)
 
 
 ## One loop at a time, so that no frame has more than one ray.

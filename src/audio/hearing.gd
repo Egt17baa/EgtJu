@@ -47,11 +47,11 @@ static func ear(node: Node3D) -> Camera3D:
 	return node.get_viewport().get_camera_3d() if node.is_inside_tree() else null
 
 
-static func is_walled(node: Node3D, from: Vector3, at: Vector3) -> bool:
+static func is_walled(node: Node3D, from: Vector3, at: Vector3, leans: float = LEANS) -> bool:
 	_query.from = from
 	_query.to = at + Vector3.UP * LIFT
 	var hit: Dictionary = node.get_world_3d().direct_space_state.intersect_ray(_query)
-	return not hit.is_empty() and (hit["position"] as Vector3).distance_to(_query.to) > LEANS
+	return not hit.is_empty() and (hit["position"] as Vector3).distance_to(_query.to) > leans
 
 
 ## Sets a voice as it is heard from there. part: how much of the way to it, for one that is already playing.

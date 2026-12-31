@@ -29,6 +29,24 @@ func test_the_machines_are_where_they_can_be_seen() -> void:
 	_teardown()
 
 
+## Its own body is no wall for what a machine sounds like: from in front of it, it is heard clear.
+func test_no_machine_is_behind_its_own_body() -> void:
+	await _setup()
+	for place: StringName in PLACES:
+		_session.cross_to(place)
+		await _frames(3)
+		for source: MachineSounds.Source in _audio.machines.get("_sources") as Array:
+			var at: Vector3 = source.player.global_position
+			var clear: int = 0
+			for i: int in 16:
+				_camera.global_position = Vector3(at.x, 1.7, at.z) + Vector3.BACK.rotated(Vector3.UP, i * TAU / 8.0) * (5.0 if i < 8 else 11.0)
+				_audio.set("_has_air", true)
+				_audio.call("_dull", source.player)
+				clear += 1 if source.player.attenuation_filter_db > -0.1 else 0
+			check(clear >= 3, "%s of %s: clear from %d of 16 points" % [source.id, place, clear])
+	_teardown()
+
+
 func test_the_station_tells_how_much_they_work() -> void:
 	await _setup()
 	_audio.set_system(&"reactor", 0.0)

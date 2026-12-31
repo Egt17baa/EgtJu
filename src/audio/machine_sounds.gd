@@ -15,6 +15,8 @@ const POWERED_DB: float = 6.0
 ## Metres where they start to fade, and from where on they are not even played.
 const NEAR: float = 3.5
 const HEARD: float = 26.0
+## A machine is large: what is this close to where it sounds, in metres, is its own body and no wall.
+const BODY: float = 3.0
 ## What each one is: where, its sound, its volume, its pitch and, if it only comes now and then, between how many seconds.
 const PLACES: Dictionary[StringName, Dictionary] = {
 	&"Dock": {
@@ -26,7 +28,7 @@ const PLACES: Dictionary[StringName, Dictionary] = {
 		&"tanks": {"at": Vector3(-2.8, 1.4, 0.6), "kind": &"mach_pipe", "db": -17.0, "pitch": 1.0},
 		&"rails": {"at": Vector3(-7, 11, -2.6), "kind": &"mach_rail", "db": -12.0, "pitch": 0.85, "gap": Vector2(11, 27)},
 		&"lock": {"at": Vector3(0, 3.7, -29.4), "kind": &"mach_hum", "db": -20.0, "pitch": 0.75},
-		&"pipes": {"at": Vector3(-12.6, 7, 9), "kind": &"mach_knock", "db": -9.0, "pitch": 0.8, "gap": Vector2(9, 24)},
+		&"pipes": {"at": Vector3(-11.2, 7, 9), "kind": &"mach_knock", "db": -9.0, "pitch": 0.8, "gap": Vector2(9, 24)},
 	},
 	&"Reactor": {
 		&"transformer": {"at": Vector3(20.5, 3, -9), "kind": &"mach_hum", "db": -18.0, "pitch": 0.5},
@@ -38,7 +40,7 @@ const PLACES: Dictionary[StringName, Dictionary] = {
 		&"field": {"at": Vector3(0, 4, -35), "kind": &"mach_field", "db": -16.0, "pitch": 1.0},
 		&"compressor": {"at": Vector3(-26.4, 2, 5.5), "kind": &"mach_pipe", "db": -15.0, "pitch": 0.75},
 		&"transformer": {"at": Vector3(26.4, 2, -5.5), "kind": &"mach_hum", "db": -20.0, "pitch": 0.75},
-		&"crane": {"at": Vector3(10.5, 14.5, -2), "kind": &"mach_rail", "db": -11.0, "pitch": 0.65, "gap": Vector2(13, 31)},
+		&"crane": {"at": Vector3(2, 14.8, -2), "kind": &"mach_rail", "db": -11.0, "pitch": 0.65, "gap": Vector2(13, 31)},
 	},
 	&"Plaza": {
 		&"airlock": {"at": Vector3(0, 1.75, -31), "kind": &"mach_fan", "db": -16.0, "pitch": 0.85},
