@@ -302,6 +302,7 @@ func _add_endless() -> void:
 	endless.answers_alone = _input_source is BotInput
 	endless.station.memory.path = station_path
 	endless.station.memory.load_file()
+	_assist.station = endless.station
 	if _input_source is BotInput:
 		(_input_source as BotInput).station = endless.station
 	_ui.add_child(endless.menu)
@@ -341,6 +342,19 @@ func _add_spectacle() -> void:
 	audio.campaign = campaign
 	audio.wreckage = vfx.wreckage
 	_world.add_child(audio)
+	vfx.haptics.listen_to(endless.station)
+	var seen: StationVfx = StationVfx.new()
+	seen.name = "StationVfx"
+	seen.station = endless.station
+	seen.session = _session
+	seen.vfx = vfx
+	_world.add_child(seen)
+	var heard: StationSounds = StationSounds.new()
+	heard.name = "StationSounds"
+	heard.station = endless.station
+	heard.session = _session
+	heard.audio = audio
+	_world.add_child(heard)
 
 
 func _on_close_requested() -> void:

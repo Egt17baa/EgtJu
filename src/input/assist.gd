@@ -68,6 +68,8 @@ const LAUNCH_PATIENCE: float = 2.0
 var player: Player
 var vortex: Vortex
 var session: GameSession
+## Optional: of the endless mode.
+var station: Station
 var is_one_handed: bool = false
 var auto_launch: bool = false
 ## The training has not got to the glove yet.
@@ -337,6 +339,9 @@ func _is_time_to_launch(delta: float) -> bool:
 	elif held >= vortex.model.capacity * LAUNCH_LOAD or _load_time >= LAUNCH_PATIENCE:
 		_is_launching = true
 	if not _is_launching or pieces <= vortex.model.launch_count or _sight_time < REACTION_SECONDS or _launch_wait > 0.0:
+		return false
+	if station != null and station.is_feeding():
+		# They went there to give it to the generator.
 		return false
 	_launch_wait = LAUNCH_SECONDS
 	return true

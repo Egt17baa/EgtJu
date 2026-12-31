@@ -1,19 +1,6 @@
-extends TestCase
+extends StationCase
 ## The living station, in the whole game: generators that are fed with scrap, what each one makes
 ## work, and that nothing of it is left anywhere else.
-
-const RECORD_PATH: String = "user://test_station_run_%d%s.cfg"
-const SECRET: Array[StringName] = [&"plaza", &"beach"]
-
-var _main: Node
-var _session: GameSession
-var _player: Player
-var _vortex: Vortex
-var _endless: EndlessDirector
-var _station: Station
-var _hud: Hud
-var _settings: SettingsData
-var _heard: Array[String] = []
 
 
 func test_each_place_has_one_out_of_the_way() -> void:
@@ -36,13 +23,13 @@ func test_whoever_stands_in_its_circle_feeds_it() -> void:
 	check_eq(_station.grid.charge(&"reactor"), 0.0, "not from afar")
 	_stand_there()
 	await _ticks(2)
-	check_eq(_stand_in().swallowed, [20.0] as Array[float], "the heaviest first")
+	check_eq(_fed, [20.0] as Array[float], "the heaviest first")
 	await _ticks(15)
-	check_eq(_stand_in().swallowed, [20.0, 12.0] as Array[float], "one each quarter of a second")
+	check_eq(_fed, [20.0, 12.0] as Array[float], "one each quarter of a second")
 	await _ticks(60)
-	check_eq(_stand_in().swallowed, [20.0, 12.0, 6.0, 3.0] as Array[float])
+	check_eq(_fed, [20.0, 12.0, 6.0, 3.0] as Array[float])
 	check_near(_station.grid.charge(&"reactor"), 41.0 / 120.0)
-	check_near(_stand_in().charge, 41.0 / 120.0, 0.001, "and it is seen")
+	check_near(_machine().get("_charge"), 41.0 / 120.0, 0.001, "and it is seen")
 	check_eq(_vortex.model.load_mass(), 0.0, "it was their shield")
 	check(_heard.has("fed 0.34"), "%s" % [_heard])
 	check(is_instance_valid(enemy), "the fight goes on")
@@ -51,17 +38,17 @@ func test_whoever_stands_in_its_circle_feeds_it() -> void:
 
 func test_a_piece_launched_at_it_feeds_it_too() -> void:
 	await _setup()
-	var at: Vector3 = _stand_in().global_position
+	var at: Vector3 = _machine().global_position
 	var piece: Debris = Debris.create(Debris.Kind.CAR)
 	_session.spawner.add_child(piece)
-	_stand_in().fed.emit(piece, at)
+	_machine().fed.emit(piece, at)
 	check_near(_station.grid.charge(&"reactor"), 20.0 / 120.0)
-	check_eq(_stand_in().swallowed, [20.0] as Array[float])
+	check_eq(_fed, [20.0] as Array[float])
 	_station.grid.feed(&"reactor", 1000.0)
 	piece = Debris.create(Debris.Kind.CAR)
 	_session.spawner.add_child(piece)
-	_stand_in().fed.emit(piece, at)
-	check_eq(_stand_in().swallowed.size(), 1, "full, it bounces")
+	_machine().fed.emit(piece, at)
+	check_eq(_fed.size(), 1, "full, it bounces")
 	piece.queue_free()
 	await _teardown()
 
@@ -101,7 +88,7 @@ func test_it_runs_only_while_they_fight_and_waits_for_them() -> void:
 
 func test_the_reactor_strikes_the_nearest_that_it_sees() -> void:
 	await _setup()
-	var at: Vector3 = _stand_in().global_position
+	var at: Vector3 = _machine().global_position
 	var inwards: Vector3 = (Station.middle_of(_session.ground()) - at).normalized()
 	var far: Enemy = _session.spawn_enemy(&"drone", at + inwards * 9.0 + Vector3.UP * 3.0)
 	var near: Enemy = _session.spawn_enemy(&"drone", at + inwards * 5.0 + Vector3.UP * 3.0)
@@ -249,7 +236,7 @@ func test_a_second_door_while_it_runs_and_the_first_one_always() -> void:
 	check(_endless.door.visible and _endless.side_door.visible, "two")
 	check(_endless.side_place not in [&"", &"reactor", &"cargo_deck"], "%s" % _endless.side_place)
 	check(first.distance_to(_endless.side_door.position) >= EndlessDirector.SIDE_DOOR_DISTANCE, "apart")
-	check(_endless.side_door.position.distance_to(_stand_in().global_position) > 3.0, "nor on the generator")
+	check(_endless.side_door.position.distance_to(_machine().global_position) > 3.0, "nor on the generator")
 	_station.grid.advance(&"reactor", 100.0)
 	check(_endless.door.visible and not _endless.side_door.visible, "one again")
 	check_eq(_endless.door.position, first, "the same")
@@ -306,7 +293,7 @@ func test_nothing_of_it_is_left_however_it_ends() -> void:
 			await _until(func() -> bool: return _station.get("_light") == 0.0, 400)
 		if how in ["go_to_menu", "start_campaign"]:
 			await _ticks(60)
-			check(_station.place.is_empty() and not _stand_in().visible, "%s: no generator" % how)
+			check(_station.place.is_empty() and not _machine().visible, "%s: no generator" % how)
 			check(_session.ground().get("_whole").is_empty(), "%s: all the floor" % how)
 		if how == "retry":
 			check_eq(_station.grid.to_data(), {}, "empty again")
@@ -322,7 +309,7 @@ func test_the_story_never_has_any_of_it() -> void:
 	_heard.clear()
 	for i: int in 12:
 		var step: Dictionary = campaign.model.current()
-		check(_station.place.is_empty() and not _station.is_on and not _stand_in().visible, "%s" % step["id"])
+		check(_station.place.is_empty() and not _station.is_on and not _machine().visible, "%s" % step["id"])
 		check(not _endless.door.visible and not _endless.side_door.visible, "%s: no doors" % step["id"])
 		check_eq(Enemy.pace, 1.0)
 		await _ticks(20)
@@ -376,10 +363,10 @@ func _note_what_is_told(told: Array[String]) -> void:
 
 
 func _check_the_spot(what: String) -> void:
-	var at: Vector3 = _stand_in().global_position
+	var at: Vector3 = _machine().global_position
 	var ground: WalkGrid = _session.ground()
 	var start: Vector3 = _session.arena.player_start().origin
-	check(_stand_in().visible, "%s: there" % what)
+	check(_machine().visible, "%s: there" % what)
 	check(_flat(at, start) >= 7.0, "%s: %.1f from the start" % [what, _flat(at, start)])
 	check(_flat(at, Station.middle_of(ground)) >= 5.0, "%s: %.1f from the middle" % [what, _flat(at, Station.middle_of(ground))])
 	for door: Vector3 in _session.arena.doors() + [_endless.door.position]:
@@ -392,115 +379,3 @@ func _check_the_spot(what: String) -> void:
 	check(not way.is_empty() and _flat(way[-1], _endless.door.position) < 1.5, "%s: and the door" % what)
 	var whole: int = ground.get("_whole").size()
 	check(whole - ground.free_places.size() < 24, "%s: it leaves nothing apart: %d of %d" % [what, ground.free_places.size(), whole])
-
-
-func _flat(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x - b.x, a.z - b.z).length()
-
-
-func _stand_in() -> GeneratorStandIn:
-	return _station.generator
-
-
-func _stand_there() -> void:
-	var at: Vector3 = _stand_in().global_position
-	var side: Vector3 = (Station.middle_of(_session.ground()) - at).normalized() * 1.9
-	_player.teleport(at + Vector3(side.x, 0.1, side.z))
-
-
-func _power() -> void:
-	_station.grid.feed(_station.place, 1000.0)
-
-
-## Somebody is there, and does nothing.
-func _calm_enemy() -> Enemy:
-	var enemy: Enemy = _session.spawn_enemy(&"drone", _session.ground().farthest(_player.global_position) + Vector3.UP * 3.0)
-	enemy.set_physics_process(false)
-	return enemy
-
-
-func _load(kinds: Array[Debris.Kind]) -> void:
-	var pieces: Array[Debris] = []
-	for kind: Debris.Kind in kinds:
-		var piece: Debris = Debris.create(kind)
-		_session.spawner.add_child(piece)
-		piece.global_position = _player.vortex_center()
-		pieces.append(piece)
-	_vortex.carry(pieces)
-
-
-## Through the first door, or through another one.
-func _cross(through: GoalMark = _endless.door) -> void:
-	await _go_in(through)
-	await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.NONE and _endless.door.visible, 900)
-	await _ticks(2)
-
-
-func _go_in(through: GoalMark) -> void:
-	_session.is_harmless = true
-	await _until(func() -> bool: return through.visible, 200)
-	_player.teleport(through.position)
-	await _until(func() -> bool:
-		if _endless.crossing == EndlessDirector.Crossing.NONE:
-			_player.teleport(through.position)
-		return _endless.crossing != EndlessDirector.Crossing.NONE, 200)
-
-
-func _setup() -> void:
-	_heard.clear()
-	Station.maker = func() -> Node3D: return GeneratorStandIn.new()
-	_settings = Settings.data
-	Settings.data = SettingsData.new()
-	Settings.data.hands_asked = true
-	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	_main.set("campaign_path", RECORD_PATH % [OS.get_process_id(), "_story"])
-	_main.set("station_path", RECORD_PATH % [OS.get_process_id(), "_memory"])
-	_session = _main.get_node("World/GameSession")
-	_session.record_path = RECORD_PATH % [OS.get_process_id(), ""]
-	tree.root.add_child(_main)
-	while not _main.get("is_loaded"):
-		await tree.process_frame
-	_player = _main.get_node("World/Player")
-	_vortex = _main.get_node("World/Vortex")
-	_hud = _main.get_node("UI/Hud")
-	_endless = _main.get("endless")
-	_station = _endless.station
-	for id: StringName in SECRET:
-		(_main.get("campaign") as CampaignDirector).data.visit(id)
-	_station.powered.connect(func(place: StringName) -> void: _heard.append("powered %s" % place))
-	_station.unpowered.connect(func(place: StringName) -> void: _heard.append("unpowered %s" % place))
-	_station.fed_piece.connect(func(_at: Vector3, charge: float) -> void: _heard.append("fed %.2f" % charge))
-	_station.arc_struck.connect(func(_from: Vector3, _to: Vector3) -> void: _heard.append("arc"))
-	_station.pulsed.connect(func(_at: Vector3, _radius: float) -> void: _heard.append("pulse"))
-	_station.delivered.connect(func(_at: Vector3) -> void: _heard.append("delivered"))
-	_main.call("start_endless")
-	_session.is_harmless = true
-	await _until(func() -> bool: return not _station.place.is_empty(), 300)
-
-
-func _teardown() -> void:
-	tree.paused = false
-	var paths: Array[String] = [_session.record_path, _main.get("campaign_path"), _main.get("station_path")]
-	_main.free()
-	Station.maker = Callable()
-	Engine.time_scale = 1.0
-	Settings.data = _settings
-	Settings.apply()
-	Settings.set_process(false)
-	for path: String in paths:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
-	await tree.process_frame
-
-
-func _until(condition: Callable, most: int) -> void:
-	for i: int in most:
-		if condition.call():
-			return
-		await tree.physics_frame
-	check(false, "it never happened")
-
-
-func _ticks(count: int) -> void:
-	for i: int in count:
-		await tree.physics_frame

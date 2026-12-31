@@ -22,7 +22,7 @@ const BAKED: Array[StringName] = [&"press", &"focus", &"absorb", &"pad_echo", &"
 		&"floor_breaks", &"let_go", &"weight", &"landing", &"water_take", &"water_pour", &"drip", &"ram_rise", &"ram",
 		&"barrels", &"vent", &"fountain", &"mach_hum", &"mach_fan", &"mach_pipe", &"mach_field", &"mach_rail", &"mach_knock",
 		&"mach_relay", &"mach_cable", &"servo_turn", &"servo_stop", &"step_tile", &"step_plate", &"step_grate", &"step_stone",
-		&"step_dust", &"gen_feed", &"gen_loop", &"gen_start", &"gen_stop", &"gen_arc", &"gen_pulse", &"gen_repair", &"bed_air",
+		&"step_dust", &"gen_feed", &"gen_loop", &"gen_start", &"gen_stop", &"gen_arc", &"gen_pulse", &"gen_repair", &"gen_drop", &"bed_air",
 		&"swell_air", &"warn_air", &"bed_glass", &"swell_glass", &"warn_glass", &"bed_magnet", &"swell_magnet", &"warn_magnet", &"march",
 		&"rush", &"heart", &"glass"]
 

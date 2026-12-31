@@ -92,6 +92,8 @@ var _has_air: bool = true
 var _life: float = 1.0
 ## Every player that does not come from the voices of play(), which are the ones that give way.
 var _others: Array[Node] = []
+## Those of others that go on: see follow().
+var _followed: Array[AudioStreamPlayer3D] = []
 ## The next of the loops that is looked for behind a wall, and when.
 var _looked: int = 0
 var _look_time: float = 0.0
@@ -205,6 +207,12 @@ func is_hushed() -> bool:
 ## One more that may sound along with the rest.
 func count(one: Node) -> void:
 	_others.append(one)
+
+
+## The same for one that goes on somewhere: walls are looked for between them and it, as for the rest.
+func follow(loop: AudioStreamPlayer3D) -> void:
+	count(loop)
+	_followed.append(loop)
 
 
 ## How many players sound now.
@@ -369,6 +377,7 @@ func _look_for_walls(real: float) -> void:
 	var loops: Array[AudioStreamPlayer3D] = [_core, _water]
 	loops.append_array(enemies.hovers())
 	loops.append_array(machines.loops())
+	loops.append_array(_followed)
 	_look_time = WALL_SECONDS / loops.size()
 	_looked = (_looked + 1) % loops.size()
 	if loops[_looked].playing:

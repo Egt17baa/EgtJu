@@ -7,7 +7,8 @@ extends RefCounted
 const RATE: float = Synth.RATE
 const KINDS: Array[StringName] = [&"mach_hum", &"mach_fan", &"mach_pipe", &"mach_field", &"mach_rail", &"mach_knock",
 		&"mach_relay", &"mach_cable", &"servo_turn", &"servo_stop", &"step_tile", &"step_plate", &"step_grate", &"step_stone",
-		&"step_dust", &"gen_feed", &"gen_loop", &"gen_start", &"gen_stop", &"gen_arc", &"gen_pulse", &"gen_repair"]
+		&"step_dust", &"gen_feed", &"gen_loop", &"gen_start", &"gen_stop", &"gen_arc", &"gen_pulse", &"gen_repair",
+		&"gen_drop"]
 
 
 static func fill(kind: StringName, samples: PackedFloat32Array) -> void:
@@ -57,6 +58,8 @@ static func fill(kind: StringName, samples: PackedFloat32Array) -> void:
 			_pulse(samples)
 		&"gen_repair":
 			_repair(samples)
+		&"gen_drop":
+			_drop(samples)
 
 
 # ---- Machines
@@ -318,3 +321,13 @@ static func _repair(samples: PackedFloat32Array) -> void:
 	for i: int in samples.size():
 		var t: float = i / RATE
 		samples[i] += gears[i] * 0.3 * pow(maxf(sin(TAU * 13.0 * t), 0.0), 3.0) * exp(-t * 7.0) * minf(t * 60.0, 1.0)
+
+
+## The claw of the ceiling lets go, what it held comes down through the air, and two notes tell that it is a present.
+static func _drop(samples: PackedFloat32Array) -> void:
+	SynthStory._add_wind(samples, 571, func(t: float) -> float: return 260.0 + 1500.0 * exp(-pow((t - 0.3) / 0.3, 2.0)))
+	for i: int in samples.size():
+		var t: float = i / RATE
+		samples[i] = samples[i] * 0.7 * smoothstep(0.05, 0.3, t) * (1.0 - smoothstep(0.55, 1.05, t)) + _clunk(t - 0.01, 0.55)
+	Synth.chime(samples, 0.12, 587.3, 0.4, 5.0)
+	Synth.chime(samples, 0.26, 440.0, 0.45, 4.2)

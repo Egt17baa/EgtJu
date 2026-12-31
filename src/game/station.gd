@@ -45,9 +45,6 @@ const SUPPLY_HEIGHT: float = 9.0
 const LIGHT_KINDS: Array[Debris.Kind] = [Debris.Kind.CRATE, Debris.Kind.SCRAP]
 const HEAVY_KINDS: Array[Debris.Kind] = [Debris.Kind.CARGO, Debris.Kind.CAR]
 
-## Makes the generator: for the tests, and until Generator is here.
-static var maker: Callable
-
 var session: GameSession
 ## Of the endless mode: a blackout is one of them.
 var events: WaveEvents
@@ -55,8 +52,7 @@ var grid: PowerGrid = PowerGrid.new()
 var facts: FactLog = FactLog.new()
 var memory: StationData = StationData.new()
 var systems: StationSystems = StationSystems.load_default()
-## With the interface of Generator.
-var generator: Variant
+var generator: Generator = Generator.new()
 ## Where the generator is now; empty if there is none.
 var place: StringName = &""
 ## The system of the place works.
@@ -74,10 +70,9 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.seed = randi()
-	if maker.is_valid():
-		generator = maker.call()
-		add_child(generator as Node)
-		generator.fed.connect(_on_fed)
+	generator.name = "Generator"
+	add_child(generator)
+	generator.fed.connect(_on_fed)
 	grid.started.connect(_on_started)
 	grid.stopped.connect(_on_stopped)
 	session.game_over.connect(func(_score: int, _best: int) -> void:
@@ -103,7 +98,7 @@ func begin_run() -> void:
 ## The game is there, and everybody knows its floor. way_out: the first door, or Vector3.INF.
 func settle(id: StringName, way_out: Vector3) -> void:
 	leave()
-	if generator == null or systems.of(id).is_empty():
+	if systems.of(id).is_empty():
 		return
 	var ground: WalkGrid = session.ground()
 	var spot: Vector3 = choose_spot(ground, session.boss_ground(), session.arena.player_start().origin, session.arena.doors(), way_out, _rng)
@@ -148,6 +143,17 @@ func is_fighting() -> bool:
 	return not (session.is_over or session.is_waiting or session.is_crossing or session.enemies.is_empty())
 
 
+## Whoever stands there is being mended.
+func is_mending() -> bool:
+	return is_on and system() == &"repair" and is_fighting() and session.health.current < HealthModel.MAX
+
+
+## The generator is taking what the player carries, one piece after another.
+func is_feeding() -> bool:
+	return not (place.is_empty() or session.is_waiting or session.is_over or session.is_crossing) \
+			and generator.covers(session.player.global_position) and _takes(session.vortex.model.heaviest_mass())
+
+
 func _physics_process(delta: float) -> void:
 	if place.is_empty() or session.is_waiting:
 		return
@@ -183,10 +189,14 @@ func _feed(delta: float) -> void:
 	if _feed_time > 0.0 or not generator.covers(session.player.global_position):
 		return
 	var mass: float = session.vortex.model.heaviest_mass()
-	if mass <= 0.0 or not StationSystems.takes(mass, grid.charge(place), grid.need(place), grid.is_running(place)):
+	if not _takes(mass):
 		return
 	_feed_time = FEED_SECONDS
 	_take(session.vortex.give_heaviest())
+
+
+func _takes(mass: float) -> bool:
+	return mass > 0.0 and StationSystems.takes(mass, grid.charge(place), grid.need(place), grid.is_running(place))
 
 
 ## Launched at it. What it has no room for bounces.

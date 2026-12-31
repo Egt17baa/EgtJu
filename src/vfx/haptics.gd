@@ -5,14 +5,16 @@ extends Node
 ## in. The game never needs it: whatever it tells is also seen and heard.
 
 ## By how much they matter, from the least to the most.
-enum Pulse { IMPACT, KILL, STRIKE, SHIELD, OVERLOAD, HURT }
+enum Pulse { FEED, IMPACT, KILL, STRIKE, SHIELD, START, OVERLOAD, HURT }
 
 ## Milliseconds and amplitude of each one.
 const PULSES: Dictionary[Pulse, Vector2] = {
+	Pulse.FEED: Vector2(20, 0.2),
 	Pulse.IMPACT: Vector2(22, 0.35),
 	Pulse.KILL: Vector2(40, 0.65),
 	Pulse.STRIKE: Vector2(45, 0.6),
 	Pulse.SHIELD: Vector2(35, 0.6),
+	Pulse.START: Vector2(75, 0.8),
 	Pulse.OVERLOAD: Vector2(90, 0.85),
 	Pulse.HURT: Vector2(80, 1.0),
 }
@@ -48,6 +50,12 @@ func _ready() -> void:
 	vortex.shielded.connect(func(_at: Vector3) -> void: play(Pulse.SHIELD))
 	vortex.overloaded.connect(func(_at: Vector3) -> void: play(Pulse.OVERLOAD))
 	vortex.launched.connect(_on_launched)
+
+
+## A tick for each piece that the generator takes, and one more when it starts.
+func listen_to(station: Station) -> void:
+	station.fed_piece.connect(func(_at: Vector3, _charge: float) -> void: play(Pulse.FEED))
+	station.grid.started.connect(func(_place: StringName) -> void: play(Pulse.START))
 
 
 func _process(delta: float) -> void:

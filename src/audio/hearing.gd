@@ -7,7 +7,7 @@ extends RefCounted
 ## From how far each kind starts to fade, in metres; the rest, from ANY_REACH.
 const REACH: Dictionary[StringName, float] = {
 	&"explosion": 18.0, &"wreck": 18.0, &"roar": 20.0, &"robot_blast": 18.0, &"heavy_step": 18.0, &"ram": 18.0, &"gen_pulse": 20.0,
-	&"gen_start": 18.0, &"thud": 11.0, &"shot_end": 10.0, &"clink": 9.0, &"whizz": 10.0, &"gen_feed": 8.0,
+	&"gen_start": 18.0, &"thud": 11.0, &"shot_end": 10.0, &"clink": 9.0, &"whizz": 10.0, &"gen_feed": 8.0, &"gen_drop": 10.0,
 	# Of the robot, which is always this far: their volume is what is heard.
 	&"step_tile": 6.0, &"step_plate": 6.0, &"step_grate": 6.0, &"step_stone": 6.0, &"step_dust": 6.0, &"land": 6.0,
 	&"servo_turn": 6.0, &"servo_stop": 6.0,

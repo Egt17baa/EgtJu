@@ -103,7 +103,7 @@ func _is_hungry() -> bool:
 
 ## To its circle, and there it only waits: the generator takes what it wants.
 func _go_to_feed(intent: PlayerIntent, delta: float) -> void:
-	var at: Vector3 = (station.generator as Node3D).global_position
+	var at: Vector3 = station.generator.global_position
 	_look_at(intent, at, 0.0, delta)
 	if station.generator.covers(player.global_position):
 		return

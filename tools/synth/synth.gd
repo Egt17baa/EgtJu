@@ -99,6 +99,7 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"gen_arc": 0.6,
 	&"gen_pulse": 1.3,
 	&"gen_repair": 1.2,
+	&"gen_drop": 1.2,
 	&"bed_air": 4.0,
 	&"swell_air": 4.0,
 	&"warn_air": 0.45,
