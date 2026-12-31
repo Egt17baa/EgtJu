@@ -2,7 +2,6 @@
 
     BLENDER_PYTHON tools/blender/look.py OUT.png THING [--only head,pack] [--view back|front|side|top|under|behind] [--at x,y,z,size] [--rough]"""
 import argparse
-import math
 import sys
 import time
 from pathlib import Path

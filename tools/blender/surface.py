@@ -51,9 +51,10 @@ class _Graph:
 
 
 def make(name):
-    """A material with two outputs more than the usual: what is baked of its color, and of what it is made of."""
+    """The material of a coat, new or again as it is now. It has two outputs more than the usual: what is baked of its color, and
+    of what it is made of."""
     coat = COATS.get(name)
-    material = bpy.data.materials.new(name)
+    material = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     material.use_nodes = True
     g = _Graph(material)
     out = g.node("ShaderNodeOutputMaterial")
@@ -82,15 +83,15 @@ def make(name):
     stretched = g.node("ShaderNodeMapping", {"Vector": g.spot, "Scale": (16.0, 130.0, 16.0), "Rotation": (0.5, 0.3, 0.6)}).outputs[0]
     scratch = g.step(g.noise(3.0, 5.0, stretched), 0.64, 0.72)
     paint = _linear(coat.color)
-    light, dark = [min(c * 1.05, 1.0) for c in paint], [c * 0.94 for c in paint]
+    light, dark = [min(c * 1.05, 1.0) for c in paint], [c * 0.965 for c in paint]
     color = g.mix(g.step(patches, 0.3, 0.7), dark, light)
     if not coat.metallic > 0.8:
         color = g.mix(g.sum("MULTIPLY", out_edge, 0.22), color, [min(c * 1.25 + 0.03, 1.0) for c in paint])
     color = g.mix(chip, color, _linear(coat.under))
-    color = g.mix(g.sum("MULTIPLY", sunk, 0.38), color, [c * 0.25 for c in paint])
+    color = g.mix(g.sum("MULTIPLY", sunk, 0.26), color, [c * 0.25 for c in paint])
     # The dust of the floor gets up to here.
     height = g.node("ShaderNodeSeparateXYZ", {"Vector": g.spot}).outputs[1]
-    dust = g.sum("MULTIPLY", g.step(height, 0.17, 0.0), g.sum("MULTIPLY", g.step(g.noise(24.0, 5.0), 0.42, 0.72), g.sum("MULTIPLY", use, 0.13)))
+    dust = g.sum("MULTIPLY", g.step(height, 0.17, 0.0), g.sum("MULTIPLY", g.step(g.noise(24.0, 5.0), 0.42, 0.72), g.sum("MULTIPLY", use, 0.07)))
     color = g.mix(dust, color, _linear((0.42, 0.41, 0.40)))
     rough = g.sum("ADD", coat.roughness, g.sum("MULTIPLY", g.sum("SUBTRACT", g.noise(17.0, 4.0), 0.5), coat.smudge * 0.7))
     rough = g.sum("ADD", rough, g.sum("ADD", g.sum("MULTIPLY", sunk, 0.15), g.sum("ADD", g.sum("MULTIPLY", dust, 0.6), g.sum("MULTIPLY", scratch, 0.07))))

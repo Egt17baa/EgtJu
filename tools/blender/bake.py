@@ -2,7 +2,9 @@
 pictures. Each part is baked on its own, far from the others; then, all of them in their places, how much light gets to each point
 between them, and how much of the light of its lamps falls on it.
 
-    BLENDER_PYTHON tools/blender/bake.py WORK SIZE SAMPLES"""
+    BLENDER_PYTHON tools/blender/bake.py WORK SIZE SAMPLES [PICTURE,PICTURE...]
+
+With some names of PICTURES, only those: the others stay as they were."""
 import json
 import sys
 import time
@@ -14,6 +16,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from blender import surface  # noqa: E402
 
+PICTURES = ("normal", "color", "made_of", "near", "far", "spill")
 #: From one part to the next one, in metres.
 APART = 4.0
 #: How far over the triangles the rays start, and how far they go.
@@ -91,8 +94,13 @@ def lamp_material():
 
 def main():
     work, size, samples = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+    wanted = sys.argv[4].split(",") if len(sys.argv) > 4 else PICTURES
     began = time.time()
     bpy.ops.wm.open_mainfile(filepath=str(work / "fine.blend"))
+    # The coats, as they are now: they may have changed since the model was made.
+    for name in surface.COATS:
+        if name in bpy.data.materials:
+            surface.make(name)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.use_denoising = False
@@ -129,6 +137,8 @@ def main():
     bake.use_selected_to_active, bake.cage_extrusion, bake.max_ray_distance = True, OVER, REACH
 
     def run(kind, title, count, **more):
+        if title not in wanted:
+            return
         scene.cycles.samples = count
         start = time.time()
         bpy.ops.object.bake(type=kind, **more)

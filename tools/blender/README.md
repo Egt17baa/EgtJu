@@ -48,7 +48,7 @@ With 4 cores that are also doing other things; the robot has 390 solids, 60 part
 | bake | 100 s | some minutes |
 | save | 15 s | 25 s |
 
-Changing a color or the wear needs model and bake. Changing only how many triangles or how large a part is in the textures needs
+Changing a coat or how it is worn: `--from bake --pictures color,made_of`. Changing only how many triangles or how large a part is in the textures needs
 `--from low`.
 
 ## Budgets

@@ -73,7 +73,8 @@ func _save_meshes() -> void:
 			arrays[Mesh.ARRAY_BONES] = bones
 			arrays[Mesh.ARRAY_WEIGHTS] = weights
 		var material: Material = load(made["material"] as String)
-		_save(_with_details(arrays, material, flags).get_mesh(), made["mesh"] as String)
+		var whole: ImporterMesh = _with_details(arrays, material, flags)
+		_save((_with_lamps(whole, arrays, material, flags) if made.has("keeps_lamps") else whole).get_mesh(), made["mesh"] as String)
 		if made.has("shadow"):
 			arrays[Mesh.ARRAY_INDEX] = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, (made["casting"] as int) * 3)
 			_save(_shadow_of(_with_details(arrays, material, flags), arrays), made["shadow"] as String)
@@ -99,6 +100,29 @@ func _with_details(arrays: Array, material: Material, flags: int) -> ImporterMes
 	var importer: ImporterMesh = ImporterMesh.new()
 	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, material, "", flags)
 	importer.generate_lods(25.0, 60.0, [])
+	return importer
+
+
+## The same, but none of its levels loses its lights: as they are small, they are the first that the engine takes away.
+func _with_lamps(whole: ImporterMesh, arrays: Array, material: Material, flags: int) -> ImporterMesh:
+	var glow: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var all: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var lamps: PackedInt32Array = []
+	for i: int in range(0, all.size(), 3):
+		if glow[all[i]].x > 0.5:
+			lamps.append_array(all.slice(i, i + 3))
+	var lods: Dictionary = {}
+	for lod: int in whole.get_surface_lod_count(0):
+		var kept: PackedInt32Array = lamps.duplicate()
+		var indices: PackedInt32Array = whole.get_surface_lod_indices(0, lod)
+		for i: int in range(0, indices.size(), 3):
+			if glow[indices[i]].x <= 0.5:
+				kept.append_array(indices.slice(i, i + 3))
+		# The last ones would be hardly more than lamps.
+		if indices.size() > lamps.size():
+			lods[whole.get_surface_lod_size(0, lod)] = kept
+	var importer: ImporterMesh = ImporterMesh.new()
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, material, "", flags)
 	return importer
 
 
