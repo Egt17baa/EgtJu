@@ -21,6 +21,12 @@ const HOVER_DB: float = -19.0
 ## A drone further than this is not heard.
 const HOVER_REACH: float = 26.0
 const HOVER_SECONDS: float = 0.25
+## A warning out of sight, behind who looks, is louder and has less of its brightness, which is what an ear
+## does. How much louder, in dB, and how fast it changes, per second.
+const BEHIND_DB: float = 3.0
+const BEHIND_RATE: float = 6.0
+## How far across it has to be to be behind, and to be in front again: a cosine.
+const BEHIND_EDGES: Vector2 = Vector2(-0.1, 0.08)
 ## Steps under this weight are those of a robot that walks.
 const HEAVY_STEP: float = 0.3
 ## A hit of this damage sounds as heavy as any can.
@@ -37,6 +43,9 @@ class Alarm:
 	var seconds: float = 1.0
 	var time: float = 0.0
 	var pitch: float = 1.0
+	var is_behind: bool = false
+	## From 0 to 1.
+	var behind: float = 0.0
 
 
 var session: GameSession
@@ -283,9 +292,13 @@ func _start_alarm(enemy: Node3D, at: Vector3, seconds: float, pitch: float) -> v
 	chosen.time = 0.0
 	chosen.pitch = pitch
 	chosen.player.stream = stream
-	chosen.player.volume_db = ALARM_DB.x
 	chosen.player.pitch_scale = pitch * ALARM_PITCH.x
 	chosen.player.global_position = at
+	chosen.is_behind = false
+	chosen.player.attenuation_filter_db = 0.0
+	_place_alarm(chosen)
+	chosen.behind = float(chosen.is_behind)
+	chosen.player.volume_db = ALARM_DB.x + BEHIND_DB * chosen.behind
 	chosen.player.set_meta(&"has_enemy", enemy != null)
 	chosen.player.play()
 
@@ -307,8 +320,29 @@ func _sound_alarm(alarm: Alarm, delta: float) -> void:
 		alarm.player.stop()
 		return
 	var progress: float = minf(alarm.time / alarm.seconds, 1.0)
-	AudioMix.set_volume(alarm.player, lerpf(ALARM_DB.x, ALARM_DB.y, progress))
+	_place_alarm(alarm)
+	alarm.behind = move_toward(alarm.behind, float(alarm.is_behind), BEHIND_RATE * delta)
+	AudioMix.set_volume(alarm.player, lerpf(ALARM_DB.x, ALARM_DB.y, progress) + BEHIND_DB * alarm.behind)
 	alarm.player.pitch_scale = alarm.pitch * lerpf(ALARM_PITCH.x, ALARM_PITCH.y, progress) * AudioDirector.tempo()
+
+
+## Whether it is behind who looks. No wall and no lack of air takes anything away from a warning.
+func _place_alarm(alarm: Alarm) -> void:
+	var ear: Camera3D = Hearing.ear(self)
+	if ear == null:
+		return
+	var way: Vector3 = ear.global_position.direction_to(alarm.player.global_position)
+	var ahead: float = -ear.global_basis.z.dot(way)
+	var is_behind: bool = ahead < (BEHIND_EDGES.y if alarm.is_behind else BEHIND_EDGES.x)
+	if is_behind != alarm.is_behind:
+		alarm.is_behind = is_behind
+		alarm.player.attenuation_filter_cutoff_hz = Hearing.BEHIND.y
+		Hearing.shelve(alarm.player, ear.global_position, Hearing.BEHIND.x if is_behind else 0.0)
+
+
+## The drones that can be heard, for the ray that looks for walls.
+func hovers() -> Array[AudioStreamPlayer3D]:
+	return _hovers
 
 
 ## The nearest ones, so that they are heard to come.
@@ -347,6 +381,7 @@ func _add_alarm() -> Alarm:
 	var alarm: Alarm = Alarm.new()
 	alarm.player = _add_player(1.2)
 	_alarms.append(alarm)
+	audio.count(alarm.player)
 	return alarm
 
 

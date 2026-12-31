@@ -207,7 +207,7 @@ func test_steps_follow_the_speed() -> void:
 		var last: float = -1.0
 		for i: int in 60:
 			await _ticks(1)
-			var at: float = (_audio.get("_last_played") as Dictionary).get(&"step", -1.0)
+			var at: float = (_audio.get("_last_played") as Dictionary).get(RobotSounds.FLOORS[&"Dock"][0], -1.0)
 			if at != last:
 				steps += 1 if last >= 0.0 or i > 0 else 0
 				last = at
