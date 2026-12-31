@@ -7,76 +7,228 @@ static var _mats := {}
 static var _colores := {}
 
 
-## Material del modelo -> [textura, metros que cubre, rugosidad]
+## Material del modelo -> [textura, tinte sobre la foto, rugosidad extra]
 const TEX := {
-	"ladrillo": ["ladrillo", 1.5, .9], "yeso": ["revoco", 3.0, .9], "torre": ["hormigon", 3.3, .7], "hormigon": ["hormigon", 3.0, .85],
-	"piedra": ["revoco", 2.0, .8], "techo": ["asfalto", 3.0, .95], "teja": ["teja", 1.6, .8], "madera": ["madera", .7, .7], "tronco": ["madera", 1.0, .95],
-	"hoja": ["hierba", 1.6, .9], "hoja2": ["hierba", 1.6, .9], "contenedor": ["revoco", 2.0, .6], "granero": ["madera", 2.4, .85], "tierra": ["asfalto", 1.5, 1.0],
-	"camisa": ["tela", .4, .9], "pantalon": ["tela", .4, .9], "capucha": ["tela", .4, .95], "gorra": ["tela", .4, .8], "toldo": ["tela", .8, .9],
+	"ladrillo": ["ladrillo", Color(1, 1, 1)], "ladrillo2": ["ladrillo2", Color(.95, .95, .95)], "yeso": ["revoco", Color(1.05, .97, .84)], "caliza": ["revoco", Color(.95, .86, .7)],
+	"torre": ["hormigon", Color(.7, .74, .82)], "hormigon": ["hormigon", Color(1.05, 1.05, 1.1)], "bajo": ["hormigon", Color(.62, .62, .66)], "piedra": ["revoco", Color(.86, .82, .75)],
+	"techo": ["azotea", Color(1.1, 1.1, 1.1)], "teja": ["teja", Color(.8, .75, .75)], "madera": ["madera", Color(.8, .72, .66)], "tronco": ["corteza", Color(.7, .7, .72)],
+	"hoja": ["hierba", Color(.3, .5, .15)], "hoja2": ["hierba", Color(.4, .6, .2)], "contenedor": ["azotea", Color(.25, .75, .45)], "granero": ["chapa", Color(1.3, 1.1, 1)],
+	"tierra": ["tierra", Color(1.2, 1, .85)], "toldo": ["revoco", Color(.38, .05, .05)], "aparato": ["azotea", Color(2.0, 2.0, 2.0)],
 }
-const MUROS := ["ladrillo", "yeso", "torre", "hormigon"]
+const MUROS := ["ladrillo", "ladrillo2", "yeso", "caliza", "torre", "hormigon"]
+## Color medio de cada foto y metros reales que cubre.
+const MEDIAS := {
+	"asfalto": [.524, .508, .495, 4.04], "losa": [.5, .456, .402, 1.8], "ladrillo": [.417, .327, .295, 1.0], "ladrillo2": [.529, .425, .338, 1.5],
+	"revoco": [.67, .638, .626, 2.0], "hormigon": [.552, .524, .438, 2.71], "hierba": [.592, .515, .35, 2.0], "tierra": [.302, .267, .216, 1.3],
+	"corteza": [.372, .337, .25, 1.0], "teja": [.57, .313, .168, 2.5], "madera": [.473, .346, .223, 1.5], "chapa": [.416, .148, .09, 2.0], "azotea": [.337, .339, .33, 3.0],
+}
 
 
+## Ventanas: marco horneado de un escaneo y habitación falsa con profundidad detrás del cristal.
 static func _ventana() -> ShaderMaterial:
 	var s := Shader.new()
 	s.code = """
 shader_type spatial;
 uniform float noche = 0.0;
+uniform sampler2D marcos : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D relieve : hint_normal, filter_linear_mipmap;
+varying flat vec2 dato;
 varying flat float base;
 float h(float x){ return fract(sin(x * 91.7) * 4375.85); }
-void vertex(){ vec3 o = MODEL_MATRIX[3].xyz; base = floor(dot(o, vec3(1.37, 0.0, 2.91))); }
+vec2 tam(int c){
+	if (c == 1) return vec2(1.12, 2.3);
+	if (c == 2) return vec2(2.62, 2.3);
+	if (c == 4) return vec2(2.9, 3.0);
+	if (c == 5) return vec2(5.4, 2.7);
+	if (c == 6) return vec2(1.5, 1.6);
+	return vec2(2.1, 2.3);
+}
+void vertex(){
+	dato = UV2;
+	base = floor(dot(MODEL_MATRIX[3].xyz, vec3(1.37, 0.0, 2.91)));
+}
 void fragment(){
-	float id = floor(UV.x);
-	bool tienda = id >= 1000.0;
-	vec2 p = vec2(fract(UV.x), 1.0 - UV.y);          // p.y = 0 abajo
+	int celda = int(floor(dato.x));
+	float id = floor(dato.y);
 	float r = h(id + base * 0.731);
 	float r2 = h(id * 1.7 + base);
-	// marco y parteluz
-	vec2 b = min(p, 1.0 - p) * (tienda ? vec2(30.0, 14.0) : vec2(13.0, 16.0));
-	float marco = 1.0 - smoothstep(0.7, 1.0, min(b.x, b.y));
-	if (!tienda) marco = max(marco, 1.0 - smoothstep(0.012, 0.022, abs(p.x - 0.5)));
-	// interior: cortinas a los lados, persiana a distinta altura, techo iluminado
-	float cort = smoothstep(0.0, 0.03, abs(p.x - 0.5) - mix(0.18, 0.52, r2));
-	float pers = step(1.0 - r2 * r2 * 0.75, p.y);
-	float enc = tienda ? step(0.35, r) : step(0.62, r);
-	vec3 luz = mix(vec3(1.0, 0.60, 0.26), vec3(0.62, 0.80, 1.0), step(0.9, r));
-	luz *= 0.35 + 0.65 * p.y;
-	luz *= mix(1.0, 0.55, cort) * (1.0 - 0.75 * pers);
-	if (tienda) {                                     // estanterias y genero
-		float fila = floor(p.y * 5.0);
-		float g = h(floor(p.x * 26.0) + fila * 31.0 + id);
-		float alto = step(fract(p.y * 5.0), 0.25 + 0.6 * g) * step(p.y, 0.62);
-		luz = mix(luz * 1.15, mix(vec3(0.25, 0.12, 0.06), vec3(0.6, 0.55, 0.45), g), alto * 0.75);
+	bool tienda = celda == 5;
+	vec2 t = tam(celda);
+	if (tienda && r < 0.16) celda = 7;                       // cierre echado
+	vec2 q = clamp(UV, 0.004, 0.996);
+	vec2 a = (vec2(float(celda % 4), float(celda / 4)) + q) * vec2(0.25, 0.5);
+	vec4 m = texture(marcos, a);
+	float vidrio = 1.0 - m.a;
+	// color de la carpintería: cada edificio, el suyo
+	float k = h(base * 0.37);
+	vec3 tinte = celda > 3 ? vec3(1.0) : (k < 0.4 ? vec3(7.5, 7.2, 6.6) : (k < 0.6 ? vec3(2.2, 1.3, 0.8) : (k < 0.75 ? vec3(0.9, 1.6, 1.3) : vec3(1.0))));
+	// habitación: rayo contra una caja
+	vec3 N = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 R = normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz);
+	vec3 der = normalize(cross(vec3(0.0, 1.0, 0.0), N));
+	vec3 d = vec3(dot(R, der), R.y, max(-dot(R, N), 0.02));
+	vec3 p = vec3((UV.x - 0.5) * t.x, (0.5 - UV.y) * t.y, 0.0);
+	float mx = tienda ? 3.4 : max(t.x * 0.5 + 0.7 * r2, 1.5);
+	float su = tienda ? -1.45 : -1.45;
+	float te = tienda ? 1.55 : 1.4;
+	float fo = tienda ? 6.0 : 3.6 + r2;
+	vec3 inv = 1.0 / (d + vec3(0.00001));
+	float tx = ((d.x > 0.0 ? mx : -mx) - p.x) * inv.x;
+	float ty = ((d.y > 0.0 ? te : su) - p.y) * inv.y;
+	float tz = fo * inv.z;
+	float tt = min(tx, min(ty, tz));
+	vec3 g = p + d * tt;
+	vec3 pared = mix(vec3(0.62, 0.55, 0.45), mix(vec3(0.40, 0.48, 0.52), vec3(0.60, 0.42, 0.36), h(id * 3.1)), h(id * 2.3 + 1.0));
+	vec3 col;
+	if (tt == ty) col = d.y > 0.0 ? vec3(0.72) : mix(vec3(0.22, 0.13, 0.08), vec3(0.28, 0.27, 0.26), step(0.5, r2)) * (0.85 + 0.15 * step(0.08, fract(g.x * 4.0)));
+	else if (tt == tz) {
+		col = pared;
+		vec2 c = abs(vec2(g.x - (r2 - 0.5) * 2.0, g.y - 0.35)) - vec2(0.45, 0.32);     // cuadro
+		float cu = max(c.x, c.y);
+		if (cu < 0.0 && !tienda) col = cu > -0.05 ? vec3(0.08, 0.06, 0.05) : vec3(h(id), h(id + 3.0), h(id + 5.0)) * 0.5;
+		if (abs(g.x + (r2 - 0.5) * 3.0) < 0.45 && g.y < 0.65 && !tienda) col = vec3(0.30, 0.22, 0.15);   // puerta
+	} else col = pared * 0.8;
+	// muebles o estanterías en planos intermedios
+	float plano = tienda ? 1.6 : 2.3;
+	vec3 e = p + d * (plano * inv.z);
+	if (plano * inv.z < tt) {
+		if (tienda) {
+			float col1 = floor(e.x * 1.1 + r * 5.0);
+			float alto = 0.1 + 0.55 * h(col1 + id);
+			float fila = floor((e.y + 1.45) * 3.2);
+			if (e.y < alto && fract(e.x * 1.1 + r * 5.0) < 0.82) {
+				float ob = h(floor(e.x * 9.0) + fila * 17.0 + id);
+				col = fract((e.y + 1.45) * 3.2) < 0.12 ? vec3(0.35) : mix(vec3(0.55, 0.18, 0.12), mix(vec3(0.75, 0.68, 0.5), vec3(0.15, 0.3, 0.45), h(ob * 7.0)), ob) * (0.6 + 0.5 * h(ob * 3.0));
+				g = e;
+			}
+		} else {
+			float w = abs(e.x - (r - 0.5) * 1.6);
+			if ((w < 0.85 && e.y < -0.75) || (w < 0.95 && w > 0.75 && e.y < -0.6)) { col = mix(vec3(0.28, 0.12, 0.10), vec3(0.16, 0.22, 0.28), r2); g = e; }
+			else if (abs(e.x + (r - 0.5) * 2.4) < 0.16 && e.y > -0.35 && e.y < -0.05) { col = vec3(2.4, 1.9, 1.2); g = e; }    // lámpara
+		}
 	}
-	// de dia el cristal refleja un cielo inventado que cambia con la mirada
-	vec3 ref = reflect(-VIEW, NORMAL);
-	ref = (INV_VIEW_MATRIX * vec4(ref, 0.0)).xyz;
-	float f = pow(1.0 - max(dot(VIEW, NORMAL), 0.0), 3.0);
-	vec3 cielo = mix(vec3(0.16, 0.19, 0.21), vec3(0.34, 0.47, 0.60), smoothstep(-0.05, 0.5, ref.y + 0.06 * sin(ref.x * 9.0 + r * 6.0)));
-	vec3 dia = mix(luz * 0.16, cielo, 0.45 + 0.5 * f);
-	vec3 cr = mix(dia, vec3(0.012, 0.016, 0.028) + f * 0.05, noche);
-	ALBEDO = mix(cr, vec3(0.09, 0.09, 0.10), marco);
-	ROUGHNESS = mix(0.12, 0.6, marco);
-	SPECULAR = 0.6;
-	EMISSION = luz * enc * noche * (1.0 - marco) * (tienda ? 1.5 : 0.5 + 0.9 * r2);
+	float lj = length(g - vec3(0.0, te - 0.3, tienda ? 2.5 : 1.7));
+	vec3 calor = mix(vec3(1.0, 0.70, 0.40), vec3(0.85, 0.93, 1.0), tienda ? step(0.45, r2) : step(0.86, r));
+	float enc = tienda ? step(0.3, r) : step(celda == 4 ? 0.52 : 0.6, r);
+	vec3 dentro = col * calor * (1.5 / (0.5 + lj * lj * 0.55) + 0.12);
+	// visillos y persianas pegados al cristal
+	if (!tienda) {
+		float ab = celda == 4 ? 0.62 : mix(0.14, 0.5, r2);
+		float x = abs(UV.x - 0.5);
+		float tela = smoothstep(ab, ab + 0.02, x);
+		float pers = celda == 4 ? step(1.0 - UV.y, 1.0) * step(1.0 - h(id * 5.3) * 0.7, 1.0 - UV.y) * step(0.45, h(id * 9.1)) : 0.0;
+		float plie = 0.72 + 0.28 * sin(UV.x * 90.0 + r * 9.0);
+		dentro = mix(dentro, vec3(0.62, 0.56, 0.47) * calor * plie * (0.35 + 0.65 * (1.0 - UV.y)), tela * 0.92);
+		dentro = mix(dentro, vec3(0.5) * calor * (0.6 + 0.4 * step(0.25, fract(UV.y * 34.0))), pers * 0.9);
+	}
+	float lum = mix(0.10, enc * (tienda ? 1.7 : 0.55 + 0.75 * r2) + 0.012, noche);
+	ALBEDO = m.rgb * tinte * m.a;
+	NORMAL_MAP = texture(relieve, a).rgb;
+	ROUGHNESS = mix(0.6, 0.04, vidrio);
+	SPECULAR = mix(0.4, 0.9, vidrio);
+	EMISSION = dentro * lum * vidrio;
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = s
+	m.set_shader_parameter("marcos", load("res://texturas/ventanas_c.png"))
+	m.set_shader_parameter("relieve", load("res://texturas/ventanas_n.png"))
 	return m
 
 
-## Material con textura repetida cada [param metros].
-static func tex(c: Color, nombre: String, metros := 3.0, rug := 0.9) -> StandardMaterial3D:
-	var k := [c, nombre, metros, rug]
+## Coche: volumen curvo con el detalle proyectado desde cuatro planos (lateral, planta, frente y zaga).
+static func carroceria(c: Color, policia := false) -> ShaderMaterial:
+	var k := ["carroceria", c, policia]
+	if _colores.has(k):
+		return _colores[k]
+	if not _mats.has("_coche"):
+		var s := Shader.new()
+		s.code = """
+shader_type spatial;
+uniform vec3 pintura : source_color;
+uniform float policia = 0.0;
+uniform sampler2D plano : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D detalle : hint_default_white, filter_linear_mipmap_anisotropic;
+uniform sampler2D luces : hint_default_black, filter_linear_mipmap;
+global uniform float es_noche;
+varying vec3 p;
+varying vec3 n;
+void vertex(){ p = vec3(VERTEX.x, -VERTEX.z, VERTEX.y); n = vec3(NORMAL.x, -NORMAL.z, NORMAL.y); }
+void fragment(){
+	vec3 a = abs(normalize(n));
+	const float ESC = 445.0 / 2048.0;
+	vec2 uv; vec3 tu; vec3 tv;
+	vec3 px = dFdx(p); vec3 py = dFdy(p);      // gradientes continuos entre proyecciones
+	vec2 gx = vec2(length(px)) * ESC; vec2 gy = vec2(length(py)) * ESC;
+	bool lado = false;
+	if (p.y > 1.7 && n.y > 0.55 && a.y > a.z * 0.8) { uv = vec2(p.x + 0.93, 1530.0 / 445.0 + 1.1 - p.z); tu = vec3(1.0, 0.0, 0.0); tv = vec3(0.0, 1.0, 0.0); }
+	else if (p.y < -1.95 && n.y < -0.55 && a.y > a.z) { uv = vec2(p.x + 3.13, 1530.0 / 445.0 + 1.1 - p.z); tu = vec3(1.0, 0.0, 0.0); tv = vec3(0.0, 1.0, 0.0); }
+	else if (a.z > (p.z > 1.0 ? 0.74 : 0.62) && p.z > 0.5) { uv = vec2(p.y + 2.3, 700.0 / 445.0 + 0.93 - p.x); tu = vec3(0.0, 0.0, -1.0); tv = vec3(1.0, 0.0, 0.0); }
+	else { uv = vec2(p.y + 2.3, 1.55 - p.z); tu = vec3(0.0, 0.0, -1.0); tv = vec3(0.0, 1.0, 0.0); lado = true; }
+	uv *= ESC;
+	bool espejo = abs(p.x) > 0.93 && p.z > 0.9;
+	vec4 c = espejo ? vec4(0.0, 0.0, 0.0, 1.0) : textureGrad(plano, uv, gx * vec2(1.0, 0.0), gy * vec2(0.0, 1.0));
+	vec3 d = espejo ? vec3(0.5, 0.5, 0.27) : textureGrad(detalle, uv, gx * vec2(1.0, 0.0), gy * vec2(0.0, 1.0)).rgb;
+	float l = espejo ? 0.0 : texture(luces, uv).r;
+	vec3 base = pintura;
+	if (policia > 0.5 && lado) {
+		float b = smoothstep(0.52, 0.523, p.z) * (1.0 - smoothstep(0.76, 0.763, p.z));
+		vec3 franja = vec3(0.01, 0.035, 0.22);
+		vec2 t = vec2(sign(n.x) * (p.y - 0.18) * 0.62, -(p.z - 0.64) * 0.62);
+		if (abs(t.x) < 0.42 && abs(t.y) < 0.09) franja = mix(franja, vec3(0.9), texture(plano, vec2(0.5, 655.0 / 2048.0) + t * ESC).r);
+		base = mix(base, franja, b);
+	}
+	ALBEDO = mix(c.rgb, base, c.a);
+	METALLIC = mix(0.0, 0.25, c.a) + (1.0 - c.a) * step(0.5, c.g) * step(c.r, 0.8) * 0.8;
+	ROUGHNESS = mix(d.b, 0.32, c.a);
+	SPECULAR = 0.6;
+	CLEARCOAT = c.a;
+	CLEARCOAT_ROUGHNESS = 0.03;
+	vec2 g = (d.rg - 0.5) * 1.8;
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(tu * g.x + tv * g.y, 0.0)).xyz);
+	EMISSION = c.rgb * l * mix(0.05, c.g > 0.4 ? 5.0 : 2.2, es_noche);
+	AO = mix(0.35, 1.0, smoothstep(0.15, 0.5, p.z));
+	AO_LIGHT_AFFECT = 0.3;
+}"""
+		_mats["_coche"] = s
+	var m := ShaderMaterial.new()
+	m.shader = _mats["_coche"]
+	m.set_shader_parameter("pintura", c)
+	m.set_shader_parameter("policia", 1.0 if policia else 0.0)
+	m.set_shader_parameter("plano", load("res://texturas/coche_c.png"))
+	m.set_shader_parameter("detalle", load("res://texturas/coche_d.png"))
+	m.set_shader_parameter("luces", load("res://texturas/coche_l.png"))
+	_colores[k] = m
+	return m
+
+
+static func _foto(ruta: String, metros: float, rug: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(ruta + "_c.jpg")
+	m.normal_enabled = true
+	m.normal_texture = load(ruta + "_n.jpg")
+	m.uv1_scale = Vector3.ONE / metros
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = rug
+	if not ResourceLoader.exists(ruta + "_r.jpg"):
+		m.roughness = rug * .7
+		return m
+	var orm: Texture2D = load(ruta + "_r.jpg")
+	m.roughness_texture = orm
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.ao_enabled = true
+	m.ao_texture = orm
+	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.ao_light_affect = .4
+	return m
+
+
+## Fotografía repetida a su tamaño real; [param c] es el color medio que debe tener.
+static func tex(c: Color, nombre: String, _metros := 0.0, rug := 1.0) -> StandardMaterial3D:
+	var k := [c, nombre, rug]
 	if not _colores.has(k):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(c.r * 1.32, c.g * 1.32, c.b * 1.32)
-		m.albedo_texture = load("res://texturas/%s.png" % nombre)
-		m.normal_enabled = true
-		m.normal_texture = load("res://texturas/%s_n.png" % nombre)
-		m.roughness = rug
-		m.uv1_scale = Vector3.ONE / metros
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC if nombre in ["asfalto", "losa", "hierba"] else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var d: Array = MEDIAS[nombre]
+		var m := _foto("res://texturas/" + nombre, d[3], rug)
+		m.albedo_color = Color(c.r / d[0], c.g / d[1], c.b / d[2])
 		_colores[k] = m
 	return _colores[k]
 
@@ -85,6 +237,8 @@ static func tex(c: Color, nombre: String, metros := 3.0, rug := 0.9) -> Standard
 static func mojado(c: Color, nombre: String, metros: float) -> StandardMaterial3D:
 	var m: StandardMaterial3D = tex(c, nombre, metros).duplicate()
 	m.roughness = 0.62
+	m.ao_enabled = false
+	m.uv1_scale = Vector3.ONE / float(MEDIAS[nombre][3])
 	m.roughness_texture = load("res://texturas/nubes.png")
 	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	m.metallic_specular = 0.75
@@ -95,16 +249,35 @@ static func mojado(c: Color, nombre: String, metros: float) -> StandardMaterial3
 static func _del_modelo(nombre: String, base: Material) -> Material:
 	if nombre == "ventana":
 		return _ventana()
+	if nombre == "carroceria":
+		return carroceria(Color(.3, .3, .32))
+	if nombre.begins_with("ph_"):
+		return _foto("res://texturas/" + nombre, 1.0, 1.0)
+	if nombre == "follaje":
+		var f := StandardMaterial3D.new()
+		f.albedo_texture = load("res://texturas/follaje_c.png")
+		f.albedo_color = Color(1.15, 1.3, 1.0)
+		f.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		f.alpha_scissor_threshold = .4
+		f.vertex_color_use_as_albedo = true
+		f.cull_mode = BaseMaterial3D.CULL_DISABLED
+		f.roughness = .75
+		f.backlight_enabled = true
+		f.backlight = Color(.16, .2, .06)
+		return f
 	var c: Color = base.albedo_color if base is StandardMaterial3D else Color.WHITE
 	var m: StandardMaterial3D
 	if TEX.has(nombre):
-		m = tex(c, TEX[nombre][0], TEX[nombre][1], TEX[nombre][2]).duplicate()
+		var d: Array = TEX[nombre]
+		m = _foto("res://texturas/" + d[0], MEDIAS[d[0]][3], 1.0)
+		m.albedo_color = d[1]
 		m.vertex_color_use_as_albedo = nombre in MUROS
 	else:
 		m = base.duplicate()
-		if nombre in ["metal", "cristal"]:
-			m.metallic = 0.65
-			m.roughness = 0.12 if nombre == "cristal" else 0.38
+		if nombre in ["metal", "cristal", "reja"]:
+			m.metallic = 0.4
+			m.albedo_color = c * .4
+			m.roughness = {"cristal": .06, "metal": .35, "reja": .5}[nombre]
 	return m
 
 
@@ -119,8 +292,11 @@ static func pintura(c: Color) -> StandardMaterial3D:
 	if not _colores.has(k):
 		var m := StandardMaterial3D.new()
 		m.albedo_color = c
-		m.metallic = 0.3
-		m.roughness = 0.2
+		m.metallic = 0.35
+		m.roughness = 0.28
+		m.clearcoat_enabled = true
+		m.clearcoat = 1.0
+		m.clearcoat_roughness = 0.03
 		_colores[k] = m
 	return _colores[k]
 
@@ -232,21 +408,24 @@ static func modelo(nombre: String, colores := {}) -> Node3D:
 
 
 static func _color_de(nom: String, c: Color) -> Material:
-	if nom == "pintura":
-		return pintura(c)
-	return tex(c, TEX[nom][0], TEX[nom][1], TEX[nom][2]) if TEX.has(nom) else color(c)
+	return pintura(c) if nom == "pintura" else carroceria(c, c.a < .5) if nom == "carroceria" else (tex(c, TEX[nom][0]) if TEX.has(nom) else color(c))
 
 
 ## Dibuja muchas copias de un modelo en una sola llamada por superficie.
-static func repetir(padre: Node3D, nombre: String, sitios: Array[Transform3D], tintes: Array[Color] = []) -> void:
+static func repetir(padre: Node3D, nombre: String, sitios: Array[Transform3D], tintes: Array[Color] = [], parte := "", alcance := 0.0) -> void:
 	if sitios.is_empty():
 		return
 	var n := modelo(nombre)
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		if parte and String(m.name) != parte:
+			continue
 		var malla: ArrayMesh = m.mesh.duplicate()
 		for i in malla.get_surface_count():
 			malla.surface_set_material(i, m.get_surface_override_material(i))
-		multiplicar(padre, malla, sitios, m.transform, tintes)
+		var mi := multiplicar(padre, malla, sitios, m.transform, tintes)
+		if alcance > 0.0:
+			mi.visibility_range_end = alcance
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.free()
 
 
@@ -274,8 +453,11 @@ static func poner_noche(si: bool) -> void:
 	modelo("semaforo").free()
 	modelo("edificio_e").free()
 	modelo("parada").free()
+	RenderingServer.global_shader_parameter_set("es_noche", 1.0 if si else 0.0)
 	(_mats["ventana"] as ShaderMaterial).set_shader_parameter("noche", 1.0 if si else 0.0)
 	for k in ["luz", "faro", "piloto", "ambar", "neon", "rojo", "azul"]:
+		if not _mats.has(k):
+			continue
 		var m: StandardMaterial3D = _mats[k]
 		m.emission_enabled = si or k in ["ambar", "luz"]
 		m.emission = m.albedo_color

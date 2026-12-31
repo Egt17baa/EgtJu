@@ -3,7 +3,7 @@
 De día eres policía. De noche, asesino en serie. Que nadie una los dos turnos.
 
 Juego 3D en tercera persona para **Android 16 y 17** y **Windows**, hecho con Godot 4.8 y Blender 5.3.1.
-Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.1**.
+Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.2**.
 
 ## Controles
 
@@ -25,17 +25,22 @@ También admite mando.
 godot --path juego                                     # jugar
 sh juego/pruebas/todas.sh                              # partidas completas automáticas
 godot --headless --path juego --export-release Windows ../construido/DobleTurno.exe
-godot --headless --path juego --export-debug Android ../construido/DobleTurno.apk
+godot --headless --path juego --export-release Android ../construido/DobleTurno.apk
 
 pip install bpy==5.3.1                                 # Python 3.13
 python herramientas/crear_modelos.py juego/modelos     # rehacer los modelos
 python herramientas/crear_sonidos.py juego/sonidos     # rehacer los sonidos
+python herramientas/crear_texturas.py juego/texturas   # rehacer rótulos y nubes (numpy y pillow)
 ```
 
-Crea antes la carpeta `construido`. Para exportar a Android hacen falta el SDK de Android y Java 17 o posterior, configurados en el editor de Godot.
+Los recursos escaneados se rehacen con `importar_personas.py`, `hornear_escaneos.py`, `importar_escaneos.py`, `crear_coche.py` y `ajustar_importacion.py`; cada uno explica su uso en la cabecera y necesita las descargas originales.
+
+En Windows el juego usa el renderizador Forward+ (oclusión ambiental y reflejos); en Android, el móvil.
+
+Crea antes la carpeta `construido`. Para exportar a Android hacen falta el SDK de Android y Java 17 o posterior, configurados en el editor de Godot, y una clave de firma propia en las variables `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER` y `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD`. La clave nunca va en el repositorio.
 
 El diseño y las reglas están en [docs/diseno.md](docs/diseno.md).
 
 ## Licencia
 
-[AGPL-3.0](LICENSE). Los modelos y los sonidos se generan con los scripts de `herramientas/`, bajo la misma licencia.
+[AGPL-3.0](LICENSE). El código, los edificios, los coches y los sonidos son propios, bajo esa licencia. Los personajes y sus movimientos vienen de Microsoft Rocketbox (MIT), y las texturas fotográficas, los cielos, las ventanas, los árboles y parte del mobiliario, de Poly Haven (CC0). El detalle está en [CREDITOS.md](CREDITOS.md).

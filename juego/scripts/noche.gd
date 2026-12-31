@@ -24,6 +24,7 @@ var nombre := ""
 var modo := "calle"
 var muerto := false
 var resuelto := false
+var encerrado := false
 var terminado := false
 var extra: Array[String] = []
 var casa: Punto
@@ -148,6 +149,7 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 			_girarse()
 		"cebo":
 			# espera pegado al portal, mirando a la calle; no hay espalda que atacar
+			encerrado = true
 			objetivo_npc.ruta.clear()
 			objetivo_npc.global_position = c + Vector3(9.5, 0, -17.8)
 			objetivo_npc.rotation.y = 0.0
@@ -155,6 +157,9 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 			fijar_objetivo("Hazle salir: llama desde la cabina", cab)
 			cab.usado.connect(func() -> void:
 				cab.queue_free()
+				if muerto:
+					return
+				encerrado = false
 				UI.decir("Tú", "(«Señoría, soy del juzgado. Hay un problema con la transferencia. Baje al callejón. Sola.»)")
 				objetivo_npc.ruta = [c + Vector3(1, 0, -19), c + Vector3(-1, 0, 9), c + Vector3(-1, 0, 11)] as Array[Vector3]
 				objetivo_npc.i_ruta = 0
@@ -162,6 +167,9 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 				if not muerto:
 					fijar_objetivo("Espera a %s en el callejón" % nombre, objetivo_npc))
 		"sabotaje":
+			for o: Coche in get_tree().get_nodes_in_group("coches"):
+				if o.ruta.is_empty() and not o.is_in_group("mio") and o.global_position.distance_to(c + Vector3(23, 0, 3)) < 6.0:
+					o.queue_free()
 			var car := Coche.crear(self, c + Vector3(23, 0, 3), 0, 3)
 			var q := Punto.crear("Sabotear su coche", 3.4, 2.5, Color(1, .3, .2))
 			q.ilegal = true
@@ -172,7 +180,7 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 				if muerto:
 					return
 				UI.aviso("No arrancará. Escóndete: volverá enseguida.")
-				var f := c + Vector3(20.2, 0, -.2)
+				var f := car.global_position + Vector3(-2.8, 0, -3.2)
 				objetivo_npc.ruta = [f] as Array[Vector3]
 				objetivo_npc.i_ruta = 0
 				objetivo_npc.pausa_ruta = 30.0
@@ -185,7 +193,7 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 					# absorto en el motor: apenas vigila
 					objetivo_npc.alcance = 3.5
 					objetivo_npc.quieto = true
-					objetivo_npc.rotation.y = PI / 2
+					objetivo_npc.rotation.y = -PI / 2
 					UI.aviso("Está mirando el motor. Ahora."))
 
 
@@ -214,10 +222,12 @@ func _cabina(p: Vector3, texto: String) -> Punto:
 
 ## Cabinas para dar un falso aviso y despejar la zona de policías.
 func _cabinas(m: Vector2i) -> void:
+	var usadas: Array[Vector2i] = []
 	for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
 		var b := Vector2i(clampi(m.x + d.x, 0, 8), clampi(m.y + d.y, 0, 8))
-		if b in PARQUE or b in [PUERTO, BOSQUE, OBRA, CASA]:
+		if b in usadas or b in PARQUE or b in [PUERTO, BOSQUE, OBRA, CASA]:
 			continue
+		usadas.append(b)
 		var q := _cabina(centro(b) + Vector3(20, 0, -9), "Dar un aviso falso")
 		q.usado.connect(func() -> void:
 			var lejos := centro(manzana_a(q.global_position, 1, 2)) + Vector3(0, 0, -19)
@@ -252,7 +262,7 @@ func _sala_de_pruebas() -> void:
 
 
 func _por_la_espalda() -> bool:
-	if muerto or jugador.carga:
+	if muerto or jugador.carga or (encerrado and not objetivo_npc.huye):
 		return false
 	var d := (jugador.global_position - objetivo_npc.global_position).normalized()
 	return objetivo_npc.frente().dot(d) < 0.25

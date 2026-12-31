@@ -16,6 +16,7 @@ var oscuro := Recursos.tex(Color(.2, .21, .22), "revoco", 2.0, .7)
 
 func _ready() -> void:
 	ambientar(true, 0.006)
+	entorno.ambient_light_energy *= 1.5
 	entorno.ambient_light_energy = 0.85
 	preparar(44, 36)
 	Sonido.poner_ambiente("ambiente_noche")

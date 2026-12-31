@@ -91,6 +91,9 @@ func comprometer(f: String) -> void:
 ## Quita puntos de la categoría más grave (robo en la sala de pruebas).
 func rebajar_pruebas(puntos: int) -> String:
 	var k := prueba_principal()
+	for o: String in pruebas:
+		if int(pruebas[o]) > int(pruebas.get(k, 0)):
+			k = o
 	pruebas[k] = maxi(0, int(pruebas.get(k, 0)) - puntos)
 	return k
 

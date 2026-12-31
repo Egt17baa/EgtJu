@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Genera las texturas del juego (color + relieve) y el atlas de rotulos. Todas son repetibles sin costura.
+"""Genera el atlas de rótulos y el mapa de charcos (las demás texturas salen de importar_escaneos.py).
 Uso: python herramientas/crear_texturas.py juego/texturas      (necesita numpy y pillow)"""
 import numpy as np, os, sys, glob
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -10,47 +10,9 @@ def ruido(exp, n=N, lo=1, hi=None):
     f = np.fft.fft2(g.normal(size=(n, n))); k = np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n)); k[0, 0] = 1
     m = (k >= lo) * (k <= (hi or n)) / k ** exp; r = np.fft.ifft2(f * m).real
     a, b = np.percentile(r, [.5, 99.5]); return np.clip((r - a) / (b - a), 0, 1)
-def voronoi(c):
-    p = g.random((c, 2)) * N; y, x = np.mgrid[:N, :N]; d = np.full((2, N, N), 1e9)
-    for px, py in p:
-        dx = np.abs(x - px); dy = np.abs(y - py); q = np.hypot(np.minimum(dx, N - dx), np.minimum(dy, N - dy))
-        d[1] = np.where(q < d[0], d[0], np.minimum(d[1], q)); d[0] = np.minimum(d[0], q)
-    return d[1] - d[0]
-def relieve(h, fuerza, n):
-    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * fuerza; dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * fuerza
-    v = np.dstack([-dx, dy, np.ones_like(h)]); v /= np.linalg.norm(v, axis=2, keepdims=True)
-    Image.fromarray(((v * .5 + .5) * 255).astype("u1")).save(f"{S}/{n}_n.png", optimize=True)
 def color(a, n):
     if a.ndim == 2: a = np.dstack([a] * 3)
     Image.fromarray((np.clip(a, 0, 1) * 255).astype("u1")).save(f"{S}/{n}.png", optimize=True)
-def tono(v, c): return v[..., None] * np.array(c)
-
-y, x = np.mgrid[:N, :N]
-b, m, f = ruido(1.6), ruido(1.0, lo=4), ruido(.2, lo=40)
-# asfalto: arido fino, manchas grandes y grietas
-gr = np.clip(voronoi(9) / 2.2, 0, 1); zona = ruido(1.8, hi=6) > .62; gr = np.where(zona, gr, 1)
-h = f * .6 + m * .4 - (1 - gr) * .8
-color(.62 + .2 * f + .16 * (b - .5) - .28 * (1 - gr), "asfalto"); relieve(h, 2.2, "asfalto")
-# losa de acera: 4 x 4 baldosas
-def rejilla(cx, cy, j, traba=False):
-    ty, tx = N / cy, N / cx; fila = (y // ty).astype(int); xx = (x + (fila % 2) * tx / 2 * traba) % N
-    col = (xx // tx).astype(int); bx = np.minimum(xx % tx, tx - xx % tx); by = np.minimum(y % ty, ty - y % ty)
-    return fila, col, np.clip(np.minimum(bx, by) / j, 0, 1)
-fi, co, j = rejilla(4, 4, 4); t = g.random((4, 4))[fi, co]
-color((.7 + .12 * t + .1 * (m - .5) + .1 * (b - .5) + .06 * f) * (.62 + .38 * j), "losa"); relieve(j * 1.2 + f * .25 + m * .2, 2.0, "losa")
-# ladrillo a soga
-fi, co, j = rejilla(6, 16, 3.5, True); t = g.random((16, 6))[fi, co]
-la = tono(.62 + .34 * t + .16 * (m - .5) + .08 * f, (1, .96, .93)); mo = tono(.8 + .1 * f, (1.15, 1.12, 1.05))
-color(la * j[..., None] + mo * (1 - j[..., None]), "ladrillo"); relieve(j * 1.6 + m * .35 + f * .2, 2.4, "ladrillo")
-# hormigon con juntas y chorretones; revoco; hierba; madera; teja; tela
-fi, co, j = rejilla(1, 1, 3); ch = np.repeat(ruido(1.2, lo=3)[:1], N, 0) * (.4 + .6 * b)
-color((.72 + .14 * (b - .5) + .1 * (m - .5) - .1 * ch + .05 * f) * (.8 + .2 * j), "hormigon"); relieve(j + m * .3 + f * .15, 1.6, "hormigon")
-color(.78 + .1 * (b - .5) + .08 * (m - .5) + .06 * f, "revoco"); relieve(f * .5 + m * .5, 1.8, "revoco")
-he = ruido(.35, lo=20); color(np.dstack([.55 + .3 * he + .25 * (b - .5), .6 + .35 * he + .12 * (b - .5), .45 + .25 * he]), "hierba"); relieve(he, 3, "hierba")
-v = np.sin((x / N * 2 * np.pi * 14) + 7 * np.repeat(ruido(1.4, hi=8)[:, :1], N, 1) + 3 * b); p = np.clip(np.minimum(x % 128, 128 - x % 128) / 3, 0, 1)
-color(tono((.68 + .12 * v * .6 + .1 * g.random(4)[x // 128] + .06 * f) * (.55 + .45 * p), (1, .95, .88)), "madera"); relieve(p + v * .12, 2, "madera")
-o = np.abs(np.sin(x / N * np.pi * 8)); q = (y % 64) / 64; color(tono((.55 + .3 * o) * (.65 + .35 * q) + .12 * (m - .5), (1, .95, .9)), "teja"); relieve(o * 2 + q * 1.5, 4, "teja")
-te = (np.sin(x * np.pi / 4) * np.sin(y * np.pi / 4)); color(.86 + .07 * te + .1 * (b - .5), "tela"); relieve(te * .3 + b * 1.5, 1.6, "tela")
 im = np.dstack([ruido(1.7, 256), ruido(1.3, 256, 3), ruido(2.2, 256)]); color(im, "nubes")
 
 # --- Rotulos: 4 x 4 celdas de 512 x 256 ---

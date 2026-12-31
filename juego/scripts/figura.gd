@@ -1,87 +1,168 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 class_name Figura extends Node3D
-## Cuerpo articulado con animación procedural (sin esqueleto, barato en móvil).
+## Persona con esqueleto y captura de movimiento (Microsoft Rocketbox, licencia MIT).
 
 const ROPAS := {
-	"policia": {"camisa": Color(.05, .1, .27), "pantalon": Color(.03, .045, .1)},
-	"asesino": {"camisa": Color(.03, .03, .035), "pantalon": Color(.025, .025, .03)},
-	"preso": {"camisa": Color(.85, .3, .04), "pantalon": Color(.8, .27, .03)},
-	"guardia": {"camisa": Color(.23, .25, .22), "pantalon": Color(.05, .06, .05)},
-	"granjero": {"camisa": Color(.45, .12, .08), "pantalon": Color(.1, .16, .3)},
-	"traje": {"camisa": Color(.1, .1, .12), "pantalon": Color(.08, .08, .1)},
+	"heroe": ["heroe"], "policia": ["poli1", "poli2", "poli3"], "asesino": ["asesino"], "preso": ["preso"], "guardia": ["guardia"], "granjero": ["granjero"], "detenido": ["detenido"], "acusado": ["acusado"],
+	"traje": ["traje1", "traje2", "traje3", "traje4", "civil4"], "medica": ["medica"],
+	"civil": ["civil1", "civil8", "civil3", "civil10", "civil5", "civil9", "civil2", "civil11", "civil4", "civil12", "civil6", "civil13", "civil7"],
 }
-const PIELES := [Color(.78, .55, .42), Color(.6, .39, .27), Color(.36, .21, .14), Color(.85, .64, .5)]
-const PELOS := [Color(.05, .03, .02), Color(.2, .1, .05), Color(.45, .3, .12), Color(.35, .34, .33)]
+## El protagonista con otra ropa: la cabeza es siempre la suya y el cuerpo reutiliza estas texturas.
+const CUERPO := {"detenido": "heroe", "acusado": "traje1"}
+const MUJERES := ["poli3", "traje4", "medica", "civil8", "civil9", "civil10", "civil11", "civil12", "civil13"]
+const CADERA := 0.895            ## Altura de cadera con la que se grabaron las animaciones.
+const PIERNA := 0.84
+const X := Vector3.RIGHT
+
+static var _lib: AnimationLibrary
+static var _mats := {}
 
 var modelo: Node3D
 var sombra: MeshInstance3D
-var p := {}
+var esq: Skeleton3D
+var anim: AnimationPlayer
+var h := {}                      ## Hueso -> índice.
+var mujer := false
 var t := 0.0
 var agachado := 0.0
 var cargando := false
 var trabajando := false
+var _pendiente := 0.0
+var _turno := 0
+var _brazos := 0.0
 
 
 func vestir(ropa: String, semilla := 0) -> Figura:
 	if modelo:
 		modelo.free()
-	var r := RandomNumberGenerator.new()
-	r.seed = semilla * 7919 + 3
-	var c: Dictionary = ROPAS.get(ropa, {}).duplicate()
-	if c.is_empty():
-		c = {"camisa": Color.from_hsv(r.randf(), r.randf_range(.1, .55), r.randf_range(.2, .7)), "pantalon": Color.from_hsv(r.randf_range(.55, .7), r.randf_range(.1, .5), r.randf_range(.1, .35))}
-	c["piel"] = PIELES[r.randi() % 4] if semilla else PIELES[0]
-	c["pelo"] = PELOS[r.randi() % 4] if semilla else PELOS[0]
-	modelo = Recursos.modelo("persona", c)
+	var ops: Array = ROPAS.get(ropa, ROPAS["civil"])
+	var quien: String = ops[semilla % ops.size()]
+	mujer = quien in MUJERES
+	modelo = (load("res://personas/%s.glb" % quien) as PackedScene).instantiate()
 	add_child(modelo)
-	for n: Node3D in modelo.find_children("*", "MeshInstance3D", true, false):
-		p[String(n.name)] = n
-	p["Gorra"].visible = ropa in ["policia", "guardia"]
-	p["Capucha"].visible = ropa == "asesino"
-	p["Equipo"].visible = ropa in ["policia", "guardia"]
-	p["Melena"].visible = semilla % 2 == 1 and ropa in ["civil", "policia", "traje"]
-	modelo.scale = Vector3.ONE * (1.0 if semilla == 0 else r.randf_range(.93, 1.05))
-	for l in ["I", "D"]:
-		p["Brazo" + l].rotation.z = -.07 if l == "I" else .07
+	esq = modelo.find_children("*", "Skeleton3D", true, false)[0]
+	for m: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			m.set_surface_override_material(i, _material(quien, m.mesh.surface_get_material(i).resource_name))
+	for i in esq.get_bone_count():
+		h[esq.get_bone_name(i).trim_prefix("Bip01 ")] = i
+	esq.motion_scale = esq.get_bone_global_rest(h["Pelvis"]).origin.y / CADERA
+	anim = AnimationPlayer.new()
+	modelo.add_child(anim)
+	anim.add_animation_library("", _animaciones())
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	anim.playback_default_blend_time = 0.22
+	t = semilla * 1.37
+	_turno = semilla
+	anim.play(_quieto())
+	anim.seek(fposmod(t, 6.0), true)
+	if semilla:
+		var r := RandomNumberGenerator.new()
+		r.seed = semilla * 7919 + 3
+		modelo.scale = Vector3.ONE * r.randf_range(.96, 1.03)
 	if sombra == null:
-		sombra = Recursos.sombra(.95, .95, .6)
+		sombra = Recursos.sombra(.8, .8, .5)
 		add_child(sombra)
 	return self
+
+
+func _quieto() -> String:
+	return "quieta" if mujer else ("quieto2" if _turno % 2 else "quieto")
+
+
+static func _animaciones() -> AnimationLibrary:
+	if _lib == null:
+		var e := (load("res://personas/animaciones.glb") as PackedScene).instantiate()
+		_lib = (e.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).get_animation_library("")
+		for a in _lib.get_animation_list():
+			_lib.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+		e.free()
+	return _lib
+
+
+static func _material(quien: String, parte: String) -> StandardMaterial3D:
+	var k := quien + "_" + parte
+	if not _mats.has(k):
+		var m := StandardMaterial3D.new()
+		var ruta: String = "res://personas/" + ("heroe_head" if parte == "cara" else (k if parte == "cuello" else CUERPO.get(quien, quien) + "_" + parte))
+		var pelo := parte == "opacity"
+		if not ResourceLoader.exists(ruta + "_c.jpg") and not ResourceLoader.exists(ruta + "_c.png"):
+			return null
+		m.albedo_texture = load(ruta + ("_c.png" if pelo and ResourceLoader.exists(ruta + "_c.png") else "_c.jpg"))
+		if ResourceLoader.exists(ruta + "_n.jpg"):
+			m.normal_enabled = true
+			m.normal_texture = load(ruta + "_n.jpg")
+		m.roughness = .55 if parte in ["head", "cara", "cuello"] else .8
+		m.metallic_specular = .4
+		if pelo:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = .45
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mats[k] = m
+	return _mats[k]
+
+
+## Gira un hueso alrededor de un eje del cuerpo, no del suyo propio.
+func _girar(hueso: String, eje: Vector3, ang: float) -> void:
+	var i: int = h[hueso]
+	var padre := esq.get_bone_global_pose(esq.get_bone_parent(i)).basis.get_rotation_quaternion()
+	esq.set_bone_pose_rotation(i, padre.inverse() * Quaternion(eje, ang) * padre * esq.get_bone_pose_rotation(i))
 
 
 func tumbar() -> void:
 	sombra.visible = false
 	rotation.x = -PI / 2
-	position.y = 0.16
-	p["BrazoI"].rotation.z = -0.7
-	p["BrazoD"].rotation.z = 0.4
-	p["PiernaD"].rotation.x = 0.3
+	position.y = 0.14
+	_girar("L UpperArm", Vector3.BACK, .7)
+	_girar("R UpperArm", Vector3.BACK, -.35)
+	_girar("R Thigh", X, .35)
+	_girar("R Calf", X, -.6)
 
 
 func animar(dt: float, vel: float) -> void:
 	if modelo == null:
 		return
-	t += dt * (2.2 + vel * 1.55) if vel > 0.1 else dt
-	var amp := clampf(vel * 0.16, 0.0, 0.85)
-	var s := sin(t * 2.0) * amp
-	var a := agachado
-	var torso: Node3D = p["Torso"]
-	torso.position.y = 0.92 - a * 0.3 + absf(cos(t * 2.0)) * amp * 0.05
-	torso.rotation.x = -a * 0.55 - clampf(vel - 4.0, 0.0, 3.0) * 0.06
-	p["Cabeza"].rotation.x = a * 0.45
-	for l in ["I", "D"]:
-		var k := s if l == "I" else -s
-		p["Pierna" + l].rotation.x = k + a * 1.35
-		p["Pantorrilla" + l].rotation.x = -maxf(0.0, -k) * 1.1 - amp * 0.2 - a * 1.35
-		var brazo := -k * 0.9 + a * 0.35
-		var ante := 0.25 + amp * 0.9
-		if cargando:
-			brazo = 1.3
-			ante = 0.9
-		elif trabajando:
-			brazo = 1.0 + sin(t * 9.0 + (PI if l == "I" else 0.0)) * 0.25
-			ante = 0.5
-		elif vel < 0.1:
-			brazo += sin(t * 1.4) * 0.03
-		p["Brazo" + l].rotation.x = brazo
-		p["Antebrazo" + l].rotation.x = ante
+	# los lejanos se animan a menos fotogramas
+	_pendiente += dt
+	_turno += 1
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam and dt > 0.0:
+		var d := cam.global_position.distance_squared_to(global_position)
+		if d > 900.0 and _turno % (4 if d > 3600.0 else 2) != 0:
+			return
+	dt = _pendiente
+	_pendiente = 0.0
+	t += dt
+	var clip := _quieto()
+	var ritmo := 1.0
+	if vel > 4.4:
+		clip = "correr_rapido"
+		ritmo = vel / 5.84
+	elif vel > 2.3:
+		clip = "correr"
+		ritmo = vel / 3.07
+	elif vel > 0.1:
+		clip = "andar_mujer" if mujer else "andar"
+		ritmo = vel / (1.29 if mujer else 1.4)
+	if anim.current_animation != clip:
+		anim.play(clip)
+	anim.speed_scale = ritmo
+	anim.advance(dt)
+	if agachado > 0.01:
+		# muslo y pantorrilla compensados: el pie queda plano y algo por delante de la cadera
+		var a := agachado * 1.02
+		var b := agachado * .5
+		var c: int = h["Pelvis"]
+		esq.set_bone_pose_position(c, esq.get_bone_pose_position(c) - Vector3(0, PIERNA * .5 * (2.0 - cos(a) - cos(b)), 0))
+		for l: String in ["L", "R"]:
+			_girar(l + " Thigh", X, a)
+			_girar(l + " Calf", X, -a - b)
+			_girar(l + " Foot", X, b)
+		_girar("Spine", X, -agachado * .45)
+		_girar("Neck", X, agachado * .35)
+	_brazos = move_toward(_brazos, 1.0 if cargando or trabajando else 0.0, dt * 5.0)
+	if _brazos > 0.01:
+		for l: String in ["L", "R"]:
+			var v := sin(t * 9.0 + (PI if l == "L" else 0.0)) * .22 if trabajando else 0.0
+			_girar(l + " UpperArm", X, _brazos * ((1.15 if cargando else .75) + v))
+			_girar(l + " Forearm", X, _brazos * .55)

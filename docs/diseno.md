@@ -7,7 +7,7 @@ Se cree un justiciero; el juego no le da la razón. La tensión está en que cad
 
 ## Ciclo
 
-1. **Día.** Marcos, tu compañero y amigo, puede ponerte a prueba con una pregunta. Haces un servicio fácil (patrulla, ladrón o testigos).
+1. **Día.** Marcos, tu compañero y amigo, puede ponerte a prueba con una pregunta. Eliges uno de dos servicios (ver «Misiones»).
    Después puedes borrar las pistas de anoche sin que te vean.
 2. **Noche.** Eliges entre dos objetivos y compras equipo, que deja recibos. Sigues al objetivo, atacas por la espalda y haces desaparecer el cuerpo.
 
@@ -17,6 +17,35 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 
 - **3 vidas** compartidas entre día y noche. Pierdes una si te atrapan.
 - **Investigación (0 a 100).** Cada crimen suma 5 + 2 x día. Cada pista sin borrar suma 10, cada compra 4 y una mala coartada 8.
+
+## Misiones
+
+**De día** no se repiten hasta agotarlas:
+
+| Servicio | Qué haces |
+|---|---|
+| Patrulla | Revisar tres puntos calientes |
+| Tirón | Atrapar a un ladrón a la carrera |
+| Testigos | Interrogar sobre tu propio crimen |
+| Persecución | Pegarte a un coche a la fuga hasta que pare |
+| Urgencia | Llevar a un herido al hospital a contrarreloj |
+| Seguimiento | Seguir a un sospechoso sin acercarte ni alejarte demasiado |
+| Atraco | Reducir a dos ladrones por la espalda antes de que huyan |
+| Tráfico | Multar cuatro coches; uno es de Marcos |
+
+**De noche** la ficha del objetivo avisa de cómo se protege:
+
+| Tipo | Qué exige |
+|---|---|
+| Rutina | Seguirlo y esperar |
+| Protección | Encontrar el hueco entre dos escoltas |
+| Cita | Atacar a oscuras en el parque |
+| Encierro | Llamarle desde una cabina para que salga |
+| Coche | Sabotearlo para que se quede mirando el motor |
+| Fortaleza | Colarse en el puerto, con guardias y cámaras |
+| Paranoico | Acercarse a alguien que se gira a menudo |
+
+Dos recursos para todas: el **aviso falso** desde una cabina, que aleja a los policías cercanos, y la **sala de pruebas** de la comisaría, un robo opcional que quita 15 puntos a la investigación.
 
 ## Los dos finales
 

@@ -13,11 +13,10 @@ var plantas: Array[Node3D] = []
 
 
 func _ready() -> void:
-	ambientar(false, 0.003)
+	ocaso = true
+	ambientar(false, 0.0012)
 	sol.light_color = Color(1, .8, .55)
-	sol.rotation = Vector3(-.42, -.9, 0)
 	entorno.fog_light_color = Color(.85, .72, .55)
-	(entorno.sky.sky_material as ShaderMaterial).set_shader_parameter("calido", 1.0)
 	preparar(46, 46)
 	Sonido.poner_ambiente("ambiente_campo", -4.0)
 	caja(Vector3(0, -.1, 0), Vector3(420, .2, 420), Recursos.tex(Color(.27, .3, .1), "hierba", 3.0, 1.0))
@@ -35,9 +34,9 @@ func _ready() -> void:
 	for k in 130:
 		var a := r.randf() * TAU
 		var p := Vector3(cos(a), 0, sin(a)) * r.randf_range(38, 100)
-		arboles.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * r.randf_range(1.0, 1.9)), p))
+		arboles.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * r.randf_range(.7, 1.3)), p))
 	Recursos.repetir(self, "arbol", arboles)
-	var tierra := Recursos.tex(Color(.2, .11, .06), "asfalto", 1.5, 1.0)
+	var tierra := Recursos.tex(Color(.2, .13, .08), "tierra", 1.5, 1.0)
 	for k in 6:
 		caja(Vector3(-6 + k * 2.4, .06, -9), Vector3(1.1, .16, 12), tierra)
 	jugador = Jugador.crear(self, "granjero", Vector3(-8, 0, 1))

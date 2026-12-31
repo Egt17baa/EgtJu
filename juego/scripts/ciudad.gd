@@ -58,9 +58,9 @@ func construir(de_noche: bool, con_lluvia := false) -> void:
 	ambientar(de_noche, 0.005 if de_noche else 0.0009)
 	preparar(MEDIO, MEDIO)
 	azar.seed = 2025
-	var asfalto := Recursos.mojado(Color(.17, .175, .2), "asfalto", 4.0) if lluvia else Recursos.tex(Color(.24, .245, .27) if de_noche else Color(.1, .107, .122), "asfalto", 4.0, .95)
-	var losa := Recursos.mojado(Color(.24, .235, .225), "losa", 2.4) if lluvia else Recursos.tex(Color(.34, .335, .32), "losa", 2.4, .9)
-	var cesped := Recursos.tex(Color(.13, .22, .07), "hierba", 3.0, 1.0)
+	var asfalto := Recursos.mojado(Color(.17, .175, .2), "asfalto", 4.0) if lluvia else Recursos.tex(Color(.24, .245, .27) if de_noche else Color(.165, .175, .192), "asfalto", 4.0, .95)
+	var losa := Recursos.mojado(Color(.24, .235, .225), "losa", 2.4) if lluvia else Recursos.tex(Color(.42, .4, .37), "losa", 2.4, .9)
+	var cesped := Recursos.tex(Color(.15, .19, .07), "hierba", 3.0, 1.0)
 	caja(Vector3(0, -.25, 0), Vector3(MEDIO * 2 + 500, .5, MEDIO * 2 + 500), asfalto).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ed := {}
 	var arboles: Array[Transform3D] = []
@@ -69,8 +69,11 @@ func construir(de_noche: bool, con_lluvia := false) -> void:
 	var basura: Array[Transform3D] = []
 	var cajas: Array[Transform3D] = []
 	var tintes := {}
+	var fino := {}
+	var tintes_fino := {}
 	var rotulos := {}
-	var calle := {"semaforo": [] as Array[Transform3D], "parada": [] as Array[Transform3D], "hidrante": [] as Array[Transform3D], "papelera": [] as Array[Transform3D]}
+	var calle := {"semaforo": [] as Array[Transform3D], "parada": [] as Array[Transform3D], "hidrante": [] as Array[Transform3D], "papelera": [] as Array[Transform3D],
+		"armario": [] as Array[Transform3D], "basura": [] as Array[Transform3D], "alcantarilla": [] as Array[Transform3D]}
 	var losas := {false: [] as Array[Transform3D], true: [] as Array[Transform3D]}
 	for i in N:
 		for j in N:
@@ -88,6 +91,17 @@ func construir(de_noche: bool, con_lluvia := false) -> void:
 					calle["hidrante"].append(Transform3D(Basis(), c + Vector3(15, 0, -21.3).rotated(Vector3.UP, g)))
 				if azar.randf() < .5:
 					calle["papelera"].append(Transform3D(Basis(), c + Vector3(7.5, 0, -21).rotated(Vector3.UP, g)))
+				# decorado con sorteo propio: no altera el reparto de lo que sí afecta al juego
+				var d := RandomNumberGenerator.new()
+				d.seed = hash(Vector3i(i, j, k))
+				var gb := Basis(Vector3.UP, g)
+				calle["alcantarilla"].append(Transform3D(gb, c + Vector3(d.randf_range(-12, 12), -.045, -25.0).rotated(Vector3.UP, g)))
+				if not verde and b != COMISARIA:
+					if d.randf() < .35:
+						calle["armario"].append(Transform3D(gb, c + Vector3(-3.1, .07, -17.35).rotated(Vector3.UP, g)))
+					if d.randf() < .6:
+						for m in d.randi_range(2, 5):
+							calle["basura"].append(Transform3D(Basis(Vector3.UP, d.randf() * TAU).scaled(Vector3.ONE * d.randf_range(.9, 1.3)), c + Vector3(6.2 + m * .5, .07, -20.9 + d.randf_range(-.25, .25)).rotated(Vector3.UP, g)))
 				if not verde and azar.randf() < .7:
 					arboles.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3.ONE * azar.randf_range(.8, 1.1)), c + Vector3(-6, 0, -20.9).rotated(Vector3.UP, g)))
 				if azar.randf() < .4:
@@ -124,16 +138,24 @@ func construir(de_noche: bool, con_lluvia := false) -> void:
 				var central := maxi(absi(i - 4), absi(j - 4))
 				for k in 4:
 					var q := c + Vector3(9.5 if k % 2 else -9.5, 0, 9.5 if k > 1 else -9.5)
-					var tipos: Array = ["edificio_e", "edificio_c", "edificio_c", "edificio_d"] if central <= 2 else (["edificio_c", "edificio_d", "edificio_a", "edificio_b"] if central == 3 else ["edificio_a", "edificio_b", "edificio_a", "edificio_d"])
+					var tipos: Array = ["edificio_e", "edificio_c", "edificio_g", "edificio_f"] if central <= 2 else (["edificio_g", "edificio_f", "edificio_a", "edificio_d"] if central == 3 else ["edificio_a", "edificio_b", "edificio_b", "edificio_f"])
 					var tipo: String = tipos[azar.randi() % 4]
 					# troceado por distritos para que la GPU descarte lo que no se ve
 					var clave := "%s/%d/%d" % [tipo, i / 3, j / 3]
 					if not ed.has(clave):
 						ed[clave] = [] as Array[Transform3D]
 						tintes[clave] = [] as Array[Color]
-					var alto := azar.randf_range(.9, 1.15)
-					ed[clave].append(Transform3D(Basis(Vector3.UP, (azar.randi() % 4) * PI / 2).scaled(Vector3(1, alto, 1)), q))
-					tintes[clave].append(Color.from_hsv(azar.randf_range(.02, .13), azar.randf_range(.05, .42), azar.randf_range(.6, .98)))
+					var alto := azar.randf_range(.96, 1.06)
+					var tr := Transform3D(Basis(Vector3.UP, (azar.randi() % 4) * PI / 2).scaled(Vector3(1, alto, 1)), q)
+					ed[clave].append(tr)
+					var tinte := (Color.from_hsv(azar.randf_range(.04, .12), azar.randf_range(.0, .2), azar.randf_range(.7, 1.0)))
+					tintes[clave].append(tinte)
+					var cerca := "%s/%d/%d" % [tipo, i, j]
+					if not fino.has(cerca):
+						fino[cerca] = [] as Array[Transform3D]
+						tintes_fino[cerca] = [] as Array[Color]
+					fino[cerca].append(tr)
+					tintes_fino[cerca].append(tinte)
 					_rotulos(rotulos, q, c, tipo, alto)
 					obstaculo(q, 15, 15, 30, true, 0.0)   # sin margen: los callejones de 4 m son transitables
 				if azar.randf() < .7:
@@ -141,7 +163,9 @@ func construir(de_noche: bool, con_lluvia := false) -> void:
 					basura.append(Transform3D(Basis(Vector3.UP, PI / 2), q))
 					obstaculo(q, 1.3, 2.2, 1.4, false, 0.0)
 	for k: String in ed:
-		Recursos.repetir(self, k.get_slice("/", 0), ed[k], tintes[k])
+		Recursos.repetir(self, k.get_slice("/", 0), ed[k], tintes[k], "Base")
+	for k: String in fino:
+		Recursos.repetir(self, k.get_slice("/", 0), fino[k], tintes_fino[k], "Fino", 75.0 if OS.has_feature("mobile") else 130.0)
 	for k in losas:
 		var b := Recursos.malla_caja(Vector3(44, .1, 44), cesped if k else losa)
 		Recursos.multiplicar(self, b, losas[k]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -187,7 +211,7 @@ func _rotulos(r: Dictionary, q: Vector3, c: Vector3, tipo: String, alto: float) 
 			_apuntar(r, azar.randi() % 12, t)
 			_apuntar(r, azar.randi() % 12, t * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
 		if tipo in ["edificio_a", "edificio_b"] and azar.randf() < .22:
-			var h: float = ({"edificio_a": 20.0, "edificio_b": 17.2}[tipo] + 1.0) * alto
+			var h: float = ({"edificio_a": 21.0, "edificio_b": 17.7}[tipo] + 1.0) * alto
 			_apuntar(r, 12 + azar.randi() % 4, Transform3D(Basis(Vector3.UP.cross(fuera), Vector3.UP, fuera).scaled(Vector3.ONE * 4.4), q + fuera * 6.6 + Vector3(0, h + 2.6, 0)))
 
 
@@ -223,7 +247,7 @@ func _edificio(m: String, p: Vector3, w: float, d: float, h: float) -> void:
 
 
 func _arbol(lista: Array[Transform3D], p: Vector3, r: RandomNumberGenerator) -> void:
-	lista.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(.9, 1.35)), p))
+	lista.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(.62, .95)), p))
 	obstaculo(p, .5, .5, 2, false, 0.0)
 
 
@@ -253,9 +277,10 @@ func _marcas() -> void:
 ## Luz pintada bajo cada farola: toda la ciudad iluminada sin luces dinámicas.
 func _charcos() -> void:
 	var s := Shader.new()
-	s.code = "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled; void fragment(){ float d = 1.0 - smoothstep(0.0, 0.5, distance(UV, vec2(0.5))); ALBEDO = vec3(1.0, 0.62, 0.3); ALPHA = d * d * 0.34; }"
+	s.code = "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled; uniform sampler2D suelo : source_color, filter_linear_mipmap_anisotropic; varying vec3 w; void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; } void fragment(){ float d = 1.0 - smoothstep(0.0, 0.5, distance(UV, vec2(0.5))); ALBEDO = vec3(1.0, 0.66, 0.36) * texture(suelo, w.xz / 1.8).rgb * 2.3; ALPHA = d * d * 0.30; }"
 	var m := ShaderMaterial.new()
 	m.shader = s
+	m.set_shader_parameter("suelo", load("res://texturas/losa_c.jpg"))
 	var q := PlaneMesh.new()
 	q.size = Vector2(19, 19)
 	q.material = m

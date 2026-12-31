@@ -35,7 +35,7 @@ static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) 
 	c.collision_layer = 2
 	c.collision_mask = 1 | 2
 	c.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-	c.modelo = Recursos.modelo("coche", {"pintura": Color(.82, .84, .88) if poli else COLORES[col % COLORES.size()]})
+	c.modelo = Recursos.modelo("coche", {"carroceria": Color(.8, .82, .85, 0) if poli else COLORES[col % COLORES.size()]})
 	c.add_child(c.modelo)
 	for r in ["RuedaDI", "RuedaDD", "RuedaTI", "RuedaTD"]:
 		c.ruedas.append(c.modelo.find_child(r, true, false))

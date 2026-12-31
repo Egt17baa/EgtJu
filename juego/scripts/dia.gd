@@ -25,7 +25,7 @@ var limpiando := false
 
 func _ready() -> void:
 	construir(false)
-	jugador = Jugador.crear(self, "policia", frente_comisaria() + Vector3(2, 0, -4))
+	jugador = Jugador.crear(self, "heroe", frente_comisaria() + Vector3(2, 0, -4))
 	poblar(26, 12)
 	var c := Coche.crear(self, centro(COMISARIA) + Vector3(9, 0, -23.2), PI / 2, 0, true)
 	c.add_to_group("mio")
@@ -123,9 +123,14 @@ func _persecucion() -> void:
 		else:
 			pegado = maxf(0.0, pegado - get_process_delta_time() * .3)
 		c.crucero = 12.5 - pegado * 1.1
-		objetivo = c
-		objetivo_texto = "Pégate al coche fugado"
-		UI.objetivo("Pégate al coche fugado: %d %%" % int(pegado * 20.0))
+		if jugador.coche:
+			objetivo = c
+			objetivo_texto = "Pégate al coche fugado"
+			UI.objetivo("Pégate al coche fugado: %d %%" % int(pegado * 20.0))
+		else:
+			objetivo = get_tree().get_first_node_in_group("mio")
+			objetivo_texto = "Vuelve al patrulla"
+			UI.objetivo("Vuelve al patrulla")
 	c.ruta.clear()
 	c.rapidez = 0.0
 	for k in get_tree().get_nodes_in_group("mio"):
@@ -204,6 +209,8 @@ func _vigilancia() -> void:
 		await UI.decir("Marcos", "Te ha visto. Raro en ti, con lo bien que se te da pasar desapercibido.")
 	else:
 		await UI.conversar([["Marcos", "Ha entregado un sobre. Dentro había turnos de patrulla. Con esto, el asesino sabría por dónde moverse."], ["Tú", "(No necesito comprarlos. Los escribo yo.)"]])
+	sospechoso.dejar_de_vigilar()
+	sospechoso.huye = false
 	sospechoso = null
 
 
@@ -225,11 +232,7 @@ func _atraco() -> void:
 			n.huye = false
 			n.quieto = true
 			n.ruta.clear()
-			n.remove_from_group("vigilantes")
-			n.vigila = false
-			if n.cono:
-				n.cono.queue_free()
-				n.cono = null
+			n.dejar_de_vigilar()
 			UI.aviso("Uno menos."))
 		ladrones.append(n)
 	fijar_objetivo("Reduce a los atracadores por la espalda", ladrones[0])

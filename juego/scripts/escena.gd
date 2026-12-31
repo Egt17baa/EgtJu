@@ -77,7 +77,7 @@ func _calle() -> void:
 		e.position = Vector3(x, 0, -14)
 		decorado.add_child(e)
 	for k in 2:
-		var c := Recursos.modelo("coche", {"pintura": Color(.82, .84, .88)})
+		var c := Recursos.modelo("coche", {"carroceria": Color(.8, .82, .85, 0)})
 		c.position = Vector3(-5 + 10 * k, 0, -2.5)
 		c.rotation.y = .7 - 1.4 * k + PI
 		decorado.add_child(c)
@@ -102,8 +102,8 @@ func _traicion() -> void:
 	_calle()
 	_actor("asesino", Vector3(0, 0, 3.4), 0)
 	_actor("policia", Vector3(.4, 0, -.2), PI, 0)
-	_actor("policia", Vector3(-3.4, 0, .4), PI - .5, 3)
-	_actor("policia", Vector3(3.8, 0, .4), PI + .5, 6)
+	_actor("policia", Vector3(-3.4, 0, .4), PI - .5, 4)
+	_actor("policia", Vector3(3.8, 0, .4), PI + .5, 5)
 	_plano(Vector3(3.4, 1.9, 7.4), Vector3(0, 1.3, 0), Vector3(-.12, 0, -.1))
 	await UI.conversar([
 		["", "No quedan excusas, ni callejones, ni vidas. Pero no te han encontrado ellos."],
@@ -133,7 +133,7 @@ func _error() -> void:
 	_mesa(Vector3(0, 0, 0), Vector3(2.4, .8, 1.1))
 	_actor("policia", Vector3(-1.3, 0, -1.3), PI, 0)
 	_actor("traje", Vector3(1.0, 0, -1.6), PI + .3, 4)
-	_actor("civil", Vector3(0, 0, 1.3), 0, 0)
+	_actor("detenido", Vector3(0, 0, 1.3), 0, 0)
 	_luz(Vector3(0, 3.2, 0), Color(.85, 1, .95), 4, 9)
 	_plano(Vector3(2.6, 2.0, 4.2), Vector3(-.2, 1.2, -.6), Vector3(-.08, 0, 0))
 	await UI.conversar([
@@ -152,7 +152,7 @@ func _error() -> void:
 	_mesa(Vector3(-3, 0, .5), Vector3(2.6, .9, .9))
 	_mesa(Vector3(3, 0, .5), Vector3(2.6, .9, .9))
 	_actor("traje", Vector3(0, .8, -5), PI, 5)
-	_actor("civil", Vector3(-3, 0, 1.6), 0, 0)
+	_actor("acusado", Vector3(-3, 0, 1.6), 0, 0)
 	_actor("traje", Vector3(3, 0, 1.6), 0, 2)
 	for k in 7:
 		_actor("civil" if k % 3 else "policia", Vector3(-4.5 + k * 1.5, 0, 4.2), 0, 11 + k)

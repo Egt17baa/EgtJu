@@ -17,8 +17,10 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+## Sin GPU, dibujar solo los últimos fotogramas ahorra casi todo el tiempo (la lógica sigue corriendo).
 func _espera(n: int) -> void:
 	for i in n:
+		RenderingServer.render_loop_enabled = i >= n - 4
 		await get_tree().process_frame
 
 
@@ -32,7 +34,7 @@ func _nivel(f: String, c: String) -> void:
 	if f == "titulo":
 		UI.automatico = false
 		Juego.ir("titulo")
-		await get_tree().create_timer(3.0).timeout
+		await _espera(180)
 		await _foto(c + "/titulo.png")
 		UI.automatico = true
 		return
@@ -42,7 +44,7 @@ func _nivel(f: String, c: String) -> void:
 		UI.automatico = false
 		Juego.pruebas = {"camaras": 30}
 		Juego.ir(f)
-		await get_tree().create_timer(4.0).timeout
+		await _espera(240)
 		await _foto(c + "/%s.png" % f)
 		UI.automatico = true
 		return

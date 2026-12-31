@@ -1,35 +1,40 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 extends Nivel
-## Muestra de personajes y coches de cerca. Uso: xvfb-run godot --path juego pruebas/vitrina.tscn -- salida.png [noche]
+## Muestra de cerca. Uso: xvfb-run godot --path juego pruebas/vitrina.tscn -- salida.png gente|coches [noche]
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
-	ambientar(a.size() > 1, .002)
-	caja(Vector3(0, -.1, 0), Vector3(60, .2, 60), Recursos.tex(Color(.34, .335, .32), "losa", 2.4))
-	var k := 0
-	for r in ["policia", "asesino", "civil", "civil", "preso", "traje", "granjero"]:
-		var f := Figura.new()
-		f.vestir(r, 0 if k in [0, 1, 4, 6] else k * 3)
-		f.position = Vector3(-3 + k * 1.0, 0, 0)
-		f.rotation.y = PI + .35
-		add_child(f)
-		f.t = k * .4
-		for i in 20:
-			f.animar(.02, 1.6 if k % 2 else 0.0)
-		k += 1
-	for i in 3:
-		var c := Recursos.modelo("coche", {"pintura": [Color(.82, .84, .88), Color(.5, .05, .04), Color(.08, .16, .3)][i]})
-		c.position = Vector3(-4.5 + i * 4.3, 0, -5)
-		c.rotation.y = 2.4 if i != 1 else -.6
-		c.find_child("Sirena", true, false).visible = i == 0
-		c.find_child("Taxi", true, false).visible = i == 1
-		c.add_child(Recursos.sombra(2.5, 5.4, .8))
-		add_child(c)
+	var coches := a[1] == "coches"
+	ambientar(a.size() > 2, .002)
+	caja(Vector3(0, -.1, 0), Vector3(90, .2, 90), Recursos.tex(Color(.15, .15, .16), "asfalto") if coches else Recursos.tex(Color(.34, .335, .32), "losa"))
 	var cam := Camera3D.new()
 	add_child(cam)
-	cam.position = Vector3(0, 1.75, 5.2)
-	cam.fov = 52
-	cam.look_at(Vector3(0, 1.0, -1))
+	if coches:
+		for i in 4:
+			var c := Recursos.modelo("coche", {"carroceria": [Color(.8, .82, .85, 0), Color(.5, .05, .04), Color(.08, .16, .3), Color(.75, .74, .7)][i]})
+			c.position = [Vector3(-2.6, 0, 0), Vector3(2.4, 0, -.6), Vector3(-3.6, 0, -7), Vector3(3.6, 0, -7.4)][i]
+			c.rotation.y = [2.35, .75, -PI / 2, PI / 2 + .3][i]
+			c.find_child("Sirena", true, false).visible = i == 0
+			c.find_child("Taxi", true, false).visible = i == 3
+			c.add_child(Recursos.sombra(2.5, 5.4, .8))
+			add_child(c)
+		cam.position = Vector3(0, 1.75, 6.2)
+		cam.fov = 58
+		cam.look_at(Vector3(0, .6, -1))
+	else:
+		var k := 0
+		for r in ["preso", "detenido", "acusado", "granjero", "heroe", "asesino"]:
+			var f := Figura.new()
+			f.vestir(r, 0)
+			f.position = Vector3(-2.4 + k * .95, 0, 0)
+			f.rotation.y = [PI + .3, PI - .5, PI, PI + .2, PI - .4, PI + .4][k]
+			add_child(f)
+			for i in 20:
+				f.animar(.02, 0.0)
+			k += 1
+		cam.position = Vector3(0, 1.45, 2.9)
+		cam.fov = 50
+		cam.look_at(Vector3(0, 1.15, 0))
 	UI.negro.color.a = 0
 	for i in 8:
 		await get_tree().process_frame

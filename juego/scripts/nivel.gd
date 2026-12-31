@@ -8,6 +8,7 @@ const CELDA := 2.0
 var jugador: Jugador
 var noche := false
 var lluvia := false
+var ocaso := false
 var rejilla := AStarGrid2D.new()
 var bloques: Array[Rect2] = []   ## Huellas de paredes y edificios (minimapa).
 var estatico := StaticBody3D.new()
@@ -213,54 +214,50 @@ func altura(_p: Vector3) -> float:
 const CIELO := """
 shader_type sky;
 uniform float noche = 0.0;
-uniform float cubierto = 0.3;
-uniform float calido = 0.0;
-uniform sampler2D nubes : repeat_enable, filter_linear_mipmap;
+uniform float gris = 0.0;
+uniform float energia = 1.0;
+uniform sampler2D foto : filter_linear, repeat_enable, source_color;
 void sky(){
-	vec3 d = EYEDIR;
-	float h = max(d.y, 0.0);
-	vec3 cen = mix(mix(vec3(0.09,0.25,0.56), vec3(0.20,0.27,0.48), calido), vec3(0.008,0.012,0.032), noche);
-	vec3 hor = mix(mix(vec3(0.60,0.72,0.84), vec3(0.98,0.62,0.36), calido), vec3(0.115,0.075,0.085), noche);
-	vec3 c = mix(hor, cen, pow(h, 0.42));
-	float s = LIGHT0_ENABLED ? max(dot(d, LIGHT0_DIRECTION), 0.0) : 0.0;
-	if (noche < 0.5) c += vec3(1.0,0.80,0.52) * (pow(s, 900.0) * 6.0 + pow(s, 7.0) * 0.22);
-	else {
-		vec3 q = floor(d * 210.0);
-		float e = fract(sin(dot(q, vec3(12.98,78.23,37.7))) * 43758.5);
-		c += vec3(0.8,0.85,1.0) * step(0.9985, e) * smoothstep(0.15, 0.5, d.y) * 0.7;
-		c += vec3(0.85,0.90,1.0) * (smoothstep(0.9988, 0.9992, s) * 1.1 + pow(s, 60.0) * 0.10);
-	}
-	if (d.y > 0.0) {
-		vec2 p = d.xz / (d.y + 0.14) * 0.075;
-		float n = texture(nubes, p).r * 0.62 + texture(nubes, p * 3.1).g * 0.38;
-		float m = smoothstep(0.62 - cubierto * 0.4, 0.86 - cubierto * 0.35, n) * smoothstep(0.0, 0.2, d.y);
-		vec3 cl = mix(mix(vec3(0.97), vec3(1.0,0.78,0.60), calido) * (1.15 - 0.4 * n), vec3(0.075,0.06,0.075), noche);
-		c = mix(c, cl, m * 0.85);
-	}
+	vec3 c = min(texture(foto, SKY_COORDS).rgb, vec3(12.0)) * energia;
+	c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(0.85, 0.92, 1.0), gris);
+	// resplandor de la ciudad en el horizonte
+	c += noche * vec3(0.115, 0.080, 0.062) * exp(-max(EYEDIR.y, 0.0) * 6.0) * 0.5 + noche * vec3(0.006, 0.008, 0.016);
 	COLOR = c;
 }"""
+## Dirección hacia el sol medida en cada fotografía del cielo.
+const SOLES := {"dia": Vector3(-.375, .743, .554), "ocaso": Vector3(-.55, .3, .76), "noche": Vector3(-.45, .75, .48)}
 
 
 func ambientar(de_noche: bool, niebla := 0.0035) -> void:
 	noche = de_noche
 	Recursos.poner_noche(de_noche)
+	var momento := "noche" if de_noche else ("ocaso" if ocaso else "dia")
 	var sh := Shader.new()
 	sh.code = CIELO
 	var cielo := ShaderMaterial.new()
 	cielo.shader = sh
 	cielo.set_shader_parameter("noche", 1.0 if de_noche else 0.0)
-	cielo.set_shader_parameter("cubierto", 1.0 if lluvia else 0.35)
-	cielo.set_shader_parameter("nubes", load("res://texturas/nubes.png"))
+	cielo.set_shader_parameter("gris", .8 if lluvia else 0.0)
+	cielo.set_shader_parameter("energia", {"dia": 1.0, "ocaso": .8, "noche": .06}[momento])
+	cielo.set_shader_parameter("foto", load("res://texturas/cielo_%s.hdr" % momento))
 	var c := Sky.new()
 	c.sky_material = cielo
-	c.radiance_size = Sky.RADIANCE_SIZE_64
+	c.radiance_size = Sky.RADIANCE_SIZE_128
 	entorno.background_mode = Environment.BG_SKY
 	entorno.sky = c
-	entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	entorno.ambient_light_color = Color(.44, .47, .62) if de_noche else Color(.63, .7, .8)
-	entorno.ambient_light_energy = 2.1 if de_noche else 0.7
+	entorno.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	entorno.ambient_light_color = Color(.5, .5, .57) if de_noche else Color(.63, .7, .8)
+	entorno.ambient_light_sky_contribution = .15 if de_noche else 1.0
+	entorno.ambient_light_energy = 2.7 if de_noche else 1.0
+	entorno.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		entorno.ssao_enabled = true
+		entorno.ssao_radius = 1.6
+		entorno.ssao_intensity = 2.2
+		entorno.ssr_enabled = lluvia
+		entorno.ssr_max_steps = 48
 	entorno.tonemap_mode = Environment.TONE_MAPPER_ACES
-	entorno.tonemap_white = 5.0
+	entorno.tonemap_white = 6.0
 	entorno.glow_enabled = true
 	entorno.glow_intensity = 0.9 if de_noche else 0.35
 	entorno.glow_bloom = 0.04 if de_noche else 0.0
@@ -269,7 +266,7 @@ func ambientar(de_noche: bool, niebla := 0.0035) -> void:
 	entorno.adjustment_enabled = true
 	entorno.adjustment_contrast = 1.05
 	entorno.adjustment_saturation = 1.08
-	entorno.tonemap_exposure = 1.3 if de_noche else 1.5
+	entorno.tonemap_exposure = 1.35 if de_noche else (1.3 if ocaso else 1.9)
 	entorno.fog_enabled = true
 	entorno.fog_light_color = Color(.085, .07, .085) if de_noche else Color(.6, .65, .7)
 	entorno.fog_density = niebla
@@ -277,13 +274,13 @@ func ambientar(de_noche: bool, niebla := 0.0035) -> void:
 	var we := WorldEnvironment.new()
 	we.environment = entorno
 	add_child(we)
-	sol.rotation = Vector3(-0.75, 0.6, 0) if de_noche else Vector3(-0.85, -0.7, 0)
-	sol.light_color = Color(.62, .7, .95) if de_noche else Color(1, .92, .8)
-	sol.light_energy = 0.8 if de_noche else 2.9
+	sol.basis = Basis.looking_at(-(SOLES[momento] as Vector3).normalized())
+	sol.light_color = Color(.62, .7, .95) if de_noche else Color(1, .95, .88)
+	sol.light_energy = 0.7 if de_noche else 3.2
 	var movil := OS.has_feature("mobile")
 	sol.shadow_enabled = not (movil and de_noche)
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if movil else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sol.directional_shadow_max_distance = 45.0 if movil else 80.0
+	sol.directional_shadow_max_distance = 45.0 if movil else 90.0
 	add_child(sol)
 
 

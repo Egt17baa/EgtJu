@@ -39,7 +39,7 @@ func _historia() -> void:
 func _traidor(k: int) -> void:
 	var m := manzana_a(jugador.global_position, 2, 4) if k < 3 else COMISARIA
 	var r := acera(m)
-	actual = Npc.crear(self, "policia", r[2], 0 if k == 3 else 400 + k)
+	actual = Npc.crear(self, "policia", r[2], 0 if k == 3 else 400 + k % 2)
 	actual.ruta = r
 	actual.i_ruta = 3
 	actual.vel = 1.3

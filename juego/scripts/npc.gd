@@ -62,6 +62,18 @@ func vigilar(alc: float, ang: float, rap: float) -> Npc:
 	return self
 
 
+## Deja de contar como vigilante: ni cono, ni sospechas pendientes.
+func dejar_de_vigilar() -> void:
+	vigila = false
+	alerta = 0.0
+	investiga = Vector3.INF
+	aviso.text = ""
+	remove_from_group("vigilantes")
+	if cono:
+		cono.queue_free()
+		cono = null
+
+
 func frente() -> Vector3:
 	return -global_basis.z
 
