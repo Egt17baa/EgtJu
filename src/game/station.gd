@@ -145,7 +145,7 @@ func is_fighting() -> bool:
 	return not (session.is_over or session.is_waiting or session.is_crossing or session.enemies.is_empty())
 
 
-## Whoever stands there is being mended.
+## The player is being mended.
 func is_mending() -> bool:
 	return is_on and system() == &"repair" and is_fighting() and session.health.current < HealthModel.MAX
 
