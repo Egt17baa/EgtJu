@@ -440,6 +440,7 @@ func _setup(with_the_moon: bool = false) -> void:
 	_settings = Settings.data
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", RECORD_PATH.replace("%d", "%d_story") % OS.get_process_id())
 	_session = _main.get_node("World/GameSession")

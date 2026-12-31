@@ -1692,6 +1692,7 @@ func _start_app() -> void:
 func _instantiate() -> void:
 	# What it asks the first time has tests of its own.
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", _save_path)
 	_campaign = _main.get("campaign")

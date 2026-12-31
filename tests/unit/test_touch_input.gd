@@ -145,7 +145,7 @@ func test_by_default_it_is_as_in_0_2_0() -> void:
 	_drag(1, Vector2(640, 100), Vector2(660, 90))
 	var intent: PlayerIntent = touch.poll(TICK)
 	check_near(intent.move.x, 0.5, 0.0001, "the left half moves")
-	check(intent.look.is_equal_approx(Vector2(0.1, 0.05)), "the right half looks: %s" % intent.look)
+	check(intent.look.is_equal_approx(Vector2(0.08, 0.04)), "the right half looks: %s" % intent.look)
 	check(not intent.absorb and not intent.launch, "nothing by itself")
 	_release(0, LEFT)
 	_release(1, RIGHT)
@@ -198,7 +198,7 @@ func test_swapped_sides() -> void:
 	_drag(1, Vector2(500, 200), Vector2(520, 200))
 	var intent: PlayerIntent = touch.poll(TICK)
 	check_near(intent.move.y, 1.0, 0.001, "the right half moves")
-	check_near(intent.look.x, 0.1, 0.0001, "the left half looks")
+	check_near(intent.look.x, 0.08, 0.0001, "the left half looks")
 	touch.free()
 
 

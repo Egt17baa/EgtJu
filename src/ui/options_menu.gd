@@ -84,6 +84,21 @@ static func _slider_name(text: String, width: float) -> Label:
 	return title
 
 
+## Side by side, or the screen would not be tall enough.
+func _add_pair() -> HBoxContainer:
+	var pair: HBoxContainer = HBoxContainer.new()
+	pair.add_theme_constant_override(&"separation", GAP_OF_ROWS)
+	column.add_child(pair)
+	return pair
+
+
+func _share_row(left: NeonButton, right: NeonButton) -> void:
+	left.custom_minimum_size.x = 0.0
+	right.custom_minimum_size.x = 0.0
+	left.focus_neighbor_right = left.get_path_to(right)
+	right.focus_neighbor_left = right.get_path_to(left)
+
+
 ## One of two that share a row.
 func _add_half(pair: HBoxContainer, action: Callable) -> NeonButton:
 	var button: NeonButton = NeonButton.new()

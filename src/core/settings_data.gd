@@ -11,6 +11,13 @@ const MAX_SENSITIVITY: float = 3.0
 const DEFAULT_VOLUME: float = 0.8
 const MIN_BUTTON_SCALE: float = 0.8
 const MAX_BUTTON_SCALE: float = 1.5
+## In minutes; 0 is never.
+const BREAKS: Array[int] = [15, 30, 60, 0]
+## How wide the view is on a screen that is wide, in degrees.
+const VIEWS: Array[int] = [85, 95, 105]
+const DEFAULT_VIEW: int = 95
+const DEFAULT_BREAK: int = 30
+const COMFORT_BREAK: int = 15
 
 var quality: int = default_quality():
 	set(value):
@@ -68,6 +75,26 @@ var frame_limit: int = FramePace.DEFAULT:
 var auto_resolution: bool = default_auto_resolution()
 ## How the game runs, on the screen and in a file of theirs: see Meter.
 var meter: bool = false
+## A calmer picture, with the same game: see set_comfort(), which is what turns it on and off.
+var comfort: bool = false
+## They have read what the game may do to somebody.
+var notice_read: bool = false
+## After so many minutes of play, it says that a rest would be good. One of BREAKS.
+var break_minutes: int = DEFAULT_BREAK:
+	set(value):
+		if value in BREAKS:
+			break_minutes = value
+## One of VIEWS.
+var view_degrees: int = DEFAULT_VIEW:
+	set(value):
+		if value in VIEWS:
+			view_degrees = value
+## What they had before the comfort mode changed it.
+var flashes_before: bool = false
+var break_before: int = DEFAULT_BREAK:
+	set(value):
+		if value in BREAKS:
+			break_before = value
 
 
 static func default_quality() -> Quality:
@@ -85,6 +112,25 @@ static func quality_for(graphics: RenderingDevice.DeviceType, driver: String) ->
 
 static func default_auto_resolution() -> bool:
 	return not OS.has_feature("mobile") and default_quality() != Quality.HIGH
+
+
+## It changes two of the settings, which can still be changed on their own. When it is turned off, each one goes back to
+## what they had, unless they have changed it meanwhile.
+func set_comfort(is_on: bool) -> void:
+	if is_on == comfort:
+		return
+	comfort = is_on
+	if is_on:
+		flashes_before = reduce_flashes
+		break_before = break_minutes
+		reduce_flashes = true
+		if break_minutes != 0:
+			break_minutes = COMFORT_BREAK
+		return
+	if reduce_flashes:
+		reduce_flashes = flashes_before
+	if break_minutes == COMFORT_BREAK:
+		break_minutes = break_before
 
 
 ## Nothing but moving and launching, with one hand or with the two of them on the keys.
@@ -121,6 +167,12 @@ func to_dict() -> Dictionary:
 		"frame_limit": frame_limit,
 		"auto_resolution": auto_resolution,
 		"meter": meter,
+		"comfort": comfort,
+		"notice_read": notice_read,
+		"view_degrees": view_degrees,
+		"break_minutes": break_minutes,
+		"flashes_before": flashes_before,
+		"break_before": break_before,
 	}
 
 
@@ -141,7 +193,10 @@ static func from_dict(d: Dictionary) -> SettingsData:
 	var saved_limit: Variant = d.get("frame_limit")
 	if saved_limit is int:
 		data.frame_limit = saved_limit
-	for key: String in ["reduce_flashes", "hands_asked", "auto_launch", "swap_sides", "vibration",
+	for key: String in ["view_degrees", "break_minutes", "break_before"]:
+		if d.get(key) is int:
+			data.set(key, d[key])
+	for key: String in ["comfort", "notice_read", "flashes_before", "reduce_flashes", "hands_asked", "auto_launch", "swap_sides", "vibration",
 			"full_screen", "auto_resolution", "meter"]:
 		if d.get(key) is bool:
 			data.set(key, d[key])

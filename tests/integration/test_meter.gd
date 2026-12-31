@@ -254,6 +254,7 @@ func _setup(is_touch: bool = false, hands: int = SettingsData.Hands.BOTH, is_swa
 	Settings.data = SettingsData.new()
 	Settings.data.hands = hands
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	Settings.data.swap_sides = is_swapped
 	Settings.data.button_scale = SettingsData.MAX_BUTTON_SCALE
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()

@@ -60,11 +60,13 @@ func test_goes_through_a_dictionary() -> void:
 	var data: SettingsData = SettingsData.from_dict(
 			{"language": "en", "quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0,
 			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true, "vibration": true,
-			"difficulty": 4, "full_screen": false, "frame_limit": 0, "auto_resolution": false, "meter": true})
+			"difficulty": 4, "full_screen": false, "frame_limit": 0, "auto_resolution": false, "meter": true, "comfort": true,
+			"notice_read": true, "view_degrees": 105, "break_minutes": 0, "flashes_before": true, "break_before": 60})
 	check_eq(data.to_dict(), {"language": "en", "quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
 			"music_volume": 0.5, "voice_volume": 0.0, "hands": 2, "hands_asked": true, "auto_launch": true,
 			"button_scale": 1.5, "swap_sides": true, "vibration": true, "difficulty": 4,
-			"full_screen": false, "frame_limit": 0, "auto_resolution": false, "meter": true})
+			"full_screen": false, "frame_limit": 0, "auto_resolution": false, "meter": true, "comfort": true,
+			"notice_read": true, "view_degrees": 105, "break_minutes": 0, "flashes_before": true, "break_before": 60})
 	check(data.is_one_handed(), "the right one")
 	check_eq(SettingsData.from_dict(data.to_dict()).to_dict(), data.to_dict())
 
@@ -76,11 +78,39 @@ func test_nonsense_becomes_the_default() -> void:
 				{"quality": bad, "reduce_flashes": bad, "sensitivity": bad, "volume": bad,
 				"music_volume": bad, "voice_volume": bad, "hands": bad, "hands_asked": bad, "auto_launch": bad,
 				"button_scale": bad, "swap_sides": bad, "vibration": bad, "difficulty": bad,
-				"full_screen": bad, "frame_limit": bad, "auto_resolution": bad, "meter": bad})
+				"full_screen": bad, "frame_limit": bad, "auto_resolution": bad, "meter": bad, "comfort": bad,
+				"notice_read": bad, "view_degrees": bad, "break_minutes": bad, "flashes_before": bad, "break_before": bad})
 		check_eq(data.to_dict(), defaults, str(bad))
 	check_eq(SettingsData.from_dict({}).to_dict(), defaults)
 	check_eq(SettingsData.from_dict({"quality": 1.5}).to_dict(), defaults)
 	check_eq(SettingsData.from_dict({"reduce_flashes": 1, "hands": 4, "button_scale": 0.7, "difficulty": 5}).to_dict(), defaults)
+
+
+## It takes nothing away from who tries it.
+func test_the_comfort_mode_gives_back_what_they_had() -> void:
+	for reduced: bool in [false, true] as Array[bool]:
+		for minutes: int in SettingsData.BREAKS:
+			var data: SettingsData = SettingsData.from_dict({"reduce_flashes": reduced, "break_minutes": minutes, "sensitivity": 1.7})
+			var before: Dictionary = data.to_dict()
+			data.set_comfort(true)
+			check(data.comfort and data.reduce_flashes, "calm")
+			check_eq(data.break_minutes, 15 if minutes > 0 else 0, "sooner, unless they want none")
+			check_eq(data.sensitivity, 1.7, "their hand stays as it was")
+			data.set_comfort(true)
+			data = SettingsData.from_dict(data.to_dict())
+			data.set_comfort(false)
+			for key: String in ["comfort", "reduce_flashes", "break_minutes", "sensitivity", "view_degrees"] as Array[String]:
+				check_eq(data.to_dict()[key], before[key], "%s, with %d minutes" % [key, minutes])
+
+
+func test_what_they_change_during_the_comfort_mode_stays() -> void:
+	var data: SettingsData = SettingsData.from_dict({"reduce_flashes": true, "break_minutes": 30})
+	data.set_comfort(true)
+	data.reduce_flashes = false
+	data.break_minutes = 60
+	check(data.comfort, "each one can be changed by itself")
+	data.set_comfort(false)
+	check(not data.reduce_flashes and data.break_minutes == 60, "theirs")
 
 
 func test_setting_values_keeps_them_in_range() -> void:

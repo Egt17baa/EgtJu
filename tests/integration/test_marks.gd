@@ -642,6 +642,7 @@ func _setup(id: StringName, hands: int = SettingsData.Hands.BOTH, is_touch: bool
 	Settings.data = SettingsData.new()
 	Settings.data.hands = hands as SettingsData.Hands
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	Settings.data.auto_launch = auto_launch
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("uses_touch", is_touch)

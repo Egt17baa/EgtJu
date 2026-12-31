@@ -35,6 +35,7 @@ func configure(data: SettingsData) -> void:
 	if assist != null:
 		assist.is_one_handed = is_one_handed
 		assist.auto_launch = data.auto_launch
+		assist.is_calm = data.comfort
 
 
 ## Returns a new intent. Call it exactly once per physics tick.

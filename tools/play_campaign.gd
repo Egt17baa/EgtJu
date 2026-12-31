@@ -288,6 +288,10 @@ func _play_menu() -> void:
 	if not _keys.is_empty():
 		_press(_keys.pop_front())
 		return
+	var notice: NoticeMenu = _menu.get("_notice")
+	if notice.visible:
+		_pick(notice.buttons, notice.buttons.find(notice.normal_button), KEY_DOWN)
+		return
 	var question: HandsMenu = _menu.get("_hands")
 	if question.visible:
 		var answer: int = 0 if _hand == null else 1 if _hand.is_left else 2

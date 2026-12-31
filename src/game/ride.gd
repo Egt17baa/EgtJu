@@ -4,9 +4,11 @@ extends Errand
 ## take it through some circles of light in the air and it goes by itself into the place where it belongs, as they jump
 ## down. It cannot fall, nobody can fall from it, and what is solid is gone over.
 
-const CLIMB_SECONDS: float = 0.7
+const CLIMB_SECONDS: float = 1.0
 const CLIMB_HEIGHT: float = 1.6
-const HOP_SECONDS: float = 0.8
+## In the comfort mode, so many times slower.
+const CALM: float = 1.6
+const HOP_SECONDS: float = 1.0
 const HOP_HEIGHT: float = 1.2
 const SPEED: float = 10.0
 ## How high its lowest part goes, and more in the middle of the way.
@@ -66,14 +68,14 @@ func _act(delta: float) -> void:
 				_climb()
 		Phase.CLIMBING:
 			_floating.move(Vector3.ZERO, HEIGHT, NAN, delta)
-			var part: float = minf(_phase_time / CLIMB_SECONDS, 1.0)
+			var part: float = minf(_phase_time / (CLIMB_SECONDS * _calm()), 1.0)
 			_carry(_arc(_from, _seat(), CLIMB_HEIGHT, part), delta)
 			if part >= 1.0:
 				_ride()
 		Phase.RIDING:
 			_fly(delta)
 		Phase.HOPPING:
-			var part: float = minf(_phase_time / HOP_SECONDS, 1.0)
+			var part: float = minf(_phase_time / (HOP_SECONDS * _calm()), 1.0)
 			_dock()
 			_carry(_arc(_from, _land, HOP_HEIGHT, part), delta)
 			if part >= 1.0:
@@ -203,7 +205,7 @@ func _pass() -> void:
 
 ## By itself, to where it stays. True once it is there.
 func _dock() -> bool:
-	var seconds: float = _phase_time if _phase == Phase.HOPPING else HOP_SECONDS + _phase_time
+	var seconds: float = _phase_time if _phase == Phase.HOPPING else HOP_SECONDS * _calm() + _phase_time
 	var part: float = clampf(seconds / DOCK_SECONDS, 0.0, 1.0)
 	var to: Transform3D = (session.arena as Level).load_rest(_step["load"], _step["to"]) if session.arena is Level else Transform3D.IDENTITY
 	if to == Transform3D.IDENTITY:
@@ -237,7 +239,13 @@ func _carry(to: Vector3, delta: float) -> void:
 	player.global_position = to
 
 
+static func _calm() -> float:
+	return CALM if Settings.data.comfort else 1.0
+
+
 static func _arc(from: Vector3, to: Vector3, height: float, part: float) -> Vector3:
-	var at: Vector3 = from.lerp(to, smoothstep(0.0, 1.0, part))
-	at.y = lerpf(from.y, to.y, part) + 4.0 * height * part * (1.0 - part)
+	# Slow at both ends: whoever watches from behind does not feel a blow.
+	part = smoothstep(0.0, 1.0, part)
+	var at: Vector3 = from.lerp(to, part)
+	at.y += 4.0 * height * part * (1.0 - part)
 	return at
