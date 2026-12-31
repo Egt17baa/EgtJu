@@ -768,7 +768,7 @@ func test_every_text_fits() -> void:
 				for key: String in ["touch", "desktop", "one_finger", "keys_left", "keys_right", "keys"]:
 					await _check_goal_fits(mark["text"], DialogueScript.hint(mark, key), mark["barks"])
 		for key: String in ["", "back_", "home_"]:
-			if step["type"] in ([&"tow", &"tether", &"swarm", &"leap"] as Array[StringName]) and step.has(key + "text"):
+			if step["type"] in ([&"tow", &"hover", &"ride", &"tether", &"swarm", &"leap"] as Array[StringName]) and step.has(key + "text"):
 				await _check_goal_fits(step[key + "text"], step[key + "hint"], step.get("barks", []) as Array)
 		if step["type"] == &"truce":
 			await _check_goal_fits(step["text"], step["hint"], step["barks"])
@@ -857,7 +857,7 @@ func _play_until(condition: Callable, seen: Array[StringName]) -> void:
 				# Whoever has patience waits, and the other hits it as soon as they can.
 				if _is_violent and _rng.randf() < 0.1 and _campaign.truce.sentinel != null:
 					_campaign.truce.sentinel.hit(20.0, Vector3.ZERO)
-			&"marks", &"tow", &"tether", &"swarm", &"leap":
+			&"marks", &"tow", &"hover", &"ride", &"tether", &"swarm", &"leap":
 				if _rng.randf() < 0.05:
 					_finish_marks()
 	check(false, "stuck at %s" % _step())
@@ -876,7 +876,7 @@ func _check_alive() -> void:
 	else:
 		check(_campaign.cutscene.camera.current, "%s: camera of the story" % step)
 	check_eq(_campaign.truce.is_active(), _step_type() == &"truce", "%s: truce" % step)
-	var is_errand: bool = _step_type() in ([&"tow", &"tether", &"swarm", &"leap"] as Array[StringName]) \
+	var is_errand: bool = _step_type() in ([&"tow", &"hover", &"ride", &"tether", &"swarm", &"leap"] as Array[StringName]) \
 			or (_step_type() == &"marks" and not _campaign.model.current().has("strikes"))
 	check_eq(_campaign.errand() != null, is_errand, "%s: a walk" % step)
 	check_eq(_campaign.marks.is_active(), _step_type() == &"marks" and not is_errand, "%s: marks" % step)

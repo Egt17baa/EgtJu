@@ -11,7 +11,7 @@ signal changed
 signal finished
 
 ## The steps in which the player moves. In the rest nothing turns around them.
-const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat", &"truce", &"marks", &"tow", &"tether", &"swarm", &"leap"]
+const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat", &"truce", &"marks", &"tow", &"hover", &"ride", &"tether", &"swarm", &"leap"]
 ## The places where a lost fight goes on from their start, unless somebody waits for them further in.
 ## In the rest, from where the story was.
 const OPEN_PLACES: Array[StringName] = [&"dock", &"cargo_deck", &"reactor"]
@@ -47,7 +47,7 @@ var marks: Marks = Marks.new()
 var stroll: Stroll = Stroll.new()
 ## The player for each kind of step that is only walked. A walk is a step of marks without strikes.
 var errands: Dictionary[StringName, Errand] = {
-	&"walk": stroll, &"tow": Tow.new(), &"tether": Tether.new(), &"swarm": Bees.new(), &"leap": Leap.new(),
+	&"walk": stroll, &"tow": Tow.new(), &"hover": Hover.new(), &"ride": Ride.new(), &"tether": Tether.new(), &"swarm": Bees.new(), &"leap": Leap.new(),
 }
 var line_keeper: LineKeeper = LineKeeper.new()
 var pointer: ThingPointer = ThingPointer.new()
@@ -335,7 +335,7 @@ func _enter() -> void:
 			else:
 				stroll.play(step, _is_fresh)
 			_prepare_after(step)
-		&"tow", &"tether", &"swarm", &"leap":
+		&"tow", &"hover", &"ride", &"tether", &"swarm", &"leap":
 			errands[type].play(step, _is_fresh)
 			_prepare_after(step)
 		&"dialogue":
@@ -453,7 +453,7 @@ func _last_stand() -> Transform3D:
 			&"marks":
 				if session.is_at(past.get("level", model.story.chapter_level(model.chapter))):
 					place = past["marks"].back()["place"]
-			&"tow":
+			&"tow", &"hover", &"ride":
 				place = past["to"]
 			&"tether", &"swarm":
 				place = past["home"]
@@ -463,7 +463,7 @@ func _last_stand() -> Transform3D:
 			continue
 		var at: Vector3 = _spot(place)
 		if at.is_finite():
-			return Transform3D(start, _beside(at, start) if past["type"] == &"tow" else at)
+			return Transform3D(start, _beside(at, start) if past["type"] in [&"tow", &"hover", &"ride"] else at)
 	return Transform3D.IDENTITY
 
 

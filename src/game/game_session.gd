@@ -745,9 +745,22 @@ func _count_specials() -> Dictionary:
 
 func _targets() -> Array[Node3D]:
 	var targets: Array[Node3D] = []
+	var is_helped: bool = Settings.data.is_one_handed()
 	for enemy: Enemy in enemies:
-		targets.append(enemy.aim_node())
+		if not is_helped or hanging_over(enemy) == null:
+			targets.append(enemy.aim_node())
+	for one: HangingLoad in HangingLoad.active:
+		if one.session == self and enemies.any(one.is_ready_for):
+			targets.append(one.aim_node())
 	return targets
+
+
+## What hangs over an enemy, in sight and ready to be dropped on it, or null.
+func hanging_over(enemy: Enemy) -> HangingLoad:
+	for one: HangingLoad in HangingLoad.active:
+		if one.session == self and one.is_offered_to(enemy) and vortex.is_in_sight(CameraRig.aim_origin(player), one.aim_node()):
+			return one
+	return null
 
 
 func _on_launched(piece: Debris) -> void:
@@ -757,6 +770,9 @@ func _on_launched(piece: Debris) -> void:
 
 
 func _on_impacted(piece: Debris, target: Node3D, position: Vector3) -> void:
+	var hanging: HangingLoad = HangingLoad.of(target)
+	if hanging != null and not is_over:
+		hanging.drop()
 	var enemy: Enemy = Enemy.of(target)
 	if enemy == null or is_over:
 		return

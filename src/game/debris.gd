@@ -50,9 +50,9 @@ const MODELS: Array[PackedScene] = [preload("res://assets/polyhaven/debris.glb")
 const THINNEST: float = 0.25
 
 ## Not the player, who would crush pieces through a wall. The vortex shoves them.
-const LOOSE_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_DEBRIS
+const LOOSE_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_DEBRIS | MovingLoad.LAYER
 ## Launched pieces push the loose ones aside without being stopped by them.
-const LAUNCHED_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_TARGET
+const LAUNCHED_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_TARGET | MovingLoad.LAYER
 ## Contacts flatter than this against the scenery are grazes, not impacts. Any
 ## touch counts on a target.
 const GRAZE: float = 0.12
@@ -76,6 +76,8 @@ var state: State = State.LOOSE
 var mass_value: float = 0.0
 ## Only while it is LAUNCHED, and in the signal of its impact.
 var damage: float = 0.0
+## A zone of gravity has already made its blow heavier, in this flight.
+var is_pressed: bool = false
 ## For the vortex, which integrates the orbit by itself.
 var orbit_velocity: Vector3 = Vector3.ZERO
 var orbit_spin: Vector3 = Vector3.ZERO
@@ -200,6 +202,7 @@ func launch(from: Transform3D, direction: Vector3, launch_damage: float) -> void
 	_leave_orbit(from)
 	state = State.LAUNCHED
 	damage = launch_damage
+	is_pressed = false
 	collision_mask = LAUNCHED_MASK
 	continuous_cd = true
 	contact_monitor = true

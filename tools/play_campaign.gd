@@ -234,7 +234,7 @@ func _play() -> void:
 				_hand.never_launches = _auto_launch
 				_hand.post = Vector3.INF
 			_watch_player()
-		&"marks", &"tow", &"tether", &"swarm", &"leap":
+		&"marks", &"tow", &"hover", &"ride", &"tether", &"swarm", &"leap":
 			_set_idle(false)
 			_watch_player()
 

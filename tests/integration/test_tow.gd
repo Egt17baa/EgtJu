@@ -7,11 +7,9 @@ func _init() -> void:
 
 func test_with_one_finger() -> void:
 	await _play_whole(&"tow_container", Tow.new(), SettingsData.Hands.LEFT, true, 120.0)
-	await _play_whole(&"tow_engine_1", Tow.new(), SettingsData.Hands.RIGHT, true, 120.0)
 
 
 func test_with_keys() -> void:
-	await _play_whole(&"tow_engine_2", Tow.new(), SettingsData.Hands.RIGHT, false, 120.0)
 	await _play_whole(&"tow_container", Tow.new(), SettingsData.Hands.LEFT, false, 120.0)
 
 
@@ -73,7 +71,7 @@ func _flat_speed() -> float:
 
 ## The place says how it lies there, and it gets there turning, never in one go.
 func test_it_turns_into_its_place() -> void:
-	for id: StringName in [&"tow_container", &"tow_engine_1", &"tow_engine_2"] as Array[StringName]:
+	for id: StringName in [&"tow_container"] as Array[StringName]:
 		await _setup(id, Tow.new())
 		_errand.play(_step, true)
 		var load: Node3D = _level().tow_load(_step["load"])
@@ -141,7 +139,7 @@ func test_it_never_goes_over_them() -> void:
 
 
 func test_whoever_stands_still() -> void:
-	await _setup(&"tow_engine_1", Tow.new())
+	await _setup(&"tow_container", Tow.new())
 	await _hook()
 	await _stand(60.0)
 	check(_errand.is_active() and _hud.goal.is_finite(), "it waits")
@@ -152,7 +150,7 @@ func test_whoever_stands_still() -> void:
 
 
 func test_whoever_wanders_with_it() -> void:
-	for id: StringName in [&"tow_container", &"tow_engine_2"] as Array[StringName]:
+	for id: StringName in [&"tow_container"] as Array[StringName]:
 		await _setup(id, Tow.new())
 		await _hook()
 		var load: Node3D = _level().tow_load(_step["load"])

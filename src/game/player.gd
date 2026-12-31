@@ -41,6 +41,16 @@ var is_carried: bool = false:
 		if not value:
 			velocity = Vector3.ZERO
 			_walk = Vector3.ZERO
+## What a zone of gravity does to them. It lasts for one tick: whoever goes on doing it, says it in each one.
+## lift: the vertical speed that holds them up; NAN: nothing does. weight: times what they usually fall. burden: times
+## what they usually walk. grip: how soon they get to the speed that they want, from the usual one.
+var lift: float = NAN
+var weight: float = 1.0
+var burden: float = 1.0
+var grip: float = 1.0
+## The same, of something large that comes down on them: how fast it pushes them out, over the floor.
+var swept: Vector3 = Vector3.ZERO
+var _is_contact_seen: bool = true
 ## Where the player looks, in radians. Yaw 0 is -Z, and grows to the left.
 var look_yaw: float = 0.0
 var look_pitch: float = START_PITCH
@@ -83,18 +93,39 @@ func _physics_process(delta: float) -> void:
 
 	if is_carried:
 		_body.follow(velocity, look_yaw, look_pitch, intent.absorb, delta)
+		_show_contact()
+		_shed_field()
 		return
-	var wanted: Vector3 = wish() * minf(base_speed * speed_multiplier, minf(speed_limit, ground_limit))
+	var wanted: Vector3 = wish() * minf(base_speed * speed_multiplier, minf(speed_limit, ground_limit)) * burden
 	# What the pull adds must not add up from one tick to the next.
 	var was_free: bool = _is_free
-	_is_free = pull == Vector3.ZERO and drag == Vector3.ZERO and tide == Vector3.ZERO
+	_is_free = pull == Vector3.ZERO and drag == Vector3.ZERO and tide == Vector3.ZERO and swept == Vector3.ZERO
 	var before: Vector3 = Vector3(velocity.x, 0.0, velocity.z) if was_free and _is_free else _walk
-	_walk = before.move_toward(wanted, ACCELERATION * delta)
-	var ground: Vector3 = _walk + pull.limit_length(_walk.length() / 2.0) + drag + tide
-	velocity = Vector3(ground.x, velocity.y + get_gravity().y * delta, ground.z)
+	_walk = before.move_toward(wanted, ACCELERATION * grip * delta)
+	var ground: Vector3 = _walk + pull.limit_length(_walk.length() / 2.0) + drag + tide + swept
+	velocity = Vector3(ground.x, lift if is_finite(lift) else velocity.y + get_gravity().y * weight * delta, ground.z)
+	_shed_field()
 	move_and_slide()
+	_show_contact()
 	_give_way(delta)
 	_body.follow(velocity, look_yaw, look_pitch, intent.absorb, delta)
+
+
+## The zone that they are in says it again on the next tick, if they still are.
+func _shed_field() -> void:
+	lift = NAN
+	weight = 1.0
+	burden = 1.0
+	grip = 1.0
+	swept = Vector3.ZERO
+
+
+## In the air there is nothing under their feet.
+func _show_contact() -> void:
+	var is_seen: bool = is_on_floor() and not is_carried
+	if is_seen != _is_contact_seen:
+		_is_contact_seen = is_seen
+		_contact.scale = Vector3(CONTACT_SIZE.x, 1.0, CONTACT_SIZE.y) * (1.0 if is_seen else 0.01)
 
 
 ## Moves the player at once, without sweeping across the space in between.

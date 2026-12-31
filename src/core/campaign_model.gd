@@ -7,7 +7,7 @@ extends RefCounted
 ## one because it waits for as long as they want, right after a combat, and so is a truce. After
 ## the credits there is one more: what is left to see.
 const CHECKPOINT_TYPES: Array[StringName] = [&"combat", &"upgrade", &"choice", &"marks", &"ask", &"truce",
-		&"tow", &"tether", &"swarm", &"leap"]
+		&"tow", &"hover", &"ride", &"tether", &"swarm", &"leap"]
 ## Of the steps that ask something and remember the answer. A truce has no menu: what the
 ## player does in it is the answer.
 const QUESTION_TYPES: Array[StringName] = [&"ask", &"truce"]

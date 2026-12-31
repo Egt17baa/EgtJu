@@ -201,6 +201,18 @@ func leave() -> void:
 	session.spawner.weights = DebrisSpawner.WEIGHTS
 
 
+## Neither in a column nor under what hangs.
+func _is_clear_of_gravity(at: Vector3) -> bool:
+	return not GravityZone.active.any(func(zone: GravityZone) -> bool: return zone.flat_distance(at) < zone.radius + DOOR_RADIUS + 0.5) \
+			and not HangingLoad.active.any(func(one: HangingLoad) -> bool:
+				return Vector2(at.x - one.global_position.x, at.z - one.global_position.z).length() < HangingLoad.RADIUS + DOOR_RADIUS + 0.5)
+
+
+## If the generator and the first door of this place are already where they stay.
+func is_furnished() -> bool:
+	return not _is_door_due and crossing in [Crossing.NONE, Crossing.ARRIVING]
+
+
 ## The places of this run, in order.
 func open_places() -> Array[Dictionary]:
 	return places.filter(func(place: Dictionary) -> bool:
@@ -337,7 +349,8 @@ func _open_the_side_door() -> void:
 	var machine: Vector3 = station.generator.global_position
 	var spot: Vector3 = _choose_door(func(at: Vector3) -> bool:
 		return Vector2(at.x - door.position.x, at.z - door.position.z).length() >= SIDE_DOOR_DISTANCE \
-				and Vector2(at.x - machine.x, at.z - machine.z).length() >= Generator.RADIUS + DOOR_RADIUS + 0.5)
+				and Vector2(at.x - machine.x, at.z - machine.z).length() >= Generator.RADIUS + DOOR_RADIUS + 0.5 \
+				and _is_clear_of_gravity(at))
 	if spot.is_finite():
 		_open(side_door, _side_sign, spot, open_places()[ids.find(side_place)])
 

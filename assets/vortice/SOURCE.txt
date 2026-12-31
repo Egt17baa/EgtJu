@@ -2,6 +2,8 @@ Sounds and characters made for Vórtice, by its own code: tools/bake_audio.gd wr
 tools/synth, and tools/build_characters.py models, from those in tools/assetlib, the armour of VEGA-7, its glove, the
 sentinel, the drone, the hunter, the sniper, the escort, the Demoledor, the Guardian and
 the generator.
+Those who work in the hangar, places/hangar_crew.glb (robots, boxes and a crane), are modelled by its own code too:
+tools/blender/hangar_crew.py, run with Blender.
 And in ui, the letters of the title, drawn for Vórtice.
 The textures of the hangar, hull_* and deck_*, and those of the dock and the cargo deck, shell_*, hexes_* and coat_*, are
 also made by its own code: tools/assetlib/paint.py draws them.

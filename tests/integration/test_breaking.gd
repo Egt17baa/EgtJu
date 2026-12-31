@@ -171,15 +171,15 @@ func test_what_is_left_stays_and_costs_nothing() -> void:
 	_teardown()
 
 
-## Nobody trips over it, and no shot stops there.
+## Nobody trips over it, and no shot stops there. Only the place stops it, and what is towed, which shoves it.
 func test_nothing_of_it_is_in_the_way() -> void:
 	await _setup()
 	_kill(_spawn(&"walker", 0.0))
 	await _ticks(2)
 	for body: Node in _vfx.wreckage.find_children("*", "RigidBody3D", true, false):
 		check_eq((body as RigidBody3D).collision_layer, 0)
-		check_eq((body as RigidBody3D).collision_mask & (Level.LAYER_WORLD | Level.LAYER_BARRIER | 0),
-				(body as RigidBody3D).collision_mask, "and it meets only the place")
+		check_eq((body as RigidBody3D).collision_mask & (Level.LAYER_WORLD | Level.LAYER_BARRIER | MovingLoad.LAYER),
+				(body as RigidBody3D).collision_mask, "and it meets only the place and what is towed")
 	_teardown()
 
 

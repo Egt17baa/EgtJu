@@ -154,6 +154,16 @@ static func _take(path: String) -> Resource:
 	return taken
 
 
+## There is a fight in it, or it is over: for whoever works there.
+func be_alarmed(_is_on: bool) -> void:
+	pass
+
+
+## The zones of gravity that it has in a step of the story or, without one, in the endless mode: see GravityKeeper.
+func gravity(_step: StringName) -> Array[Dictionary]:
+	return []
+
+
 func player_start() -> Transform3D:
 	return start.transform
 
@@ -261,6 +271,22 @@ func tow_load(_id: StringName) -> Node3D:
 ## How something that is towed stays once it is at one of the points: its yaw, in radians. NAN if it does not matter.
 func tow_turn(_load: StringName, _to: StringName) -> float:
 	return NAN
+
+
+## Where the place itself keeps something at one of the points, for whoever leaves it there. Transform3D.IDENTITY if on its floor.
+func load_rest(_load: StringName, _to: StringName) -> Transform3D:
+	return Transform3D.IDENTITY
+
+
+## The cargo that hangs in the air in a step of the story or, without one, in the endless mode: where, on the floor, and how
+## it is turned. See HangingLoad.
+func hanging(_step: StringName) -> Array[Transform3D]:
+	return []
+
+
+## What is seen of one of those: its origin is on its floor, under its middle.
+func hanging_view() -> Node3D:
+	return Node3D.new()
 
 
 ## From a point of the floor to the nearest limit. Negative outside.

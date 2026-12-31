@@ -247,13 +247,13 @@
 				},
 				{
 					"id": "tow_engine_1",
-					"type": "tow",
+					"type": "hover",
 					"load": "engine",
 					"to": "engine_half",
 					"radius": 3.0,
-					"speed": 5.0,
-					"text": "Take the engine to the ship",
-					"hint": "Get close and pull it",
+					"via": ["hover_1", "hover_2"],
+					"text": "Float the engine across",
+					"hint": "It weighs nothing now: go from column to column",
 					"acts": [
 						{"at": "done", "act": "engine_half"}
 					],
@@ -278,13 +278,14 @@
 				},
 				{
 					"id": "tow_engine_2",
-					"type": "tow",
+					"type": "ride",
 					"load": "engine",
 					"to": "engine_to",
 					"radius": 3.0,
-					"speed": 5.0,
-					"text": "Take the engine to the ship",
-					"hint": "Get close and pull it",
+					"via": ["ride_1", "ride_2"],
+					"area": "hangar_south",
+					"text": "Fly the engine to the ship",
+					"hint": "Climb on and pass through the circles",
 					"acts": [
 						{"at": "done", "act": "engine_on"}
 					],

@@ -11,7 +11,7 @@ const NAMES: Dictionary[String, Dictionary] = {
 	"reactor": {"acts": ["light_out"]},
 	"outside": {"acts": ["speaker_on_seat", "bees_aboard"]},
 	"hangar": {
-		"points": ["hangar_start", "empty_pad", "board", "gate_02", "container_to", "engine_half", "engine_to", "line", "lane",
+		"points": ["hangar_start", "empty_pad", "board", "gate_02", "container_to", "engine_half", "engine_to", "hover_1", "hover_2", "ride_1", "ride_2", "line", "lane",
 			"lever", "limit", "line_home", "gate_00", "still_star", "ship"],
 		"loads": ["container", "engine"],
 		"areas": ["hangar_south"],
@@ -53,6 +53,11 @@ const STEPS: Dictionary[String, Dictionary] = {
 	"walk": {"marks": "marks", "hint": "text", "text?": "text", "order?": "id", "start?": "place", "speed?": "positive",
 		"watchers?": "watchers", "barks?": "barks", "acts?": "acts"},
 	"tow": {"load": "load", "to": "place", "radius": "positive", "speed?": "positive", "text": "text", "hint": "text",
+		"barks?": "barks", "acts?": "acts"},
+	# Something heavy that floats: carried through the air ahead of them, or with them on it.
+	"hover": {"load": "load", "via?": "places", "to": "place", "radius": "positive", "text": "text", "hint": "text",
+		"barks?": "barks", "acts?": "acts"},
+	"ride": {"load": "load", "via?": "places", "to": "place", "radius": "positive", "area?": "area", "text": "text", "hint": "text",
 		"barks?": "barks", "acts?": "acts"},
 	"tether": {"line": "place", "goal": "place", "limit": "place", "home": "place", "radius": "positive", "text": "text",
 		"back_text": "text", "hint": "text", "back_hint": "text", "barks?": "barks", "acts?": "acts"},
@@ -177,7 +182,7 @@ static func _moments_of(type: String, step: Dictionary) -> Array[String]:
 			moments.append("cleared")
 		"truce":
 			moments.append_array(["hit", "listen", "fire"] as Array[String])
-		"tow":
+		"tow", "hover", "ride":
 			moments.append_array(["hook", "half", "done"] as Array[String])
 		"tether":
 			moments.append_array(["line", "limit", "done"] as Array[String])

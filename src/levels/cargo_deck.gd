@@ -35,6 +35,14 @@ const GRATINGS: PackedVector3Array = [Vector3(12.9, 0.0, -20.0), Vector3(12.9, 0
 ## Where the two sentinels of a scene lie.
 const FALLEN: Array[Vector3] = [Vector3(5.2, 0.0, -21.2), Vector3(8.8, 0.0, -23.4)]
 
+## The gravity of the endless mode: see Hangar.
+const GRAVITY_ZONES: Array[Dictionary] = [
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(3.6, 0.0, 6.0), "radius": 2.2, "height": 6.0},
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(-1.0, 0.0, -14.4), "radius": 2.2, "height": 6.4, "on": 6.0, "off": 4.0},
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(8.6, 0.0, 18.0), "radius": 2.2, "height": 6.0, "on": 6.0, "off": 4.0, "from": 5.0},
+	{"kind": GravityField.Kind.HEAVY, "at": Vector3(6.2, 0.0, -0.4), "radius": 2.6, "height": 7.0},
+]
+
 
 func _ready() -> void:
 	bounds = AABB(Vector3(WEST, -1.0, -HALF_LENGTH), Vector3(EAST - WEST, 15.0, HALF_LENGTH * 2.0))
@@ -140,3 +148,9 @@ func begin_shot(id: StringName, ending: StringName) -> void:
 	if id == &"sentinels_down":
 		for at: Vector3 in FALLEN:
 			clear_floor(at, FALLEN_SIZE / 2.0)
+
+
+func gravity(step: StringName) -> Array[Dictionary]:
+	if step.is_empty():
+		return GRAVITY_ZONES
+	return []

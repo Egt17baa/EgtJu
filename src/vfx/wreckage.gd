@@ -54,6 +54,10 @@ const SINK_SECONDS: float = 2.0
 const SINK_DEPTH: float = 1.0
 ## Below this, it has fallen out of the place.
 const LOWEST: float = -20.0
+const MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | MovingLoad.LAYER
+## What lies still wakes up when something large is about to reach it: how near, besides its own size, and every how many ticks it is looked at.
+const WAKE_ROOM: float = 0.3
+const WAKE_TICKS: int = 3
 
 ## Set by the director.
 static var few_pieces: bool = false
@@ -119,6 +123,9 @@ func _physics_process(delta: float) -> void:
 	for piece: Piece in _pieces:
 		if piece.age != INF:
 			_follow(piece, delta)
+	if not MovingLoad.active.is_empty() and Engine.get_physics_frames() % WAKE_TICKS == 0:
+		for load: MovingLoad in MovingLoad.active:
+			_give_way(load)
 
 
 func _process(delta: float) -> void:
@@ -157,28 +164,11 @@ func throw(kind: StringName, at: Transform3D, push: Vector3, touch: Vector3 = Ve
 	if piece.age != INF and piece.speed.length() < SLOW:
 		_leave(piece)
 	var shape: Shape = _shapes[kind]
-	var grown: float = at.basis.get_scale().x
 	var place: Vector3 = at * shape.origin
-	piece.kind = kind
-	piece.age = 0.0
-	piece.still = 0.0
-	piece.touches = 0
 	piece.seed = randf()
 	piece.paint = paint
-	piece.is_let_go = false
-	piece.body.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
-	piece.box.size = shape.size * grown * FILL
-	piece.visual.mesh = shape.mesh
-	piece.visual.material_override = shape.material
-	piece.visual.scale = Vector3.ONE * grown
-	piece.visual.set_instance_shader_parameter(&"seed", piece.seed)
-	piece.visual.set_instance_shader_parameter(&"painted", paint)
+	_embody(piece, kind, Transform3D(at.basis.orthonormalized(), place), at.basis.get_scale().x)
 	piece.visual.set_instance_shader_parameter(&"heat", HEAT)
-	# In this order: while frozen, a new transform waits for the next step.
-	piece.body.freeze = false
-	piece.body.process_mode = Node.PROCESS_MODE_INHERIT
-	piece.body.global_transform = Transform3D(at.basis.orthonormalized(), place)
-	piece.body.reset_physics_interpolation()
 	var near: float = clampf(1.0 - place.distance_to(touch) / HIT_REACH, 0.0, 1.0) if touch.is_finite() else 0.4
 	var out: Vector3 = (place - at * Vector3(0, 0.7, 0)).normalized()
 	piece.speed = (out * randf_range(0.5, 1.0) + push.limit_length(1.0) * (0.5 + 1.1 * near)
@@ -186,8 +176,30 @@ func throw(kind: StringName, at: Transform3D, push: Vector3, touch: Vector3 = Ve
 	piece.body.linear_velocity = piece.speed
 	piece.body.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) \
 			* SPIN * WEIGHTS.get(kind, 1.0)
-	piece.body.show()
 	return piece.body
+
+
+## Its body becomes that kind, there. grown: how large it is, from the usual one.
+func _embody(piece: Piece, kind: StringName, at: Transform3D, grown: float) -> void:
+	var shape: Shape = _shapes[kind]
+	piece.kind = kind
+	piece.age = 0.0
+	piece.still = 0.0
+	piece.touches = 0
+	piece.is_let_go = false
+	piece.body.collision_mask = MASK
+	piece.box.size = shape.size * grown * FILL
+	piece.visual.mesh = shape.mesh
+	piece.visual.material_override = shape.material
+	piece.visual.scale = Vector3.ONE * grown
+	piece.visual.set_instance_shader_parameter(&"seed", piece.seed)
+	piece.visual.set_instance_shader_parameter(&"painted", piece.paint)
+	# In this order: while frozen, a new transform waits for the next step.
+	piece.body.freeze = false
+	piece.body.process_mode = Node.PROCESS_MODE_INHERIT
+	piece.body.global_transform = at
+	piece.body.reset_physics_interpolation()
+	piece.body.show()
 
 
 ## Leaves one there, as if it had always been.
@@ -292,7 +304,7 @@ func _lay_down(piece: Piece) -> void:
 		piece.is_let_go = true
 		piece.age = SECONDS - LET_GO_SECONDS
 		piece.still = 0.0
-		piece.body.collision_mask = Level.LAYER_WORLD
+		piece.body.collision_mask = Level.LAYER_WORLD | MovingLoad.LAYER
 		piece.body.sleeping = false
 		piece.body.linear_velocity += Vector3.DOWN
 
@@ -302,6 +314,35 @@ func _is_held(piece: Piece) -> bool:
 	_query.from = piece.body.global_position + Vector3.UP * 0.1
 	_query.to = piece.body.global_position + Vector3.DOWN * (piece.box.size.length() / 2.0 + HELD)
 	return not get_world_3d().direct_space_state.intersect_ray(_query).is_empty()
+
+
+func _give_way(load: MovingLoad) -> void:
+	for kind: StringName in _piles:
+		var pile: Pile = _piles[kind]
+		var room: float = WAKE_ROOM + _shapes[kind].size.length() / 2.0
+		for i: int in pile.used:
+			if pile.sunk[i] < 0.0 and load.keep_out(pile.places[i].origin, room) != pile.places[i].origin:
+				_wake(kind, pile, i)
+
+
+## One of those that lie still becomes a body again, right where it is.
+func _wake(kind: StringName, pile: Pile, i: int) -> void:
+	var piece: Piece = _choose()
+	if piece == null:
+		return
+	if piece.age != INF:
+		_leave(piece)
+	var at: Transform3D = pile.places[i]
+	var data: Color = pile.node.multimesh.get_instance_custom_data(i)
+	pile.sunk[i] = SINK_SECONDS
+	pile.node.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), at.origin))
+	piece.seed = data.r
+	piece.paint = data.g
+	_embody(piece, kind, at.orthonormalized(), at.basis.get_scale().x)
+	piece.visual.set_instance_shader_parameter(&"heat", 0.0)
+	piece.speed = Vector3.ZERO
+	piece.body.linear_velocity = Vector3.ZERO
+	piece.body.angular_velocity = Vector3.ZERO
 
 
 func _leave(piece: Piece, sinks: bool = false) -> void:
@@ -361,7 +402,7 @@ func _add_piece() -> Piece:
 	var piece: Piece = Piece.new()
 	piece.body = RigidBody3D.new()
 	piece.body.collision_layer = 0
-	piece.body.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+	piece.body.collision_mask = MASK
 	piece.body.mass = 5.0
 	piece.body.gravity_scale = FALL
 	piece.body.angular_damp = 1.2
