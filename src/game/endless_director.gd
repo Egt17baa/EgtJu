@@ -3,6 +3,7 @@ extends Node
 ## What the endless mode has besides its waves: the upgrades, which a run begins without, and
 ## the way through the ship. In each place there is a door, always open: whoever stands in its
 ## light goes on in the next place of PLACES that is open and, after the last one, round again.
+## While the generator of the place runs there is a second door, to another one: see Station.
 ## It listens to the session, which knows nothing about it.
 
 ## Somebody has the menu in front, or has just answered.
@@ -55,6 +56,8 @@ const DOOR_DISTANCE: float = 12.0
 const DOOR_NAME: String = "endless.door"
 const DOOR_ADVICE: String = "endless.door_note"
 const DOOR_NOTE_SECONDS: float = 4.0
+## At least so far from the first one.
+const SIDE_DOOR_DISTANCE: float = 7.0
 
 ## After the last enemy, so that its end is seen. The break is longer.
 const OFFER_SECONDS: float = 1.0
@@ -74,6 +77,15 @@ const EVENTS: Dictionary[StringName, Array] = {
 	&"rain": ["endless.rain", "endless.rain_note"],
 	&"swarm": ["endless.swarm", "endless.swarm_note"],
 }
+## What the generator of each place does, once in each run and place.
+const GENERATORS: Dictionary[StringName, Array] = {
+	&"defence": ["endless.defence", "endless.defence_note"],
+	&"supply": ["endless.supply", "endless.supply_note"],
+	&"weight": ["endless.weight", "endless.weight_note"],
+	&"repair": ["endless.repair", "endless.repair_note"],
+	&"pulse": ["endless.pulse", "endless.pulse_note"],
+}
+const GENERATOR_SECONDS: float = 4.0
 const BOSS_NAME: String = "endless.boss"
 const BOSS_ADVICE: String = "endless.boss_note"
 ## Once, when its last plate comes off.
@@ -93,6 +105,10 @@ var events: WaveEvents = WaveEvents.new()
 var curtain: ColorRect = ColorRect.new()
 ## Where one goes on to another place, and the name of that place over it.
 var door: GoalMark = GoalMark.new()
+## The second one, while the generator runs, and the place that it leads to.
+var side_door: GoalMark = GoalMark.new()
+var side_place: StringName = &""
+var station: Station = Station.new()
 ## Of the story. Without it, only what is no secret is open.
 var data: CampaignData
 ## PLACES, but for the tests.
@@ -110,10 +126,17 @@ var _time: float = 0.0
 var _frames: int = 0
 var _is_next_ready: bool = false
 var _sign: Label
-var _door_sign: Label3D = Label3D.new()
+var _door_sign: Label3D
+var _side_sign: Label3D
 ## As soon as the ground of the place is known.
 var _is_door_due: bool = false
-## The kinds of this run that have been told, and those that wait to be.
+## How far the second doors have taken the run from the order of PLACES.
+var _turned: int = 0
+## How many times the run has gone on to each place, besides where it began.
+var _visits: Dictionary[StringName, int] = {}
+## The places of this run whose generator has been told.
+var _explained: Array[StringName] = []
+## The kinds of this run that have been told, and what waits to be.
 var _met: Array[StringName] = []
 var _waiting: Array[StringName] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -128,13 +151,23 @@ func _ready() -> void:
 	events.session = session
 	add_child(events)
 	add_child(door)
-	_hang_the_sign()
+	add_child(side_door)
+	_door_sign = _create_sign()
+	_side_sign = _create_sign()
+	door.add_child(_door_sign)
+	side_door.add_child(_side_sign)
+	station.name = "Station"
+	station.session = session
+	station.events = events
+	add_child(station)
+	station.powered.connect(func(_place: StringName) -> void: _open_the_side_door())
+	station.unpowered.connect(func(_place: StringName) -> void: _close(side_door))
 	_hang_curtain()
 	session.wave_started.connect(_on_wave_started)
 	session.wave_cleared.connect(_on_wave_cleared)
 	session.enemy_spawned.connect(_on_enemy_spawned)
 	session.restarted.connect(_on_restarted)
-	session.place_changed.connect(_close_the_door)
+	session.place_changed.connect(_leave_the_place)
 	session.pause_changed.connect(func(paused: bool) -> void: menu.visible = session.is_held and not paused)
 
 
@@ -161,8 +194,9 @@ func begin() -> void:
 ## Nothing of the run remains: what comes next is something else, maybe the story.
 func leave() -> void:
 	_stop_crossing()
-	_close_the_door()
+	_leave_the_place()
 	stop = 0
+	_turned = 0
 	events.settle(1.0, 1.0)
 	session.spawner.weights = DebrisSpawner.WEIGHTS
 
@@ -175,7 +209,7 @@ func open_places() -> Array[Dictionary]:
 
 func place_at(at_stop: int) -> Dictionary:
 	var open: Array[Dictionary] = open_places()
-	return open[(first + at_stop) % open.size()]
+	return open[(first + _turned + at_stop) % open.size()]
 
 
 ## If the player cannot see nor do anything for a moment.
@@ -238,7 +272,7 @@ func _on_wave_started(_n: int) -> void:
 	var event: StringName = session.director.event
 	if session.is_endless and session.director.has_events and WaveDirector.is_boss_wave(session.director.wave):
 		hud.announce(BOSS_NAME, BOSS_ADVICE, EVENT_SECONDS)
-	elif session.is_endless and EVENTS.has(event):
+	elif session.is_endless and EVENTS.has(event) and not (event == &"blackout" and station.is_on):
 		hud.announce(EVENTS[event][0], EVENTS[event][1], EVENT_SECONDS)
 
 
@@ -246,8 +280,11 @@ func _on_wave_started(_n: int) -> void:
 func _tell() -> void:
 	if _waiting.is_empty() or session.is_over or hud.is_announcing():
 		return
-	var about: Array = MEETINGS[_waiting.pop_front()]
-	hud.announce(about[0], about[1], MEETING_SECONDS)
+	var what: StringName = _waiting.pop_front()
+	if GENERATORS.has(what):
+		hud.announce(GENERATORS[what][0], GENERATORS[what][1], GENERATOR_SECONDS)
+	else:
+		hud.announce(MEETINGS[what][0], MEETINGS[what][1], MEETING_SECONDS)
 
 
 func _on_wave_cleared(wave: int) -> void:
@@ -278,14 +315,43 @@ func _on_chosen(id: StringName) -> void:
 	changed.emit()
 
 
-## Far from the player, and by one of the ways in of the place.
+## By one of the ways in of the place, and never where that says no, if there is anywhere else.
 func _open_the_door() -> void:
-	_close_the_door()
+	_leave_the_place()
 	if open_places().size() < 2:
 		return
+	var spot: Vector3 = _choose_door(func(_at: Vector3) -> bool: return true)
+	if spot.is_finite():
+		_open(door, _door_sign, spot, place_at(stop + 1))
+
+
+## While the generator runs, to a place that the first one does not lead to.
+func _open_the_side_door() -> void:
+	var ids: Array[StringName] = []
+	for one: Dictionary in open_places():
+		ids.append(one["id"])
+	side_place = StationSystems.second_way(ids, place_at(stop)["id"], place_at(stop + 1)["id"], _rng.randf())
+	if side_place.is_empty() or not door.visible or crossing != Crossing.NONE:
+		return
+	var spot: Vector3 = _choose_door(func(at: Vector3) -> bool:
+		return Vector2(at.x - door.position.x, at.z - door.position.z).length() >= SIDE_DOOR_DISTANCE)
+	if spot.is_finite():
+		_open(side_door, _side_sign, spot, open_places()[ids.find(side_place)])
+
+
+## Loaded while they fight, so that going in takes nothing.
+func _open(mark: GoalMark, title: Label3D, spot: Vector3, to: Dictionary) -> void:
+	mark.present(spot, DOOR_RADIUS)
+	mark.position.y += session.arena.floor_height(spot)
+	title.text = to["name"]
+	Place.prepare(to["id"], true)
+
+
+## Far from the player, and by one of the ways in of the place. Vector3.INF if there is nowhere.
+func _choose_door(is_good: Callable) -> Vector3:
 	var from: Vector3 = session.player.global_position
 	var far: Callable = func(at: Vector3) -> float: return Vector2(at.x - from.x, at.z - from.z).length()
-	var is_far: Callable = func(at: Vector3) -> bool: return far.call(at) >= DOOR_DISTANCE
+	var is_far: Callable = func(at: Vector3) -> bool: return far.call(at) >= DOOR_DISTANCE and is_good.call(at)
 	var spots: Array[Vector3] = []
 	for way: Vector3 in session.arena.doors():
 		spots.append(session.ground().nearest(Vector3(way.x, 0.0, way.z)))
@@ -296,56 +362,79 @@ func _open_the_door() -> void:
 			if is_far.call(at):
 				spots.append(at)
 	if spots.is_empty():
-		return
+		return Vector3.INF
 	# Out of the way of the fight, which is in the middle: one of the half that is nearest to the edges.
 	var middle: Vector3 = Vector3.ZERO
 	for at: Vector3 in session.ground().free_places:
 		middle += at / session.ground().free_places.size()
 	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool:
 		return a.distance_squared_to(middle) > b.distance_squared_to(middle))
-	var spot: Vector3 = spots[_rng.randi() % ceili(spots.size() / 2.0)]
-	door.present(spot, DOOR_RADIUS)
-	door.position.y += session.arena.floor_height(spot)
-	# Loaded while they fight, so that going in takes nothing.
-	var next: Dictionary = place_at(stop + 1)
-	_door_sign.text = next["name"]
-	Place.prepare(next["id"], true)
+	return spots[_rng.randi() % ceili(spots.size() / 2.0)]
 
 
-func _close_the_door() -> void:
+## Neither its doors nor its station: the game goes somewhere else, or nowhere.
+func _leave_the_place() -> void:
 	_is_door_due = false
-	if door.visible:
-		door.stop()
-		hud.goal = Vector3.INF
+	station.leave()
+	_close(door)
+	_close(side_door)
+
+
+func _close(mark: GoalMark) -> void:
+	if mark.visible:
+		mark.stop()
+		if mark == door:
+			hud.goal = Vector3.INF
 
 
 ## It fills up while the player stands in it, and empties itself if they leave.
 func _watch_the_door(delta: float) -> void:
 	if _is_door_due and session.is_endless and session.is_place_ready():
 		_open_the_door()
+		if not session.is_waiting:
+			_settle_the_station()
 	if not door.visible or session.is_over or crossing != Crossing.NONE:
 		return
 	hud.goal = door.position + Vector3.UP * 1.5
-	var is_in: bool = door.covers(session.player.global_position) and _offer_in <= 0.0
-	var before: float = door.progress
-	var now: float = move_toward(before, 1.0 if is_in else 0.0, delta / DOOR_SECONDS)
-	if now != before:
-		door.progress = now
-	if now >= 1.0:
+	if _fill(door, delta):
+		_open_the_way()
+	elif side_door.visible and _fill(side_door, delta):
+		var ids: Array = open_places().map(func(one: Dictionary) -> StringName: return one["id"])
+		# From here on, the places come in order after that one.
+		_turned = posmod(ids.find(side_place) - first - stop - 1, ids.size())
 		_open_the_way()
 
 
-func _hang_the_sign() -> void:
-	_door_sign.font = NeonTheme.get_theme().default_font
-	_door_sign.font_size = 96
-	_door_sign.outline_size = 36
-	_door_sign.outline_modulate = Color(0.0, 0.12, 0.2, 0.95)
-	_door_sign.modulate = Color.WHITE
-	_door_sign.pixel_size = 0.009
-	_door_sign.uppercase = true
-	_door_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_door_sign.position = Vector3.UP * 3.4
-	door.add_child(_door_sign)
+## If the player has been in it for long enough.
+func _fill(mark: GoalMark, delta: float) -> bool:
+	var is_in: bool = mark.covers(session.player.global_position) and _offer_in <= 0.0
+	var before: float = mark.progress
+	var now: float = move_toward(before, 1.0 if is_in else 0.0, delta / DOOR_SECONDS)
+	if now != before:
+		mark.progress = now
+	return now >= 1.0
+
+
+## Its generator, out of the way of the door.
+func _settle_the_station() -> void:
+	station.settle(place_at(stop)["id"], door.position if door.visible else Vector3.INF)
+	if not station.place.is_empty() and station.place not in _explained:
+		_explained.append(station.place)
+		_waiting.append(station.system())
+
+
+func _create_sign() -> Label3D:
+	var title: Label3D = Label3D.new()
+	title.font = NeonTheme.get_theme().default_font
+	title.font_size = 96
+	title.outline_size = 36
+	title.outline_modulate = Color(0.0, 0.12, 0.2, 0.95)
+	title.modulate = Color.WHITE
+	title.pixel_size = 0.009
+	title.uppercase = true
+	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	title.position = Vector3.UP * 3.4
+	return title
 
 
 ## To the next place.
@@ -362,8 +451,10 @@ func _open_the_way() -> void:
 
 ## In the dark: everything is that of the next place.
 func _go_on() -> void:
-	_close_the_door()
+	_leave_the_place()
 	stop += 1
+	var id: StringName = place_at(stop)["id"]
+	_visits[id] = _visits.get(id, -1) + 1
 	# Whoever is left waits for them there.
 	var left: Array[StringName] = []
 	for enemy: Enemy in session.enemies:
@@ -371,7 +462,7 @@ func _go_on() -> void:
 			left.append(enemy.kind)
 	session.director.bring_back(left)
 	session.spawner.weights = DEBRIS[_visit() % DEBRIS.size()]
-	session.cross_to(place_at(stop)["id"])
+	session.cross_to(id)
 	_settle()
 	_is_next_ready = true
 	_time = 0.0
@@ -380,8 +471,7 @@ func _go_on() -> void:
 
 ## Which time it is that the run is in this place, from 0.
 func _visit() -> int:
-	@warning_ignore("integer_division")
-	return stop / open_places().size()
+	return _visits.get(place_at(stop)["id"], 0)
 
 
 ## Tells everybody how the place of now is.
@@ -393,7 +483,7 @@ func _settle() -> void:
 	session.arrivals.open_doors(session.arena.doors(), session.director.run_seed, _visit())
 	session.director.allowed.assign(place["kinds"])
 	session.director.suited = _suited(place)
-	_close_the_door()
+	_leave_the_place()
 	_is_door_due = true
 
 
@@ -450,6 +540,10 @@ func _on_restarted() -> void:
 	_offer_in = 0.0
 	_met.clear()
 	_waiting.clear()
+	_explained.clear()
+	_visits.clear()
+	_visits[place_at(0)["id"]] = 0
+	station.begin_run()
 	menu.close()
 	upgrades = UpgradeModel.new()
 	if session.is_endless:

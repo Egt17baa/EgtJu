@@ -18,6 +18,7 @@ const HOME_LEVEL: StringName = &"reactor"
 
 ## Set it before the scene enters the tree.
 var campaign_path: String = CampaignData.PATH
+var station_path: String = StationData.PATH
 var uses_touch: bool = OS.has_feature("mobile") or OS.get_cmdline_user_args().has(TOUCH_ARG)
 var bot_plays_story: bool = OS.get_cmdline_user_args().has(STORY_ARG)
 var mode: Mode = Mode.MENU
@@ -296,6 +297,10 @@ func _add_endless() -> void:
 	endless.menu.story = campaign.model.story
 	endless.data = campaign.data
 	endless.answers_alone = _input_source is BotInput
+	endless.station.memory.path = station_path
+	endless.station.memory.load_file()
+	if _input_source is BotInput:
+		(_input_source as BotInput).station = endless.station
 	_ui.add_child(endless.menu)
 	_ui.move_child(endless.menu, campaign.ui.get_index() + 1)
 	_ui.add_child(endless.curtain)

@@ -63,6 +63,9 @@ const HIGHEST: float = 40.0
 
 ## How fast whatever falls does it: less than 1 under low gravity. Of all of them.
 static var fall: float = 1.0
+## How fast they all move: less than 1 where everything of theirs weighs more. They do the rest
+## as always.
+static var pace: float = 1.0
 
 static var _glare_mesh: Mesh
 static var _beam_mesh: Mesh
@@ -113,6 +116,8 @@ var shot_speed: float = Projectile.SPEED
 var takes_aim: bool = false
 ## The piece that is hitting it now is a heavy one.
 var is_heavy_blow: bool = false
+## What is hitting it now finds no weak point, and tears nothing off.
+var is_plain_blow: bool = false
 ## Where the last hit pushed it.
 var last_push: Vector3 = Vector3.ZERO
 ## And where it met its metal: a point that is seen, and not one of the solid around it.
@@ -184,7 +189,7 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 				escort.stop_piece(is_heavy_blow, place, self)
 		deflected.emit(self, place)
 		return
-	var taken: float = _weigh(damage, from, place)
+	var taken: float = _weigh_plain(damage) if is_plain_blow else _weigh(damage, from, place)
 	if taken <= 0.0 and not _is_deflected:
 		return
 	_be_marked(damage, from, place)
@@ -268,8 +273,28 @@ func _weigh(damage: float, _from: Vector3, _at: Vector3) -> float:
 	return damage
 
 
+## What a plain blow takes away.
+func _weigh_plain(damage: float) -> float:
+	return damage
+
+
 func _react(_damage: float, _from: Vector3) -> void:
 	pass
+
+
+## Something throws it that way, in m/s.
+func be_pushed(push: Vector3) -> void:
+	velocity += push
+
+
+## move_and_slide(), at the pace of all of them.
+func _advance() -> void:
+	if pace == 1.0:
+		move_and_slide()
+		return
+	velocity = Vector3(velocity.x * pace, velocity.y, velocity.z * pace)
+	move_and_slide()
+	velocity = Vector3(velocity.x / pace, velocity.y, velocity.z / pace)
 
 
 func _die() -> void:

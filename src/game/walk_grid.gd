@@ -12,12 +12,17 @@ const MOST_CELLS: int = 9000
 const HEADROOM: float = 2.2
 const STEP: float = 0.2
 const SAMPLES: int = 16
+## Of what can_stand() looks at: how many cells further than what is taken, and the fewest free ones.
+const AROUND: float = 2.5
+const LEAST_AROUND: int = 8
 const NEIGHBORS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
 var clearance: float = 1.0
 ## The middle of every free cell, on the floor.
 var free_places: PackedVector3Array = []
 
+## The free places without anything of block(); empty while there is nothing.
+var _whole: PackedVector3Array = []
 ## Of the floor, by cell. Empty where all of it is flat.
 var _heights: Dictionary[Vector2i, float] = {}
 var _climb: float = 0.0
@@ -65,6 +70,56 @@ func keep_within(outline: PackedVector2Array) -> void:
 		else:
 			_astar.set_point_solid(_cell(place), true)
 	free_places = kept
+
+
+## Something that was not there stands on that point now: nobody walks through it, nor to where
+## it leaves no way. Until unblock().
+func block(at: Vector3, radius: float) -> void:
+	if _whole.is_empty():
+		_whole = free_places
+	for place: Vector3 in free_places:
+		if Vector2(place.x - at.x, place.z - at.z).length() < radius + clearance:
+			_astar.set_point_solid(_cell(place), true)
+	_keep_the_largest()
+
+
+## As it was before the first block().
+func unblock() -> void:
+	if _whole.is_empty():
+		return
+	free_places = _whole
+	_whole = []
+	for place: Vector3 in free_places:
+		_astar.set_point_solid(_cell(place), false)
+
+
+## If something that wide can stand on a free cell without cutting any way: what is left free
+## around it is all joined, there is some of it, and goes up or down no more than that.
+func can_stand(at: Vector3, radius: float, slope: float) -> bool:
+	var taken: float = (radius + clearance) / CELL
+	var around: Dictionary[Vector2i, bool] = {}
+	var reach: int = ceili(taken + AROUND)
+	for x: int in range(-reach, reach + 1):
+		for y: int in range(-reach, reach + 1):
+			var away: float = Vector2(x, y).length()
+			var cell: Vector2i = _cell(at) + Vector2i(x, y)
+			if away > taken + AROUND or not _is_free_cell(cell):
+				continue
+			if absf(_heights.get(cell, at.y) - at.y) > slope:
+				return false
+			if away >= taken:
+				around[cell] = true
+	if around.size() < LEAST_AROUND:
+		return false
+	var group: Array[Vector2i] = [around.keys()[0]]
+	around.erase(group[0])
+	var next: int = 0
+	while next < group.size():
+		for way: Vector2i in NEIGHBORS:
+			if around.erase(group[next] + way):
+				group.append(group[next] + way)
+		next += 1
+	return around.is_empty()
 
 
 func is_free(at: Vector3) -> bool:
@@ -147,6 +202,37 @@ func sees(from: Vector3, to: Vector3) -> bool:
 	_sight.from = from
 	_sight.to = to
 	return _space.intersect_ray(_sight).is_empty()
+
+
+## Of the free cells that are joined, only the ones of the largest group are left.
+func _keep_the_largest() -> void:
+	var largest: Dictionary[Vector2i, bool] = {}
+	var seen: Dictionary[Vector2i, bool] = {}
+	for place: Vector3 in free_places:
+		var first: Vector2i = _cell(place)
+		if seen.has(first) or not _is_free_cell(first):
+			continue
+		var group: Array[Vector2i] = [first]
+		seen[first] = true
+		var next: int = 0
+		while next < group.size():
+			for way: Vector2i in NEIGHBORS:
+				var other: Vector2i = group[next] + way
+				if not seen.has(other) and _is_free_cell(other):
+					seen[other] = true
+					group.append(other)
+			next += 1
+		if group.size() > largest.size():
+			largest.clear()
+			for cell: Vector2i in group:
+				largest[cell] = true
+	var kept: PackedVector3Array = []
+	for place: Vector3 in free_places:
+		var is_kept: bool = largest.has(_cell(place))
+		_astar.set_point_solid(_cell(place), not is_kept)
+		if is_kept:
+			kept.append(place)
+	free_places = kept
 
 
 ## height: of the floor at the first one.

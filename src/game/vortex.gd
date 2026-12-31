@@ -125,6 +125,15 @@ func try_shield() -> bool:
 	return true
 
 
+## Hands over the heaviest piece, still as it orbited: whoever asks for it has to move it from
+## then on. Null if there is none.
+func give_heaviest() -> Debris:
+	var piece: Debris = _find(model.give_heaviest())
+	if piece != null:
+		_forget(piece)
+	return piece
+
+
 ## Pieces in orbit thin out where they would cover the character or an enemy.
 func _clear_the_view() -> void:
 	# Without anything in orbit, nothing thins out.
