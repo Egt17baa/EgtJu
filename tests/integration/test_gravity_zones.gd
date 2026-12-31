@@ -209,6 +209,8 @@ func test_in_the_endless_mode() -> void:
 			for zone: GravityZone in GravityZone.active:
 				check(not endless.side_door.visible or zone.flat_distance(endless.side_door.position) > zone.radius + EndlessDirector.DOOR_RADIUS,
 						"%s: nor on the second door" % id)
+			for one: HangingLoad in HangingLoad.active:
+				check(not endless.call("_is_clear_of_gravity", one.global_position), "%s: nor under what hangs" % id)
 		check(seen >= 8, "%s: there are %d in 4 runs" % [id, seen])
 	_main.call("go_to_menu")
 	await _ticks(3)
