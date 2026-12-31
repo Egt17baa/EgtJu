@@ -17,8 +17,8 @@ const EPSILON: float = 0.000001
 
 ## What it sees now. One is enough: it is written again each time.
 class View:
-	## They go to another place.
-	var is_crossing: bool = false
+	## It is not the moment for anything else than going along.
+	var is_still: bool = false
 	## From 0, none, to 1, of the worst enemy out of sight. See danger().
 	var threat: float = 0.0
 	var is_blast_near: bool = false
@@ -61,7 +61,7 @@ func score(of: Wish, view: View) -> float:
 	var wishes: Dictionary = rules.of(&"wish")
 	if of == Wish.FOLLOW:
 		return wishes["follow"]
-	if view.is_crossing:
+	if view.is_still:
 		return 0.0
 	match of:
 		Wish.WARN:
@@ -178,6 +178,19 @@ func clear_of_aim(spot: Vector3) -> Vector3:
 	var gap: float = aim["gap"] + aim["slope"] * maxf(-spot.z, 0.0)
 	var line: float = aim["line"]
 	spot.x = maxf(spot.x, line + gap) if spot.x > line else minf(spot.x, line - gap)
+	return spot
+
+
+## The nearest one that does not cover the place where they have to go, seen from the camera.
+func clear_of_goal(spot: Vector3, goal: Vector3) -> Vector3:
+	var aim: Dictionary = rules.of(&"aim")
+	var eye: float = aim["eye"]
+	if not goal.is_finite() or goal.z >= spot.z or spot.z >= eye:
+		return spot
+	var line: float = aim["line"]
+	var over: float = line + (goal.x - line) * (eye - spot.z) / (eye - goal.z)
+	if absf(spot.x - over) < aim["goal"]:
+		spot.x = over + aim["goal"] * (1.0 if spot.x > line else -1.0)
 	return spot
 
 

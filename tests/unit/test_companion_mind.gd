@@ -31,8 +31,8 @@ func test_each_thing_has_its_moment() -> void:
 	check_eq(_mind.decide(_view), Wish.HIDE)
 	_view.threat = 1.0
 	check_eq(_mind.decide(_view), Wish.WARN, "a great danger for the player, before its own fear")
-	_view.is_crossing = true
-	check_eq(_mind.decide(_view), Wish.FOLLOW, "on the way to another place it stays with them")
+	_view.is_still = true
+	check_eq(_mind.decide(_view), Wish.FOLLOW, "when it is not the moment it only goes along")
 
 
 func test_it_does_not_change_its_mind_for_little() -> void:
@@ -130,3 +130,18 @@ func test_it_warns_from_that_side() -> void:
 	check(_mind.warn_spot(Vector3(-1.0, 0.0, 0.3)).x < 0.0, "from the left")
 	var blast: Vector3 = Vector3(-0.5, 0.0, -1.0).normalized()
 	check(_mind.hide_spot(blast).z > 0.0, "with the player in between")
+
+
+func test_it_does_not_cover_where_they_have_to_go() -> void:
+	var eye: Vector3 = Vector3(CameraRig.SHOULDER, 0.0, CameraRig.DISTANCE)
+	for bond: int in 2:
+		var spot: Vector3 = _mind.follow_spot()
+		for turn: int in 72:
+			var goal: Vector3 = Vector3(0.0, 1.5, -12.0).rotated(Vector3.UP, TAU * turn / 72.0)
+			var free: Vector3 = _mind.clear_of_goal(spot, goal)
+			check(free.x <= spot.x, "outwards")
+			if goal.z < free.z:
+				var over: Vector3 = eye.lerp(goal, (eye.z - free.z) / (eye.z - goal.z))
+				check(absf(over.x - free.x) > 0.65, "%s for %s" % [free, goal])
+		check_eq(_mind.clear_of_goal(spot, Vector3.INF), spot)
+		_mind.memory.grow(1.0)
