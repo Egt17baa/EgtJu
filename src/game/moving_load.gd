@@ -58,10 +58,11 @@ func go(to: Transform3D) -> void:
 		_watch(piece)
 
 
-## As far that way as what is solid lets it, sliding along it. What is left of the way does not add up.
+## As far that way as what is solid lets it, sliding along it. What is left of the way does not add up. The limits that
+## are not seen, over what players must not climb, are not for it.
 func fly(way: Vector3) -> void:
 	const TIMES: int = 3
-	collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER
+	collision_mask = Level.LAYER_WORLD | LAYER
 	for i: int in TIMES:
 		var hit: KinematicCollision3D = move_and_collide(way, false, 0.02)
 		if hit == null:

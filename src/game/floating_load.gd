@@ -11,10 +11,11 @@ const TURN_RATE: float = 2.2
 const SWAY: float = 0.018
 const BOB: float = 0.16
 ## What it cannot go through makes it go up, this far at most, over how it goes; so long after it, down again. Held for
-## longer than BLOCKED_MOST it goes through: nothing of the story waits for it.
+## longer than BLOCKED_MOST it goes through, for THROUGH_SECONDS: nothing of the story waits for it.
 const OVER: float = 5.0
 const OVER_RATE: float = 4.0
-const BLOCKED_MOST: float = 5.0
+const BLOCKED_MOST: float = 3.0
+const THROUGH_SECONDS: float = 2.5
 
 ## What is seen, whose origin is on its floor and under its middle.
 var view: Node3D
@@ -27,6 +28,7 @@ var _yaw: float = 0.0
 var _time: float = 0.0
 var _over: float = 0.0
 var _blocked: float = 0.0
+var _through: float = 0.0
 
 
 func _init(what: Node3D, of_box: AABB, place: Node) -> void:
@@ -54,7 +56,11 @@ func move(wanted: Vector3, up: float, faces: float, delta: float) -> void:
 	var before: Vector3 = body.global_position
 	body.global_basis = turned
 	var way: Vector3 = velocity * delta + Vector3.UP * (height - before.y)
+	_through = maxf(_through - delta, 0.0)
 	if _blocked > BLOCKED_MOST:
+		_blocked = 0.0
+		_through = THROUGH_SECONDS
+	if _through > 0.0:
 		body.go(Transform3D(turned, before + way))
 	else:
 		body.fly(way)

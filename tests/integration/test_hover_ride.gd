@@ -115,6 +115,55 @@ func test_nobody_falls_nor_gets_lost_on_it() -> void:
 	_is_plain = true
 
 
+## Straight to each circle, over the ships and whatever there is, as anybody would: what is not seen does not stop it.
+func test_straight_over_the_ships() -> void:
+	_is_plain = false
+	for first: Vector3 in [Vector3(-14, 0, 2.5), Vector3(-19, 0, 14), Vector3(15, 0, 18)] as Array[Vector3]:
+		await _setup(&"tow_engine_2", Ride.new())
+		var ride: Ride = _errand as Ride
+		_errand.play(_step, true)
+		_player.teleport(Vector3(1, 0, 5.5))
+		await _until(ride.is_riding, 200)
+		var ticks: int = 0
+		var ways: Array = ride.get("_ways")
+		while ride.is_riding() and ticks < 900:
+			var aim: Vector3 = first if ticks < 240 else ways[ride.get("_index")]
+			_player.look_yaw = Assist.angles_to(_player.global_position, aim).x
+			_walk(Vector2.UP)
+			await _ticks(1)
+			ticks += 1
+		check(not ride.is_riding(), "by %s: in the ship in %d ticks, or at %s" % [first, ticks, _player.global_position])
+		_walk(Vector2.ZERO)
+		_errand.stop()
+		_teardown()
+	_is_plain = true
+
+
+## If something is in its way for good, it goes through it in the end, and not only for a tick.
+func test_nothing_holds_it_for_ever() -> void:
+	await _setup(&"tow_engine_2", Ride.new())
+	var wall: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(1, 40, 40)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.collision_layer = Level.LAYER_WORLD
+	wall.position = Vector3(8, 0, 0)
+	_session.arena.add_child(wall)
+	var thing: Node3D = Node3D.new()
+	_session.arena.add_child(thing)
+	var load: FloatingLoad = FloatingLoad.new(thing, AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2)), _session.arena)
+	for i: int in 540:
+		load.move(Vector3(6, 0, 0), 3.0, NAN, 1.0 / 60.0)
+		await _ticks(1)
+	check(thing.global_position.x > 10.0, "past it: %s" % thing.global_position)
+	load.free_body()
+	thing.free()
+	wall.free()
+	_teardown()
+
+
 func test_left_at_any_moment() -> void:
 	await _setup(&"tow_engine_1", Hover.new())
 	await _stop_anywhere(5, 420)
