@@ -120,6 +120,7 @@ const GRAVITY_ZONES: Array[Dictionary] = [
 	{"kind": GravityField.Kind.ZERO, "at": Vector3(1.0, 0.0, -21.0), "radius": 5.0, "height": 5.0},
 ]
 
+var crew: HangarCrew = HangarCrew.new()
 var _is_story: bool = false
 var _acts: PlaceActs = PlaceActs.new()
 var _things: Dictionary[StringName, Node3D] = {}
@@ -148,6 +149,7 @@ func _ready() -> void:
 	_add_lights()
 	_add_outside()
 	_add_life()
+	add_child(crew)
 	_add_floor_and_limits()
 	_add_solids_of_model()
 	# The one of the model is higher than the invisible walls: scrap would stay on them.
@@ -172,6 +174,12 @@ func _add_lights() -> void:
 func apply_quality(quality: SettingsData.Quality) -> void:
 	super(quality)
 	look.set_value(&"polish", POLISH if quality == SettingsData.Quality.HIGH else 0.0)
+	crew.visible = quality != SettingsData.Quality.LOW
+	crew.set_process(crew.visible)
+
+
+func be_alarmed(is_on: bool) -> void:
+	crew.is_alarmed = is_on
 
 
 func _add_life() -> void:
@@ -265,7 +273,10 @@ func gravity(step: StringName) -> Array[Dictionary]:
 		return GRAVITY_ZONES
 	if step not in STORY_STEPS:
 		return []
-	return STORY_LIFTS + FIGHT_ZONES if STORY_STEPS.find(step) >= STORY_STEPS.find(&"hangar_2") else STORY_LIFTS
+	var zones: Array[Dictionary] = STORY_LIFTS.duplicate()
+	if STORY_STEPS.find(step) >= STORY_STEPS.find(&"hangar_2"):
+		zones.append_array(FIGHT_ZONES)
+	return zones
 
 
 func hanging(step: StringName) -> Array[Transform3D]:

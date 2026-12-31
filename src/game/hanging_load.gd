@@ -63,8 +63,8 @@ func _ready() -> void:
 	# Violet, as all that lifts; its floor tells where it comes down.
 	_beam = GravityZone.beam(GravityField.Kind.LIFT, BEAM, HEIGHT + 0.6)
 	_beam[1].scale = Vector3(RADIUS, 1.0, RADIUS) * 2.3
+	_beam[1].set_instance_shader_parameter(&"edge", GravityZone.EDGES[GravityField.Kind.HEAVY])
 	for part: MeshInstance3D in _beam:
-		part.set_instance_shader_parameter(&"edge", GravityZone.EDGES[GravityField.Kind.HEAVY])
 		add_child(part)
 	_time = GravityField.own_height(get_instance_id(), 0.0, 6.0)
 	_pose(0.0)

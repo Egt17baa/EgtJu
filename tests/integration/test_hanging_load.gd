@@ -66,6 +66,8 @@ func test_the_hall_has_them_in_its_steps() -> void:
 	check_eq(_level().hanging(&"").size(), 3)
 	check_eq(_level().hanging(&"hangar_line").size(), 0, "nothing hangs where the story is dark")
 	check_eq(_level().gravity(&"hangar_line").size(), 0)
+	check_eq(_level().gravity(&"hangar_1").size(), 3)
+	check_eq(_level().gravity(&"hangar_2").size(), 5)
 	for step: StringName in [&"hangar_1", &"hangar_2", &""] as Array[StringName]:
 		for zone: Dictionary in _level().gravity(step):
 			var at: Vector3 = zone["at"]

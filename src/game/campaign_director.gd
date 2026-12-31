@@ -463,7 +463,7 @@ func _last_stand() -> Transform3D:
 			continue
 		var at: Vector3 = _spot(place)
 		if at.is_finite():
-			return Transform3D(start, _beside(at, start) if past["type"] == &"tow" else at)
+			return Transform3D(start, _beside(at, start) if past["type"] in [&"tow", &"hover", &"ride"] else at)
 	return Transform3D.IDENTITY
 
 

@@ -33,6 +33,8 @@ func _exit_tree() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if session.arena is Level:
+		(session.arena as Level).be_alarmed(not session.enemies.is_empty())
 	var step: StringName = &""
 	if campaign != null and campaign.is_active():
 		step = campaign.model.current().get("id", &"")

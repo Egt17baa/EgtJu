@@ -156,6 +156,8 @@ func _fly(delta: float) -> void:
 	var faces: float = atan2(_floating.velocity.x, _floating.velocity.z) if _floating.velocity.length() > 1.5 else NAN
 	_floating.move(wanted, HEIGHT, faces, delta)
 	_carry(_seat(), delta)
+	# They stand on it.
+	player.velocity = Vector3.ZERO
 	session.rumble = RUMBLE * clampf(_floating.velocity.length() / SPEED, 0.0, 1.0)
 	if _apart(at, way) <= (_step["radius"] as float):
 		_pass()

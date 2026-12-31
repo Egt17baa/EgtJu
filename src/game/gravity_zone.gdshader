@@ -53,12 +53,13 @@ void fragment() {
 	float light = lines(vec2(UV.x, up * 1.6), kind > 1.5 ? 26.0 : 34.0, way);
 	// Softer to its sides, as a volume would be.
 	float facing = abs(dot(NORMAL, VIEW));
-	float body = mix(0.34, 0.10, facing) * mix(1.0, 0.35, up);
+	float side = smoothstep(0.0, 0.45, facing);
+	float body = 0.30 * side * mix(1.0, 0.3, up);
 	float fade = kind > 1.5 ? smoothstep(0.0, 0.35, up) * smoothstep(1.0, 0.9, up) + 0.5 * (1.0 - up) : smoothstep(1.0, 0.55, up);
 	// Before it lets go, it goes pale and comes back, slowly; before it starts, a hint of it.
 	float told = state.z > 0.5 ? 1.0 - 0.55 * state.y * (0.5 + 0.5 * sin(state.w * 9.0)) : 0.0;
 	float power = max(state.x * told, 0.22 * state.y * (1.0 - state.z));
 	ALBEDO = mix(color, mix(edge, vec3(1.0), 0.3), light * 0.85);
-	ALPHA = clamp((body + light * 0.55) * fade * power, 0.0, 0.85);
+	ALPHA = clamp((body + light * 0.6 * mix(0.35, 1.0, side)) * fade * power, 0.0, 0.85);
 }
 #endif

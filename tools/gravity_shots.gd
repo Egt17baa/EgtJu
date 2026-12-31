@@ -78,6 +78,7 @@ func _take_all() -> void:
 		bot.vortex = _main.get_node("World/Vortex")
 		bot.session = _session
 		bot.hud = _main.get_node("UI/Hud")
+		bot.is_touch = _args.has("--touch")
 		add_child(bot)
 	var times: Array[int] = []
 	for at: String in (_args.get("--at", "60") as String).split(","):

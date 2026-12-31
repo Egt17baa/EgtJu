@@ -154,6 +154,11 @@ static func _take(path: String) -> Resource:
 	return taken
 
 
+## There is a fight in it, or it is over: for whoever works there.
+func be_alarmed(_is_on: bool) -> void:
+	pass
+
+
 ## The zones of gravity that it has in a step of the story or, without one, in the endless mode: see GravityKeeper.
 func gravity(_step: StringName) -> Array[Dictionary]:
 	return []

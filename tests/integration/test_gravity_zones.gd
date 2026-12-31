@@ -179,3 +179,40 @@ func test_nothing_is_left() -> void:
 		check(not is_instance_valid(walker) or not walker.is_held(), "%s: nobody is held" % way)
 		_session.clear_enemies()
 		_teardown()
+
+
+## In the endless mode they leave free the generator and the doors, and a run that is tried again has them again.
+func test_in_the_endless_mode() -> void:
+	_is_plain = false
+	await _setup(&"tow_container", Tow.new())
+	var endless: EndlessDirector = _main.get("endless")
+	EndlessDirector.starts_anywhere = false
+	for id: StringName in [&"hangar", &"cargo_deck"] as Array[StringName]:
+		var its_own: Array[Dictionary] = endless.places.filter(func(one: Dictionary) -> bool: return one["id"] == id)
+		endless.places = its_own + endless.places.filter(func(one: Dictionary) -> bool: return one["id"] != id)
+		var seen: int = 0
+		for run: int in 4:
+			_main.call("start_endless")
+			_session.is_harmless = true
+			await _until(func() -> bool: return not endless.station.place.is_empty() and endless.door.visible and endless.crossing == EndlessDirector.Crossing.NONE, 600)
+			await _ticks(3)
+			var machine: Vector3 = endless.station.generator.global_position
+			seen += GravityZone.active.size()
+			for zone: GravityZone in GravityZone.active:
+				check(zone.flat_distance(machine) > zone.radius + Generator.RADIUS, "%s: away from the generator" % id)
+				check(zone.flat_distance(endless.door.position) > zone.radius + EndlessDirector.DOOR_RADIUS, "%s: and from the door" % id)
+				check(zone.flat_distance(_player.global_position) > zone.radius + 3.0, "%s: nobody appears in one" % id)
+			for one: HangingLoad in HangingLoad.active:
+				check(one.global_position.distance_to(machine) > HangingLoad.RADIUS + Generator.RADIUS, "%s: nor does anything hang over it" % id)
+			endless.station.grid.feed(id, 1000.0)
+			await _ticks(5)
+			for zone: GravityZone in GravityZone.active:
+				check(not endless.side_door.visible or zone.flat_distance(endless.side_door.position) > zone.radius + EndlessDirector.DOOR_RADIUS,
+						"%s: nor on the second door" % id)
+		check(seen >= 8, "%s: there are %d in 4 runs" % [id, seen])
+	_main.call("go_to_menu")
+	await _ticks(3)
+	check_eq(GravityZone.active.size() + HangingLoad.active.size(), 0, "nothing in the menu")
+	EndlessDirector.starts_anywhere = true
+	_teardown()
+	_is_plain = true
