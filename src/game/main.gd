@@ -303,6 +303,7 @@ func _add_endless() -> void:
 	endless.station.memory.path = station_path
 	endless.station.memory.load_file()
 	_assist.station = endless.station
+	_hud.station = endless.station
 	if _input_source is BotInput:
 		(_input_source as BotInput).station = endless.station
 	_ui.add_child(endless.menu)

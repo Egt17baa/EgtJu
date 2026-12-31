@@ -44,6 +44,8 @@ const WITNESSES: int = 14
 const SUPPLY_HEIGHT: float = 9.0
 const LIGHT_KINDS: Array[Debris.Kind] = [Debris.Kind.CRATE, Debris.Kind.SCRAP]
 const HEAVY_KINDS: Array[Debris.Kind] = [Debris.Kind.CARGO, Debris.Kind.CAR]
+## Of what the vortex holds, so much is plenty for the generator: it is worth the way.
+const PLENTY: float = 0.5
 
 var session: GameSession
 ## Of the endless mode: a blackout is one of them.
@@ -146,6 +148,11 @@ func is_fighting() -> bool:
 ## Whoever stands there is being mended.
 func is_mending() -> bool:
 	return is_on and system() == &"repair" and is_fighting() and session.health.current < HealthModel.MAX
+
+
+## It lacks charge, and the player carries plenty of it.
+func is_hungry() -> bool:
+	return not place.is_empty() and not is_on and is_fighting() and session.vortex.model.load_ratio() >= PLENTY
 
 
 ## The generator is taking what the player carries, one piece after another.

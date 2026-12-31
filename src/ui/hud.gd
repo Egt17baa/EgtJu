@@ -42,6 +42,9 @@ const ENEMY_RADIUS: float = 225.0
 const ARROW_REACH: float = 51.0
 ## How much larger the arrow of one that has just come is.
 const NEW_ARROW: float = 1.3
+## Of the sign of the generator: its radius, and the bolt in it, for a radius of one.
+const SIGN_REACH: float = 24.0
+const BOLT: PackedVector2Array = [Vector2(0.2, -0.65), Vector2(-0.42, 0.1), Vector2(-0.04, 0.1), Vector2(-0.2, 0.65), Vector2(0.42, -0.1), Vector2(0.04, -0.1)]
 const HURT_SECONDS: float = 1.2
 const BANNER_SECONDS: float = 2.2
 ## With something to read.
@@ -61,6 +64,8 @@ var objective: ObjectivePanel = ObjectivePanel.new()
 ## Where the player has to go: while it is out of sight, an arrow points there. Vector3.INF
 ## for nowhere.
 var goal: Vector3 = Vector3.INF
+## Of the endless mode: out of sight, a round sign tells where its generator is to who carries a lot.
+var station: Station
 
 var _boss: Enemy
 var _boss_color: Color = Color.WHITE
@@ -270,6 +275,12 @@ func arrow_radius() -> float:
 	return clampf(room - ARROW_REACH, HURT_RADIUS + HURT_WIDTH, ENEMY_RADIUS)
 
 
+## The round sign of the generator is seen.
+func is_calling() -> bool:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	return station != null and station.is_hungry() and camera != null and not _is_seen(camera, station.generator.global_position + Generator.PIVOT)
+
+
 ## The controls that there are, as DialogueScript.hint() names them.
 func controls() -> String:
 	return Settings.data.controls(_touch != null)
@@ -346,6 +357,8 @@ func _draw_arrows() -> void:
 	if not is_node_ready():
 		return
 	_draw_enemies()
+	if is_calling():
+		_draw_generator()
 	if _hurt_time > 0.0 and session.hurt_cause != GameSession.HurtCause.OVERLOAD:
 		_draw_hurt()
 
@@ -486,6 +499,20 @@ func _draw_arrow(at: Vector3, radius: float, scale_up: float, color: Color) -> v
 	NeonDraw.halo(_arrows.get_canvas_item(), arrow, Color(color, 0.4), 13.0 * scale_up, true)
 	NeonDraw.line(_arrows.get_canvas_item(), arrow, Color(NeonTheme.INK, 0.9), 6.0, true)
 	_arrows.draw_colored_polygon(arrow, color)
+
+
+## Round and amber, as the circle around it, so that nobody takes it for an enemy. Its rim is what it has.
+func _draw_generator() -> void:
+	var at: Vector2 = size / 2.0 + _radar_direction(station.generator.global_position) * (arrow_radius() + SIGN_REACH)
+	var charge: float = station.grid.charge(station.place)
+	_arrows.draw_circle(at, SIGN_REACH + 4.0, Color(NeonTheme.INK, 0.75), true, -1.0, true)
+	_arrows.draw_arc(at, SIGN_REACH, 0.0, TAU, 40, Color(Generator.FEED_COLOR, 0.35), 4.0, true)
+	if charge > 0.0:
+		_arrows.draw_arc(at, SIGN_REACH, -PI / 2.0, -PI / 2.0 + TAU * charge, 40, Generator.FEED_COLOR, 4.0, true)
+	var bolt: PackedVector2Array = []
+	for point: Vector2 in BOLT:
+		bolt.append(at + point * SIGN_REACH)
+	_arrows.draw_colored_polygon(bolt, Generator.FEED_COLOR)
 
 
 ## A thick arc on the side the shot came from.

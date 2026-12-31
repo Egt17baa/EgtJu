@@ -150,6 +150,29 @@ func test_with_fewer_flashes_it_is_dimmer_and_still() -> void:
 	await _teardown()
 
 
+## Out of sight, with a lot to give: only then the hud says where it is.
+func test_where_it_is_is_said_when_there_is_scrap_for_it() -> void:
+	await _begin(&"reactor")
+	_calm_enemy()
+	var to: Vector2 = Assist.angles_to(_player.global_position, _machine().global_position)
+	_player.look_yaw = to.x + PI
+	await _ticks(20)
+	check(not _hud.is_calling(), "with nothing to give")
+	_load([Debris.Kind.CAR, Debris.Kind.CAR, Debris.Kind.CARGO, Debris.Kind.CARGO])
+	await _ticks(3)
+	check(_hud.is_calling(), "behind them")
+	_player.look_yaw = to.x
+	await _ticks(20)
+	check(not _hud.is_calling(), "in sight")
+	_player.look_yaw = to.x + PI
+	await _ticks(20)
+	_power()
+	check(not _hud.is_calling(), "it needs nothing more")
+	_main.call("start_campaign")
+	check(not _hud.is_calling(), "nor in the story")
+	await _teardown()
+
+
 # ---- What is heard
 
 func test_feeding_is_heard_to_rise() -> void:

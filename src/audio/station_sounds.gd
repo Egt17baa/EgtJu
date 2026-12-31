@@ -6,11 +6,11 @@ extends Node3D
 ## In dB. The loop is heard for as long as it runs: under everything that warns.
 const FEED_DB: float = -8.0
 const START_DB: float = -2.0
-const STOP_DB: float = -6.0
+const STOP_DB: float = -7.5
 const LOOP_DB: float = -15.0
-const ARC_DB: float = -4.0
-const PULSE_DB: float = -5.0
-const REPAIR_DB: float = -16.0
+const ARC_DB: float = -2.0
+const PULSE_DB: float = -7.0
+const REPAIR_DB: float = -19.0
 const DROP_DB: float = -9.0
 ## Of what it takes, from empty to full.
 const FEED_PITCH: Vector2 = Vector2(0.85, 1.4)
