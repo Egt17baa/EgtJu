@@ -248,9 +248,8 @@ func _rest() -> void:
 
 ## The lamps at their best, from 0, as always, to 1.
 func _light_up(amount: float) -> void:
-	# TODO(V1): call it without asking once Level.set_power() is here.
-	if session != null and is_instance_valid(session.arena) and session.arena.has_method(&"set_power"):
-		session.arena.call(&"set_power", amount)
+	if session != null and is_instance_valid(session.arena):
+		session.arena.set_power(amount)
 
 
 func _hold_the_blackout() -> void:
