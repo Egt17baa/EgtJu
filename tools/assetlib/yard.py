@@ -31,8 +31,8 @@ SIDES = ("glass", "glass", "wall_high", "wall_plain", "wall_gate", "wall_plain",
 #: The galleries: x of their edge, half of their length, how high they are, and how far back what holds them is.
 EDGE, HALF, GALLERY, THICK, BACK = 15.6, 8.2, 4.2, 0.45, 1.2
 #: The islands: x, z, the height of their top, half of their side and their shape.
-ISLANDS = ((7.4, 9.2, 4.4, 2.9, "island_low"), (-7.4, 9.2, 4.4, 2.9, "island_low"),
-           (8.6, -11.6, 6.2, 2.7, "island_high"), (-8.6, -11.6, 6.2, 2.7, "island_high"))
+ISLANDS = ((7.4, 9.2, 5.2, 2.9, "island_low"), (-7.4, 9.2, 5.2, 2.9, "island_low"),
+           (8.8, -11.6, 6.2, 2.7, "island_high"), (-8.8, -11.6, 6.2, 2.7, "island_high"))
 BASINS = ((13.6, -13.6), (-13.6, -13.6))
 HEART_Y = 9.0
 #: The height of the walk of the robots, over the walls.
@@ -44,12 +44,12 @@ PAVING, TILE, LANE, MARK = "slabs_pale", "deck_plate", "deck_lane", "yard_mark"
 FROM_THE_START = {"ring_a", "ring_b", "ring_c", "core"}
 
 RESTYLED = {
-    "deck_plate": dict(tint=(0.72, 0.80, 0.86), metallic=0.35, mirror=0.6), "deck_lane": dict(tint=(0.36, 0.46, 0.60)),
+    "deck_plate": dict(tint=(0.72, 0.79, 0.84), metallic=0.35, mirror=0.6), "deck_lane": dict(tint=(0.36, 0.46, 0.60)),
     "turf": dict(tint=(0.92, 1.08, 0.78)), "slabs_pale": dict(tint=(0.92, 0.91, 0.88)), "planks": dict(tint=(1.12, 0.92, 0.72)),
     "water": dict(color=(0.05, 0.42, 0.50)),
 }
 OWN = {
-    IVORY: ("shell_white", dict(tint=(0.96, 0.93, 0.86), used=0.12)),
+    IVORY: ("shell_white", dict(tint=(0.92, 0.89, 0.82), used=0.12)),
     WHITE: ("hull_white", dict(tint=(0.95, 0.96, 0.98), metallic=0.2, used=0.2, far_blur=0.0)),
     PETROL: ("coat", dict(tint=(0.07, 0.34, 0.42), used=0.3)),
     INK: ("paint_white", dict(color=(0.06, 0.08, 0.12), roughness=0.5)),
@@ -267,7 +267,7 @@ def _garden():
     for x, z in BASINS:
         for j in range(22):
             a = j / 22 * 2 * np.pi
-            leaves.tuft(("fern", "grass", "bell")[j % 3], (x + np.cos(a) * 2.05, 0.0, z + np.sin(a) * 2.05), rng.uniform(0.45, 0.7), 0.1)
+            leaves.tuft(("fern", "grass", "bell")[j % 3], (x + np.cos(a) * 1.92, 0.0, z + np.sin(a) * 1.92), rng.uniform(0.40, 0.55), 0.06)
     return parts + [leaves.part()]
 
 
@@ -289,14 +289,18 @@ def compose():
 def solids():
     boxes = []
     for way in (1, -1):
-        boxes.append((translation(way * (EDGE + BACK + WALL) / 2, (GALLERY - THICK) / 2, 0), np.array([WALL - EDGE - BACK, GALLERY - THICK, 2 * HALF])))
+        boxes.append((translation(way * (EDGE + BACK + 0.04 + WALL) / 2, (GALLERY - THICK) / 2, 0), np.array([WALL - EDGE - BACK - 0.04, GALLERY - THICK, 2 * HALF])))
         boxes.append((translation(way * (EDGE + WALL) / 2, GALLERY - THICK / 2, 0), np.array([WALL - EDGE, THICK, 2 * HALF])))
         boxes.append((translation(way * (WALL - 0.80), GALLERY + 0.31, 0), np.array([1.5, 0.62, 2 * HALF - 1.6])))
+        # The walk of the robots, up to the roof: for the camera of who is on the gallery.
+        boxes.append((translation(way * (WALL - 0.65), (WALK - 0.3 + HIGH + 1.0) / 2, 0), np.array([1.4, HIGH + 1.3 - WALK, 2 * HALF])))
     for x, z, top, half, _ in ISLANDS:
-        for wide, deep in ((half, half * 0.72), (half * 0.72, half)):
+        for wide, deep in ((half - 0.04, half * 0.72), (half * 0.72, half - 0.04)):
             boxes.append((translation(x, top - 0.43, z), np.array([2 * wide, 0.86, 2 * deep])))
     for x, z in BASINS:
-        boxes.append((translation(x, 0.35, z), np.array([2.9, 0.7, 2.9])))
+        # With what grows around it.
+        for wide, deep in ((4.56, 2.96), (2.96, 4.56), (3.94, 3.94)):
+            boxes.append((translation(x, 0.35, z), np.array([wide, 0.7, deep])))
     for k in range(8):
         boxes.append((side(k) @ translation(0, HIGH / 2, -1.0), np.array([22.0, HIGH, 2.0])))
     return boxes
@@ -353,8 +357,9 @@ def edge_limit(points):
 
 
 def left_out(part):
-    """What the low quality does without: the rail of the robots, high up."""
-    return (part.centers()[:, 1] > WALK + 0.05) & (part.centers()[:, 1] < WALK + 0.95) & (part.material in (GOLD, PETROL))
+    """What the low quality does without: the rail of the robots and the frames of the windows over it."""
+    centers = part.centers()
+    return (centers[:, 1] > WALK + 0.05) & (centers[:, 1] < HIGH - 0.4) & (np.hypot(centers[:, 0], centers[:, 2]) > 19.0) & (part.material in (GOLD, PETROL))
 
 
 def seen_outside(_eye, directions, distances):

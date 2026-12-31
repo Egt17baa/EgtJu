@@ -20,6 +20,7 @@ const FLOORS: Dictionary[StringName, Array] = {
 	&"Reactor": [&"step_plate", 1.0, 0.0],
 	# As thick as what has to land on them.
 	&"Hangar": [&"step_plate", 0.78, 0.0],
+	&"Yard": [&"step_stone", 1.1, -1.5],
 	&"Plaza": [&"step_stone", 1.0, -1.5],
 	&"Beach": [&"step_dust", 1.0, -2.5], &"Outside": [&"step_dust", 1.0, -2.5],
 }

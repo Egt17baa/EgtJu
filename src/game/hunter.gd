@@ -165,6 +165,11 @@ func _look_out(delta: float) -> void:
 	super(delta)
 
 
+## From up on something it would only watch: it has to run.
+func _belongs_there() -> bool:
+	return super() and not ground.is_high(global_position)
+
+
 func is_light() -> bool:
 	return true
 

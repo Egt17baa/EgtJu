@@ -26,6 +26,8 @@ const PLACES: Array[Dictionary] = [
 			"kinds": [], "is_secret": false},
 	{"id": &"hangar", "name": "place.hangar", "gravity": 1.0, "light": 1.0, "events": EVERY_EVENT,
 			"kinds": [], "is_secret": false},
+	{"id": &"yard", "name": "place.yard", "gravity": 1.0, "light": 1.0, "events": EVERY_EVENT,
+			"kinds": [], "is_secret": false},
 	{"id": &"plaza", "name": "place.plaza", "gravity": 1.0, "light": 1.0, "events": EVERY_EVENT,
 			"kinds": [], "is_secret": true},
 	# Out in the open: it has no lamps that could go down, and always little weight.
@@ -84,6 +86,11 @@ const GENERATORS: Dictionary[StringName, Array] = {
 	&"weight": ["endless.weight", "endless.weight_note"],
 	&"repair": ["endless.repair", "endless.repair_note"],
 	&"pulse": ["endless.pulse", "endless.pulse_note"],
+	&"tide": ["endless.tide_system", "endless.tide_system_note"],
+}
+## What some places have of their own, told as soon as one is there.
+const WONDERS: Dictionary[StringName, Array] = {
+	&"yard": ["endless.tide", "endless.tide_note"],
 }
 const GENERATOR_SECONDS: float = 4.0
 const BOSS_NAME: String = "endless.boss"
@@ -293,7 +300,9 @@ func _tell() -> void:
 	if _waiting.is_empty() or session.is_over or hud.is_announcing():
 		return
 	var what: StringName = _waiting.pop_front()
-	if GENERATORS.has(what):
+	if WONDERS.has(what):
+		hud.announce(WONDERS[what][0], WONDERS[what][1], GENERATOR_SECONDS)
+	elif GENERATORS.has(what):
 		hud.announce(GENERATORS[what][0], GENERATORS[what][1], GENERATOR_SECONDS)
 	else:
 		hud.announce(MEETINGS[what][0], MEETINGS[what][1], MEETING_SECONDS)
@@ -436,6 +445,8 @@ func _settle_the_station() -> void:
 	station.settle(place_at(stop)["id"], door.position if door.visible else Vector3.INF)
 	if not station.place.is_empty() and station.place not in _explained:
 		_explained.append(station.place)
+		if WONDERS.has(station.place):
+			_waiting.append(station.place)
 		_waiting.append(station.system())
 
 

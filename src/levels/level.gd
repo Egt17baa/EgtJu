@@ -159,6 +159,17 @@ func be_alarmed(_is_on: bool) -> void:
 	pass
 
 
+## The tide of the place in the endless mode, if it has one: see Tide. at: the middle of the floor that holds whoever stands
+## on it, and its radius; height: how high it takes the player.
+func tide() -> Dictionary:
+	return {}
+
+
+## How the tide goes, on each tick: from 0 to 1, how near it is once it warns, and how much of it there is.
+func swell(_warning: float, _strength: float) -> void:
+	pass
+
+
 ## The zones of gravity that it has in a step of the story or, without one, in the endless mode: see GravityKeeper.
 func gravity(_step: StringName) -> Array[Dictionary]:
 	return []
@@ -218,13 +229,18 @@ static func _is_in_box(point: Vector3, box: Transform3D, size: Vector3) -> bool:
 func _wall_over(index: int) -> Transform3D:
 	var at: Transform3D = _boxes[index]
 	var bottom: float = at.origin.y - _box_sizes[index].y / 2.0
-	return Transform3D(at.basis, Vector3(at.origin.x, (bottom + LIMIT_HEIGHT) / 2.0, at.origin.z))
+	return Transform3D(at.basis, Vector3(at.origin.x, (bottom + _wall_top(at, _box_sizes[index])) / 2.0, at.origin.z))
 
 
 func _wall_size(index: int) -> Vector3:
 	var size: Vector3 = _box_sizes[index]
-	return Vector3(size.x + SHOULDER_ROOM * 2.0, LIMIT_HEIGHT - _boxes[index].origin.y + size.y / 2.0,
+	return Vector3(size.x + SHOULDER_ROOM * 2.0, _wall_top(_boxes[index], size) - _boxes[index].origin.y + size.y / 2.0,
 			size.z + SHOULDER_ROOM * 2.0)
+
+
+## Up to where the invisible wall around a tall box goes: lower, for the ones that something can stay on.
+func _wall_top(_at: Transform3D, _size: Vector3) -> float:
+	return LIMIT_HEIGHT
 
 
 ## A point that the story calls by its name. Vector3.INF if there is none.

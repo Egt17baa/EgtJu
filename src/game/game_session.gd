@@ -456,6 +456,8 @@ func stage_guardian(pose: StringName) -> void:
 func ground() -> WalkGrid:
 	if _ground == null or _ground.is_empty():
 		_ground = _survey(_ground_from if _ground_from.is_finite() else arena.player_start().origin, Walker.CLEARANCE)
+		for at: Vector3 in arena.high_places():
+			_ground.add_high(at)
 	return _ground
 
 

@@ -187,6 +187,10 @@
 	"endless.repair_note": "Dale chatarra y te curará poco a poco",
 	"endless.pulse": "Generador: pulso",
 	"endless.pulse_note": "Dale chatarra y apartará a enemigos y disparos",
+	"endless.tide": "La marea",
+	"endless.tide_note": "Todo pierde su peso. El suelo del centro te sujeta",
+	"endless.tide_system": "Generador: marea",
+	"endless.tide_system_note": "Dale chatarra: vendrá más a menudo y tirará a los enemigos",
 	"endless.next_zone": "Siguiente zona: {zone}",
 
 	"place.dock": "Muelle",
@@ -194,6 +198,7 @@
 	"place.reactor": "Sala del reactor",
 	"place.cargo_deck": "Cubierta de carga",
 	"place.hangar": "Hangar",
+	"place.yard": "Patio de gravedad",
 	"place.plaza": "Plaza",
 	"place.beach": "La Azotea",
 	"place.plate": "DABA LOS BUENOS DÍAS",

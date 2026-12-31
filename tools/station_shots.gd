@@ -13,7 +13,7 @@ const ENEMIES: Dictionary[StringName, Vector3] = {
 }
 ## In ticks from the moment in which it happens, the pictures of the work of each system.
 const WORK: Dictionary[StringName, Array] = {
-	&"defence": [3, 10], &"supply": [12, 45, 70], &"weight": [60, 85], &"repair": [100, 130], &"pulse": [6, 14, 26],
+	&"defence": [3, 10], &"supply": [12, 45, 70], &"weight": [60, 85], &"tide": [150, 300], &"repair": [100, 130], &"pulse": [6, 14, 26],
 }
 
 var _args: Dictionary[String, String] = {}

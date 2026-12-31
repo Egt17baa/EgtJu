@@ -187,7 +187,7 @@ func test_in_the_endless_mode() -> void:
 	_is_plain = false
 	await _setup(&"tow_container", Tow.new())
 	var endless: EndlessDirector = _main.get("endless")
-	for id: StringName in [&"hangar", &"cargo_deck"] as Array[StringName]:
+	for id: StringName in [&"hangar", &"cargo_deck", &"yard"] as Array[StringName]:
 		var its_own: Array[Dictionary] = endless.places.filter(func(one: Dictionary) -> bool: return one["id"] == id)
 		endless.places = its_own + endless.places.filter(func(one: Dictionary) -> bool: return one["id"] != id)
 		var seen: int = 0

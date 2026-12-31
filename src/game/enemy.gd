@@ -373,7 +373,7 @@ func _look_out(delta: float) -> void:
 	sees_player = ground.sees(global_position, player.vortex_center())
 	_lost_time = 0.0 if sees_player else _lost_time + SIGHT_SECONDS
 	var is_out: bool = global_position.y < LOWEST or global_position.y > HIGHEST \
-			or not ground.is_near(global_position, _reach)
+			or not _belongs_there()
 	if is_out or _lost_time >= LOST_SECONDS:
 		_lost_time = 0.0
 		var place: Vector3 = ground.sample(rng, player.vortex_center(), 9.0, 17.0, 2.0)
@@ -381,6 +381,11 @@ func _look_out(delta: float) -> void:
 			_stop_charging()
 			_appear(place)
 			grace = maxf(grace, return_grace)
+
+
+## If it can go on from where it is.
+func _belongs_there() -> bool:
+	return ground.is_near(global_position, _reach)
 
 
 ## The player has nothing in orbit to stop a shot: that is when to attack.
