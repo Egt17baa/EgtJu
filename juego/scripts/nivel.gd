@@ -45,15 +45,14 @@ func colision(centro: Vector3, tam: Vector3) -> CollisionShape3D:
 
 
 ## Marca una huella como intransitable y añade su colisión.
-func obstaculo(centro: Vector3, ancho: float, fondo: float, alto: float, en_mapa := true) -> CollisionShape3D:
-	marcar(centro, ancho, fondo, true)
+func obstaculo(centro: Vector3, ancho: float, fondo: float, alto: float, en_mapa := true, margen := 0.35) -> CollisionShape3D:
+	marcar(centro, ancho, fondo, true, margen)
 	if en_mapa:
 		bloques.append(Rect2(centro.x - ancho / 2, centro.z - fondo / 2, ancho, fondo))
 	return colision(Vector3(centro.x, alto / 2, centro.z), Vector3(ancho, alto, fondo))
 
 
-func marcar(centro: Vector3, ancho: float, fondo: float, solido: bool) -> void:
-	var m := 0.35   # margen para que nadie roce la pared
+func marcar(centro: Vector3, ancho: float, fondo: float, solido: bool, m := 0.35) -> void:
 	for x in range(floori((centro.x - ancho / 2 - m) / CELDA), ceili((centro.x + ancho / 2 + m) / CELDA)):
 		for z in range(floori((centro.z - fondo / 2 - m) / CELDA), ceili((centro.z + fondo / 2 + m) / CELDA)):
 			if rejilla.is_in_boundsv(Vector2i(x, z)):

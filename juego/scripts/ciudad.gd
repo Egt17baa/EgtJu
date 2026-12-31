@@ -112,11 +112,11 @@ func construir(de_noche: bool) -> void:
 					if not ed.has(clave):
 						ed[clave] = [] as Array[Transform3D]
 					ed[clave].append(Transform3D(Basis(Vector3.UP, (azar.randi() % 4) * PI / 2).scaled(Vector3(1, azar.randf_range(.9, 1.15), 1)), q))
-					obstaculo(q, 15, 15, 30)
+					obstaculo(q, 15, 15, 30, true, 0.0)   # sin margen: los callejones de 4 m son transitables
 				if azar.randf() < .7:
-					var q := c + Vector3(0, 0, azar.randf_range(-12, 12))
+					var q := c + Vector3(1.25, 0, azar.randf_range(-12, 12))
 					basura.append(Transform3D(Basis(Vector3.UP, PI / 2), q))
-					colision(q + Vector3(0, .7, 0), Vector3(1.3, 1.4, 2.2))
+					obstaculo(q, 1.3, 2.2, 1.4, false, 0.0)
 	for k: String in ed:
 		Recursos.repetir(self, k.get_slice("/", 0), ed[k])
 	for k in losas:
@@ -154,7 +154,7 @@ func _edificio(m: String, p: Vector3, w: float, d: float, h: float) -> void:
 
 func _arbol(lista: Array[Transform3D], p: Vector3, r: RandomNumberGenerator) -> void:
 	lista.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(.9, 1.35)), p))
-	colision(p + Vector3(0, 1, 0), Vector3(.5, 2, .5))
+	obstaculo(p, .5, .5, 2, false, 0.0)
 
 
 func _marcas() -> void:

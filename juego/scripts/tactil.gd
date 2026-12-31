@@ -39,6 +39,9 @@ func _input(e: InputEvent) -> void:
 				if b == "coche" and not con_coche:
 					continue
 				if p.distance_to(botones[b][0]) < botones[b][1] * 1.15:
+					if b == "pausa":
+						UI.alternar_pausa.call_deferred()
+						return
 					dedos[e.index] = b
 					Input.action_press(b)
 					return

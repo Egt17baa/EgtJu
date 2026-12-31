@@ -2,7 +2,7 @@
 extends Nivel
 ## Fuga en tres zonas. Un guardia que te reconoce te devuelve al inicio de la zona.
 
-const INICIOS := [Vector3(-35, 0, 27), Vector3(-17, 0, 0), Vector3(9, 0, 27)]
+const INICIOS := [Vector3(-35.5, 0, 24), Vector3(-17, 0, 0), Vector3(9, 0, 27)]
 var zona := 0
 var intentos := 0
 var guardias: Array[Npc] = []
@@ -90,7 +90,7 @@ func _abrir(x: float) -> void:
 	puertas.erase(x)
 	# las esquinas junto a la puerta siguen siendo pared
 	for s in [-3.0, 3.0]:
-		marcar(Vector3(x, 0, (0.0 if x < 0 else 27.0) + s), 1, 1.6, true)
+		marcar(Vector3(x, 0, (0.0 if x < 0 else 27.0) + s), 1, 2, true, 0.0)
 	Sonido.tocar("golpe", -8.0, 1.6)
 
 

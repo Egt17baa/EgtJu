@@ -2,8 +2,8 @@
 extends Node
 ## Robot que juega partidas completas. Uso:
 ##   godot --headless --fixed-fps 30 --path juego pruebas/partida.tscn -- bueno
-## Modos: bueno, malo, dia (pillado limpiando), prision (capturas), fotos <carpeta>.
-## Teletransporta al jugador, pero usa las mismas interacciones, reglas y transiciones que un humano.
+## Modos: bueno, malo, dia (pillado limpiando), prision (capturas), andar (prisión y granja a pie), calle (día y noche a pie).
+## Salvo en andar y calle, teletransporta al jugador; las interacciones, reglas y transiciones son las reales.
 
 var modo := "bueno"
 var carpeta := ""
@@ -11,7 +11,8 @@ var fases: Array[String] = []
 var principal: Node
 var t := 0.0
 var pulsando := 0
-var caidas := 0
+var atasco := 0.0
+var ancla := Vector3.INF
 var intentos_prision := 0
 var fallos: Array[String] = []
 
@@ -36,7 +37,7 @@ func _ready() -> void:
 		Juego.dia = 2
 		Juego.vidas = 1
 		Juego.ir("dia")
-	elif modo == "prision":
+	elif modo in ["prision", "andar"]:
 		Juego.ruta = "bueno"
 		Juego.ir("prision")
 	else:
@@ -45,13 +46,14 @@ func _ready() -> void:
 
 func _physics_process(dt: float) -> void:
 	t += dt
-	if t > 2400.0:
+	if t > 1800.0:
 		_fin(false, "tiempo agotado en " + Juego.fase + " objetivo: " + UI.lb_objetivo.text)
 		return
 	if fases.size() > 2 and fases[-1] == "titulo":
 		var f := " ".join(fases)
 		match modo:
 			"bueno": _fin("error prision granja titulo" in f and "traicion" not in f, f)
+			"andar": _fin("prision granja titulo" in f, f)
 			"prision": _fin("prision granja titulo" in f and intentos_prision >= 1, f)
 			_: _fin("traicion prision venganza fin_malo titulo" in f, f)
 		return
@@ -96,7 +98,43 @@ func _jugar(n: Nivel) -> void:
 		v.alcance = 0.0
 	if n.get("focos"):
 		n.focos.clear()
+	if modo in ["andar", "calle"]:
+		if modo == "calle" and Juego.dia >= 3:
+			_fin(true, " ".join(fases))
+			return
+		_caminar(n)
+		return
 	_ir_y_usar(n)
+
+
+## Recorre a pie, con el joystick, el camino de la rejilla hasta el objetivo.
+func _caminar(n: Nivel) -> void:
+	var j := n.jugador
+	var o := n.posicion_objetivo()
+	if o == Vector3.INF:
+		return
+	if n.objetivo is Npc and not (n.objetivo as Npc).muerto:
+		(n.objetivo as Npc).quieto = not (n.objetivo as Npc).huye
+		o -= (n.objetivo as Npc).frente() * 1.2
+	if j.objetivo_accion and (j.objetivo_accion == n.objetivo or j.objetivo_accion.get_parent() == n.objetivo):
+		Juego.mover = Vector2.ZERO
+		_pulsar(true)
+		return
+	_pulsar(false)
+	j.guinada = 0.0
+	var c := n.camino(j.global_position, o)
+	var p := c[1] if c.size() > 1 else o
+	var d := Vector2(p.x - j.global_position.x, p.z - j.global_position.z)
+	if d.length() < 0.6 and c.size() > 2:
+		d = Vector2(c[2].x - j.global_position.x, c[2].z - j.global_position.z)
+	# los coches no están en la rejilla: si se atasca, los rodea por un lado y luego por el otro
+	Juego.mover = d.normalized().rotated(0.0 if atasco < 3.0 else (1.7 if int(atasco / 3.0) % 2 else -1.7))
+	atasco += 1.0 / 60.0
+	if j.global_position.distance_to(ancla) > 4.0:
+		ancla = j.global_position
+		atasco = 0.0
+	if atasco > 20.0:
+		_fin(false, "atascado en %s %s camino a «%s» %s, celdas %s, cerca %s" % [Juego.fase, j.global_position, UI.lb_objetivo.text, o, c.slice(0, 4), j.objetivo_accion.texto if j.objetivo_accion else ""])
 
 
 func _ir_y_usar(n: Nivel) -> void:

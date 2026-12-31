@@ -23,7 +23,7 @@ También admite mando.
 
 ```sh
 godot --path juego                                     # jugar
-sh juego/pruebas/todas.sh                              # cuatro partidas completas automáticas
+sh juego/pruebas/todas.sh                              # partidas completas automáticas
 godot --headless --path juego --export-release Windows ../construido/DobleTurno.exe
 godot --headless --path juego --export-debug Android ../construido/DobleTurno.apk
 
