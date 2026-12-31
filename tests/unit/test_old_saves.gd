@@ -84,6 +84,34 @@ func test_a_file_that_is_not_understood_is_kept_before_writing_over_it() -> void
 	_remove()
 
 
+## Of a version with more story, or with more upgrades: the rest is read, the progress is not.
+func test_a_progress_that_cannot_go_on_is_kept_too() -> void:
+	var game: String = _fixture("0.6.2/chosen")
+	for text: String in [game.replace("open_locks", "a_step_of_later"),
+			game.replace("upgrade_repair=1", "upgrade_repair=2")] as Array[String]:
+		_remove()
+		_write(text)
+		var data: CampaignData = _loaded()
+		check(not data.has_progress(), "it cannot go on")
+		check_eq(data.visited.size(), 2, "the rest is read")
+		data.record(CampaignModel.new(), UpgradeModel.new())
+		check_eq(FileAccess.get_file_as_string(_old()), text, "kept")
+		check_eq(_loaded().visited.size(), 2, "and the rest goes on in the new one")
+		data.record(CampaignModel.new(), UpgradeModel.new())
+		check_eq(FileAccess.get_file_as_string(_old()), text, "also after more saves")
+		# One that can go on is worth more.
+		_write(game, _old())
+		_write(text)
+		_loaded().save_file()
+		check_eq(FileAccess.get_file_as_string(_old()), game, "never written over")
+	# Without a progress there is none to lose.
+	_remove()
+	_write(game.replace("step=\"open_locks\"", "step=\"\""))
+	_loaded().save_file()
+	check(not FileAccess.file_exists(_old()), "nothing to keep")
+	_remove()
+
+
 ## Whoever saves without having loaded does not know what is there.
 func test_it_is_also_kept_by_who_did_not_read_it() -> void:
 	_write(NEWER)

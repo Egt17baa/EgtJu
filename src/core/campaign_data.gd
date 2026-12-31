@@ -7,7 +7,8 @@ extends RefCounted
 ## no file, except for a step that is no longer in the story, or more upgrades than it had
 ## given by then, which only lose the progress, and an unknown ending or answer, which only
 ## loses that. The answers and the chosen ending may be missing: in 0.2.0 there were none.
-## A file that counts as none is kept apart before the first save: see SafeFile.keep().
+## A file that counts as none, or whose progress is lost, is kept apart before the first save:
+## see SafeFile.keep().
 
 const PATH: String = "user://campaign.cfg"
 const VERSION: int = 1
@@ -32,7 +33,8 @@ var _levels: Dictionary = {}
 var _chosen: StringName = &""
 ## At the checkpoint or, once the story is over, all of them: they are for the next game too.
 var _answers: Dictionary[StringName, StringName] = {}
-## What is on the disk was understood or written here, so it can be written over.
+## What is on the disk was understood, with its progress, or written here, so it can be
+## written over.
 var _is_file_known: bool = false
 
 
@@ -84,7 +86,7 @@ func load_file() -> void:
 	_levels = {}
 	_answers = {}
 	var values: Dictionary = _read(SafeFile.find(path))
-	_is_file_known = not values.is_empty()
+	_is_file_known = false
 	if values.is_empty():
 		return
 	var campaign: CampaignModel = CampaignModel.new()
@@ -108,6 +110,7 @@ func load_file() -> void:
 	if campaign.restore(checkpoint, _reached()) and taken <= campaign.upgrades_before():
 		_checkpoint = checkpoint
 		_levels = levels
+	_is_file_known = has_progress() or values["step"] == ""
 
 
 ## The ending that the game to continue is in, or comes after.
@@ -160,7 +163,10 @@ func _read(file: String) -> Dictionary:
 
 
 func _is_understood(file: String) -> bool:
-	return not _read(file).is_empty()
+	var other: CampaignData = (get_script() as GDScript).new()
+	other.path = file
+	other.load_file()
+	return other._is_file_known
 
 
 func _levels_in(values: Dictionary) -> Dictionary:
