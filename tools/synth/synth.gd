@@ -1,8 +1,8 @@
 class_name Synth
 extends RefCounted
 ## Makes from formulas every sound that is not in assets/: the effects are here, those of the
-## steps that are walked in SynthStory, the voices in SynthVoices and the music in SynthMusic. tools/bake_audio.gd
-## writes them to assets/vortice/audio, and none of this goes into the game.
+## steps that are walked in SynthStory, those of the station and of the robot in SynthStation, the voices in
+## SynthVoices and the music in SynthMusic. tools/bake_audio.gd writes them to assets/vortice/audio, and none of this goes into the game.
 ## The speaker of a phone plays almost nothing below 200 Hz, so even the deepest
 ## sounds carry something above that.
 
@@ -79,14 +79,41 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"ram": 1.0,
 	&"barrels": 1.4,
 	&"vent": 1.5,
+	&"mach_hum": 3.0,
+	&"mach_fan": 4.0,
+	&"mach_pipe": 5.0,
+	&"mach_field": 4.0,
+	&"mach_rail": 1.7,
+	&"mach_knock": 1.0,
+	&"mach_relay": 0.4,
+	&"mach_cable": 2.4,
+	&"servo_turn": 0.34,
+	&"servo_stop": 0.26,
+	&"step_tile": 0.2,
+	&"step_plate": 0.3,
+	&"step_grate": 0.3,
+	&"step_stone": 0.2,
+	&"step_dust": 0.28,
+	&"gen_feed": 0.6,
+	&"gen_loop": 4.0,
+	&"gen_start": 3.0,
+	&"gen_stop": 2.4,
+	&"gen_arc": 0.6,
+	&"gen_pulse": 1.3,
+	&"gen_repair": 1.2,
+	&"march": SynthMusic.MENU_BAR,
+	&"rush": SynthMusic.LEVEL_BAR,
+	&"heart": SynthMusic.LEVEL_BAR,
+	&"glass": SynthMusic.LEVEL_BAR * 2.0,
 }
 ## These start again when they end, with no seam.
 const LOOPS: Array[StringName] = [&"ambient", &"glove", &"alert", &"hover", &"core", &"pad_echo", &"pad_home",
-		&"bells", &"pulse_level", &"pulse_menu", &"strain", &"drag", &"bees", &"fountain"]
+		&"bells", &"pulse_level", &"pulse_menu", &"strain", &"drag", &"bees", &"fountain", &"mach_hum", &"mach_fan", &"mach_pipe", &"mach_field",
+		&"gen_loop", &"march", &"rush", &"heart", &"glass"]
 ## The ones with nothing high in them need fewer samples.
 const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000, &"glove": 8000,
 		&"bells": 11025, &"motif": 11025, &"motif_home": 11025, &"cleared": 11025, &"choice": 11025, &"goal": 11025,
-		&"upgrade": 11025}
+		&"upgrade": 11025, &"glass": 11025}
 
 
 static func render(kind: StringName) -> AudioStreamWAV:
@@ -159,6 +186,8 @@ static func render(kind: StringName) -> AudioStreamWAV:
 		_:
 			if String(kind).begins_with("voice_"):
 				SynthVoices.fill(kind, samples)
+			elif kind in SynthStation.KINDS:
+				SynthStation.fill(kind, samples)
 			else:
 				SynthMusic.fill(kind, samples, rate)
 	if kind not in LOOPS:

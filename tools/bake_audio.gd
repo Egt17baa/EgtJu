@@ -25,7 +25,7 @@ const EXTRA: int = 64
 ## The compression starts from nothing, and gets the first samples of a pure sound wrong:
 ## these begin with a bit of their end, which is not repeated. In samples.
 const LEAD: int = 100
-const PURE: Array[StringName] = [&"pad_echo", &"pad_home", &"glove"]
+const PURE: Array[StringName] = [&"pad_echo", &"pad_home", &"glove", &"mach_hum", &"mach_pipe"]
 const NO_LOOP: int = 1
 const FORWARD: int = 2
 
