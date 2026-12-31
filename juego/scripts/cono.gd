@@ -6,7 +6,7 @@ const RAYOS := 10
 var malla := ArrayMesh.new()
 var espera := 0.0
 var verde := Recursos.brillo(Color(.42, .33, .1), 1.0, .16)
-var rojo := Recursos.brillo(Color(.6, .05, .03), 1.0, .3)
+var rojo := Recursos.brillo(Color(.55, .06, .035), .8, .16)
 
 
 func _init() -> void:

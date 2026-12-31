@@ -51,7 +51,13 @@ var _nubes_sonda := 0.0
 
 
 static func calidad() -> int:
-	return calidad_forzada if calidad_forzada >= 0 else int(Juego.ajuste("calidad", 2))
+	return calidad_forzada if calidad_forzada >= 0 else int(Juego.ajuste("calidad", _calidad_inicial()))
+
+
+## En un móvil con poca memoria se empieza en «medios»; se cambia en Pausa.
+static func _calidad_inicial() -> int:
+	var ram: int = OS.get_memory_info().get("physical", -1)
+	return 1 if OS.has_feature("mobile") and ram > 0 and ram < 9_000_000_000 else 2
 
 
 static func sombreador(n: String) -> Shader:
@@ -287,7 +293,8 @@ func _aplicar(ya: bool) -> void:
 		(lente.material as ShaderMaterial).set_shader_parameter("cantidad", a.lluvia)
 	if sonda and nivel.jugador:
 		var p := nivel.jugador.global_position + Vector3(0, 2.2, 0)
-		if ya or sonda.global_position.distance_to(p) > 14.0 or absf(_nubes_sonda - cub) > .3:
+		var quieta := nivel.jugador.coche != null and OS.has_feature("mobile")     # recapturar a toda velocidad cuesta demasiado
+		if ya or (sonda.global_position.distance_to(p) > 14.0 and not quieta) or absf(_nubes_sonda - cub) > .3:
 			_nubes_sonda = cub
 			sonda.global_position = p
 	Sonido.clima(a.lluvia, a.viento)

@@ -19,6 +19,8 @@ var sabe := ""                 ## Lo que ha visto y va a contar.
 var con_paraguas := false
 var saludo := 0.0
 var colgar: Punto
+var callado := false           ## Le obligaron a colgar: ya no llamará a nadie.
+var _vistos := {}              ## Cuerpos de los que ya sabe.
 
 
 func _init(npc: Npc, semilla: int) -> void:
@@ -31,6 +33,14 @@ func _init(npc: Npc, semilla: int) -> void:
 ## Está en algo que no debe interrumpirse (ni recolocarlo lejos de la vista).
 func ocupado() -> bool:
 	return que in ["escapar", "llamar"]
+
+
+## Al recolocarlo lejos de la vista pasa a ser otra persona.
+func renovar() -> void:
+	olvidar()
+	callado = false
+	_vistos.clear()
+	n.fuera_de_ruta = false
 
 
 func olvidar() -> void:
@@ -72,6 +82,10 @@ func paso(dt: float, jug: Jugador, d: float) -> bool:
 				olvidar()
 				sabe = ""
 				prox = 30.0
+				if que_vio == "cuerpo":
+					for m: Npc in n.get_tree().get_nodes_in_group("cadaveres"):
+						if m.global_position.distance_to(foco) < 3.0:
+							m.set_meta("denunciado", true)
 				n.nivel.denuncia(n, que_vio, foco)
 		"curiosear":
 			if n.global_position.distance_to(foco) > 6.0 and t > 6.0:
@@ -149,11 +163,15 @@ func _percibir(jug: Jugador, d: float) -> void:
 		return
 	var v := n.nivel.clima.vision() if n.nivel.clima else 1.0
 	for m: Npc in n.nivel.get_tree().get_nodes_in_group("cadaveres"):
+		if callado or m.has_meta("denunciado") or _vistos.has(m.get_instance_id()):
+			continue
 		if m.a_la_vista_de(n, 13.0 * v, 1.0):
+			_vistos[m.get_instance_id()] = true
 			percibe("cuerpo", m.global_position)
 			return
-	if jug.coche == null and d < 9.0 * v and jug.ilegal and n.frente().angle_to(jug.global_position - n.global_position) < 1.1 and n.nivel.paso_directo(n.global_position, jug.global_position):
-		percibe("raro", jug.global_position)
+	var cargado := n.nivel.noche and jug.carga != null
+	if not callado and jug.coche == null and d < 9.0 * v and (jug.ilegal or cargado) and n.frente().angle_to(jug.global_position - n.global_position) < 1.1 and n.nivel.paso_directo(n.global_position, jug.global_position):
+		percibe("carga" if cargado else "raro", jug.global_position)
 	elif not n.nivel.noche and d < 3.4 and saludo <= 0.0 and que == "" and jug.coche == null:
 		saludo = randf_range(25.0, 60.0)
 		if randf() < .5:
@@ -172,16 +190,18 @@ func percibe(tipo: String, pos: Vector3) -> void:
 	n.figura.telefono = false
 	foco = pos
 	match tipo:
-		"ataque", "cuerpo", "raro":
+		"ataque", "cuerpo", "raro", "carga":
 			if tipo == "raro" and caracter == "despistado":
 				return
-			sabe = tipo
+			sabe = "" if callado else tipo
 			que = "escapar"
 			t = {"miedoso": 8.0, "curioso": 3.5, "valiente": 2.0, "despistado": 5.0}[caracter]
 			n.camino = PackedVector3Array()
 			n.i_camino = 0
+			n.fuera_de_ruta = true
 			n.gritar("susto", true)
 		"choque", "alboroto":
+			n.fuera_de_ruta = true
 			if caracter == "miedoso":
 				que = "escapar"
 				t = 3.5
@@ -195,6 +215,7 @@ func percibe(tipo: String, pos: Vector3) -> void:
 				t = randf_range(9.0, 15.0)
 		"trueno":
 			if caracter == "miedoso" and que == "":
+				n.fuera_de_ruta = true
 				que = "escapar"
 				t = 1.6
 
@@ -208,6 +229,7 @@ func _llamar() -> void:
 	n.add_child(colgar)
 	colgar.usado.connect(func() -> void:
 		olvidar()
+		callado = true
 		que = "escapar"
 		t = 9.0
 		n.gritar("calla", true)

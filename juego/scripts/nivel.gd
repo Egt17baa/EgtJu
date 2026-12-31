@@ -18,6 +18,7 @@ var estatico := StaticBody3D.new()
 var objetivo: Variant = null     ## Node3D, Vector3 o null.
 var objetivo_texto := ""
 var segundos_despiste := 7.0
+var visto_en := Vector3.INF     ## Último sitio donde alguien te vio; la radio lo comparte.
 var entorno := Environment.new()
 var sol := DirectionalLight3D.new()
 
@@ -42,7 +43,7 @@ func _cortar_el_paso() -> void:
 			apoyo.append(n)
 	if not visto or apoyo.is_empty():
 		return
-	var pj := jugador.global_position
+	var pj := visto_en if visto_en != Vector3.INF else jugador.global_position
 	var v := jugador.velocity if jugador.coche == null else jugador.coche.velocity
 	var lado := v.normalized().cross(Vector3.UP) * 7.0
 	apoyo.sort_custom(func(a: Npc, b: Npc) -> bool: return a.global_position.distance_squared_to(pj) < b.global_position.distance_squared_to(pj))
@@ -256,6 +257,11 @@ func callado(_n: Npc) -> void:
 
 func cuerpo_hallado(_n: Npc, _cuerpo: Npc) -> void:
 	pass
+
+
+## Lo que el tiempo deja ver, sin contar los relámpagos.
+func vision_clima() -> float:
+	return minf(clima.vision(), 1.0) if clima else 1.0
 
 
 func puede_subir(_c: Coche) -> bool:

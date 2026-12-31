@@ -399,8 +399,7 @@ func _negociacion() -> void:
 			if await UI.elegir(p[0], p[1]) != p[2] and not UI.automatico:
 				bien = false
 				break
-	ella.quieto = false
-	ella.huye = true
+	_dispersar(ella)
 	if bien:
 		extra = 30
 		await UI.conversar([["Ladrón", "Solo quería que alguien me escuchara. Ya está. Ya lo suelto."], ["Tú", "(A mí tampoco me escuchó nadie. Yo no solté el cuchillo.)"]])
@@ -418,6 +417,17 @@ func _negociacion() -> void:
 	malo.huye = false
 	malo.quieto = true
 	extra = -20
+
+
+## Se va corriendo y, cuando ya nadie lo ve, desaparece.
+func _dispersar(n: Npc) -> void:
+	n.quieto = false
+	n.huye = true
+	n.vel_carrera = 4.4
+	while is_instance_valid(n) and n.global_position.distance_to(jugador.global_position) < 42.0:
+		await tick
+	if is_instance_valid(n):
+		n.queue_free()
 
 
 func _cono_en(p: Vector3) -> Node3D:
@@ -554,6 +564,7 @@ func _extraviado() -> void:
 	var llego := [false]
 	casa.usado.connect(func() -> void: llego[0] = true)
 	viejo.quieto = true
+	viejo.seguir_a = jugador
 	while not llego[0]:
 		await tick
 		if Juego.bloqueado:
@@ -561,10 +572,9 @@ func _extraviado() -> void:
 		var d := viejo.global_position.distance_to(jugador.global_position)
 		if UI.automatico and d > 6.0:
 			viejo.global_position = jugador.global_position + Vector3(1.5, 0, 0)
-		elif d > 2.4:
-			viejo._ir_a(jugador.global_position, 1.75, get_process_delta_time(), .8)
 		UI.objetivo("Llévalo a casa caminando" + ("  (se queda atrás)" if d > 9.0 else ""))
 	casa.queue_free()
+	viejo.seguir_a = null
 	await UI.conversar([["Anciano", "Tiene usted buena cara. Cara de buena persona. Eso no se puede fingir."], ["Tú", "(Sí que se puede.)"]])
 
 
@@ -575,6 +585,7 @@ func _paquete() -> void:
 	fijar_objetivo("Acude al aviso", bulto)
 	await _radio(c, "Mochila abandonada. Los artificieros tardan. Saca a la gente de ahí.")
 	var gente: Array[Npc] = []
+	var puntos: Array[Punto] = []
 	for k in 5:
 		var n := Npc.crear(self, "civil", c + Vector3(-11 + k * 5.4, 0, .6 if k % 2 else -.7), 90 + k)
 		n.quieto = true
@@ -582,12 +593,11 @@ func _paquete() -> void:
 		gente.append(n)
 		var q := Punto.crear("Desalojar", 2.8, .6)
 		n.add_child(q)
+		puntos.append(q)
 		q.usado.connect(func() -> void:
 			q.queue_free()
 			gente.erase(n)
-			n.quieto = false
-			n.huye = true
-			n.vel_carrera = 4.4)
+			_dispersar(n))
 	var t := 50.0 + jugador.global_position.distance_to(c) / 5.0
 	while not gente.is_empty() and t > 0.0:
 		objetivo = gente[0]
@@ -596,7 +606,10 @@ func _paquete() -> void:
 		if not Juego.bloqueado:
 			t -= get_process_delta_time()
 	for n in gente:
-		n.huye = true
+		_dispersar(n)
+	for q in puntos:
+		if is_instance_valid(q):
+			q.queue_free()
 	var a_salvo := poner_punto(Punto.crear("Ponerte a cubierto", 4.0), c + Vector3(24, 0, 0))
 	fijar_objetivo("Aléjate de la mochila", a_salvo)
 	await a_salvo.usado
@@ -626,6 +639,7 @@ func _proteccion() -> void:
 	vip.i_ruta = 0
 	vip.vel = 1.5
 	var malos: Array[Npc] = []
+	var puntos: Array[Punto] = []
 	var daño := 0.0
 	var andado := 0.0
 	var salidas := 0
@@ -643,19 +657,22 @@ func _proteccion() -> void:
 			salidas += 1
 			m.quieto = true
 			malos.append(m)
+			m.seguir_a = vip
+			m.seguir_vel = 2.9
+			m.seguir_dist = 1.5
 			var p := Punto.crear("Reducir", 2.4, 0.0, Color.TRANSPARENT)
 			m.add_child(p)
+			puntos.append(p)
 			p.usado.connect(func() -> void:
 				p.queue_free()
 				malos.erase(m)
+				m.seguir_a = null
 				Sonido.tocar("golpe", -8.0)
 				UI.aviso("Al suelo. Sigue."))
 			UI.aviso("¡Detrás! Viene uno a por él.", true)
 			vip.gritar("susto", true)
 		for m in malos:
-			if m.global_position.distance_to(vip.global_position) > 1.5:
-				m._ir_a(vip.global_position, 2.9, dt, .5)
-			else:
+			if m.global_position.distance_to(vip.global_position) < 1.8:
 				daño += dt * .16
 		if malos.is_empty():
 			objetivo = vip
@@ -667,8 +684,11 @@ func _proteccion() -> void:
 			break
 	vip.quieto = true
 	for m in malos:
-		m.quieto = false
-		m.huye = true
+		m.seguir_a = null
+		_dispersar(m)
+	for p in puntos:
+		if is_instance_valid(p):
+			p.queue_free()
 	if daño >= 1.0:
 		extra = -70
 		await UI.decir("Médica", "Está vivo, pero hoy no declara nadie.")

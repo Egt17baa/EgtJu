@@ -31,6 +31,7 @@ var modo := "calle"
 var muerto := false
 var resuelto := false
 var encerrado := false
+var coche_objetivo: Coche
 var terminado := false
 var extra: Array[String] = []
 var casa: Punto
@@ -100,6 +101,9 @@ func _desplegar(i: int) -> void:
 	elif modo == "apagon":
 		m = OBRA
 		r = acera(m, 9.0)
+		for k in r.size():     # que ninguna esquina caiga dentro de un palé
+			var q := celda_libre(r[k])
+			r[k] = Vector3(q.x + .5, 0, q.y + .5) * CELDA
 	objetivo_npc = Npc.crear(self, "traje", r[0], 300 + i)
 	objetivo_npc.ruta = r
 	objetivo_npc.i_ruta = 1
@@ -313,6 +317,7 @@ func _al_volante(m: Vector2i) -> void:
 	car.ruta = r
 	car.i_ruta = 1
 	car.crucero = 6.5
+	coche_objetivo = car
 	objetivo_npc.global_position = Vector3(r[0].x, -30, r[0].z)
 	fijar_objetivo("Embiste el coche de %s por detrás" % nombre, car)
 	var parado := 0.0
@@ -350,6 +355,10 @@ func _al_volante(m: Vector2i) -> void:
 func _socios(r: Array[Vector3]) -> void:
 	var s := _escolta(r[0] + Vector3(1.0, 0, .8), [] as Array[Vector3], 550)
 	s.alcance = 10.0
+	s.seguir_a = objetivo_npc
+	s.seguir_guarda = true
+	s.seguir_vel = 2.4
+	s.seguir_dist = .7
 	objetivo_npc.pausa_ruta = 3.0
 	var t := 14.0
 	var fuma := false
@@ -366,13 +375,9 @@ func _socios(r: Array[Vector3]) -> void:
 				s.investigar(r[(objetivo_npc.i_ruta + 2) % 4])
 				s.t_investiga = -8.0
 				UI.aviso("El socio se aparta a fumar. Tienes unos segundos.")
-		if not fuma and s.investiga == Vector3.INF:
-			var p := objetivo_npc.global_position - objetivo_npc.frente() * 1.5
-			if s.global_position.distance_to(p) > .7:
-				s._ir_a(p, 2.4, dt, .5)
-			else:
-				# mira hacia atrás: por la espalda no se puede entrar
-				s.mirar_a(s.global_position - objetivo_npc.frente(), dt)
+		s.seguir_a = null if fuma else objetivo_npc
+	if is_instance_valid(s):
+		s.seguir_a = null
 
 
 ## Quien oye pasos detrás demasiado rato se da la vuelta. Caminando no te oye.
@@ -429,6 +434,7 @@ func _cabinas(m: Vector2i) -> void:
 			var idos := 0
 			for n: Npc in get_tree().get_nodes_in_group("vigilantes"):
 				if n != objetivo_npc and n.global_position.distance_to(q.global_position) < 80.0 and not n.persigue:
+					n.puntos_busca.clear()
 					n.investigar(lejos)
 					n.t_investiga = -45.0   # tardan en darse cuenta de que era mentira
 					idos += 1
@@ -584,6 +590,13 @@ func cuerpo_hallado(n: Npc, cuerpo: Npc) -> void:
 func _hallar() -> void:
 	hallado = true
 	Juego.agregar_pista("cuerpo")
+
+
+func puede_subir(c: Coche) -> bool:
+	if c == coche_objetivo and encerrado:
+		UI.aviso("Está dentro, con el seguro echado.")
+		return false
+	return true
 
 
 func es_sospechoso(n: Npc) -> bool:

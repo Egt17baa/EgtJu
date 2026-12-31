@@ -47,4 +47,4 @@ func _physics_process(dt: float) -> void:
 		nivel.grabado_por(self)
 	cono.visible = d < 45.0 and not grabado
 	if cono.visible:
-		cono.actualizar(dt, global_position, f, alcance, angulo, alerta)
+		cono.actualizar(dt, global_position, f, alcance * nivel.vision_clima(), angulo, alerta)

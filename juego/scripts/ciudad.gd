@@ -338,7 +338,7 @@ func _recolocar(n: Npc, minimo := 45.0) -> void:
 				n.i_ruta = (k + 1) % 4
 			n.ruta = r
 			n.global_position = p
-			n.mente.olvidar()
+			n.mente.renovar()
 			n.reset_physics_interpolation()
 			return
 

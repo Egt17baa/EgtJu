@@ -29,6 +29,11 @@ var mente: Mente               ## Solo los peatones.
 var policial := false
 var puntos_busca: Array[Vector3] = []   ## Sitios que aún quiere registrar.
 var _reloj_cuerpos := 0.0
+var fuera_de_ruta := false     ## Salió corriendo: vuelve por la calle, no a través de las casas.
+var seguir_a: Node3D           ## Acompaña a alguien.
+var seguir_vel := 1.75
+var seguir_dist := 2.4
+var seguir_guarda := false     ## Va detrás y mira hacia atrás.
 
 var camino := PackedVector3Array()
 var i_camino := 0
@@ -178,6 +183,7 @@ func investigar(pos: Vector3) -> void:
 		if investiga == Vector3.INF:
 			t_investiga = 0.0
 			recalcular = 0.0
+			espera = 0.0
 		investiga = pos
 
 
@@ -195,7 +201,9 @@ func _physics_process(dt: float) -> void:
 		_buscar_cuerpos(dt)
 	var antes := global_position
 	if persigue:
-		_ir_a(jug.global_position, vel_carrera, dt, 0.35)
+		# de noche, quien te pierde va a donde alguien te vio por última vez, no a donde estás
+		var a_ciegas := nivel.coordinados and sin_ver > 1.2 and nivel.visto_en != Vector3.INF
+		_ir_a(nivel.visto_en if a_ciegas else jug.global_position, vel_carrera, dt, 0.35)
 		if d < 1.5 and (jug.coche == null or absf(jug.coche.rapidez) < 3.0):
 			nivel.pillado(self)
 	elif mente and mente.paso(dt, jug, d):
@@ -206,13 +214,14 @@ func _physics_process(dt: float) -> void:
 			i_camino = 0
 		_seguir(vel_carrera, dt)
 	elif investiga != Vector3.INF:
-		if espera > 0.0:       # se para a mirar entre un sitio y otro
+		var parado := espera > 0.0
+		if parado:       # se para a mirar entre un sitio y otro
 			espera -= dt
 			rotate_y(sin(espera * 5.0) * dt * 2.4)
 		else:
 			_ir_a(investiga, 3.2, dt, 1.0)
 		t_investiga += dt
-		var sin_paso := i_camino >= camino.size() and not nivel.paso_directo(global_position, investiga)
+		var sin_paso := not parado and i_camino >= camino.size() and not nivel.paso_directo(global_position, investiga)
 		if global_position.distance_to(investiga) < 2.0 or t_investiga > 14.0 or sin_paso:
 			investiga = Vector3.INF
 			recalcular = 0.0
@@ -223,6 +232,14 @@ func _physics_process(dt: float) -> void:
 				investiga = puntos_busca.pop_front()
 			elif policial:
 				gritar("nada")
+	elif is_instance_valid(seguir_a):
+		var p := seguir_a.global_position
+		if seguir_guarda:
+			p += seguir_a.global_basis.z * 1.5
+		if global_position.distance_to(p) > seguir_dist:
+			_ir_a(p, seguir_vel, dt, .6)
+		elif seguir_guarda:
+			mirar_a(global_position + seguir_a.global_basis.z, dt)
 	elif espera > 0.0:
 		espera -= dt
 		if vigila:
@@ -230,11 +247,12 @@ func _physics_process(dt: float) -> void:
 	elif not ruta.is_empty() and not quieto:
 		var vel := vel * (1.45 if mente and not figura.paraguas and nivel.clima and nivel.clima.lloviendo() else 1.0)
 		# un vigilante que se ha salido de su ronda vuelve por la calle, no a través de los edificios
-		if vigila and not nivel.paso_directo(global_position, ruta[i_ruta]):
+		if (vigila or fuera_de_ruta) and not nivel.paso_directo(global_position, ruta[i_ruta]):
 			_ir_a(ruta[i_ruta], vel, dt, 1.0)
 		elif _hacia(ruta[i_ruta], vel, dt):
 			i_ruta = (i_ruta + 1) % ruta.size()
 			espera = pausa_ruta
+			fuera_de_ruta = false
 	_apartarse(jug, dt)
 	velocidad_real = lerpf(velocidad_real, antes.distance_to(global_position) / maxf(dt, 0.001), 0.3)
 	figura.visible = d < 110.0
@@ -244,7 +262,7 @@ func _physics_process(dt: float) -> void:
 	if cono:
 		cono.visible = d < 45.0
 		if cono.visible:
-			cono.actualizar(dt, global_position, frente(), alcance, angulo, 1.0 if persigue else alerta)
+			cono.actualizar(dt, global_position, frente(), alcance * nivel.vision_clima(), angulo, 1.0 if persigue else alerta)
 
 
 func _buscar_cuerpos(dt: float) -> void:
@@ -266,6 +284,7 @@ func _mirar(dt: float, jug: Jugador, d: float) -> void:
 	if persigue:
 		if visto > 0.0 or (d < 10.0 and nivel.linea_libre(global_position + Vector3.UP * 1.5)):
 			sin_ver = 0.0
+			nivel.visto_en = jug.global_position + jug.velocity.limit_length(4.0)
 		else:
 			sin_ver += dt
 			if sin_ver > nivel.segundos_despiste:
@@ -278,7 +297,7 @@ func _mirar(dt: float, jug: Jugador, d: float) -> void:
 					gritar("pierde", true)
 				if nivel.coordinados:
 					espera = 0.0
-					registrar(jug.global_position + jug.velocity.limit_length(4.0), 4)
+					registrar(nivel.visto_en if nivel.visto_en != Vector3.INF else global_position, 4)
 	elif visto > 0.0:
 		alerta = minf(alerta + visto * rapidez * dt, 1.0)
 		if alerta > 0.45 and not huye and not quieto:
@@ -286,6 +305,7 @@ func _mirar(dt: float, jug: Jugador, d: float) -> void:
 				gritar("sospecha")
 			investigar(jug.global_position)
 		if alerta >= 1.0:
+			nivel.visto_en = jug.global_position
 			nivel.alertado(self)
 			if persigue and policial:
 				gritar("persigue", true)

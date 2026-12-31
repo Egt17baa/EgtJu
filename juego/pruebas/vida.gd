@@ -133,7 +133,11 @@ func _ready() -> void:
 	t1.mente.colgar.usado.emit()
 	await _f(400)
 	_comprobar("si cuelga, no hay pista", "testigos" not in Juego.pistas)
-	t1.mente.olvidar()
+	t1.global_position = libre
+	n.suceso("ataque", libre, 14.0)
+	await _f(520)
+	_comprobar("y ya no vuelve a llamar", "testigos" not in Juego.pistas)
+	t1.mente.renovar()
 	t1.global_position = libre
 	n.suceso("ataque", libre, 14.0)
 	await _f(520)
@@ -143,6 +147,24 @@ func _ready() -> void:
 		van += int(v.investiga != Vector3.INF)
 	_comprobar("acuden agentes", van > 0, van)
 	t1.mente.olvidar()
+
+	# quien te pierde de vista busca donde te vieron, no donde estás
+	for v: Npc in _vigilantes():
+		if v.policial and v != n.objetivo_npc:
+			v.puntos_busca.clear()
+			v.quieto = false
+			v.global_position = libre
+			n.visto_en = libre + Vector3(0, 0, 8)
+			j.global_position = libre + Vector3(-90 if libre.x > 0 else 90, 0, 0)
+			v.persigue = true
+			v.sin_ver = n.segundos_despiste - .1
+			await _f(20)
+			_comprobar("te busca donde te vio", not v.persigue and v.investiga.distance_to(n.visto_en) < 1.0 and v.investiga.distance_to(j.global_position) > 40.0, v.investiga)
+			break
+	n.coche_objetivo = n.trafico[0]
+	n.encerrado = true
+	_comprobar("no puedes robarle el coche con él dentro", not n.puede_subir(n.trafico[0]) and n.puede_subir(n.trafico[1]))
+	n.encerrado = false
 
 	var g: Npc = null
 	for v: Npc in _vigilantes():

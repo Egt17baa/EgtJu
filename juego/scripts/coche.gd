@@ -25,6 +25,8 @@ var recalcular := 0.0
 var crucero := 7.0
 var t := 0.0
 var atascado := 0.0
+var _meta := 0.0
+var _mira := randf() * .15      ## Cada coche mira la calle por turnos.
 var claxon := AudioStreamPlayer3D.new()
 
 
@@ -174,23 +176,12 @@ func _trafico(dt: float) -> float:
 	if global_position.distance_to(p) < 5.5:
 		i_ruta = (i_ruta + 1) % ruta.size()
 		p = ruta[i_ruta]
-	var meta := crucero
 	var g := _hacia(p)
-	if absf(g) > 0.6:
-		meta = minf(crucero, 8.5) * .6
-	var inv := global_transform.affine_inverse()
-	for o: Node3D in get_tree().get_nodes_in_group("coches"):
-		if o != self and global_position.distance_squared_to(o.global_position) < 76.0 and _delante(inv * o.global_position):
-			meta = 0.0
-			break
-	if _delante(inv * nivel.jugador.global_position):
-		meta = 0.0
-	# frena también ante la gente que cruza corriendo
-	if meta > 0.0:
-		for n: Node3D in get_tree().get_nodes_in_group("npcs"):
-			if global_position.distance_squared_to(n.global_position) < 60.0 and _delante(inv * n.global_position):
-				meta = 0.0
-				break
+	_mira -= dt
+	if _mira <= 0.0:
+		_mira = .15
+		_meta = _velocidad_libre(g)
+	var meta := _meta
 	atascado = atascado + dt if meta == 0.0 else 0.0
 	if atascado > 3.5:
 		atascado = randf_range(-6.0, 0.0)
@@ -199,6 +190,22 @@ func _trafico(dt: float) -> float:
 			claxon.play()
 	rapidez = move_toward(rapidez, meta, (14.0 if meta < rapidez else 4.0) * dt)
 	return g if rapidez > 0.3 else 0.0
+
+
+## A cuánto puede ir: despacio en las curvas y 0 si tiene algo delante.
+func _velocidad_libre(g: float) -> float:
+	var inv := global_transform.affine_inverse()
+	for o: Node3D in get_tree().get_nodes_in_group("coches"):
+		if o != self and global_position.distance_squared_to(o.global_position) < 76.0 and _delante(inv * o.global_position):
+			return 0.0
+	if _delante(inv * nivel.jugador.global_position):
+		return 0.0
+	# frena también ante la gente que cruza corriendo, si hay alguien cerca para verlo
+	if global_position.distance_squared_to(nivel.jugador.global_position) < 4900.0:
+		for n: Node3D in get_tree().get_nodes_in_group("npcs"):
+			if global_position.distance_squared_to(n.global_position) < 60.0 and _delante(inv * n.global_position):
+				return 0.0
+	return minf(crucero, 8.5) * .6 if absf(g) > 0.6 else crucero
 
 
 func _delante(l: Vector3) -> bool:

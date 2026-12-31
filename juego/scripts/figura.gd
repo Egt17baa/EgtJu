@@ -38,6 +38,7 @@ var _movil: Node3D
 var _brazo := 0.0
 var _pendiente := 0.0
 var _turno := 0
+var _postura := false
 var _brazos := 0.0
 
 
@@ -63,6 +64,7 @@ func vestir(ropa: String, semilla := 0) -> Figura:
 	anim.playback_default_blend_time = 0.22
 	t = semilla * 1.37
 	_turno = semilla
+	_postura = semilla % 2 == 1
 	anim.play(_quieto())
 	anim.seek(fposmod(t, 6.0), true)
 	if semilla:
@@ -76,7 +78,7 @@ func vestir(ropa: String, semilla := 0) -> Figura:
 
 
 func _quieto() -> String:
-	return "quieta" if mujer else ("quieto2" if _turno % 2 else "quieto")
+	return "quieta" if mujer else ("quieto2" if _postura else "quieto")
 
 
 static func _animaciones() -> AnimationLibrary:

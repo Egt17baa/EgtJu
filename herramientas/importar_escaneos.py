@@ -6,7 +6,7 @@ Uso: python importar_escaneos.py <descargas> <horneado> juego [texturas|atlas|ob
 import sys, os, glob, json, math, shutil
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-PH, HOR, J = sys.argv[1:4]; QUE = sys.argv[4:] or ["texturas", "atlas", "objetos", "cielos"]
+PH, HOR, J = sys.argv[1:4]; QUE = sys.argv[4:] or ["texturas", "atlas", "follaje", "clima", "objetos", "cielos"]
 T = J + "/texturas"
 # nombre en el juego: (Poly Haven, metros que cubre)
 FOTOS = {"asfalto": ("asphalt_04", 4.04), "losa": ("concrete_pavement", 1.8), "ladrillo": ("red_brick_03", 1.0), "ladrillo2": ("factory_brick", 1.5), "revoco": ("painted_plaster_wall", 2.0), "hormigon": ("concrete_wall_008", 2.71),
@@ -61,6 +61,13 @@ def follaje():
     for i in range(4): F.paste(Image.open(f"{HOR}/bruto/racimo_{i}.png").convert("RGBA").resize((512, 512), Image.LANCZOS), (i % 2 * 512, 512 - i // 2 * 512))
     a = np.asarray(F).astype(float); m = a[..., 3] > 100; med = a[m][:, :3].mean(0); a[~m] = (*med, 0)
     Image.fromarray(a.astype("u1"), "RGBA").save(f"{T}/follaje_c.png"); print("OK atlas; verde medio", med)
+
+
+def clima():
+    """Cielo cubierto, calzada agrietada y corteza del árbol, tal como vienen."""
+    shutil.copy(f"{PH}/overcast_soil/overcast_soil.hdr", f"{T}/cielo_nublado.hdr")
+    for a, b in (("Diffuse", "c"), ("nor_gl", "n")): shutil.copy(f"{PH}/road_damaged_clean/{a}.jpg", f"{T}/asfalto2_{b}.jpg")
+    for a, b in (("diff", "c"), ("nor_gl", "n")): shutil.copy(f"{PH}/tree_small_02/textures/tree_small_02_{a}_1k.jpg", f"{T}/tronco_{b}.jpg")
 
 
 OBJ = {"hidrante": ("fire_hydrant", 1400), "papelera": ("metal_trash_can", 900), "armario": ("utility_box_02", 700), "basura": ("trashbag", 500), "alcantarilla": ("water_manhole_cover", 300)}
