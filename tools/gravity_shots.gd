@@ -4,6 +4,8 @@ extends Node
 ##   --out=DIR  --level=hangar|cargo_deck  the endless mode there, or  --step=ID  that step of the story
 ##   --stand=x,z,yaw,pitch  where they are and look, in degrees  --at=60,120  the ticks of the pictures
 ##   --quality=low|medium|high  --touch  as on a phone  --tag=NAME  goes in the names  --bot  a hand plays meanwhile
+##   --line  four columns in a row ahead of them, instead of the ones of the place  --time  how long the view takes to draw
+##   --layers  how many times the columns and their floors paint each pixel, on average and at most
 ##   --every=N  one each N ticks, from the first to the last of --at: for a video
 
 var _args: Dictionary[String, String] = {}
@@ -42,6 +44,8 @@ func _ready() -> void:
 		_player.look_yaw = deg_to_rad(stand[2].to_float())
 		_player.look_pitch = deg_to_rad(stand[3].to_float())
 		_player.teleport(Vector3(stand[0].to_float(), 0.0, stand[1].to_float()))
+	if _args.has("--line"):
+		_put_in_line()
 	await _take_all()
 	AppExit.quit(get_tree(), 0)
 
@@ -68,6 +72,70 @@ func _enter_endless() -> void:
 		await get_tree().physics_frame
 	if not _args.has("--bot"):
 		_session.is_harmless = true
+
+
+func _put_in_line() -> void:
+	var keeper: GravityKeeper = _main.find_children("*", "GravityKeeper", true, false)[0]
+	keeper.set_physics_process(false)
+	keeper.call("_drop_all")
+	var ahead: Vector3 = Basis(Vector3.UP, _player.look_yaw) * Vector3.FORWARD
+	var places: Array[Dictionary] = []
+	for i: int in 4:
+		var at: Vector3 = _player.global_position + ahead * (4.0 + 5.5 * i)
+		places.append({"kind": GravityField.Kind.HEAVY if i == 2 else GravityField.Kind.LIFT, "at": at, "radius": 2.4, "height": 6.4})
+	keeper.open(places)
+
+
+## Alone in the picture, each layer adds a bit of light.
+func _count_layers(title: String) -> void:
+	const EACH: float = 0.05
+	const ALONE: int = 1 << 19
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var before: int = camera.cull_mask
+	var air: Environment = Environment.new()
+	air.background_mode = Environment.BG_COLOR
+	air.background_color = Color.BLACK
+	camera.environment = air
+	camera.cull_mask = ALONE
+	var shaders: Dictionary[ShaderMaterial, Shader] = {}
+	for node: Node in _main.find_children("*", "MultiMeshInstance3D", true, false):
+		if not node.get_parent() is GravityView:
+			continue
+		(node as MultiMeshInstance3D).layers = ALONE
+		var material: ShaderMaterial = (node as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0)
+		shaders[material] = material.shader
+		var plain: Shader = Shader.new()
+		var code: String = material.shader.code.replace("blend_mix", "blend_add")
+		var last: int = code.rfind("ALPHA = ") if not code.contains("#define PAD") else code.find("ALPHA = ", code.find("void fragment"))
+		var end: int = code.find(";", last)
+		plain.code = code.substr(0, last) + "ALPHA = 1.0; ALBEDO = vec3(%f)" % EACH + code.substr(end)
+		material.shader = plain
+	var over: Array[Node] = _main.find_children("*", "CanvasLayer", true, false).filter(func(one: Node) -> bool: return (one as CanvasLayer).visible)
+	for one: CanvasLayer in over:
+		one.hide()
+	for i: int in 3:
+		await RenderingServer.frame_post_draw
+	var picture: Image = get_viewport().get_texture().get_image()
+	picture.convert(Image.FORMAT_RGBF)
+	var all: float = 0.0
+	var most: float = 0.0
+	var count: int = 0
+	for x: int in range(0, picture.get_width(), 4):
+		for y: int in range(0, picture.get_height(), 4):
+			var layers: float = picture.get_pixel(x, y).srgb_to_linear().g / EACH
+			all += layers
+			most = maxf(most, layers)
+			count += 1
+	print("%s: %.2f layers for each pixel, %.1f at most" % [title, all / count, most])
+	for material: ShaderMaterial in shaders:
+		material.shader = shaders[material]
+	for node: Node in _main.find_children("*", "MultiMeshInstance3D", true, false):
+		if node.get_parent() is GravityView:
+			(node as MultiMeshInstance3D).layers = 1
+	for one: CanvasLayer in over:
+		one.show()
+	camera.environment = null
+	camera.cull_mask = before
 
 
 func _take_all() -> void:
@@ -106,7 +174,14 @@ func _save(title: String) -> void:
 	var path: String = "%s/%s.png" % [_args.get("--out", "user://"), title]
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	get_viewport().get_texture().get_image().save_png(path)
+	if _args.has("--time"):
+		var from: int = Time.get_ticks_usec()
+		for i: int in 20:
+			await RenderingServer.frame_post_draw
+		print("%s: %.1f ms for each picture" % [path.get_file(), (Time.get_ticks_usec() - from) / 20000.0])
 	print("%s: %d draws" % [path.get_file(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	if _args.has("--layers"):
+		await _count_layers(path.get_file())
 	get_viewport().disable_3d = true
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 
