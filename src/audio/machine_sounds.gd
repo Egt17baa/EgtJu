@@ -18,15 +18,15 @@ const HEARD: float = 26.0
 ## What each one is: where, its sound, its volume, its pitch and, if it only comes now and then, between how many seconds.
 const PLACES: Dictionary[StringName, Dictionary] = {
 	&"Dock": {
-		&"vent": {"at": Vector3(0, 5.4, 0), "kind": &"mach_fan", "db": -15.0, "pitch": 1.0},
-		&"batteries": {"at": Vector3(6.6, 2.0, 6.4), "kind": &"mach_hum", "db": -21.0, "pitch": 1.0},
-		&"pipes": {"at": Vector3(-4, 5.4, -6.6), "kind": &"mach_knock", "db": -12.0, "pitch": 1.1, "gap": Vector2(8, 21)},
+		&"vent": {"at": Vector3(0, 5.4, 0), "kind": &"mach_fan", "db": -18.0, "pitch": 1.0},
+		&"batteries": {"at": Vector3(6.6, 2.0, 6.4), "kind": &"mach_hum", "db": -24.0, "pitch": 1.0},
+		&"pipes": {"at": Vector3(-4, 5.4, -6.6), "kind": &"mach_knock", "db": -14.0, "pitch": 1.1, "gap": Vector2(8, 21)},
 	},
 	&"CargoDeck": {
-		&"tanks": {"at": Vector3(-2.8, 1.4, 0.6), "kind": &"mach_pipe", "db": -16.0, "pitch": 1.0},
-		&"rails": {"at": Vector3(-7, 11, -2.6), "kind": &"mach_rail", "db": -10.0, "pitch": 0.85, "gap": Vector2(11, 27)},
-		&"lock": {"at": Vector3(0, 3.7, -29.4), "kind": &"mach_hum", "db": -19.0, "pitch": 0.75},
-		&"pipes": {"at": Vector3(-12.6, 7, 9), "kind": &"mach_knock", "db": -11.0, "pitch": 0.8, "gap": Vector2(9, 24)},
+		&"tanks": {"at": Vector3(-2.8, 1.4, 0.6), "kind": &"mach_pipe", "db": -17.0, "pitch": 1.0},
+		&"rails": {"at": Vector3(-7, 11, -2.6), "kind": &"mach_rail", "db": -12.0, "pitch": 0.85, "gap": Vector2(11, 27)},
+		&"lock": {"at": Vector3(0, 3.7, -29.4), "kind": &"mach_hum", "db": -20.0, "pitch": 0.75},
+		&"pipes": {"at": Vector3(-12.6, 7, 9), "kind": &"mach_knock", "db": -9.0, "pitch": 0.8, "gap": Vector2(9, 24)},
 	},
 	&"Reactor": {
 		&"transformer": {"at": Vector3(20.5, 3, -9), "kind": &"mach_hum", "db": -18.0, "pitch": 0.5},
@@ -35,10 +35,10 @@ const PLACES: Dictionary[StringName, Dictionary] = {
 		&"relays": {"at": Vector3(-19.5, 1.2, -4.5), "kind": &"mach_relay", "db": -11.0, "pitch": 0.9, "gap": Vector2(4, 13)},
 	},
 	&"Hangar": {
-		&"field": {"at": Vector3(0, 4, -35), "kind": &"mach_field", "db": -14.0, "pitch": 1.0},
-		&"compressor": {"at": Vector3(-26.4, 2, 5.5), "kind": &"mach_pipe", "db": -13.0, "pitch": 0.75},
-		&"transformer": {"at": Vector3(26.4, 2, -5.5), "kind": &"mach_hum", "db": -18.0, "pitch": 0.75},
-		&"crane": {"at": Vector3(10.5, 14.5, -2), "kind": &"mach_rail", "db": -8.0, "pitch": 0.65, "gap": Vector2(13, 31)},
+		&"field": {"at": Vector3(0, 4, -35), "kind": &"mach_field", "db": -16.0, "pitch": 1.0},
+		&"compressor": {"at": Vector3(-26.4, 2, 5.5), "kind": &"mach_pipe", "db": -15.0, "pitch": 0.75},
+		&"transformer": {"at": Vector3(26.4, 2, -5.5), "kind": &"mach_hum", "db": -20.0, "pitch": 0.75},
+		&"crane": {"at": Vector3(10.5, 14.5, -2), "kind": &"mach_rail", "db": -11.0, "pitch": 0.65, "gap": Vector2(13, 31)},
 	},
 	&"Plaza": {
 		&"airlock": {"at": Vector3(0, 2.4, -30.8), "kind": &"mach_fan", "db": -16.0, "pitch": 0.85},
@@ -46,7 +46,7 @@ const PLACES: Dictionary[StringName, Dictionary] = {
 		&"pipes": {"at": Vector3(-4.9, 3, -30.9), "kind": &"mach_knock", "db": -13.0, "pitch": 1.25, "gap": Vector2(9, 26)},
 	},
 	&"Beach": {
-		&"anchor": {"at": Vector3(-21.4, 1, 13), "kind": &"mach_hum", "db": -16.0, "pitch": 0.5},
+		&"anchor": {"at": Vector3(-21.4, 1, 13), "kind": &"mach_hum", "db": -20.0, "pitch": 0.5},
 		&"cable": {"at": Vector3(24.6, 1, 14.6), "kind": &"mach_cable", "db": -10.0, "pitch": 0.9, "gap": Vector2(8, 22)},
 	},
 }

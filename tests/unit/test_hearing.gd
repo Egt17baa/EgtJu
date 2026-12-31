@@ -65,7 +65,7 @@ func test_every_machine_can_sound() -> void:
 		for id: StringName in sources:
 			var about: Dictionary = sources[id]
 			check(about["kind"] in SoundBank.BAKED, "%s of %s" % [id, place])
-			check((about["db"] as float) <= -8.0, "quiet")
+			check((about["db"] as float) <= -9.0, "quiet")
 			check(about.has("gap") != (about["kind"] in Synth.LOOPS), "it goes round, or it comes now and then")
 
 

@@ -11,7 +11,7 @@ const KINDS: Dictionary[StringName, Array] = {
 	# Long, with cargo on one side and glass on the other.
 	&"CargoDeck": [0.62, 0.55, 38.0, 0.3, 0.22, 0.8],
 	# Round and as deep as it is high: the bass goes down the pit and comes back.
-	&"Reactor": [0.8, 0.38, 56.0, 0.45, 0.06, 0.9],
+	&"Reactor": [0.76, 0.46, 56.0, 0.3, 0.14, 0.9],
 	# The largest, and open to space at one end.
 	&"Hangar": [0.94, 0.68, 105.0, 0.25, 0.28, 1.0],
 	# Earth, leaves and cloth.

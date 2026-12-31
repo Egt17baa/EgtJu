@@ -319,6 +319,13 @@ func test_the_endless_mode_has_the_music_of_what_happens() -> void:
 	await _frames(20)
 	check_eq(_audio.music.mood, &"colossus_1")
 	check(&"march" in _audio.music.playing(), "it walks")
+	(_audio.story.get("_tension") as Tension).advance(Tension.LEAST_SECONDS, _audio.story.get("_now"))
+	_session.cross_to(&"dock")
+	_session.is_crossing = true
+	_session.clear_enemies()
+	await _frames(60)
+	check_eq(_audio.music.mood, &"colossus_1", "on the way to another place, it goes on")
+	_session.is_crossing = false
 	_session.set_paused(true)
 	_session.set_paused(false)
 	_main.call("go_to_menu")

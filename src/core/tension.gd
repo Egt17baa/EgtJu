@@ -43,7 +43,7 @@ class Moment:
 	## One of WaveDirector.EVENTS, or nothing.
 	var event: StringName = &""
 	var is_boss: bool = false
-	## Nobody is left, or they are on their way to another place.
+	## Nobody is left of the wave.
 	var is_break: bool = false
 	var break_left: float = 0.0
 	var is_boss_next: bool = false

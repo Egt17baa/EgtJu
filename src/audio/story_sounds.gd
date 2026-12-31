@@ -88,12 +88,15 @@ func _is_endless() -> bool:
 ## Tension decides, and the music comes on its beat.
 func _follow_the_run(real: float) -> void:
 	var waves: WaveDirector = session.director
+	if session.is_crossing and waves.cleared != waves.wave and not _tension.mood.is_empty():
+		# They are coming along: that nobody is there now means nothing.
+		return
 	_now.wave = waves.wave
 	_now.alive = session.enemies.size()
 	_now.health = session.health.current / HealthModel.MAX
 	_now.event = waves.event
 	_now.is_boss = WaveDirector.is_boss_wave(waves.wave)
-	_now.is_break = session.enemies.is_empty() and (waves.cleared == waves.wave or session.is_crossing)
+	_now.is_break = waves.cleared == waves.wave
 	_now.break_left = waves.break_left()
 	_now.is_boss_next = WaveDirector.is_boss_wave(waves.wave + 1)
 	audio.music.change(_tension.advance(real, _now))
