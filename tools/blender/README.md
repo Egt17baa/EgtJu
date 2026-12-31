@@ -45,11 +45,11 @@ With 4 cores that are also doing other things; the robot has 390 solids, 60 part
 | `look.py` of a part | 10 to 30 s | |
 | model (both at the same time) | 75 s | the same |
 | low | 10 to 20 s | the same |
-| bake | 100 s | some minutes |
-| save | 15 s | 25 s |
+| bake | 100 s | 8 min |
+| save | 12 s | 30 s |
 
-Changing a coat or how it is worn: `--from bake --pictures color,made_of`. Changing only how many triangles or how large a part is in the textures needs
-`--from low`.
+Changing a coat or how it is worn: `--from bake --pictures color,made_of`. Changing only how many triangles a part has, or how
+large it is in the textures: `--from low`.
 
 ## Budgets
 
@@ -65,8 +65,9 @@ Changing a coat or how it is worn: `--from bake --pictures color,made_of`. Chang
   joined in six: `join_fine()` in `bake.py`.
 - **A gap that is also cut in the rough model is a ditch full of triangles.** What is under a gap goes through `under()`, so that the
   rough model is nearly flat there and the ditch is baked.
-- **A lamp has to be at least 3 mm over what is around it.** The rough model has its corners rounded, and a lamp that is lower
+- **A lamp has to be 3 or 4 mm over what is around it.** The rough model has its corners rounded, and a lamp that is lower
   is buried in it: the eyes of the robot were.
+- **What is on one side only leaves its shade on the other one too**, if it is over something with `twin`: the textures are the same.
 - **Two solids of the same part must not have a face in the same place.** Make one of them end inside the other one.
 - **A mirror turns triangles inside out.** `Solid.mirror()` and `twin` take care of it; a matrix by hand does not.
 - **Ribs, springs and bellows** are a plain cylinder in the rough model, and ribs in the fine one.
