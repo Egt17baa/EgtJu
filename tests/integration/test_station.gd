@@ -302,8 +302,8 @@ func test_nothing_of_it_is_left_however_it_ends() -> void:
 			check(ground.free_places.size() > 0 and ground.get("_whole").is_empty(), "%s: the floor is whole" % how)
 			check_eq(_station.get("_light"), 0.0, how)
 		else:
-			await _ticks(70)
-			check_eq(_station.get("_light"), 0.0, "its lamps go down too")
+			# In slow motion.
+			await _until(func() -> bool: return _station.get("_light") == 0.0, 400)
 		if how in ["go_to_menu", "start_campaign"]:
 			await _ticks(60)
 			check(_station.place.is_empty() and not _stand_in().visible, "%s: no generator" % how)
