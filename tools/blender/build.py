@@ -2,7 +2,7 @@
 """Models things with Blender and leaves in assets/ what the game loads: meshes with levels of detail and their textures.
 How to add one, how long each step takes and what to avoid: README.md, next to this.
 
-    python3 tools/blender/build.py SET [--size 1024] [--samples 16] [--from model|low|bake|save] [--work DIR]
+    python3 tools/blender/build.py SET [--size 1024] [--samples 16] [--from model|low|bake|save] [--pictures color,made_of] [--work DIR]
 
 It needs numpy, scipy, pillow, embreex and xatlas, Godot, and the module bpy, that is run with BLENDER_PYTHON (the python that
 has it). 1. model: the fine and the rough model (model_step.py). 2. low: the rough one, down to the triangles that it needs, with its
@@ -299,6 +299,7 @@ def main():
     parser.add_argument("--size", type=int, default=0)
     parser.add_argument("--samples", type=int, default=16)
     parser.add_argument("--from", dest="first", choices=STEPS, default="model")
+    parser.add_argument("--pictures", default="", help="of the bake, only these ones: see bake.py")
     parser.add_argument("--work", default=os.path.join(tempfile.gettempdir(), "vortice_blender"))
     options = parser.parse_args()
     chosen = SETS[options.set]
@@ -313,7 +314,7 @@ def main():
         elif step == "low":
             make_low(work, size)
         elif step == "bake":
-            wait(blender("bake.py", work, size, options.samples))
+            wait(blender("bake.py", work, size, options.samples, *filter(None, [options.pictures])))
         else:
             make_pictures(work, chosen)
             make_meshes(work, chosen)
