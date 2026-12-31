@@ -12,6 +12,8 @@ uniform float brightness = 2.1;
 /// Set by Look, for all the lamps of the level.
 uniform float lamp_energy = 0.6;
 uniform float fire_lost = 0.0;
+/// From 0 to 1, the energy of the station: it goes by along the lines, which are never less than they were.
+uniform float powered = 0.0;
 /// On the floor, where the lines go to: near it they are warm, up to the first distance, and cold from the second one
 /// on. Without distances there is no such place.
 uniform vec2 source = vec2(0.0);
@@ -22,6 +24,9 @@ const float TUBE = 0.2;
 /// Metres of a flow, and how many go by each second: far under 3.
 const float FLOW = 14.0;
 const float FLOW_RATE = 0.32;
+/// The same, of the energy of the station.
+const float PULSE = 11.0;
+const float PULSE_RATE = 0.45;
 #ifdef SPILL
 /// How much wider than the channel its light is on what is around.
 const float SPILL_WIDTH = 9.0;
@@ -45,6 +50,15 @@ void fragment() {
 		float flow = fract(away / FLOW + TIME * FLOW_RATE);
 		power *= 0.72 + 0.5 * flow * flow * smoothstep(1.0, 0.9, flow);
 	}
+	float pulse = 0.0;
+	if (powered > 0.0) {
+		// Bright at its head, with a long tail.
+		pulse = fract(UV.y / PULSE - TIME * PULSE_RATE);
+		pulse = powered * pulse * pulse * pulse * smoothstep(1.0, 0.95, pulse);
+		power *= 1.0 + 0.15 * powered + 1.1 * pulse;
+		// As bright as this, the green of a cyan would be as strong as its blue.
+		color = pow(color, vec3(1.0 + 0.4 * powered));
+	}
 	float off = abs(UV.x - 0.5) * 2.0;
 #ifdef SPILL
 	float near = 1.0 - off;
@@ -52,9 +66,9 @@ void fragment() {
 	ALBEDO = color * near * near * mix(0.075, 0.17, smoothstep(0.1, 1.2, place.y)) * power;
 #else
 	float wide = max(fwidth(off), 0.12);
-	float tube = 1.0 - smoothstep(TUBE, TUBE + wide, off);
+	float tube = 1.0 - smoothstep(TUBE + 0.12 * powered, TUBE + 0.12 * powered + wide, off);
 	float heart = 1.0 - smoothstep(0.0, TUBE, off);
 	// The sides of the channel take some of its color.
-	ALBEDO = channel + color * power * (tube + (1.0 - off) * 0.16) + vec3(0.35) * heart * power;
+	ALBEDO = channel + color * power * (tube + (1.0 - off) * 0.16) + vec3(0.35 + 0.5 * pulse) * heart * power;
 #endif
 }

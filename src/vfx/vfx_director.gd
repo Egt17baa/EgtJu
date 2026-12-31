@@ -436,7 +436,7 @@ func _scatter(middle: Vector3, touch: Vector3, push: Vector3) -> void:
 	_crumble(func() -> void:
 		remains.throw_oil(middle, push * 0.6 + Vector3.UP * 0.2, 6.5, 44, 1.2)
 		remains.blow_smoke(middle, push * 0.4, 14, 0.9, 1.9)
-		remains.burn(_under(middle), Vector3.UP, 2.1, 0.0)
+		remains.burn(_under(middle), Vector3.UP, 2.1, 1.0)
 		remains.spill(middle + push * 0.8, 1.3)
 		remains.spill(middle + push * 2.2 + push.cross(Vector3.UP) * randf_range(-0.8, 0.8), 0.7)
 		remains.smolder(_under(middle) + Vector3.UP * 0.3, SMOLDER_SECONDS, 0.75, 0.22))
@@ -482,7 +482,7 @@ func _follow_ember(delta: float) -> void:
 	remains.throw_metal(at.origin, ahead, 10.0, 50, 16, 1.3, 1.4)
 	remains.throw_cables(at.origin, ahead, 6.0, 4)
 	remains.blow_smoke(at.origin, ahead * 0.5, 10, 0.9, 2.2)
-	remains.burn(_under(at.origin), Vector3.UP, 3.2, 0.0)
+	remains.burn(_under(at.origin), Vector3.UP, 3.2, 1.0)
 
 
 func _put_ember_out() -> void:
@@ -518,7 +518,7 @@ func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 		remains.throw_cables(place, way * 0.4 + Vector3.UP * 0.5, 4.5, 2, 0.8)
 		remains.throw_oil(place, way * 0.5 + Vector3.UP * 0.3, 5.0, 22)
 		remains.blow_smoke(place, way * 0.4 + Vector3.UP * 0.2, 6, 0.55, 1.4)
-		remains.burn(_under(place), Vector3.UP, 1.3, 0.0)
+		remains.burn(_under(place), Vector3.UP, 1.3, 1.0)
 		remains.spill(place + way * 0.5, 0.8)
 		remains.smolder(_under(place) + Vector3.UP * 0.2, SMOLDER_SECONDS * 0.7, 0.6, 0.25))
 
@@ -575,7 +575,7 @@ func _on_guardian_fell(enemy: Enemy, at: Vector3) -> void:
 		remains.throw_metal(at, ahead, 11.0, 70, 26, 1.3, 2.0)
 		remains.spill(at + ahead * 2.0, 3.2)
 		remains.spill(at + ahead * 3.4 + side * 1.8, 1.6)
-		remains.burn(_under(at), Vector3.UP, 5.0, 0.0)
+		remains.burn(_under(at), Vector3.UP, 5.0, 1.0)
 		for i: int in 8:
 			var out: Vector3 = ahead.rotated(Vector3.UP, TAU * i / 8.0)
 			remains.blow_smoke(_under(at) + out * 3.0 + Vector3.UP * 0.4, out * 1.4, 2, 1.2, 2.0, 0.15)

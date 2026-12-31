@@ -7,6 +7,9 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, world_
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float clock = 0.0;
 
+/// How fast the metal cools: a fifth of its heat is left after three seconds.
+const float COOLING = 0.55;
+
 varying vec4 about;
 varying float age;
 varying float left;
@@ -32,13 +35,18 @@ void fragment() {
 	float r = length(at) + (rough - 0.5) * 0.55;
 	float limit = 1.0 - smoothstep(0.85, 1.0, length(at));
 	float burnt = 1.0 - smoothstep(0.3, 0.85, r);
-	float heat = about.g * exp(-age * 5.0);
-	float ember = smoothstep(0.2, 0.5, r) * (1.0 - smoothstep(0.5, 0.75, r)) * heat;
+	// What an attack leaves goes out at once: a red that stays would be a warning of nothing. What the player leaves
+	// cools slowly, from its edge, and the last of it is in its cracks.
+	float heat = about.g * exp(-age * mix(COOLING, 5.0, about.b));
+	float edge = smoothstep(0.2, 0.5, r) * (1.0 - smoothstep(0.5, 0.75, r));
+	float cracks = (1.0 - smoothstep(0.02, 0.09, abs(rough - 0.5))) * burnt * (1.0 - about.b);
+	float ember = clamp(max(edge * mix(heat * heat, heat, about.b), cracks * heat), 0.0, 1.0);
 	// The oil has an edge; the soot does not.
 	float pool = 1.0 - smoothstep(0.6, 0.66, r);
-	vec3 glow = mix(vec3(1.0, 0.72, 0.28), vec3(1.0, 0.2, 0.02), about.b);
+	// White-hot, gold and amber, and never red but for what attacks: as the scrap.
+	vec3 glow = mix(mix(vec3(1.0, 0.5, 0.1), vec3(1.0, 0.8, 0.42), heat), vec3(1.0, 0.2, 0.02), about.b);
 	ALBEDO = vec3(0.012, 0.01, 0.01) * (1.0 - ember);
-	EMISSION = glow * 0.9 * ember;
+	EMISSION = glow * mix(1.5, 0.9, about.b) * ember;
 	ROUGHNESS = mix(1.0, 0.1, about.r);
 	SPECULAR = mix(0.1, 0.4, about.r);
 	ALPHA = mix(max(burnt * 0.8, ember), pool * 0.9, about.r) * left * limit;

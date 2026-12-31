@@ -22,6 +22,23 @@ const WORK_SHAFT: Color = Color(0.05, 0.085, 0.11)
 const WALL_SHAFT: Color = Color(0.03, 0.13, 0.2)
 ## The bays of the walls that have a lamp, in degrees from the south, on both sides.
 const LIT_BAYS: Array[float] = [11.0, 32.0, 87.5, 109.0, 131.0]
+## The displays of the bays, in degrees from the south, on both sides, and how far and how high they are.
+const SCREEN_BAYS: Array[float] = [10.0, 32.0, 88.0, 152.0]
+const SCREEN_FAR: float = 36.5
+const SCREEN_HEIGHT: float = 10.6
+const SCREEN_SIZE: Vector2 = Vector2(5.2, 2.7)
+## The warm air of the pit: around the core, this far from it and from its sides.
+const PIT_AIR: float = 14.0
+const PIT_PUFFS: int = 9
+const PIT_FLOOR: float = -3.5
+## The light of the core that gets out between the arms of its cage: where each beam goes, its radiuses and its color. They
+## end long before the walls, which they would veil, and they are nearly white: over the blue, an orange one looks red, and
+## red is only for what attacks.
+const RAYS: Array[Vector3] = [Vector3(-0.62, -0.22, 0.75), Vector3(-0.27, -0.1, 0.96), Vector3(0.2, -0.13, 0.97), Vector3(0.58, -0.2, 0.79),
+	Vector3(-0.85, 0.2, 0.5), Vector3(0.83, 0.24, 0.5)]
+const RAY_LENGTH: float = 13.0
+const RAY_WIDTH: Vector2 = Vector2(0.45, 1.5)
+const RAY_LIGHT: Color = Color(0.7, 0.58, 0.36)
 const AMBER: Color = Color(1.0, 0.55, 0.22)
 const CYAN: Color = Color(0.3, 0.85, 1.0)
 
@@ -81,6 +98,7 @@ var dim: float = 0.0:
 var _core_material: ShaderMaterial = ShaderMaterial.new()
 var _halo_material: ShaderMaterial = ShaderMaterial.new()
 var _dust_material: ShaderMaterial = ShaderMaterial.new()
+var _ray_material: ShaderMaterial
 var _core_lamp: OmniLight3D
 ## Of the shot that is on, and what is seen of it, which gets there little by little.
 var _sleep: float = 0.0
@@ -100,6 +118,7 @@ func _ready() -> void:
 	_add_lights()
 	_add_core()
 	_add_dust()
+	_add_life()
 	_add_colliders()
 	_add_markers()
 	_add_shots()
@@ -211,6 +230,27 @@ func _add_dust() -> void:
 	add_child(dust)
 
 
+func _add_life() -> void:
+	var screens: Array[Transform3D] = []
+	for side: float in [-1.0, 1.0] as Array[float]:
+		for degrees: float in SCREEN_BAYS:
+			var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(side * degrees))
+			screens.append(Transform3D(Basis.looking_at(out), out * SCREEN_FAR + Vector3.UP * SCREEN_HEIGHT))
+	look.life.add_screens(screens, SCREEN_SIZE)
+	var rays: Array[Transform3D] = []
+	for way: Vector3 in RAYS:
+		var turned: Basis = Basis(Quaternion(Vector3.DOWN, way.normalized()))
+		rays.append(Transform3D(turned.scaled_local(Vector3(1.0, RAY_LENGTH, 1.0)), CORE_POSITION + way.normalized() * CORE_RADIUS))
+	_ray_material = look.add_shafts(rays, RAY_WIDTH, RAY_LIGHT, true)
+	_ray_material.set_shader_parameter(&"birth", 0.12)
+	# Only in front of the core: what is behind it is not seen.
+	var gratings: PackedVector3Array = []
+	for i: int in PIT_PUFFS:
+		var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, lerpf(-1.75, 1.75, i / (PIT_PUFFS - 1.0)))
+		gratings.append(Vector3(0.0, PIT_FLOOR, CORE_POSITION.z) + out * PIT_AIR)
+	look.life.add_vapor(gratings, 13.0, 6.0, Color(0.36, 0.28, 0.17), Color(0.13, 0.19, 0.25))
+
+
 func _add_colliders() -> void:
 	_add_box(_solids, Transform3D(Basis.IDENTITY, Vector3(0.0, -1.0, 0.0)), Vector3(80.0, 2.0, 80.0))
 	for i: int in LIMIT_SIDES:
@@ -311,13 +351,15 @@ func _shine() -> void:
 	_core_material.set_shader_parameter(&"asleep", _seen_sleep)
 	_dust_material.set_shader_parameter(&"asleep", _seen_sleep)
 	_halo_material.set_shader_parameter(&"strength", HALO_STRENGTH * fire)
-	var mains: float = lerpf(1.0, BLACKOUT_LIGHT, blackout)
+	_ray_material.set_shader_parameter(&"color", RAY_LIGHT * fire)
+	var mains: float = _mains()
 	_core_lamp.light_energy = CORE_LAMP_ENERGY * (1.0 - _seen_sleep) * mains
 	var light: float = 1.0 if _shot.is_empty() else FACE_LIGHT if _shot == &"vega_face" else SHOT_LIGHT
-	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep) * mains, (1.0 - 0.35 * weak) * mains)
+	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep) * mains * lerpf(1.0, POWERED_LIGHT, power),
+			(1.0 - 0.35 * weak) * _lamp_part())
 	look.lose_fire(_seen_sleep)
 	look.set_value(&"ball_light", CORE_MIRRORED * CORE_ENERGY * fire)
-	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * weak) * mains
+	look.key.light_energy = KEY_ENERGY * (1.0 - 0.6 * weak) * _key_part()
 	look.key.light_color = AMBER.lerp(Color.WHITE, 0.9).lerp(ASLEEP_KEY, _seen_sleep)
 
 

@@ -57,6 +57,11 @@ const FILL: float = 0.26
 const AMBIENT: float = 1.15
 const FOG_COLOR: Color = Color(0.13, 0.2, 0.32)
 const FOG_DENSITY: float = 0.0022
+## Of the glow, by quality, and how many times that with all the energy of the station.
+const GLOW: Array[float] = [0.68, 0.68, 0.8]
+const POWERED_GLOW: float = 1.2
+## Lamps that are painted on the fixed parts get no brighter than this: past it a cyan one turns green.
+const MOST_LAMPS: float = 1.3
 const VOLUMETRIC_DENSITY: float = 0.0008
 
 ## Its medium quality is lighter than the one of a phone, as in Settings.
@@ -66,6 +71,8 @@ static var _spill_shader: Shader
 
 var environment: Environment = Environment.new()
 var key: DirectionalLight3D = DirectionalLight3D.new()
+## What only the high quality has.
+var life: PlaceLife = PlaceLife.new()
 
 var _lamps: Array[OmniLight3D] = []
 var _materials: Array[ShaderMaterial] = []
@@ -76,6 +83,8 @@ var _leaves: Array[ShaderMaterial] = []
 var _details: Array[GeometryInstance3D] = []
 var _day_sky: ShaderMaterial
 var _sky_step: float = 0.0
+var _glow: float = GLOW[SettingsData.Quality.MEDIUM]
+var _power: float = 0.0
 
 
 ## surroundings: a panorama of the level, which lights what moves and shines on the metals.
@@ -127,6 +136,7 @@ func _init(surroundings: Texture2D) -> void:
 	key.shadow_bias = 0.03
 	key.shadow_normal_bias = 0.6
 	add_child(key)
+	add_child(life)
 
 
 ## The dark spot under something of that size, to add as a child at its feet. It ties to
@@ -243,8 +253,9 @@ func _light_lines(lines: MeshInstance3D, material: ShaderMaterial, values: Dicti
 
 
 ## The air under some lamps, that is seen. Each one is where the lamp is, with its -Y towards what it lights and as
-## long as that, and the radiuses of its ends. It is a detail too, and it lights nothing: see add_lamp().
-func add_shafts(places: Array[Transform3D], radiuses: Vector2, color: Color) -> void:
+## long as that, and the radiuses of its ends. It is a detail too, and it lights nothing: see add_lamp(). is_extra: only
+## for the high quality. What it returns is for whoever changes their color.
+func add_shafts(places: Array[Transform3D], radiuses: Vector2, color: Color, is_extra: bool = false) -> ShaderMaterial:
 	var cone: CylinderMesh = CylinderMesh.new()
 	cone.top_radius = radiuses.x
 	cone.bottom_radius = radiuses.y
@@ -268,9 +279,14 @@ func add_shafts(places: Array[Transform3D], radiuses: Vector2, color: Color) -> 
 	shafts.multimesh = cones
 	shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shafts.layers = LAYER_ROOM
-	add_child(shafts)
 	_shafts.append(material)
-	_details.append(shafts)
+	if is_extra:
+		material.set_shader_parameter(&"birth", 0.45)
+		life.add_child(shafts, true)
+	else:
+		add_child(shafts)
+		_details.append(shafts)
+	return material
 
 
 ## A light without shadows, only for what moves.
@@ -290,8 +306,10 @@ func add_lamp(at: Vector3, color: Color, energy: float, reach: float) -> OmniLig
 func apply_quality(quality: SettingsData.Quality) -> void:
 	var is_high: bool = quality == SettingsData.Quality.HIGH
 	key.shadow_enabled = quality != SettingsData.Quality.LOW
+	life.visible = is_high
 	environment.glow_enabled = quality != SettingsData.Quality.LOW
-	environment.glow_intensity = 0.8 if is_high else 0.68
+	_glow = GLOW[quality]
+	set_power(_power)
 	# The Mobile renderer has none of these.
 	var has_all: bool = is_high and _is_forward_plus()
 	environment.ssao_enabled = has_all
@@ -322,13 +340,25 @@ func dim(light: float, lamps: float) -> void:
 	for material: ShaderMaterial in _materials:
 		material.set_shader_parameter(&"light_energy", light)
 		material.set_shader_parameter(&"reflection_energy", light)
-		material.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
+		material.set_shader_parameter(&"lamp_energy", EMISSION * minf(lamps, MOST_LAMPS))
 	for leaves: ShaderMaterial in _leaves:
 		leaves.set_shader_parameter(&"light_energy", light)
 	for neon: ShaderMaterial in _neons:
 		neon.set_shader_parameter(&"lamp_energy", EMISSION * lamps)
 	for shaft: ShaderMaterial in _shafts:
 		shaft.set_shader_parameter(&"lamps", lamps)
+	life.dim(lamps)
+
+
+## Shows the energy of the station in the lines of light, from 0, as always, to 1: it is seen going by. The light that it
+## adds goes in dim().
+func set_power(amount: float) -> void:
+	_power = amount
+	environment.glow_intensity = _glow * lerpf(1.0, POWERED_GLOW, amount)
+	for neon: ShaderMaterial in _neons:
+		neon.set_shader_parameter(&"powered", amount)
+	set_value(&"powered", amount)
+	life.set_power(amount)
 
 
 ## Takes away the orange light that a fire left on the fixed parts, from 0, none of it, to 1.
@@ -337,6 +367,7 @@ func lose_fire(part: float) -> void:
 		material.set_shader_parameter(&"fire_lost", part)
 	for neon: ShaderMaterial in _neons:
 		neon.set_shader_parameter(&"fire_lost", part)
+	life.lose_fire(part)
 
 
 func _is_forward_plus() -> bool:

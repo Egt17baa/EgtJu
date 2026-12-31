@@ -32,6 +32,17 @@ func test_it_has_every_name_of_the_script() -> void:
 	_beach.free()
 
 
+## Low leaves out the small pieces, but not the neck of a bolt: the grip of its cable would be left in the air.
+func test_the_cables_hold_to_their_bolts_in_low() -> void:
+	await _setup(true)
+	_beach.apply_quality(SettingsData.Quality.LOW)
+	var is_held: bool = false
+	for part: MeshInstance3D in _beach.find_children("hull_steel*", "MeshInstance3D", true, false) as Array[Node]:
+		is_held = is_held or part.is_visible_in_tree()
+	check(is_held, "the steel of the bolts is seen")
+	_beach.free()
+
+
 ## The chairs, 25 m, and a free field of 40 by 35 m.
 func test_the_field_is_wide_and_far_from_the_chairs() -> void:
 	await _setup(true)
