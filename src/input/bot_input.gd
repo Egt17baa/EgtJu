@@ -19,9 +19,9 @@ const FORGET_SECONDS: float = 12.0
 ## Where it goes when it is stuck, and how much that turns each time: some way is free.
 const DODGE_WAY: Vector2 = Vector2(-0.95, -0.3)
 const DODGE_TURN: float = 2.4
-## Of the times that its load is full, one of so many goes to the generator, if it needs it, and
-## not for longer than that.
-const FEED_EVERY: int = 3
+## A full load goes to the generator, if it needs it, when no more enemies than these are left:
+## it is its shield as well. And not for longer than that.
+const FEED_ENEMIES: int = 2
 const FEED_SECONDS: float = 12.0
 ## A generator with more than this left is let be.
 const FED_ENOUGH: float = 0.25
@@ -45,7 +45,6 @@ var _wanted: Debris
 var _wanted_time: float = 0.0
 ## Until when it leaves each piece alone, by its id.
 var _ignored: Dictionary[int, float] = {}
-var _loads: int = 0
 ## Until when it goes on feeding the generator.
 var _feed_until: float = 0.0
 var _way: PackedVector3Array = []
@@ -58,8 +57,7 @@ func poll(delta: float) -> PlayerIntent:
 	var load_mass: float = vortex.model.load_mass()
 	if load_mass >= FULL_LOAD:
 		if not _launching:
-			_loads += 1
-			_feed_until = _time + FEED_SECONDS if _loads % FEED_EVERY == 1 else 0.0
+			_feed_until = _time + FEED_SECONDS if session != null and session.enemies.size() <= FEED_ENEMIES else 0.0
 		_launching = true
 	elif load_mass <= 0.0:
 		_launching = false
