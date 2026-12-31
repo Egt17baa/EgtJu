@@ -5,7 +5,7 @@
     python3 tools/build_characters.py [--only vega,gauntlet,...] [--draft] [--work DIR]
 
 They are solids (tools/assetlib/solid.py) that vega.py, gauntlet.py, sentinel.py, drone.py, hunter.py, sniper.py, escort.py,
-miniboss.py and guardian.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
+miniboss.py, guardian.py and generator.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
 needed; and here again each vertex gets its normal and how much light reaches it, which is what a phone has no time to find
 out. Of the enemies all of that, and their small detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
 import argparse
@@ -22,7 +22,7 @@ from embreex import mesh_construction, rtcore_scene
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import drone, escort, gauntlet, guardian, hunter, machine, miniboss, sentinel, skins, sniper, vega  # noqa: E402
+from assetlib import drone, escort, gauntlet, generator, guardian, hunter, machine, miniboss, sentinel, skins, sniper, vega  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Of what breaks: how far each piece can be from what it was, in metres, and the triangles of the least part that is kept.
@@ -44,6 +44,7 @@ MACHINES = {
     "escort": (escort.build, "sentinel", "escort.tres", True),
     "miniboss": (miniboss.build, "sentinel", "miniboss.tres", True),
     "guardian": (guardian.build, "guardian", "guardian.tres", True),
+    "generator": (generator.build, "", "generator.tres", True),
 }
 #: Those whose pieces, once broken, are in a file of their own, NAME_pieces.res, and wear the color of their coats.
 TORN = ("drone", "hunter", "sniper", "escort")
