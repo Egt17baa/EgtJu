@@ -21,8 +21,11 @@ const FIELDS: Dictionary[String, Dictionary] = {
 	"close": {"side": [0.5, 4.0], "up": [1.0, 4.0], "back": [-2.0, 2.0], "glance": [1.0, 120.0]},
 	# lead: before the enemy begins to aim, and more of what it fears, which is all after fear_at falls. Then what a danger
 	# is made of; how long it points at one that does nothing, and leaves it alone.
+	# better: how much worse another one has to be to leave this one. gap: between two warnings that are told, and again: of the
+	# same enemy.
 	"warn": {"lead": [0.0, 5.0], "fear_lead": [0.0, 5.0], "fear_at": [1.0, 50.0], "kind": [0.0, 1.0], "soon": [0.0, 1.0],
-			"now": [0.0, 1.0], "fear": [0.0, 1.0], "hold": [0.5, 20.0], "rest": [0.0, 60.0], "side": [0.5, 4.0], "up": [1.0, 4.0]},
+			"now": [0.0, 1.0], "fear": [0.0, 1.0], "hold": [0.5, 20.0], "rest": [0.0, 60.0],
+			"better": [0.0, 1.0], "gap": [0.0, 60.0], "again": [0.0, 60.0], "side": [0.5, 4.0], "up": [1.0, 4.0]},
 	# How dangerous each one is.
 	"kinds": {"gnat": [0.0, 1.0], "drone": [0.0, 1.0], "escort": [0.0, 1.0], "walker": [0.0, 1.0], "sniper": [0.0, 1.0],
 			"hunter": [0.0, 1.0], "miniboss": [0.0, 1.0]},

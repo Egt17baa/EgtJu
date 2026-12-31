@@ -59,7 +59,7 @@ func test_it_warns_of_who_is_out_of_sight() -> void:
 	worse.set("_is_charging", false)
 	_session.enemies.erase(worse)
 	worse.queue_free()
-	await _ticks(75)
+	await _ticks(130)
 	check(_told.has("warned drone"), "then the other one: %s" % [_told])
 	check(_local(_friend.global_position).x > CameraRig.SHOULDER + 1.0, "on its side: %s" % _local(_friend.global_position))
 	await _stop()
@@ -78,6 +78,22 @@ func test_it_warns_before_the_enemy_begins() -> void:
 	check_eq(_told, ["warned drone", "mood alert"] as Array[String], "and it is not aiming yet")
 	await _ticks(180)
 	check(_friend.mood != &"alert", "but it does not go on for ever")
+	await _stop()
+
+
+func test_it_does_not_go_on_warning_of_many() -> void:
+	await _start()
+	var many: Array[Enemy] = []
+	for i: int in 5:
+		many.append(_put_enemy(&"drone", Vector3(3.0 * i - 6.0, 3.0, 8.0)))
+	for i: int in 40:
+		for enemy: Enemy in many:
+			enemy.set("_is_charging", enemy == many[i % 5])
+		many[i % 5].charging_started.emit(many[i % 5], 1.0)
+		await _ticks(15)
+	var warned: int = _told.count("warned drone")
+	check(warned >= 2 and warned <= 5, "%d times in ten seconds" % warned)
+	check_eq(_friend.mood, &"alert", "but it points at them")
 	await _stop()
 
 

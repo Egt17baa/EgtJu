@@ -7,7 +7,7 @@ extends Node3D
 ## do comes from what it finds: a generator, a door, a goal, somebody to fight.
 
 signal mood_changed(mood: StringName)
-## There is a danger out of sight there.
+## There is a danger out of sight there. Not of each one at which it points: see gap and again in its rules.
 signal warned(at: Vector3, kind: StringName)
 ## It has let a piece fall by the player.
 signal fetched
@@ -90,6 +90,9 @@ var _threat_time: float = 0.0
 var _side: float = -1.0
 ## Until when it leaves each enemy alone, by its id.
 var _known: Dictionary[int, float] = {}
+## When it told of each one, and the last time of all.
+var _told: Dictionary[int, float] = {}
+var _told_at: float = -INF
 var _clock: float = 0.0
 ## FETCH
 var _piece: Debris
@@ -247,6 +250,8 @@ func _vanish() -> void:
 	_piece = null
 	_dropped = null
 	_known.clear()
+	_told.clear()
+	_told_at = -INF
 	_shown = &""
 	_blast_left = 0.0
 	_cheer = 0.0
@@ -339,6 +344,9 @@ func _look_for_threats(every: float) -> void:
 		if not is_aiming and _known.get(enemy.get_instance_id(), 0.0) > _clock:
 			continue
 		var danger: float = mind.danger(enemy.kind, enemy.warns_in(), is_aiming)
+		if danger > 0.0 and enemy == before:
+			# It does not go from one to another for little.
+			danger += rules.of(&"warn")["better"]
 		if danger > most and not _is_in_view(enemy.global_position):
 			most = danger
 			worst = enemy
@@ -351,8 +359,8 @@ func _look_for_threats(every: float) -> void:
 	if before != null and worst != before and mind.wish == Wish.WARN and before.health > 0.0 and _is_in_view(before.global_position):
 		_grow("warned")
 	_threat = worst
-	_view.threat = most
-	if worst != null and worst != before and mind.wish == Wish.WARN:
+	_view.threat = minf(most, 1.0)
+	if worst != null and mind.wish == Wish.WARN:
 		_warn()
 
 
@@ -520,8 +528,11 @@ func _act(delta: float) -> void:
 
 
 func _warn() -> void:
-	if not is_instance_valid(_threat):
+	if not is_instance_valid(_threat) or _clock - _told_at < rules.of(&"warn")["gap"] \
+			or _clock - _told.get(_threat.get_instance_id(), -INF) < rules.of(&"warn")["again"]:
 		return
+	_told_at = _clock
+	_told[_threat.get_instance_id()] = _clock
 	if mind.fear(_threat.kind) > 0.0:
 		_say("companion.careful")
 	warned.emit(_threat.global_position, _threat.kind)
