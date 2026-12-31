@@ -19,7 +19,7 @@ func _ready() -> void:
 	entorno.fog_light_color = Color(.85, .72, .55)
 	preparar(46, 46)
 	Sonido.poner_ambiente("ambiente_campo", -4.0)
-	caja(Vector3(0, -.1, 0), Vector3(420, .2, 420), Recursos.tex(Color(.27, .3, .1), "hierba", 3.0, 1.0))
+	caja(Vector3(0, -.1, 0), Vector3(420, .2, 420), Recursos.suelo("hierba", Color(.14, .19, .06), {"girar": 1.0, "roto": .12, "brillo_mojado": 0.0}, "tierra"))
 	var casa := Recursos.modelo("casa")
 	casa.position = Vector3(-10, 0, 9)
 	add_child(casa)
@@ -39,6 +39,8 @@ func _ready() -> void:
 	var tierra := Recursos.tex(Color(.2, .13, .08), "tierra", 1.5, 1.0)
 	for k in 6:
 		caja(Vector3(-6 + k * 2.4, .06, -9), Vector3(1.1, .16, 12), tierra)
+	Clima.crear(self, "despejado").fijo = true
+	clima.sembrar([], 0.0, [Vector4(0, -9, 7.2, 6.6), Vector4(-10, 9, 5, 4), Vector4(13, 14, 4.5, 6)])
 	jugador = Jugador.crear(self, "granjero", Vector3(-8, 0, 1))
 	UI.mostrar_hud(self)
 	_vida.call_deferred()

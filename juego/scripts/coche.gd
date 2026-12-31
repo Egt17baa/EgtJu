@@ -24,6 +24,8 @@ var i_camino := 0
 var recalcular := 0.0
 var crucero := 7.0
 var t := 0.0
+var atascado := 0.0
+var claxon := AudioStreamPlayer3D.new()
 
 
 static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) -> Coche:
@@ -63,6 +65,10 @@ static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) 
 	c.motor.max_distance = 45.0
 	c.motor.volume_db = -10
 	c.add_child(c.motor)
+	c.claxon.stream = Sonido.pista("claxon")
+	c.claxon.unit_size = 7.0
+	c.claxon.max_distance = 60.0
+	c.add_child(c.claxon)
 	c.add_to_group("coches")
 	n.add_child(c)
 	return c
@@ -128,10 +134,10 @@ func _physics_process(dt: float) -> void:
 		var e := conductor.entrada()
 		var gas := -e.y
 		if gas * rapidez < 0.0:
-			rapidez = move_toward(rapidez, 0.0, 26.0 * dt)
+			rapidez = move_toward(rapidez, 0.0, (26.0 - 11.0 * (nivel.clima.mojado if nivel.clima else 0.0)) * dt)
 		else:
 			rapidez = move_toward(rapidez, gas * (maxima if gas > 0.0 else 7.0), (9.0 if gas != 0.0 else 5.0) * dt)
-		giro = -e.x * clampf(absf(rapidez) / 7.0, 0.0, 1.0) * lerpf(2.1, 1.1, absf(rapidez) / maxima) * signf(rapidez)
+		giro = -e.x * clampf(absf(rapidez) / 7.0, 0.0, 1.0) * lerpf(2.1, 1.1, absf(rapidez) / maxima) * signf(rapidez) * (1.0 - .22 * (nivel.clima.mojado if nivel.clima else 0.0))
 		motor.pitch_scale = 0.8 + absf(rapidez) / maxima * 1.6
 	elif persigue:
 		giro = _perseguir(dt)
@@ -150,6 +156,7 @@ func _physics_process(dt: float) -> void:
 			if frontal > 0.5:
 				if absf(rapidez) > 6.0:
 					Sonido.tocar("golpe", -8.0, 1.4)
+					nivel.suceso("choque", global_position, 26.0)
 				rapidez *= -0.15
 			else:
 				rapidez *= 1.0 - dt
@@ -178,6 +185,18 @@ func _trafico(dt: float) -> float:
 			break
 	if _delante(inv * nivel.jugador.global_position):
 		meta = 0.0
+	# frena también ante la gente que cruza corriendo
+	if meta > 0.0:
+		for n: Node3D in get_tree().get_nodes_in_group("npcs"):
+			if global_position.distance_squared_to(n.global_position) < 60.0 and _delante(inv * n.global_position):
+				meta = 0.0
+				break
+	atascado = atascado + dt if meta == 0.0 else 0.0
+	if atascado > 3.5:
+		atascado = randf_range(-6.0, 0.0)
+		claxon.pitch_scale = randf_range(.85, 1.15)
+		if not UI.automatico:
+			claxon.play()
 	rapidez = move_toward(rapidez, meta, (14.0 if meta < rapidez else 4.0) * dt)
 	return g if rapidez > 0.3 else 0.0
 

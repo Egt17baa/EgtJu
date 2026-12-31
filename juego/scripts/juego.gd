@@ -31,6 +31,7 @@ var servicios: Array = []      ## Servicios de día ya hechos, para no repetir.
 var servicio_forzado := ""      ## Solo pruebas.
 
 var bloqueado := false         ## Diálogos y menús congelan el mundo.
+var correr_fijo := false       ## En táctil, un toque basta para seguir corriendo.
 var mover := Vector2.ZERO      ## Joystick táctil.
 var girar := Vector2.ZERO      ## Arrastre de cámara acumulado.
 var sensibilidad := 1.0
@@ -41,9 +42,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var t := {
 		"adelante": [KEY_W, KEY_UP], "atras": [KEY_S, KEY_DOWN], "izquierda": [KEY_A, KEY_LEFT], "derecha": [KEY_D, KEY_RIGHT],
-		"accion": [KEY_E], "coche": [KEY_F], "agachar": [KEY_C, KEY_CTRL], "correr": [KEY_SHIFT], "pausa": [KEY_ESCAPE],
+		"accion": [KEY_E], "coche": [KEY_F], "agachar": [KEY_C, KEY_CTRL], "correr": [KEY_SHIFT], "ritmo": [KEY_X, KEY_CAPSLOCK], "pausa": [KEY_ESCAPE],
 	}
-	var mando := {"accion": JOY_BUTTON_X, "coche": JOY_BUTTON_Y, "agachar": JOY_BUTTON_B, "correr": JOY_BUTTON_LEFT_SHOULDER, "pausa": JOY_BUTTON_START}
+	var mando := {"accion": JOY_BUTTON_X, "coche": JOY_BUTTON_Y, "agachar": JOY_BUTTON_B, "correr": JOY_BUTTON_LEFT_SHOULDER, "ritmo": JOY_BUTTON_LEFT_STICK, "pausa": JOY_BUTTON_START}
 	var ejes := {"adelante": [JOY_AXIS_LEFT_Y, -1.0], "atras": [JOY_AXIS_LEFT_Y, 1.0], "izquierda": [JOY_AXIS_LEFT_X, -1.0], "derecha": [JOY_AXIS_LEFT_X, 1.0]}
 	for a in t:
 		InputMap.add_action(a, 0.2)

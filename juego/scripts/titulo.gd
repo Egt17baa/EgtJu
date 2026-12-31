@@ -7,7 +7,7 @@ var t := 0.0
 
 
 func _ready() -> void:
-	construir(true, true)
+	construir(true, "lluvia")
 	add_child(cam)
 	cam.far = 400
 	cam.fov = 60
@@ -51,9 +51,10 @@ func _menu() -> void:
 				await UI.conversar([
 					["Doble Turno", "Software libre bajo licencia AGPL-3.0. Hecho con Godot y Blender.", []],
 					["Microsoft Rocketbox", "Personajes y movimientos adaptados. Copyright (c) 2020 Microsoft, licencia MIT.", []],
+					["Overcast y Godot-Experiments", "Charcos, salpicaduras y gotas en la cámara. Copyright (c) 2026 Alan Fischer y (c) 2026 PelvisBass, licencia MIT.", []],
 					["MIT", "Se permite usar, copiar, modificar, publicar, distribuir, sublicenciar y vender copias, siempre que se incluya este aviso. El software se entrega «tal cual», sin garantía de ningún tipo. Texto íntegro en creditos.txt.", []],
 					["Poly Haven", "Texturas, cielos, árboles, ventanas y mobiliario escaneados. Dominio público (CC0).", []],
-					["ElevenLabs", "Voces sintéticas generadas con ElevenLabs. Ningún personaje imita a una persona real.", []]])
+					["ElevenLabs", "Voces sintéticas y sonidos del tiempo generados con ElevenLabs. Ningún personaje imita a una persona real.", []]])
 			"Salir":
 				get_tree().quit()
 				return

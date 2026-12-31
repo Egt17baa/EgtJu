@@ -53,14 +53,14 @@ func altura(p: Vector3) -> float:
 	return 0.07 if maxf(x, z) < 22.0 else 0.0
 
 
-func construir(de_noche: bool, con_lluvia := false) -> void:
-	lluvia = con_lluvia
+## [param tiempo]: estado inicial del clima; vacío, al azar.
+func construir(de_noche: bool, tiempo := "") -> void:
 	ambientar(de_noche, 0.005 if de_noche else 0.0009)
 	preparar(MEDIO, MEDIO)
 	azar.seed = 2025
-	var asfalto := Recursos.mojado(Color(.17, .175, .2), "asfalto", 4.0) if lluvia else Recursos.tex(Color(.24, .245, .27) if de_noche else Color(.165, .175, .192), "asfalto", 4.0, .95)
-	var losa := Recursos.mojado(Color(.24, .235, .225), "losa", 2.4) if lluvia else Recursos.tex(Color(.42, .4, .37), "losa", 2.4, .9)
-	var cesped := Recursos.tex(Color(.15, .19, .07), "hierba", 3.0, 1.0)
+	var asfalto := Recursos.suelo("asfalto", Color(.125, .128, .135), {"via": 1.0, "girar": 1.0, "roto": .2}, "asfalto2")
+	var losa := Recursos.suelo("losa", Color(.38, .365, .34), {"charcos": .85})
+	var cesped := Recursos.suelo("hierba", Color(.095, .15, .042), {"girar": 1.0, "roto": .25, "charcos": .6, "contraste": 1.7, "brillo_mojado": 0.0}, "tierra")
 	caja(Vector3(0, -.25, 0), Vector3(MEDIO * 2 + 500, .5, MEDIO * 2 + 500), asfalto).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ed := {}
 	var arboles: Array[Transform3D] = []
@@ -183,8 +183,11 @@ func construir(de_noche: bool, con_lluvia := false) -> void:
 	for k: String in calle:
 		Recursos.repetir_trozos(self, k, calle[k])
 	_colgar_rotulos(rotulos)
-	if lluvia:
-		llover()
+	Clima.crear(self, tiempo)
+	var verdes: Array[Vector3] = [centro(CASA), centro(BOSQUE)]
+	for b: Vector2i in PARQUE:
+		verdes.append(centro(b))
+	clima.sembrar(verdes)
 	_marcas()
 	_aparcados()
 	if noche:
@@ -266,7 +269,9 @@ func _marcas() -> void:
 				for k in 6:
 					cebra.append(Transform3D(Basis(), Vector3(e - 4.6 + k * 1.85, .005, (j - 4) * PASO + l)))
 					cebra.append(Transform3D(giro, Vector3((j - 4) * PASO + l, .005, e - 4.6 + k * 1.85)))
-	var blanco := Recursos.color(Color(.62, .62, .58))
+	var blanco := ShaderMaterial.new()
+	blanco.shader = Clima.sombreador("marca")
+	blanco.set_shader_parameter("ruido", load("res://texturas/ruido.png"))
 	for par in [[raya, Vector3(.14, .02, 2.2)], [cebra, Vector3(.7, .02, 2.6)]]:
 		var b := BoxMesh.new()
 		b.size = par[1]
@@ -303,6 +308,8 @@ func poblar(gente: int, coches: int) -> void:
 	for k in gente:
 		var n := Npc.crear(self, "civil", Vector3.ZERO, k + 1)
 		n.vel = azar.randf_range(1.1, 1.8)
+		n.vel_carrera = azar.randf_range(4.2, 5.4)
+		n.mente = Mente.new(n, k * 5 + 3)
 		peatones.append(n)
 		_recolocar(n, 12.0)
 	for k in coches:
@@ -331,6 +338,7 @@ func _recolocar(n: Npc, minimo := 45.0) -> void:
 				n.i_ruta = (k + 1) % 4
 			n.ruta = r
 			n.global_position = p
+			n.mente.olvidar()
 			n.reset_physics_interpolation()
 			return
 
@@ -362,7 +370,7 @@ func _process(dt: float) -> void:
 	reloj = 0.4
 	var pj := jugador.global_position
 	for n in peatones:
-		if is_instance_valid(n) and not n.muerto and not n.huye and n.global_position.distance_to(pj) > LEJOS:
+		if is_instance_valid(n) and not n.muerto and not n.huye and not n.mente.ocupado() and n.global_position.distance_to(pj) > LEJOS:
 			_recolocar(n)
 	for c in trafico:
 		if not c.ruta.is_empty() and c.global_position.distance_to(pj) > LEJOS + 15.0:

@@ -67,11 +67,16 @@ func _luz(p: Vector3, c: Color, e: float, r := 12.0) -> OmniLight3D:
 func _limpiar() -> void:
 	for h in decorado.get_children():
 		h.free()
+	if clima:
+		clima.free()
+		clima = null
 	sirenas.clear()
 
 
 func _calle() -> void:
-	caja(Vector3(0, -.1, 0), Vector3(80, .2, 80), Recursos.mojado(Color(.085, .087, .095), "asfalto", 4.0), decorado)
+	caja(Vector3(0, -.1, 0), Vector3(80, .2, 80), Recursos.suelo("asfalto", Color(.13, .135, .145), {"girar": 1.0, "roto": .2}, "asfalto2"), decorado)
+	if clima == null:
+		Clima.crear(self, "lluvia").fijo = true
 	for x in [-16, 0, 16]:
 		var e := Recursos.modelo("edificio_a" if x else "edificio_d")
 		e.position = Vector3(x, 0, -14)

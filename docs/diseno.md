@@ -32,6 +32,12 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Seguimiento | Seguir a un sospechoso sin acercarte ni alejarte demasiado |
 | Atraco | Reducir a dos ladrones por la espalda antes de que huyan |
 | Tráfico | Multar cuatro coches; uno es de Marcos |
+| Escena del crimen | Recoger tres indicios; uno es tuyo. Entregarlo o guardártelo |
+| Rehén | Acercarte caminando y elegir bien las palabras |
+| Accidente | Cortar el tráfico con conos y sacar al conductor |
+| Desorientado | Encontrar a un anciano preguntando y llevarlo a casa a su paso |
+| Mochila | Desalojar a los curiosos a contrarreloj |
+| Protección | Escoltar a pie a un testigo y reducir a quien vaya a por él |
 
 **De noche** la ficha del objetivo avisa de cómo se protege:
 
@@ -44,8 +50,31 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Coche | Sabotearlo para que se quede mirando el motor |
 | Fortaleza | Colarse en el puerto, con guardias y cámaras |
 | Paranoico | Acercarse a alguien que se gira a menudo |
+| Obra iluminada | Cortar la luz para dejar a oscuras focos, cámaras y guardias |
+| Escolta de uniforme | Quitarle el uniforme al guardia aislado y pasar por uno de ellos, caminando |
+| Al volante | Embestir su coche para que se baje |
+| Dos socios | Esperar a que el que le cubre la espalda se aparte a fumar |
 
 Dos recursos para todas: el **aviso falso** desde una cabina, que aleja a los policías cercanos, y la **sala de pruebas** de la comisaría, un robo opcional que quita 15 puntos a la investigación.
+
+## Ritmos
+
+Caminar (1,75 m/s) no hace ruido, trotar (3,6) se oye a 2,4 m y correr (6,6), a 6 m. La lluvia y el viento tapan los pasos.
+
+## Clima
+
+Despejado, nublado, llovizna, lluvia, tormenta, niebla y ventoso, con cambios durante la partida.
+La lluvia moja el suelo y forma charcos, la niebla y el agua acortan la vista de los vigilantes y el coche agarra y frena peor en mojado.
+
+## Inteligencia de los personajes
+
+- **Peatones** (`mente.gd`): cada uno es miedoso, curioso, valiente o despistado. Charlan, miran escaparates o el móvil, abren el paraguas o se refugian.
+- **Testigos:** quien ve un ataque, un cuerpo o algo ilegal huye y llama a la policía. Hasta que termina la llamada se le puede obligar a colgar.
+- **Policía de noche** (`nivel.gd`): se reparten el trabajo. Uno persigue y los demás cortan el paso; si te pierden, registran la zona; si encuentran un cuerpo, dan la alarma.
+- **Objetivos:** si oyen pasos detrás demasiado rato, se dan la vuelta.
+- **Tráfico:** frena ante la gente y pita si se atasca.
+
+Son reglas escritas en GDScript, no un modelo de lenguaje: funcionan sin conexión y no envían datos.
 
 ## Los dos finales
 

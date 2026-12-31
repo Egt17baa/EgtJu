@@ -25,8 +25,9 @@ VOCES = {  # personaje -> (identificador, voz de ElevenLabs, voice_id)
     "Ladrón": ("ladron", "Daniel", "KU1CYCFsZtASTp1xujHS"),
     "Estudiante": ("estudiante", "Diego", "QsTDFJEiyr4lxTvPVk8E"),
     "Conductor": ("conductor", "Toribio", "iQXWnPwmu2KxbSS9c8R6"),
+    "Anciano": ("anciano", "Alejandro", "BsKnJiNFINLoFHTDzR0f"),
 }
-ALIAS = {"Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias"}
+ALIAS = {"Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias", "Patrullera": "Médica", "Testigo": "Agente"}
 AYUDA = ("De día", "De noche", "Vigilancia", "Trucos", "Tres vidas")
 TONO = [  # comienzo de la frase -> indicación
     ("Buenos días, comp", "warmly"), ("Otro caso anoche", "tired"), ("Ya. Perdona", "sighs"), ("...Vale", "cautiously"),
@@ -40,6 +41,15 @@ TONO = [  # comienzo de la frase -> indicación
     ("Sabía que serías", "tired"), ("No te llamé ases", "sad"), ("Que ellos nunca", "coldly"), ("Y usted sí", "coldly"),
     ("Anoche pasé", "curious"), ("Te llamé tres", "suspicious"), ("Traes barro", "curious"), ("El asesino conoce", "serious"),
     ("Salcedo pide", "cautiously"), ("Atraco en curso", "urgent"), ("Tirón en", "urgent"), ("Hombre herido", "urgent"), ("A todas las un", "urgent"),
+    ("Un cadáver en", "urgent"), ("Hombre armado con", "urgent"), ("Choque entre", "urgent"), ("Buscamos a un", "urgent"), ("Mochila aband", "urgent"),
+    ("Explosión contr", "relieved"), ("Treinta y ocho", "coldly"), ("En las fotos", "suspicious"), ("Un robo, ent", "tired"), ("¡Ni un paso", "shouting"),
+    ("Solo quería que", "crying"), ("Iba a cincuenta", "breathless"), ("¿Es usted mi", "confused"), ("Tiene usted buena", "warmly"), ("Ese hombre decl", "serious"),
+    ("No se separe", "nervous"), ("Gracias. Si todos", "relieved"), ("Está vivo, pero", "serious"), ("Dicen que es uno", "whispers"), ("Mi hijo ya no", "worried"),
+    ("¡Ay, Dios", "screaming"), ("¡Policía!", "screaming"), ("¡Corre, corre", "panicked"), ("¡Socorro", "shouting"), ("¿Policía?", "panicked"),
+    ("Hay un hombre en", "trembling voice"), ("Oiga, manden", "panicked"), ("¿Emergencias?", "nervous"), ("No diré nada", "terrified"), ("Tengo nietos", "crying"),
+    ("Vale, vale", "terrified"), ("Tranquilo. Ya", "nervous"), ("¡Que me mata", "shouting"), ("¡Animal", "angry"), ("¡Eh! ¡Casi", "angry"), ("¡Mira por", "angry"),
+    ("¿Quién anda", "suspicious"), ("He oído algo", "suspicious"), ("¡Se escapa", "shouting"), ("¡Eh, tú", "shouting"), ("¡Va hacia", "shouting"),
+    ("Lo he perdido", "breathless"), ("¡Aquí hay un cu", "shouting"), ("Dios... Central", "shocked"), ("¡Un cuerpo", "shouting"),
 ]
 
 
@@ -59,12 +69,14 @@ def pon(q, t):
 
 
 personajes = set(VOCES) | set(ALIAS)
-for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "titulo"):
+for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "titulo", "npc"):
     for m in re.finditer(r"\[\s*" + CARA + r",\s*" + CARA + r"\s*\]|UI\.decir\(" + CARA + r",\s*" + CARA, leer(n)):
         q, t = (m[1], m[2]) if m[2] is not None else (m[3], m[4])
         if (q in personajes or q in AYUDA) and "%" not in t and t != "(...)":
             pon(q, t)
 barrios = re.findall(CARA, re.search(r"const BARRIOS := (.*)", leer("ciudad"))[1])
+for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia")):
+    pon("Emisora", t)
 for t in re.findall(r'"Emisora", "([^"]*%s[^"]*)"', leer("dia")):
     for b in barrios:
         pon("Emisora", t.replace("%s", b))

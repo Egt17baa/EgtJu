@@ -9,7 +9,7 @@ var cayendo := false
 
 
 func _ready() -> void:
-	construir(true, true)
+	construir(true, "tormenta")
 	segundos_despiste = 9.0
 	jugador = Jugador.crear(self, "asesino", centro(BOSQUE) + Vector3(0, 0, -19))
 	poblar(16, 8)

@@ -20,7 +20,7 @@ const MUROS := ["ladrillo", "ladrillo2", "yeso", "caliza", "torre", "hormigon"]
 const MEDIAS := {
 	"asfalto": [.524, .508, .495, 4.04], "losa": [.5, .456, .402, 1.8], "ladrillo": [.417, .327, .295, 1.0], "ladrillo2": [.529, .425, .338, 1.5],
 	"revoco": [.67, .638, .626, 2.0], "hormigon": [.552, .524, .438, 2.71], "hierba": [.592, .515, .35, 2.0], "tierra": [.302, .267, .216, 1.3],
-	"corteza": [.372, .337, .25, 1.0], "teja": [.57, .313, .168, 2.5], "madera": [.473, .346, .223, 1.5], "chapa": [.416, .148, .09, 2.0], "azotea": [.337, .339, .33, 3.0],
+	"corteza": [.372, .337, .25, 1.0], "teja": [.57, .313, .168, 2.5], "madera": [.473, .346, .223, 1.5], "chapa": [.416, .148, .09, 2.0], "azotea": [.337, .339, .33, 3.0], "asfalto2": [0.292, 0.226, 0.171, 2.2],
 }
 
 
@@ -233,16 +233,24 @@ static func tex(c: Color, nombre: String, _metros := 0.0, rug := 1.0) -> Standar
 	return _colores[k]
 
 
-## Asfalto y losa mojados: charcos lisos entre zonas secas.
-static func mojado(c: Color, nombre: String, metros: float) -> StandardMaterial3D:
-	var m: StandardMaterial3D = tex(c, nombre, metros).duplicate()
-	m.roughness = 0.62
-	m.ao_enabled = false
-	m.uv1_scale = Vector3.ONE / float(MEDIAS[nombre][3])
-	m.roughness_texture = load("res://texturas/nubes.png")
-	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	m.metallic_specular = 0.75
-	m.normal_scale = 0.35
+## Suelo con desgaste y agua (sombreadores/suelo.gdshader). [param segunda]: foto que asoma en las zonas rotas.
+static func suelo(nombre: String, c: Color, opciones := {}, segunda := "") -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Clima.sombreador("suelo")
+	m.set_shader_parameter("ruido", load("res://texturas/ruido.png"))
+	for k in 2:
+		var n := nombre if k == 0 or segunda == "" else segunda
+		var d: Array = MEDIAS[n]
+		var s := "" if k == 0 else "2"
+		m.set_shader_parameter("foto" + s, load("res://texturas/%s_c.jpg" % n))
+		m.set_shader_parameter("relieve" + s, load("res://texturas/%s_n.jpg" % n))
+		m.set_shader_parameter("metros" + s, d[3])
+		var e: float = opciones.get("contraste", 1.0) if k == 0 else 1.0
+		var t := Color(.115, .095, .07) if n == "tierra" else c
+		m.set_shader_parameter("tinte" + s, Vector3(t.r / pow(d[0], e), t.g / pow(d[1], e), t.b / pow(d[2], e)))
+	m.set_shader_parameter("datos", load("res://texturas/%s_r.jpg" % nombre))
+	for k: String in opciones:
+		m.set_shader_parameter(k, opciones[k])
 	return m
 
 
@@ -254,16 +262,25 @@ static func _del_modelo(nombre: String, base: Material) -> Material:
 	if nombre.begins_with("ph_"):
 		return _foto("res://texturas/" + nombre, 1.0, 1.0)
 	if nombre == "follaje":
-		var f := StandardMaterial3D.new()
-		f.albedo_texture = load("res://texturas/follaje_c.png")
-		f.albedo_color = Color(1.15, 1.3, 1.0)
-		f.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		f.alpha_scissor_threshold = .4
-		f.vertex_color_use_as_albedo = true
-		f.cull_mode = BaseMaterial3D.CULL_DISABLED
-		f.roughness = .75
-		f.backlight_enabled = true
-		f.backlight = Color(.16, .2, .06)
+		var f := ShaderMaterial.new()
+		f.shader = Clima.sombreador("follaje")
+		f.set_shader_parameter("foto", load("res://texturas/follaje_c.png"))
+		return f
+	if nombre == "tronco":
+		var f := ShaderMaterial.new()
+		f.shader = Clima.sombreador("tronco")
+		f.set_shader_parameter("foto", load("res://texturas/tronco_c.jpg"))
+		f.set_shader_parameter("relieve", load("res://texturas/tronco_n.jpg"))
+		return f
+	if nombre in MUROS or nombre in ["bajo", "piedra"]:
+		var f := ShaderMaterial.new()
+		f.shader = Clima.sombreador("muro")
+		var d: Array = TEX[nombre]
+		for k: Array in [["foto", "c"], ["relieve", "n"], ["datos", "r"]]:
+			f.set_shader_parameter(k[0], load("res://texturas/%s_%s.jpg" % [d[0], k[1]]))
+		f.set_shader_parameter("ruido", load("res://texturas/ruido.png"))
+		f.set_shader_parameter("tinte", Vector3(d[1].r, d[1].g, d[1].b))
+		f.set_shader_parameter("metros", MEDIAS[d[0]][3])
 		return f
 	var c: Color = base.albedo_color if base is StandardMaterial3D else Color.WHITE
 	var m: StandardMaterial3D

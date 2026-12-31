@@ -25,12 +25,35 @@ var sin_ver := 0.0
 var muerto := false
 var quieto := false
 
+var mente: Mente               ## Solo los peatones.
+var policial := false
+var puntos_busca: Array[Vector3] = []   ## Sitios que aún quiere registrar.
+var _reloj_cuerpos := 0.0
+
 var camino := PackedVector3Array()
 var i_camino := 0
 var recalcular := 0.0
 var cono: Cono
 var aviso := Label3D.new()
 var velocidad_real := 0.0
+var globo: Label3D
+var garganta: AudioStreamPlayer3D
+static var _ultimo_grito := -99.0
+
+const FRASES := {
+	"saluda": [["Vecina", "Buenos días, agente."], ["Tendera", "Con usted aquí me quedo más tranquila."], ["Estudiante", "Eh, agente. ¿Todo bien por el barrio?"], ["Conductor", "Buenas. Mucho trabajo, ¿no?"]],
+	"lluvia": [["Vecina", "¡Vaya manera de llover!"], ["Tendera", "Ay, la colada."], ["Estudiante", "Genial. Me voy a empapar."], ["Conductor", "Esto no para en toda la noche."]],
+	"charla": [["Vecina", "Dicen que es uno solo. Que lo hace por justicia."], ["Tendera", "Mi hijo ya no sale de noche."], ["Estudiante", "Pues a mí me dan más miedo los otros."], ["Conductor", "La policía no tiene ni idea."]],
+	"susto": [["Vecina", "¡Ay, Dios mío!"], ["Tendera", "¡Policía!"], ["Estudiante", "¡Corre, corre!"], ["Conductor", "¡Socorro!"]],
+	"telefono": [["Vecina", "¿Policía? Acabo de ver algo horrible. Vengan, rápido."], ["Tendera", "Hay un hombre en el suelo. No se mueve."], ["Estudiante", "Oiga, manden a alguien ya. Han atacado a una persona."], ["Conductor", "¿Emergencias? Aquí pasa algo muy raro."]],
+	"calla": [["Vecina", "No diré nada. Se lo juro."], ["Tendera", "Tengo nietos. Por favor."], ["Estudiante", "Vale, vale. Yo no he visto nada."], ["Conductor", "Tranquilo. Ya cuelgo."]],
+	"atropello": [["Vecina", "¡Que me mata!"], ["Tendera", "¡Animal!"], ["Estudiante", "¡Eh! ¡Casi me atropellas!"], ["Conductor", "¡Mira por dónde vas!"]],
+	"sospecha": [["Policía", "¿Quién anda ahí?"], ["Agente", "He oído algo."], ["Patrullera", "Voy a echar un vistazo."]],
+	"persigue": [["Policía", "¡Se escapa! ¡Cortadle el paso!"], ["Agente", "¡Eh, tú! ¡Alto!"], ["Patrullera", "¡Va hacia ti! ¡Rodéalo!"]],
+	"pierde": [["Policía", "Lo he perdido. Registrad la zona."], ["Agente", "No puede estar lejos."], ["Patrullera", "Mirad en los callejones."]],
+	"nada": [["Policía", "Nada. Habrá sido un gato."], ["Agente", "Aquí no hay nadie."], ["Patrullera", "Falsa alarma. Sigo la ronda."]],
+	"cadaver": [["Policía", "¡Aquí hay un cuerpo! ¡Que venga todo el mundo!"], ["Agente", "Dios... Central, tenemos otro."], ["Patrullera", "¡Un cuerpo! ¡Acordonad la calle!"]],
+}
 
 
 static func crear(n: Nivel, ropa: String, pos: Vector3, semilla: int) -> Npc:
@@ -38,6 +61,7 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, semilla: int) -> Npc:
 	x.nivel = n
 	x.add_child(x.figura)
 	x.figura.vestir(ropa, semilla)
+	x.policial = ropa in ["policia", "guardia"]
 	x.position = pos
 	x.aviso.position.y = 2.25
 	x.aviso.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -88,6 +112,65 @@ func morir() -> void:
 	remove_from_group("vigilantes")
 	figura.animar(0.0, 0.0)
 	figura.tumbar()
+	add_to_group("cadaveres")
+	if mente:
+		mente.olvidar()
+
+
+func mirar_a(p: Vector3, dt: float) -> void:
+	var dif := p - global_position
+	if absf(dif.x) + absf(dif.z) > .05:
+		rotation.y = lerp_angle(rotation.y, atan2(-dif.x, -dif.z), minf(dt * 5.0, 1.0))
+
+
+## Este cuerpo tirado, ¿lo ve [param otro]?
+func a_la_vista_de(otro: Npc, alc: float, ang: float) -> bool:
+	if not muerto or not visible or get_parent() != nivel:
+		return false
+	var dif := global_position - otro.global_position
+	dif.y = 0.0
+	return dif.length() < alc and otro.frente().angle_to(dif) < ang and nivel.paso_directo(otro.global_position, global_position)
+
+
+## Voz y rótulo sobre la cabeza. Las frases corrientes se espacian para que la calle no sea un gallinero.
+func gritar(tipo: String, urgente := false) -> void:
+	var ahora := Time.get_ticks_msec() / 1000.0
+	var j := nivel.jugador
+	if j == null or global_position.distance_to(j.global_position) > (34.0 if urgente else 18.0) or ahora - _ultimo_grito < (.8 if urgente else 5.0):
+		return
+	var ops: Array = FRASES[tipo]
+	var k := get_index()
+	var f: Array = ops[2 if figura.mujer else k % 2] if ops.size() == 3 else ops[(0 if figura.mujer else 2) + k % 2]
+	_ultimo_grito = ahora
+	if globo == null:
+		globo = Label3D.new()
+		globo.position.y = 2.05
+		globo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		globo.font_size = 40
+		globo.outline_size = 12
+		globo.pixel_size = 0.0045
+		globo.width = 620
+		globo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		globo.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		globo.modulate = Color(1, .97, .88)
+		add_child(globo)
+		garganta = AudioStreamPlayer3D.new()
+		garganta.position.y = 1.6
+		garganta.unit_size = 5.0
+		garganta.max_distance = 45.0
+		add_child(garganta)
+	globo.text = f[1]
+	Sonido.voz_en(garganta, f[0], f[1])
+	get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
+		if globo.text == f[1]:
+			globo.text = "")
+
+
+## Va a mirar varios sitios alrededor de donde se vio algo por última vez.
+func registrar(pos: Vector3, cuantos := 3) -> void:
+	puntos_busca = nivel.puntos_de_busca(pos, cuantos)
+	investigar(pos)
+	t_investiga = -global_position.distance_to(pos) / 3.0      # el plazo cuenta desde que llega
 
 
 func investigar(pos: Vector3) -> void:
@@ -108,29 +191,44 @@ func _physics_process(dt: float) -> void:
 	var d := global_position.distance_to(jug.global_position)
 	if vigila:
 		_mirar(dt, jug, d)
+	if vigila and nivel.coordinados and not persigue:
+		_buscar_cuerpos(dt)
 	var antes := global_position
 	if persigue:
 		_ir_a(jug.global_position, vel_carrera, dt, 0.35)
 		if d < 1.5 and (jug.coche == null or absf(jug.coche.rapidez) < 3.0):
 			nivel.pillado(self)
+	elif mente and mente.paso(dt, jug, d):
+		pass
 	elif huye:
 		if i_camino >= camino.size():
 			camino = nivel.camino(global_position, nivel.punto_lejano(jug.global_position))
 			i_camino = 0
 		_seguir(vel_carrera, dt)
 	elif investiga != Vector3.INF:
-		_ir_a(investiga, 3.2, dt, 1.0)
+		if espera > 0.0:       # se para a mirar entre un sitio y otro
+			espera -= dt
+			rotate_y(sin(espera * 5.0) * dt * 2.4)
+		else:
+			_ir_a(investiga, 3.2, dt, 1.0)
 		t_investiga += dt
 		var sin_paso := i_camino >= camino.size() and not nivel.paso_directo(global_position, investiga)
 		if global_position.distance_to(investiga) < 2.0 or t_investiga > 14.0 or sin_paso:
 			investiga = Vector3.INF
 			recalcular = 0.0
 			espera = 2.5
+			if not puntos_busca.is_empty():
+				espera = 1.1
+				t_investiga = 0.0
+				investiga = puntos_busca.pop_front()
+			elif policial:
+				gritar("nada")
 	elif espera > 0.0:
 		espera -= dt
 		if vigila:
 			rotate_y(sin(espera * 2.0) * dt * 0.9)
 	elif not ruta.is_empty() and not quieto:
+		var vel := vel * (1.45 if mente and not figura.paraguas and nivel.clima and nivel.clima.lloviendo() else 1.0)
 		# un vigilante que se ha salido de su ronda vuelve por la calle, no a través de los edificios
 		if vigila and not nivel.paso_directo(global_position, ruta[i_ruta]):
 			_ir_a(ruta[i_ruta], vel, dt, 1.0)
@@ -149,11 +247,21 @@ func _physics_process(dt: float) -> void:
 			cono.actualizar(dt, global_position, frente(), alcance, angulo, 1.0 if persigue else alerta)
 
 
+func _buscar_cuerpos(dt: float) -> void:
+	_reloj_cuerpos -= dt
+	if _reloj_cuerpos > 0.0:
+		return
+	_reloj_cuerpos = .4
+	for m: Npc in get_tree().get_nodes_in_group("cadaveres"):
+		if m.a_la_vista_de(self, alcance * (nivel.clima.vision() if nivel.clima else 1.0), .9):
+			nivel.cuerpo_hallado(self, m)
+
+
 func _mirar(dt: float, jug: Jugador, d: float) -> void:
 	var visto := 0.0
 	if d < alcance + 1.0 and nivel.es_sospechoso(self):
 		visto = nivel.visibilidad(global_position + Vector3.UP * 1.6, frente(), alcance, angulo)
-		if visto == 0.0 and d < 5.0 and jug.hace_ruido:
+		if visto == 0.0 and d < jug.ruido * (nivel.clima.oido() if nivel.clima else 1.0):
 			visto = 0.6
 	if persigue:
 		if visto > 0.0 or (d < 10.0 and nivel.linea_libre(global_position + Vector3.UP * 1.5)):
@@ -166,14 +274,25 @@ func _mirar(dt: float, jug: Jugador, d: float) -> void:
 				espera = 2.0
 				recalcular = 0.0
 				investiga = Vector3.INF
+				if policial:
+					gritar("pierde", true)
+				if nivel.coordinados:
+					espera = 0.0
+					registrar(jug.global_position + jug.velocity.limit_length(4.0), 4)
 	elif visto > 0.0:
 		alerta = minf(alerta + visto * rapidez * dt, 1.0)
 		if alerta > 0.45 and not huye and not quieto:
+			if policial and investiga == Vector3.INF:
+				gritar("sospecha")
 			investigar(jug.global_position)
 		if alerta >= 1.0:
 			nivel.alertado(self)
+			if persigue and policial:
+				gritar("persigue", true)
 	else:
 		alerta = maxf(alerta - dt * 0.22, 0.0)
+	if mente:
+		return
 	aviso.text = "!" if persigue or alerta >= 1.0 else ("?" if alerta > 0.12 else "")
 	aviso.modulate = Color(1, .2, .15) if persigue else Color(1, .85, .3).lerp(Color(1, .3, .1), alerta)
 
@@ -218,3 +337,5 @@ func _apartarse(jug: Jugador, dt: float) -> void:
 		var destino := global_position + lado * 9.0 * dt
 		if nivel.libre(destino):
 			global_position = destino
+		if mente:
+			gritar("atropello")

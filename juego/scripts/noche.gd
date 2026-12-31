@@ -11,11 +11,17 @@ const EXPEDIENTES := [
 	["Iván Kroll", "IMPUNE", "Trafica con personas desde el puerto. Tu comisaría lo sabe y mira a otro lado.", "puerto"],
 	["Saúl Prieto", "PERSONAL", "Tu antiguo instructor. Falsificó el informe que cerró el caso de tu hermana.", "paranoico"],
 	["Bruno Sáez", "IMPUNE", "Exagente. Mató a un detenido esposado y salió absuelto.", "escolta"],
+	["Héctor Salas", "IMPUNE", "Constructor. Usó hormigón podrido: murieron nueve obreros y culpó al capataz.", "apagon"],
+	["Víctor Aranda", "IMPUNE", "Dueño de una empresa de seguridad. Sus hombres apalean a quien no paga.", "disfraz"],
+	["Rubén Cano", "PERSONAL", "Testigo falso. Juró ante el juez que tu hermana cruzó en rojo.", "chofer"],
+	["Julio Rey", "IMPUNE", "Estafó a cuatrocientos jubilados. Su socio le cubre siempre las espaldas.", "pareja"],
 ]
 const PISTAS_MODO := {
 	"calle": "Rutina: pasea solo por su manzana.", "escolta": "Protección: lleva dos escoltas.", "trato": "Cita: cierra tratos en el parque, a oscuras.",
 	"cebo": "Encierro: no sale del portal. Una llamada puede hacerle salir.", "sabotaje": "Coche: vuelve siempre a él. Si no arranca, se quedará mirando el motor.",
 	"puerto": "Fortaleza: el puerto, con guardias y cámaras.", "paranoico": "Paranoico: se gira a menudo y ve más que nadie.",
+	"apagon": "Obra iluminada: focos, cámaras y guardias. Todo cuelga de un solo cuadro eléctrico.", "disfraz": "Escoltas de uniforme: no se conocen todos entre sí. Quítale el suyo al que va solo.",
+	"chofer": "Al volante: no se baja nunca. Un golpe por detrás le hará bajar a mirar.", "pareja": "Dos socios: se vigilan la espalda, pero uno sale a fumar cada poco.",
 }
 const EQUIPO := [["Ropa oscura (50 €): te ven desde menos lejos", 50, "ropa"], ["Inhibidor (60 €): las cámaras alcanzan menos", 60, "inhibidor"], ["Material de limpieza (40 €): sin restos", 40, "limpieza"]]
 
@@ -29,10 +35,14 @@ var terminado := false
 var extra: Array[String] = []
 var casa: Punto
 var vertederos: Array[Punto] = []
+var disfrazado := false
+var hallado := false
+var focos_obra: Array[Node] = []
 
 
 func _ready() -> void:
-	construir(true, Juego.dia % 2 == 0)
+	construir(true)
+	coordinados = true
 	segundos_despiste = 6.0 + Juego.dia * 0.5
 	jugador = Jugador.crear(self, "asesino", frente_casa() + Vector3(0, 0, -3))
 	poblar(16, 7)
@@ -87,6 +97,9 @@ func _desplegar(i: int) -> void:
 	elif modo == "puerto":
 		m = PUERTO
 		r = acera(m, 16.0)
+	elif modo == "apagon":
+		m = OBRA
+		r = acera(m, 9.0)
 	objetivo_npc = Npc.crear(self, "traje", r[0], 300 + i)
 	objetivo_npc.ruta = r
 	objetivo_npc.i_ruta = 1
@@ -94,6 +107,7 @@ func _desplegar(i: int) -> void:
 	objetivo_npc.pausa_ruta = 5.0
 	objetivo_npc.vigilar(8.0, 0.75, 0.75)
 	_preparar_modo(m, r)
+	_presentir()
 	var q := Punto.crear("Atacar por la espalda", 1.9, 0.0, Color.TRANSPARENT)
 	q.ilegal = true
 	q.condicion = _por_la_espalda
@@ -166,6 +180,14 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 				objetivo_npc.pausa_ruta = 14.0
 				if not muerto:
 					fijar_objetivo("Espera a %s en el callejón" % nombre, objetivo_npc))
+		"apagon":
+			_obra_iluminada(c)
+		"disfraz":
+			_uniformes(c, r)
+		"chofer":
+			_al_volante(m)
+		"pareja":
+			_socios(r)
 		"sabotaje":
 			for o: Coche in get_tree().get_nodes_in_group("coches"):
 				if o.ruta.is_empty() and not o.is_in_group("mio") and o.global_position.distance_to(c + Vector3(23, 0, 3)) < 6.0:
@@ -195,6 +217,179 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 					objetivo_npc.quieto = true
 					objetivo_npc.rotation.y = -PI / 2
 					UI.aviso("Está mirando el motor. Ahora."))
+
+
+## Focos y cámaras que se apagan de golpe con el cuadro eléctrico; los guardias van a ver qué pasa.
+func _obra_iluminada(c: Vector3) -> void:
+	for k in 4:
+		var g := k * PI / 2
+		var p := c + Vector3(12.5, 0, -12.5).rotated(Vector3.UP, g)
+		focos_obra.append(CamaraSeg.crear(self, p, g - PI / 4 + PI, 13.0 * (.6 if "inhibidor" in extra else 1.0)))
+		var l := SpotLight3D.new()
+		l.position = p + Vector3(0, 6.5, 0)
+		l.spot_range = 24.0
+		l.spot_angle = 42.0
+		l.light_energy = 16.0
+		l.light_color = Color(.92, .96, 1)
+		add_child(l)
+		l.look_at(c)
+		focos_obra.append(l)
+	for k in 3:
+		var z := -10.0 + k * 10.0
+		_escolta(c + Vector3(-13, 0, z), [c + Vector3(-13, 0, z), c + Vector3(13, 0, z)] as Array[Vector3], 520 + k).pausa_ruta = 2.0 + k
+	var caja_luz := c + Vector3(-18.6, 0, 15)
+	var mod := Recursos.modelo("armario")
+	mod.position = caja_luz + Vector3(0, .07, 0)
+	add_child(mod)
+	var q := poner_punto(Punto.crear("Cortar la luz", 2.4, 3.0, Color(1, .8, .2)), caja_luz)
+	q.ilegal = true
+	fijar_objetivo("Corta la luz de la obra", q)
+	q.usado.connect(func() -> void:
+		q.queue_free()
+		Sonido.tocar("cortocircuito", -2.0)
+		for x in focos_obra:
+			x.queue_free()
+		focos_obra.clear()
+		for n: Npc in get_tree().get_nodes_in_group("vigilantes"):
+			if n == objetivo_npc:
+				n.alcance = 4.0
+			elif n.global_position.distance_to(c) < 34.0:
+				n.alcance *= .55
+				n.investigar(caja_luz)
+				n.t_investiga = -20.0
+		UI.aviso("A oscuras. Los guardias van al cuadro: rodea y entra por el otro lado.")
+		if not muerto:
+			fijar_objetivo("Busca a %s en la oscuridad" % nombre, objetivo_npc))
+
+
+## Con el uniforme puesto nadie sospecha mientras camines y no hagas nada raro.
+func _uniformes(c: Vector3, r: Array[Vector3]) -> void:
+	for k in 4:
+		var g := _escolta(r[k].lerp(r[(k + 1) % 4], .3), r, 530 + k)
+		g.i_ruta = (k + 1) % 4
+		g.figura.vestir("policia", k * 3)
+		g.policial = true
+		g.vel = 1.3
+	var solo := Npc.crear(self, "policia", c + Vector3(-1, 0, 6), 541)
+	solo.ruta = [c + Vector3(-1, 0, 6), c + Vector3(-1, 0, 10)] as Array[Vector3]
+	solo.pausa_ruta = 7.0
+	solo.vigilar(9.0, .55, .9)
+	solo.vel = 1.0
+	var q := Punto.crear("Dejarlo inconsciente", 1.9, 0.0, Color.TRANSPARENT)
+	q.ilegal = true
+	solo.add_child(q)
+	q.condicion = func() -> bool: return solo.frente().dot((jugador.global_position - solo.global_position).normalized()) < .25
+	fijar_objetivo("Quítale el uniforme al que está solo en el callejón", solo)
+	q.usado.connect(func() -> void:
+		q.queue_free()
+		Juego.bloqueado = true
+		await UI.fundir(1.0, .2)
+		Sonido.tocar("golpe", -4.0)
+		solo.dejar_de_vigilar()
+		solo.quieto = true
+		solo.visible = false
+		solo.global_position = Vector3(0, -40, 0)
+		jugador.figura.vestir("heroe")
+		disfrazado = true
+		Juego.bloqueado = false
+		UI.fundir(0.0, .4)
+		UI.aviso("Uniforme puesto. Camina: si corres o trotas, sabrán que no eres de los suyos.")
+		if not muerto:
+			fijar_objetivo("Acércate a %s como uno más" % nombre, objetivo_npc))
+
+
+## Va en coche y solo se baja si le dan un golpe (o si algo le corta el paso demasiado tiempo).
+func _al_volante(m: Vector2i) -> void:
+	encerrado = true
+	objetivo_npc.ruta.clear()
+	objetivo_npc.quieto = true
+	objetivo_npc.visible = false
+	objetivo_npc.vigila = false
+	var r := calzada(m)
+	for o: Coche in trafico:
+		if o.global_position.distance_to(r[0]) < 12.0:
+			_recolocar_coche(o)
+	var car := Coche.crear(self, r[0], 0, 0)
+	car.ruta = r
+	car.i_ruta = 1
+	car.crucero = 6.5
+	objetivo_npc.global_position = Vector3(r[0].x, -30, r[0].z)
+	fijar_objetivo("Embiste el coche de %s por detrás" % nombre, car)
+	var parado := 0.0
+	while is_instance_valid(car) and not terminado:
+		await tick
+		if Juego.bloqueado:
+			continue
+		var golpe := false
+		if jugador.coche and jugador.coche.global_position.distance_to(car.global_position) < 5.4:
+			golpe = absf(jugador.coche.rapidez - car.rapidez) > 2.5 or jugador.coche.get_slide_collision_count() > 0
+		parado = parado + get_process_delta_time() if absf(car.rapidez) < .5 and jugador.global_position.distance_to(car.global_position) < 11.0 else 0.0
+		if golpe or parado > 7.0:
+			break
+	if not is_instance_valid(car) or terminado:
+		return
+	car.ruta.clear()
+	car.rapidez = 0.0
+	Sonido.tocar("golpe", -2.0)
+	Sonido.tocar("claxon", -4.0)
+	var p := car.global_transform * Vector3(-1.9, 0, 1.4)
+	objetivo_npc.global_position = Vector3(p.x, 0, p.z)
+	objetivo_npc.reset_physics_interpolation()
+	objetivo_npc.visible = true
+	objetivo_npc.vigila = true
+	objetivo_npc.alcance = 4.0
+	objetivo_npc.quieto = true
+	objetivo_npc.mirar_a(car.global_transform * Vector3(0, 0, 2.6), 1.0)
+	encerrado = false
+	suceso("choque", p, 30.0)
+	UI.aviso("Se ha bajado a mirar el golpe. Sal del coche y acércate por detrás.")
+	fijar_objetivo("Ahora: %s está fuera del coche" % nombre, objetivo_npc)
+
+
+## El socio camina a su lado mirando atrás; cada poco se aparta a fumar.
+func _socios(r: Array[Vector3]) -> void:
+	var s := _escolta(r[0] + Vector3(1.0, 0, .8), [] as Array[Vector3], 550)
+	s.alcance = 10.0
+	objetivo_npc.pausa_ruta = 3.0
+	var t := 14.0
+	var fuma := false
+	while is_instance_valid(s) and is_instance_valid(objetivo_npc) and not muerto and not objetivo_npc.huye and not terminado:
+		await tick
+		if Juego.bloqueado or s.persigue or not is_instance_valid(objetivo_npc):
+			continue
+		var dt := get_process_delta_time()
+		t -= dt
+		if t <= 0.0:
+			fuma = not fuma
+			t = 15.0 if fuma else 13.0
+			if fuma:
+				s.investigar(r[(objetivo_npc.i_ruta + 2) % 4])
+				s.t_investiga = -8.0
+				UI.aviso("El socio se aparta a fumar. Tienes unos segundos.")
+		if not fuma and s.investiga == Vector3.INF:
+			var p := objetivo_npc.global_position - objetivo_npc.frente() * 1.5
+			if s.global_position.distance_to(p) > .7:
+				s._ir_a(p, 2.4, dt, .5)
+			else:
+				# mira hacia atrás: por la espalda no se puede entrar
+				s.mirar_a(s.global_position - objetivo_npc.frente(), dt)
+
+
+## Quien oye pasos detrás demasiado rato se da la vuelta. Caminando no te oye.
+func _presentir() -> void:
+	var t := 0.0
+	while is_instance_valid(objetivo_npc) and not muerto and not terminado:
+		await tick
+		if Juego.bloqueado or not is_instance_valid(objetivo_npc) or objetivo_npc.huye or objetivo_npc.quieto:
+			continue
+		var d := objetivo_npc.global_position.distance_to(jugador.global_position)
+		var oye := jugador.ruido * 2.2 * clima.oido()
+		t = maxf(0.0, t + get_process_delta_time() * (1.0 if jugador.coche == null and d < oye else -.6))
+		if t > 3.5:
+			t = 1.0
+			objetivo_npc.mirar_a(jugador.global_position, 1.0)
+			objetivo_npc.espera = 1.8
+			objetivo_npc.vel = minf(objetivo_npc.vel + .15, 1.9)
 
 
 func _girarse() -> void:
@@ -284,17 +479,8 @@ func _matar(q: Punto) -> void:
 		return
 	Juego.bloqueado = false
 	UI.fundir(0.0, 0.5)
-	var testigos := 0
-	for n in peatones:
-		if n.global_position.distance_to(jugador.global_position) < 13.0 and paso_directo(n.global_position, jugador.global_position):
-			testigos += 1
-			n.huye = true
-	if testigos > 0:
-		Juego.agregar_pista("testigos")
-		UI.aviso("¡Te han visto! Alguien está llamando a la policía.", true)
-		for n: Npc in get_tree().get_nodes_in_group("vigilantes"):
-			if n.global_position.distance_to(jugador.global_position) < 70.0:
-				n.investigar(jugador.global_position)
+	if suceso("ataque", jugador.global_position, 14.0 * clima.vision(), true) > 0:
+		UI.aviso("¡Te han visto! Huyen para llamar a la policía. Haz que cuelguen.", true)
 	else:
 		UI.aviso("Nadie ha visto nada.")
 	var c := Punto.crear("Cargar el cuerpo", 2.2, 1.2, Color.TRANSPARENT)
@@ -373,7 +559,36 @@ func _fin() -> void:
 	Juego.ir(sigue)
 
 
+func denuncia(_n: Npc, que: String, pos: Vector3) -> void:
+	Juego.agregar_pista("testigos")
+	var van := dar_alarma(pos)
+	UI.aviso("Un testigo ha llamado a la policía%s." % (": %d agentes van hacia allí" % van if van else ""), true)
+	if que == "cuerpo":
+		_hallar()
+
+
+func callado(_n: Npc) -> void:
+	Juego.sumar_prueba("testigos", 1)
+	UI.aviso("Ha colgado. No olvidará tu voz.")
+
+
+func cuerpo_hallado(n: Npc, cuerpo: Npc) -> void:
+	if hallado:
+		return
+	n.gritar("cadaver", true)
+	dar_alarma(cuerpo.global_position, 90.0, 6)
+	UI.aviso("¡Han encontrado el cuerpo!", true)
+	_hallar()
+
+
+func _hallar() -> void:
+	hallado = true
+	Juego.agregar_pista("cuerpo")
+
+
 func es_sospechoso(n: Npc) -> bool:
+	if disfrazado and not muerto and not jugador.ilegal and jugador.ruido <= 0.0 and jugador.coche == null and n.global_position.distance_to(jugador.global_position) > .9:
+		return false
 	if n == objetivo_npc:
 		return jugador.coche == null and not muerto
 	if jugador.coche:

@@ -48,13 +48,14 @@ func _ready() -> void:
 		Juego.nueva()
 
 
-## servicios1 y servicios2 repasan entre los dos los 8 servicios de día y los 8 expedientes de noche.
+## servicios1 a servicios4 repasan entre todos los servicios de día y los expedientes de noche.
 var hechos: Array[String] = []
 var modos_noche: Array[String] = []
 func _siguiente_servicio(f: String) -> void:
-	var todos := ["patrulla", "ladron", "testigos", "persecucion", "herido", "vigilancia", "atraco", "multas"]
-	var k := hechos.size() + (4 if modo == "servicios2" else 0)
-	if hechos.size() == 4 and f == "dia":
+	var todos := ["patrulla", "ladron", "testigos", "persecucion", "herido", "vigilancia", "atraco", "multas",
+			"escena", "negociacion", "accidente", "extraviado", "paquete", "proteccion"]
+	var k := hechos.size() + 4 * (int(modo.right(1)) - 1)
+	if (hechos.size() == 4 or k >= todos.size()) and f == "dia":
 		_fin(true, " ".join(hechos) + " | noches: " + " ".join(modos_noche))
 	elif f == "dia":
 		Juego.dia = 2 + k % 3
@@ -62,8 +63,8 @@ func _siguiente_servicio(f: String) -> void:
 		Juego.servicio_forzado = todos[k]
 	elif f == "noche":
 		# solo queda libre el expediente que toca, para que salga seguro
-		Juego.victimas = range(8).filter(func(i: int) -> bool: return i != k)
-		modos_noche.append(Noche.EXPEDIENTES[k][3])
+		Juego.victimas = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return i != k % Noche.EXPEDIENTES.size())
+		modos_noche.append(Noche.EXPEDIENTES[k % Noche.EXPEDIENTES.size()][3])
 		hechos.append(Juego.servicio_forzado)
 
 
@@ -197,6 +198,10 @@ func _ir_y_usar(n: Nivel) -> void:
 			c.global_position = o + Vector3(3, 0, 0)
 	var o := n.posicion_objetivo()
 	if o == Vector3.INF:
+		_pulsar(false)
+		return
+	if Juego.fase == "noche" and n.objetivo is Coche and not (n.objetivo as Coche).ruta.is_empty():   # objetivo al volante: cortarle el paso
+		j.global_position = o - (n.objetivo as Coche).global_basis.z * 5.0
 		_pulsar(false)
 		return
 	var atras := Vector3.ZERO

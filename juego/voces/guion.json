@@ -75,6 +75,10 @@
   "conductor": {
    "elevenlabs": "Toribio",
    "voice_id": "iQXWnPwmu2KxbSS9c8R6"
+  },
+  "anciano": {
+   "elevenlabs": "Alejandro",
+   "voice_id": "BsKnJiNFINLoFHTDzR0f"
   }
  },
  "frases": [
@@ -245,6 +249,139 @@
    "voz": "estudiante",
    "texto": "Se movía como un policía. No sé explicarlo. Miraba las esquinas como miran ustedes.",
    "locucion": "[nervous] Se movía como un policía. No sé explicarlo. Miraba las esquinas como miran ustedes."
+  },
+  {
+   "id": "64b1145726",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Pasé por aquí anoche. Solo pasé. Pero nadie me va a creer.)",
+   "locucion": "[quietly, thinking to himself] Pasé por aquí anoche. Solo pasé. Pero nadie me va a creer."
+  },
+  {
+   "id": "79a358746f",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "Treinta y ocho minutos y el informe perfecto. Ojalá todos trabajaran así.",
+   "locucion": "[coldly] Treinta y ocho minutos y el informe perfecto. Ojalá todos trabajaran así."
+  },
+  {
+   "id": "0cc5dc38fb",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "En las fotos había tres marcadores. Aquí veo dos bolsas. Ya hablaremos.",
+   "locucion": "[suspicious] En las fotos había tres marcadores. Aquí veo dos bolsas. Ya hablaremos."
+  },
+  {
+   "id": "75ff1c03d5",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "Un robo, entonces. Mejor. Con un asesino en serie ya tenemos bastante.",
+   "locucion": "[tired] Un robo, entonces. Mejor. Con un asesino en serie ya tenemos bastante."
+  },
+  {
+   "id": "f16bf41852",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "¡Ni un paso más! ¡Lo digo en serio!",
+   "locucion": "[shouting] ¡Ni un paso más! ¡Lo digo en serio!"
+  },
+  {
+   "id": "0ce2645f29",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "Solo quería que alguien me escuchara. Ya está. Ya lo suelto.",
+   "locucion": "[crying] Solo quería que alguien me escuchara. Ya está. Ya lo suelto."
+  },
+  {
+   "id": "be1c624b64",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(A mí tampoco me escuchó nadie. Yo no solté el cuchillo.)",
+   "locucion": "[quietly, thinking to himself] A mí tampoco me escuchó nadie. Yo no solté el cuchillo."
+  },
+  {
+   "id": "a4a02548e3",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Iba a cincuenta, se lo juro. Se me cruzó. ¿El otro... el otro está vivo?",
+   "locucion": "[breathless] Iba a cincuenta, se lo juro. Se me cruzó. ¿El otro... el otro está vivo?"
+  },
+  {
+   "id": "f7bd1a192b",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Mi hermana estuvo cuarenta minutos en el asfalto. Nadie paró a poner un cono.)",
+   "locucion": "[quietly, thinking to himself] Mi hermana estuvo cuarenta minutos en el asfalto. Nadie paró a poner un cono."
+  },
+  {
+   "id": "bde2b5892b",
+   "personaje": "Anciano",
+   "voz": "anciano",
+   "texto": "¿Es usted mi hijo? No... Lleva placa. Mi hijo también quería ser policía.",
+   "locucion": "[confused] ¿Es usted mi hijo? No... Lleva placa. Mi hijo también quería ser policía."
+  },
+  {
+   "id": "1c17a7eae6",
+   "personaje": "Anciano",
+   "voz": "anciano",
+   "texto": "Tiene usted buena cara. Cara de buena persona. Eso no se puede fingir.",
+   "locucion": "[warmly] Tiene usted buena cara. Cara de buena persona. Eso no se puede fingir."
+  },
+  {
+   "id": "ce9c5e3e9b",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Sí que se puede.)",
+   "locucion": "[quietly, thinking to himself] Sí que se puede."
+  },
+  {
+   "id": "6b6b3721b7",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Explosión controlada. Era ropa sucia y un despertador. Buen trabajo.",
+   "locucion": "[relieved] Explosión controlada. Era ropa sucia y un despertador. Buen trabajo."
+  },
+  {
+   "id": "0d2f752add",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Una ciudad entera con miedo a una mochila. Y el miedo de verdad lleva placa.)",
+   "locucion": "[quietly, thinking to himself] Una ciudad entera con miedo a una mochila. Y el miedo de verdad lleva placa."
+  },
+  {
+   "id": "ce01341b9c",
+   "personaje": "Comisario Salcedo",
+   "voz": "salcedo",
+   "texto": "Ese hombre declara hoy contra gente con dinero. Que llegue andando y que llegue entero.",
+   "locucion": "[serious] Ese hombre declara hoy contra gente con dinero. Que llegue andando y que llegue entero."
+  },
+  {
+   "id": "ecf68230ef",
+   "personaje": "Testigo",
+   "voz": "agente",
+   "texto": "No se separe de mí. Llevo dos noches viendo la misma cara en la acera de enfrente.",
+   "locucion": "[nervous] No se separe de mí. Llevo dos noches viendo la misma cara en la acera de enfrente."
+  },
+  {
+   "id": "e406db42bf",
+   "personaje": "Médica",
+   "voz": "medica",
+   "texto": "Está vivo, pero hoy no declara nadie.",
+   "locucion": "[serious] Está vivo, pero hoy no declara nadie."
+  },
+  {
+   "id": "8c7524b8d0",
+   "personaje": "Testigo",
+   "voz": "agente",
+   "texto": "Gracias. Si todos los policías fueran como usted, ese asesino no haría falta.",
+   "locucion": "[relieved] Gracias. Si todos los policías fueran como usted, ese asesino no haría falta."
+  },
+  {
+   "id": "3da6135997",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(No sé qué parte de la frase me da más miedo.)",
+   "locucion": "[quietly, thinking to himself] No sé qué parte de la frase me da más miedo."
   },
   {
    "id": "b4b9308634",
@@ -616,6 +753,405 @@
    "voz": "narrador",
    "texto": "Si te atrapan pierdes una, sea de día o de noche. Lo que descuides se acumula en la investigación policial.",
    "locucion": "Si te atrapan pierdes una, sea de día o de noche. Lo que descuides se acumula en la investigación policial."
+  },
+  {
+   "id": "8daca17402",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Buenos días, agente.",
+   "locucion": "Buenos días, agente."
+  },
+  {
+   "id": "021bf90f8b",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Con usted aquí me quedo más tranquila.",
+   "locucion": "Con usted aquí me quedo más tranquila."
+  },
+  {
+   "id": "f0d40aafed",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Eh, agente. ¿Todo bien por el barrio?",
+   "locucion": "Eh, agente. ¿Todo bien por el barrio?"
+  },
+  {
+   "id": "f9f0de8d0d",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Buenas. Mucho trabajo, ¿no?",
+   "locucion": "Buenas. Mucho trabajo, ¿no?"
+  },
+  {
+   "id": "56548c5e5a",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "¡Vaya manera de llover!",
+   "locucion": "¡Vaya manera de llover!"
+  },
+  {
+   "id": "21f617beff",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Ay, la colada.",
+   "locucion": "Ay, la colada."
+  },
+  {
+   "id": "384c360aae",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Genial. Me voy a empapar.",
+   "locucion": "Genial. Me voy a empapar."
+  },
+  {
+   "id": "4c2790fda4",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Esto no para en toda la noche.",
+   "locucion": "Esto no para en toda la noche."
+  },
+  {
+   "id": "d629bb663a",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Dicen que es uno solo. Que lo hace por justicia.",
+   "locucion": "[whispers] Dicen que es uno solo. Que lo hace por justicia."
+  },
+  {
+   "id": "82420eace1",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Mi hijo ya no sale de noche.",
+   "locucion": "[worried] Mi hijo ya no sale de noche."
+  },
+  {
+   "id": "cb42107641",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Pues a mí me dan más miedo los otros.",
+   "locucion": "Pues a mí me dan más miedo los otros."
+  },
+  {
+   "id": "0b3fe230e0",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "La policía no tiene ni idea.",
+   "locucion": "La policía no tiene ni idea."
+  },
+  {
+   "id": "f0eeef4591",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "¡Ay, Dios mío!",
+   "locucion": "[screaming] ¡Ay, Dios mío!"
+  },
+  {
+   "id": "656162a7f3",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "¡Policía!",
+   "locucion": "[screaming] ¡Policía!"
+  },
+  {
+   "id": "59794a6ab5",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "¡Corre, corre!",
+   "locucion": "[panicked] ¡Corre, corre!"
+  },
+  {
+   "id": "686222d3ce",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¡Socorro!",
+   "locucion": "[shouting] ¡Socorro!"
+  },
+  {
+   "id": "00eb5b41ef",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "¿Policía? Acabo de ver algo horrible. Vengan, rápido.",
+   "locucion": "[panicked] ¿Policía? Acabo de ver algo horrible. Vengan, rápido."
+  },
+  {
+   "id": "c627b13972",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Hay un hombre en el suelo. No se mueve.",
+   "locucion": "[trembling voice] Hay un hombre en el suelo. No se mueve."
+  },
+  {
+   "id": "948a8cd67c",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Oiga, manden a alguien ya. Han atacado a una persona.",
+   "locucion": "[panicked] Oiga, manden a alguien ya. Han atacado a una persona."
+  },
+  {
+   "id": "81783b11ab",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¿Emergencias? Aquí pasa algo muy raro.",
+   "locucion": "[nervous] ¿Emergencias? Aquí pasa algo muy raro."
+  },
+  {
+   "id": "f7aa117895",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "No diré nada. Se lo juro.",
+   "locucion": "[terrified] No diré nada. Se lo juro."
+  },
+  {
+   "id": "945c4607a7",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Tengo nietos. Por favor.",
+   "locucion": "[crying] Tengo nietos. Por favor."
+  },
+  {
+   "id": "97a626485e",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Vale, vale. Yo no he visto nada.",
+   "locucion": "[terrified] Vale, vale. Yo no he visto nada."
+  },
+  {
+   "id": "0658414c22",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Tranquilo. Ya cuelgo.",
+   "locucion": "[nervous] Tranquilo. Ya cuelgo."
+  },
+  {
+   "id": "8bad8c0e0b",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "¡Que me mata!",
+   "locucion": "[shouting] ¡Que me mata!"
+  },
+  {
+   "id": "f8e93cad51",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "¡Animal!",
+   "locucion": "[angry] ¡Animal!"
+  },
+  {
+   "id": "304b1f742f",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "¡Eh! ¡Casi me atropellas!",
+   "locucion": "[angry] ¡Eh! ¡Casi me atropellas!"
+  },
+  {
+   "id": "d91dd57506",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¡Mira por dónde vas!",
+   "locucion": "[angry] ¡Mira por dónde vas!"
+  },
+  {
+   "id": "71e0c665f2",
+   "personaje": "Policía",
+   "voz": "policia",
+   "texto": "¿Quién anda ahí?",
+   "locucion": "[suspicious] ¿Quién anda ahí?"
+  },
+  {
+   "id": "420d2aa292",
+   "personaje": "Agente",
+   "voz": "agente",
+   "texto": "He oído algo.",
+   "locucion": "[suspicious] He oído algo."
+  },
+  {
+   "id": "bc4966ec99",
+   "personaje": "Patrullera",
+   "voz": "medica",
+   "texto": "Voy a echar un vistazo.",
+   "locucion": "Voy a echar un vistazo."
+  },
+  {
+   "id": "2574b9fddd",
+   "personaje": "Policía",
+   "voz": "policia",
+   "texto": "¡Se escapa! ¡Cortadle el paso!",
+   "locucion": "[shouting] ¡Se escapa! ¡Cortadle el paso!"
+  },
+  {
+   "id": "791653264d",
+   "personaje": "Agente",
+   "voz": "agente",
+   "texto": "¡Eh, tú! ¡Alto!",
+   "locucion": "[shouting] ¡Eh, tú! ¡Alto!"
+  },
+  {
+   "id": "ced203fc99",
+   "personaje": "Patrullera",
+   "voz": "medica",
+   "texto": "¡Va hacia ti! ¡Rodéalo!",
+   "locucion": "[shouting] ¡Va hacia ti! ¡Rodéalo!"
+  },
+  {
+   "id": "b0337aea86",
+   "personaje": "Policía",
+   "voz": "policia",
+   "texto": "Lo he perdido. Registrad la zona.",
+   "locucion": "[breathless] Lo he perdido. Registrad la zona."
+  },
+  {
+   "id": "1aa40f52eb",
+   "personaje": "Agente",
+   "voz": "agente",
+   "texto": "No puede estar lejos.",
+   "locucion": "No puede estar lejos."
+  },
+  {
+   "id": "5b3f733b25",
+   "personaje": "Patrullera",
+   "voz": "medica",
+   "texto": "Mirad en los callejones.",
+   "locucion": "Mirad en los callejones."
+  },
+  {
+   "id": "c8ec1b5832",
+   "personaje": "Policía",
+   "voz": "policia",
+   "texto": "Nada. Habrá sido un gato.",
+   "locucion": "Nada. Habrá sido un gato."
+  },
+  {
+   "id": "1a362f7def",
+   "personaje": "Agente",
+   "voz": "agente",
+   "texto": "Aquí no hay nadie.",
+   "locucion": "Aquí no hay nadie."
+  },
+  {
+   "id": "f6b8c394b3",
+   "personaje": "Patrullera",
+   "voz": "medica",
+   "texto": "Falsa alarma. Sigo la ronda.",
+   "locucion": "Falsa alarma. Sigo la ronda."
+  },
+  {
+   "id": "fef6da5716",
+   "personaje": "Policía",
+   "voz": "policia",
+   "texto": "¡Aquí hay un cuerpo! ¡Que venga todo el mundo!",
+   "locucion": "[shouting] ¡Aquí hay un cuerpo! ¡Que venga todo el mundo!"
+  },
+  {
+   "id": "e4ec8660d5",
+   "personaje": "Agente",
+   "voz": "agente",
+   "texto": "Dios... Central, tenemos otro.",
+   "locucion": "[shocked] Dios... Central, tenemos otro."
+  },
+  {
+   "id": "cae18abdfc",
+   "personaje": "Patrullera",
+   "voz": "medica",
+   "texto": "¡Un cuerpo! ¡Acordonad la calle!",
+   "locucion": "[shouting] ¡Un cuerpo! ¡Acordonad la calle!"
+  },
+  {
+   "id": "47211cf273",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Ensanche Norte.",
+   "locucion": "Ensanche Norte."
+  },
+  {
+   "id": "e0f8961213",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "La Torre.",
+   "locucion": "La Torre."
+  },
+  {
+   "id": "50808b0e1a",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Puerto Gris.",
+   "locucion": "Puerto Gris."
+  },
+  {
+   "id": "a30c5a0fa4",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Malasombra.",
+   "locucion": "Malasombra."
+  },
+  {
+   "id": "475ac1a4d4",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Gran Vía.",
+   "locucion": "Gran Vía."
+  },
+  {
+   "id": "1389b9c8cb",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Almacenes.",
+   "locucion": "Almacenes."
+  },
+  {
+   "id": "543a02b48b",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "El Pinar.",
+   "locucion": "El Pinar."
+  },
+  {
+   "id": "5732b32611",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Las Letras.",
+   "locucion": "Las Letras."
+  },
+  {
+   "id": "f84e1ed5be",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Colina Sur.",
+   "locucion": "Colina Sur."
+  },
+  {
+   "id": "90a6d3a05c",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Un cadáver en la acera. El grupo especial quiere un primer informe y eres el que está más cerca.",
+   "locucion": "[urgent] Un cadáver en la acera. El grupo especial quiere un primer informe y eres el que está más cerca."
+  },
+  {
+   "id": "a4e12372ba",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Hombre armado con una rehén. No corras hacia él. Repito: despacio.",
+   "locucion": "[urgent] Hombre armado con una rehén. No corras hacia él. Repito: despacio."
+  },
+  {
+   "id": "22c22024ad",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Choque entre dos turismos. Hay un conductor atrapado y el tráfico sigue pasando.",
+   "locucion": "[urgent] Choque entre dos turismos. Hay un conductor atrapado y el tráfico sigue pasando."
+  },
+  {
+   "id": "40516194a2",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Buscamos a un hombre mayor, con traje, desorientado. Pregunta a los vecinos.",
+   "locucion": "[urgent] Buscamos a un hombre mayor, con traje, desorientado. Pregunta a los vecinos."
+  },
+  {
+   "id": "9126bbaa81",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Mochila abandonada. Los artificieros tardan. Saca a la gente de ahí.",
+   "locucion": "[urgent] Mochila abandonada. Los artificieros tardan. Saca a la gente de ahí."
   },
   {
    "id": "89cac0db3f",

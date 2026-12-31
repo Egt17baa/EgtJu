@@ -9,6 +9,8 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	Juego.persistir = false
 	UI.automatico = true
+	if OS.has_environment("CALIDAD"):
+		Clima.calidad_forzada = int(OS.get_environment("CALIDAD"))
 	principal = load("res://main.tscn").instantiate()
 	add_child(principal)
 	await _espera(10)
@@ -19,6 +21,7 @@ func _ready() -> void:
 
 ## Sin GPU, dibujar solo los últimos fotogramas ahorra casi todo el tiempo (la lógica sigue corriendo).
 func _espera(n: int) -> void:
+	print("  t=", Time.get_ticks_msec())
 	for i in n:
 		RenderingServer.render_loop_enabled = i >= n - 4
 		await get_tree().process_frame
@@ -38,6 +41,8 @@ func _nivel(f: String, c: String) -> void:
 		await _foto(c + "/titulo.png")
 		UI.automatico = true
 		return
+	var tiempo := f.get_slice("@", 1) if "@" in f else "despejado"      # dia@lluvia
+	f = f.get_slice("@", 0)
 	Juego.ruta = "bueno" if f in ["error", "granja"] else "malo"
 	Juego.zona_prision = 0
 	if f in ["traicion", "error", "fin_malo"]:
@@ -54,7 +59,8 @@ func _nivel(f: String, c: String) -> void:
 		Juego.servicio_forzado = caso
 	if f == "noche" and caso:      # noche:3 -> expediente 3
 		Juego.dia = 2
-		Juego.victimas = range(8).filter(func(i: int) -> bool: return i != int(caso))
+		Juego.victimas = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return i != int(caso))
+	Clima.forzado = tiempo
 	Juego.ir(f)
 	await _espera(30)
 	var n: Nivel = principal.nivel
@@ -66,7 +72,8 @@ func _nivel(f: String, c: String) -> void:
 		j.global_position = Vector3(3, 0, 2)
 		j.guinada = 0.4
 	await _espera(25)
-	await _foto(c + "/%s%s_1.png" % [f, caso])
+	if not OS.has_environment("SOLO2"):      # ahorra tiempo cuando solo interesa la calle
+		await _foto(c + "/%s%s_%s_1.png" % [f, caso, tiempo])
 	if caso:
 		if n.objetivo:
 			var o := n.posicion_objetivo()
@@ -75,13 +82,15 @@ func _nivel(f: String, c: String) -> void:
 			for v in get_tree().get_nodes_in_group("vigilantes"):
 				v.vigila = false
 			await _espera(20)
-			await _foto(c + "/%s%s_2.png" % [f, caso])
+			await _foto(c + "/%s%s_%s_2.png" % [f, caso, tiempo])
 		return
 	if n is Ciudad:
 		j.global_position = Ciudad.centro(Vector2i(3, 4)) + Vector3(28, 0, 10) if f != "noche" else n.objetivo_npc.global_position - n.objetivo_npc.frente() * 5.0
 		j.guinada = -0.5 if f != "noche" else n.objetivo_npc.rotation.y
 		await _espera(20)
-		await _foto(c + "/%s_2.png" % f)
+		await _foto(c + "/%s_%s_2.png" % [f, tiempo])
+		if OS.has_environment("SOLO2"):
+			return
 		var car := Coche.crear(n, Ciudad.centro(Vector2i(5, 5)) + Vector3(28, 0, 12), 0, 0)
 		j.global_position = car.global_position + Vector3(2, 0, 0)
 		j._subir_cercano()
@@ -90,6 +99,6 @@ func _nivel(f: String, c: String) -> void:
 		UI.es_tactil = true
 		Input.action_press("adelante")
 		await _espera(25)
-		await _foto(c + "/%s_3.png" % f)
+		await _foto(c + "/%s_%s_3.png" % [f, tiempo])
 		Input.action_release("adelante")
 		UI.es_tactil = false

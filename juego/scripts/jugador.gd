@@ -12,7 +12,8 @@ var cabeceo := -0.28
 var agachado := false
 var aguante := 1.0
 var agotado := false
-var hace_ruido := false
+var ruido := 0.0               ## Metros a los que se oyen tus pasos.
+var camina := false            ## Ritmo elegido: caminar en vez de trotar.
 var coche: Coche
 var carga: Npc
 var progreso := 0.0
@@ -112,20 +113,30 @@ func _andar(dt: float) -> void:
 			agachado = not agachado
 	var e := entrada()
 	var dir := Vector3(e.x, 0, e.y).rotated(Vector3.UP, guinada)
-	var corre := Input.is_action_pressed("correr") and e.length() > 0.3 and not agotado and carga == null
+	if Input.is_action_just_pressed("ritmo"):
+		camina = not camina
+		UI.aviso("Caminas: nadie oye tus pasos." if camina else "Trotas.")
+	if e.length() < .2:
+		Juego.correr_fijo = false
+	var corre := (Input.is_action_pressed("correr") or Juego.correr_fijo) and e.length() > 0.3 and not agotado and carga == null
+	# tres ritmos: caminar (o inclinar poco la palanca), trotar y correr
+	var despacio := camina or e.length() < .55
 	if corre:
 		agachado = false
-	aguante = clampf(aguante + (-dt / 9.0 if corre else dt / 5.0), 0.0, 1.0)
+	aguante = clampf(aguante + (-dt / 9.0 if corre else dt / (3.5 if e.length() < .2 else (5.0 if despacio else 8.0))), 0.0, 1.0)
 	if aguante <= 0.0:
 		agotado = true
+		Juego.correr_fijo = false
 	elif aguante > 0.35:
 		agotado = false
-	var v := 6.6 if corre else (1.9 if agachado else 3.4)
+	var v := 6.6 if corre else (1.9 if agachado else (1.75 if despacio else 3.6))
+	if e.length() > .2:
+		dir = dir.normalized()
 	if carga:
 		v = 2.3
 	if progreso > 0.0:
 		dir *= 0.0
-	hace_ruido = corre
+	ruido = 0.0 if e.length() < .2 or agachado else (6.0 if corre else (0.0 if despacio else 2.4))
 	velocity = velocity.move_toward(dir * v, dt * 34.0)
 	move_and_slide()
 	position.y = 0.0
@@ -133,9 +144,9 @@ func _andar(dt: float) -> void:
 	if r > 0.3:
 		figura.rotation.y = lerp_angle(figura.rotation.y, atan2(-velocity.x, -velocity.z), minf(dt * 11.0, 1.0))
 		paso += r * dt
-		if paso > (2.1 if corre else 1.4):
+		if paso > (2.1 if corre else (.78 if despacio and not agachado else 1.4)):
 			paso = 0.0
-			Sonido.tocar("paso", -20.0 if agachado else (-6.0 if corre else -12.0), randf_range(0.85, 1.15))
+			Sonido.tocar("paso", -20.0 if agachado else (-6.0 if corre else (-17.0 if despacio else -12.0)), randf_range(0.85, 1.15))
 	figura.position.y = move_toward(figura.position.y, nivel.altura(global_position), dt * .6)
 	figura.agachado = move_toward(figura.agachado, 1.0 if agachado else 0.0, dt * 5.0)
 	figura.cargando = carga != null

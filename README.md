@@ -3,7 +3,7 @@
 De día eres policía. De noche, asesino en serie. Que nadie una los dos turnos.
 
 Juego 3D en tercera persona para **Android 16 y 17** y **Windows**, hecho con Godot 4.8 y Blender 5.3.1.
-Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.3**.
+Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.4**.
 
 ## Controles
 
@@ -14,7 +14,9 @@ Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta
 | Acción (algunas se mantienen) | E | ACCIÓN |
 | Subir y bajar del coche | F | COCHE |
 | Sigilo | C | SIGILO |
-| Correr | Mayús | CORRER |
+| Trotar | Ritmo normal | Joystick a fondo |
+| Caminar (nadie te oye) | X | CAMINAR, o inclinar poco el joystick |
+| Correr | Mantener Mayús | CORRER (un toque) |
 | Pausa | Esc | II |
 
 También admite mando.
@@ -35,6 +37,8 @@ python herramientas/crear_texturas.py juego/texturas   # rehacer rótulos y nube
 
 Los recursos escaneados se rehacen con `importar_personas.py`, `hornear_escaneos.py`, `importar_escaneos.py`, `crear_coche.py` y `ajustar_importacion.py`; cada uno explica su uso en la cabecera y necesita las descargas originales.
 
+La calidad gráfica se cambia en Pausa → Gráficos. En Android la resolución 3D baja sola si no se llega a 60 FPS.
+
 En Windows el juego usa el renderizador Forward+ (oclusión ambiental y reflejos); en Android, el móvil.
 
 Crea antes la carpeta `construido`. Para exportar a Android hacen falta el SDK de Android y Java 17 o posterior, configurados en el editor de Godot, y una clave de firma propia en las variables `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER` y `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD`. La clave nunca va en el repositorio.
@@ -43,7 +47,7 @@ El diseño y las reglas están en [docs/diseno.md](docs/diseno.md).
 
 ## Licencia
 
-[AGPL-3.0](LICENSE). El código, los edificios, los coches y los sonidos son propios, bajo esa licencia. Los personajes y sus movimientos vienen de Microsoft Rocketbox (MIT), y las texturas fotográficas, los cielos, las ventanas, los árboles y parte del mobiliario, de Poly Haven (CC0). El detalle está en [CREDITOS.md](CREDITOS.md).
+[AGPL-3.0](LICENSE). El código, los edificios, los coches y los sonidos son propios, bajo esa licencia. Los personajes y sus movimientos vienen de Microsoft Rocketbox (MIT), y las texturas fotográficas, los cielos, las ventanas, los árboles y parte del mobiliario, de Poly Haven (CC0). Los efectos de lluvia adaptan código de Overcast y Godot-Experiments (MIT). El detalle está en [CREDITOS.md](CREDITOS.md).
 
 ## Voces
 

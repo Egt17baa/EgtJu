@@ -45,7 +45,7 @@ func _ready() -> void:
 	es_tactil = OS.has_feature("mobile")
 	if es_tactil:
 		Engine.max_fps = 60
-		get_window().scaling_3d_scale = 0.8
+	poner_calidad(Clima.calidad())
 	raiz.set_anchors_preset(Control.PRESET_FULL_RECT)
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	raiz.theme = _tema()
@@ -343,6 +343,39 @@ func _notification(que: int) -> void:
 		alternar_pausa()
 
 
+const ESCALAS := [[.75, .85, 1.0], [.55, .72, .9]]      ## Resolución 3D por calidad: ordenador y móvil.
+var escala_tope := 1.0
+var _medida := 0.0
+var _fotogramas := 0
+var _espera_subir := 4.0
+
+
+func poner_calidad(q: int) -> void:
+	escala_tope = ESCALAS[1 if es_tactil else 0][q]
+	get_window().scaling_3d_scale = escala_tope
+	get_window().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X if es_tactil else Viewport.MSAA_4X][q]
+
+
+## En el móvil baja la resolución 3D si no llega a los 60 FPS y la recupera poco a poco.
+func _ajustar_escala(dt: float) -> void:
+	_medida += dt
+	_fotogramas += 1
+	if _medida < 1.5:
+		return
+	var fps := _fotogramas / _medida
+	_medida = 0.0
+	_fotogramas = 0
+	var e := get_window().scaling_3d_scale
+	if fps < 51.0 and e > .5:
+		get_window().scaling_3d_scale = maxf(.5, e - (.12 if fps < 40.0 else .06))
+		_espera_subir = 20.0
+	elif fps > 57.0 and e < escala_tope:
+		_espera_subir -= 1.5
+		if _espera_subir <= 0.0:
+			_espera_subir = 12.0
+			get_window().scaling_3d_scale = minf(escala_tope, e + .05)
+
+
 func alternar_pausa() -> void:
 	if pausa:
 		pausa.queue_free()
@@ -375,6 +408,15 @@ func alternar_pausa() -> void:
 	d.custom_minimum_size.y = 36
 	d.value_changed.connect(func(x: float) -> void: Juego.sensibilidad = x)
 	v.add_child(d)
+	var gr := Button.new()
+	gr.custom_minimum_size.y = 44
+	gr.text = "Gráficos: " + ["bajos", "medios", "altos"][Clima.calidad()]
+	gr.pressed.connect(func() -> void:
+		var q := (Clima.calidad() + 2) % 3
+		Juego.guardar_ajuste("calidad", q)
+		poner_calidad(q)
+		gr.text = "Gráficos: %s (completo en el próximo nivel)" % ["bajos", "medios", "altos"][q])
+	v.add_child(gr)
 	var vz := CheckButton.new()
 	vz.text = "Voces"
 	vz.button_pressed = Sonido.voces_activas
@@ -387,7 +429,7 @@ func alternar_pausa() -> void:
 	v.add_child(vz)
 	if not es_tactil:
 		var c := Label.new()
-		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo · Mayús correr · Esc pausa"
+		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo · X caminar o trotar · Mayús correr · Esc pausa"
 		c.modulate = Color(1, 1, 1, .65)
 		v.add_child(c)
 	for q in [["Seguir", alternar_pausa], ["Salir al título", func() -> void:
@@ -410,6 +452,8 @@ func _process(dt: float) -> void:
 		if Input.mouse_mode != m:
 			Input.mouse_mode = m
 	var ver := es_tactil and jugando
+	if es_tactil and DisplayServer.get_name() != "headless":
+		_ajustar_escala(dt)
 	if tactil.visible and not ver:
 		tactil.soltar_todo()
 	tactil.visible = ver

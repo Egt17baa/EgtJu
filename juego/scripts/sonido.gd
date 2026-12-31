@@ -5,6 +5,8 @@ extends Node
 var voces: Array[AudioStreamPlayer] = []
 var ambiente := AudioStreamPlayer.new()
 var latido := AudioStreamPlayer.new()
+var agua := AudioStreamPlayer.new()
+var aire := AudioStreamPlayer.new()
 var habla := AudioStreamPlayer.new()
 var cola: Array[String] = []          ## Locuciones que faltan por sonar.
 var sin_voz := {}                     ## Frases sin locución (lo revisan las pruebas).
@@ -22,6 +24,8 @@ func _ready() -> void:
 	add_child(ambiente)
 	add_child(latido)
 	add_child(habla)
+	add_child(agua)
+	add_child(aire)
 	habla.finished.connect(_siguiente_locucion)
 	voces_activas = Juego.ajuste("voces", true)
 	latido.stream = pista("latido", true)
@@ -31,6 +35,12 @@ func _ready() -> void:
 func pista(nombre: String, bucle := false) -> AudioStream:
 	var clave := nombre + str(bucle)
 	if not cache.has(clave):
+		var ogg := "res://sonidos/%s.ogg" % nombre
+		if ResourceLoader.exists(ogg):
+			var o: AudioStreamOggVorbis = load(ogg).duplicate()
+			o.loop = bucle
+			cache[clave] = o
+			return o
 		var s: AudioStreamWAV = load("res://sonidos/%s.wav" % nombre).duplicate()
 		if bucle:
 			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -54,6 +64,20 @@ func poner_ambiente(nombre: String, db := -8.0) -> void:
 	db_ambiente = db
 	ambiente.volume_db = db
 	ambiente.play()
+
+
+## Bucles de lluvia y viento según lo que haga fuera.
+func clima(lluvia: float, viento: float) -> void:
+	for par: Array in [[agua, "lluvia", lluvia, -7.0], [aire, "viento", maxf(viento - .3, 0.0) / .7, -8.0]]:
+		var v: AudioStreamPlayer = par[0]
+		if par[2] < .02:
+			if v.playing:
+				v.stop()
+			continue
+		v.volume_db = par[3] + linear_to_db(par[2])
+		if not v.playing:
+			v.stream = pista(par[1], true)
+			v.play()
 
 
 ## 0 = tranquilo, 1 = a punto de que te descubran.
@@ -84,6 +108,16 @@ func hablar(quien: String, textos: Array) -> void:
 			sin_voz[quien + "|" + t] = true
 	if voces_activas and not UI.automatico:
 		_siguiente_locucion()
+
+
+## Frase suelta que sale de la boca de un personaje de la calle.
+func voz_en(boca: AudioStreamPlayer3D, quien: String, texto: String) -> void:
+	var r := ruta_voz(quien, texto)
+	if not ResourceLoader.exists(r):
+		sin_voz[quien + "|" + texto] = true
+	elif voces_activas and not UI.automatico and not habla.playing:
+		boca.stream = load(r)
+		boca.play()
 
 
 func _siguiente_locucion() -> void:

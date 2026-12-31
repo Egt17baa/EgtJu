@@ -53,9 +53,14 @@ def atlas():
     N.paste(Image.fromarray(((n * .5 + .5) * 255).astype("u1"), "RGB"), (1536, 512)); sucio = np.random.default_rng(2).normal(0, 1, (16, 16)); sucio = np.asarray(Image.fromarray(sucio).resize((512, 512), Image.BICUBIC))
     v = np.clip(104 + 10 * o[:, None] + sucio * 8, 0, 255); C.paste(Image.fromarray(np.dstack((v, v, v * 1.02, np.full_like(v, 255))).clip(0, 255).astype("u1"), "RGBA"), (1536, 512))
     C.save(f"{T}/ventanas_c.png"); N.save(f"{T}/ventanas_n.png")
-    # follaje
-    c = Image.open(f"{HOR}/bruto/racimo_c.png").convert("RGBA"); a = np.asarray(c).astype(float); m = a[..., 3] > 100; med = a[m][:, :3].mean(0); a[~m] = (*med, 0)
-    Image.fromarray(a.astype("u1"), "RGBA").resize((512, 512), Image.LANCZOS).save(f"{T}/follaje_c.png"); print("OK atlas; verde medio", med)
+
+
+def follaje():
+    """Cuatro ramilletes en una hoja de 1024; el borde transparente lleva el verde medio para que no haya halos."""
+    F = Image.new("RGBA", (1024, 1024))
+    for i in range(4): F.paste(Image.open(f"{HOR}/bruto/racimo_{i}.png").convert("RGBA").resize((512, 512), Image.LANCZOS), (i % 2 * 512, 512 - i // 2 * 512))
+    a = np.asarray(F).astype(float); m = a[..., 3] > 100; med = a[m][:, :3].mean(0); a[~m] = (*med, 0)
+    Image.fromarray(a.astype("u1"), "RGBA").save(f"{T}/follaje_c.png"); print("OK atlas; verde medio", med)
 
 
 OBJ = {"hidrante": ("fire_hydrant", 1400), "papelera": ("metal_trash_can", 900), "armario": ("utility_box_02", 700), "basura": ("trashbag", 500), "alcantarilla": ("water_manhole_cover", 300)}

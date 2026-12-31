@@ -27,6 +27,15 @@ var t := 0.0
 var agachado := 0.0
 var cargando := false
 var trabajando := false
+var telefono := false
+var paraguas := false:
+	set(v):
+		if v != paraguas:
+			paraguas = v
+			_abrir_paraguas()
+var _tela: Node3D
+var _movil: Node3D
+var _brazo := 0.0
 var _pendiente := 0.0
 var _turno := 0
 var _brazos := 0.0
@@ -166,3 +175,66 @@ func animar(dt: float, vel: float) -> void:
 			var v := sin(t * 9.0 + (PI if l == "L" else 0.0)) * .22 if trabajando else 0.0
 			_girar(l + " UpperArm", X, _brazos * ((1.15 if cargando else .75) + v))
 			_girar(l + " Forearm", X, _brazos * .55)
+	_brazo = move_toward(_brazo, 1.0 if telefono or paraguas else 0.0, dt * 4.0)
+	if _brazo > 0.01:
+		_girar("R UpperArm", X, _brazo * (.55 if paraguas else .75))
+		_girar("R Forearm", X, _brazo * (1.35 if paraguas else 1.95))
+	if telefono and _movil == null:
+		var g := BoneAttachment3D.new()
+		g.bone_name = esq.get_bone_name(h["R Hand"])
+		esq.add_child(g)
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(.15, .012, .07)
+		b.material = Recursos.color(Color(.02, .02, .025), .15)
+		m.mesh = b
+		m.position = Vector3(.1, .03, 0)
+		g.add_child(m)
+		_movil = g
+	if _movil:
+		_movil.visible = telefono
+
+
+## Paraguas de ocho varillas, abierto sobre la cabeza y algo inclinado.
+func _abrir_paraguas() -> void:
+	if _tela:
+		_tela.visible = paraguas
+		return
+	if not paraguas:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 8:
+		var a := k * TAU / 8.0
+		var b := (k + 1) * TAU / 8.0
+		for i in 3:
+			var p := []
+			for q: Vector2 in [Vector2(a, i), Vector2(b, i), Vector2(b, i + 1), Vector2(a, i + 1)]:
+				var r := sin(q.y / 3.0 * 1.25) * .62
+				p.append(Vector3(cos(q.x) * r, cos(q.y / 3.0 * 1.25) * .34 - .34, sin(q.x) * r))
+			var orden := [0, 1, 2, 0, 2, 3] if i > 0 else [0, 2, 3]
+			for j: int in orden:
+				st.add_vertex(p[j])
+	st.generate_normals()
+	var col: Color = [Color(.03, .03, .035), Color(.05, .08, .2), Color(.28, .03, .04), Color(.04, .04, .045), Color(.07, .16, .1)][int(t * 7.0) % 5]
+	var m := Recursos.color(col, .45).duplicate() as StandardMaterial3D
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(m)
+	_tela = Node3D.new()
+	var tela := MeshInstance3D.new()
+	tela.mesh = st.commit()
+	tela.position.y = 2.18
+	_tela.add_child(tela)
+	var palo := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = .008
+	c.bottom_radius = .012
+	c.height = 1.0
+	c.radial_segments = 6
+	c.material = Recursos.color(Color(.1, .1, .1), .4)
+	palo.mesh = c
+	palo.position.y = 1.68
+	_tela.add_child(palo)
+	_tela.position = Vector3(.2, 0, -.26)
+	_tela.rotation.z = -.05
+	add_child(_tela)
