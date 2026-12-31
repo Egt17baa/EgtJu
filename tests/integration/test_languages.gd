@@ -9,6 +9,8 @@ const SAFE: Rect2 = Rect2(90, 20, 1100, 670)
 ## Of a Button whose text is its own.
 const CENTER: float = 0.5
 
+## Some tests need another one.
+var _window: Vector2i = (Engine.get_main_loop() as SceneTree).root.size
 var _main: Node
 var _menu: MainMenu
 var _campaign: CampaignDirector
@@ -201,6 +203,7 @@ func _setup(language: String = "es") -> void:
 func _teardown(is_last: bool = true) -> void:
 	tree.paused = false
 	_main.free()
+	tree.root.size = _window
 	Engine.time_scale = 1.0
 	if not is_last:
 		return

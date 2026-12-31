@@ -7,6 +7,8 @@ const SAFE: Rect2 = Rect2(90, 20, 1100, 670)
 ## The contrast that a text needs.
 const READABLE: float = 4.5
 
+## Some tests need another one.
+var _window: Vector2i = (Engine.get_main_loop() as SceneTree).root.size
 var _main: Node
 var _session: GameSession
 var _player: Player
@@ -200,6 +202,7 @@ func _setup() -> void:
 func _teardown() -> void:
 	tree.paused = false
 	_main.free()
+	tree.root.size = _window
 	Engine.time_scale = 1.0
 	Settings.data = _settings
 	Settings.apply()

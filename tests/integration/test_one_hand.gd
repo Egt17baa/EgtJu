@@ -8,6 +8,8 @@ var _path: String = "user://test_one_hand_%d.cfg" % OS.get_process_id()
 var _settings_path: String
 var _settings_data: SettingsData
 
+## Some tests need another one.
+var _window: Vector2i = (Engine.get_main_loop() as SceneTree).root.size
 var _main: Node
 var _session: GameSession
 var _player: Player
@@ -1187,6 +1189,7 @@ func _teardown() -> void:
 		_finger(index, CENTER, false)
 	tree.paused = false
 	_main.free()
+	tree.root.size = _window
 	Settings.data = _settings_data
 	Settings.apply()
 	Settings.set_process(false)

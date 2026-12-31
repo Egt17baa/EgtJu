@@ -7,6 +7,8 @@ const SHOTS_OF_THE_CORE: Array[StringName] = [
 var _record_path: String = "user://test_campaign_record_%d.cfg" % OS.get_process_id()
 var _save_path: String = "user://test_campaign_%d.cfg" % OS.get_process_id()
 
+## Some tests need another one.
+var _window: Vector2i = (Engine.get_main_loop() as SceneTree).root.size
 var _main: Node
 var _campaign: CampaignDirector
 var _session: GameSession
@@ -1705,6 +1707,7 @@ func _teardown() -> void:
 	if _campaign.is_active():
 		_campaign.leave()
 	_main.free()
+	tree.root.size = _window
 	Settings.data.hands_asked = false
 	# Whoever waits for something half loaded draws meanwhile, and the next game may not
 	# be ready for that.
