@@ -366,7 +366,7 @@ void fragment() {
 			float pulse = fract(length(world_position) / PULSE - TIME * PULSE_RATE);
 			pulse = pulse * pulse * pulse * smoothstep(1.0, 0.94, pulse);
 			// Whiter too: a cyan that is only brighter turns green.
-			glow = mix(glow, vec3(max(glow.r, max(glow.g, glow.b))), powered * (0.2 + 0.4 * pulse)) * (1.0 + powered * 0.7 * pulse);
+			glow = mix(glow, vec3(max(glow.r, max(glow.g, glow.b))), powered * (0.08 + 0.3 * pulse)) * (1.0 + powered * 0.7 * pulse);
 		}
 #endif
 		// The orange lamps take their light from there.
