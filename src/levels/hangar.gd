@@ -48,6 +48,8 @@ const SHIP: Vector3 = Vector3(-14.8, 0.0, 12.5)
 const SHIP_TURN: float = -36.0
 const ENGINE_PLACE: Vector3 = Vector3(2.46, 2.02, 3.9)
 const ENGINE_RADIUS: float = 0.8
+## Of its middle, over its own floor.
+const ENGINE_HEIGHT: float = 1.2
 ## Where its canopy turns, and how much.
 const HINGE: Vector3 = Vector3(0.0, 2.62, 0.2)
 const CANOPY_OPEN: float = 56.0
@@ -62,6 +64,8 @@ const CONTAINER_TO: Vector3 = Vector3(13.2, 0.0, 9.8)
 const ENGINE_START: Vector3 = Vector3(18.5, 0.0, 3.0)
 const ENGINE_HALF: Vector3 = Vector3(1.0, 0.0, 3.4)
 const ENGINE_HALF_TURN: float = 60.0
+## There it hangs in a column, over the heads of the sentinels.
+const ENGINE_HALF_HEIGHT: float = 3.3
 const ENGINE_TO: Vector3 = Vector3(-9.4, 0.0, 11.6)
 ## How the engine leaves the ship: seconds until it is on the floor and until it stops, and where.
 const TORN_FALL: float = 0.9
@@ -85,9 +89,36 @@ const STAR: Vector3 = Vector3(0.33, 0.21, -0.92)
 const STAR_FAR: float = 460.0
 const STAR_SIZE: float = 14.0
 const STAR_COLOR: Color = Color(0.72, 0.95, 1.0)
+## The way of the engine through the air, up to where it hangs, and from there to its ship.
+const HOVER_WAY: Array[Vector3] = [Vector3(9.0, 0.0, 0.4), Vector3(3.0, 0.0, 14.0)]
+const RIDE_WAY: Array[Vector3] = [Vector3(-2.0, 0.0, -9.0), Vector3(-17.0, 0.0, -5.0)]
+## The cargo that hangs, by where it is on the floor and how it is turned.
+const HANGING: Array[Vector3] = [Vector3(-6.5, 0.0, 5.0), Vector3(16.5, 0.0, 15.5), Vector3(5.6, 0.0, -9.6)]
+const HANGING_TURNS: Array[float] = [70.0, -12.0, 25.0]
+## The columns of the story, in the steps of its chapter: always these, and more of them as it goes on.
+const STORY_STEPS: Array[StringName] = [&"hangar_arrival", &"hangar_search", &"tow_container", &"tow_engine_1", &"hangar_1", &"tow_engine_2",
+	&"hangar_2", &"upgrade_hangar", &"hangar_ready", &"seat", &"seat_after"]
+const STORY_LIFTS: Array[Dictionary] = [
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(9.0, 0.0, 0.4), "radius": 2.2, "height": 6.4},
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(3.0, 0.0, 14.0), "radius": 2.4, "height": 6.8},
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(1.0, 0.0, 3.4), "radius": 2.6, "height": 7.0},
+]
+const FIGHT_ZONES: Array[Dictionary] = [
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(-14.0, 0.0, -4.0), "radius": 3.0, "height": 7.0, "on": 6.0, "off": 4.0, "from": 7.0},
+	{"kind": GravityField.Kind.HEAVY, "at": Vector3(-3.0, 0.0, -9.0), "radius": 3.6, "height": 8.0},
+]
 ## Loose things that wait on the way of the engine, for whoever tows it to sweep them.
 const TOW_LITTER: Array[Vector3] = [Vector3(9.6, 0.0, 3.4), Vector3(7.4, 0.0, 1.8), Vector3(5.2, 0.0, 3.6), Vector3(-2.6, 0.0, 5.2),
 	Vector3(-4.6, 0.0, 8.0), Vector3(-6.6, 0.0, 8.4)]
+
+## The gravity of the endless mode. The first one is in front of whoever arrives; those that beat take turns.
+const GRAVITY_ZONES: Array[Dictionary] = [
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(-1.5, 0.0, 9.0), "radius": 2.4, "height": 6.4},
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(-14.5, 0.0, 1.0), "radius": 2.6, "height": 7.0, "on": 6.0, "off": 4.0},
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(14.5, 0.0, 16.5), "radius": 2.4, "height": 6.4, "on": 6.0, "off": 4.0, "from": 5.0},
+	{"kind": GravityField.Kind.HEAVY, "at": Vector3(2.0, 0.0, -9.0), "radius": 4.0, "height": 8.0},
+	{"kind": GravityField.Kind.ZERO, "at": Vector3(1.0, 0.0, -21.0), "radius": 5.0, "height": 5.0},
+]
 
 var _is_story: bool = false
 var _acts: PlaceActs = PlaceActs.new()
@@ -229,6 +260,45 @@ func set_story(is_on: bool) -> void:
 	_show_acts()
 
 
+func gravity(step: StringName) -> Array[Dictionary]:
+	if step.is_empty():
+		return GRAVITY_ZONES
+	if step not in STORY_STEPS:
+		return []
+	return STORY_LIFTS + FIGHT_ZONES if STORY_STEPS.find(step) >= STORY_STEPS.find(&"hangar_2") else STORY_LIFTS
+
+
+func hanging(step: StringName) -> Array[Transform3D]:
+	var places: Array[Transform3D] = []
+	if step.is_empty() or step in STORY_STEPS:
+		for i: int in HANGING.size():
+			places.append(_upright(HANGING[i], HANGING_TURNS[i]))
+	return places
+
+
+## As the container that is towed.
+func hanging_view() -> Node3D:
+	var whole: Node3D = Node3D.new()
+	var seen: MeshInstance3D = MeshInstance3D.new()
+	var model: MeshInstance3D = _loads[&"container"].get_child(0) as MeshInstance3D
+	seen.mesh = model.mesh
+	seen.transform = model.transform
+	seen.layers = model.layers
+	seen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	whole.add_child(seen)
+	return whole
+
+
+## Hanging in its column, and in its ship, where the act shows it.
+func load_rest(what: StringName, to: StringName) -> Transform3D:
+	match [what, to]:
+		[&"engine", &"engine_half"]:
+			return _upright(ENGINE_HALF + Vector3.UP * ENGINE_HALF_HEIGHT, ENGINE_HALF_TURN)
+		[&"engine", &"engine_to"]:
+			return _upright(_ship() * (ENGINE_PLACE - Vector3.UP * ENGINE_HEIGHT), SHIP_TURN)
+	return Transform3D.IDENTITY
+
+
 func begin_act(act: StringName) -> void:
 	if not _acts.begin(act):
 		return
@@ -265,6 +335,7 @@ func _process(delta: float) -> void:
 	if _acts.advance(delta):
 		_show_acts()
 	for id: StringName in _loads:
+		(_loads[id].get_node(^"ContactShadow") as Node3D).visible = _is_story and _loads[id].position.y < 0.3
 		# While it is towed, nobody bumps into it: it goes where it is taken.
 		var body: StaticBody3D = _load_solids[id]
 		if body.collision_layer != 0 and not body.transform.is_equal_approx(_loads[id].transform):
@@ -321,7 +392,7 @@ func _place_loads() -> void:
 	var engine: Transform3D = _resting(&"engine")
 	if _is_story:
 		container = _upright(CONTAINER_TO if _acts.has(&"container_placed") else CONTAINER_START, 0.0)
-		engine = _upright(ENGINE_HALF, ENGINE_HALF_TURN) if _acts.has(&"engine_half") else _upright(ENGINE_START, 0.0)
+		engine = load_rest(&"engine", &"engine_half") if _acts.has(&"engine_half") else _upright(ENGINE_START, 0.0)
 	_leave(&"container", container, true)
 	_leave(&"engine", engine, not (_acts.has(&"engine_on") or _acts.has(&"engine_torn")))
 
@@ -360,7 +431,7 @@ func _show_acts() -> void:
 			(part as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _is_story \
 					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if part.name == &"ContactShadow":
-				(part as MeshInstance3D).visible = _is_story
+				(part as MeshInstance3D).visible = _is_story and _loads[id].position.y < 0.5
 				(part as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var is_torn: bool = _acts.has(&"engine_torn")
 	_things[&"engine_on"].visible = _acts.has(&"engine_on") or is_torn
@@ -460,6 +531,7 @@ func _add_points() -> void:
 	_points = {
 		&"hangar_start": start.position, &"empty_pad": Vector3(-12.6, 0.0, -9.6), &"board": Vector3(23.6, 0.0, 16.5),
 		&"gate_02": Vector3(-21.2, 0.0, 19.0), &"container_to": CONTAINER_TO, &"engine_half": ENGINE_HALF, &"engine_to": ENGINE_TO,
+		&"hover_1": HOVER_WAY[0], &"hover_2": HOVER_WAY[1], &"ride_1": RIDE_WAY[0], &"ride_2": RIDE_WAY[1],
 		&"line": Vector3(0.0, 0.0, LINE_Z), &"lane": Vector3(0.0, 0.0, -11.4), &"lever": Vector3(0.0, 0.0, -28.6), &"limit": Vector3(0.0, 0.0, -24.6),
 		&"line_home": Vector3(0.0, 0.0, LINE_Z + 8.0), &"gate_00": Vector3(0.0, 0.0, 27.2), &"still_star": STAR.normalized() * STAR_FAR,
 		&"ship": _ship() * Vector3(3.6, 0.0, -3.0), &"speaker": Vector3(-24.0, 0.0, 10.4),

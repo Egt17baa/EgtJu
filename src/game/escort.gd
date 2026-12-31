@@ -82,6 +82,11 @@ func _mesh() -> Mesh:
 	return ESCORT_MESH
 
 
+## Its dome weighs.
+func is_light() -> bool:
+	return false
+
+
 func _shadow_mesh() -> Mesh:
 	return ESCORT_SHADOW
 

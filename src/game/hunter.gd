@@ -165,6 +165,18 @@ func _look_out(delta: float) -> void:
 	super(delta)
 
 
+func is_light() -> bool:
+	return true
+
+
+func _be_held(is_up: bool) -> void:
+	if is_up:
+		_end_charge()
+		_shadow.hide()
+	else:
+		_enter(State.FALLING)
+
+
 func _appear(at: Vector3) -> void:
 	velocity = Vector3.ZERO
 	global_position = Place.below_ceiling(self, at, Drone.APPEAR_HEIGHT)

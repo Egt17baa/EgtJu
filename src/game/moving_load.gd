@@ -58,6 +58,19 @@ func go(to: Transform3D) -> void:
 		_watch(piece)
 
 
+## As far that way as what is solid lets it, sliding along it. What is left of the way does not add up.
+func fly(way: Vector3) -> void:
+	const TIMES: int = 3
+	collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER
+	for i: int in TIMES:
+		var hit: KinematicCollision3D = move_and_collide(way, false, 0.02)
+		if hit == null:
+			break
+		way = hit.get_remainder().slide(hit.get_normal())
+	collision_mask = 0
+	go(global_transform)
+
+
 ## A point outside it, the nearest one to that: for something with that radius.
 func keep_out(at: Vector3, radius: float) -> Vector3:
 	var local: Vector3 = global_transform.affine_inverse() * at - middle

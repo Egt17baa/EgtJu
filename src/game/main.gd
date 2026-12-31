@@ -27,6 +27,7 @@ var endless: EndlessDirector = EndlessDirector.new()
 var menu: MainMenu = MainMenu.new()
 var stage: MenuStage = MenuStage.new()
 var meter: Meter = Meter.new()
+var gravity: GravityKeeper = GravityKeeper.new()
 ## The loading screen is gone.
 var is_loaded: bool = false
 
@@ -61,6 +62,10 @@ func _ready() -> void:
 	ControlsMenu.has_touch = _touch_controls != null
 	_add_campaign()
 	_add_endless()
+	gravity.session = _session
+	gravity.campaign = campaign
+	gravity.endless = endless
+	_world.add_child(gravity)
 	_add_meter()
 	_ui.add_child(menu)
 	stage.name = "Stage"

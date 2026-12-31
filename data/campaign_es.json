@@ -247,13 +247,13 @@
 				},
 				{
 					"id": "tow_engine_1",
-					"type": "tow",
+					"type": "hover",
 					"load": "engine",
 					"to": "engine_half",
 					"radius": 3.0,
-					"speed": 5.0,
-					"text": "Lleva el motor a la nave",
-					"hint": "Acércate y tira de él",
+					"via": ["hover_1", "hover_2"],
+					"text": "Lleva el motor por el aire",
+					"hint": "Ya no pesa: ve de columna en columna",
 					"acts": [
 						{"at": "done", "act": "engine_half"}
 					],
@@ -278,13 +278,14 @@
 				},
 				{
 					"id": "tow_engine_2",
-					"type": "tow",
+					"type": "ride",
 					"load": "engine",
 					"to": "engine_to",
 					"radius": 3.0,
-					"speed": 5.0,
-					"text": "Lleva el motor a la nave",
-					"hint": "Acércate y tira de él",
+					"via": ["ride_1", "ride_2"],
+					"area": "hangar_south",
+					"text": "Vuela con el motor a la nave",
+					"hint": "Súbete y pasa por los círculos",
 					"acts": [
 						{"at": "done", "act": "engine_on"}
 					],

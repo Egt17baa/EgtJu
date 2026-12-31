@@ -70,6 +70,14 @@ static var pace: float = 1.0
 static var _glare_mesh: Mesh
 static var _beam_mesh: Mesh
 
+## A zone of gravity holds one up for so long at most, and then leaves it alone for a while, in seconds. How fast it
+## turns there, in radians per second.
+const MOST_HELD: float = 4.5
+const HEAVY_SECONDS: float = 6.0
+const HELD_SPIN: float = 0.9
+
+## The same for this one alone, and for one tick: where something presses it down.
+var burden: float = 1.0
 var player: Player
 ## The one that protects the player.
 var vortex: Vortex
@@ -130,6 +138,12 @@ var _reach: int = 1
 ## What the shader paints red or white.
 var _skin: GeometryInstance3D
 var _is_charging: bool = false
+## Held up in the air by a zone of gravity, for as long as it says so: the seconds that are left, how high, since when,
+## and until when nothing can hold it again.
+var _lifted: float = 0.0
+var _lifted_to: float = 0.0
+var _lifted_for: float = 0.0
+var _heavy_for: float = 0.0
 ## Seconds until the shot that it warns of.
 var _shot_in: float = 0.0
 ## For how many ticks in a row it has been ready to attack, and the last one of them.
@@ -157,8 +171,55 @@ func _physics_process(delta: float) -> void:
 	_look_out(delta)
 	_shot_in -= delta
 	grace = maxf(grace - delta, 0.0)
-	_act(delta)
+	_heavy_for = maxf(_heavy_for - delta, 0.0)
+	if _lifted > 0.0:
+		_float(delta)
+	else:
+		_act(delta)
+	burden = 1.0
 	_glow(delta)
+
+
+## If it weighs so little that a zone of gravity takes it.
+func is_light() -> bool:
+	return false
+
+
+## It is up in the air, and can do nothing about it.
+func is_held() -> bool:
+	return _lifted > 0.0
+
+
+## To be told in each tick. height: of its middle, over the floor. Nothing holds it for longer than MOST_HELD, nor at once again.
+func hold_up(height: float) -> void:
+	if not is_light() or _heavy_for > 0.0 or health <= 0.0:
+		return
+	if _lifted <= 0.0:
+		_lifted_for = 0.0
+		_stop_charging()
+		_be_held(true)
+	_lifted = 0.12
+	_lifted_to = height
+
+
+func _float(delta: float) -> void:
+	_lifted_for += delta
+	_lifted -= delta
+	if _lifted_for >= MOST_HELD:
+		_lifted = 0.0
+		_heavy_for = HEAVY_SECONDS
+	var up: float = GravityField.held_speed(velocity.y, global_position.y - _floor_height(), _lifted_to, 1.0, _lifted_for, delta)
+	# What it was doing takes it on for a while.
+	velocity = Vector3(velocity.x * (1.0 - 1.5 * delta), up, velocity.z * (1.0 - 1.5 * delta))
+	rotation.y += HELD_SPIN * delta
+	_advance()
+	if _lifted <= 0.0:
+		_be_held(false)
+
+
+## Something takes it off the floor, or lets it go.
+func _be_held(_is_up: bool) -> void:
+	pass
 
 
 ## The enemy that a solid body belongs to; null if to none.
@@ -289,12 +350,13 @@ func be_pushed(push: Vector3) -> void:
 
 ## move_and_slide(), at the pace of all of them.
 func _advance() -> void:
-	if pace == 1.0:
+	var its: float = pace * burden
+	if its == 1.0:
 		move_and_slide()
 		return
-	velocity = Vector3(velocity.x * pace, velocity.y, velocity.z * pace)
+	velocity = Vector3(velocity.x * its, velocity.y, velocity.z * its)
 	move_and_slide()
-	velocity = Vector3(velocity.x / pace, velocity.y, velocity.z / pace)
+	velocity = Vector3(velocity.x / its, velocity.y, velocity.z / its)
 
 
 func _die() -> void:

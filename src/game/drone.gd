@@ -67,6 +67,10 @@ func _init() -> void:
 	shot_weight = 0.85
 
 
+func is_light() -> bool:
+	return true
+
+
 ## Before it gets its difficulty and enters the tree.
 func make_gnat() -> void:
 	is_gnat = true
