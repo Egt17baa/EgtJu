@@ -4,6 +4,9 @@ import bpy
 
 from .model import COATS
 
+#: What the coats whose color is given by the game have in a quick look.
+preview = (1.0, 1.0, 1.0)
+
 
 def _linear(color):
     return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in color]
@@ -72,7 +75,7 @@ def make(name):
             g.set(grain.inputs["Normal"], normal)
         normal = grain.outputs[0]
     # What sticks out, seen from inside, and what is sunk, from outside.
-    out_edge = g.node("ShaderNodeAmbientOcclusion", {"Distance": 0.0055}, samples=8, inside=True, only_local=True).outputs["AO"]
+    out_edge = g.node("ShaderNodeAmbientOcclusion", {"Distance": coat.rim[0]}, samples=8, inside=True, only_local=True).outputs["AO"]
     out_edge = g.step(out_edge, 0.92, 0.55)
     sunk = g.step(g.node("ShaderNodeAmbientOcclusion", {"Distance": 0.018}, samples=8).outputs["AO"], 0.85, 0.25)
     patches, spots = g.noise(9.0, 2.0), g.noise(95.0, 4.0)
@@ -86,23 +89,31 @@ def make(name):
     light, dark = [min(c * 1.05, 1.0) for c in paint], [c * 0.965 for c in paint]
     color = g.mix(g.step(patches, 0.3, 0.7), dark, light)
     if not coat.metallic > 0.8:
-        color = g.mix(g.sum("MULTIPLY", out_edge, 0.22), color, [min(c * 1.25 + 0.03, 1.0) for c in paint])
-    color = g.mix(chip, color, _linear(coat.under))
-    color = g.mix(g.sum("MULTIPLY", sunk, 0.26), color, [c * 0.25 for c in paint])
+        color = g.mix(g.sum("MULTIPLY", out_edge, coat.rim[1]), color, [min(c * 1.25 + 0.03, 1.0) for c in paint])
+    seen = color
+    if coat.tint:
+        seen = g.node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+        for socket, value in ((0, 1.0), (6, color), (7, _linear(preview))):
+            g.set(seen.inputs[socket], value)
+        seen = seen.outputs[2]
+    color, seen = (g.mix(chip, one, _linear(coat.under)) for one in (color, seen))
+    color, seen = (g.mix(g.sum("MULTIPLY", sunk, 0.26), one, [c * 0.25 for c in paint]) for one in (color, seen))
     # The dust of the floor gets up to here.
     height = g.node("ShaderNodeSeparateXYZ", {"Vector": g.spot}).outputs[1]
     dust = g.sum("MULTIPLY", g.step(height, 0.17, 0.0), g.sum("MULTIPLY", g.step(g.noise(24.0, 5.0), 0.42, 0.72), g.sum("MULTIPLY", use, 0.07)))
-    color = g.mix(dust, color, _linear((0.42, 0.41, 0.40)))
+    color, seen = (g.mix(dust, one, _linear((0.42, 0.41, 0.40))) for one in (color, seen))
     rough = g.sum("ADD", coat.roughness, g.sum("MULTIPLY", g.sum("SUBTRACT", g.noise(17.0, 4.0), 0.5), coat.smudge * 0.7))
     rough = g.sum("ADD", rough, g.sum("ADD", g.sum("MULTIPLY", sunk, 0.15), g.sum("ADD", g.sum("MULTIPLY", dust, 0.6), g.sum("MULTIPLY", scratch, 0.07))))
     rough = g.sum("ADD", g.sum("MULTIPLY", rough, g.sum("SUBTRACT", 1.0, chip)), g.sum("MULTIPLY", chip, 0.36))
     rough = g.sum("MAXIMUM", rough, 0.06)
     metal = g.sum("ADD", g.sum("MULTIPLY", coat.metallic, g.sum("SUBTRACT", 1.0, chip)), g.sum("MULTIPLY", chip, 0.85))
-    solid = g.node("ShaderNodeBsdfPrincipled", {"Base Color": color, "Roughness": rough, "Metallic": metal})
+    solid = g.node("ShaderNodeBsdfPrincipled", {"Base Color": seen, "Roughness": rough, "Metallic": metal})
     if normal:
         g.set(solid.inputs["Normal"], normal)
     made_of = g.node("ShaderNodeCombineXYZ", {0: 1.0, 1: rough, 2: metal}).outputs[0]
-    looks = {"solid": solid, "color": g.node("ShaderNodeEmission", {"Color": color}), "made_of": g.node("ShaderNodeEmission", {"Color": made_of})}
+    tint = g.sum("MULTIPLY", g.sum("SUBTRACT", 1.0, chip), 1.0 if coat.tint else 0.0)
+    looks = {"tint": g.node("ShaderNodeEmission", {"Color": g.node("ShaderNodeCombineXYZ", {0: tint, 1: tint, 2: tint}).outputs[0]}),
+             "solid": solid, "color": g.node("ShaderNodeEmission", {"Color": color}), "made_of": g.node("ShaderNodeEmission", {"Color": made_of})}
     for title, node in looks.items():
         node.name = title
     g.tree.links.new(solid.outputs[0], out.inputs[0])
@@ -110,7 +121,7 @@ def make(name):
 
 
 def show(title):
-    """Which of its looks all the materials have: solid, color or made_of."""
+    """Which of its looks all the materials have: solid, color, made_of or tint."""
     for material in bpy.data.materials:
         if material.use_nodes and title in material.node_tree.nodes:
             nodes = material.node_tree.nodes

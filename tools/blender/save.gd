@@ -43,6 +43,7 @@ func _simplify() -> void:
 
 
 func _save_meshes() -> void:
+	var libraries: Dictionary[String, MeshLibrary] = {}
 	for made: Dictionary in _read("meshes.json") as Array:
 		var file: FileAccess = FileAccess.open(_work.path_join(made["file"] as String), FileAccess.READ)
 		var count: int = made["points"]
@@ -74,10 +75,53 @@ func _save_meshes() -> void:
 			arrays[Mesh.ARRAY_WEIGHTS] = weights
 		var material: Material = load(made["material"] as String)
 		var whole: ImporterMesh = _with_details(arrays, material, flags)
+		if made.has("item"):
+			var library: MeshLibrary = libraries.get_or_add(made["mesh"] as String, MeshLibrary.new())
+			_add_item(library, made["item"] as String, _plain(arrays, arrays[Mesh.ARRAY_INDEX] as PackedInt32Array, material, flags))
+			_add_item(library, "%s_far" % made["item"], _far_of(whole, arrays, made["far"] as float, material, flags))
+			continue
 		_save((_with_lamps(whole, arrays, material, flags) if made.has("keeps_lamps") else whole).get_mesh(), made["mesh"] as String)
 		if made.has("shadow"):
 			arrays[Mesh.ARRAY_INDEX] = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, (made["casting"] as int) * 3)
 			_save(_shadow_of(_with_details(arrays, material, flags), arrays), made["shadow"] as String)
+	for path: String in libraries:
+		if ResourceSaver.save(libraries[path], path, ResourceSaver.FLAG_COMPRESS) != OK:
+			push_error("Could not save %s" % path)
+
+
+func _add_item(library: MeshLibrary, title: String, mesh: ArrayMesh) -> void:
+	var item: int = library.get_last_unused_item_id()
+	library.create_item(item)
+	library.set_item_name(item, title)
+	library.set_item_mesh(item, mesh)
+	print("%s: %d triangles, %d points, %s" % [title, mesh.surface_get_array_index_len(0) / 3.0, mesh.surface_get_array_len(0), mesh.get_aabb()])
+
+
+## Those triangles, without the points that they do not need.
+func _plain(arrays: Array, indices: PackedInt32Array, material: Material, flags: int) -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var kept: Array = arrays.duplicate()
+	kept[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, kept, [], {}, flags)
+	if indices.size() < (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size():
+		var tool: SurfaceTool = SurfaceTool.new()
+		tool.create_from(mesh, 0)
+		if flags != 0:
+			tool.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_HALF)
+		tool.deindex()
+		tool.index()
+		mesh = tool.commit(null, flags)
+	mesh.surface_set_material(0, material)
+	return mesh
+
+
+## For who sees it from far: the first of its levels of detail with so few triangles.
+func _far_of(whole: ImporterMesh, arrays: Array, part: float, material: Material, flags: int) -> ArrayMesh:
+	var most: float = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * part
+	var lod: int = 0
+	while lod < whole.get_surface_lod_count(0) - 1 and whole.get_surface_lod_indices(0, lod).size() > most:
+		lod += 1
+	return _plain(arrays, whole.get_surface_lod_indices(0, lod), material, flags)
 
 
 ## The names of what a mesh can hang from, in order: those of a skin, or the bones of the skeleton of a scene.

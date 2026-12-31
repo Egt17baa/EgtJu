@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from blender import surface  # noqa: E402
 
-PICTURES = ("normal", "color", "made_of", "near", "far", "spill")
+PICTURES = ("normal", "color", "made_of", "tint", "near", "far", "spill")
 #: From one part to the next one, in metres.
 APART = 4.0
 #: How far over the triangles the rays start, and how far they go.
@@ -152,6 +152,10 @@ def main():
     run("EMIT", "color", max(samples // 2, 4))
     surface.show("made_of")
     run("EMIT", "made_of", max(samples // 2, 4))
+    if any(coat.tint for name, coat in surface.COATS.items() if name in bpy.data.materials):
+        surface.show("tint")
+        run("EMIT", "tint", max(samples // 2, 4))
+        surface.show("made_of")
     # The shade of what is small, next to it.
     world.light_settings.distance = 0.06
     run("AO", "near", samples)

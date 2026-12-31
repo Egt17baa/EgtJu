@@ -9,7 +9,8 @@ from . import shapes
 @dataclass(frozen=True)
 class Coat:
     """What something is made of. color: sRGB. edge: how round its edges look, in metres. chips: how much its edges have lost,
-    from 0 to 1, and under: what is seen there. grain: how rough its surface is to the touch. smudge: how uneven its shine is."""
+    from 0 to 1, and under: what is seen there. grain: how rough its surface is to the touch. smudge: how uneven its shine is.
+    rim: how far from its edges it is lighter, in metres, and how much. tint: the game gives it its color: it is white here."""
     color: tuple
     metallic: float
     roughness: float
@@ -18,6 +19,8 @@ class Coat:
     under: tuple = (0.42, 0.44, 0.47)
     grain: float = 0.0
     smudge: float = 0.25
+    rim: tuple = (0.0055, 0.22)
+    tint: bool = False
 
 
 COATS = {
@@ -32,6 +35,14 @@ COATS = {
     "rubber": Coat((0.075, 0.08, 0.095), 0.0, 0.62, 0.0025, 0.0, grain=0.6),
     "glass": Coat((0.012, 0.018, 0.035), 0.0, 0.07, 0.002, 0.0, smudge=0.1),
     "ink": Coat((0.13, 0.15, 0.19), 0.0, 0.42, 0.0, 0.0),
+    # Of what is scrap: larger marks, to be seen from further.
+    "paint": Coat((0.80, 0.80, 0.80), 0.0, 0.36, 0.0055, 0.55, (0.62, 0.64, 0.67), rim=(0.011, 0.5), tint=True),
+    "plastic": Coat((0.80, 0.80, 0.80), 0.0, 0.44, 0.0065, 0.0, grain=0.25, rim=(0.012, 0.4), tint=True),
+    "shell": Coat((0.80, 0.83, 0.86), 0.0, 0.36, 0.0055, 0.5, (0.55, 0.57, 0.6), rim=(0.011, 0.4)),
+    "zinc": Coat((0.66, 0.69, 0.73), 0.85, 0.38, 0.0045, 0.0, smudge=0.5),
+    "iron": Coat((0.20, 0.215, 0.25), 0.5, 0.44, 0.0045, 0.5, (0.6, 0.62, 0.65), 0.2, rim=(0.010, 0.5)),
+    "brass": Coat((0.80, 0.60, 0.28), 1.0, 0.30, 0.003, 0.0, smudge=0.4),
+    "sign": Coat((0.93, 0.73, 0.12), 0.0, 0.45, 0.0, 0.0),
 }
 
 
