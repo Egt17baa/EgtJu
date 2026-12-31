@@ -512,40 +512,23 @@ func test_the_recoil_of_a_drone_comes_back() -> void:
 	_teardown()
 
 
-func test_a_piece_that_comes_in_is_quieter_in_a_crowd() -> void:
+func test_the_charge_hums_softly() -> void:
 	await _setup()
-	var volumes: Array[float] = []
-	for i: int in 6:
-		(_audio.get("_last_played") as Dictionary).clear()
-		_audio.call("_on_absorbed", null)
-		volumes.append((_audio.get("_voices") as Array[AudioStreamPlayer3D])[-1].volume_db)
-	for i: int in 5:
-		check(volumes[i + 1] < volumes[i] or is_equal_approx(volumes[i], AudioDirector.PIECE_LEAST_DB + AudioDirector.LEVEL_DB),
-				str(volumes))
-	check(volumes[5] <= volumes[0] - 10.0, "%s, and then %s" % [volumes[0], volumes[5]])
-	await _frames(180)
-	_audio.call("_on_absorbed", null)
-	check_near((_audio.get("_voices") as Array[AudioStreamPlayer3D])[-1].volume_db, volumes[0], 0.01, "alone again")
-	_teardown()
-
-
-func test_the_glove_hums_softly() -> void:
-	await _setup()
-	var hum: AudioStreamPlayer = _audio.get("_hum")
-	var calm: float = 0.0
+	var bed: AudioStreamPlayer = _audio.charge.get("_bed")
+	var most: float = ChargeSounds.ABOUT[ChargeSounds.CHARACTER][1]
 	_player.intent.absorb = true
 	await _frames(6)
-	check(hum.volume_db < AudioDirector.HUM_DB - 6.0, "it does not jump in: %.1f" % hum.volume_db)
+	check(bed.volume_db < most - 10.0, "it does not jump in: %.1f" % bed.volume_db)
 	await _frames(180)
-	calm = hum.pitch_scale
+	var calm: float = bed.volume_db
 	while _vortex.model.load_ratio() < 0.9:
 		var piece: Debris = Debris.create(Debris.Kind.CAR)
 		piece.position = _player.vortex_center() + Vector3(0, 0, -2)
 		_main.get_node("World/DebrisSpawner").add_child(piece)
 		_vortex.call("_capture", piece)
-	await _frames(30)
-	check(hum.pitch_scale > calm * 1.02 and hum.pitch_scale < calm * 1.2, "%.2f to %.2f" % [calm, hum.pitch_scale])
-	check(hum.volume_db < EnemySounds.ALARM_DB.x - 6.0, "far under a warning")
+	await _frames(120)
+	check(bed.volume_db > calm + 3.0 and bed.volume_db <= most, "it grows with the load: %.1f to %.1f" % [calm, bed.volume_db])
+	check(most < EnemySounds.ALARM_DB.x - 6.0, "far under a warning")
 	_player.intent.absorb = false
 	_teardown()
 

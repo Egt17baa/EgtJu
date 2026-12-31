@@ -461,7 +461,7 @@ func test_the_overload_has_a_sound_of_its_own() -> void:
 	await _ready_sounds()
 	_main.call("start_endless")
 	_session.set_physics_process(false)
-	var beep: AudioStreamPlayer3D = _audio.get("_beep")
+	var beep: AudioStreamPlayer3D = _audio.charge.get("_pulse")
 	await _frames(5)
 	check(not beep.playing, "nothing to warn about")
 	while _vortex.model.load_ratio() <= 1.0:
@@ -470,7 +470,27 @@ func test_the_overload_has_a_sound_of_its_own() -> void:
 		(_audio.get("_last_played") as Dictionary).clear()
 		_audio.play(&"burst", Vector3.ZERO)
 	await _frames(2)
-	check(beep.playing and beep.stream == SoundBank.sound(&"overload"), "over everything else")
+	check(beep.playing and beep.stream == SoundBank.sound(&"warn_glass"), "over everything else")
+	_teardown()
+
+
+## However many come in, nothing knocks: one swell that goes away.
+func test_a_crowd_of_pieces_is_one_swell() -> void:
+	await _setup()
+	await _ready_sounds()
+	_main.call("start_endless")
+	_session.set_physics_process(false)
+	await _frames(5)
+	(_audio.get("_last_played") as Dictionary).clear()
+	var swell: AudioStreamPlayer = _audio.charge.get("_swell")
+	check(not swell.playing, "nothing yet")
+	for i: int in 4:
+		_give()
+	await _frames(20)
+	check((_audio.get("_last_played") as Dictionary).keys().all(func(kind: StringName) -> bool: return kind != &"absorb"), "no pops")
+	check(swell.playing and swell.volume_db > ChargeSounds.LEAST_DB + 20.0, "it swells")
+	await _frames(240)
+	check(not swell.playing, "and it is over")
 	_teardown()
 
 

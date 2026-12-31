@@ -14,15 +14,16 @@ const TRACKS: Array[StringName] = [&"menu_music", &"level_low", &"level_high", &
 		&"menu_theme"]
 ## Made by tools/bake_audio.gd.
 const BAKED: Array[StringName] = [&"press", &"focus", &"absorb", &"pad_echo", &"pad_home", &"bells", &"voice_eco",
-		&"voice_log", &"motif", &"motif_home", &"title", &"ambient", &"klaxon", &"servo", &"goal", &"glove", &"launch",
-		&"impact", &"shield", &"clang", &"explosion", &"hurt", &"burst", &"overload", &"alert", &"voice_sentinel",
+		&"voice_log", &"motif", &"motif_home", &"title", &"ambient", &"klaxon", &"servo", &"goal", &"launch",
+		&"impact", &"shield", &"clang", &"explosion", &"hurt", &"burst", &"alert", &"voice_sentinel",
 		&"voice_ibarra", &"voice_vega", &"voice_vega_4", &"voice_guardian", &"hover", &"drone_shot", &"cannon", &"thud", &"whizz", &"cleared", &"crunch", &"wreck", &"clink",
 		&"upgrade", &"core", &"pulse_level", &"pulse_menu", &"heavy_step", &"roar", &"cage_close", &"cage_open",
 		&"choice", &"strain", &"drag", &"bees", &"creak", &"engine_torn", &"set_down", &"blanket", &"air_out", &"air_in",
 		&"floor_breaks", &"let_go", &"weight", &"landing", &"water_take", &"water_pour", &"drip", &"ram_rise", &"ram",
 		&"barrels", &"vent", &"fountain", &"mach_hum", &"mach_fan", &"mach_pipe", &"mach_field", &"mach_rail", &"mach_knock",
 		&"mach_relay", &"mach_cable", &"servo_turn", &"servo_stop", &"step_tile", &"step_plate", &"step_grate", &"step_stone",
-		&"step_dust", &"gen_feed", &"gen_loop", &"gen_start", &"gen_stop", &"gen_arc", &"gen_pulse", &"gen_repair", &"march",
+		&"step_dust", &"gen_feed", &"gen_loop", &"gen_start", &"gen_stop", &"gen_arc", &"gen_pulse", &"gen_repair", &"bed_air",
+		&"swell_air", &"warn_air", &"bed_glass", &"swell_glass", &"warn_glass", &"bed_magnet", &"swell_magnet", &"warn_magnet", &"march",
 		&"rush", &"heart", &"glass"]
 
 static var _bank: Dictionary[StringName, AudioStream] = {}

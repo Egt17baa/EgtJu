@@ -1,7 +1,7 @@
 class_name AudioDirector
 extends Node3D
 ## Gives each event its sound. It only listens to the game. The sounds of the place are
-## here; those of the enemies, the machines, the robot, the story, the voices, the music and the
+## here; those of the enemies, the machines, the robot, the vortex, the story, the voices, the music and the
 ## menus, in the nodes that it carries. All of it pauses along with the world, except for the menus.
 
 const VOICES: int = 18
@@ -14,19 +14,6 @@ const LEAST_GAP: float = 0.045
 ## Room for several at once. The compressor of the bus takes care of the rest.
 const LEVEL_DB: float = -3.0
 const PITCH_SPREAD: float = 0.09
-const HUM_DB: float = -29.0
-## How fast it comes and goes, per second, and how much its pitch rises until it bursts: a
-## little is enough to know, and it can be heard for a long time.
-const HUM_RATE: Vector2 = Vector2(2.4, 1.7)
-const HUM_PITCH: Vector2 = Vector2(0.95, 1.1)
-const BEEP_DB: float = -11.0
-const BEEP_RISE: float = 0.12
-## Of a piece that comes in. Each one that came just before takes some away, and they are
-## forgotten at so many per second.
-const PIECE_DB: float = -18.0
-const PIECE_LESS_DB: float = 2.5
-const PIECE_LEAST_DB: float = -30.0
-const PIECE_REST: float = 2.5
 const CORE_DB: float = -9.0
 ## Of the water that runs in a place, at its loudest: from that many metres to the camera on, it fades.
 const WATER_DB: float = -27.0
@@ -49,8 +36,6 @@ const WALL_SECONDS: float = 0.3
 ## How fast the place itself goes quiet before a miniboss, per second, and comes back.
 const STILL_RATE: Vector2 = Vector2(4.0, 0.8)
 const IMPACT_DB: float = -3.0
-## Interval between warnings when overloaded: at the beginning and at the end.
-const WARNING_SECONDS: Vector2 = Vector2(0.55, 0.24)
 ## An enemy shot comes out no further than this from who made it.
 const SHOOTER_REACH: float = 7.0
 ## One that comes, in dB: in sight and, louder, from out of it.
@@ -76,6 +61,7 @@ var enemies: EnemySounds = EnemySounds.new()
 var story: StorySounds = StorySounds.new()
 var machines: MachineSounds = MachineSounds.new()
 var robot: RobotSounds = RobotSounds.new()
+var charge: ChargeSounds = ChargeSounds.new()
 ## Without the story there are none.
 var errands: ErrandSounds
 var interface: InterfaceSounds = InterfaceSounds.new()
@@ -91,23 +77,15 @@ var _clock: float = 0.0
 ## Without a place: the notes of the story. The one that started the longest ago comes first.
 var _flats: Array[AudioStreamPlayer] = []
 var _ambient: AudioStreamPlayer = AudioStreamPlayer.new()
-## The voice of the vortex, which rises with the load.
-var _hum: AudioStreamPlayer = AudioStreamPlayer.new()
 var _core: AudioStreamPlayer3D = create_voice()
 var _water: AudioStreamPlayer3D = create_voice()
-## Of the overload: no other sound can take it.
-var _beep: AudioStreamPlayer3D = create_voice()
 ## What the player takes, and what the scrap takes for them: on a bus of its own, that makes
 ## the rest step aside.
 var _blow: AudioStreamPlayer3D = create_voice()
 var _clang: AudioStreamPlayer3D = create_voice()
-## How many pieces have come in lately.
-var _crowd: float = 0.0
 var _air: Vector3 = ANY_PLACE
 var _ambient_db: float = AudioMix.SILENCE_DB
-var _pull: float = 0.0
 var _core_level: float = 0.0
-var _warning_time: float = 0.0
 var _clinked: float = -CLINK_GAP
 var _has_air: bool = true
 ## What is left of the sounds of the place: 1, or less in a silence.
@@ -132,14 +110,12 @@ func _ready() -> void:
 	_water.max_db = WATER_DB
 	_water.volume_db = WATER_DB
 	add_child(_water)
-	add_child(_beep)
 	for voice: AudioStreamPlayer3D in [_blow, _clang] as Array[AudioStreamPlayer3D]:
 		voice.bus = AudioMix.BLOWS
 		add_child(voice)
-	for loop: AudioStreamPlayer in [_ambient, _hum] as Array[AudioStreamPlayer]:
-		loop.volume_db = AudioMix.SILENCE_DB
-		loop.bus = AudioMix.EFFECTS
-		add_child(loop)
+	_ambient.volume_db = AudioMix.SILENCE_DB
+	_ambient.bus = AudioMix.EFFECTS
+	add_child(_ambient)
 	for i: int in FLAT_VOICES:
 		_flats.append(AudioStreamPlayer.new())
 		_flats[i].bus = AudioMix.INTERFACE
@@ -155,7 +131,10 @@ func _ready() -> void:
 	robot.audio = self
 	robot.player = player
 	robot.vortex = vortex
-	for part: Node in [music, speech, enemies, story, machines, robot, interface] as Array[Node]:
+	charge.session = session
+	charge.player = player
+	charge.vortex = vortex
+	for part: Node in [music, speech, enemies, story, machines, robot, charge, interface] as Array[Node]:
 		add_child(part)
 	if campaign != null:
 		errands = ErrandSounds.new()
@@ -164,7 +143,6 @@ func _ready() -> void:
 	_others = find_children("*", "AudioStreamPlayer", true, false) + find_children("*", "AudioStreamPlayer3D", true, false)
 	for voice: AudioStreamPlayer3D in _voices:
 		_others.erase(voice)
-	vortex.absorbed.connect(_on_absorbed)
 	vortex.launched.connect(_on_launched)
 	vortex.shielded.connect(func(at: Vector3) -> void: _strike(_clang, &"shield", at, -1.0))
 	vortex.overloaded.connect(func(at: Vector3) -> void: play(&"burst", at))
@@ -207,7 +185,6 @@ func _process(delta: float) -> void:
 	music.is_voiced = speech.is_heard()
 	music.is_fighting = not session.enemies.is_empty()
 	_sound_loops(delta)
-	_warn(delta)
 	_look_for_walls(RealTime.of(delta))
 	if is_fuller or Engine.get_process_frames() % COUNT_FRAMES == 0:
 		is_fuller = false
@@ -313,36 +290,26 @@ func stop_all() -> void:
 		voice.stop()
 	for voice: AudioStreamPlayer in _flats:
 		voice.stop()
-	_beep.stop()
 	_blow.stop()
 	_clang.stop()
-	_crowd = 0.0
+	charge.stop_all()
 	enemies.stop_all()
 	machines.reset()
 	if errands != null:
 		errands.stop_all()
-	_pull = 0.0
-	_warning_time = 0.0
 	core_life = 1.0
 	music.is_fallen = false
 
 
 func _sound_loops(delta: float) -> void:
 	_keep_playing(_ambient, &"ambient")
-	_keep_playing(_hum, &"glove")
 	var smoothing: float = 1.0 - exp(-6.0 * delta)
-	var ratio: float = minf(vortex.model.load_ratio(), 1.3)
-	_crowd = maxf(_crowd - PIECE_REST * delta, 0.0)
-	var wanted: float = 1.0 if player.intent.absorb and vortex.can_take and not session.is_over else ratio * 0.3
-	_pull = lerpf(_pull, wanted, 1.0 - exp(-(HUM_RATE.x if wanted > _pull else HUM_RATE.y) * delta))
 	_ambient_db = lerpf(_ambient_db, _air.x, smoothing * 0.5)
 	var is_still: bool = music.mood == Tension.STILL
 	_life = move_toward(_life, 0.0 if is_still else 1.0, RealTime.of(delta) * (STILL_RATE.x if is_still else STILL_RATE.y))
 	var life_db: float = linear_to_db(maxf(_life, 0.001))
 	AudioMix.set_volume(_ambient, maxf(_ambient_db + life_db, AudioMix.SILENCE_DB))
 	_ambient.pitch_scale = _air.y * tempo()
-	AudioMix.set_volume(_hum, linear_to_db(maxf(_pull * db_to_linear(HUM_DB), 0.001)))
-	_hum.pitch_scale = lerpf(HUM_PITCH.x, HUM_PITCH.y, ratio / 1.3) * tempo()
 	_run_water(life_db)
 	var heart: Node3D = session.arena.get(&"core") as Node3D
 	if heart == null:
@@ -380,22 +347,6 @@ func _keep_playing(loop: AudioStreamPlayer, kind: StringName) -> void:
 	if not loop.playing and SoundBank.sound(kind) != null:
 		loop.stream = SoundBank.sound(kind)
 		loop.play()
-
-
-func _warn(delta: float) -> void:
-	if vortex.model.load_ratio() <= 1.0 or session.is_over:
-		_warning_time = 0.0
-		return
-	_warning_time -= delta
-	if _warning_time <= 0.0:
-		var progress: float = vortex.model.overload_progress()
-		_warning_time = lerpf(WARNING_SECONDS.x, WARNING_SECONDS.y, progress)
-		_beep.stream = SoundBank.sound(&"overload")
-		_beep.global_position = vortex.global_position
-		_beep.volume_db = BEEP_DB
-		_beep.pitch_scale = (1.0 + progress * BEEP_RISE) * tempo()
-		if _beep.stream != null:
-			_beep.play()
 
 
 ## How it is heard from where they look, once it has its place and its volume. What the robot has on it comes
@@ -446,7 +397,7 @@ func _on_place_changed() -> void:
 	machines.enter(place)
 	if session.is_crossing:
 		# What was sounding stays behind. The music goes on.
-		for voice: AudioStreamPlayer3D in _voices + ([_blow, _clang, _beep] as Array[AudioStreamPlayer3D]):
+		for voice: AudioStreamPlayer3D in _voices + ([_blow, _clang] as Array[AudioStreamPlayer3D]):
 			voice.stop()
 		enemies.stop_all()
 		_core_level = 0.0
@@ -457,13 +408,6 @@ func _on_arrived(enemy: Enemy, over: Vector3, is_unseen: bool) -> void:
 	var is_flying: bool = enemy is Drone or enemy is Sniper
 	play(&"launch" if is_flying else &"door", over + Vector3.UP * 2.0, ARRIVAL_DB.y if is_unseen else ARRIVAL_DB.x,
 			0.7 if is_flying else 1.4, is_unseen)
-
-
-func _on_absorbed(_piece: Debris) -> void:
-	# The fuller, the higher, but only a little.
-	play(&"absorb", vortex.global_position, maxf(PIECE_DB - PIECE_LESS_DB * _crowd, PIECE_LEAST_DB),
-			0.9 + 0.2 * minf(vortex.model.load_ratio(), 1.2))
-	_crowd += 1.0
 
 
 func _on_launched(piece: Debris) -> void:
