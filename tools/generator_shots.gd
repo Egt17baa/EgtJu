@@ -22,7 +22,7 @@ const STATES: Dictionary[StringName, Array] = {
 ## How far, how high, how high it looks and how many degrees around it.
 const VIEWS: Dictionary[StringName, Array] = {
 	&"near": [3.5, 2.0, 1.2, 28.0], &"mid": [12.0, 2.85, 1.6, 12.0], &"far": [25.0, 2.85, 1.6, 0.0],
-	&"side": [4.4, 2.0, 1.15, 95.0], &"back": [4.4, 2.3, 1.15, 158.0], &"play": [7.4, 2.85, 1.9, 0.0], &"cover": [4.6, 2.85, 2.0, 180.0],
+	&"side": [4.4, 2.0, 1.15, 95.0], &"back": [4.4, 2.3, 1.15, 158.0], &"play": [7.4, 2.85, 1.9, 0.0], &"cover": [3.8, 2.85, 1.7, 180.0],
 }
 const READY_TICKS: int = 90
 ## When what goes in is thrown, before the picture.
@@ -39,6 +39,8 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		_args[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	seed(7)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_generator.process_mode = Node.PROCESS_MODE_PAUSABLE
 	Settings.path = "user://generator_shots_%d.cfg" % OS.get_process_id()
 	Settings.data = SettingsData.new()
 	Settings.data.reduce_flashes = _args.has("--reduced")
@@ -75,7 +77,7 @@ func _take(title: String, at: Vector3, way: Vector3, state: StringName, view: St
 	var is_near: bool = view == &"play" or view == &"cover"
 	_player.visible = is_near or view == &"mid"
 	_player.look_yaw = atan2(turned.x, turned.z)
-	_player.teleport(at + turned * 2.0 if view == &"play" else at + way * 2.0 if view == &"cover" else at + turned * 3.0 + aside * 2.2)
+	_player.teleport(at + turned * 2.0 if view == &"play" else at + way * 1.6 if view == &"cover" else at + turned * 3.0 + aside * 2.2)
 	if view == &"cover":
 		_player.look_yaw += PI
 	_camera.look_at_from_position(at + turned * (measures[0] as float) + Vector3.UP * (measures[1] as float) - aside * (1.1 if is_near else 0.0),
@@ -85,6 +87,8 @@ func _take(title: String, at: Vector3, way: Vector3, state: StringName, view: St
 		await get_tree().physics_frame
 		if state == &"feeding" and tick == READY_TICKS - FEED_TICKS:
 			_feed(at + turned * 2.6 + Vector3.UP * 1.4, aside)
+	# Drawing takes long here, and the game would go on meanwhile.
+	get_tree().paused = not _args.has("--bench")
 	_draw_frames(true)
 	for i: int in 3:
 		await RenderingServer.frame_post_draw
@@ -93,6 +97,7 @@ func _take(title: String, at: Vector3, way: Vector3, state: StringName, view: St
 	else:
 		DirAccess.make_dir_recursive_absolute(_args["--out"])
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_args["--out"], title])
+	get_tree().paused = false
 	print("%s: %d draws, at %d s" % [title, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), Time.get_ticks_msec() / 1000.0])
 
 
@@ -118,7 +123,9 @@ func _time(title: String) -> void:
 			times.append((Time.get_ticks_usec() - from) / 1000.0)
 		times.sort()
 		@warning_ignore("integer_division")
-		print("%s, %s: median frame %.1f ms, least %.1f ms" % [title, "with" if is_there else "without", times[times.size() / 2], times[0]])
+		print("%s, %s: median frame %.1f ms, least %.1f ms, %d draws, %d triangles" % [title, "with" if is_there else "without",
+				times[times.size() / 2], times[0],
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), TriangleCount.in_frame(self)])
 
 
 func _draw_frames(draws: bool) -> void:

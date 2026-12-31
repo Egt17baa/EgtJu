@@ -88,7 +88,8 @@ void fragment() {
 	}
 	float is_lamp = step(0.01, UV2.x);
 	vec3 albedo = mix(texture(albedo_map, UV).rgb, vec3(0.012), is_lamp);
-	vec3 orm = mix(texture(orm_map, UV).rgb, vec3(1.0, 0.3, 0.0), is_lamp);
+	// Its lamps do not shine with the light of the room: they would look lit.
+	vec3 orm = mix(texture(orm_map, UV).rgb, vec3(1.0, 0.7, 0.0), is_lamp);
 	float metallic = orm.b;
 	float roughness = orm.g;
 	wear_down(0.9 * (1.0 - is_lamp), -VERTEX.z, albedo, roughness);
@@ -138,7 +139,7 @@ void fragment() {
 	ALBEDO = albedo;
 	METALLIC = metallic;
 	ROUGHNESS = roughness;
-	SPECULAR = mix(0.55, 0.35, afar);
+	SPECULAR = mix(mix(0.55, 0.35, afar), 0.08, is_lamp);
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.0 - is_lamp;
 	AO = shade;
