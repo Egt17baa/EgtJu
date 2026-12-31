@@ -1,0 +1,19 @@
+"""What build.py can make: things that share their textures, that are one picture of each kind for all of them.
+
+textures: where they go, without the end of their names (_albedo.png, _orm.png and _normal.png). size: of each side. half: those that
+are kept at half of it. Of each thing, whose model is things/NAME.py: mesh, where it is saved; material; shadow, a mesh only for
+its shadow; skin, whose binds are the bones that its parts name, or skeleton, a scene that has it, or neither;
+and limbs, if its shader moves some of its parts: then CUSTOM0 is where each point is in the model and which limb it belongs to."""
+
+SETS = {
+    "vega": {
+        "textures": "assets/vortice/characters/vega",
+        "size": 2048,
+        "half": ("orm",),
+        "things": {
+            "vega": {"mesh": "res://assets/vortice/characters/vega.res", "material": "res://assets/vortice/characters/vega.tres",
+                     "shadow": "res://assets/vortice/characters/vega_shadow.res", "skin": "res://assets/godot_tps_demo/characters/vega_skin.res"},
+            "glove": {"mesh": "res://assets/vortice/characters/gauntlet.res", "material": "res://assets/vortice/characters/gauntlet.tres", "limbs": True},
+        },
+    },
+}

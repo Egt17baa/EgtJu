@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Models things with Blender and leaves in assets/ what the game loads: meshes with levels of detail and their textures.
+How to add one, how long each step takes and what to avoid: README.md, next to this.
+
+    python3 tools/blender/build.py SET [--size 1024] [--samples 16] [--from model|low|bake|save] [--work DIR]
+
+It needs numpy, scipy, pillow, embreex and xatlas, Godot, and the module bpy, that is run with BLENDER_PYTHON (the python that
+has it). 1. model: the fine and the rough model (model_step.py). 2. low: the rough one, down to the triangles that it needs, with its
+place in the textures. 3. bake: the pictures (bake.py). 4. save: all of it, as the game takes it (save.gd)."""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+import xatlas
+from embreex import mesh_construction, rtcore_scene
+from PIL import Image
+from scipy.ndimage import gaussian_filter
+from scipy.spatial import cKDTree
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE.parent))
+from assetlib import machine  # noqa: E402
+from assetlib.surfaces import _import_file  # noqa: E402
+from blender.sets import SETS  # noqa: E402
+
+STEPS = ("model", "low", "bake", "save")
+
+
+def rotation(axis, degrees):
+    """As in shapes.py, that cannot be loaded here."""
+    c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+    k = "xyz".index(axis)
+    a, b = (k + 1) % 3, (k + 2) % 3
+    matrix = np.eye(3)
+    matrix[a, a], matrix[a, b], matrix[b, a], matrix[b, b] = c, -s, s, c
+    return matrix
+
+
+def places_of(part):
+    """Each time that a part is there: how it is turned, whether that turns it inside out, how it is moved, and its bones, its limb
+    and what is added to its order. The first one is itself."""
+    result = []
+    for copy in ({"rename": ("", ""), "move": (0, 0, 0), "turn": ("y", 0.0), "limb": 0, "order": 0.0}, *part["copies"]):
+        turn, move = rotation(*copy["turn"]), np.array(copy["move"], float)
+        bones = [bone.replace(*copy["rename"]) if copy["rename"][0] else bone for bone in part["bones"]]
+        limb = part["limb"] + copy["limb"]
+        result.append((turn, 1, move, bones, limb, copy["order"]))
+        if part["twin"]:
+            flip = np.diag([-1.0, 1.0, 1.0])
+            result.append((flip @ turn, -1, flip @ move, [_other_side(bone) for bone in bones], limb, copy["order"]))
+    return result
+
+
+def _other_side(bone):
+    return bone[:-2] + ".R" if bone.endswith(".L") else bone.replace(".L.", ".R.")
+
+
+def blender(script, *args):
+    python = os.environ.get("BLENDER_PYTHON")
+    if not python:
+        sys.exit("BLENDER_PYTHON has to be the python that has the module bpy")
+    return subprocess.Popen([python, "-W", "ignore", str(HERE / script), *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+
+def wait(*running):
+    for process in running:
+        said = process.communicate()[0]
+        lines = [line for line in said.splitlines() if " | " not in line and not line.startswith(("Fra:", "Saved", "Info"))]
+        print("\n".join("  " + line for line in lines if line.strip()), flush=True)
+        if process.returncode:
+            sys.exit("a step of Blender failed")
+
+
+def engine(step, work):
+    subprocess.run(["godot", "--headless", "--path", str(ROOT), "-s", "res://tools/blender/save.gd", "--", "--step=" + step, "--work=" + str(work)],
+                   check=True, timeout=300)
+
+
+def make_low(work, size):
+    """The triangles of the game, with their normals and their place in the textures."""
+    parts = json.loads((work / "parts.json").read_text())
+    for part in parts:
+        data = np.load(work / part["file"])
+        points, triangles = data["points"], data["triangles"]
+        (work / "raw").mkdir(exist_ok=True)
+        (work / "raw" / part["file"]).write_bytes(points.astype(np.float32).tobytes() + triangles.astype(np.int32).tobytes())
+        part["points"], part["triangles"] = len(points), len(triangles)
+        part["size"] = float(np.ptp(points, axis=0).max())
+    (work / "simplify.json").write_text(json.dumps(parts))
+    engine("simplify", work)
+    soft = []
+    for part in parts:
+        data = np.load(work / part["file"])
+        few = np.frombuffer((work / "raw" / (part["file"] + ".few")).read_bytes(), np.int32).reshape(-1, 3)
+        used, back = np.unique(few, return_inverse=True)
+        points, triangles, normals, source = machine.soften(data["points"][used], back.reshape(-1, 3), 180.0)
+        soft.append((points, triangles, normals, used[source]))
+    before = sum(len(shape[1]) for shape in soft)
+    uncover(parts, soft)
+    print("%d of %d triangles are never seen" % (before - sum(len(shape[1]) for shape in soft), before))
+    owners = [k for k, part in enumerate(parts) if not part["neon"]]
+    source, corners, uv = unwrap([soft[k] for k in owners], [parts[k]["share"] for k in owners], size)
+    starts = np.cumsum([0] + [len(soft[k][0]) for k in owners])
+    faces = np.cumsum([0] + [len(soft[k][1]) for k in owners])
+    totals = {}
+    for k, part in enumerate(parts):
+        data = np.load(work / part["file"])
+        points, triangles, normals, origin = soft[k]
+        where = np.full((len(points), 2), 0.5)
+        if not part["neon"]:
+            i = owners.index(k)
+            tris = corners[faces[i]:faces[i + 1]]
+            used, back = np.unique(tris, return_inverse=True)
+            chosen = source[used] - starts[i]
+            triangles, where = back.reshape(-1, 3), uv[used] * [1.0, -1.0] + [0.0, 1.0]
+            points, normals, origin = points[chosen], normals[chosen], origin[chosen]
+        part["low"] = part["file"].replace(".npz", ".low.npz")
+        np.savez(work / part["low"], points=points, triangles=triangles, normals=normals, uv=where, order=data["order"][origin], weights=data["weights"][origin])
+        places = places_of(part)
+        np.savez(work / (part["low"] + ".places.npz"), turns=[p[0] for p in places], flips=[p[1] for p in places], moves=[p[2] for p in places])
+        totals.setdefault(part["thing"], []).append((len(triangles) * len(places), part["name"], len(places)))
+    for thing, counts in totals.items():
+        print("%s: %d triangles; %s" % (thing, sum(c[0] for c in counts), ", ".join("%s %d%s" % (name, count, " in %d" % many if many > 1 else "") for count, name, many in sorted(counts, reverse=True))))
+    (work / "low.json").write_text(json.dumps(parts))
+
+
+def uncover(parts, shapes, far=0.7, rays=48):
+    """Takes away the triangles that nobody can ever see, because what moves with them is all around."""
+    around = {}
+    for part, (points, triangles, _, _) in zip(parts, shapes):
+        for turn, flip, move, bones, limb, _ in places_of(part):
+            around.setdefault((tuple(bones), limb), []).append((points @ turn.T + move)[triangles[:, ::flip]])
+    i = np.arange(rays) + 0.5
+    up, turned = 1.0 - i / rays, i * 2.399963
+    side = np.sqrt(1.0 - up * up)
+    for k, (part, (points, triangles, normals, origin)) in enumerate(zip(parts, shapes)):
+        scene = rtcore_scene.EmbreeScene()
+        mesh_construction.TriangleMesh(scene, np.concatenate(around[tuple(part["bones"]), part["limb"]]).astype(np.float32))
+        corners = points[triangles]
+        out = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-20
+        u = np.cross(np.where(np.abs(out[:, :1]) > 0.9, [[0.0, 1.0, 0.0]], [[1.0, 0.0, 0.0]]), out)
+        u /= np.linalg.norm(u, axis=1, keepdims=True) + 1e-20
+        v = np.cross(out, u)
+        ways = (side * np.cos(turned))[None, :, None] * u[:, None] + (side * np.sin(turned))[None, :, None] * v[:, None] + up[None, :, None] * out[:, None]
+        seen = np.zeros(len(triangles), bool)
+        for near in np.vstack([np.full((1, 3), 1.0 / 3.0), np.eye(3) * 0.85 + 0.05, 0.475 - np.eye(3) * 0.425]):
+            spots = np.einsum("k,nkj->nj", near, corners) + out * 0.002
+            found = scene.run(np.repeat(spots, rays, 0).astype(np.float32), ways.reshape(-1, 3).astype(np.float32), output=True)
+            seen |= ((found["primID"] < 0) | (found["tfar"] > far)).reshape(-1, rays).any(1)
+        used, back = np.unique(triangles[seen], return_inverse=True)
+        shapes[k] = points[used], back.reshape(-1, 3), normals[used], origin[used]
+
+
+def unwrap(shapes, shares, size):
+    """The place of each one in a square of that size: which point of all of them each corner is, the triangles and where they are."""
+    points = np.concatenate([shape[0] * share for shape, share in zip(shapes, shares)])
+    normals = np.concatenate([shape[2] for shape in shapes])
+    starts = np.cumsum([0] + [len(shape[0]) for shape in shapes])
+    triangles = np.concatenate([shape[1] + start for shape, start in zip(shapes, starts)])
+    options = xatlas.ChartOptions()
+    options.max_cost, options.max_iterations = 5.0, 3
+    options.normal_deviation_weight, options.roundness_weight, options.straightness_weight = 1.2, 0.02, 3.0
+    low, high, best = size / 20.0, size / 2.0, None
+    for _ in range(9):
+        pack = xatlas.PackOptions()
+        pack.resolution, pack.padding, pack.bilinear = size, max(size // 512, 2), True
+        pack.texels_per_unit = (low * high) ** 0.5
+        atlas = xatlas.Atlas()
+        atlas.add_mesh(points.astype(np.float32), triangles.astype(np.uint32), normals.astype(np.float32))
+        atlas.generate(options, pack)
+        if atlas.atlas_count == 1 and atlas.width <= size and atlas.height <= size:
+            low, best = pack.texels_per_unit, (atlas[0], atlas.width, atlas.height, atlas.chart_count, np.max(atlas.utilization))
+        else:
+            high = pack.texels_per_unit
+    (source, corners, uv), width, height, charts, used = best
+    print("textures: %d islands, %.0f points by the metre, %.2f used" % (charts, low, used))
+    return source.astype(int), corners.astype(int), uv * [width / size, height / size]
+
+
+def _srgb(c):
+    c = np.clip(c, 0.0, 1.0)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1.0 / 2.4) - 0.055)
+
+
+def picture(path, values, texture):
+    """Saved, and imported as that kind of texture."""
+    path = Path(path)
+    Image.fromarray(np.round(np.clip(values, 0.0, 1.0) * 255.0).astype(np.uint8)).save(path, optimize=True)
+    kind, quality = {"albedo": (2, "true"), "orm": (2, "false"), "normal": (1, "false")}[texture]
+    _import_file(path, ["compress/mode=2", "compress/normal_map=%d" % kind, "compress/high_quality=" + quality, "mipmaps/generate=true",
+                        "process/size_limit=2048", "detect_3d/compress_to=0"])
+
+
+def make_pictures(work, chosen):
+    """color with, in its alpha, the light of the lamps that falls there; and shade, roughness and metal; and relief."""
+    baked = {title: np.load(work / (title + ".npy")).astype(float) for title in ("normal", "color", "made_of", "near", "far", "spill") if (work / (title + ".npy")).exists()}
+    size = len(baked["color"])
+    # Few rays are enough for what is large, once it is blurred a little.
+    near, far = (gaussian_filter(baked[title][:, :, 0], size / 1024.0 * blur) for title, blur in (("near", 0.45), ("far", 0.9)))
+    shade = np.clip(near, 0.0, 1.0) * np.clip(far, 0.0, 1.0) ** 0.6
+    spill = np.zeros((size, size))
+    if "spill" in baked:
+        spill = gaussian_filter(baked["spill"][:, :, 0], size / 1024.0)
+        spill = np.clip(spill / chosen.get("spill_most", 0.6), 0.0, 1.0) ** 0.5
+    path = str(ROOT / chosen["textures"])
+    picture(path + "_albedo.png", np.dstack([_srgb(baked["color"]), spill]), "albedo")
+    # Steps that no phone keeps only make the files larger.
+    made_of = np.round(np.dstack([shade, baked["made_of"][:, :, 1], baked["made_of"][:, :, 2]]) * 63.0) / 63.0
+    relief = baked["normal"] * 2.0 - 1.0
+    relief /= np.linalg.norm(relief, axis=2, keepdims=True) + 1e-9
+    for title, values in (("orm", made_of), ("normal", relief * 0.5 + 0.5)):
+        half = chosen.get("half", ())
+        if title in half:
+            values = values.reshape(size // 2, 2, size // 2, 2, 3).mean((1, 3))
+        picture(path + "_%s.png" % title, values, title)
+
+
+def make_meshes(work, chosen):
+    parts = json.loads((work / "low.json").read_text())
+    listed = []
+    for thing, target in chosen["things"].items():
+        mine = [part for part in parts if part["thing"] == thing]
+        # What casts a shadow goes first: see save.gd.
+        mine.sort(key=lambda part: not part["casts"])
+        names = sorted({bone for part in mine for place in places_of(part) for bone in place[3]})
+        lamps = []
+        columns, triangles, count, casting = [], [], 0, 0
+        for part in mine:
+            data = np.load(work / part["low"])
+            if part["neon"]:
+                for turn, _, move, _, _, order in places_of(part):
+                    lamps.append(np.column_stack([data["points"] @ turn.T + move, data["order"] + order]))
+        near = cKDTree(np.concatenate(lamps)[:, :3]) if lamps else None
+        orders = np.concatenate(lamps)[:, 3] if lamps else None
+        for part in mine:
+            data = np.load(work / part["low"])
+            points, tris, normals = data["points"], data["triangles"], data["normals"]
+            tangents = _by_point(np.load(work / (part["low"] + ".tangents.npy")), tris, len(points)) if not part["neon"] else _any_tangent(normals)
+            for turn, flip, move, bones, limb, more in places_of(part):
+                at = points @ turn.T + move
+                order = data["order"] + more
+                if part["glow"] == 0.0 and near is not None:
+                    # The light that falls on it goes out with the lamp that is nearest.
+                    order = orders[near.query(at)[1]]
+                held, strength = _strongest(data["weights"], [names.index(bone) for bone in bones])
+                columns.append((at, normals @ turn.T, np.column_stack([tangents[:, :3] @ turn.T, tangents[:, 3] * flip]), data["uv"] * [1.0, -1.0] + [0.0, 1.0],
+                                np.column_stack([np.full(len(at), part["glow"]), order]), np.column_stack([at, np.full(len(at), limb)]), held, strength))
+                triangles.append(tris[:, ::flip] + count)
+                count += len(at)
+            if part["casts"]:
+                casting = sum(len(t) for t in triangles)
+        merged = [np.concatenate(column) for column in zip(*columns)]
+        # The engine draws the ones that go around clockwise.
+        order = np.concatenate(triangles)[:, ::-1]
+        with open(work / (thing + ".mesh"), "wb") as file:
+            for column in merged[:5]:
+                file.write(column.astype(np.float32).tobytes())
+            file.write(merged[5].astype(np.float16).tobytes() + merged[6].astype(np.int32).tobytes() + merged[7].astype(np.float32).tobytes())
+            file.write(order.astype(np.int32).tobytes())
+        listed.append({"file": thing + ".mesh", "points": count, "triangles": len(order), "casting": casting, "bones": names if names != [""] else [], **target})
+    (work / "meshes.json").write_text(json.dumps(listed))
+
+
+def _by_point(loops, triangles, count):
+    """A tangent for each point: xatlas has already split those that would have two."""
+    total = np.zeros((count, 4))
+    np.add.at(total, triangles.ravel(), loops)
+    total[:, :3] /= np.linalg.norm(total[:, :3], axis=1, keepdims=True) + 1e-20
+    total[:, 3] = np.where(total[:, 3] < 0.0, -1.0, 1.0)
+    return total
+
+
+def _any_tangent(normals):
+    side = np.cross(normals, np.where(np.abs(normals[:, 1:2]) > 0.9, [[1.0, 0.0, 0.0]], [[0.0, 1.0, 0.0]]))
+    return np.column_stack([side / (np.linalg.norm(side, axis=1, keepdims=True) + 1e-20), np.ones(len(side))])
+
+
+def _strongest(weights, bones):
+    """The four bones that hold each point the most, and how much."""
+    count = weights.shape[1]
+    held, strength = np.zeros((len(weights), 4), int), np.zeros((len(weights), 4))
+    best = np.argsort(-weights, axis=1)[:, :4]
+    held[:, :min(count, 4)] = np.array(bones)[best]
+    strength[:, :min(count, 4)] = np.take_along_axis(weights, best, 1)
+    return held, strength / strength.sum(1, keepdims=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("set", choices=SETS)
+    parser.add_argument("--size", type=int, default=0)
+    parser.add_argument("--samples", type=int, default=16)
+    parser.add_argument("--from", dest="first", choices=STEPS, default="model")
+    parser.add_argument("--work", default=os.path.join(tempfile.gettempdir(), "vortice_blender"))
+    options = parser.parse_args()
+    chosen = SETS[options.set]
+    size = options.size or chosen["size"]
+    work = Path(options.work) / options.set
+    work.mkdir(parents=True, exist_ok=True)
+    for step in STEPS[STEPS.index(options.first):]:
+        began = time.time()
+        if step == "model":
+            things = ",".join(chosen["things"])
+            wait(blender("model_step.py", "fine", work, things), blender("model_step.py", "rough", work, things))
+        elif step == "low":
+            make_low(work, size)
+        elif step == "bake":
+            wait(blender("bake.py", work, size, options.samples))
+        else:
+            make_pictures(work, chosen)
+            make_meshes(work, chosen)
+            # Its material needs the textures, that have just changed.
+            subprocess.run(["godot", "--headless", "--path", str(ROOT), "--import"], check=True, stdout=subprocess.DEVNULL, timeout=600)
+            engine("save", work)
+        print("%s: %.0f s" % (step, time.time() - began), flush=True)
+
+
+if __name__ == "__main__":
+    main()
