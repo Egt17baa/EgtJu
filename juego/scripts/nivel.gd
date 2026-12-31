@@ -267,6 +267,9 @@ func ambientar(de_noche: bool, niebla := 0.0035) -> void:
 	entorno.adjustment_contrast = 1.05
 	entorno.adjustment_saturation = 1.08
 	entorno.tonemap_exposure = 1.35 if de_noche else (1.3 if ocaso else 1.9)
+	# el renderizador móvil recorta las altas luces; en Forward+ la misma exposición quema las aceras
+	if not de_noche and RenderingServer.get_current_rendering_method() == "forward_plus":
+		entorno.tonemap_exposure *= .62
 	entorno.fog_enabled = true
 	entorno.fog_light_color = Color(.085, .07, .085) if de_noche else Color(.6, .65, .7)
 	entorno.fog_density = niebla
