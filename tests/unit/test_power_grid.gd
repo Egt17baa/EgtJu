@@ -91,7 +91,7 @@ func test_the_help_that_comes_and_goes_only_changes_what_is_left() -> void:
 
 func test_nonsense_changes_nothing() -> void:
 	var grid: PowerGrid = _grid()
-	grid.feed(&"plaza", 60.0)
+	grid.feed(&"plaza", FULL / 2.0)
 	var other: PowerGrid = _running([&"reactor"])
 	for bad: float in [NAN, INF, -INF, -5.0, 0.0] as Array[float]:
 		check_eq(grid.feed(&"plaza", bad), 0.0, "fed with %s" % bad)
@@ -104,7 +104,7 @@ func test_nonsense_changes_nothing() -> void:
 	check_near(grid.need(&"nowhere"), FULL)
 	grid.advance(&"nowhere", 1.0)
 	check_eq(grid.to_data(), {"plaza": {"charge": 0.5, "running": false}}, "asking leaves nothing")
-	check_near(grid.feed(&"plaza", 1.0e308), 60.0, 0.001, "a huge one only fills it")
+	check_near(grid.feed(&"plaza", 1.0e308), FULL / 2.0, 0.001, "a huge one only fills it")
 	grid.advance(&"plaza", 1.0e308)
 	check_eq(grid.charge(&"plaza"), 0.0)
 

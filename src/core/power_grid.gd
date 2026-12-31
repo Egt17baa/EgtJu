@@ -7,7 +7,7 @@ signal started(place: StringName)
 signal stopped(place: StringName)
 
 ## Mass that fills one while no other runs.
-const FULL: float = 120.0
+const FULL: float = 90.0
 const RUN_SECONDS: float = 45.0
 ## Which part of FULL each other one that runs saves, and the least that is needed.
 const HELP: float = 0.15

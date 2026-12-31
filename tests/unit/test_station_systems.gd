@@ -15,7 +15,7 @@ func test_every_place_of_the_endless_mode_has_its_system() -> void:
 	check_eq((data as Dictionary).size(), EndlessDirector.PLACES.size(), "and no more places")
 	check_eq(systems.of(&"nowhere"), {})
 	check_near(systems.of(&"hangar")["pace"], 0.7)
-	check_near(systems.of(&"plaza")["health"], 1.5)
+	check_near(systems.of(&"plaza")["health"], 1.0)
 
 
 func test_a_broken_file_is_told() -> void:

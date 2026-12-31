@@ -76,7 +76,8 @@ func test_the_pulse_is_as_wide_as_it_reaches() -> void:
 	_power()
 	await _ticks(1)
 	check_eq(_heard.count("pulse"), 1)
-	check(_seen.waves.items.any(func(wave: Effect) -> bool: return wave.is_playing() and is_equal_approx(wave.get("_radius") as float, 9.0)), "a ring of nine metres")
+	var reach: float = _station.systems.of(&"beach")["reach"]
+	check(_seen.waves.items.any(func(wave: Effect) -> bool: return wave.is_playing() and is_equal_approx(wave.get("_radius") as float, reach)), "a ring of %.0f metres" % reach)
 	await _teardown()
 
 
@@ -311,7 +312,7 @@ func test_what_is_being_fed_is_not_launched_by_itself() -> void:
 		await _ticks(90)
 		check_eq(launched.size(), 0, "%d: all of it for the generator" % hands)
 		# And what one hand picks up from the floor meanwhile.
-		check(_station.grid.charge(&"reactor") >= 62.0 / 120.0 - 0.001, "%d: %.2f" % [hands, _station.grid.charge(&"reactor")])
+		check(_station.grid.charge(&"reactor") >= 62.0 / PowerGrid.FULL - 0.001, "%d: %.2f" % [hands, _station.grid.charge(&"reactor")])
 		check(_machine().covers(_player.global_position), "%d: nobody moves them" % hands)
 		# Once it takes no more, they defend themselves as always.
 		_power()
