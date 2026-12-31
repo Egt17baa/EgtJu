@@ -71,6 +71,7 @@ func _ready() -> void:
 	_add_spectacle()
 	Settings.changed.connect(_on_settings_changed)
 	_on_settings_changed()
+	Settings.slowed_down.connect(_hud.note.bind("screen.slowed"))
 	_session.game_over.connect(_on_game_over)
 	_session.restarted.connect(_refresh)
 	_session.pause_changed.connect(_on_pause_changed)

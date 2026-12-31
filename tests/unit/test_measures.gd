@@ -34,9 +34,9 @@ func test_the_file() -> void:
 	var measures: Measures = Measures.new()
 	check_eq(measures.write(_values({})), OK)
 	check_eq(measures.write(_values({"seconds": 10.0})), OK)
-	var header: String = "seconds,mode,place,wave,quality,fps_limit,render_scale,fps,low,ms,enemies,debris,draw_calls,video_mb"
-	check_eq(Measures.read(), "%s\n%s\n%s\n" % [header, "5,endless,reactor,3,1,63,0.85,58.3,41.0,17.15,7,60,812,240",
-			"10,endless,reactor,3,1,63,0.85,58.3,41.0,17.15,7,60,812,240"])
+	var header: String = "seconds,mode,place,wave,quality,fps_limit,render_scale,fps,low,ms,enemies,debris,draw_calls,video_mb,version,renderer,graphics"
+	check_eq(Measures.read(), "%s\n%s\n%s\n" % [header, "5,endless,reactor,3,1,60,0.85,58.3,41.0,17.15,7,60,812,240,0.8.0,mobile vulkan,Chip (TM) 9  Pro",
+			"10,endless,reactor,3,1,60,0.85,58.3,41.0,17.15,7,60,812,240,0.8.0,mobile vulkan,Chip (TM) 9  Pro"])
 	check_eq(Measures.new().write(_values({})), OK)
 	check_eq(Measures.read().count(header), 2, "each session has its own")
 	Measures.erase()
@@ -85,10 +85,33 @@ func test_the_summary() -> void:
 	check_near(places[2]["minutes"], 10.0)
 	check_near(summary["first"], 60.0, 0.2, "the first 5 minutes")
 	check_near(summary["last"], 45.0, 0.2, "and the last ones")
-	check_eq(Measures.tell(summary), "\n".join(["Vórtice, medidor", "Muelle: 30 fps, 1 % peor 20, 0,1 min",
+	check_eq(Measures.tell(summary), "\n".join(["Vórtice 0.8.0, medidor", "Chip (TM) 9  Pro, mobile vulkan",
+			"Media, límite 60, 3D al 85 %: 51,5 fps, 1 % peor 39,9, 15,1 min", "Muelle: 30 fps, 1 % peor 20, 0,1 min",
 			"Sala del reactor: 60 fps, 1 % peor 40, 5 min", "Plaza: 47,5 fps, 1 % peor 40, 10 min",
 			"Calor: %s fps los 5 primeros minutos y %s los 5 últimos (%d %%)" % [Measures.number(summary["first"]),
 			Measures.number(summary["last"]), roundi((summary["last"] / summary["first"] - 1.0) * 100.0)]]))
+
+
+## With each quality and each limit, and only with the version that they play now.
+func test_what_it_was_measured_with() -> void:
+	var names: String = ",".join(Measures.COLUMNS) + "\n"
+	var old: String = names + Measures.line(_values({"version": "0.7.9", "fps": 10.0}))
+	# From before it was written down.
+	old += "seconds,mode,place\n5,endless,reactor\n"
+	var text: String = old + names
+	for i: int in 12:
+		text += Measures.line(_values({"quality": 2, "fps_limit": 120, "render_scale": 0.85 if i < 6 else 0.65, "fps": 90.0, "low": 50.0}))
+	for i: int in 24:
+		text += Measures.line(_values({"quality": 0, "fps_limit": 0, "render_scale": 0.7, "fps": 58.0, "low": 40.0}))
+	var told: PackedStringArray = Measures.tell(Measures.summarize(text)).split("\n")
+	check_eq(told.slice(0, 5), PackedStringArray(["Vórtice 0.8.0, medidor", "Chip (TM) 9  Pro, mobile vulkan",
+			"Alta, límite 120, 3D al 75 %: 90 fps, 1 % peor 50, 1 min", "Baja, sin límite, 3D al 70 %: 58 fps, 1 % peor 40, 2 min",
+			"Sala del reactor: 68,7 fps, 1 % peor 43,3, 3 min"]))
+	Texts.speak("en")
+	told = Measures.tell(Measures.summarize(text)).split("\n")
+	check_eq(told.slice(0, 3), PackedStringArray(["Vórtice 0.8.0, meter", "Chip (TM) 9  Pro, mobile vulkan",
+			"High, limit 120, 3D at 75%: 90 fps, worst 1% 50, 1 min"]))
+	Texts.speak("es")
 
 
 func test_with_little_or_nothing() -> void:
@@ -109,8 +132,9 @@ func _end() -> void:
 
 
 func _values(others: Dictionary) -> Dictionary:
-	var values: Dictionary = {"seconds": 5.0, "mode": "endless", "place": "reactor", "wave": 3, "quality": 1, "fps_limit": 63,
-			"render_scale": 0.85, "fps": 58.3, "low": 41.0, "ms": 17.15, "enemies": 7, "debris": 60, "draw_calls": 812.0, "video_mb": 240.4}
+	var values: Dictionary = {"seconds": 5.0, "mode": "endless", "place": "reactor", "wave": 3, "quality": 1, "fps_limit": 60,
+			"render_scale": 0.85, "fps": 58.3, "low": 41.0, "ms": 17.15, "enemies": 7, "debris": 60, "draw_calls": 812.0, "video_mb": 240.4,
+			"version": "0.8.0", "renderer": "mobile vulkan", "graphics": "Chip (TM) 9, Pro"}
 	values.merge(others, true)
 	return values
 
