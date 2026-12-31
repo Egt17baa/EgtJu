@@ -325,7 +325,9 @@ def _shape(material, sides, radius, low, tall):
 
 def _bolts():
     """What holds the station to the rock: great bolts, each one with its cable."""
-    bolt = _shape(DARK, 8, 2.5, -0.9, 1.25) + _shape(AMBER, 6, 1.75, 0.35, 1.25) + _shape(DARK, 8, 1.2, 1.6, 0.35) + _shape(STEEL, 8, 0.95, 1.95, 1.3)
+    # The steel neck starts inside of what is under it: a loose piece of less than 1.9 m is a detail, that Low leaves out,
+    # and the grip would be left in the air.
+    bolt = _shape(DARK, 8, 2.5, -0.9, 1.25) + _shape(AMBER, 6, 1.75, 0.35, 1.25) + _shape(DARK, 8, 1.2, 1.6, 0.35) + _shape(STEEL, 8, 0.95, 1.3, 1.95)
     bolt += placed([lathe(NEON, [(1.24, -0.05), (1.24, 0.05)], 16, METRES)], translation(0, 1.78, 0) @ tipped(-90, 0))
     bolt += prism(DARK, [(-0.75, 0), (0.75, 0), (0.45, 1.5), (-0.45, 1.5)], (0, 3.2, -0.3), (1, 0, 0), (0, 1, 0), (0, 0, 0.6), METRES)
     for a in np.arange(8) * np.pi / 4:
