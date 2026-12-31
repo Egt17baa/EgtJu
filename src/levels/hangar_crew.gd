@@ -114,7 +114,7 @@ func _work(one: Robot, delta: float) -> void:
 	_turn(one, 0.0 if one.way > 0.0 else PI, delta)
 	one.speed = move_toward(one.speed, one.pace, delta * 3.0)
 	one.z += one.way * one.speed * delta
-	if (one.z - GALLERY_Z.y) * one.way >= 0.0 if one.way > 0.0 else one.z <= GALLERY_Z.x:
+	if one.z >= GALLERY_Z.y if one.way > 0.0 else one.z <= GALLERY_Z.x:
 		one.stop = STOP_SECONDS
 
 
@@ -156,8 +156,8 @@ func _pose() -> void:
 	var there: float = 0.5 - 0.5 * cos(_work_time / CRANE_SECONDS * TAU)
 	var across: float = 0.5 - 0.5 * cos(_work_time / TROLLEY_SECONDS * TAU)
 	_crane.position = Vector3(0.0, CRANE_Y, lerpf(CRANE_Z.x, CRANE_Z.y, there))
-	# What hangs stays behind a little.
 	_trolley.position = Vector3(lerpf(TROLLEY_X.x, TROLLEY_X.y, across), CRANE_Y, _crane.position.z)
+	# What hangs stays behind a little.
 	_trolley.rotation = Vector3(-cos(_work_time / CRANE_SECONDS * TAU) * 0.012, 0.0, cos(_work_time / TROLLEY_SECONDS * TAU + 0.6) * 0.03)
 
 

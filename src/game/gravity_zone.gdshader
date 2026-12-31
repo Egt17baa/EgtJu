@@ -48,7 +48,8 @@ void fragment() {
 	float marks = step(0.86, abs(sin(turn * TAU * 2.0))) * smoothstep(1.03, 1.03 + soft, r) * (1.0 - smoothstep(1.11, 1.11 + soft, r));
 	float light = max(ring * mix(0.35, 1.0, about.y), max(told, max(waves * 0.6, marks * 0.8)));
 	float body = (1.0 - smoothstep(0.93, 0.95, r)) * mix(0.10, 0.30, about.y);
-	ALBEDO = mix(COLORS[look] * 0.55, mix(edge, vec3(1.0), 0.12), light);
+	// All of its colour where it is seen at all: mixed with the violet, the amber would look red.
+	ALBEDO = mix(COLORS[look] * 0.55, mix(edge, vec3(1.0), look > 1 ? 0.0 : 0.12), smoothstep(0.0, 0.3, light));
 	ALPHA = clamp(max(light * 0.9, body), 0.0, 1.0);
 }
 #else
