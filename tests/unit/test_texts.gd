@@ -7,7 +7,8 @@ const SPANISH: String = "\\b(el|los|las|una|del|que|con|por|para|está|tu|sus|al
 		+ "oleada|volver|salir|sí|modo|siguiente|cerrar|abrir|jugar|partida|nivel|manos|mejora|vida|puerta|enemigos?)\\b"
 ## Where a text is for whoever makes the game: nobody who plays sees it.
 const FOR_US: Array[String] = ["push_error(", "push_warning(", "print(", "printerr(", "assert("]
-const ONLY_FOR_US: Array[String] = ["res://src/core/story_check.gd", "res://src/levels/showcase.gd"]
+const ONLY_FOR_US: Array[String] = ["res://src/core/story_check.gd", "res://src/core/station_systems.gd",
+		"res://src/levels/showcase.gd"]
 ## None of them is to be read: the vowels that Speech looks for, and the names of a language, two fonts and a key.
 const NOT_TEXTS: Array[String] = ["á", "é", "í", "ó", "ú", "es", "Consolas", "Courier New", "Tab"]
 
