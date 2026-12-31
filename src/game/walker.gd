@@ -489,6 +489,10 @@ func _try_attack(has_view: bool, has_arrived: bool) -> bool:
 	return true
 
 
+func _ready_in() -> float:
+	return REST_SECONDS * difficulty.rest - _walk_time if state == State.WALKING else INF
+
+
 func _walk_speed() -> float:
 	return SPEED
 

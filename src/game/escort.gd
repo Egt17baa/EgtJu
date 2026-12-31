@@ -145,6 +145,10 @@ func _act(delta: float) -> void:
 	_show_domes()
 
 
+func _ready_in() -> float:
+	return _attack_time if state == State.WALKING else INF
+
+
 ## The closest ones, and only while there is someone: never another escort.
 func _choose_covered() -> void:
 	var near: Array[Enemy] = []

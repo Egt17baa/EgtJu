@@ -162,9 +162,7 @@ func _update_gun(delta: float) -> void:
 	_reload += delta
 	if not _is_charging:
 		# It is not fair to shoot from where it cannot be seen.
-		var wait: float = (FIRE_INTERVAL - WARNING_SECONDS - (HASTE_SECONDS if is_bare() else 0.0)) * difficulty.rest \
-				* (GNAT_REST if is_gnat else 1.0)
-		if _reload >= wait - 0.001 and sees_player and _has_turn(warning_seconds):
+		if _reload >= _rest_seconds() - 0.001 and sees_player and _has_turn(warning_seconds):
 			_reload = 0.0
 			_start_charging(warning_seconds)
 		return
@@ -177,6 +175,16 @@ func _update_gun(delta: float) -> void:
 		_shoot()
 	else:
 		_show_charge(to_global(MUZZLE), _target, 1.0 - left / warning_seconds, 0.7)
+
+
+func _ready_in() -> float:
+	return _rest_seconds() - _reload
+
+
+## Between two shots.
+func _rest_seconds() -> float:
+	return (FIRE_INTERVAL - WARNING_SECONDS - (HASTE_SECONDS if is_bare() else 0.0)) * difficulty.rest \
+			* (GNAT_REST if is_gnat else 1.0)
 
 
 ## Leads the player by a random part, so that running in a straight line does not dodge
