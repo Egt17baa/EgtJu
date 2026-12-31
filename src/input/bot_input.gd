@@ -21,10 +21,10 @@ const DODGE_WAY: Vector2 = Vector2(-0.95, -0.3)
 const DODGE_TURN: float = 2.4
 ## Of the times that its load is full, one of so many goes to the generator, if it needs it, and
 ## not for longer than that.
-const FEED_EVERY: int = 2
+const FEED_EVERY: int = 3
 const FEED_SECONDS: float = 12.0
 ## A generator with more than this left is let be.
-const FED_ENOUGH: float = 0.4
+const FED_ENOUGH: float = 0.25
 const PATH_SECONDS: float = 0.5
 ## Changes sides this often, so that the shots of the drones do not follow it.
 const WEAVE_SECONDS: float = 1.3
