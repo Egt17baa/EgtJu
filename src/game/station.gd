@@ -73,7 +73,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = randi()
 	if maker.is_valid():
 		generator = maker.call()
 		add_child(generator as Node)
