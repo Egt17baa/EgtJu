@@ -21,7 +21,8 @@ void vertex() {
 
 void fragment() {
 	float threads = textureLod(noise, vec2(UV.x * 9.0, UV.y * 0.12 - progress * 0.5), 0.0).r;
-	float up = 1.0 - UV.y;
+	// Never under 0: at its edge UV.y goes over 1 when there is MSAA, and pow() would give what is no number.
+	float up = max(1.0 - UV.y, 0.0);
 	float veil = up * up * (0.12 + 0.55 * threads * threads);
 	float foot = pow(up, 14.0) * 0.9;
 	ALBEDO = mix(color, vec3(1.0), foot * 0.35) * (veil + foot) * near * power * (1.0 - progress);

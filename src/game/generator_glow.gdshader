@@ -27,7 +27,7 @@ void fragment() {
 	if (COLOR.r > 0.5) {
 		float facing = abs(dot(normalize(NORMAL), VIEW));
 		float rays = 0.75 + 0.25 * sin(UV.x * TAU * 6.0 + turn);
-		strength = running * near * 0.85 * rays * smoothstep(0.1, 0.8, facing) * pow(1.0 - UV.y, 1.3);
+		strength = running * near * 0.85 * rays * smoothstep(0.1, 0.8, facing) * pow(max(1.0 - UV.y, 0.0), 1.3);
 	} else {
 		// Three arms, that wind inwards as they turn.
 		float arm = fract(UV.x * 3.0 - turn * 3.0 / TAU + UV.y * 1.3);
