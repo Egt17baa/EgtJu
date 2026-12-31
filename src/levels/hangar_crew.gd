@@ -48,9 +48,9 @@ var is_alarmed: bool = false
 
 var _robots: Array[Robot] = []
 var _bodies: MultiMesh
-var _boxes: MultiMesh
-var _crane: MeshInstance3D
-var _trolley: MeshInstance3D
+var _crane: MultiMesh
+## Where the trolley of the crane is.
+var _trolley: Vector3 = Vector3.ZERO
 var _material: ShaderMaterial = ShaderMaterial.new()
 var _alarm: float = 0.0
 var _calm: float = CALM_SECONDS
@@ -65,11 +65,10 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_material.shader = SHADER
 	var made: Node = SCENE.instantiate()
-	var mesh_of: Callable = func(title: String) -> Mesh: return (made.get_node(NodePath(title)) as MeshInstance3D).mesh
-	_bodies = _items(mesh_of.call("robot") as Mesh, "Robots")
-	_boxes = _items(mesh_of.call("box") as Mesh, "Boxes")
-	_crane = _add(mesh_of.call("crane") as Mesh, "Crane")
-	_trolley = _add(mesh_of.call("trolley") as Mesh, "Trolley")
+	_bodies = _add(made.get_node(^"robot") as MeshInstance3D, ROBOTS.size(),
+			AABB(Vector3(-GALLERY_X - 1.5, GALLERY_Y, GALLERY_Z.x - 2.0), Vector3(GALLERY_X * 2.0 + 3.0, 3.0, GALLERY_Z.y - GALLERY_Z.x + 4.0)))
+	_crane = _add(made.get_node(^"crane") as MeshInstance3D, 1,
+			AABB(Vector3(-25.0, CRANE_Y - 5.5, CRANE_Z.x - 2.5), Vector3(50.0, 7.0, CRANE_Z.y - CRANE_Z.x + 5.0)))
 	made.free()
 	for about: Vector3 in ROBOTS:
 		var one: Robot = Robot.new()
@@ -151,37 +150,26 @@ func _pose() -> void:
 		var turned: Basis = Basis(Vector3.UP, one.yaw).scaled(Vector3(1.0, low, 1.0) * ROBOT_SCALE)
 		var at: Transform3D = Transform3D(turned, Vector3(one.side * GALLERY_X + shiver, GALLERY_Y + step, one.z))
 		_bodies.set_instance_transform(i, at)
-		var held: Vector3 = Vector3(0.0, 0.62, 0.92)
-		_boxes.set_instance_transform(i, at.translated_local(held).scaled_local(Vector3.ONE * (1.0 if one.has_box else 0.001)))
+		_bodies.set_instance_custom_data(i, Color(1.0 if one.has_box else 0.0, 0.0, 0.0))
 	var there: float = 0.5 - 0.5 * cos(_work_time / CRANE_SECONDS * TAU)
 	var across: float = 0.5 - 0.5 * cos(_work_time / TROLLEY_SECONDS * TAU)
-	_crane.position = Vector3(0.0, CRANE_Y, lerpf(CRANE_Z.x, CRANE_Z.y, there))
-	_trolley.position = Vector3(lerpf(TROLLEY_X.x, TROLLEY_X.y, across), CRANE_Y, _crane.position.z)
+	_trolley = Vector3(lerpf(TROLLEY_X.x, TROLLEY_X.y, across), CRANE_Y, lerpf(CRANE_Z.x, CRANE_Z.y, there))
+	_crane.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(0.0, CRANE_Y, _trolley.z)))
 	# What hangs stays behind a little.
-	_trolley.rotation = Vector3(-cos(_work_time / CRANE_SECONDS * TAU) * 0.012, 0.0, cos(_work_time / TROLLEY_SECONDS * TAU + 0.6) * 0.03)
+	_crane.set_instance_custom_data(0, Color(_trolley.x, cos(_work_time / TROLLEY_SECONDS * TAU + 0.6) * 0.03, cos(_work_time / CRANE_SECONDS * TAU) * 0.012))
 
 
-func _items(mesh: Mesh, title: String) -> MultiMesh:
+func _add(model: MeshInstance3D, count: int, room: AABB) -> MultiMesh:
 	var items: MultiMesh = MultiMesh.new()
 	items.transform_format = MultiMesh.TRANSFORM_3D
-	items.mesh = mesh
-	items.instance_count = ROBOTS.size()
+	items.use_custom_data = true
+	items.mesh = model.mesh
+	items.instance_count = count
 	var node: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	node.name = String(model.name).to_pascal_case()
 	node.multimesh = items
-	_dress(node, title)
-	node.custom_aabb = AABB(Vector3(-GALLERY_X - 1.5, GALLERY_Y, GALLERY_Z.x - 2.0), Vector3(GALLERY_X * 2.0 + 3.0, 3.0, GALLERY_Z.y - GALLERY_Z.x + 4.0))
-	return items
-
-
-func _add(mesh: Mesh, title: String) -> MeshInstance3D:
-	var node: MeshInstance3D = MeshInstance3D.new()
-	node.mesh = mesh
-	_dress(node, title)
-	return node
-
-
-func _dress(node: GeometryInstance3D, title: String) -> void:
-	node.name = title
 	node.material_override = _material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = room
 	add_child(node)
+	return items

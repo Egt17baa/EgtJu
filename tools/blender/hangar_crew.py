@@ -4,7 +4,8 @@ Run with Blender's Python (pip install bpy==5.3.1), from the root of the reposit
 
     python tools/blender/hangar_crew.py assets/vortice/places/hangar_crew.glb
 
-Each one is a mesh with the colour of its paint in its corners; an alpha of 0 there is a light. Metres, y up, the front to
+Two meshes, so that they are two draws: the robot with its box, and the crane with its trolley. The colour of the paint is in
+the corners, and an alpha of 0 there is a light; u says which part it is, for src/levels/crew.gdshader to move it. Metres, y up, the front to
 +z in the game. Only our own geometry.
 """
 import sys
@@ -22,12 +23,19 @@ CYAN = (0.05, 0.75, 1.0, 0.0)
 LAMP = (1.0, 0.42, 0.04, 0.0)
 
 
+# u of each part.
+BODY, BOX, TROLLEY = 0.0, 0.5, 1.0
+
+
 class Thing:
     """A mesh made of pieces with a colour each. y up here; it is turned as it is saved."""
 
     def __init__(self, name):
         self.name, self.mesh = name, bmesh.new()
         self.paint = self.mesh.loops.layers.color.new("Color")
+        self.parts = self.mesh.loops.layers.uv.new("Part")
+        self.part = BODY
+        self.offset = Vector((0, 0, 0))
 
     def box(self, colour, low, high, bevel=0.03):
         made = bmesh.new()
@@ -43,11 +51,12 @@ class Thing:
         bmesh.ops.recalc_face_normals(made, faces=made.faces)
         made.verts.ensure_lookup_table()
         made.verts.index_update()
-        new = [self.mesh.verts.new(v.co) for v in made.verts]
+        new = [self.mesh.verts.new(v.co + self.offset) for v in made.verts]
         for face in made.faces:
             copy = self.mesh.faces.new([new[v.index] for v in face.verts])
             for loop in copy.loops:
                 loop[self.paint] = colour
+                loop[self.parts].uv = (self.part, 0.0)
         made.free()
 
     def bar(self, colour, start, end, radius, sides=8, bevel=0.0):
@@ -91,16 +100,17 @@ def robot():
     r.box(CYAN, (-0.17, 1.26, 0.215), (0.17, 1.34, 0.24), 0.01)
     r.bar(STEEL, (0.18, 1.44, -0.12), (0.18, 1.72, -0.12), 0.014, 5)
     r.box(LAMP, (0.145, 1.70, -0.155), (0.215, 1.77, -0.085), 0.01)
+    r.part, r.offset = BOX, Vector((0.0, 0.62, 0.92))
+    cargo(r)
     return r
 
 
-def cargo():
-    b = Thing("box")
+def cargo(b):
+    """Around the point where it is held: HELD in the shader."""
     b.box(TEAL, (-0.34, -0.26, -0.26), (0.34, 0.26, 0.26), 0.04)
     for x in (-0.24, 0.24):
         b.box(STEEL, (x - 0.035, -0.275, -0.275), (x + 0.035, 0.275, 0.275), 0.0)
     b.box(AMBER, (-0.10, 0.02, -0.268), (0.10, 0.14, 0.268), 0.0)
-    return b
 
 
 def crane():
@@ -116,12 +126,13 @@ def crane():
     for side in (-1, 1):
         c.box(DARK, (side * 24.3 - 0.5, -0.75, -1.35), (side * 24.3 + 0.5, 0.5, 1.35), 0.08)
         c.box(LAMP, (side * 22.6 - 0.09, 0.62, -0.09), (side * 22.6 + 0.09, 0.86, 0.09), 0.03)
+    c.part = TROLLEY
+    trolley(c)
     return c
 
 
-def trolley():
-    """It rolls along the bridge; what it carries hangs from it. Its origin is at the height of the bridge."""
-    t = Thing("trolley")
+def trolley(t):
+    """It rolls along the bridge, and what it carries hangs from it."""
     t.box(DARK, (-1.0, 0.60, -1.1), (1.0, 1.05, 1.1), 0.08)
     t.box(AMBER, (-0.55, -0.95, -0.45), (0.55, 0.62, 0.45), 0.08)
     low = -2.6
@@ -135,12 +146,11 @@ def trolley():
     for z in (-1.7, -0.85, 0.0, 0.85, 1.7):
         t.box(STEEL, (-1.10, low - 2.08, z - 0.06), (1.10, low + 0.03, z + 0.06), 0.0)
     t.box(CYAN, (-1.115, low - 0.42, -0.55), (1.115, low - 0.34, 0.55), 0.0)
-    return t
 
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for make in (robot, cargo, crane, trolley):
+    for make in (robot, crane):
         thing = make().save()
         print(thing.name, sum(len(p.vertices) - 2 for p in thing.data.polygons), "triangles")
     bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB", export_yup=True, export_vertex_color="ACTIVE",
