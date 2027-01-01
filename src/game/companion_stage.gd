@@ -28,6 +28,9 @@ const BLINK: Vector2 = Vector2(1.5, 0.4)
 const AFTER_CRATE: Array[StringName] = [&"shield", &"launch"]
 ## Of the line of the hangar: where it stops them, how long it doubts once they have crossed, and how much it goes with them.
 const AT_LINE: Vector3 = Vector3(2.5, 1.45, 0.9)
+## Before they go to it: from the line to their face, again and again.
+const IN_FRONT: Vector3 = Vector3(0.95, 1.5, -1.9)
+const TUG_SECONDS: Vector2 = Vector2(1.1, 3.6)
 const DOUBT_SECONDS: float = 1.7
 ## The bed of house 41: over it, and on the pillow.
 const OVER_BED: Vector3 = Vector3(14.0, 1.45, -34.5)
@@ -48,7 +51,7 @@ const AHEAD: Vector3 = Vector3(-1.5, 1.9, -1.6)
 ## On the floor where it lies.
 const BY_GUARDIAN: Vector3 = Vector3(2.2, 2.3, 4.2)
 ## Between them and the core; by the cage; and before the dark, from where it is seen to turn round and leave.
-const WITH_ECO: Vector3 = Vector3(1.0, 2.2, 1.6)
+const WITH_ECO: Vector3 = Vector3(0.9, 2.1, 2.8)
 const BY_CAGE: Vector3 = Vector3(-1.5, 2.5, -1.0)
 const IN_DARK: Vector3 = Vector3(1.5, 5.5, 18.0)
 const TURNS_SECONDS: float = 2.3
@@ -405,8 +408,12 @@ func _stop_them_at_the_line() -> void:
 		# From their face to the floor that it guards.
 		_part.at = line + AT_LINE + _swing()
 		_act(&"alert", line + Vector3(0.0, 0.0, 0.2) if fposmod(_time, 2.4) > 1.5 else _face())
-		if is_over and campaign.model.current()["id"] == &"hangar_line":
-			_happen()
+		if campaign.model.current()["id"] == &"hangar_line":
+			if is_over:
+				_happen()
+		elif fposmod(_time, TUG_SECONDS.y) > TUG_SECONDS.x:
+			_part.at = _beside(IN_FRONT) + _swing()
+			_act(&"alert", _face(), line)
 		return
 	if _since < DOUBT_SECONDS:
 		# One step, and back.
