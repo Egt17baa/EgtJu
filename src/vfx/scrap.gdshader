@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode skip_vertex_transform, shadows_disabled;
 //VARIANT
-// The small things that a machine throws when it breaks: splinters and bolts, with DROP the
-// drops of its oil and with CABLE its cables. They fly, fall to the floor, bounce, and stay.
+// The small things that a machine throws when it breaks: bolts, with PLATE the splinters of
+// its plates, with DROP the drops of its oil and with CABLE its cables. They fly, fall to the floor, bounce, and stay.
 // Each one is an item of a Swarm: its matrix is not where it is but how it was thrown.
 
 uniform float clock = 0.0;
@@ -18,6 +18,10 @@ const float SLIDE = 6.0;
 
 varying float hot;
 varying float tone;
+#ifdef PLATE
+// Of its outer side, that was painted: 1 there and 0 on the other, that is bare.
+varying float painted;
+#endif
 
 vec3 turned(vec3 v, vec3 axis, float angle) {
 	float c = cos(angle);
@@ -78,6 +82,15 @@ void vertex() {
 	local.z += sin(turn + left * 17.0) * (0.13 + 0.1 * whip) + along * along * 0.5;
 	local.y += sin(turn * 1.3 + left * 23.0) * 0.28 * whip + abs(sin(turn)) * 0.02;
 #endif
+#ifdef PLATE
+	// None is like another: long or wide, and bent by what tore it.
+	float longer = mix(0.65, 1.5, fract(seed * 23.9));
+	float bend = (fract(seed * 17.3) - 0.35) * 7.0;
+	painted = step(0.0, normal.y);
+	normal = normalize(vec3(normal.x / longer - normal.y * 2.0 * bend * local.x, normal.y, normal.z * longer));
+	local.y += bend * local.x * local.x;
+	local.xz *= vec2(longer, 1.0 / longer);
+#endif
 	float spin = left * (6.0 + 16.0 * fract(seed * 11.3));
 	local = turned(local, axis, spin);
 	normal = turned(normal, axis, spin);
@@ -106,10 +119,18 @@ void fragment() {
 	ALBEDO = mix(vec3(0.03, 0.032, 0.036), vec3(0.17, 0.15, 0.06), step(0.72, tone));
 	ROUGHNESS = 0.7;
 #else
-	// Bare metal, burnt paint, or the light side of a plate.
-	ALBEDO = mix(vec3(0.05, 0.05, 0.055), vec3(0.26, 0.265, 0.28), tone * tone);
-	METALLIC = 0.6;
-	ROUGHNESS = 0.42;
+#ifdef PLATE
+	// Bare metal inside. Outside, white enamel, graphite, or the amber of its marks.
+	vec3 coat = tone < 0.5 ? vec3(0.50, 0.52, 0.55) : (tone < 0.86 ? vec3(0.045, 0.048, 0.056) : vec3(0.62, 0.29, 0.03));
+	ALBEDO = mix(vec3(0.27, 0.275, 0.29), coat, painted);
+	METALLIC = mix(0.8, 0.1, painted);
+	ROUGHNESS = mix(0.38, 0.45, painted);
+#else
+	// Steel, clean or blackened.
+	ALBEDO = mix(vec3(0.07, 0.07, 0.077), vec3(0.42, 0.43, 0.45), tone);
+	METALLIC = 0.75;
+	ROUGHNESS = 0.36;
+#endif
 #endif
 	// It comes out white-hot, turns to gold and goes out as amber: only what attacks is red.
 	EMISSION = mix(vec3(1.0, 0.5, 0.1), vec3(1.0, 0.86, 0.55), min(hot, 1.0)) * hot * hot * 2.4;
