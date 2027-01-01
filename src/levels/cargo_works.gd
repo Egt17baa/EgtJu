@@ -56,6 +56,8 @@ const STRAP_WIDE: float = 0.13
 const STRAP_STEPS: int = 12
 ## How much of their way they go in a second.
 const STRAP_EASE: float = 0.55
+## How fast all of it goes in the comfort mode, in which a blow does not make it swing.
+const CALM_PACE: float = 0.5
 
 ## There is a fight.
 var is_alarmed: bool = false
@@ -111,7 +113,7 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 
 
 func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
-	if what == Level.Feeling.BLOW:
+	if what == Level.Feeling.BLOW and not Settings.data.comfort:
 		_swing = minf(_swing + SWING_MOST * strength, SWING_MOST)
 		_swing_time = 0.0
 		_blow = at
@@ -146,6 +148,8 @@ func held(column: int) -> float:
 
 
 func _process(delta: float) -> void:
+	if Settings.data.comfort:
+		delta *= CALM_PACE
 	_time += delta
 	_pace = move_toward(_pace, 0.0 if is_alarmed else 1.0, delta / LINE_EASE)
 	_run = fposmod(_run + LINE_PACE * smoothstep(0.0, 1.0, _pace) * delta, LINE_END * 4.0)

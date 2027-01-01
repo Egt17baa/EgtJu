@@ -126,3 +126,28 @@ func test_low_does_without() -> void:
 	_works.apply_quality(SettingsData.Quality.HIGH)
 	check((_works.get_node(^"HungTeal") as Node3D).visible, "that come back")
 	_end()
+
+
+func test_the_comfort_mode_is_calmer() -> void:
+	var usual: float = _gone()
+	var settings: SettingsData = Settings.data
+	Settings.data = SettingsData.new()
+	Settings.data.comfort = true
+	check_near(_gone(), usual * 0.5, 0.05, "at half the pace")
+	_begin()
+	_works.feel(Level.Feeling.BLOW, Vector3.ZERO, 1.0)
+	_pass(0.5)
+	for i: int in CargoWorks.CARRIERS:
+		check_near(_works.carrier(i).basis.y.dot(Vector3.UP), 1.0, 0.0001, "nothing swings")
+	_end()
+	Settings.data = settings
+
+
+## How far the line goes in two seconds.
+func _gone() -> float:
+	_begin()
+	var before: Vector3 = _works.carrier(0).origin
+	_pass(2.0)
+	var far: float = _works.carrier(0).origin.distance_to(before)
+	_end()
+	return far

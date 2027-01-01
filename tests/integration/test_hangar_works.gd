@@ -121,3 +121,25 @@ func test_low_does_without() -> void:
 	_works.apply_quality(SettingsData.Quality.HIGH)
 	check(_works.is_processing(), "and it works again")
 	_end()
+
+
+func test_the_comfort_mode_is_calmer() -> void:
+	var settings: SettingsData = Settings.data
+	Settings.data = SettingsData.new()
+	Settings.data.comfort = true
+	_begin()
+	_works.feel(Level.Feeling.BLOW, _works.trolley + Vector3(3.0, -10.0, 0.0), 1.0)
+	_works._process(STEP)
+	check(_works.swing.length() < 0.005, "a blow shakes nothing: %.3f" % _works.swing.length())
+	var fastest: float = 0.0
+	var has_welded: bool = false
+	for i: int in roundi(40.0 / STEP):
+		var before: Vector3 = _works.trolley
+		_works._process(STEP)
+		fastest = maxf(fastest, _works.trolley.distance_to(before) / STEP)
+		has_welded = has_welded or _works.is_welding()
+		check(not (_works.get_node(^"Sparks") as GPUParticles3D).emitting, "without sparks")
+	check(has_welded, "they work all the same")
+	check(fastest < 1.8, "at half the pace: %.1f m/s" % fastest)
+	_end()
+	Settings.data = settings

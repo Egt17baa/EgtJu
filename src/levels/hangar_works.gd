@@ -3,7 +3,8 @@ extends Node3D
 ## The machines of the hangar at work: a crane as wide as the hall with an engine that hangs from it, two arms that mend the
 ## ship of the second pad, the fans of the walls and, outside, a tug that goes by with its train. In a fight the crane stops, the arms
 ## fold, the great door comes down a bit and the amber lamps warn; a blow makes swing what hangs, and when it is over the
-## next tug leaves. Nobody can reach any of it, so nothing of it has a body. In low all of it is as still as the walls.
+## next tug leaves. Nobody can reach any of it, so nothing of it has a body. In low all of it is as still as the walls. In the
+## comfort mode it goes at half the pace, and nothing swings, sparkles nor flickers.
 ## tools/assetlib/hangar.py places the parts, that come with the model of the room; the measures here follow it.
 
 ## The nodes of the model that it takes.
@@ -148,7 +149,7 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 
 func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
 	match what:
-		Level.Feeling.BLOW:
+		Level.Feeling.BLOW when not Settings.data.comfort:
 			var away: Vector3 = trolley - at
 			var near: float = clampf(1.0 - Vector2(away.x, away.z).length() / BLOW_FAR, 0.0, 1.0) * strength
 			_swing_speed += Vector2(away.x, away.z).normalized() * near * BLOW_SWING
@@ -177,7 +178,7 @@ func tool_of(arm: int) -> Vector3:
 
 
 func _process(delta: float) -> void:
-	_pass_time(delta)
+	_pass_time(delta * (HangarCrew.CALM_PACE if Settings.data.comfort else 1.0))
 
 
 func _pass_time(delta: float) -> void:
@@ -277,7 +278,8 @@ func _place_tug() -> void:
 ## The light of who welds, that moves as it does, and the amber lamps, that go up and down slowly.
 func _light() -> void:
 	var is_lit: bool = is_welding()
-	var weld: float = (0.8 + 0.2 * sin(_time * 9.0)) if is_lit else 0.0
+	var is_calm: bool = Settings.data.comfort or Settings.data.reduce_flashes
+	var weld: float = (0.8 + (0.0 if is_calm else 0.2 * sin(_time * 9.0))) if is_lit else 0.0
 	_glows.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * WELD_SIZE), _arms[_welder].tool + Vector3.UP * 0.12))
 	_glows.set_instance_color(0, WELD_COLOR * weld)
 	for i: int in 4:
@@ -286,8 +288,9 @@ func _light() -> void:
 		_glows.set_instance_transform(i + 1, Transform3D(Basis.from_scale(Vector3.ONE * LAMP_SIZE), at))
 		_glows.set_instance_color(i + 1, LAMP_COLOR * (_alarm * (0.55 - 0.45 * cos(_time * LAMP_PACE * TAU))))
 	_sparks.position = _arms[_welder].tool
-	if _sparks.emitting != is_lit:
-		_sparks.emitting = is_lit
+	var has_sparks: bool = is_lit and not is_calm
+	if _sparks.emitting != has_sparks:
+		_sparks.emitting = has_sparks
 
 
 static func _ship() -> Transform3D:
