@@ -4,6 +4,8 @@ extends CharacterBody3D
 
 ## After moving the player at once, for whoever follows it.
 signal teleported
+## They fall and get nowhere: something solid has them caught, and only come_out() gets them out.
+signal wedged
 
 const BASE_SPEED: float = 9.0
 const ACCELERATION: float = 90.0
@@ -23,6 +25,17 @@ const EYE_SECONDS: float = 0.06
 const CALM_EYE_SECONDS: float = 0.1
 const EYE_MOST: float = 2.0
 const CONTACT_SIZE: Vector2 = Vector2(1.2, 1.2)
+## In m/s. Nobody falls from high enough to get to it: it is for who cannot fall.
+const FALL_SPEED: float = 30.0
+## Whoever is off the floor, with nothing that holds them up, and gets no further than this in so many seconds, is caught.
+## Going down no faster than FALLING it takes three times as long: it may be the top of a leap with little weight.
+const WEDGED_ROOM: float = 0.08
+const WEDGED_SECONDS: float = 0.5
+const FALLING: float = 1.0
+## How they come out: in m/s, in how long at least, and how high they go on the way.
+const OUT_SPEED: float = 6.0
+const OUT_SECONDS: float = 0.3
+const OUT_HOP: float = 0.5
 
 var intent: PlayerIntent = PlayerIntent.new()
 var speed_multiplier: float = 1.0
@@ -74,6 +87,15 @@ var _walk: Vector3 = Vector3.ZERO
 var _is_free: bool = true
 var _shove: Vector3 = Vector3.ZERO
 var _shove_time: float = 0.0
+## Since when they fall without getting away from there.
+var _wedged_at: Vector3 = Vector3.INF
+var _wedged_time: float = 0.0
+## Of their way out, from 0 to 1, and how long all of it takes: 0 if they are not in one.
+var _out_from: Vector3 = Vector3.ZERO
+var _out_to: Vector3 = Vector3.ZERO
+var _out_part: float = 0.0
+var _out_seconds: float = 0.0
+var _collider: CollisionShape3D = CollisionShape3D.new()
 var _body: PlayerModel = PlayerModel.new()
 var _contact: MeshInstance3D = Look.contact_shadow(CONTACT_SIZE)
 
@@ -89,10 +111,9 @@ func _ready() -> void:
 	var capsule: CapsuleShape3D = CapsuleShape3D.new()
 	capsule.radius = 0.4
 	capsule.height = 1.8
-	var collider: CollisionShape3D = CollisionShape3D.new()
-	collider.shape = capsule
-	collider.position.y = 0.9
-	add_child(collider)
+	_collider.shape = capsule
+	_collider.position.y = 0.9
+	add_child(_collider)
 
 
 func _physics_process(delta: float) -> void:
@@ -119,8 +140,15 @@ func _move(delta: float) -> void:
 	look_pitch = clampf(look_pitch + intent.look.y, MIN_PITCH, MAX_PITCH)
 
 	if is_carried:
+		_out_seconds = 0.0
+		_wedged_time = 0.0
 		_body.follow(velocity, look_yaw, look_pitch, intent.absorb, delta)
 		_show_contact()
+		_shed_field()
+		return
+	if _out_seconds > 0.0:
+		_go_out(delta)
+		_body.follow(velocity, look_yaw, look_pitch, intent.absorb, delta)
 		_shed_field()
 		return
 	var wanted: Vector3 = wish() * minf(base_speed * speed_multiplier, minf(speed_limit, ground_limit)) * burden
@@ -130,12 +158,56 @@ func _move(delta: float) -> void:
 	var before: Vector3 = Vector3(velocity.x, 0.0, velocity.z) if was_free and _is_free else _walk
 	_walk = before.move_toward(wanted, ACCELERATION * grip * delta)
 	var ground: Vector3 = _walk + pull.limit_length(_walk.length() / 2.0) + drag + tide + swept
-	velocity = Vector3(ground.x, lift if is_finite(lift) else velocity.y + get_gravity().y * weight * delta, ground.z)
+	var is_held_up: bool = is_finite(lift)
+	velocity = Vector3(ground.x, lift if is_held_up else maxf(velocity.y + get_gravity().y * weight * delta, -FALL_SPEED), ground.z)
 	_shed_field()
 	move_and_slide()
+	_feel_wedged(is_held_up, delta)
 	_show_contact()
 	_give_way(delta)
 	_body.follow(velocity, look_yaw, look_pitch, intent.absorb, delta)
+
+
+## What pushes them aside or down does not matter: it holds nobody up in the air.
+func _feel_wedged(is_held_up: bool, delta: float) -> void:
+	if is_held_up or is_on_floor() or global_position.distance_to(_wedged_at) > WEDGED_ROOM:
+		_wedged_at = global_position
+		_wedged_time = 0.0
+		return
+	_wedged_time += delta if velocity.y < -FALLING else delta / 3.0
+	if _wedged_time >= WEDGED_SECONDS:
+		_wedged_time = 0.0
+		velocity.y = 0.0
+		wedged.emit()
+
+
+## Over what has them caught to a free place of the floor, without a jump of what is seen. Nothing stops them on the way.
+func come_out(to: Vector3) -> void:
+	_out_from = global_position
+	_out_to = to
+	_out_part = 0.0
+	_out_seconds = maxf(_out_from.distance_to(to) / OUT_SPEED, OUT_SECONDS)
+
+
+func _go_out(delta: float) -> void:
+	_out_part = minf(_out_part + delta / _out_seconds, 1.0)
+	var at: Vector3 = _out_from.lerp(_out_to, smoothstep(0.0, 1.0, _out_part)) + Vector3.UP * OUT_HOP * sin(_out_part * PI)
+	velocity = (at - global_position) / delta
+	global_position = at
+	if _out_part >= 1.0:
+		_out_seconds = 0.0
+		velocity = Vector3.ZERO
+		_walk = Vector3.ZERO
+
+
+## If they fit there, standing, among what is solid now.
+func fits(at: Vector3) -> bool:
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = _collider.shape
+	query.transform = Transform3D(Basis.IDENTITY, at + _collider.position + Vector3.UP * 0.05)
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 ## The zone that they are in says it again on the next tick, if they still are.
@@ -163,6 +235,8 @@ func teleport(to: Vector3) -> void:
 	velocity = Vector3.ZERO
 	_walk = Vector3.ZERO
 	_shove_time = 0.0
+	_out_seconds = 0.0
+	_wedged_time = 0.0
 	_body.snap(look_yaw)
 	reset_physics_interpolation()
 	teleported.emit()

@@ -2,7 +2,7 @@ extends TestCase
 ## What the first two rooms of the story, the dock and the cargo deck, have of their own. The rest is in test_levels.gd.
 
 ## Things of the demo, rusty or with words on them, that these rooms do without.
-const OLD: Array[String] = ["tile_tech_panels", "trim_misc_2", "container2", "container3", "container4"]
+const OLD: Array[String] = ["tile_tech_panels", "trim_misc_2", "container2", "container3", "container4", "tile_painted_gun_metal"]
 ## How far from where the reader is there has to be something of it.
 const NEAR: float = 0.7
 ## The color of the lines of a room that does not say another: that of neon.gdshader.

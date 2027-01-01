@@ -24,6 +24,8 @@ const HASTY_TICKS: int = 40
 ## It says so if it wants to move and stays this long in the same place.
 const STILL_SECONDS: float = 6.0
 const STILL_DISTANCE: float = 1.0
+## On top of something, where a column can leave it, it can walk off: only after this long there it is stuck.
+const PERCHED_SECONDS: float = 20.0
 
 var _main: Node
 var _campaign: CampaignDirector
@@ -66,6 +68,7 @@ var _killed: int = 0
 var _was_over: bool = false
 var _still_at: Vector3 = Vector3.INF
 var _still_time: float = 0.0
+var _perched_time: float = 0.0
 var _left_menu: bool = false
 var _is_done: bool = false
 var _lines_heard: int = 0
@@ -353,6 +356,7 @@ func _begin_step(id: StringName) -> void:
 	_killed = 0
 	_was_over = false
 	_still_at = Vector3.INF
+	_perched_time = 0.0
 	_keys.clear()
 
 
@@ -438,8 +442,9 @@ func _watch_player() -> void:
 	var at: Vector3 = _player.global_position
 	if _player.is_carried:
 		return
-	if not _session.arena.is_inside(at) and not _is_in_a_nook(at):
-		_fail_stuck("out of the room")
+	var lost: String = _lost_at(at, 1.0 / FPS)
+	if not lost.is_empty():
+		_fail_stuck(lost)
 		return
 	if at.distance_to(_still_at) > STILL_DISTANCE or _player.intent.move == Vector2.ZERO:
 		_still_at = at
@@ -450,6 +455,19 @@ func _watch_player() -> void:
 		_still_time = 0.0
 		print("      no way out for the bot in %s at %s, wants to go %s" % [
 				_step, at.snappedf(0.1), _player.intent.move.snappedf(0.1)])
+
+
+## Why nobody can go on from there, or nothing. Call it once in each tick.
+func _lost_at(at: Vector3, delta: float) -> String:
+	var level: Level = _session.arena as Level
+	var is_inside: bool = _session.arena.is_inside(at)
+	if not is_inside and (level == null or at.y < -0.1 or not level.bounds.has_point(at)):
+		return "out of the room"
+	if is_inside or _is_in_a_nook(at):
+		_perched_time = 0.0
+		return ""
+	_perched_time += delta
+	return "on top of something" if _perched_time > PERCHED_SECONDS else ""
 
 
 ## Between two obstacles, too close for a robot but not for the player; or among the chairs of the

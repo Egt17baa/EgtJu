@@ -251,6 +251,30 @@ func test_nothing_of_a_place_stays_in_the_next_one() -> void:
 	_teardown()
 
 
+## Whatever the place where the run began was like, and whether it was left from there or from another one.
+func test_the_menu_has_its_own_weight_and_light() -> void:
+	await _setup(true)
+	var usual: float = _gravity()
+	_endless.places = [MOON, EndlessDirector.PLACES[0]]
+	for has_crossed: bool in [false, true] as Array[bool]:
+		_main.call("start_endless")
+		await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.NONE, 900)
+		check_near(_gravity(), usual * 0.4, 0.01, "it begins on the moon")
+		if has_crossed:
+			await _cross(5)
+		_main.call("go_to_menu")
+		for moment: String in ["at once", "and later"] as Array[String]:
+			check(_session.is_at(&"reactor"), moment)
+			check_near(_gravity(), usual, 0.01, moment)
+			check_near(Enemy.fall, 1.0, 0.001, moment)
+			check_near(_session.arena.blackout, 0.0, 0.001, moment)
+			check_eq(_session.spawner.weights, DebrisSpawner.WEIGHTS, moment)
+			check_eq(_player.ground_limit, INF, moment)
+			check(GravityZone.active.is_empty() and HangingLoad.active.is_empty(), moment)
+			await _ticks(120)
+	_teardown()
+
+
 ## Without walls nor ceiling, and with a floor that goes up and down.
 func test_the_rules_do_not_take_a_station_for_granted() -> void:
 	await _setup(true)

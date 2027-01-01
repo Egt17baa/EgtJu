@@ -89,6 +89,25 @@ func test_the_arms_touch_the_ship() -> void:
 	_end()
 
 
+## On the back of the ship, each one at all of its spots, and within the reach of its two pieces.
+func test_the_arms_go_round_their_spots() -> void:
+	_begin()
+	var ship: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(HangarWorks.SHIP_TURN)), HangarWorks.SHIP)
+	var seen: Array[Dictionary] = [{}, {}]
+	for i: int in 3000:
+		_works._process(STEP)
+		for index: int in 2:
+			var arm: HangarWorks.Arm = _works.get("_arms")[index]
+			if arm.way >= 1.0:
+				var at: Vector3 = ship.affine_inverse() * arm.tool
+				seen[index][at.snappedf(0.05)] = true
+				check(at.y > 7.0 and at.y < 8.2, "arm %d is at the back of the ship: %s" % [index, at])
+				check(arm.tool.distance_to(arm.shoulder) < HangarWorks.UPPER + HangarWorks.FORE, "arm %d gets there: %s" % [index, at])
+	for index: int in 2:
+		check_eq(seen[index].size(), 4, "the spots of arm %d" % index)
+	_end()
+
+
 func test_a_blow_shakes_what_hangs() -> void:
 	_begin()
 	_works.is_alarmed = true
@@ -100,6 +119,52 @@ func test_a_blow_shakes_what_hangs() -> void:
 	check(_works.swing.length() < 0.2, "not too much")
 	_pass(20.0)
 	check(_works.swing.length() < 0.02, "and it ends")
+	_end()
+
+
+## Folded and still, so that only the blows move them.
+func test_a_blow_does_not_make_the_arms_jump() -> void:
+	const FRAME: float = 1.0 / 60.0
+	_begin()
+	_works.is_alarmed = true
+	_pass(12.0)
+	var rest: Vector3 = _works.tool_of(0)
+	var fastest: float = 0.0
+	var widest: float = 0.0
+	for blow: int in 12:
+		_works.feel(Level.Feeling.BLOW, HangarWorks.SHIP, 1.0)
+		for i: int in 25:
+			var before: Vector3 = _works.tool_of(0)
+			_works._process(FRAME)
+			fastest = maxf(fastest, _works.tool_of(0).distance_to(before))
+			widest = maxf(widest, _works.tool_of(0).distance_to(rest))
+	check(fastest < 0.08, "no jumps: %.3f m in a frame" % fastest)
+	check(widest > 0.12, "but they shake: %.2f m" % widest)
+	_pass(6.0)
+	check(_works.tool_of(0).distance_to(rest) < 0.01, "and it ends")
+	_end()
+
+
+## Whatever a blow brings, what hangs, the arms and the sparks are somewhere.
+func test_nothing_goes_nowhere() -> void:
+	_begin()
+	_pass(1.0)
+	for at: Vector3 in [Vector3(NAN, 0.0, 1.0), Vector3(1.0, NAN, 1.0), Vector3.ONE * NAN, Vector3.INF, -Vector3.INF] as Array[Vector3]:
+		_works.feel(Level.Feeling.BLOW, at, 1.0)
+		_pass(0.1)
+	_works.feel(Level.Feeling.BLOW, _works.trolley, 1.0)
+	_works.feel(Level.Feeling.BLOW, HangarWorks.SHIP, NAN)
+	_works._process(0.0)
+	_pass(0.5)
+	check(_works.swing.is_finite() and _part("crane_load").transform.is_finite(), "the load: %s" % _works.swing)
+	# An arm that has lost its place, as it was seen in a play: the sparks wait where they were.
+	var sparks: Node3D = _works.get_node(^"Sparks")
+	var before: Vector3 = sparks.position
+	_works.get("_arms")[_works.welder()].from = Vector3.ONE * NAN
+	_works._process(STEP)
+	check(before.is_finite() and sparks.position == before, "the sparks: %s" % sparks.position)
+	_pass(40.0)
+	check(sparks.position.is_finite() and sparks.position != before, "and they go on when it is back")
 	_end()
 
 

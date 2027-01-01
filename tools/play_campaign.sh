@@ -51,7 +51,7 @@ for ((part = 0; part < ${PARTS:-40}; part++)); do
 	XDG_DATA_HOME="$out/data" timeout "${PART_TIMEOUT:-300}" godot --headless --fixed-fps 60 --path . \
 		res://tools/play_campaign.tscn -- "--ending=$ending" "--budget=${PART_SECONDS:-45}" "$@" >"$log" 2>&1
 	code=$?
-	grep -E '^(PART|STEP|STUCK|FAILED|FINISHED|SCRIPT ERROR|ERROR|      )' "$log" | head -200 | tee -a "$out/campaign.log"
+	grep -E '^(PART|STEP|STUCK|FAILED|FINISHED|SCRIPT ERROR|ERROR|WARNING: Hangar|      )' "$log" | head -200 | tee -a "$out/campaign.log"
 	if grep -q 'SCRIPT ERROR' "$log"; then
 		echo "play_campaign.sh: the output contains SCRIPT ERROR, see $log" >&2
 		exit 1

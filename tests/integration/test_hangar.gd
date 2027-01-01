@@ -118,6 +118,32 @@ func test_what_is_towed_has_its_way_free() -> void:
 	_hangar.free()
 
 
+## The columns that the engine goes through by the air are where its circles are, apart from each other, and with room for it
+## to hang there whichever way they look, out of the ships.
+func test_the_engine_fits_in_its_columns() -> void:
+	const RING: float = 3.0
+	await _setup(true)
+	var ways: Array[Vector3] = [_hangar.point(&"hover_1"), _hangar.point(&"hover_2"), _hangar.point(&"engine_half")]
+	var lifts: Array[Vector3] = []
+	for zone: Dictionary in _hangar.gravity(&"tow_engine_1"):
+		lifts.append(zone["at"])
+	var size: Vector3 = Hangar.LOADS[&"engine"][2]
+	var room: CylinderShape3D = CylinderShape3D.new()
+	room.radius = Vector2(size.x, size.z).length() / 2.0
+	room.height = size.y
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = room
+	query.collision_mask = Level.LAYER_WORLD
+	for i: int in ways.size():
+		check(ways[i] in lifts, "there is a column at %s" % ways[i])
+		query.transform.origin = ways[i] + Vector3.UP * (Hover.HIGH + size.y / 2.0)
+		var hits: Array[Dictionary] = _hangar.get_world_3d().direct_space_state.intersect_shape(query)
+		check(hits.is_empty(), "the engine fits at %s" % ways[i])
+		for k: int in i:
+			check(ways[i].distance_to(ways[k]) > RING * 2.0, "%s and %s are apart" % [ways[i], ways[k]])
+	_hangar.free()
+
+
 func test_the_endless_mode_has_nothing_of_the_story() -> void:
 	await _setup(false)
 	for id: String in ["board", "line", "lever", "cockpit", "engine_on", "engine_fire", "speaker_seat"] as Array[String]:

@@ -935,8 +935,6 @@ def eyes():
 FEW = 6000
 #: With more than these, a corner has its own: half of the floor is behind whoever looks at the other half.
 CORNER = 500
-#: See import_assets.py.
-EYES = 3000
 
 
 def edge_limit(points):

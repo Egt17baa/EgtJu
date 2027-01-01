@@ -234,6 +234,55 @@ func test_a_real_launch_hits_it() -> void:
 	_teardown()
 
 
+## Where the crosshair and the player do not point the same way: from every side of it, whoever presses has fired.
+func test_as_close_as_one_can_get_a_launch_counts() -> void:
+	for side: int in 8:
+		await _setup()
+		await _ticks(100)
+		_hit()
+		await _ticks(roundi((BarkBox.seconds_for(&"sentinel", WARNING) + 1.0) * 60.0) + 5)
+		var said: Array[String] = _listen()
+		_stand_beside(TAU * side / 8.0)
+		await _ticks(10)
+		# The crosshair on it, as anyone has it before pressing.
+		for i: int in 8:
+			var look: Vector2 = Assist.angles_to(CameraRig.aim_origin(_player), _truce.sentinel.aim_node().global_position)
+			_player.look_yaw = look.x
+			_player.look_pitch = look.y
+		_hold_in_front(_player.look_yaw)
+		Input.action_press(&"launch")
+		await _ticks(5)
+		Input.action_release(&"launch")
+		await _ticks(25)
+		check_eq(_launched, 1, "side %d: launched" % side)
+		check(said.has(LAST_WORDS), "side %d: and it is an answer" % side)
+		_vortex.can_take = true
+		_teardown()
+
+
+## The one that plays the story goes round it as it moves.
+func test_the_bot_fires_from_there_too() -> void:
+	for side: int in 4:
+		await _setup()
+		var bot: BotInput = BotInput.new()
+		bot.player = _player
+		bot.vortex = _vortex
+		(_main.get("_input_source") as Node).free()
+		_main.set("_input_source", bot)
+		_main.get_node("World").add_child(bot)
+		_vortex.model.capacity = 200.0
+		_stand_beside(TAU * side / 4.0)
+		for i: int in 16:
+			var piece: Debris = Debris.create(Debris.Kind.CRATE)
+			piece.position = _player.vortex_center()
+			_main.get_node("World/DebrisSpawner").add_child(piece)
+			_vortex.call("_capture", piece)
+		check(_vortex.model.load_mass() >= BotInput.FULL_LOAD, "a whole load")
+		await _ticks(roundi(Truce.CLOSED_SECONDS * 60.0) + 90)
+		check(_launched > 0, "side %d: %d launched" % [side, _launched])
+		_teardown()
+
+
 ## The menu, the app without focus and another go, from the first tick to the last one.
 func test_it_can_be_left_at_any_moment() -> void:
 	await _setup()
@@ -276,6 +325,15 @@ func test_it_can_be_left_at_any_moment() -> void:
 			_check_clean(name)
 			_main.set("mode", 2)
 	_teardown()
+
+
+## Right next to it, and looking at it.
+func _stand_beside(turn: float) -> void:
+	var at: Vector3 = _truce.sentinel.global_position * Vector3(1, 0, 1)
+	var from: Vector3 = at + Vector3(0.0, 0.0, 2.7).rotated(Vector3.UP, turn)
+	_player.look_yaw = Assist.angles_to(from, at).x
+	_player.look_pitch = 0.0
+	_player.teleport(from)
 
 
 func _hit() -> void:
@@ -328,8 +386,8 @@ func _tap(hands: SettingsData.Hands) -> void:
 
 ## A single piece, between the player and the sentinel. The orbits go on turning while the game
 ## loads, which never takes the same time, and from the sides of them the pillar and the crates
-## are in the way.
-func _hold_in_front() -> void:
+## are in the way. yaw: of who looks.
+func _hold_in_front(yaw: float = 0.0) -> void:
 	# Nothing else gets in.
 	_vortex.can_take = false
 	var orbiting: Array[Debris] = _vortex.get("_orbiting")
@@ -338,7 +396,7 @@ func _hold_in_front() -> void:
 		_main.get_node("World/DebrisSpawner").add_child(piece)
 		_vortex.call("_capture", piece)
 	check_eq(orbiting.size(), 1, "only that one")
-	var time: float = -PI / 2.0 / VortexModel.RING_SPEEDS[0]
+	var time: float = (-PI / 2.0 - yaw) / VortexModel.RING_SPEEDS[0]
 	_vortex.set("_time", time)
 	orbiting[0].orbit_velocity = Vector3.ZERO
 	orbiting[0].global_position = _vortex.global_position + VortexModel.orbit_offset(0, 1, time)

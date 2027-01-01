@@ -11,7 +11,8 @@ from .gltf import Part
 from .pieces import FLOOR
 
 #: Read from there, so that no room is made for a camera of before.
-CAMERA = (Path(__file__).resolve().parents[2] / "src/game/camera_rig.gd").read_text()
+SOURCES = Path(__file__).resolve().parents[2] / "src"
+CAMERA = (SOURCES / "game/camera_rig.gd").read_text()
 HEIGHT, SHOULDER, DISTANCE, PROBE = (float(re.search(rf"^const {name}: float = ([\d.]+)$", CAMERA, re.M)[1])
                                      for name in ("HEIGHT", "SHOULDER", "DISTANCE", "PROBE_RADIUS"))
 PITCH = np.radians((-50.0, 25.0))
@@ -21,6 +22,8 @@ UNDER_SHOULDER = HEIGHT - PROBE - 0.05
 #: The camera goes through what is thinner than this: a cable hides nothing.
 THIN = 0.5
 REGION = 0.9
+#: Of the places from where something is looked at, how many have to be behind it.
+MOSTLY = 0.95
 #: What does not reach this height would only trip the scrap.
 ON_THE_FLOOR = 0.5
 #: Triangles: the physics goes through them for everything that moves.
@@ -52,6 +55,25 @@ def places(layout, boxes, count, rng):
     tall = [box for box in boxes if box[0][1, 3] + box[1][1] / 2 > UNDER_SHOULDER and box[0][1, 3] - box[1][1] / 2 < 1.8]
     free = layout.can_walk(points[:, 0], points[:, 2]) & ~inside_boxes(points, boxes, BODY) & ~inside_boxes(points, tall, 1.6)
     return points[free][:count] * (1, 0, 1)
+
+
+def columns(name):
+    """Of a level, where nothing weighs: x, z, radius and how high it holds the player, as src/game/gravity_zone.gd does."""
+    path, zone = SOURCES / f"levels/{name}.gd", (SOURCES / "game/gravity_zone.gd").read_text()
+    head, adrift = (float(re.search(rf"^const {what}: float = ([\d.]+)$", zone, re.M)[1]) for what in ("HEAD", "ADRIFT"))
+    found = re.findall(r'"kind": GravityField\.Kind\.(LIFT|ZERO), "at": Vector3\(([-\d.]+), [-\d.]+, ([-\d.]+)\), "radius": ([\d.]+), "height": ([\d.]+)',
+                       path.read_text() if path.exists() else "")
+    return [(float(x), float(z), float(radius), float(height) - head if kind == "LIFT" else adrift) for kind, x, z, radius, height in found]
+
+
+def places_up(name, boxes, count, rng):
+    """Random points of the columns of a level, as many in each one: half of them where it holds the player, the rest on the way."""
+    points = [np.zeros((0, 3))]
+    for x, z, radius, hold in columns(name):
+        turn, far = rng.uniform(-np.pi, np.pi, count), radius * np.sqrt(rng.random(count))
+        points.append(np.stack([x + far * np.cos(turn), hold * np.where(np.arange(count) % 2, rng.random(count), 1.0), z + far * np.sin(turn)], 1))
+    points = np.concatenate(points)
+    return points[~inside_boxes(points + (0, 0.9, 0), boxes, BODY)]
 
 
 def views(feet, rng):
@@ -150,7 +172,12 @@ def camera_blockers(parts, boxes, shoulder, back):
     of everything that is not thin nor cover, made simpler."""
     from scipy.spatial import cKDTree
     steps = np.linspace(0, 1, 7)
-    region = cKDTree(np.concatenate([shoulder + back * DISTANCE * t for t in steps]))
+    along = lambda chosen: cKDTree(np.concatenate([shoulder[chosen] + back[chosen] * DISTANCE * t for t in steps]))
+    region = along(slice(None))
+    # A box does not stop what is already in it, as the shoulder can be up in a column: there, what is seen has to. Only the far side
+    # of it, as nobody sees the back of anything: in the nose of a ship the camera still sees the player, and behind it, the ship.
+    starts = inside_boxes(shoulder, boxes, PROBE)
+    within = along(starts) if starts.any() else None
     kept = []
     for part in parts:
         if part.material.endswith(FLOOR):
@@ -162,6 +189,12 @@ def camera_blockers(parts, boxes, shoulder, back):
         near = mesh.split(Part("blocker", part.p, part.n, part.uv, part.tris), lambda p: np.full(len(p), 1.5))
         centers = near.centers()
         high = near.p[near.tris][:, :, 1].max(1) > ON_THE_FLOOR
-        kept.append(near.keep(high & (region.query(centers)[0] < REGION) & ~inside_boxes(centers, boxes, 0.05)))
+        needed = ~inside_boxes(centers, boxes, 0.05)
+        if within is not None:
+            corners = near.p[near.tris]
+            normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+            away = (centers * normals).sum(1)[:, None] > normals @ shoulder[starts].T
+            needed |= (within.query(centers)[0] < REGION) & (away.mean(1) > MOSTLY)
+        kept.append(near.keep(high & (region.query(centers)[0] < REGION) & needed))
     whole = mesh.merge([part for part in kept if len(part.tris)])[0]
     return mesh.simplify(whole, max(0.6, 1.0 - MOST_BLOCKERS / len(whole.tris)), 5)

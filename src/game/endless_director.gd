@@ -34,9 +34,6 @@ const PLACES: Array[Dictionary] = [
 	{"id": &"beach", "name": "place.beach", "gravity": Beach.GRAVITY, "light": 1.0, "events": [&"rain", &"swarm"],
 			"kinds": [], "is_secret": true},
 ]
-## What lies on the floor, in the order of Debris.Kind, on each visit to the same place. All
-## of them weigh much the same.
-const DEBRIS: Array[PackedFloat32Array] = [DebrisSpawner.WEIGHTS, [38.0, 45.0, 8.0, 9.0], [54.0, 10.0, 32.0, 4.0]]
 ## The way opens, it gets dark, it stays dark at least this long, and it is light again. In
 ## seconds of real time; all together, no more than three.
 const OPENING_SECONDS: float = 0.9
@@ -126,6 +123,9 @@ var data: CampaignData
 var places: Array[Dictionary] = PLACES
 ## How many times the run has gone on to another place.
 var stop: int = 0
+## What lies on the floor, in the order of Debris.Kind, on each visit to the same place. All
+## of them weigh much the same. Not a constant: see HangarWorks._spots.
+static var debris: Array[PackedFloat32Array] = [DebrisSpawner.WEIGHTS, [38.0, 45.0, 8.0, 9.0], [54.0, 10.0, 32.0, 4.0]]
 ## Each run begins somewhere else than the one before, and the first one not in the place that is
 ## behind the menu. Without it, all of them in the first place: only for the tests.
 static var starts_anywhere: bool = true
@@ -506,7 +506,7 @@ func _go_on() -> void:
 		if is_instance_valid(enemy) and enemy.health > 0.0:
 			left.append(enemy.kind)
 	session.director.bring_back(left)
-	session.spawner.weights = DEBRIS[_visit() % DEBRIS.size()]
+	session.spawner.weights = debris[_visit() % debris.size()]
 	session.cross_to(id)
 	_settle()
 	_is_next_ready = true
@@ -522,7 +522,9 @@ func _visit() -> int:
 ## Tells everybody how the place of now is.
 func _settle() -> void:
 	var place: Dictionary = place_at(stop)
-	events.settle(place["gravity"], place["light"])
+	if not session.is_waiting:
+		# Behind the menu there is always the same place, whichever the run began in: leave() left it as usual.
+		events.settle(place["gravity"], place["light"])
 	session.arena.vary(_rng.randf())
 	session.arrivals.forget()
 	session.arrivals.open_doors(session.arena.doors(), session.director.run_seed, _visit())

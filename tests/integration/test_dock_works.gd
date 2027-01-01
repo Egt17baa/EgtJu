@@ -114,6 +114,30 @@ func test_it_wakes_up_with_the_robot() -> void:
 	_teardown()
 
 
+## Where nothing moves by itself, they sleep and wake up at once.
+func test_in_low_it_wakes_up_too() -> void:
+	await _setup()
+	_level.apply_quality(SettingsData.Quality.LOW)
+	var up: Basis = _works._head.transform.basis
+	_level.begin_shot(&"dock_window", &"")
+	check_eq(_works.pulse.get_shader_parameter(&"awake"), 0.0, "the displays sleep")
+	check(not _works._head.transform.basis.is_equal_approx(up), "the head is bowed")
+	_level.end_shots()
+	check_eq(_works.awake, 1.0, "awake")
+	check_eq(_works.pulse.get_shader_parameter(&"awake"), 1.0, "and so are the displays")
+	check(_works._head.transform.basis.is_equal_approx(up), "the head is up again")
+	# The quality may change while they sleep, or as they wake up.
+	_level.apply_quality(SettingsData.Quality.HIGH)
+	_level.begin_shot(&"dock_window", &"")
+	_run(1.0)
+	_level.begin_shot(&"vega_wakes", &"")
+	_run(0.5)
+	_level.apply_quality(SettingsData.Quality.LOW)
+	check_eq(_works.awake, 1.0, "nor does it stay half asleep")
+	check(_works._head.transform.basis.is_equal_approx(up), "with the head up")
+	_teardown()
+
+
 func test_low_is_still() -> void:
 	await _setup()
 	for quality: SettingsData.Quality in [SettingsData.Quality.LOW, SettingsData.Quality.MEDIUM, SettingsData.Quality.HIGH] as Array[SettingsData.Quality]:

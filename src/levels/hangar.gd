@@ -104,7 +104,7 @@ const STAR_FAR: float = 460.0
 const STAR_SIZE: float = 14.0
 const STAR_COLOR: Color = Color(0.72, 0.95, 1.0)
 ## The way of the engine through the air, up to where it hangs, and from there to its ship.
-const HOVER_WAY: Array[Vector3] = [Vector3(9.0, 0.0, 0.4), Vector3(3.0, 0.0, 14.0)]
+const HOVER_WAY: Array[Vector3] = [Vector3(7.1, 0.0, 3.0), Vector3(3.0, 0.0, 14.0)]
 const RIDE_WAY: Array[Vector3] = [Vector3(-4.0, 0.0, -1.0), Vector3(-17.0, 0.0, -4.0)]
 ## The cargo that hangs, by where it is on the floor, and how it is turned: x, z and degrees. It is where the enemies walk,
 ## in each mode, and not over the way of the engine.
@@ -114,7 +114,7 @@ const HANGING_ENDLESS: Array[Vector3] = [Vector3(12.5, 8.5, -12.0), Vector3(5.0,
 const STORY_STEPS: Array[StringName] = [&"hangar_arrival", &"hangar_search", &"tow_container", &"tow_engine_1", &"hangar_1", &"tow_engine_2",
 	&"hangar_2", &"upgrade_hangar", &"hangar_ready", &"seat", &"seat_after"]
 const STORY_LIFTS: Array[Dictionary] = [
-	{"kind": GravityField.Kind.LIFT, "at": Vector3(9.0, 0.0, 0.4), "radius": 2.2, "height": 6.4},
+	{"kind": GravityField.Kind.LIFT, "at": Vector3(7.1, 0.0, 3.0), "radius": 2.2, "height": 6.4},
 	{"kind": GravityField.Kind.LIFT, "at": Vector3(3.0, 0.0, 14.0), "radius": 2.4, "height": 6.8},
 	{"kind": GravityField.Kind.LIFT, "at": Vector3(1.0, 0.0, 3.4), "radius": 2.6, "height": 7.0},
 ]

@@ -40,9 +40,6 @@ const SHIP_TOP: float = 8.1
 const ARMS: Array[Vector3] = [Vector3(-1.7, 14.5, -3.4), Vector3(1.7, 14.5, 3.0)]
 const UPPER: float = 4.2
 const FORE: float = 3.6
-## What each arm works at, on the back of the ship.
-const SPOTS: Array[PackedVector3Array] = [[Vector3(-2.4, 8.13, -4.2), Vector3(-2.9, 7.75, -2.2), Vector3(-2.3, 8.13, -0.6), Vector3(-0.9, 8.13, -4.0)],
-	[Vector3(2.4, 8.13, 1.6), Vector3(2.9, 7.75, 3.4), Vector3(2.3, 8.13, 5.0), Vector3(3.3, 7.1, 0.4)]]
 ## Where its tool waits in a fight, from its shoulder: how far aside and how far down.
 const FOLDED: Vector2 = Vector2(2.6, 2.2)
 const MOVE_SECONDS: float = 2.6
@@ -53,6 +50,8 @@ const WELD_PART: Vector2 = Vector2(0.18, 0.86)
 const HOP: float = 1.3
 ## How a blow shakes an arm: how far, in metres.
 const SHAKE: float = 0.22
+## And how long it takes to shake that much, in seconds: none of it jumps.
+const SHAKE_SECONDS: float = 0.2
 ## Who goes by: from where to where, and in how long; and until the next one.
 const TUG_MODEL: Vector3 = Vector3(-20.0, 4.0, -70.0)
 const TUG_TURN: float = -60.0
@@ -68,6 +67,11 @@ const LAMP_SIZE: float = 2.6
 const LAMP_PACE: float = 0.8
 const WELD_COLOR: Color = Color(0.75, 0.9, 1.0)
 const WELD_SIZE: float = 1.7
+
+## What each arm works at, on the back of the ship. Not a constant: in one, Godot 4.8 leaves the lists inside as plain arrays,
+## and _spots[i][j] reads whatever is in the memory there.
+static var _spots: Array[PackedVector3Array] = [[Vector3(-2.4, 8.13, -4.2), Vector3(-2.9, 7.75, -2.2), Vector3(-2.3, 8.13, -0.6), Vector3(-2.9, 7.6, -3.3)],
+	[Vector3(2.4, 8.13, 1.6), Vector3(2.9, 7.75, 3.4), Vector3(2.3, 8.13, 5.0), Vector3(2.9, 7.6, 0.4)]]
 
 ## There is a fight.
 var is_alarmed: bool = false
@@ -109,9 +113,12 @@ var _pace: Vector2 = Vector2.ZERO
 var _swing_speed: Vector2 = Vector2.ZERO
 var _fan_turn: float = 0.0
 var _shake: float = 0.0
+## What it goes to.
+var _shake_wanted: float = 0.0
 var _door_part: float = 0.0
 ## How long ago the tug entered. Who arrives sees it already there.
 var _tug_time: float = 14.0
+var _has_warned: bool = false
 
 
 ## model: that of the room.
@@ -127,7 +134,7 @@ func _init(model: Node3D) -> void:
 	for i: int in ARMS.size():
 		var arm: Arm = Arm.new()
 		arm.shoulder = _ship() * ARMS[i]
-		arm.tool = _ship() * SPOTS[i][0]
+		arm.tool = _ship() * _spots[i][0]
 		arm.from = arm.tool
 		arm.work = WORK_SECONDS * (1.0 - 0.5 * i)
 		_arms.append(arm)
@@ -148,12 +155,16 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 
 
 func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
+	if not at.is_finite() or not is_finite(strength):
+		# The swing would keep it for ever.
+		_warn("a feeling %d at %s, %s strong" % [what, at, strength])
+		return
 	match what:
 		Level.Feeling.BLOW when not Settings.data.comfort:
 			var away: Vector3 = trolley - at
 			var near: float = clampf(1.0 - Vector2(away.x, away.z).length() / BLOW_FAR, 0.0, 1.0) * strength
 			_swing_speed += Vector2(away.x, away.z).normalized() * near * BLOW_SWING
-			_shake = maxf(_shake, clampf(1.0 - (SHIP - at).length() / BLOW_FAR, 0.0, 1.0) * strength)
+			_shake_wanted = maxf(_shake_wanted, clampf(1.0 - (SHIP - at).length() / BLOW_FAR, 0.0, 1.0) * strength)
 		Level.Feeling.CALM:
 			if _tug_time >= TUG_SECONDS:
 				_tug_time = 0.0
@@ -170,7 +181,7 @@ func welder() -> int:
 
 ## What the one that welds is working at.
 func spot() -> Vector3:
-	return _ship() * SPOTS[_welder][_arms[_welder].spot]
+	return _ship() * _spots[_welder][_arms[_welder].spot]
 
 
 func tool_of(arm: int) -> Vector3:
@@ -191,7 +202,8 @@ func _pass_time(delta: float) -> void:
 	_fan_turn = fposmod(_fan_turn + lerpf(FAN_PACE.x, FAN_PACE.y, _alarm) * TAU * delta, TAU)
 	for i: int in FANS.size():
 		_fans.set_instance_transform(i, _fan(i) * Transform3D(Basis(Vector3.BACK, _fan_turn + i), Vector3.ZERO) * _fan(0).affine_inverse())
-	_shake *= pow(0.25, delta)
+	_shake_wanted *= pow(0.25, delta)
+	_shake = move_toward(_shake, _shake_wanted, delta / SHAKE_SECONDS)
 	for i: int in _arms.size():
 		_work(i, delta)
 		_bend(i)
@@ -233,14 +245,14 @@ func _work(index: int, delta: float) -> void:
 		elif arm.work > 0.0:
 			arm.work -= delta
 		else:
-			arm.from = _ship() * SPOTS[index][arm.spot]
-			arm.spot = (arm.spot + 1) % SPOTS[index].size()
+			arm.from = _ship() * _spots[index][arm.spot]
+			arm.spot = (arm.spot + 1) % _spots[index].size()
 			arm.way = 0.0
 			arm.work = WORK_SECONDS * (1.0 + 0.3 * index)
 			if index == _welder:
 				_welder = (_welder + 1) % _arms.size()
 	var eased: float = smoothstep(0.0, 1.0, arm.way)
-	var at: Vector3 = arm.from.lerp(_ship() * SPOTS[index][arm.spot], eased) + Vector3.UP * HOP * sin(eased * PI)
+	var at: Vector3 = arm.from.lerp(_ship() * _spots[index][arm.spot], eased) + Vector3.UP * HOP * sin(eased * PI)
 	var out: Vector3 = _ship().basis * Vector3(signf(ARMS[index].x), 0.0, 0.0)
 	var folded: Vector3 = arm.shoulder + out * FOLDED.x + Vector3.DOWN * FOLDED.y
 	arm.tool = at.lerp(folded, smoothstep(0.0, 1.0, arm.fold))
@@ -287,10 +299,28 @@ func _light() -> void:
 		var at: Vector3 = DOOR_LAMPS * Vector3(side, 1.0, 1.0) if i < 2 else Vector3(CRANE_LAMPS.x * side, RAIL_TOP + CRANE_LAMPS.y, trolley.z + CRANE_LAMPS.z)
 		_glows.set_instance_transform(i + 1, Transform3D(Basis.from_scale(Vector3.ONE * LAMP_SIZE), at))
 		_glows.set_instance_color(i + 1, LAMP_COLOR * (_alarm * (0.55 - 0.45 * cos(_time * LAMP_PACE * TAU))))
-	_sparks.position = _arms[_welder].tool
+	var tool: Vector3 = _arms[_welder].tool
+	if tool.is_finite():
+		_sparks.position = tool
+	else:
+		_warn(_tell(_welder))
 	var has_sparks: bool = is_lit and not is_calm
 	if _sparks.emitting != has_sparks:
 		_sparks.emitting = has_sparks
+
+
+## What came in, to find out from where. Once.
+func _warn(what: String) -> void:
+	if not _has_warned:
+		_has_warned = true
+		push_warning("Hangar, not a number: ", what)
+
+
+## All that the place of a tool comes from.
+func _tell(index: int) -> String:
+	var arm: Arm = _arms[index]
+	return "arm %d, tool %s, from %s, spot %d of %s, ship %s, way %s, work %s, fold %s, shoulder %s, shake %s of %s, time %s" % [index, arm.tool, arm.from,
+			arm.spot, _spots[index], _ship(), arm.way, arm.work, arm.fold, arm.shoulder, _shake, _shake_wanted, _time]
 
 
 static func _ship() -> Transform3D:

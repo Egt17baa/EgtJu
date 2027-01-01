@@ -34,6 +34,40 @@ func test_it_can_begin_in_a_place() -> void:
 		main.free()
 
 
+## tools/play_campaign.gd: who gets on top of something from a column can walk off it, and is not stuck at once.
+func test_the_bot_of_the_story_is_only_lost_where_nobody_comes_back_from() -> void:
+	const TICK: float = 1.0 / 60.0
+	var main: Node = await _start(&"", false, &"hangar")
+	var bot: Node = (load("res://tools/play_campaign.gd") as GDScript).new()
+	var session: GameSession = main.get_node("World/GameSession")
+	bot.set("_session", session)
+	var room: Level = session.arena as Level
+	var boxes: Array[Transform3D] = room.get("_boxes")
+	var sizes: PackedVector3Array = room.get("_box_sizes")
+	var tops: Array[Vector3] = []
+	for i: int in boxes.size():
+		var top: Vector3 = boxes[i].origin + Vector3.UP * (sizes[i].y / 2.0 + 0.05)
+		if top.y > 0.5 and top.y < 4.0 and room.bounds.has_point(top) and not room.is_inside(top) and not bot.call("_is_in_a_nook", top):
+			tops.append(top)
+	check(not tops.is_empty(), "there is something to get on")
+	for top: Vector3 in tops.slice(0, 3):
+		for i: int in 19 * 60:
+			check_eq(bot.call("_lost_at", top, TICK), "", "on top, %.1f s" % (i * TICK))
+		check_eq(bot.call("_lost_at", room.player_start().origin, TICK), "", "and off it")
+		for i: int in 19 * 60:
+			check_eq(bot.call("_lost_at", top, TICK), "", "it begins again")
+		for i: int in 2 * 60:
+			bot.call("_lost_at", top, TICK)
+		check_eq(bot.call("_lost_at", top, TICK), "on top of something", "but not for ever")
+		bot.call("_lost_at", room.player_start().origin, TICK)
+	for out: Vector3 in [Vector3(0.0, -0.6, 0.0), room.bounds.end + Vector3.RIGHT, room.bounds.position + Vector3.FORWARD] as Array[Vector3]:
+		check_eq(bot.call("_lost_at", out, TICK), "out of the room", "at once, at %s" % out)
+	(bot.get("_bot") as Node).free()
+	(bot.get("_goals") as Node).free()
+	bot.free()
+	main.free()
+
+
 func _start(step: StringName, plays_story: bool, place: StringName = &"") -> Node:
 	var data: CampaignData = CampaignData.new()
 	data.path = _path

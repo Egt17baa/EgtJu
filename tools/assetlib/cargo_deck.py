@@ -15,7 +15,7 @@ from .hangar import Ground
 from .kits import piece
 from .outlines import lathe, slab, tube
 from .paint import HULL_METRES
-from .pieces import (DISC, DISC_LIGHT, NEON, THING, add_glowing, backing, panel, placed, room_boxes, sheet, sky_light, wall_light,
+from .pieces import (BACKING, DISC, DISC_LIGHT, NEON, THING, add_glowing, backing, panel, placed, room_boxes, sheet, sky_light, wall_light,
                      window_light)
 from .rooms import circle, corners, down, facing, line, lid, moulding, plate, rounded, swept, wall
 
@@ -558,9 +558,9 @@ def compose():
         parts += _arch(z) + _pillar(z)
     for z in (-HALF_LENGTH + 0.9, HALF_LENGTH - 0.9):
         parts += _arch(z)
-    parts += _within(backing("tile_painted_gun_metal", (WEST - 3.6, -0.5, -HALF_LENGTH - 3.2), (EAST + 1.0, CEILING + 0.9, HALF_LENGTH + 1.4),
+    parts += _within(backing(INK, (WEST - 3.6, -0.5, -HALF_LENGTH - 3.2), (EAST + 1.0, CEILING + 0.9, HALF_LENGTH + 1.4),
                              ("west", "north", "south", "down")))
-    parts.append(sheet("tile_painted_gun_metal@backing", (WEST - 3.6, CEILING + 0.9, -HALF_LENGTH - 3.2), (LEAN_X - WEST + 4.2, 0, 0), (0, 0, 2 * HALF_LENGTH + 4.6), 5.0))
+    parts.append(sheet(INK + BACKING, (WEST - 3.6, CEILING + 0.9, -HALF_LENGTH - 3.2), (LEAN_X - WEST + 4.2, 0, 0), (0, 0, 2 * HALF_LENGTH + 4.6), 5.0))
     for what, x, y, z, degrees, size in COVER:
         made = _frame((-FRAME[0] / 2, 0, -FRAME[2] / 2), (FRAME[0] / 2, FRAME[1], FRAME[2] / 2)) if what == "frame" else goods(what, size)
         parts += placed(made, translation(x, y, z) @ turn(degrees))

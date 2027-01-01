@@ -162,7 +162,8 @@ func _attack(intent: PlayerIntent, delta: float) -> void:
 		return
 	var eye: Vector3 = CameraRig.aim_origin(player)
 	var direction: Vector3 = eye.direction_to(target.global_position)
-	_look_at(intent, target.global_position, asin(direction.y), delta)
+	# From the eye, which is over a shoulder: next to the target, whoever looks from the player never has it in the crosshair.
+	_look_at(intent, player.global_position + target.global_position - eye, asin(direction.y), delta)
 	intent.launch = player.aim_direction().angle_to(direction) < Vortex.AIM_CONE / 2.0
 
 

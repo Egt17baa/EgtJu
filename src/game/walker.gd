@@ -391,6 +391,10 @@ func _enter(next: State) -> void:
 			_play(&"Damage_take1" if rng.randf() < 0.5 else &"Damage_take2", 1.1)
 
 
+func _is_falling() -> bool:
+	return state == State.FALLING
+
+
 func _fall(delta: float) -> void:
 	var away: Vector3 = global_position - player.global_position
 	away.y = 0.0

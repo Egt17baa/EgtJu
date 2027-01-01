@@ -8,8 +8,9 @@
     python3 tools/import_assets.py --only wear --downloads PATH
     python3 tools/import_assets.py --only finish --tps PATH       (only the finish of the character's textures)
     python3 tools/import_assets.py --only beach --tps PATH --megakit PATH --downloads PATH
+    python3 tools/import_assets.py --camera LEVEL       (only what stops the camera in it, without sources nor light)
 
-The last two take their sources from the network, from polyhaven.com and ambientcg.com, unless they are
+Those of wear and beach take their sources from the network, from polyhaven.com and ambientcg.com, unless they are
 already in the folder of downloads, and check that they are still the same.
 
 It needs ffmpeg too, for the audio.
@@ -131,8 +132,11 @@ PALETTE_SIZE = 32
 def palette_size(names):
     """Colours in the palette of a level: twice as many for the ones that need more."""
     return PALETTE_SIZE if len(names) <= PALETTE_SIZE else PALETTE_SIZE * 2
-#: Places of the camera of the game from where what can be seen is decided. A layout as large as the plaza asks for more.
-EYES = 500
+#: Places of the camera of the game from where what can be seen is decided.
+EYES = 3000
+#: And up in each of its columns without weight, if it has them; and places for what stops the camera: on the floor, and in each column.
+EYES_UP = 200
+PLACES, PLACES_UP = 6000, 2000
 #: Textures whose red becomes teal.
 COOLER = (("tile_tech_panels_color", "albedo"), ("container2", "albedo"), ("MI_Trim_01", "emission"))
 #: Of things that are small, plain or seen from afar: half of the size is enough for how they shine.
@@ -260,6 +264,26 @@ def save_palette(names, library, folder):
     return flat, files
 
 
+def is_loose(part):
+    """What the game moves, and the leaves: it hides nothing and does not stop the camera."""
+    return part.material.startswith(village.LEAVES) or THING in part.material
+
+
+def stop_camera(name, layout, parts, solids, rng):
+    """Writes what stops the camera, and returns places where it can be, or none if nobody plays there."""
+    feet = play.places(layout, solids, PLACES, rng)
+    if not len(feet):
+        return None
+    up = play.places_up(name, solids, PLACES_UP, rng)
+    rng.shuffle(up)
+    shoulder, back = play.views(np.concatenate([feet, up]), rng)
+    blocker = play.camera_blockers([p for p in parts if not p.material.startswith(NEON) and not is_loose(p)], solids, shoulder, back)
+    surfaces.save_shape(blocker, TPS_OUT / name / "blocker.tres")
+    log(f"{name}: {len(blocker.tris)} triangles stop the camera")
+    cameras = play.camera_eyes(bake.Tracer(np.concatenate([blocker.p[blocker.tris], play.box_triangles(solids)])), shoulder, back)
+    return np.concatenate([cameras[:min(EYES, len(feet))], cameras[len(feet):][:EYES_UP * len(play.columns(name))]])
+
+
 def build_level(name, layout, library, sources, draft):
     folder = TPS_OUT / name
     folder.mkdir(parents=True, exist_ok=True)
@@ -267,25 +291,19 @@ def build_level(name, layout, library, sources, draft):
     library = library.restyled(layout)
     parts = mesh.merge(layout.compose(*sources))
     log(f"{name}: {sum(len(p.tris) for p in parts)} triangles")
-    # What the game moves hides nothing, and is always there; and the leaves. If it is there from the start, it throws
-    # its shadow. All the things are, in a layout that says nothing about it.
-    loose_ones = lambda part: part.material.startswith(village.LEAVES) or THING in part.material
+    # What the game moves is always there. If it is there from the start, it throws its shadow. All the things are, in a
+    # layout that says nothing about it.
     stays = getattr(layout, "FROM_THE_START", {thing_of(p) for p in parts})
     comes = getattr(layout, "IN_THE_STORY", ())
-    corners = np.concatenate([p.p[p.tris] for p in parts if not loose_ones(p)])
+    corners = np.concatenate([p.p[p.tris] for p in parts if not is_loose(p)])
     solids, eyes = layout.solids(*sources), layout.eyes()
-    feet = play.places(layout, solids, 6000, rng)
-    if len(feet):
-        shoulder, back = play.views(feet, rng)
-        blocker = play.camera_blockers([p for p in parts if not p.material.startswith(NEON) and not loose_ones(p)], solids, shoulder, back)
-        surfaces.save_shape(blocker, folder / "blocker.tres")
-        log(f"{name}: {len(blocker.tris)} triangles stop the camera")
-        cameras = play.camera_eyes(bake.Tracer(np.concatenate([blocker.p[blocker.tris], play.box_triangles(solids)])), shoulder, back)
-        eyes = np.concatenate([eyes, cameras[:getattr(layout, "EYES", EYES)]])
+    cameras = stop_camera(name, layout, parts, solids, rng)
+    if cameras is not None:
+        eyes = np.concatenate([eyes, cameras])
     seen = bake.visible_triangles(corners, eyes, rng, samples=2 if draft else 5)
     kept, start = [], 0
     for part in parts:
-        if loose_ones(part):
+        if is_loose(part):
             kept.append(part if part.material.startswith(village.LEAVES) else mesh.weld(mesh.split(part, layout.edge_limit)))
             continue
         mask = seen[start:start + len(part.tris)]
@@ -618,7 +636,12 @@ def main():
     parser.add_argument("--downloads", type=Path, help="a folder for what comes from polyhaven.com and ambientcg.com")
     parser.add_argument("--only", choices=("characters", "finish", "audio", "wear", *LEVELS))
     parser.add_argument("--draft", action="store_true")
+    parser.add_argument("--camera", choices=[name for name, (_, models) in LEVELS.items() if not models], help="only what stops the camera in that level")
     options = parser.parse_args()
+    if options.camera:
+        layout = LEVELS[options.camera][0]
+        stop_camera(options.camera, layout, mesh.merge(layout.compose()), layout.solids(), np.random.default_rng(11))
+        return
     for name, build in (("wear", build_wear),):
         if options.only in (None, name):
             if options.downloads is None:
