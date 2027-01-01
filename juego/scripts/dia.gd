@@ -1216,11 +1216,13 @@ func _contrabando() -> void:
 	var pegado := 0.0
 	var t := 0.0
 	var dicho := false
+	var a_nado := [0.0, false]
 	while pegado < 4.0:
 		await tick
 		if Juego.bloqueado:
 			continue
 		var dt := get_process_delta_time()
+		_sin_lancha(lancha, dt, a_nado, "Pégate a la lancha negra hasta que paren", malos)
 		var d := jugador.global_position.distance_to(malos.global_position)
 		if d < 70.0 and jugador.coche is Barco:
 			malos.crucero = 12.0
@@ -1235,9 +1237,13 @@ func _contrabando() -> void:
 	while fardos.size() < 3:
 		fardos.append(_fardo(malos.global_position + Vector3(8 + fardos.size() * 5, 0, 9)))
 	await UI.decir("Ladrón", "¡Vale! ¡Paro motores! Ahí no queda nada, agente. Mire, mire usted. Vacía.")
+	a_nado = [0.0, false]
 	while not fardos.is_empty():
-		fijar_objetivo("Recoge los fardos del agua (%d)" % fardos.size(), fardos[0])
+		if not a_nado[1]:
+			fijar_objetivo("Recoge los fardos del agua (%d)" % fardos.size(), fardos[0])
 		await tick
+		if not Juego.bloqueado:
+			_sin_lancha(lancha, get_process_delta_time(), a_nado, "Recoge los fardos del agua (%d)" % fardos.size(), fardos[0])
 		for f in fardos.duplicate():
 			if jugador.coche is Barco and Vector2(f.global_position.x - jugador.global_position.x, f.global_position.z - jugador.global_position.z).length() < 6.0:
 				fardos.erase(f)
@@ -1245,6 +1251,35 @@ func _contrabando() -> void:
 				Sonido.tocar("chapuzon", -8.0)
 	extra = 30 if t < 60.0 else 0
 	await UI.decir("Emisora", "Recibido. La patrullera se queda con ellos. Buen trabajo ahí fuera.")
+
+
+## Quien se baja de la lancha a media misión tiene que saber volver; si se ha quedado lejos, se la acercan.
+## [param e]: segundos a nado lejos de ella y si ya se le ha mandado volver.
+func _sin_lancha(lancha: Coche, dt: float, e: Array, texto: String, donde: Node3D) -> void:
+	if jugador.coche is Barco:
+		if e[1]:
+			fijar_objetivo(texto, donde)
+		e[0] = 0.0
+		e[1] = false
+		return
+	if not e[1]:
+		e[1] = true
+		fijar_objetivo("Vuelve a la lancha", lancha)
+	if not jugador.nada or jugador.global_position.distance_to(lancha.global_position) < 25.0:
+		e[0] = 0.0
+		return
+	e[0] += dt
+	if e[0] < 5.0:
+		return
+	for k in 12:
+		var p := jugador.global_position + Vector3(9, 0, 0).rotated(Vector3.UP, jugador.guinada + k * TAU / 12.0)
+		if [Vector3.ZERO, Vector3(5, 0, 0), Vector3(-5, 0, 0), Vector3(0, 0, 5), Vector3(0, 0, -5)].all(func(o: Vector3) -> bool: return suelo(Vector3(p.x, -2, p.z) + o) < -1.0 and not Costa.en_puente(p + o)):
+			lancha.global_position = Vector3(p.x, Costa.MAR, p.z)
+			lancha.rapidez = 0.0
+			lancha.reset_physics_interpolation()
+			e[0] = 0.0
+			UI.aviso("Un compañero te ha acercado la lancha.")
+			return
 
 
 func _fardo(p: Vector3) -> Node3D:

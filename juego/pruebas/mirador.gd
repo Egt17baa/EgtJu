@@ -118,6 +118,14 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 			j.figura.rotation.y = d.giro + PI + .5
 			j.guinada = d.giro + PI + .35
 		j.cabeceo = -.35
+	elif que in ["flota", "nada"]:
+		j.trasladar(Vector3(400, -2, -150))
+		j.guinada = .4
+		for f in 200:
+			if que == "nada":
+				Juego.mover = Vector2(0, -1)
+			await get_tree().physics_frame
+		j.cabeceo = .35 if que == "flota" else -.45
 	elif que in ["mapa", "maparuta", "mapalejos", "bolsa", "linterna", "cuchillo", "prismaticos", "vuelo", "volar", "pausa", "pausa_ia"]:
 		j.trasladar(Vector3(28, 0, -60))
 		for f in 20:

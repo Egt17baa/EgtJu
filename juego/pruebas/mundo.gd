@@ -1633,6 +1633,23 @@ func _contrabando() -> void:
 	b.ocupar(j)
 	j.forma.disabled = true
 	await esperar(.5)
+	# se tira al agua a media misión y la lancha se queda lejos: le mandan volver y se la acercan
+	b.global_position = Vector3(380, Costa.MAR, -150)
+	await esperar(.3)
+	j.bajar()
+	await esperar(.5)
+	comprobar(j.nada and j.coche == null, "se baja en alta mar y nada")
+	comprobar(n.posicion_objetivo().distance_to(b.global_position) < 6.0, "el objetivo pasa a ser la lancha")
+	b.global_position = Vector3(380, Costa.MAR, -210)
+	await esperar(7.0)
+	comprobar(b.global_position.distance_to(j.global_position) < 16.0, "se la acercan (%.0f m)" % b.global_position.distance_to(j.global_position))
+	for k in 60 * 8:
+		if j.coche_cercano() == b:
+			break
+		await andar(b.global_position, .1)
+	j._subir_cercano()
+	await esperar(.5)
+	comprobar(j.coche == b and n.posicion_objetivo().distance_to(malos.global_position) < 8.0, "vuelve a subir y sigue la misión")
 	b.global_position = malos.global_position + Vector3(-45, 0, 0)
 	await esperar(2.0)
 	comprobar(malos.rapidez > 8.0, "huyen al verte (%.1f m/s)" % malos.rapidez)
@@ -1806,3 +1823,41 @@ func _arena() -> void:
 		q.usar()
 		await esperar(.3)
 		comprobar(noche.resuelto, "enterrado")
+
+
+## Nadando: la cabeza fuera, el cuerpo dentro y la cámara siempre por encima del agua. Y a bordo, igual.
+func _flota() -> void:
+	var j := n.jugador
+	var hueso := func(b: String) -> float:
+		return (j.figura.esq.global_transform * j.figura.esq.get_bone_global_pose(j.figura.h[b])).origin.y
+	j.trasladar(Vector3(400, -2, -150))
+	for que: String in ["quieto", "nadando", "deprisa"]:
+		Juego.mover = Vector2.ZERO if que == "quieto" else Vector2(0, -1)
+		Juego.correr_fijo = que == "deprisa"
+		j.guinada = 0.0
+		await esperar(2.5)
+		j.cabeceo = .35      # mirando todo lo arriba que se puede
+		var bajo := INF
+		for k in 120:
+			await get_tree().process_frame
+			bajo = minf(bajo, j.camara.global_position.y)
+		comprobar(bajo > Costa.MAR + .2, "%s: la cámara no baja del agua (%.2f)" % [que, bajo])
+		comprobar(hueso.call("Head") > -.15 and hueso.call("Head") < .4 and hueso.call("Pelvis") < 0.0, "%s: cabeza %.2f, cadera %.2f" % [que, hueso.call("Head"), hueso.call("Pelvis")])
+		comprobar(j._ondas.visible, "%s: hace ondas" % que)
+	Juego.mover = Vector2.ZERO
+	Juego.correr_fijo = false
+	j.trasladar(Vector3(10, 0, -23))
+	await esperar(2.0)
+	comprobar(not j._ondas.visible, "en tierra no hay ondas")
+	for t: String in ["lancha", "velero", "yate"]:
+		n.amarrar(t)
+		for b: Node in get_tree().get_nodes_in_group("mio"):
+			if b is Barco and b.tipo == t:
+				j.trasladar(Vector3(b.global_position.x, .5, 57.0 + signf(b.global_position.z - 57.0) * .8))
+				j._subir_cercano()
+				await esperar(3.0)
+				j.cabeceo = .35
+				await esperar(1.0)
+				comprobar(j.coche != null and j.camara.global_position.y > Costa.MAR + .2, "%s: la cámara no baja del agua (%.2f)" % [t, j.camara.global_position.y])
+				j.abandonar()
+				break

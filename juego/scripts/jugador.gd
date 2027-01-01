@@ -238,6 +238,13 @@ func _process(dt: float) -> void:
 	if coche and absf(coche.rapidez) > 3.0:
 		var detras := coche.rotation.y + (PI if coche.rapidez < -3.0 else 0.0)
 		guinada = lerp_angle(guinada, detras, dt * 1.6)
+	# la cámara no se mete bajo el agua: desde abajo el mar no se ve y parece que se flota en el aire
+	var en_agua := nada or coche is Barco or (is_nan(piso) and coche == null and nivel is Ciudad and (Costa.zona(global_position) != "" or Costa.en_pantalan(global_position)))
+	if en_agua or coche is Aeronave:
+		if nada:
+			foco.y = maxf(foco.y, Costa.MAR + .8)
+		cabeceo = minf(cabeceo, asin(clampf((foco.y - Costa.MAR - .4) / maxf(brazo.spring_length, 1.0), 0.0, .34)))
+	_salpicar(dt)
 	brazo.global_position = brazo.global_position.lerp(foco, minf(dt * 18.0, 1.0)) if brazo.global_position.distance_to(foco) < 12.0 else foco
 	brazo.rotation = Vector3(cabeceo, guinada, 0)
 	_utiles(dt)
@@ -253,6 +260,36 @@ func _process(dt: float) -> void:
 		guinada = lerp_angle(guinada, base + (.95 if angle_difference(base, guinada) > 0.0 else -.95), minf(dt * 1.5, 1.0))
 		cabeceo = lerpf(cabeceo, -.34, minf(dt * 1.5, 1.0))
 	brazo.spring_length = lerpf(brazo.spring_length, coche.camara_lejos if coche else (3.3 if cerca else 4.3), minf(dt * (2.0 if cerca else 4.0), 1.0))
+
+
+var _ondas: MeshInstance3D
+var _fuerza := 0.0
+
+
+## Ondas y espuma donde el cuerpo corta el agua.
+func _salpicar(dt: float) -> void:
+	_fuerza = move_toward(_fuerza, (1.0 if velocity.length() > .5 else .45) if nada else 0.0, dt * 1.5)
+	if _ondas == null:
+		if not nada:
+			return
+		_ondas = MeshInstance3D.new()
+		var q := PlaneMesh.new()
+		q.size = Vector2(4.4, 5.6)
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://sombreadores/ondas_nado.gdshader")
+		m.render_priority = 1
+		q.material = m
+		_ondas.mesh = q
+		_ondas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ondas.top_level = true
+		add_child(_ondas)
+	_ondas.visible = _fuerza > .01 and not mira
+	if _ondas.visible:
+		var g := figura.global_rotation.y
+		var p := get_global_transform_interpolated().origin
+		_ondas.global_transform = Transform3D(Basis(Vector3.UP, g), Vector3(p.x, Costa.MAR + .015, p.z))
+		_ondas.set_instance_shader_parameter("fuerza", _fuerza)
+		_ondas.set_instance_shader_parameter("marcha", clampf(velocity.length() / 2.0, 0.0, 1.0))
 
 
 ## El punto puede desaparecer a mitad de trabajo (un testigo que cuelga, un nivel que se cierra).

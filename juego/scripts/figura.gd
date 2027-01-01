@@ -401,7 +401,7 @@ func animar(dt: float, vel: float) -> void:
 		_movil.visible = telefono
 	if modelo:
 		modelo.rotation.x = -nado * (1.32 if vel > .5 else .5)
-		modelo.position = Vector3(0, nado * (1.02 if vel > .5 else .1), nado * (.75 if vel > .5 else .1))
+		modelo.position = Vector3(0, nado * (.97 if vel > .5 else .1), nado * (.75 if vel > .5 else .1))
 	if timon != Vector3.ZERO and gesto == null:
 		mano("L", timon + Vector3(-.17, .02, 0), Vector3.ZERO, Vector3(.2, 0, -1), .7, Vector3(-.6, -1, .2))
 		mano("R", timon + Vector3(.17, .02, 0), Vector3.ZERO, Vector3(-.2, 0, -1), .7, Vector3(.6, -1, .2))

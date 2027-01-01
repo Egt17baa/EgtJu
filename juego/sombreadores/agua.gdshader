@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Agua de la dársena: oleaje corto con dos capas de ruido y anillos cuando llueve.
 shader_type spatial;
+render_mode cull_disabled;      // por debajo también se ve
 #include "clima.gdshaderinc"
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 uniform float calma = 1.0;      // 1: mar; menos, agua de río o laguna
@@ -32,6 +33,9 @@ void fragment(){
 	ALBEDO = mix(ALBEDO, vec3(0.75, 0.80, 0.82), espuma);
 	ALBEDO = mix(ALBEDO, mix(vec3(0.030, 0.050, 0.026), vec3(0.055, 0.075, 0.045), f), verdor);
 	ROUGHNESS = espuma * 0.6 + 0.06 + smoothstep(20.0, 200.0, d) * 0.16;
-	SPECULAR = 0.6;
+	// a ras de agua el reflejo sería todo cielo claro y el mar desaparecería en blanco
+	float ras = smoothstep(0.78, 0.985, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * calma;
+	SPECULAR = mix(0.6, 0.17, ras);
+	ALBEDO = mix(ALBEDO, vec3(0.018, 0.040, 0.050), ras * 0.8 * (1.0 - espuma) * (1.0 - verdor));
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(n.x, 1.0, n.y)), 0.0)).xyz);
 }
