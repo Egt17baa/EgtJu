@@ -158,6 +158,14 @@ func _ready() -> void:
 	menu.add_child(menu_caja)
 	menu.visible = false
 	menu_marco.add_child(menu)
+	# con muchas opciones o textos largos encoge lo justo para caber entero
+	var encajar := func() -> void:
+		# el marco crece con el menú: el hueco de verdad es la pantalla menos el teclado
+		var k := minf(1.0, (raiz.size.y + menu_marco.offset_bottom - 16.0) / maxf(menu.size.y, 1.0))
+		menu_marco.pivot_offset = Vector2(menu_marco.size.x / 2.0, 8.0 / (1.0 - k) if k < 1.0 else 0.0)
+		menu_marco.scale = Vector2.ONE * k
+	menu.resized.connect(encajar)
+	menu_marco.resized.connect(encajar)
 	hud.visible = false
 
 
@@ -563,7 +571,7 @@ func _leer_lentes(j: Jugador) -> void:
 
 
 func _notification(que: int) -> void:
-	if que == NOTIFICATION_WM_GO_BACK_REQUEST and pausa is Libreta:
+	if que == NOTIFICATION_WM_GO_BACK_REQUEST and pausa:      # el gesto de atrás cierra la pausa, el mapa y los objetos
 		alternar_pausa()
 		return
 	if que in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST] and hud.visible and pausa == null and not en_menu and not en_dialogo:
@@ -630,19 +638,38 @@ func alternar_pausa() -> void:
 		return
 	get_tree().paused = true
 	tactil.soltar_todo()
-	pausa = CenterContainer.new()
+	pausa = Control.new()
 	pausa.set_anchors_preset(Control.PRESET_FULL_RECT)
 	raiz.add_child(pausa)
+	# el panel nunca pasa del alto de la pantalla: los botones están siempre a la vista y solo se desplazan los ajustes
 	var p := PanelContainer.new()
-	p.custom_minimum_size.x = 560
 	pausa.add_child(p)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	p.add_child(v)
+	p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	p.anchor_left = .5
+	p.anchor_right = .5
+	p.offset_left = -310
+	p.offset_right = 310
+	p.offset_top = 20
+	p.offset_bottom = -20
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	p.add_child(col)
+	var arriba := HBoxContainer.new()
+	arriba.add_theme_constant_override("separation", 10)
+	col.add_child(arriba)
 	var l := Label.new()
 	l.text = "Pausa"
 	l.add_theme_font_size_override("font_size", 28)
-	v.add_child(l)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arriba.add_child(l)
+	var des := ScrollContainer.new()
+	des.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	des.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(des)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 10)
+	des.add_child(v)
 	Ajustes.poner(v, true)
 	if not es_tactil:
 		var c := Label.new()
@@ -659,8 +686,9 @@ func alternar_pausa() -> void:
 		Juego.ir("titulo")]]:
 		var b := Button.new()
 		b.text = q[0]
+		b.custom_minimum_size.y = 48
 		b.pressed.connect(q[1])
-		v.add_child(b)
+		arriba.add_child(b)
 		if q[0] == "Seguir":
 			b.grab_focus.call_deferred()
 

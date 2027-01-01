@@ -100,6 +100,7 @@ func _boton(t: String, al_pulsar: Callable, fuerte := false, alto := 54.0) -> Bu
 	b.text = t
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.custom_minimum_size.y = alto
+	b.mouse_filter = Control.MOUSE_FILTER_PASS      # dentro de un panel, arrastrar encima lo desplaza
 	b.add_theme_font_size_override("font_size", 23 if fuerte else 20)
 	if fuerte:
 		for e: Array in [["normal", AMBAR], ["hover", AMBAR.lightened(.25)], ["pressed", AMBAR.darkened(.2)]]:

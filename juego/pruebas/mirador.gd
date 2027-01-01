@@ -95,7 +95,7 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 		j.guinada = .6
 		for f in 15:
 			await get_tree().physics_frame
-	elif que in ["mapa", "maparuta", "mapalejos", "bolsa", "linterna", "cuchillo", "prismaticos", "vuelo", "volar"]:
+	elif que in ["mapa", "maparuta", "mapalejos", "bolsa", "linterna", "cuchillo", "prismaticos", "vuelo", "volar", "pausa", "pausa_ia"]:
 		j.trasladar(Vector3(28, 0, -60))
 		for f in 20:
 			await get_tree().physics_frame
@@ -124,6 +124,11 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 					for f in 120:
 						await get_tree().physics_frame
 					break
+		elif que in ["pausa", "pausa_ia"]:
+			Cerebro.descargando = "completa" if que == "pausa_ia" else ""
+			UI.alternar_pausa()
+			if que == "pausa_ia":
+				Cerebro.progreso.emit(1570000000, 2620370976, "Descargando")
 		elif que != "vuelo":
 			UI.abrir_libreta(1 if que == "bolsa" else 0)
 			var m: Mapa = (UI.pausa as Libreta).mapa

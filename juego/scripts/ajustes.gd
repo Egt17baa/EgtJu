@@ -23,6 +23,7 @@ static func poner(v: VBoxContainer, en_partida := false) -> void:
 	vz.text = "Voces (los subtítulos salen siempre)"
 	vz.button_pressed = Sonido.voces_activas
 	vz.custom_minimum_size.y = 48
+	vz.mouse_filter = Control.MOUSE_FILTER_PASS
 	vz.toggled.connect(func(si: bool) -> void:
 		Sonido.voces_activas = si
 		Juego.guardar_ajuste("voces", si)
@@ -114,6 +115,7 @@ static func _boton(c: Container, t: String, al_tocar: Callable) -> void:
 	b.text = t
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.custom_minimum_size.y = 46
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.pressed.connect(func() -> void: al_tocar.call_deferred())
 	c.add_child(b)
 
@@ -150,6 +152,7 @@ static func _grupo(v: VBoxContainer, t: String, nota: String, ops: Array, cual: 
 		b.button_pressed = k == cual
 		b.custom_minimum_size.y = 48
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.mouse_filter = Control.MOUSE_FILTER_PASS      # arrastrar el dedo encima desplaza el panel
 		b.pressed.connect(func() -> void:
 			Sonido.tocar("clic")
 			al_tocar.call(k))
