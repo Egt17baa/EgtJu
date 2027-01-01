@@ -1,0 +1,7 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://src/levels/neon.gdshader" id="0"]
+
+[resource]
+resource_name = "neon"
+shader = ExtResource("0")

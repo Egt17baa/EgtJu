@@ -31,6 +31,7 @@ var menu: MainMenu = MainMenu.new()
 var stage: MenuStage = MenuStage.new()
 var meter: Meter = Meter.new()
 var gravity: GravityKeeper = GravityKeeper.new()
+var senses: PlaceSenses = PlaceSenses.new()
 ## The loading screen is gone.
 var is_loaded: bool = false
 
@@ -69,6 +70,8 @@ func _ready() -> void:
 	gravity.campaign = campaign
 	gravity.endless = endless
 	_world.add_child(gravity)
+	senses.session = _session
+	_world.add_child(senses)
 	_add_companion()
 	_add_meter()
 	_ui.add_child(menu)

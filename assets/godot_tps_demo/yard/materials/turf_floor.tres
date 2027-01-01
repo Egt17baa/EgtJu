@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://src/levels/room_floor.gdshader" id="0"]
+[ext_resource type="Texture2D" path="res://assets/vortice/textures/turf_albedo.webp" id="1"]
+
+[resource]
+resource_name = "turf_floor"
+shader = ExtResource("0")
+shader_parameter/albedo_map = ExtResource("1")
+shader_parameter/metallic = 0.0
+shader_parameter/roughness = 1.0
+shader_parameter/normal_scale = 1.0
+shader_parameter/tint = Color(0.92, 1.08, 0.78, 1)
+shader_parameter/emission_energy = 0.0
+shader_parameter/faded = 0.0
+shader_parameter/used = 0.0
