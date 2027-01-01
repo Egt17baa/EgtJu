@@ -4,7 +4,7 @@ import numpy as np
 
 from .. import shapes as sh
 from ..model import again
-from ..room_model import Piece, bolts, cube, side, slant
+from ..room_model import Piece, bolts, cube, pane, side, slant
 
 PIECES = ("plates", "decks", "works", "pillar", "collar", "ring", "joint", "truss", "solar", "dish", "stand", "mast", "port", "cap")
 _FRONT = ((-14, 2, 16), (0, 2, 26), (14, 2, 16), (-10, -8, 16), (10, -8, 16), (0, 14, 18))
@@ -49,7 +49,7 @@ def plates(_only=()):
     m.part("box")
     m.add(cube(2.0, 4.1, 3.4, 5.6, 0.1, 0.75, 0.08), "pearl")
     m.fine(lambda: [cube(2.15, 3.95, y, y + 0.12, 0.70, 0.80, 0.02) for y in np.arange(3.6, 5.4, 0.26)], "slate")
-    m.glow(cube(2.2, 2.8, 5.75, 5.87, 0.12, 0.26, 0), 1)
+    m.glow(pane(2.2, 2.8, 5.75, 5.87, 0.26), 1)
     return m
 
 
@@ -78,7 +78,7 @@ def decks(_only=()):
     for y, which in lit:
         for k in which:
             x = (-5.0, -3.35, -1.675, 0, 1.675, 3.35)[k]
-            m.glow(cube(x + 0.24, x + 1.44, y + 0.25, y + 1.85, 0.05, 0.235, 0), 2)
+            m.glow(pane(x + 0.24, x + 1.44, y + 0.25, y + 1.85, 0.235), 2)
     return m
 
 
@@ -133,7 +133,7 @@ def collar(_only=()):
     m.fine(lambda: [side([(1.0, 0.02), (1.68, 0.58), (1.68, 1.82), (1.0, 2.38), (0.8, 2.38), (0.8, 0.02)], x - 0.22, x + 0.22) for x in (-4.3, -1.45, 1.45, 4.3)], "navy")
     m.fine(lambda: _row_of_bolts(0.72, 1.6, -5.0, 5.0, 0.5) + _row_of_bolts(1.68, 1.6, -5.0, 5.0, 0.5), "steel")
     for x in (-2.87, 0, 2.87):
-        m.glow(cube(x - 0.8, x + 0.8, 1.10, 1.30, 1.55, 1.66, 0), 1)
+        m.glow(pane(x - 0.8, x + 0.8, 1.10, 1.30, 1.65), 1)
     return m
 
 
@@ -162,10 +162,11 @@ def ring(_only=()):
     for s, groups in ((-1, ((-5.4, -1.5), (0.1, 5.4))), (1, ((-5.4, 1.3), (2.9, 5.4)))):
         for a, b in groups:
             for y in (-1.62, 0.5):
-                m.glow(cube(a, b, y, y + 1.0, min(s * 8.38, s * 8.47), max(s * 8.38, s * 8.47), 0), 2)
-    m.glow(cube(-half, half, -4.32, -4.18, -0.22, 0.22, 0), 0)
+                m.glow(pane(*(a, b)[::s], y, y + 1.0, s * 8.47), 2)
+    under = lambda x0, x1, z0, z1: pane(x0, x1, z0, z1, 4.33).turn("x", 90)
+    m.glow(under(-half, half, -0.22, 0.22), 0)
     for z in (-5.6, 5.9):
-        m.glow(cube(-1.2 if z > 0 else 1.4, 0.8 if z > 0 else 3.4, -4.34, -4.18, z - 0.3, z + 0.3, 0), 1)
+        m.glow(under(*((-1.2, 0.8) if z > 0 else (1.4, 3.4)), z - 0.3, z + 0.3), 1)
     return m
 
 
