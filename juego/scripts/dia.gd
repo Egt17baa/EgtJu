@@ -25,23 +25,71 @@ var descubierto := false
 var ladrones: Array[Npc] = []
 var fin_turno := false
 var limpiando := false
+var _requisado: Array[String] = []
 
 
 func _ready() -> void:
 	construir(false)
 	jugador = Jugador.crear(self, "heroe", frente_comisaria() + Vector3(2, 0, -4))
-	poblar(26, 12)
+	poblar(26, 12, 5)
 	var c := Coche.crear(self, centro(COMISARIA) + Vector3(9, 0, -23.2), PI / 2, 0, true)
 	c.add_to_group("mio")
+	_patrullas_aparcados()
 	UI.mostrar_hud(self)
 	_turno.call_deferred()
+	_avisos_de_patrulla.call_deferred()
 
 
-func puede_subir(c: Coche) -> bool:
-	if c.policial:
-		return true
-	UI.aviso("De uniforme no robas coches. Usa el patrulla.")
-	return false
+## Patrullas aparcados alrededor de la comisaría y en algunas calles.
+func _patrullas_aparcados() -> void:
+	var sitios: Array = []
+	for x: float in [-13.0, -6.5, 2.5, 15.0]:
+		sitios.append([COMISARIA, x, 0])
+	for k in 5:
+		sitios.append([Vector2i(azar.randi_range(1, N - 2), azar.randi_range(1, N - 2)), azar.randf_range(-11, 11), azar.randi() % 4])
+	for s: Array in sitios:
+		var giro: float = s[2] * PI / 2
+		var p: Vector3 = centro(s[0]) + Vector3(s[1], 0, -23.2).rotated(Vector3.UP, giro)
+		if get_tree().get_nodes_in_group("coches").all(func(o: Node3D) -> bool: return o.global_position.distance_to(p) > 5.6):
+			Coche.crear(self, p, PI / 2 + giro, 0, true)
+
+
+## De vez en cuando un patrulla del tráfico acude a un aviso con la sirena puesta.
+func _avisos_de_patrulla() -> void:
+	while true:
+		var t := 0.0
+		var espera := azar.randf_range(35.0, 70.0)
+		while t < espera:
+			await tick
+			t += get_process_delta_time()
+		var c: Coche = null
+		for o in trafico:
+			if o.policial and o.con_gente() and (c == null or o.global_position.distance_to(jugador.global_position) < c.global_position.distance_to(jugador.global_position)):
+				c = o
+		if c == null:
+			continue
+		c.sirena(true)
+		c.crucero = 11.0
+		t = 0.0
+		while t < 14.0 and is_instance_valid(c) and c.con_gente():
+			await tick
+			t += get_process_delta_time()
+		if is_instance_valid(c):
+			c.crucero = 7.0
+			if c.conductor == null:
+				c.sirena(false)
+
+
+## De uniforme no se roba: se requisa. A nadie le hace gracia.
+func conductor_fuera(n: Npc, _c: Coche) -> void:
+	n.mente.empujado(jugador)
+	var b := barrio(n.global_position)
+	if b not in _requisado:
+		_requisado.append(b)
+		Juego.fiarse(b, -1)
+		UI.aviso("Requisas el coche. En %s se fiarán menos de ti." % b, true)
+	else:
+		UI.aviso("Requisas el coche.")
 
 
 func _turno() -> void:
@@ -112,9 +160,9 @@ func _ruta_de_fuga(de: Vector3, pasos: int) -> Array[Vector3]:
 func _persecucion() -> void:
 	necesita_coche = true
 	var mio: Coche = get_tree().get_first_node_in_group("mio")
-	fijar_objetivo("Sube al patrulla", mio)
+	fijar_objetivo("Sube a un coche", mio)
 	await UI.decir("Emisora", "A todas las unidades: turismo negro a la fuga tras embestir un control. Pégate a él hasta que pare.")
-	while jugador.coche == null or not jugador.coche.policial:
+	while jugador.coche == null:
 		await tick
 	var r := _ruta_de_fuga(jugador.global_position + Vector3(60, 0, 0), 80)
 	var c := Coche.crear(self, r[0], -PI / 2, 2)
@@ -122,7 +170,9 @@ func _persecucion() -> void:
 	c.crucero = 12.5
 	c.ruta = r
 	c.i_ruta = 1
-	jugador.coche.sirena(true)
+	c.cerrado = "Va con el seguro echado."
+	if jugador.coche.policial:
+		jugador.coche.sirena(true)
 	var pegado := 0.0
 	while pegado < 5.0:
 		await tick
@@ -140,12 +190,13 @@ func _persecucion() -> void:
 			UI.objetivo("Pégate al coche fugado: %d %%" % int(pegado * 20.0))
 		else:
 			objetivo = get_tree().get_first_node_in_group("mio")
-			objetivo_texto = "Vuelve al patrulla"
-			UI.objetivo("Vuelve al patrulla")
+			objetivo_texto = "Vuelve a un coche"
+			UI.objetivo("Vuelve a un coche")
 	c.ruta.clear()
 	c.rapidez = 0.0
-	for k in get_tree().get_nodes_in_group("mio"):
+	for k: Coche in get_tree().get_nodes_in_group("coches"):
 		k.sirena(false)
+	c.cerrado = ""
 	await UI.conversar([["Conductor", "¡No disparen! El coche es robado, sí, pero yo no soy el que buscan. ¡Yo no mato a nadie!"], ["Tú", "(Ya. Eso lo sé mejor que nadie.)"]])
 
 
@@ -158,12 +209,14 @@ func _herido() -> void:
 	var q := Punto.crear("Ayudar al herido", 6.0, 1.5)
 	q.en_coche = true
 	n.add_child(q)
-	q.condicion = func() -> bool: return jugador.coche != null and jugador.coche.policial
-	fijar_objetivo("Ve en el patrulla a por el herido", n)
+	q.condicion = func() -> bool: return jugador.coche != null
+	fijar_objetivo("Ve en coche a por el herido", n)
 	await UI.decir("Emisora", "Hombre herido en %s. La ambulancia no llega. Ve en el patrulla y llévalo tú." % barrio(n.global_position))
 	await q.usado
 	n.queue_free()
-	mio.sirena(true)
+	var lleva := jugador.coche if jugador.coche else mio
+	if lleva.policial:
+		lleva.sirena(true)
 	var h := manzana_a(jugador.global_position, 3, 4)
 	var u := poner_punto(Punto.crear("Dejarlo en urgencias", 7.0, 0.0, Color(.3, 1, .5)), centro(h) + Vector3(0, 0, -25))
 	u.en_coche = true
@@ -179,7 +232,7 @@ func _herido() -> void:
 			t -= get_process_delta_time()
 		UI.objetivo("Llévalo a urgencias: %d s" % maxi(0, int(t)))
 	u.queue_free()
-	mio.sirena(false)
+	lleva.sirena(false)
 	if t > 0.0:
 		extra = 20
 		await UI.conversar([["Médica", "Dos minutos más y no lo cuenta. Le ha salvado la vida."], ["Tú", "(Una vida. ¿Cuántas noches descuenta eso?)"]])
@@ -447,7 +500,7 @@ func _accidente() -> void:
 	var b := manzana_a(jugador.global_position, 1, 2)
 	var c := centro(b) + Vector3(-4, 0, -26)
 	for o: Coche in get_tree().get_nodes_in_group("coches"):
-		if o.global_position.distance_to(c) < 13.0 and not o.policial:
+		if o.global_position.distance_to(c) < 13.0 and o.conductor == null and not o.is_in_group("mio"):
 			if o in trafico:
 				_recolocar_coche(o)
 			else:
@@ -455,6 +508,7 @@ func _accidente() -> void:
 	var a := Coche.crear(self, c, 1.1, 1)
 	var otro := Coche.crear(self, c + Vector3(3.3, 0, 1.6), -.5, 3)
 	for x: Coche in [a, otro]:
+		x.cerrado = "Está destrozado. No arranca."
 		var medio := (a.global_position + otro.global_position) / 2.0 + Vector3(0, .65, 0)
 		x.abollar(medio, 11.0)
 		x.abollar(medio + Vector3(0, 0, -.9), 9.0)
@@ -746,6 +800,7 @@ func _control() -> void:
 	var coches: Array[Coche] = []
 	for k in 3:
 		coches.append(Coche.crear(self, c + Vector3(8 - k * 7.5, 0, -25), -PI / 2, k + 2))
+		coches[k].cerrado = "Está parado en el control. Habla con quien conduce."
 	for x: float in [13.0, 14.2]:
 		_cono_en(c + Vector3(x, 0, -25))
 	fijar_objetivo("Acude al control", coches[0])
@@ -771,6 +826,7 @@ func _control() -> void:
 			UI.aviso("Nada. Diez minutos perdidos y una queja por escrito.", true)
 		elif casos[k][1] == 1:
 			UI.aviso("Se va demasiado deprisa. Algo llevaba ahí detrás.", true)
+		coches[k].cerrado = ""
 		coches[k].deambula = true
 		coches[k].nodo = b + Vector2i(1, 0)
 		coches[k].rumbo = Vector2i(1, 0)
@@ -786,13 +842,14 @@ func _control() -> void:
 func _convoy() -> void:
 	necesita_coche = true
 	var mio: Coche = get_tree().get_first_node_in_group("mio")
-	fijar_objetivo("Sube al patrulla", mio)
+	fijar_objetivo("Sube a un coche", mio)
 	await UI.decir("Emisora", "Un furgón con las nóminas de media ciudad necesita escolta. No te despegues de él.")
-	while jugador.coche == null or not jugador.coche.policial:
+	while jugador.coche == null:
 		await tick
 	var r := _ruta_de_fuga(jugador.global_position + Vector3(60, 0, 0), 80)
 	var v := Coche.crear(self, r[0], -PI / 2, 4)
 	v.crucero = 8.0
+	v.cerrado = "Es un furgón blindado."
 	v.ruta = r
 	v.i_ruta = 1
 	var hecho := 0.0
@@ -814,6 +871,7 @@ func _convoy() -> void:
 				atacado = true
 				malo = Coche.crear(self, Vector3(p.x, 0, p.z), v.rotation.y, 2)
 				malo.maxima = 15.0
+				malo.cerrado = "Va con el seguro echado."
 				malo.crucero = 11.5
 				malo.ruta = v.ruta.duplicate()
 				malo.i_ruta = v.i_ruta
@@ -835,7 +893,7 @@ func _convoy() -> void:
 				UI.aviso("Se queda atrás. Vuelve con el furgón.")
 		elif jugador.coche == null:
 			objetivo = mio
-			UI.objetivo("Vuelve al patrulla")
+			UI.objetivo("Vuelve a un coche")
 		else:
 			objetivo = v
 			hecho += dt if cerca else 0.0
@@ -1014,6 +1072,7 @@ func pillado(_por: Node3D) -> void:
 	if terminado:
 		return
 	terminado = true
+	jugador.dejar_trabajo()
 	Sonido.tocar("alerta")
 	var ultima := Juego.perder_vida()
 	var sigue := "traicion" if ultima else Juego.cerrar_dia()

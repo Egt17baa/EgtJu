@@ -22,6 +22,7 @@ var objetivo_accion: Punto
 var trabajo: Punto             ## Lo que está haciendo: se empieza con un toque y se deja al moverse.
 var gesto: Gesto
 var _colocado := false
+var _limite := .9
 var _t_coloca := 0.0
 var _neutro := false
 var _mirado := 0.0
@@ -88,6 +89,7 @@ func _process(dt: float) -> void:
 		guinada = lerp_angle(guinada, detras, dt * 1.6)
 	brazo.global_position = brazo.global_position.lerp(foco, minf(dt * 18.0, 1.0)) if brazo.global_position.distance_to(foco) < 12.0 else foco
 	brazo.rotation = Vector3(cabeceo, guinada, 0)
+	_repasar_trabajo()
 	# la cámara se acerca y se ladea para que se vea lo que hacen las manos
 	var cerca := gesto != null and trabajo != null and trabajo.duracion >= 2.0
 	if cerca and _mirado <= 0.0 and not Juego.bloqueado:
@@ -97,7 +99,16 @@ func _process(dt: float) -> void:
 	brazo.spring_length = lerpf(brazo.spring_length, 7.5 if coche else (3.3 if cerca else 4.3), minf(dt * (2.0 if cerca else 4.0), 1.0))
 
 
+## El punto puede desaparecer a mitad de trabajo (un testigo que cuelga, un nivel que se cierra).
+func _repasar_trabajo() -> void:
+	if not is_instance_valid(trabajo):
+		trabajo = null
+		if gesto:
+			dejar_trabajo()
+
+
 func _physics_process(dt: float) -> void:
+	_repasar_trabajo()
 	if Juego.bloqueado:
 		figura.animar(dt, 0.0)
 		if trabajo == null:
@@ -123,7 +134,10 @@ func _physics_process(dt: float) -> void:
 func _andar(dt: float) -> void:
 	if Input.is_action_just_pressed("agachar"):
 		if carga:
-			soltar_cuerpo()
+			if trabajo:
+				dejar_trabajo()
+			if carga:
+				soltar_cuerpo()
 		else:
 			agachado = not agachado
 	var e := Vector2.ZERO if trabajo else entrada()
@@ -206,6 +220,7 @@ func _empezar(q: Punto) -> void:
 			q.resto = {}
 			nivel.cerrar_fosa()
 		q.avance = 0.0
+		q.radio = 3.2
 	if q.haz:
 		q.haz.visible = false
 
@@ -214,7 +229,6 @@ func _empezar(q: Punto) -> void:
 func _colocarse(dt: float) -> Vector3:
 	if _colocado or trabajo.gesto == "":
 		return Vector3.ZERO
-	_t_coloca += dt
 	var s: Array = trabajo.sitio()
 	var en: Vector3 = s[0]
 	var cara: Vector3 = s[1]
@@ -233,10 +247,16 @@ func _colocarse(dt: float) -> Vector3:
 		else:
 			meta = en + (aqui - en).normalized() * d
 	var falta := meta - aqui
+	if _t_coloca == 0.0:
+		_limite = maxf(.9, falta.length() / 3.0 + .5)
+	_t_coloca += dt
 	var rumbo := atan2(-frente.x, -frente.z) if frente.length() > .05 else figura.rotation.y
 	figura.rotation.y = lerp_angle(figura.rotation.y, rumbo, minf(dt * 12.0, 1.0))
-	if (falta.length() < .04 and absf(angle_difference(figura.rotation.y, rumbo)) < .06) or _t_coloca > .9:
+	if (falta.length() < .04 and absf(angle_difference(figura.rotation.y, rumbo)) < .06) or _t_coloca > _limite:
 		_colocado = true
+		if s.size() > 2 and falta.length() > .1 and nivel.libre(meta):      # algo cortaba el paso: el gesto solo cuadra en su sitio
+			global_position = Vector3(meta.x, 0, meta.z)
+			reset_physics_interpolation()
 		figura.rotation.y = rumbo
 		_abrir_gesto()
 		return Vector3.ZERO
@@ -271,7 +291,8 @@ func _trabajar(dt: float) -> void:
 	var e := entrada().length()
 	_neutro = _neutro or e < .2
 	var d := Vector2(q.global_position.x - global_position.x, q.global_position.z - global_position.z).length()
-	if (_neutro and e > .5 and coche == null) or d > maxf(q.radio * 1.7, 3.0) or not q.disponible(self):
+	var aparta := _neutro and e > .5 and coche == null and not (gesto and gesto.fijo)
+	if aparta or d > maxf(q.radio * 1.7, 3.0) or not q.disponible(self):
 		dejar_trabajo()
 		return
 	ilegal = q.ilegal
@@ -301,8 +322,11 @@ func dejar_trabajo() -> void:
 	if gesto:
 		gesto.acabar(false)
 		if is_instance_valid(q) and q.gesto in Gesto.LARGOS:
-			q.avance = progreso
+			q.avance = maxf(progreso, gesto.al_suelo() / q.duracion)
 			q.resto = {"mundo": gesto.mundo, "piezas": gesto.piezas}
+			q.radio = 1.6      # deja sitio para «Cargar el cuerpo»
+			gesto = null
+			nivel.cuerpo_soltado()
 	gesto = null
 	progreso = 0.0
 	if is_instance_valid(q) and q.haz:
@@ -314,7 +338,7 @@ func coche_cercano() -> Coche:
 	var dist := 3.6
 	for c: Coche in get_tree().get_nodes_in_group("coches"):
 		var d := c.global_position.distance_to(global_position)
-		if d < dist and not c.persigue and c.conductor == null:
+		if d < dist and not c.persigue and c.conductor == null and absf(c.rapidez) < 5.0 and c.visible:
 			mejor = c
 			dist = d
 	return mejor
@@ -326,6 +350,8 @@ func _subir_cercano() -> void:
 		return
 	if not nivel.puede_subir(c):
 		return
+	if c.con_gente():
+		nivel.desalojar(c)
 	coche = c
 	agachado = false
 	c.ocupar(self)

@@ -279,8 +279,15 @@ func vision_clima() -> float:
 	return minf(clima.vision(), 1.0) if clima else 1.0
 
 
-func puede_subir(_c: Coche) -> bool:
-	return true
+func puede_subir(c: Coche) -> bool:
+	if c.cerrado:
+		UI.aviso(c.cerrado)
+	return c.cerrado == ""
+
+
+## Quien conducía se baja porque el jugador se queda el coche.
+func desalojar(_c: Coche) -> void:
+	pass
 
 
 func sacar_del_maletero(c: Coche) -> void:
@@ -306,6 +313,10 @@ func abrir_fosa(pos: Vector3, giro: float, medio: Vector2) -> void:
 		_suelo_abierto.code = Clima.sombreador("suelo").code.replace("\"clima.gdshaderinc\"", "\"res://sombreadores/clima.gdshaderinc\"").replace("//FOSA", "if (en_fosa(w.xz, 1.0) < 1.0) discard;")
 	for m in suelos:
 		m.shader = _suelo_abierto
+
+
+func _exit_tree() -> void:
+	cerrar_fosa()
 
 
 func cerrar_fosa() -> void:

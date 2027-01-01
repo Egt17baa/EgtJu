@@ -58,6 +58,19 @@ func _ready() -> void:
 	c.add_to_group("mio")
 	UI.mostrar_hud(self)
 	_caza.call_deferred()
+	_calentar(c)
+
+
+## Dibuja un par de fotogramas el suelo abierto y el maletero mientras aún está en negro: así no hay tirón luego.
+func _calentar(c: Coche) -> void:
+	abrir_fosa(Vector3(0, 0, -9999), 0.0, Vector2(.01, .01))
+	c.abrir_maletero(.01)
+	for k in 3:
+		await tick
+	if jugador.trabajo == null:
+		cerrar_fosa()
+		if is_instance_valid(c):
+			c.abrir_maletero(0.0)
 
 
 func _caza() -> void:
@@ -229,7 +242,7 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 			_agenda(c)
 		"sabotaje":
 			for o: Coche in get_tree().get_nodes_in_group("coches"):
-				if o.ruta.is_empty() and not o.is_in_group("mio") and o.global_position.distance_to(c + Vector3(23, 0, 3)) < 6.0:
+				if o.ruta.is_empty() and o.conductor == null and not o.is_in_group("mio") and o.global_position.distance_to(c + Vector3(23, 0, 3)) < 6.0:
 					o.queue_free()
 			var car := Coche.crear(self, c + Vector3(23, 0, 3), 0, 3)
 			var q := Punto.crear("Sabotear su coche", 3.4, 5.0, Color(1, .3, .2)).hacer("llave", _costado.bind(car, -1.4))
@@ -373,6 +386,10 @@ func _al_volante(m: Vector2i) -> void:
 	car.rapidez = 0.0
 	Sonido.tocar("golpe", -2.0)
 	Sonido.tocar("claxon", -4.0)
+	while is_instance_valid(car) and car.empuje.length() > .4:
+		await tick
+	if not is_instance_valid(car) or terminado:
+		return
 	var p := car.global_transform * Vector3(-1.9, 0, 1.4)
 	objetivo_npc.global_position = Vector3(p.x, 0, p.z)
 	objetivo_npc.reset_physics_interpolation()
@@ -483,7 +500,7 @@ func _se_escapa(m: Vector2i) -> void:
 func _agenda(c: Vector3) -> void:
 	encerrado = true
 	for o: Coche in get_tree().get_nodes_in_group("coches"):
-		if o.ruta.is_empty() and not o.is_in_group("mio") and o.global_position.distance_to(c + Vector3(-23, 0, 4)) < 7.0:
+		if o.ruta.is_empty() and o.conductor == null and not o.is_in_group("mio") and o.global_position.distance_to(c + Vector3(-23, 0, 4)) < 7.0:
 			o.queue_free()
 	var car := Coche.crear(self, c + Vector3(-23, 0, 4), PI, 0)
 	_escolta(c + Vector3(-19.6, 0, -6), [c + Vector3(-19.6, 0, -6), c + Vector3(-19.6, 0, 14)] as Array[Vector3], 560).pausa_ruta = 4.5
@@ -656,7 +673,7 @@ func _matar(q: Punto) -> void:
 
 
 func _ir_a_verter() -> void:
-	for s in ([] if not vertederos.is_empty() else [[Vector3(MUELLE - .72, 0, centro(PUERTO).z), Vector3(-1, 0, 0), "Hundirlo en el puerto", "puerto", "lastre", 8.0], [centro(BOSQUE) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Enterrarlo en el pinar", "pinar", "enterrar", 15.4], [centro(OBRA) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Taparlo con hormigón", "obra", "hormigon", 9.8]]):
+	for s in ([] if not vertederos.is_empty() else [[Vector3(MUELLE - .72, 0, centro(PUERTO).z + 2.75), Vector3(-1, 0, 0), "Hundirlo en el puerto", "puerto", "lastre", 8.0], [centro(BOSQUE) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Enterrarlo en el pinar", "pinar", "enterrar", 15.4], [centro(OBRA) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Taparlo con hormigón", "obra", "hormigon", 9.8]]):
 		var q := poner_punto(Punto.crear(s[2], 3.2, s[5]).hacer(s[4], func() -> Array: return [s[0], s[1], true]), s[0])
 		q.ilegal = true
 		q.prioridad = 2
@@ -767,7 +784,7 @@ func puede_subir(c: Coche) -> bool:
 	if c == coche_objetivo and encerrado:
 		UI.aviso("Está dentro, con el seguro echado.")
 		return false
-	return true
+	return super(c)
 
 
 func es_sospechoso(n: Npc) -> bool:
@@ -836,6 +853,7 @@ func pillado(_por: Node3D) -> void:
 	if terminado:
 		return
 	terminado = true
+	jugador.dejar_trabajo()
 	Sonido.tocar("alerta")
 	if muerto and not resuelto:
 		Juego.agregar_pista("cuerpo")

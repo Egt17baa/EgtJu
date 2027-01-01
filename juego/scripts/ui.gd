@@ -487,7 +487,7 @@ func _process(dt: float) -> void:
 	var c := j.coche_cercano() if j.coche == null and j.carga == null else null
 	tactil.con_coche = c != null or j.coche != null
 	if not es_tactil and c and hint == "":
-		hint = "[F] Subir al coche"
+		hint = "[F] " + ("Subir al coche" if not c.con_gente() else ("Robar el coche" if n.noche else "Requisar el coche"))
 	lb_accion.text = hint if jugando else ""
 	pr_accion.visible = j.progreso > 0.0
 	pr_accion.value = j.progreso

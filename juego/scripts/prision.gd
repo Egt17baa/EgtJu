@@ -293,6 +293,7 @@ func pillado(_por: Node3D) -> void:
 	if reiniciando or acabado:
 		return
 	reiniciando = true
+	jugador.dejar_trabajo()
 	intentos += 1
 	Sonido.tocar("alerta")
 	await UI.decir("Guardia", ["¿Adónde vas? De vuelta, y esta vez con recuerdo.", "¡Preso fuera de zona! ¡Al suelo!", "Otra vez tú. ¿No te cansas?"][intentos % 3])

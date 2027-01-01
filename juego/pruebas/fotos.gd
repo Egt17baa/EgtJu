@@ -20,10 +20,11 @@ func _ready() -> void:
 
 
 ## Sin GPU, dibujar solo los últimos fotogramas ahorra casi todo el tiempo (la lógica sigue corriendo).
-func _espera(n: int) -> void:
+func _espera(n: int, dibuja := 4) -> void:
 	print("  t=", Time.get_ticks_msec())
 	for i in n:
-		RenderingServer.render_loop_enabled = i >= n - 4
+		RenderingServer.render_loop_enabled = i >= n - dibuja
+		get_viewport().disable_3d = i < n - dibuja      # con recursos pendientes dibuja igualmente
 		await get_tree().process_frame
 
 
@@ -40,6 +41,16 @@ func _nivel(f: String, c: String) -> void:
 		await _espera(180)
 		await _foto(c + "/titulo.png")
 		UI.automatico = true
+		return
+	if f == "patrullas":
+		Clima.forzado = "despejado"
+		Juego.ir("dia")
+		await _espera(200, 0)
+		var d: Ciudad = principal.nivel
+		d.jugador.global_position = Ciudad.centro(Ciudad.COMISARIA) + Vector3(-16.5, 0, -19.6)
+		d.jugador.guinada = -1.15
+		await _espera(20, 2)
+		await _foto(c + "/patrullas.png")
 		return
 	if f == "trabajos":
 		await _trabajos(c)
@@ -112,7 +123,7 @@ func _trabajos(c: String) -> void:
 	Clima.forzado = "despejado"
 	Juego.dia = 2
 	Juego.ir("noche")
-	await _espera(40)
+	await _espera(40, 0)
 	var n: Noche = principal.nivel
 	var j := n.jugador
 	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
@@ -121,7 +132,7 @@ func _trabajos(c: String) -> void:
 	for q in n.objetivo_npc.get_children():
 		if q is Punto:
 			q.usar()
-	await _espera(60)
+	await _espera(60, 0)
 	j.coger(n.objetivo_npc)
 	n._ir_a_verter()
 	var p := Ciudad.centro(Vector2i(5, 5)) + Vector3(-10, 0, -25)
@@ -132,40 +143,42 @@ func _trabajos(c: String) -> void:
 	var mio := Coche.crear(n, p, PI / 2, 2)
 	j.global_position = p + Vector3(3.2, 0, 0)
 	j.guinada = 2.2
-	for caso: Array in [["maletero", null, [.5]], ["enterrar", 1, [.32, .72]], ["hormigon", 2, [.8]], ["lastre", 0, [.4]]]:
+	for caso: Array in [["enterrar", 1, [.32, .72]], ["hormigon", 2, [.8]], ["lastre", 0, [.4]]]:
 		if caso[1] != null:
 			if j.carga == null:
 				j.coger(n.objetivo_npc)
 			var q: Punto = n.vertederos[caso[1]]
 			j.global_position = q.global_position
 			j.guinada = .9
-		await _espera(20)
+		await _espera(20, 0)
 		Input.action_press("accion")
-		await _espera(4)
+		await _espera(4, 0)
 		Input.action_release("accion")
 		for x: float in caso[2]:
+			RenderingServer.render_loop_enabled = false
+			get_viewport().disable_3d = true
 			for k in 1200:
-				RenderingServer.render_loop_enabled = false
-				await get_tree().process_frame
+				await get_tree().physics_frame
 				if j.progreso >= x:
 					break
-			await _espera(4)
+			print("  ", caso[0], " ", j.progreso, " ", j.trabajo)
+			await _espera(2, 1)
 			await _foto(c + "/t_%s_%d.png" % [caso[0], int(x * 100)])
 		j.dejar_trabajo()
-		await _espera(4)
+		await _espera(4, 0)
 		if j.carga == null:
 			j.coger(n.objetivo_npc)
 	j.carga = null
 	n.objetivo_npc.visible = false
 	var rival := Coche.crear(n, p + Vector3(-14, 0, .4), PI / 2 + .3, 3)
 	j.global_position = mio.global_position + Vector3(0, 0, 2.4)
-	await _espera(3)
+	await _espera(3, 0)
 	j._subir_cercano()
 	mio.rapidez = 17.0
-	await _espera(70)
+	await _espera(70, 2)
 	await _foto(c + "/t_choque.png")
 	j.bajar()
 	j.global_position = rival.global_position + Vector3(4, 0, 2.5)
 	j.guinada = .95
-	await _espera(40)
+	await _espera(40, 2)
 	await _foto(c + "/t_rival.png")

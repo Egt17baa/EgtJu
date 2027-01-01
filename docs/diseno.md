@@ -93,6 +93,12 @@ Deshacerse de un cuerpo exige sacarlo del maletero. Si dejas la fosa a medias, e
 Al chocar, los dos coches se reparten la velocidad: el otro sale empujado y gira, la chapa se hunde donde ha sido el golpe, saltan cristales y se apagan los faros rotos.
 Quien conduce se para con los intermitentes puestos y luego sigue. El daño resta velocidad a tu coche y, si es grave, echa humo.
 
+## Coches
+
+Se puede subir a cualquiera, de día y de noche. Si lleva gente, el conductor se baja: de uniforme lo requisas y el barrio se fía menos de ti;
+de noche es un robo, y quien conducía huye y llama a la policía si no le haces colgar. Solo se resisten los que la misión necesita cerrados.
+De día circulan cinco patrullas, que a veces acuden a un aviso con la sirena, y hay otros aparcados. Los compañeros te ceden el suyo.
+
 ## Clima
 
 Despejado, nublado, llovizna, lluvia, tormenta, niebla y ventoso, con cambios durante la partida.

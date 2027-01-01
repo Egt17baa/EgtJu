@@ -262,7 +262,7 @@ func percibe(tipo: String, pos: Vector3) -> void:
 	n.figura.telefono = false
 	foco = pos
 	match tipo:
-		"ataque", "cuerpo", "raro", "carga":
+		"ataque", "cuerpo", "raro", "carga", "robo":
 			if tipo == "raro" and caracter == "despistado":
 				return
 			sabe = "" if callado else tipo

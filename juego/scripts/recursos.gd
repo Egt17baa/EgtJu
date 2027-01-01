@@ -232,7 +232,7 @@ void fragment(){
 		vec3 z2 = texture(ruido, vec2(p.y + p.x * 0.7, p.z) * 1.3).rgb;
 		float raya = z1.r * 0.55 + z2.g * 0.45;
 		float pela = smoothstep(0.80 - r * 0.34, 0.84 - r * 0.34, raya) * c.a;
-		vec3 chapa = mix(vec3(0.16, 0.155, 0.15), vec3(0.36, 0.35, 0.34), smoothstep(0.45, 0.6, z2.b));
+		vec3 chapa = mix(vec3(0.05, 0.048, 0.046), vec3(0.15, 0.145, 0.14), smoothstep(0.45, 0.6, z2.b));
 		ALBEDO = mix(ALBEDO * mix(1.0, 0.55, r * smoothstep(0.35, 0.7, z2.r)), chapa, pela * 0.9);
 		ROUGHNESS = mix(ROUGHNESS, 0.58, max(pela, r * 0.45));
 		CLEARCOAT = c.a * (1.0 - r);

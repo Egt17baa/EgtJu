@@ -236,6 +236,8 @@ func resumen() -> Dictionary:
 
 
 func _leer() -> Dictionary:
+	if not persistir:      # las pruebas en paralelo no ven la partida de otra
+		return {}
 	if not FileAccess.file_exists(ARCHIVO):
 		return {}
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(ARCHIVO))

@@ -11,6 +11,7 @@ var ruta: Array[Vector3] = []
 var i_ruta := 0
 var conductor: Jugador
 var policial := false
+var cerrado := ""                 ## Si no está vacío, por qué no se puede subir nadie.
 var persigue := false
 var cuerpo: Npc                ## Lo que llevas en el maletero.
 var maletero: Punto
@@ -45,6 +46,8 @@ var parada := Vector3.INF       ## Línea de detención del próximo cruce.
 var parada_nodo := Vector2i.ZERO
 var parada_eje := false
 var en_rojo := false            ## Espera un semáforo, o va en la cola de uno.
+var _clavado := 0.0
+var _recula := 0.0
 var bloqueo := 0.0              ## Segundos sin poder avanzar por otra causa.
 var adelanta := 0.0
 
@@ -155,6 +158,27 @@ func borde_maletero() -> Vector3:
 	return BISAGRA + Vector3(0, -.06, .74).rotated(Vector3.RIGHT, tapa.rotation.x if tapa else 0.0)
 
 
+## Lo lleva alguien del tráfico corriente.
+func con_gente() -> bool:
+	return conductor == null and deambula and not ruta.is_empty()
+
+
+## Al reaparecer lejos es otro coche: sin golpes ni humo.
+func reparar() -> void:
+	golpes.clear()
+	for i in 4:
+		chapa.set_instance_shader_parameter("golpe%d" % i, Vector4.ZERO)
+	dano = 0.0
+	aturdido = 0.0
+	empuje = Vector3.ZERO
+	trompo = 0.0
+	_averia(false)
+	if humo:
+		humo.queue_free()
+		humo = null
+	collision_mask = 1 | 2
+
+
 # --- Choques ---
 func _pasar_golpes(m: MeshInstance3D) -> void:
 	for i in golpes.size():
@@ -225,6 +249,8 @@ func recibir_golpe(en: Vector3, hacia: Vector3, dv: float) -> void:
 		empuje -= -global_basis.z * empuje.dot(-global_basis.z)
 	else:
 		rapidez = 0.0
+		if ruta.is_empty():
+			collision_mask |= 8      # empujado, choca con farolas y bancos
 	if dv > 1.2:
 		abollar(en, dv * 1.7)
 		if not conductor and not ruta.is_empty():
@@ -286,7 +312,7 @@ func _chocar(antes_v: Vector3) -> void:
 		n = n.normalized()
 		var en := Vector3(k.get_position().x, .65, k.get_position().z)
 		var o := k.get_collider() as Coche
-		var v := (antes_v - ((o.velocity if o.conductor == null else Vector3.ZERO) if o else Vector3.ZERO)).dot(-n)
+		var v := (antes_v - (o.velocity if o else Vector3.ZERO)).dot(-n)
 		if v < .25:
 			continue
 		if o:
@@ -312,9 +338,10 @@ func _chocar(antes_v: Vector3) -> void:
 				abollar(en, v)
 				if conductor:
 					nivel.suceso("choque", global_position, 26.0)
-			if conductor:
+			if conductor or persigue:
 				if frontal > .5:
 					rapidez *= -.15
+					_recula = .8 if persigue else 0.0
 				else:
 					rapidez *= .985
 			empuje = empuje.slide(n) * .8
@@ -357,6 +384,8 @@ func ocupar(j: Jugador) -> void:
 	conductor = j
 	collision_mask = 1 | 2 | 8
 	deambula = false
+	aturdido = 0.0
+	_averia(false)
 	adelanta = 0.0
 	ruta.clear()
 	rapidez = 0.0
@@ -374,8 +403,9 @@ func ocupar(j: Jugador) -> void:
 
 func soltar() -> void:
 	conductor = null
-	collision_mask = 1 | 2
+	collision_mask = 1 | 2 | 8
 	rapidez = 0.0
+	velocity = Vector3.ZERO
 	motor.stop()
 
 
@@ -460,6 +490,15 @@ func _trafico(dt: float) -> float:
 	bloqueo = bloqueo + dt if meta == 0.0 and not en_rojo else maxf(bloqueo - dt * 2.0, 0.0)
 	if bloqueo > 7.0 and adelanta <= 0.0 and deambula:
 		adelanta = 3.0
+	# empotrado contra algo tras un choque: recula girando y vuelve a intentarlo
+	_clavado = _clavado + dt if rapidez > 1.0 and get_real_velocity().length() < .4 else maxf(_clavado - dt, 0.0)
+	if _clavado > 1.0:
+		_clavado = 0.0
+		_recula = 1.8
+	if _recula > 0.0:
+		_recula -= dt
+		rapidez = move_toward(rapidez, -2.6, 8.0 * dt)
+		return -g * .5
 	if atascado > 3.5:
 		atascado = randf_range(-6.0, 0.0)
 		claxon.pitch_scale = randf_range(.85, 1.15)
@@ -513,6 +552,10 @@ func _perseguir(dt: float) -> float:
 	var d := global_position.distance_to(j.global_position)
 	var p := j.global_position if i_camino >= camino.size() else camino[i_camino]
 	var g := _hacia(p)
+	if _recula > 0.0:
+		_recula -= dt
+		rapidez = move_toward(rapidez, -4.0, 12.0 * dt)
+		return -g * .5
 	rapidez = move_toward(rapidez, 5.0 if absf(g) > 1.4 else 14.5, 9.0 * dt)
 	if d < 5.0:
 		rapidez = move_toward(rapidez, 0.0, 30.0 * dt)

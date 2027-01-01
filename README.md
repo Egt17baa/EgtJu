@@ -12,7 +12,7 @@ Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta
 | Moverse / conducir | WASD | Joystick izquierdo |
 | Cámara | Ratón | Arrastrar a la derecha |
 | Acción (un toque; moverse la interrumpe) | E | ACCIÓN |
-| Subir y bajar del coche | F | COCHE |
+| Subir y bajar de cualquier coche | F | COCHE |
 | Sigilo | C | SIGILO |
 | Trotar | Ritmo normal | Joystick a fondo |
 | Caminar (nadie te oye) | X | CAMINAR, o inclinar poco el joystick |

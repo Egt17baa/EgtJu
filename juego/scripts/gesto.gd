@@ -20,6 +20,7 @@ var coche: Coche
 var dur := 1.0
 var s := 0.0                    ## Segundos de gesto.
 var antes := 0.0
+var fijo := false      ## En este instante no se puede interrumpir.
 var mezcla := 0.0
 var saliendo := false
 var util := {}                  ## Nombre -> Node3D de la herramienta.
@@ -61,8 +62,14 @@ func anclar() -> void:
 	mundo.global_transform = Transform3D(Basis(Vector3.UP, figura.global_rotation.y), Vector3(figura.global_position.x, nivel.altura(figura.global_position), figura.global_position.z))
 
 
+## Segundo en que el cuerpo ya está en el suelo: antes de eso no se puede dejar a medias.
+func al_suelo() -> float:
+	return 1.7 if tipo in ["enterrar", "hormigon"] else 1.5
+
+
 func avanzar(p: float) -> void:
 	antes = s
+	fijo = false
 	s = p * dur
 	saliendo = false
 	cad = Vector3.ZERO
@@ -112,7 +119,9 @@ func acabar(hecho: bool) -> void:
 	saliendo = true
 	if not hecho and tipo not in LARGOS and is_instance_valid(mundo):
 		mundo.queue_free()
-	if cuerpo and not hecho and tipo in ["cargar", "maletero", "sacar"]:
+	if not hecho and tipo in LARGOS and is_instance_valid(cuerpo) and s < al_suelo():
+		_cuerpo_en(tendido(Vector3(0, .17, -.72), PI / 2) if tipo == "lastre" else tendido(Vector3(.86, .17, -1.05), 0.0), 0.0)
+	if is_instance_valid(cuerpo) and not hecho and tipo in ["cargar", "maletero", "sacar"]:
 		_reponer_cuerpo()
 	if coche and is_instance_valid(coche):
 		coche.abrir_maletero(0.0)
@@ -123,7 +132,8 @@ func _reponer_cuerpo() -> void:
 		"cargar":
 			_cuerpo_en(_tendido, 0.0)
 		"maletero":
-			_cuerpo_en(AL_HOMBRO, 1.0)
+			if cuerpo.get_parent() == figura:
+				_cuerpo_en(AL_HOMBRO, 1.0)
 		"sacar":
 			cuerpo.visible = false
 
@@ -478,6 +488,7 @@ func _sepultura(obra: bool) -> void:
 		_son("bolsa", 1.1, -8.0, .7)
 	elif s >= t_rueda:
 		var w: float = k(s, [[t_rueda + .5, 0.0], [t_rueda + (1.1 if obra else 1.5), 1.0]])
+		fijo = w > 0.0 and w < 1.0      # rodando no se queda a medias
 		var en := tendido(fondo, 0.0)
 		var tr := _entre(echado, en, w, .06 if not obra else .28)
 		tr = tr.translated(Vector3.ZERO) * Transform3D(Basis(Vector3.UP, w * TAU), Vector3.ZERO)   # rueda sobre su eje largo
@@ -569,6 +580,7 @@ func _lastre() -> void:
 	var w_cae: float = k(s, [[t_cae, 0.0], [t_cae + .9, 1.0]])
 	bloque.position = Vector3(.46, .0, -.62).lerp(Vector3(.42, -.9, -1.5), w_cae) + Vector3(0, .25 * sin(minf(w_cae, 1.0) * PI), 0)
 	bloque.rotation = Vector3(-w_cae * 1.6, .3, 0)
+	fijo = s > t_cae - .3
 	var vueltas: float = clampf((s - 1.6) / (t_cae - 2.0), 0.0, 1.0) * 3.0
 	for i in 3:
 		var c := _pieza("cuerda%d" % i, func() -> Node3D:

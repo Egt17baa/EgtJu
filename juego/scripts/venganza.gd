@@ -101,6 +101,7 @@ func pillado(_por: Node3D) -> void:
 	if cayendo:
 		return
 	cayendo = true
+	jugador.dejar_trabajo()
 	Sonido.tocar("alerta")
 	await UI.decir("", "Te acorralan. Escapas herido por las alcantarillas y vuelves al pinar. Los nombres tachados siguen tachados.")
 	Juego.ir("venganza")

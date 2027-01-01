@@ -8,8 +8,8 @@ const AYUDA := {
 	"Tu doble vida": ["De día eres policía: servicios sencillos, y borrar las pistas que dejaste anoche.", "De noche cazas a un objetivo concreto. Síguelo, atácalo por la espalda y haz desaparecer el cuerpo.",
 		"Tienes tres vidas, las mismas para el día y la noche. Si te atrapan, pierdes una.", "Todo lo que descuides llena la barra roja de la investigación. Hay dos finales: depende de cómo caigas."],
 	"Controles": [],
-	"De día": ["Habla con la gente: recuerdan cómo los tratas. Si un barrio se fía de ti, te darán soplos y hasta sus grabaciones.", "Los soplos quitan vigilancia al objetivo esa noche.", "Al borrar una pista, que no te vea ningún compañero: el cono del suelo es lo que ven.", "Marcos pregunta mucho. Contesta algo que pueda comprobar."],
-	"De noche": ["Lee la ficha: cada objetivo tiene su punto débil.", "Caminando no haces ruido. Agachado te ven desde menos lejos. Con lluvia o niebla, aún menos.", "Si alguien te ve, huirá y llamará a la policía. Aún puedes hacer que cuelgue.", "Cambia de sitio para los cuerpos: la policía aprende y te esperará donde repitas."],
+	"De día": ["Habla con la gente: recuerdan cómo los tratas. Si un barrio se fía de ti, te darán soplos y hasta sus grabaciones.", "Los soplos quitan vigilancia al objetivo esa noche.", "Al borrar una pista, que no te vea ningún compañero: el cono del suelo es lo que ven.", "Marcos pregunta mucho. Contesta algo que pueda comprobar.", "Puedes requisar cualquier coche, aunque a la gente no le gusta."],
+	"De noche": ["Lee la ficha: cada objetivo tiene su punto débil.", "Caminando no haces ruido. Agachado te ven desde menos lejos. Con lluvia o niebla, aún menos.", "Si alguien te ve, huirá y llamará a la policía. Aún puedes hacer que cuelgue.", "Cambia de sitio para los cuerpos: la policía aprende y te esperará donde repitas.", "Un toque empieza cada trabajo; moverte lo interrumpe. Cavar se puede retomar.", "Si robas un coche con alguien dentro, ese alguien llamará."],
 }
 const CREDITOS := [
 	["Doble Turno", "Software libre con licencia AGPL-3.0. Hecho con Godot y Blender."],

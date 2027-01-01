@@ -33,6 +33,8 @@ func _cambiar(fase: String) -> void:
 		nivel = null
 		viejo.queue_free()
 		await viejo.tree_exited
+		if yo != _pedidos:
+			return
 	UI.limpiar()
 	Juego.bloqueado = false
 	nivel = NIVELES[fase].new()

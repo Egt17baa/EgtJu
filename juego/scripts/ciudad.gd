@@ -16,6 +16,7 @@ const BARRIOS := [["Ensanche Norte", "La Torre", "Puerto Gris"], ["Malasombra", 
 
 var peatones: Array[Npc] = []
 var trafico: Array[Coche] = []
+var usados: Array[Coche] = []   ## Sacados del tráfico por el jugador.
 var farolas: Array[Vector3] = []
 var luces: Array[OmniLight3D] = []
 var azar := RandomNumberGenerator.new()
@@ -494,7 +495,7 @@ func _aparcados() -> void:
 
 
 ## Llena las calles alrededor del jugador.
-func poblar(gente: int, coches: int) -> void:
+func poblar(gente: int, coches: int, patrullas := 0) -> void:
 	for k in gente:
 		var n := Npc.crear(self, "civil", Vector3.ZERO, k + 1)
 		n.vel = azar.randf_range(1.1, 1.8)
@@ -502,8 +503,8 @@ func poblar(gente: int, coches: int) -> void:
 		n.mente = Mente.new(n, k * 5 + 3)
 		peatones.append(n)
 		_recolocar(n, 12.0)
-	for k in coches:
-		var c := Coche.crear(self, Vector3(0, 0, 900 + k * 9), 0, k)
+	for k in coches + patrullas:
+		var c := Coche.crear(self, Vector3(0, 0, 900 + k * 9), 0, k, k >= coches)
 		c.maxima = 12.0
 		trafico.append(c)
 		_recolocar_coche(c, 25.0)
@@ -533,6 +534,47 @@ func _recolocar(n: Npc, minimo := 45.0) -> void:
 			return
 
 
+## Quien iba al volante se baja. Es un peatón lejano que pasa a ser el conductor, así no crece la población.
+func desalojar(c: Coche) -> void:
+	trafico.erase(c)
+	usados.append(c)
+	var p := Vector3.INF
+	for l: Vector3 in [Vector3(-1.8, 0, .2), Vector3(1.8, 0, .2), Vector3(0, 0, 3.3)]:
+		var q := c.global_transform * l
+		if libre(q) and q.distance_to(jugador.global_position) > .7:
+			p = Vector3(q.x, 0, q.z)
+			break
+	if p == Vector3.INF:
+		return
+	if c.policial:
+		var a := patrulla(manzana(p), azar.randi())
+		a.global_position = p
+		a.fuera_de_ruta = true
+		a.reset_physics_interpolation()
+		UI.aviso("El compañero te cede el patrulla." if not noche else "¡Le has quitado el patrulla!", noche)
+		return
+	var n: Npc = null
+	for x in peatones:
+		if is_instance_valid(x) and not x.muerto and not x.huye and not x.mente.ocupado() and x.global_position.distance_to(p) > 40.0:
+			if n == null or x.global_position.distance_to(p) > n.global_position.distance_to(p):
+				n = x
+	if n == null:
+		return
+	n.mente.renovar()
+	n.ruta = acera(manzana(p), 19.0)
+	n.i_ruta = 0
+	n.fuera_de_ruta = true
+	n.global_position = p
+	n.reset_physics_interpolation()
+	conductor_fuera(n, c)
+
+
+## Cómo se lo toma. De día, de uniforme, es un fastidio; de noche es un robo y lo denuncia.
+func conductor_fuera(n: Npc, _c: Coche) -> void:
+	n.mente.percibe("robo", jugador.global_position)
+	UI.aviso("Le has robado el coche. Va a llamar a la policía.", true)
+
+
 func _recolocar_coche(c: Coche, minimo := 55.0) -> void:
 	for intento in 8:
 		var nodo := _manzana_cercana() + Vector2i(azar.randi() % 2, azar.randi() % 2)
@@ -547,6 +589,7 @@ func _recolocar_coche(c: Coche, minimo := 55.0) -> void:
 			if o != c and o.global_position.distance_to(p) < 9.0:
 				ok = false
 		if ok:
+			c.reparar()
 			c.ruta.clear()
 			c.i_ruta = 0
 			c.deambula = true
@@ -558,6 +601,9 @@ func _recolocar_coche(c: Coche, minimo := 55.0) -> void:
 			c.rotation = Vector3(0, atan2(-d.x, -d.z), 0)
 			c.reset_physics_interpolation()
 			return
+	if c.ruta.is_empty():      # no había sitio: espera fuera del mapa y se reintenta
+		c.global_position = Vector3(0, 0, 900 + trafico.find(c) * 9)
+		c.reset_physics_interpolation()
 
 
 func _process(dt: float) -> void:
@@ -576,8 +622,14 @@ func _process(dt: float) -> void:
 			_recolocar(n)
 	for c in trafico:
 		var lejos := c.global_position.distance_to(pj)
-		if not c.ruta.is_empty() and (lejos > LEJOS + 15.0 or (c.bloqueo > 18.0 and lejos > 40.0)):
+		if (not c.ruta.is_empty() or c.global_position.z > 800.0) and c.conductor == null and (lejos > LEJOS + 15.0 or (c.bloqueo > 18.0 and lejos > 40.0)):
 			_recolocar_coche(c)
+	for c in usados:      # los que dejas tirados vuelven al tráfico cuando ya no los ves
+		if c.conductor == null and c.cuerpo == null and not c.is_in_group("mio") and c.global_position.distance_to(pj) > LEJOS + 15.0:
+			usados.erase(c)
+			trafico.append(c)
+			_recolocar_coche(c)
+			break
 	if not luces.is_empty():
 		var f := farolas.duplicate()
 		f.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(pj) < b.distance_squared_to(pj))

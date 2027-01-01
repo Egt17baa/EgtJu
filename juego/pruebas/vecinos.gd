@@ -124,6 +124,8 @@ func _ready() -> void:
 	var parados := 0
 	for o: Coche in hecho:
 		parados += int(hecho[o] < 25.0)
+		if hecho[o] < 25.0:
+			print("    quieto: %.0f m, rojo=%s bloqueo=%.1f aturdido=%.1f rapidez=%.1f a %.0f m del jugador" % [hecho[o], o.en_rojo, o.bloqueo, o.aturdido, o.rapidez, o.global_position.distance_to(j.global_position)])
 	_comprobar("el tráfico no se queda atascado", parados <= n.trafico.size() / 5, "%d de %d casi quietos en 30 s" % [parados, n.trafico.size()])
 	print("RESULTADO vecinos ", "OK" if mal == 0 else "FALLO")
 	get_tree().quit(mal)

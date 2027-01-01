@@ -39,6 +39,7 @@ func _ready() -> void:
 	await _cuerpo()
 	await _trabajos()
 	await _choques()
+	await _cualquier_coche()
 	await _avisos()
 	await _prision()
 	await _voces()
@@ -152,7 +153,36 @@ func _trabajos() -> void:
 	await _f(10)
 	j.coger(n.objetivo_npc)
 	n._ir_a_verter()
+	# agacharse mientras lo metes en el maletero: el cuerpo acaba en el suelo, no en el aire
+	var c: Coche = get_tree().get_first_node_in_group("mio")
+	j.global_position = c.global_transform * Vector3(0, 0, 3.0)
+	await _f(5)
+	Input.action_press("accion")
+	await _f(4)
+	Input.action_release("accion")
+	await _f(70)
+	var metiendo := j.trabajo == c.maletero and c.tapa != null
+	Input.action_press("agachar")
+	await _f(3)
+	Input.action_release("agachar")
+	_comprobar("soltarlo a medio maletero lo deja en el suelo (%.2f)" % n.objetivo_npc.global_position.y, metiendo and j.carga == null and j.gesto == null and n.objetivo_npc.visible and n.objetivo_npc.global_position.y < .4)
+	j.coger(n.objetivo_npc)
+	# arrepentirse nada más empezar: queda tendido y se puede volver a cargar
 	var q: Punto = n.vertederos[1]
+	j.global_position = q.global_position
+	await _f(5)
+	Input.action_press("accion")
+	await _f(50)
+	Input.action_release("accion")
+	Juego.mover = Vector2(0, 1)
+	await _f(20)
+	Juego.mover = Vector2.ZERO
+	var cadera: Vector3 = n.objetivo_npc.global_transform * Vector3(0, .93, 0)
+	_comprobar("dejarlo enseguida no deja el cuerpo en el aire (%.2f)" % cadera.y, j.trabajo == null and cadera.y < .5)
+	j.global_position = Vector3(cadera.x, 0, cadera.z) + (cadera - q.global_position).slide(Vector3.UP).normalized() * 1.0
+	await _f(5)
+	_comprobar("se puede volver a cargar", j.objetivo_accion != null and j.objetivo_accion.gesto == "cargar")
+	j.coger(n.objetivo_npc)
 	j.global_position = q.global_position + Vector3(.5, 0, .8)
 	await _f(5)
 	Input.action_press("accion")
@@ -219,6 +249,59 @@ func _choques() -> void:
 			await _f(60 * 9)
 			_comprobar("y luego sigue su camino", o.aturdido <= 0.0 and o.rapidez > .5)
 		o.queue_free()
+
+
+## De día y de noche se puede subir a cualquier coche; si lleva gente, se baja.
+func _cualquier_coche() -> void:
+	for fase: String in ["dia", "noche"]:
+		Juego.nueva()
+		await _f(40)
+		var n: Ciudad = await _abrir(fase)
+		var j := n.jugador
+		for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+			v.alcance = 0.0
+		var polis := get_tree().get_nodes_in_group("coches").filter(func(o: Coche) -> bool: return o.policial)
+		if fase == "dia":
+			_comprobar("hay patrullas de día (%d, %d circulando)" % [polis.size(), polis.filter(func(o: Coche) -> bool: return o.con_gente()).size()], polis.size() >= 9)
+		var casos := {"aparcado": null, "en marcha": null, "patrulla": null}
+		for o: Coche in get_tree().get_nodes_in_group("coches"):
+			if o.is_in_group("mio") or o.cerrado:
+				continue
+			if o.con_gente():
+				casos["patrulla" if o.policial else "en marcha"] = o
+			elif not o.policial:
+				casos["aparcado"] = o
+		for k: String in casos:
+			var o: Coche = casos[k]
+			if o == null:
+				_comprobar("%s: no hay coche «%s»" % [fase, k], fase == "noche" and k == "patrulla")
+				continue
+			var gente := o.con_gente()
+			if gente:
+				o.rapidez = 0.0
+				o.aturdido = 1.0
+			for d: Vector3 in [Vector3(-2.0, 0, 0), Vector3(2.0, 0, 0), Vector3(0, 0, -3.2)]:
+				j.global_position = o.global_transform * d
+				if n.libre(j.global_position):
+					break
+			await _f(2)
+			var cerca := func() -> int:
+				return get_tree().get_nodes_in_group("npcs").filter(func(x: Npc) -> bool: return not x.muerto and x.global_position.distance_to(o.global_position) < 4.5).size()
+			var antes: int = cerca.call()
+			j._subir_cercano()
+			_comprobar("%s: se sube (%s)" % [fase, k], j.coche == o)
+			if gente:
+				_comprobar("%s: el conductor se baja (%s)" % [fase, k], cerca.call() > antes and o not in n.trafico)
+			Juego.mover = Vector2(0, -1)
+			await _f(40)
+			Juego.mover = Vector2.ZERO
+			_comprobar("%s: y se conduce (%.1f)" % [fase, o.rapidez], o.rapidez > 1.0)
+			o.rapidez = 0.0
+			j.bajar()
+			if gente and j.coche == null:
+				j.global_position = Ciudad.centro(Vector2i(0, 0)) + Vector3(20, 0, 20) if o.global_position.x > 0.0 else Ciudad.centro(Vector2i(8, 8)) + Vector3(-20, 0, 20)
+				await _f(150)
+				_comprobar("%s: el abandonado vuelve al tráfico (%s)" % [fase, k], o in n.trafico and o.con_gente())
 
 
 func _avisos() -> void:
