@@ -371,6 +371,30 @@ func test_what_hangs_wakes_nothing_until_it_falls() -> void:
 	_teardown()
 
 
+## Those that fly have their origin in their middle, and those that stand, at their feet: all of them burst up and out. How fast, in
+## the mean of their pieces, is what those that fly did with the bodies that they had before.
+func test_what_flies_bursts_up_and_out() -> void:
+	await _setup()
+	var wreckage: Wreckage = _vfx.wreckage
+	seed(5)
+	for who: Array in [["drone_", 3.94, 4.11], ["hunter_", 4.83, 4.44], ["sniper_", 5.31, 2.73], ["sentinel_", 3.5, 2.0]] as Array[Array]:
+		var up: float = 0.0
+		var out: float = 0.0
+		var thrown: int = 0
+		for kind: StringName in Wreckage._shapes:
+			if not kind.begins_with(who[0] as String):
+				continue
+			for i: int in 60:
+				wreckage.clear()
+				var speed: Vector3 = (wreckage.throw(kind, Transform3D(Basis.IDENTITY, Vector3(0, 3, 0)), Vector3.ZERO) as RigidBody3D).linear_velocity
+				up += speed.y
+				out += Vector2(speed.x, speed.z).length()
+				thrown += 1
+		check(up / thrown > (who[1] as float) * 0.93, "%s up, %.2f" % [who[0], up / thrown])
+		check(out / thrown > (who[2] as float) * 0.93, "%s out, %.2f" % [who[0], out / thrown])
+	_teardown()
+
+
 ## With every body busy, one of them is left in the pile to wake another up: maybe in the very place of that one.
 func test_waking_one_up_loses_none() -> void:
 	await _setup()

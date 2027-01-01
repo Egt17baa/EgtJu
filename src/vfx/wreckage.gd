@@ -41,6 +41,10 @@ const FALL: float = 2.0
 const FILL: float = 0.75
 ## How near the hit a part has to be to get all of its push.
 const HIT_REACH: float = 1.7
+## It bursts from here: this high over the feet of what stands, and for what flies, whose origin is in its middle, this much under
+## the middle of its pieces, so that they go up.
+const HEART: float = 0.7
+const HEART_UNDER: float = 0.1
 ## Of its speed when it breaks up, what each part keeps; all of it if it is not here.
 const WEIGHTS: Dictionary[StringName, float] = {
 	&"drone_body": 0.5, &"miniboss_body": 0.4, &"miniboss_arm_l": 0.75, &"miniboss_arm_r": 0.75,
@@ -69,6 +73,8 @@ static var _shapes: Dictionary[StringName, Shape] = {}
 class Shape:
 	var mesh: Mesh
 	var origin: Vector3
+	## Of its whole machine: where it bursts from.
+	var heart: Vector3
 	var size: Vector3
 	var material: ShaderMaterial
 
@@ -165,7 +171,7 @@ func throw(kind: StringName, at: Transform3D, push: Vector3, touch: Vector3 = Ve
 	_embody(piece, kind, Transform3D(at.basis.orthonormalized(), place), at.basis.get_scale().x)
 	piece.visual.set_instance_shader_parameter(&"heat", HEAT)
 	var near: float = clampf(1.0 - place.distance_to(touch) / HIT_REACH, 0.0, 1.0) if touch.is_finite() else 0.4
-	var out: Vector3 = (place - at * Vector3(0, 0.7, 0)).normalized()
+	var out: Vector3 = (place - at * shape.heart).normalized()
 	piece.speed = (out * randf_range(0.5, 1.0) + push.limit_length(1.0) * (0.5 + 1.1 * near)
 			+ Vector3.UP * randf_range(0.35, 0.9)) * SPEED * power * WEIGHTS.get(kind, 1.0)
 	piece.body.linear_velocity = piece.speed
@@ -440,10 +446,15 @@ func _add_pile(kind: StringName) -> Pile:
 
 static func _prepare() -> void:
 	for library: MeshLibrary in PIECES:
-		for id: int in library.get_item_list():
+		var items: PackedInt32Array = library.get_item_list()
+		var middle: float = 0.0
+		for id: int in items:
+			middle += library.get_item_mesh_transform(id).origin.y / items.size()
+		for id: int in items:
 			var shape: Shape = Shape.new()
 			shape.mesh = library.get_item_mesh(id)
 			shape.origin = library.get_item_mesh_transform(id).origin
+			shape.heart = Vector3(0.0, minf(HEART, middle - HEART_UNDER), 0.0)
 			shape.size = shape.mesh.get_aabb().size
 			shape.material = shape.mesh.surface_get_material(0)
 			_shapes[StringName(library.get_item_name(id))] = shape
