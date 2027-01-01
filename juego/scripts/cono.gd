@@ -2,7 +2,6 @@
 class_name Cono extends MeshInstance3D
 ## Dibuja en el suelo lo que ve un vigilante, recortado por las paredes.
 
-const RAYOS := 10
 var malla := ArrayMesh.new()
 var espera := 0.0
 var verde := Recursos.brillo(Color(.42, .33, .1), 1.0, .16)
@@ -26,8 +25,9 @@ func actualizar(dt: float, origen: Vector3, frente: Vector3, alcance: float, ang
 	var o := Vector3(origen.x, 0.09, origen.z)
 	var ojo := Vector3(origen.x, 1.4, origen.z)
 	var previo := Vector3.ZERO
-	for i in RAYOS + 1:
-		var d := frente.rotated(Vector3.UP, lerpf(-angulo, angulo, float(i) / RAYOS))
+	var rayos := maxi(10, ceili(angulo * 2.0 / .12))      # con 180° hacen falta más para seguir las esquinas
+	for i in rayos + 1:
+		var d := frente.rotated(Vector3.UP, lerpf(-angulo, angulo, float(i) / rayos))
 		var q := PhysicsRayQueryParameters3D.create(ojo, ojo + d * alcance, 1)
 		var r := esp.intersect_ray(q)
 		var f: Vector3 = r.position if r else ojo + d * alcance

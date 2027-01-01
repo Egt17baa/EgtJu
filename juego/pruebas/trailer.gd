@@ -358,7 +358,7 @@ func _huida() -> void:
 		coche.rapidez = 6.3
 		Juego.mover = Vector2(0, -1)
 		var p := _donde(j)
-		_camara(p + Vector3(3.4, .9 + x * .25, .8 - x * 1.0), p + Vector3(-1.2, 1.15, 0), 50))
+		_camara(p + Vector3(3.0, 1.0 + x * .25, 2.3 - x * .6), p + Vector3(-1.6, 1.1, -.35), 50))
 	Juego.mover = Vector2.ZERO
 	Input.action_release("correr")
 

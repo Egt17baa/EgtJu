@@ -29,6 +29,7 @@ const PISTAS_MODO := {
 	"imitador": "De caza: sigue a una mujer. Llega a él antes de que él llegue a ella.", "senuelo": "Trampa: un agente se hace pasar por él. El falso se lleva la mano al oído.",
 	"huida": "Contrarreloj: va a pie hacia un coche. Si llega, tendrás que sacarla de la carretera.", "papeles": "Sin rostro: nadie sabe qué aspecto tiene. Su agenda está en un coche vigilado.",
 }
+const VISTA := PI / 2 + .03        ## Los policías ven algo más de 180° por delante.
 const EQUIPO := [["Ropa oscura (50 €): te ven desde menos lejos", 50, "ropa"], ["Inhibidor (60 €): las cámaras alcanzan menos", 60, "inhibidor"], ["Material de limpieza (40 €): sin restos", 40, "limpieza"]]
 
 var objetivo_npc: Npc
@@ -148,7 +149,7 @@ func _desplegar(i: int) -> void:
 	for k in total:
 		var b := m if k < 1 + Juego.dia / 3 else Vector2i(clampi(m.x + azar.randi_range(-2, 2), 0, 8), clampi(m.y + azar.randi_range(-2, 2), 0, 8))
 		var n := patrulla(b, k * 3 + 2)
-		n.vigilar((12.0 + Juego.dia) * (0.78 if "ropa" in extra else 1.0), 0.55, 0.75 + Juego.dia * 0.1)
+		n.vigilar((15.0 + Juego.dia) * (0.78 if "ropa" in extra else 1.0), VISTA, 0.75 + Juego.dia * 0.1)
 		n.vel_carrera = 4.9 + Juego.dia * 0.15
 	_cabinas(m)
 	for k in 4 + Juego.dia * 2:
@@ -170,7 +171,7 @@ func _repetido() -> String:
 		var g := Npc.crear(self, "policia", c + Vector3(-9 + i * 18, 0, -19.5), 640 + i * 2)
 		g.ruta = [g.position, c + Vector3(9 - i * 18, 0, 19.5)] as Array[Vector3]
 		g.pausa_ruta = 4.0
-		g.vigilar(12.0 + Juego.dia * .5, .6, 1.0)
+		g.vigilar(15.0 + Juego.dia * .5, VISTA, 1.0)
 	return " Han visto el patrón: esta noche vigilan %s. Cambia de sitio." % {"puerto": "el puerto", "pinar": "el pinar", "obra": "la obra"}[k]
 
 
@@ -319,11 +320,12 @@ func _uniformes(c: Vector3, r: Array[Vector3]) -> void:
 		g.i_ruta = (k + 1) % 4
 		g.figura.vestir("policia", k * 3)
 		g.policial = true
+		g.angulo = VISTA
 		g.vel = 1.3
 	var solo := Npc.crear(self, "policia", c + Vector3(-1, 0, 6), 541)
 	solo.ruta = [c + Vector3(-1, 0, 6), c + Vector3(-1, 0, 10)] as Array[Vector3]
 	solo.pausa_ruta = 7.0
-	solo.vigilar(9.0, .55, .9)
+	solo.vigilar(11.0, VISTA, .9)
 	solo.vel = 1.0
 	var q := Punto.crear("Dejarlo inconsciente", 1.9, 0.0, Color.TRANSPARENT)
 	q.ilegal = true
@@ -621,7 +623,7 @@ func _sala_de_pruebas() -> void:
 		var g := Npc.crear(self, "policia", p + Vector3(-9 + k * 20, 0, 4), 601 + k)
 		g.ruta = [g.position, p + Vector3(9 - k * 14, 0, 4)] as Array[Vector3]
 		g.pausa_ruta = 2.5 + k
-		g.vigilar(12.0, .55, 1.0)
+		g.vigilar(15.0, VISTA, 1.0)
 	UI.aviso("Opcional: la sala de pruebas de la comisaría está casi vacía a estas horas.")
 	q.usado.connect(func() -> void:
 		var cat := Juego.rebajar_pruebas(15)

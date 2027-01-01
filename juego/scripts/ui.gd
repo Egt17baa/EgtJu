@@ -316,6 +316,9 @@ func elegir(titulo: String, opciones: Array, detalle := "") -> int:
 		d.text = detalle
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		menu_caja.add_child(d)
+	# Se responde cuando el botón ya ha acabado con la pulsación: lo que sigue suele abrir otro menú y destruir
+	# estos botones, y destruir uno que aún está emitiendo «pressed» cierra el juego en la versión final.
+	var pulsado := [false]
 	for i in opciones.size():
 		var b := Button.new()
 		b.text = opciones[i]
@@ -323,8 +326,11 @@ func elegir(titulo: String, opciones: Array, detalle := "") -> int:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(590, 52)
 		b.pressed.connect(func() -> void:
+			if pulsado[0]:
+				return
+			pulsado[0] = true
 			Sonido.tocar("clic")
-			elegido.emit(i))
+			elegido.emit.call_deferred(i))
 		menu_caja.add_child(b)
 		if i == 0:
 			b.grab_focus.call_deferred()

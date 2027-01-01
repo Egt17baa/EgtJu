@@ -97,7 +97,7 @@ Quien conduce se para con los intermitentes puestos y luego sigue. El daño rest
 
 Se puede subir a cualquiera, de día y de noche. Si lleva gente, el conductor se baja: de uniforme lo requisas y el barrio se fía menos de ti;
 de noche es un robo, y quien conducía huye y llama a la policía si no le haces colgar. Solo se resisten los que la misión necesita cerrados.
-De día circulan cinco patrullas, que a veces acuden a un aviso con la sirena, y hay otros aparcados. Los compañeros te ceden el suyo.
+De día circulan entre una y tres patrullas, según el día, que a veces acuden a un aviso con la sirena, y puede haber alguno aparcado. Los compañeros te ceden el suyo.
 
 ## Clima
 
@@ -111,7 +111,7 @@ La lluvia moja el suelo y forma charcos, la niebla y el agua acortan la vista de
   Un barrio que se fía da soplos (menos vigilancia esa noche), entrega grabaciones y tarda más en llamar a la policía. Defender al asesino levanta sospechas.
 - **Calle:** cruzan por los pasos de cebra con su semáforo, se esquivan entre ellos, te siguen con la mirada y se quejan si los atropellas corriendo.
 - **Testigos:** quien ve un ataque, un cuerpo o algo ilegal huye y llama a la policía. Hasta que termina la llamada se le puede obligar a colgar.
-- **Policía de noche** (`nivel.gd`): se reparten el trabajo. Uno persigue y los demás cortan el paso; si te pierden, registran la zona; si encuentran un cuerpo, dan la alarma.
+- **Policía de noche** (`nivel.gd`): ven algo más de 180° por delante (de lado tardan más en darse cuenta) y se reparten el trabajo. Uno persigue y los demás cortan el paso; si te pierden, registran la zona; si encuentran un cuerpo, dan la alarma.
 - **Patrón:** si repites sitio para los cuerpos, la policía lo nota y lo vigila la noche siguiente.
 - **Objetivos:** si oyen pasos detrás demasiado rato, se dan la vuelta.
 - **Tráfico:** circula al azar, respeta los semáforos, frena ante la gente y adelanta a los coches parados.

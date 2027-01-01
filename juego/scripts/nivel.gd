@@ -191,11 +191,13 @@ func visibilidad(ojo: Vector3, frente: Vector3, alcance: float, angulo: float) -
 	dif.y = 0.0
 	var d := dif.length()
 	var a := alcance * (0.68 if jugador.agachado and jugador.carga == null else 1.0) * (clima.vision() if clima else 1.0)
-	if d > a or (d > 0.8 and frente.angle_to(dif / d) > angulo):
+	var desvio := frente.angle_to(dif / d) if d > 0.8 else 0.0
+	if d > a or desvio > angulo:
 		return 0.0
 	if not linea_libre(ojo):
 		return 0.0
-	return lerpf(1.8, 0.45, d / a)
+	# por el rabillo del ojo se ve igual de lejos, pero cuesta más darse cuenta
+	return lerpf(1.8, 0.45, d / a) * (1.0 if desvio < .65 else remap(desvio, .65, maxf(angulo, .66), 1.0, .5))
 
 
 func punto_lejano(de: Vector3) -> Vector3:

@@ -3,7 +3,7 @@
 De día eres policía. De noche, asesino en serie. Que nadie una los dos turnos.
 
 Juego 3D en tercera persona para **Android 16 y 17** y **Windows**, hecho con Godot 4.8 y Blender 5.3.1.
-Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.5**.
+Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.5.1**.
 
 ## Controles
 

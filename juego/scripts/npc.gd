@@ -295,7 +295,7 @@ func _buscar_cuerpos(dt: float) -> void:
 		return
 	_reloj_cuerpos = .4
 	for m: Npc in get_tree().get_nodes_in_group("cadaveres"):
-		if m.a_la_vista_de(self, alcance * (nivel.clima.vision() if nivel.clima else 1.0), .9):
+		if m.a_la_vista_de(self, alcance * (nivel.clima.vision() if nivel.clima else 1.0), maxf(.9, angulo)):
 			nivel.cuerpo_hallado(self, m)
 
 

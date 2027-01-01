@@ -36,6 +36,7 @@ func _ready() -> void:
 	await _f(20)
 	await _guardado()
 	await _patrullas()
+	await _vista()
 	await _cuerpo()
 	await _trabajos()
 	await _choques()
@@ -76,6 +77,28 @@ func _guardado() -> void:
 	_comprobar("tras un final no queda partida que continuar", not Juego.hay_partida())
 	Juego.nueva()
 	await _f(20)
+
+
+## De noche la policía ve algo más de 180°, también por el rabillo del ojo, pero no por la espalda.
+func _vista() -> void:
+	Juego.nueva()
+	Juego.victimas = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return i != 0)
+	await _f(40)
+	var n: Noche = await _abrir("noche")
+	n.clima.fijo = true
+	n.clima.a = {"nubes": 0.0, "lluvia": 0.0, "niebla": 0.0, "viento": 0.0}
+	var polis := get_tree().get_nodes_in_group("vigilantes").filter(func(v: Npc) -> bool: return v.policial)
+	_comprobar("los %d policías de noche ven 180° o más" % polis.size(), polis.size() > 3 and polis.all(func(v: Npc) -> bool: return v.angulo >= PI / 2 and v.alcance >= 15.0))
+	var j := n.jugador
+	j.global_position = Ciudad.centro(Vector2i(3, 4)) + Vector3(0, 0, 25)
+	await _f(3)
+	var ve := func(grados: float, lejos: float) -> float:
+		var d := Vector3(1, 0, 0)
+		return n.visibilidad(j.global_position - d * lejos + Vector3.UP * 1.6, d.rotated(Vector3.UP, deg_to_rad(grados)), 16.0, Noche.VISTA)
+	_comprobar("ve de frente a 15 m", ve.call(0.0, 15.0) > 0.0)
+	_comprobar("ve a 90° de lado, y tarda más en darse cuenta", ve.call(90.0, 8.0) > 0.0 and ve.call(90.0, 8.0) < ve.call(0.0, 8.0))
+	_comprobar("no ve por la espalda ni más allá de su alcance", ve.call(130.0, 8.0) == 0.0 and ve.call(0.0, 17.0) == 0.0)
+	Juego.victimas = []
 
 
 func _patrullas() -> void:
@@ -262,7 +285,8 @@ func _cualquier_coche() -> void:
 			v.alcance = 0.0
 		var polis := get_tree().get_nodes_in_group("coches").filter(func(o: Coche) -> bool: return o.policial)
 		if fase == "dia":
-			_comprobar("hay patrullas de día (%d, %d circulando)" % [polis.size(), polis.filter(func(o: Coche) -> bool: return o.con_gente()).size()], polis.size() >= 9)
+			var ruedan := polis.filter(func(o: Coche) -> bool: return o.con_gente()).size()
+			_comprobar("pocas patrullas de día (%d, %d circulando)" % [polis.size(), ruedan], polis.size() <= 8 and ruedan >= 1 and ruedan <= 3)
 		var casos := {"aparcado": null, "en marcha": null, "patrulla": null}
 		for o: Coche in get_tree().get_nodes_in_group("coches"):
 			if o.is_in_group("mio") or o.cerrado:

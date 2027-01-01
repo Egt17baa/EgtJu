@@ -31,7 +31,7 @@ var _requisado: Array[String] = []
 func _ready() -> void:
 	construir(false)
 	jugador = Jugador.crear(self, "heroe", frente_comisaria() + Vector3(2, 0, -4))
-	poblar(26, 12, 5)
+	poblar(26, 12, azar.randi_range(1, 3))
 	var c := Coche.crear(self, centro(COMISARIA) + Vector3(9, 0, -23.2), PI / 2, 0, true)
 	c.add_to_group("mio")
 	_patrullas_aparcados()
@@ -40,12 +40,13 @@ func _ready() -> void:
 	_avisos_de_patrulla.call_deferred()
 
 
-## Patrullas aparcados alrededor de la comisaría y en algunas calles.
+## Algún patrulla aparcado junto a la comisaría y, según el día, en otras calles.
 func _patrullas_aparcados() -> void:
 	var sitios: Array = []
-	for x: float in [-13.0, -6.5, 2.5, 15.0]:
-		sitios.append([COMISARIA, x, 0])
-	for k in 5:
+	var junto := [-13.0, -6.5, 2.5, 15.0]
+	for k in azar.randi_range(1, 2):
+		sitios.append([COMISARIA, junto.pop_at(azar.randi() % junto.size()), 0])
+	for k in azar.randi_range(0, 2):
 		sitios.append([Vector2i(azar.randi_range(1, N - 2), azar.randi_range(1, N - 2)), azar.randf_range(-11, 11), azar.randi() % 4])
 	for s: Array in sitios:
 		var giro: float = s[2] * PI / 2
