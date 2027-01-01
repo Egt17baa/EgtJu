@@ -16,7 +16,9 @@ from blender import shapes, surface  # noqa: E402
 
 
 def build(thing, only=()):
-    return importlib.import_module("blender.things." + thing).build(only)
+    """thing: the name of its file, or that and, after a point, of the function that makes it."""
+    file, _, piece = thing.partition(".")
+    return getattr(importlib.import_module("blender.things." + file), piece or "build")(only)
 
 
 def arrays(mesh):
