@@ -12,6 +12,8 @@ const ENEMY_RADIUS: float = 1.7
 ## Views of the game that are tried in each level, and how many of them can hide the player.
 const VIEWS: int = 1500
 const MOST_HIDDEN: float = 0.01
+## The same for the views in which the player is out of the picture, from up in a column.
+const MOST_GONE: float = 0.03
 const MOST_CLOSE: float = 0.04
 ## Of all the surface of a level, how much its lines of light can have.
 const MOST_NEON: float = 0.05
@@ -197,6 +199,7 @@ func test_the_camera_sees_who_floats() -> void:
 				column.free()
 				rng.seed = 9
 				var hidden: int = 0
+				var gone: int = 0
 				var tried: int = 0
 				while tried < MANY:
 					var aside: Vector2 = Vector2.from_angle(rng.randf_range(-PI, PI)) * (zone["radius"] as float) * sqrt(rng.randf())
@@ -209,9 +212,13 @@ func test_the_camera_sees_who_floats() -> void:
 					player.look_yaw = rng.randf_range(-PI, PI)
 					player.look_pitch = rng.randf_range(Player.MIN_PITCH, Player.MAX_PITCH)
 					player.teleport(feet)
-					if _is_covered(space, feet, Basis(Vector3.UP, player.look_yaw).x, rig.camera.global_position):
+					var right: Vector3 = Basis(Vector3.UP, player.look_yaw).x
+					if _is_covered(space, feet, right, rig.camera.global_position):
 						hidden += 1
+					if not _body_points(right).any(func(point: Vector3) -> bool: return rig.camera.is_position_in_frustum(feet + point)):
+						gone += 1
 				check(hidden <= MANY * MOST_HIDDEN, "%s: from the column at %s, %d views of %d do not see the player" % [title, zone["at"], hidden, MANY])
+				check(gone <= MANY * MOST_GONE, "%s: from the column at %s, the player is out of %d views of %d" % [title, zone["at"], gone, MANY])
 		_teardown()
 
 
