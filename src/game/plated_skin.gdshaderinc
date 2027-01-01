@@ -14,8 +14,9 @@ void fragment() {
 	if (is_veiled(FRAGCOORD.xy, -VERTEX.z)) {
 		discard;
 	}
-	float is_lamp = step(0.01, UV2.x);
-	vec3 albedo = mix(texture(albedo_map, UV).rgb, vec3(0.01), is_lamp);
+	float is_lamp = step(0.5, UV2.x);
+	vec4 painted = texture(albedo_map, UV);
+	vec3 albedo = mix(painted.rgb, vec3(0.01), is_lamp);
 	vec3 orm = mix(texture(orm_map, UV).rgb, vec3(1.0, 0.4, 0.0), is_lamp);
 	float metallic = orm.b;
 	float roughness = orm.g;
@@ -28,7 +29,9 @@ void fragment() {
 	float far = smoothstep(4.0, 14.0, -VERTEX.z);
 	vec3 light = rim_color * mix(0.05, 0.4, far) * rim * rim * rim * power * (1.0 - alert);
 	light += alert_color * alert * alert * (0.13 + 0.8 * rim * rim);
-	if (is_lamp > 0.5) {
+	// What a light gives, or what falls of it on what is around.
+	vec3 falls = mix((albedo + 0.03) * painted.a * painted.a * spill, vec3(UV2.x), is_lamp);
+	if (is_lamp + painted.a > 0.05) {
 		float order = UV2.y;
 		float lit = 1.0;
 		if (order > OWN) {
@@ -38,7 +41,7 @@ void fragment() {
 		} else if (order < WEAPON) {
 			lit = loaded(order);
 		}
-		light += mix(calm_color, alert_color, alert) * UV2.x * lit * power;
+		light += mix(calm_color, alert_color, alert) * falls * lit * power;
 	}
 	// The rooms are dark: its color must be seen from afar, over what shines on it.
 	light += albedo * mix(PAINT_LIGHT, paint_far, far) * shade * power;

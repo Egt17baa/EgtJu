@@ -2,12 +2,12 @@
 """Models the characters that are made for the game and saves them in assets/vortice/characters.
 
     python3 -m pip install numpy embreex pillow scipy xatlas
-    python3 tools/build_characters.py [--only sentinel,drone,...] [--draft] [--work DIR]
+    python3 tools/build_characters.py [--only hunter,sniper,...] [--draft] [--work DIR]
 
-They are solids (tools/assetlib/solid.py) that sentinel.py, drone.py, hunter.py, sniper.py, escort.py,
+They are solids (tools/assetlib/solid.py) that hunter.py, sniper.py, escort.py,
 miniboss.py, guardian.py and generator.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
 needed; and here again each vertex gets its normal and how much light reaches it, which is what a phone has no time to find
-out. VEGA-7 and its glove are made with Blender: see tools/blender. Of the enemies all of that, and their small detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
+out. VEGA-7, its glove, the sentinel and the drone are made with Blender: see tools/blender. Of the enemies all of that, and their small detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
 import argparse
 import json
 import os
@@ -22,7 +22,7 @@ from embreex import mesh_construction, rtcore_scene
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import drone, escort, generator, guardian, hunter, machine, miniboss, sentinel, skins, sniper  # noqa: E402
+from assetlib import escort, generator, guardian, hunter, machine, miniboss, skins, sniper  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Of what breaks: how far each piece can be from what it was, in metres, and the triangles of the least part that is kept.
@@ -31,12 +31,10 @@ PIECE_ERROR, PIECE_LEAST = 0.012, 8
 SKIN_SIZE = 1024
 #: The same, of those that need less, and of those that are far larger: of these, what they are made of and their relief are
 #: enough at the usual one.
-SKIN_SIZES = {"drone": 768, "hunter": 832, "sniper": 768, "escort": 832, "miniboss": 1536, "guardian": 1536}
+SKIN_SIZES = {"hunter": 832, "sniper": 768, "escort": 832, "miniboss": 1536, "guardian": 1536}
 MATERIALS = "res://assets/vortice/characters/"
 #: What builds each one, the skeleton that moves it, its material and whether it has a mesh for its shadow.
 MACHINES = {
-    "sentinel": (sentinel.build, "sentinel", "sentinel.tres", True),
-    "drone": (drone.build, "", "drone.tres", True),
     "hunter": (hunter.build, "", "hunter.tres", True),
     "sniper": (sniper.build, "", "sniper.tres", True),
     "escort": (escort.build, "sentinel", "escort.tres", True),
@@ -45,7 +43,7 @@ MACHINES = {
     "generator": (generator.build, "", "generator.tres", True),
 }
 #: Those whose pieces, once broken, are in a file of their own, NAME_pieces.res, and wear the color of their coats.
-TORN = ("drone", "hunter", "sniper", "escort")
+TORN = ("hunter", "sniper", "escort")
 #: From the space of those that have no skeleton to that of the pieces, where all of them are parts of a robot that stands on
 #: the floor and looks to +z: the way back from Drone.wreck_of().
 LIFT, TURN = np.array([0.0, 0.5, 0.0]), np.array([-2.0, 2.0, -2.0])
@@ -118,9 +116,9 @@ def color_of(part, coats):
     return [*(coats["glass"] if part.glow > 0.0 else coats[part.paint]).color, 0.0]
 
 
-def break_up(parts, work, step, color=lambda part: [0.0, 0.0, sentinel.WRECK_COATS[part.paint] / 4.0, 1.0]):
+def break_up(parts, work, step, color):
     """The pieces of a robot when it breaks: far simpler, as they fly, and without textures. color: that of the vertices of a
-    part. Those of the sentinel have a few plain coats, told by their blue."""
+    part."""
     listed = []
     parts = [p for p in parts if p.stamp != "bolt"]
     for part in parts:
@@ -212,8 +210,6 @@ def main():
     engine("save", work)
     for one in broken:
         come_apart(*one, work)
-    if "sentinel" in options.only.split(","):
-        break_up(sentinel.build(1.7 if options.draft else 1.0).parts, work, "tear:sentinel")
     for name in [name for name in options.only.split(",") if name in TORN]:
         build, skeleton, _, _ = MACHINES[name]
         # What flies and lies on the floor needs no more than a draft.

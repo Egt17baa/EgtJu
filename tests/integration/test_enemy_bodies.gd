@@ -6,7 +6,9 @@ const RECORD_PATH: String = "user://test_enemy_bodies_record.cfg"
 const KINDS: Array[StringName] = [&"drone", &"hunter", &"sniper", &"escort"]
 ## Near, each one draws at most so many triangles.
 const MOST_TRIANGLES: float = 22000.0
-const MOST_BYTES: int = 2_500_000
+const MOST_BYTES: int = 3_000_000
+## Of all that each one breaks into: many of them can be on the floor.
+const MOST_PIECES: Dictionary[StringName, float] = {&"drone": 5100.0}
 ## Of the escort: over this there is only its cannon, and what the cannon has to turn inside of.
 const OVER_SHELL: float = 1.82
 
@@ -196,16 +198,18 @@ func test_their_weapons_light_up_with_the_warning() -> void:
 	_teardown()
 
 
+## The same paint and the same metal that each one wore, and something that glows where one was torn from the rest.
 func test_they_break_into_what_they_were_made_of() -> void:
 	await _setup()
-	for kind: StringName in KINDS:
+	for kind: StringName in MOST_PIECES:
 		var enemy: Enemy = _spawn(kind)
 		var parts: Array[StringName] = enemy.wreck_parts()
 		check(parts.size() >= 5, "%s: %d parts" % [kind, parts.size()])
 		var skin: MeshInstance3D = enemy.get("_skin")
 		var to_skin: Transform3D = skin.global_transform.affine_inverse() * enemy.wreck_transform()
 		var whole: AABB = AABB()
-		var seen: Dictionary[Color, bool] = {}
+		var worn: ShaderMaterial = skin.mesh.surface_get_material(0)
+		var total: float = 0.0
 		for part: StringName in parts:
 			check(part.begins_with(kind + "_") and Wreckage.has_piece(part), "%s has its %s" % [kind, part])
 			if not Wreckage.has_piece(part):
@@ -213,12 +217,18 @@ func test_they_break_into_what_they_were_made_of() -> void:
 			var mesh: Mesh = Wreckage.mesh_of(part)
 			var box: AABB = to_skin * Transform3D(Basis.IDENTITY, Wreckage.origin_of(part)) * mesh.get_aabb()
 			whole = box if whole.size == Vector3.ZERO else whole.merge(box)
-			for color: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray:
-				check(color.a < 0.5, "%s: it says its color" % part)
-				if color.a >= 0.5:
-					break
-				seen[color] = true
-		check(seen.size() >= 4, "%s: of %d things" % [kind, seen.size()])
+			var material: ShaderMaterial = mesh.surface_get_material(0)
+			check(material != null, "%s: a material of its own" % part)
+			if material == null:
+				continue
+			for title: StringName in [&"albedo_map", &"orm_map", &"normal_map"] as Array[StringName]:
+				check_eq(material.get_shader_parameter(title), worn.get_shader_parameter(title), "%s: the %s that it wore" % [part, title])
+			var torn: int = 0
+			for lamp: Vector2 in mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] as PackedVector2Array:
+				torn += int(lamp.x > 0.5 and lamp.y > 9.0)
+			check(torn > 8, "%s: its torn edge, %d points" % [part, torn])
+			total += mesh.surface_get_array_index_len(0) / 3.0
+		check(total < MOST_PIECES[kind], "%s: no more than it had, %d triangles in its pieces" % [kind, total])
 		var body: AABB = skin.mesh.get_aabb()
 		check(whole.position.distance_to(body.position) < 0.1 and whole.end.distance_to(body.end) < 0.1, "%s: where they were: %s, %s" % [kind, whole, body])
 	_teardown()

@@ -509,7 +509,7 @@ func _break_drone(drone: Drone, touch: Vector3, push: Vector3) -> void:
 func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 	var way: Vector3 = Vector3(speed.x, 0.0, speed.z).limit_length(4.0) / 4.0
 	var place: Vector3 = at.origin
-	wreckage.break_up([&"drone_body", &"drone_nose", &"drone_wing_l", &"drone_engine_l"] as Array[StringName], Drone.wreck_of(at), way, place, 0.7)
+	wreckage.break_up([&"drone_body", &"drone_nose", &"drone_wing_l", &"drone_engine_l"] as Array[StringName], at, way, place, 0.7)
 	_grind(place, way + Vector3.UP * 0.8, 1.7)
 	wreckage.touched.emit(place, 1.0)
 	shake.add(0.3 * _nearness(place))
