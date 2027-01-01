@@ -314,7 +314,7 @@ func _atraco() -> void:
 
 
 func _multas() -> void:
-	var libres: Array = get_tree().get_nodes_in_group("coches").filter(func(c: Coche) -> bool: return not c.policial and c.ruta.is_empty())
+	var libres: Array = get_tree().get_nodes_in_group("coches").filter(func(c: Coche) -> bool: return not c.policial and c.ruta.is_empty() and not c is Barco and not c is Aeronave)
 	var pj := jugador.global_position
 	libres.sort_custom(func(a: Coche, b: Coche) -> bool: return a.global_position.distance_squared_to(pj) < b.global_position.distance_squared_to(pj))
 	await UI.decir("Salcedo", "Hoy, tráfico. Sí, usted también. Cuatro multas y a casa.")
@@ -1013,7 +1013,7 @@ func _aereo() -> void:
 		await tick
 		var a := jugador.coche as Aeronave
 		if a == null or a.tipo != "helicoptero":
-			if not objetivo is Aeronave or not is_instance_valid(objetivo):
+			if not is_instance_valid(objetivo) or not objetivo is Aeronave or not (objetivo as Node).is_in_group("aeronaves"):
 				fijar_objetivo("Sube a un helicóptero en el helipuerto", _helicoptero_policial())
 			continue
 		if objetivo != n:
@@ -1075,7 +1075,12 @@ func _fugitivo() -> void:
 	var oidos := {}
 	var fallos := 0
 	while true:
-		fijar_objetivo("Habla con los viajeros (%d/4)" % oidos.size(), sitio)
+		var falta: Variant = sitio
+		for g in 4:
+			if not oidos.has(g):
+				falta = gente[g]
+				break
+		fijar_objetivo("Habla con los viajeros (%d/4)" % oidos.size() if oidos.size() < 4 else "¿Cuál de ellos miente? Detenlo", falta)
 		var quien := [-1]
 		var puntos: Array[Punto] = []
 		for k in 4:

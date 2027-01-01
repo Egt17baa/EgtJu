@@ -9,6 +9,7 @@ var nombre := ""
 var puntos := PackedVector2Array()
 var _grafo := AStar2D.new()
 var _t := 0.0
+var _directo := false          ## Iba volando o navegando: al bajarse hay que buscar las calles.
 
 
 func _init(n: Ciudad) -> void:
@@ -178,7 +179,9 @@ func seguir(dt: float) -> void:
 		UI.aviso("Has llegado: %s." % nombre)
 		quitar()
 		return
-	if puntos.size() < 2 or nivel.jugador.coche is Aeronave or nivel.jugador.coche is Barco:
+	var directo := nivel.jugador.coche is Aeronave or nivel.jugador.coche is Barco
+	if puntos.size() < 2 or directo or _directo:
+		_directo = directo
 		calcular()
 		return
 	var mejor := 0

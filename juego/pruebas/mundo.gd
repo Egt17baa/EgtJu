@@ -52,7 +52,7 @@ func _rodar() -> void:
 	Juego.dia = 2
 	Juego.dinero = 2000
 	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub"]
-	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "fugitivo": "fugitivo"}.get(parte, "paseo")
+	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "perdidas": "aereo", "fugitivo": "fugitivo"}.get(parte, "paseo")
 	if de_noche:
 		for i in Noche.EXPEDIENTES.size():
 			if Noche.EXPEDIENTES[i][3] != {"yate": "yate", "laguna": "laguna", "aeroclub": "aeroclub"}.get(parte, "calle"):
@@ -211,7 +211,7 @@ func _azoteas() -> void:
 				await andar(j.global_position + Vector3(30, 0, 0).rotated(Vector3.UP, k * PI / 2), 3.0, false, .5)
 			comprobar(absf(j.global_position.x - d.q.x) < 7.6 and absf(j.global_position.z - d.q.z) < 7.6, "andando no se cae")
 			UI.responder = func(_t: String, _o: Array) -> int: return 0
-			n.dentro._ascensor()
+			punto("Ascensor").usar()
 			await esperar(.6)
 			comprobar(n.dentro == null and absf(j.global_position.y) < .2 and not d.forma.disabled, "baja a la calle")
 
@@ -1141,3 +1141,247 @@ func _aeroclub() -> void:
 		a.usar()
 		await esperar(1.5)
 		comprobar(noche.muerto and punto("Cargar el cuerpo") != null, "y cargar el cuerpo")
+
+
+## Como lo hace un jugador: entra, busca la puerta en la sala y sube y baja andando.
+func _escaleras() -> void:
+	var j := n.jugador
+	var vistos := {}
+	for d: Dictionary in n.puertas:
+		if vistos.has(d.tipo) or not d.has("portal"):
+			continue
+		vistos[d.tipo] = true
+		await Interior.entrar(n, d, "atico", d.portal)
+		await esperar(.5)
+		var i := n.dentro as Interior
+		var h := i.position.y
+		for q: String in ["Ascensor", "Bajar a la calle", "Subir a la azotea"]:
+			var p := punto(q)
+			comprobar(p != null and p.haz != null, "%s: se ve «%s»" % [d.tipo, q])
+			await andar(i.global_position, 3.0)
+			await andar(p.global_position, 5.0)
+			await esperar(.2)
+			comprobar(j.objetivo_accion == p, "%s: se llega andando a «%s»" % [d.tipo, q])
+		var s: float = i._hacia.x
+		var z: float = -i._hacia.z
+		await andar(i.to_global(Vector3(s * 5.2, 0, z * 6.15)), 3.0, false)
+		for k in 200:
+			var v := i.to_global(Vector3(s * -3.0, 0, z * 6.15)) - j.global_position
+			j.guinada = atan2(-v.x, -v.z)
+			Juego.mover = Vector2(0, -1)
+			await get_tree().physics_frame
+			if k == 45:
+				comprobar(j.position.y > h + .3 and j.position.y < h + 2.3, "%s: sube peldaño a peldaño (%.2f)" % [d.tipo, j.position.y - h])
+			if n.dentro != i or Juego.bloqueado:
+				break
+		Juego.mover = Vector2.ZERO
+		await esperar(.8)
+		i = n.dentro as Interior
+		comprobar(i != null and i.sitio == "azotea", "%s: la escalera lleva a la azotea" % d.tipo)
+		if i == null or i.sitio != "azotea":
+			continue
+		for q: String in ["Ascensor", "Escaleras"]:
+			var p := punto(q)
+			if d.tipo != "edificio_e":
+				await andar(i.to_global(Vector3(1.0, 0, 3.9)), 3.0)
+			await andar(p.global_position + i.global_basis * (Vector3(.8 if q == "Escaleras" else -.8, 0, -.5) if d.tipo == "edificio_e" else Vector3(-.9, 0, .8 if q == "Escaleras" else -.8)), 3.0)
+			await esperar(.2)
+			comprobar(j.objetivo_accion == p, "%s: en la azotea se llega a «%s» (%s, a mano %s)" % [d.tipo, q, i.to_local(j.global_position), j.objetivo_accion.texto if j.objetivo_accion else "nada"])
+		UI.responder = func(_t: String, _o: Array) -> int: return 0
+		punto("Escaleras").usar()
+		await esperar(.9)
+		i = n.dentro as Interior
+		comprobar(i.sitio == "atico" and j.position.y > h + 2.0, "%s: baja por las escaleras al último piso" % d.tipo)
+		await andar(i.to_global(Vector3(i._hacia.x * 7.6, 0, -i._hacia.z * 6.15)), 4.0, false)
+		comprobar(absf(j.position.y - h) < .05 and n.dentro == i, "%s: y llega abajo andando (%.2f)" % [d.tipo, j.position.y - h])
+		punto("Bajar a la calle").usar()
+		await esperar(.9)
+		comprobar(n.dentro == null and absf(j.position.y) < .2, "%s: y a la calle" % d.tipo)
+	# la pausa también saca de cualquier interior
+	await Interior.entrar(n, n.puertas[0], "atico", n.puertas[0].portal)
+	await esperar(.5)
+	UI.alternar_pausa()
+	for b: Button in UI.pausa.find_children("*", "Button", true, false):
+		if b.text == "Salir a la calle":
+			b.pressed.emit()
+			break
+	await esperar(.9)
+	comprobar(n.dentro == null and not get_tree().paused, "desde la pausa se sale a la calle")
+
+
+## Perder el aparato no puede dejar la misión ni al jugador colgados.
+func _perdidas() -> void:
+	var j := n.jugador
+	await esperar(1.0)
+	var a := n.objetivo as Aeronave
+	await montar(a)
+	a.en_tierra = false
+	a.global_position = Vector3(380, 1.0, 100)
+	a.rapidez = 0.0
+	mando(-1)
+	await esperar(2.0)
+	mando(0)
+	comprobar(j.coche == null and j.nada, "al hundirse, el piloto queda nadando")
+	await esperar(11.0)
+	comprobar(is_instance_valid(n.objetivo) and n.objetivo is Aeronave and n.objetivo != a, "hay otro helicóptero y la misión sigue")
+	a = n.objetivo
+	j.trasladar(a.global_position + Vector3(4, 0, 0))
+	await montar(a)
+	a.en_tierra = false
+	a.global_position = Vector3(0, 1.0, 560)
+	mando(-1)
+	await esperar(2.0)
+	mando(0)
+	comprobar(j.coche == null and j.global_position.z < 502.0 and n.libre(j.global_position), "fuera del límite, lo recogen y lo dejan en un muelle %s" % j.global_position)
+	a = Aeronave.aparcar(n, "helicoptero", Vector3(-500, n.suelo(Vector3(-500, 0, 300)), 300), 0.0, Color.WHITE)
+	await esperar(.2)
+	j.coche = null
+	j.trasladar(a.global_position + Vector3(2, 0, 0))
+	await montar(a)
+	comprobar(j.coche == a and not n.libre(a.global_position), "a los mandos, en una ladera sin salida (salida %s)" % a.salida())
+	a.dano = 1.0
+	a._roto = true
+	j.bajar()
+	await esperar(.3)
+	comprobar(j.coche == null and n.libre(j.global_position), "averiado en la ladera, se puede salir %s" % j.global_position)
+
+
+## Al volante, contra el cortado: cae, se destroza y se vuelve a empezar, con otro coche.
+func _despenado() -> void:
+	var j := n.jugador
+	await esperar(.5)
+	var c: Coche = get_tree().get_nodes_in_group("mio").filter(func(x: Coche) -> bool: return not x is Barco and not x is Aeronave)[0]
+	# busca un borde de verdad por encima de la cascada
+	var p := Vector3.INF
+	var dir := Vector3.ZERO
+	for x in range(-700, -560, 4):
+		for z in range(-120, 60, 4):
+			for k in 8:
+				var d := Vector3.FORWARD.rotated(Vector3.UP, k * PI / 4)
+				var q := Vector3(x, 0, z)
+				if p == Vector3.INF and n.suelo(q) - n.suelo(q + d * 4.0) > 12.0 and absf(n.suelo(q) - n.suelo(q - d * 14.0)) < 1.5 and absf(n.suelo(q) - n.suelo(q - d * 7.0)) < 1.0:
+					p = q - d * 14.0
+					dir = d
+	comprobar(p != Vector3.INF, "hay un cortado %s" % p)
+	j.trasladar(c.global_position + c.global_basis.x * 2.0)
+	await esperar(.1)
+	j._subir_cercano()
+	comprobar(j.coche == c, "al volante")
+	c.global_position = Vector3(p.x, n.suelo(p), p.z)
+	c.rotation = Vector3(0, atan2(-dir.x, -dir.z), 0)
+	var alto := n.suelo(p)
+	var dinero := Juego.dinero
+	Juego.mover = Vector2(0, -1)
+	var cayo := false
+	var bajo := 0.0
+	for k in 900:
+		await get_tree().physics_frame
+		cayo = cayo or c.cae
+		bajo = maxf(bajo, alto - c.global_position.y)
+		if j.coche == null:
+			break
+	Juego.mover = Vector2.ZERO
+	comprobar(cayo and bajo > 10.0, "el coche cae %.1f m" % bajo)
+	await esperar(3.0)
+	if Juego.fase == "noche":
+		return
+	comprobar(j.coche == null and not Juego.bloqueado and absf(j.global_position.y) < .3 and j.figura.visible, "vuelves a empezar junto a la comisaría %s" % j.global_position)
+	comprobar(Juego.dinero < dinero, "y pagas la factura (%d €)" % (dinero - Juego.dinero))
+	comprobar(c.dano == 0.0 and not c.cae and c.global_position.distance_to(j.global_position) < 70.0 and c.ruedas[0].visible, "con un coche nuevo esperando")
+	j.trasladar(c.global_position + c.global_basis.x * 2.0)
+	await esperar(.1)
+	j._subir_cercano()
+	Juego.mover = Vector2(0, -1)
+	await esperar(1.0)
+	Juego.mover = Vector2.ZERO
+	comprobar(j.coche == c and c.rapidez > 2.0, "que se conduce")
+	j.coche.rapidez = 0.0
+	j.bajar()
+	# a pie y corriendo, también
+	j.trasladar(Vector3(p.x, 0, p.z) + dir * 6.0)
+	for k in 240:
+		j.guinada = atan2(-dir.x, -dir.z)
+		j.aguante = 1.0
+		Juego.mover = Vector2(0, -1)
+		Juego.correr_fijo = true
+		await get_tree().physics_frame
+		if j.cae:
+			break
+	Juego.mover = Vector2.ZERO
+	comprobar(j.cae, "corriendo, también se cae uno")
+	await esperar(6.0)
+	comprobar(not j.cae and not Juego.bloqueado, "y se vuelve a empezar")
+
+
+## Se ve a quien conduce, y lo que no pasa de la cintura se salta; lo alto no se atraviesa.
+func _salto() -> void:
+	var j := n.jugador
+	for x: Array in [["coche", n.centro(Ciudad.COMISARIA) + Vector3(9, 0, -23.2)]]:
+		j.trasladar(x[1] + Vector3(0, 0, 2.6))
+		await esperar(.1)
+		j._subir_cercano()
+		await esperar(.3)
+		comprobar(j.coche != null and j.figura.visible and j.figura.asiento > 0.0 and j.figura.global_position.distance_to(j.coche.global_position) < 1.5, "se le ve sentado al volante")
+		j.bajar()
+		await esperar(.3)
+		comprobar(j.coche == null and j.figura.asiento == 0.0 and j.figura.position.length() < .2, "y al bajar, de pie")
+	for t: String in ["lancha", "velero", "yate"]:
+		var b: Barco = null
+		for o: Barco in get_tree().get_nodes_in_group("barcos"):
+			if o.tipo == t and not o.policial and o.ruta.is_empty():
+				b = o
+		if b == null:
+			b = Barco.botar(n, t, Vector3(330, 0, -60), 0.0)
+			await esperar(.1)
+		j.coche = b
+		b.ocupar(j)
+		await esperar(.3)
+		comprobar(j.figura.visible and j.figura.global_position.distance_to(b.global_position) < 7.0, "se le ve a bordo: " + t)
+		j.abandonar()
+	var d: Dictionary = n.puertas.filter(func(p: Dictionary) -> bool: return p.tipo == "edificio_d")[0]
+	await Interior.entrar(n, d, "azotea", d.portal)
+	await esperar(.5)
+	var i := n.dentro as Interior
+	var lado := Vector3(4.3, 0, -6).normalized()      # perpendicular a la tubería
+	# andando despacio no la cruza
+	j.trasladar(i.to_global(Vector3(-1, 0, -.65) - lado * 1.6), i.position.y)
+	j.camina = true
+	for k in 90:
+		_hacia_local(i, lado)
+		await get_tree().physics_frame
+	var p := i.to_local(j.global_position) - Vector3(-1, 0, -.65)
+	comprobar(p.dot(lado) < -.3, "andando, la tubería para (%.2f)" % p.dot(lado))
+	Input.action_press("subir")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("subir")
+	var alto := 0.0
+	for k in 60:
+		_hacia_local(i, lado)
+		alto = maxf(alto, j.figura.position.y)
+		await get_tree().physics_frame
+	p = i.to_local(j.global_position) - Vector3(-1, 0, -.65)
+	comprobar(p.dot(lado) > .4 and alto > .6, "con SALTAR pasa por encima (%.2f, sube %.2f m)" % [p.dot(lado), alto])
+	j.camina = false
+	j.trasladar(i.to_global(Vector3(-1, 0, -.65) - lado * 1.6), i.position.y)
+	for k in 90:
+		_hacia_local(i, lado)
+		await get_tree().physics_frame
+	p = i.to_local(j.global_position) - Vector3(-1, 0, -.65)
+	comprobar(p.dot(lado) > .4, "trotando la salta solo (%.2f)" % p.dot(lado))
+	# la máquina de 1,8 m no se salta
+	j.trasladar(i.to_global(Vector3(5.2, 0, 2)), i.position.y)
+	Input.action_press("subir")
+	for k in 90:
+		_hacia_local(i, Vector3(-1, 0, 0))
+		await get_tree().physics_frame
+	Input.action_release("subir")
+	p = i.to_local(j.global_position)
+	comprobar(p.x > 4.2, "lo alto no se atraviesa (%.2f)" % p.x)
+	Juego.mover = Vector2.ZERO
+
+
+func _hacia_local(i: Node3D, d: Vector3) -> void:
+	var v := i.global_basis * d
+	n.jugador.guinada = atan2(-v.x, -v.z)
+	Juego.mover = Vector2(0, -1)

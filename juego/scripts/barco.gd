@@ -155,8 +155,7 @@ func ocupar(j: Jugador) -> void:
 
 func soltar() -> void:
 	if conductor:
-		conductor.figura.timon = Vector3.ZERO
-		conductor.figura.transform = Transform3D(Basis(Vector3.UP, conductor.figura.global_rotation.y), Vector3.ZERO)
+		_levantar(conductor.figura)
 	conductor = null
 	motor.stop()
 

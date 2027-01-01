@@ -633,8 +633,18 @@ func estrellado(metros: float) -> void:
 
 
 ## Con un aparato no importa la altura: el golpe es el golpe.
-func accidentado(_a: Aeronave, _metros: float) -> void:
+func accidentado(_a: Coche, _metros: float) -> void:
 	_al_hospital("Siniestro total.")
+
+
+## Deja un coche junto a la comisaría, en el primer hueco de la calle.
+func grua(c: Coche) -> void:
+	for k in 8:
+		var p := centro(COMISARIA) + Vector3(9 - k * 7, 0, -23.2)
+		if get_tree().get_nodes_in_group("coches").all(func(o: Node3D) -> bool: return o == c or o.global_position.distance_to(p) > 5.6):
+			c.global_position = p
+			c.rotation = Vector3(0, PI / 2, 0)
+			return
 
 
 func _al_hospital(que: String) -> void:
@@ -923,7 +933,9 @@ func _process(dt: float) -> void:
 	var pj := jugador.global_position
 	pj.y = 0.0      # desde una azotea o un local cuenta la calle de abajo
 	_atender_puertas(jugador.global_position)
-	if dentro == null:
+	if dentro == null and jugador.coche is Aeronave:
+		jugador.camara.far = [500.0, 800.0, 1100.0, 1700.0][Clima.calidad()]
+	elif dentro == null and not jugador.mira:
 		jugador.camara.far = 640.0 if absf(pj.x - 100.0) > 340.0 and Clima.calidad() > 0 else 330.0
 	for n in peatones:
 		if is_instance_valid(n) and not n.muerto and not n.huye and not n.mente.ocupado() and n.global_position.distance_to(pj) > LEJOS:

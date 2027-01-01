@@ -48,6 +48,8 @@ var _pendiente := 0.0
 var _turno := 0
 var _postura := false
 var _brazos := 0.0
+var asiento := 0.0               ## Altura de la cadera sobre el piso del vehículo, si va sentado.
+var salto := 0.0                 ## Encoge las piernas para pasar por encima de algo.
 var guardia := 0.0               ## Puños en alto; 1 = cubierto del todo.
 var impacto := 0.0               ## Acaba de recibir un golpe: se va apagando.
 var vertigo := 0.0               ## Pierde el equilibrio (hasta 1) o cae al vacío (más de 1).
@@ -340,6 +342,20 @@ func animar(dt: float, vel: float) -> void:
 			_girar(l + " Foot", X, b)
 		_girar("Spine", X, -agachado * .45)
 		_girar("Neck", X, agachado * .35)
+	if asiento > 0.0:
+		var c: int = h["Pelvis"]
+		esq.set_bone_pose_position(c, esq.get_bone_pose_position(c) - Vector3(0, CADERA - asiento, 0))
+		_girar("Spine", X, .12)
+		_girar("Neck", X, -.1)
+		for l: String in ["L", "R"]:
+			pie(l, Vector3(-.13 if l == "L" else .13, .10, -.60), .35)
+	if salto > .01:
+		for l: String in ["L", "R"]:
+			_girar(l + " Thigh", X, salto * (1.5 if l == "L" else 1.1))
+			_girar(l + " Calf", X, -salto * (1.5 if l == "L" else 1.9))
+			_girar(l + " UpperArm", X, salto * (1.1 if l == "R" else .5))
+			_girar(l + " Forearm", X, salto * .7)
+		_girar("Spine", X, -salto * .25)
 	_mirada = move_toward(_mirada, clampf(mirada, -1.15, 1.15), dt * 3.0)
 	if absf(_mirada) > .02:
 		_girar("Neck", Vector3.UP, _mirada * .4)

@@ -9,6 +9,7 @@ const TIPOS := {
 	"helicoptero": [42.0, 9.0, 0.0, 9.0, 1.25, Vector3(-.3, .72, -.75), 14.0, 4.6, [[Vector3(0, 1.45, -.2), Vector3(2.1, 2.8, 4.8)], [Vector3(0, 1.9, 4.0), Vector3(.5, 1.0, 4.0)], [Vector3(0, 2.95, 0), Vector3(7.0, .25, 7.0)]]],
 	"avion": [88.0, 7.0, 42.0, 11.0, .36, Vector3(-.5, 2.4, -16.1), 46.0, 20.5, [[Vector3(0, 3.5, 0), Vector3(3.8, 3.9, 36.0)], [Vector3(0, 2.9, 0), Vector3(31.0, .8, 7.0)]]],
 }
+const ASIENTO := {"avioneta": Vector3(-.26, .89, -.2), "helicoptero": Vector3(-.36, .78, -.62)}
 const NOMBRES := {"avioneta": "la avioneta", "helicoptero": "el helicóptero", "avion": "el avión"}
 
 var tipo := "avioneta"
@@ -43,6 +44,11 @@ static func aparcar(n: Nivel, t: String, pos: Vector3, giro: float, pintura: Col
 	a.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	a.modelo = Recursos.modelo(t, {"pintura": pintura})
 	a.add_child(a.modelo)
+	if t != "avion":
+		for m: MeshInstance3D in a.modelo.find_children("*", "MeshInstance3D", true, false):
+			for k in m.mesh.get_surface_count():
+				if m.mesh.surface_get_material(k).resource_name == "cristal":
+					m.set_surface_override_material(k, Recursos.luna())
 	for r: String in ["Helice", "Rotor", "RotorCola"]:
 		var x := a.modelo.find_child(r, true, false)
 		if x:
@@ -126,8 +132,17 @@ func salida() -> Vector3:
 	return Vector3.INF
 
 
+func sentar(f: Figura) -> void:
+	if tipo == "avion":
+		return
+	f.global_transform = modelo.global_transform * Transform3D(Basis(), ASIENTO[tipo])
+	f.asiento = .36
+	f.timon = Vector3(0, .62, -.42)
+
+
 func ocupar(j: Jugador) -> void:
 	conductor = j
+	j.figura.visible = tipo != "avion"
 	collision_mask = 1 | 2 | 8 | 32
 	rapidez = 0.0
 	vy = 0.0
@@ -163,6 +178,7 @@ func ocupar(j: Jugador) -> void:
 func soltar() -> void:
 	if conductor:
 		conductor.camara.far = 330.0
+		_levantar(conductor.figura)
 	conductor = null
 	if marca:
 		marca.visible = false
@@ -370,11 +386,17 @@ func _tocar(antes: Vector3) -> void:
 		if n.y > .7:
 			if antes.y <= 0.0 and not en_tierra:
 				if tipo == "helicoptero" and -antes.y < 7.5 and absf(rapidez) < 9.0:
-					en_tierra = true
 					vy = 0.0
 					_deriva = Vector3.ZERO
 					rapidez = 0.0
 					_buscar_tejado()
+					if tejado.is_empty() and global_position.y - _superficie(global_position) > 1.5:
+						vy = 2.0
+						if Time.get_ticks_msec() > _rechazo:
+							_rechazo = Time.get_ticks_msec() + 2500
+							UI.aviso("En este tejado no puedes posarte.", true)
+						continue
+					en_tierra = true
 					Sonido.tocar("rueda_pista", -12.0, .6)
 				else:
 					_golpe(k.get_position(), maxf(-antes.y, absf(rapidez) * .5))
@@ -459,8 +481,17 @@ func _al_agua() -> void:
 	Sonido.tocar("splash", 2.0)
 	UI.aviso("Al agua. El aparato se hunde: nada hasta la orilla.", true)
 	var p := global_position
+	var q := Vector3(p.x, -2.0, p.z) + global_basis.x * 3.0
+	# los aparatos cruzan el límite invisible del mapa, pero a nado no se puede volver a entrar
+	if q.z < -256.0 or q.z > 502.0 or q.x > 998.0 or q.x < -698.0 or (q.x < -255.0 and absf(q.z) > 256.0):
+		var e: Vector3 = Costa.ESCALAS[0][0]
+		for x: Array in Costa.ESCALAS:
+			if (x[0] as Vector3).distance_squared_to(q) < e.distance_squared_to(q):
+				e = x[0]
+		q = Vector3(e.x, 0, e.z)
+		UI.aviso("Al agua. Una barca te recoge y te deja en el muelle.", true)
 	j.abandonar()
-	j.trasladar(Vector3(p.x, -2.0, p.z) + global_basis.x * 3.0)
+	j.trasladar(q)
 	_hundir()
 
 
@@ -468,12 +499,17 @@ func _hundir() -> void:
 	en_tierra = true
 	vueltas = 0.0
 	remove_from_group("coches")
+	remove_from_group("aeronaves")
+	motor.stop()
 	collision_layer = 0
 	set_physics_process(false)
 	var w := create_tween().set_parallel()
 	w.tween_property(self, "position:y", -9.0, 9.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	w.tween_property(modelo, "rotation:x", -.5, 6.0)
 	w.chain().tween_callback(queue_free)
+
+
+var _rechazo := 0
 
 
 func _buscar_tejado() -> void:
@@ -504,7 +540,9 @@ func _estrellarse() -> void:
 	_bola_de_fuego()
 	modelo.visible = false
 	collision_layer = 0
+	motor.stop()
 	remove_from_group("coches")
+	remove_from_group("aeronaves")
 	set_physics_process(false)
 	if j:
 		j.abandonar()
@@ -519,44 +557,6 @@ func _estrellarse() -> void:
 			nivel.accidentado(self, metros)
 	await get_tree().create_timer(6.0).timeout
 	queue_free()
-
-
-func _bola_de_fuego() -> void:
-	if UI.automatico and DisplayServer.get_name() == "headless":
-		return
-	for q: Array in [[Color(1, .55, .12), 26, 1.0, 9.0, 3.2], [Color(.06, .055, .05), 30, 4.5, 4.5, 5.5]]:
-		var p := CPUParticles3D.new()
-		var b := QuadMesh.new()
-		b.size = Vector2.ONE * q[4]
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		m.billboard_keep_scale = true
-		m.vertex_color_use_as_albedo = true
-		m.albedo_texture = Recursos.mancha()
-		if q[0].r > .5:
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		b.material = m
-		p.mesh = b
-		p.amount = q[1]
-		p.lifetime = q[2]
-		p.one_shot = true
-		p.explosiveness = .9
-		p.direction = Vector3.UP
-		p.spread = 80.0
-		p.gravity = Vector3(0, 1.5, 0)
-		p.initial_velocity_min = q[3] * .3
-		p.initial_velocity_max = q[3]
-		p.damping_min = 3.0
-		p.damping_max = 5.0
-		var g := Gradient.new()
-		g.colors = PackedColorArray([Color(q[0], .0), Color(q[0], .9), Color(q[0], 0)])
-		g.offsets = PackedFloat32Array([0, .08, 1])
-		p.color_ramp = g
-		p.position = Vector3(0, 1.5, 0)
-		add_child(p)
-		p.emitting = true
 
 
 func _actitud(dt: float) -> void:

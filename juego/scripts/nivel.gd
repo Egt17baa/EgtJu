@@ -164,9 +164,9 @@ func libre(p: Vector3) -> bool:
 	return rejilla.is_in_boundsv(c) and not rejilla.is_point_solid(c)
 
 
-func celda_libre(p: Vector3) -> Vector2i:
+func celda_libre(p: Vector3, lejos := 6) -> Vector2i:
 	var c := celda(p)
-	for r in 6:
+	for r in lejos:
 		for x in range(-r, r + 1):
 			for z in range(-r, r + 1):
 				var q := c + Vector2i(x, z)
@@ -295,7 +295,7 @@ func estrellado(_metros: float) -> void:
 
 
 ## Se ha estrellado a los mandos de un aparato.
-func accidentado(_a: Aeronave, metros: float) -> void:
+func accidentado(_a: Coche, metros: float) -> void:
 	estrellado(metros)
 
 

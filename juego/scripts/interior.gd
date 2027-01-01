@@ -24,10 +24,11 @@ var _lejos := 330.0
 var _apoyo := 0.0               ## Segundos empujando contra el pretil.
 var _llevaba := 0.0             ## Velocidad con la que llegaba.
 var _avisado := false
+var andando := false            ## Ha llegado por las escaleras.
 
 
 ## [param junto_a]: sitio de la azotea donde se aparece, si no se sube en ascensor.
-static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_a := Vector3.INF) -> void:
+static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_a := Vector3.INF, a_pie := false) -> void:
 	if n.perseguido() or n.alerta_maxima() > .6:
 		UI.aviso("Te están viendo. Despístalos antes de entrar.", true)
 		return
@@ -48,6 +49,7 @@ static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_
 	i.dato = d
 	i.sitio = que
 	i.fuera = calle
+	i.andando = a_pie
 	n.dentro = i
 	n.add_child(i)
 	i._montar()
@@ -57,9 +59,9 @@ static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_
 	await UI.fundir(0.0, .35)
 
 
-func salir(otro := "") -> void:
+func salir(otro := "", a_pie := false) -> void:
 	if otro != "":
-		entrar(nivel, dato, otro, fuera)
+		entrar(nivel, dato, otro, fuera, Vector3.INF, a_pie)
 		return
 	Juego.bloqueado = true
 	await UI.fundir(1.0, .25)
@@ -140,6 +142,35 @@ func _mueble(nombre: String, p: Vector3, giro := 0.0, tam := Vector3.ZERO, escal
 		var t := Vector3(tam.z, tam.y, tam.x) if absf(sin(giro)) > .7 else tam
 		_pared(p + Vector3(0, tam.y / 2, 0), t, null, trastos)
 	return m
+
+
+## El marco es un escaneo sin lienzo: se le pone un paisaje y se quita el cristal, que salía negro.
+func _cuadro(p: Vector3, giro: float) -> void:
+	var m := _mueble("cuadro_pared", p, giro, Vector3.ZERO, 1.5)
+	for x: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		for k in x.mesh.get_surface_count():
+			var nom := x.mesh.surface_get_material(k).resource_name
+			x.set_surface_override_material(k, Recursos.color(Color(.3, .19, .1), .5))
+			if nom.ends_with("glass"):
+				x.visible = x.mesh.get_surface_count() > 1
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, .42, .5, .53, .7, 1.0])
+	g.colors = PackedColorArray([Color(.36, .5, .66), Color(.9, .74, .55), Color(.95, .6, .35), Color(.2, .3, .38), Color(.14, .24, .3), Color(.4, .34, .22)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 8
+	t.height = 128
+	t.fill_to = Vector2(.12, 1)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = t
+	mat.roughness = .8
+	var q := QuadMesh.new()
+	q.size = Vector2(.52, .77)
+	q.material = mat
+	var l := MeshInstance3D.new()
+	l.mesh = q
+	l.position = Vector3(0, .42, .012)
+	m.add_child(l)
 
 
 func _luz(p: Vector3, c: Color, fuerza: float, alcance := 9.0) -> void:
@@ -286,17 +317,63 @@ func _local() -> void:
 	venta.condicion = func() -> bool: return is_instance_valid(dependiente) and dependiente.ko <= 0.0 and not dependiente.pelea and not dependiente.mente.ocupado()
 	venta.usado.connect(_vender)
 	add_child(venta)
-	_puerta("Salir a la calle", Vector3(0, 0, FONDO / 2 - .7), salir)
+	_punto_salida("Salir a la calle", Vector3(0, 0, FONDO / 2 - .9), salir)
 	nivel.jugador.trasladar(global_position + Vector3(0, 0, FONDO / 2 - 1.3), HONDO, 0.0)
 	Sonido.tocar("campanilla", -6.0)
 
 
-func _puerta(texto: String, p: Vector3, que: Callable) -> Punto:
-	var q := Punto.crear(texto, 1.5, 0.0, Color.TRANSPARENT)
+## Una salida que no se pueda pasar por alto: puerta, rótulo encendido y luz en el suelo. [param p] está en la pared y [param cara] es hacia dónde mira.
+func _salida(rotulo: String, texto: String, p: Vector3, cara: Vector3, que: Callable, ascensor := false) -> Punto:
+	_hoja(rotulo, p, cara, ascensor)
+	return _punto_salida(texto, p + cara * .8, que)
+
+
+func _punto_salida(texto: String, p: Vector3, que: Callable) -> Punto:
+	var q := Punto.crear(texto, 1.9, 0.0, Color(.15, .9, .45))
+	(q.haz.mesh as CylinderMesh).height = 2.4
+	q.haz.position.y = 1.2
+	q.haz.scale = Vector3(.7, 1, .7)
 	q.position = p
 	q.usado.connect(que)
 	add_child(q)
 	return q
+
+
+func _hoja(rotulo: String, p: Vector3, cara: Vector3, ascensor := false, escala := 1.0) -> void:
+	var n := Node3D.new()
+	n.position = p
+	n.rotation.y = atan2(cara.x, cara.z)
+	n.scale = Vector3.ONE * escala
+	add_child(n)
+	var marco := Recursos.color(Color(.1, .1, .11), .4)
+	var hoja := Recursos.color(Color(.62, .64, .67), .32) if ascensor else Recursos.color(Color(.12, .3, .22), .55)
+	var piezas := [[Vector3(0, 1.08, .02), Vector3(1.24, 2.16, .1), marco]]
+	if ascensor:
+		piezas += [[Vector3(-.265, 1.03, .07), Vector3(.52, 2.06, .05), hoja], [Vector3(.265, 1.03, .07), Vector3(.52, 2.06, .05), hoja], [Vector3(.78, 1.15, .03), Vector3(.13, .24, .05), marco], [Vector3(.78, 1.18, .06), Vector3(.05, .05, .03), Recursos.brillo(Color(1, .75, .25), 1.5)]]
+	else:
+		piezas += [[Vector3(0, 1.03, .07), Vector3(1.04, 2.06, .05), hoja], [Vector3(0, 1.02, .13), Vector3(.84, .07, .06), Recursos.color(Color(.7, .1, .08), .5)]]
+	for k: Array in piezas:
+		var m := MeshInstance3D.new()
+		m.mesh = Recursos.malla_caja(k[1], k[2])
+		m.position = k[0]
+		n.add_child(m)
+	_rotulo(rotulo, p + Vector3(0, 2.36 * escala, 0) + cara * .02, cara, escala)
+
+
+func _rotulo(texto: String, p: Vector3, cara: Vector3, escala := 1.0) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = Recursos.malla_caja(Vector3(1.4, .32, .08), Recursos.brillo(Color(.02, .42, .2), .9))
+	m.position = p + cara * .04
+	m.rotation.y = atan2(cara.x, cara.z)
+	m.scale = Vector3.ONE * escala
+	add_child(m)
+	var l := Label3D.new()
+	l.text = texto
+	l.font_size = 64
+	l.pixel_size = .0034
+	l.outline_size = 0
+	l.position.z = .05
+	m.add_child(l)
 
 
 func _mostrador(c: Vector3, largo: float, mat: Material, de_lado := false) -> void:
@@ -426,21 +503,39 @@ func _azotea() -> void:
 	_pared(Vector3(-3.6, 1.3, 3.6), Vector3(2.7, 2.6, 2.7))
 	if dato.tipo in ["edificio_a", "edificio_b", "edificio_f"]:
 		_pared(Vector3(4, 1.6, -4), Vector3(2.6, 3.2, 2.6), null, trastos)
-	_pared(Vector3(3, .6, 2), Vector3(1.8, 1.2, 1.4), null, trastos)
-	_puerta("Bajar en ascensor", Vector3(-1.5, 0, 3.6), _ascensor)
+	_pared(Vector3(3, .9, 2), Vector3(2.4, 1.8, 2.4), null, trastos)
+	_pared(Vector3(-4, .7, -3.6), Vector3(1.6, 1.4, 1.6), null, trastos)
+	_pared(Vector3(5.5, .9, -5.3), Vector3(.3, 1.8, .9), null, trastos)
+	var tubo := CollisionShape3D.new()      # la tubería entre las dos máquinas: se salta
+	var bt := BoxShape3D.new()
+	bt.size = Vector3(7.4, .68, .36)
+	tubo.shape = bt
+	tubo.position = Vector3(-1, .34, -.65)
+	tubo.rotation.y = -atan2(4.3, 6.0)
+	trastos.add_child(tubo)
+	var torre: bool = dato.tipo == "edificio_e"      # aquí la caseta queda dentro del remate: las puertas van en su cara
+	if torre:
+		_pared(Vector3(0, 4, 0), Vector3(9, 8, 9))
+	var pa := Vector3(-1.0, 0, 4.52) if torre else Vector3(-2.04, 0, 2.85)
+	var pe := Vector3(1.0, 0, 4.52) if torre else Vector3(-2.04, 0, 4.4)
+	var cara := Vector3(0, 0, 1) if torre else Vector3(1, 0, 0)
+	_salida("ASCENSOR", "Ascensor", pa, cara, _ascensor, true)
+	_salida("ESCALERAS", "Escaleras", pe, cara, _escaleras)
 	_mueble("prismaticos", Vector3(0, 1.0, -6.95), 0.0, Vector3.ZERO, 1.4)
 	var mira := Punto.crear("Otear la ciudad", 1.8, 0.0, Color.TRANSPARENT)
 	mira.position = Vector3(0, 0, -6.2)
 	mira.usado.connect(_otear)
 	add_child(mira)
 	var j := nivel.jugador
-	j.trasladar(to_global(Vector3(-1.0, 0, 3.0)), h, rotation.y)
+	j.trasladar(to_global((pe if andando else pa) + cara * 1.3), h, rotation.y + (PI if torre else -PI / 2))
 	j.camara.far = 900.0 if Clima.calidad() > 0 else 500.0
 	Sonido.tocar("ascensor", -6.0)
 
 
 ## El pretil llega a la cintura: andando o agachado no pasa nada, trotando contra él se pierde el equilibrio y corriendo se salta por encima.
 func _physics_process(dt: float) -> void:
+	if sitio == "atico" and is_instance_valid(nivel.jugador):
+		_peldanos()
 	if sitio != "azotea" or not is_instance_valid(nivel.jugador):
 		return
 	var j := nivel.jugador
@@ -495,6 +590,77 @@ func _ascensor() -> void:
 	salir("" if r == 0 else ("atico" if sitio == "azotea" else "azotea"))
 
 
+func _escaleras() -> void:
+	var r := await UI.elegir("Escaleras", ["Bajar al último piso", "Bajar a la calle", "Quedarse"])
+	if not is_inside_tree() or r == 2:
+		return
+	_a_pie("atico" if r == 0 else "")
+
+
+func _a_pie(otro: String) -> void:
+	var t := nivel.create_tween()
+	for k in 4:
+		t.tween_callback(Sonido.tocar.bind("paso", -4.0, .9 + .1 * (k % 2)))
+		t.tween_interval(.16)
+	salir(otro, true)
+
+
+const PIE := 5.0                ## La escalera del último piso arranca aquí, junto al ventanal…
+const ALTA := 1.0               ## …y llega aquí al rellano de la puerta de la azotea.
+const SUBE := 2.3
+var _hacia := Vector3.ONE
+
+
+func _altura_escalera(p: Vector3) -> float:
+	var u := p.x * _hacia.x
+	if -p.z * _hacia.z < 5.3 or u < -.2:
+		return 0.0
+	return clampf((PIE - u) / (PIE - ALTA), 0.0, 1.0) * SUBE
+
+
+## La altura del jugador sigue los peldaños; al llegar a la puerta de arriba, sale a la azotea.
+func _peldanos() -> void:
+	var j := nivel.jugador
+	if Juego.bloqueado or j.cae or is_nan(j.piso):
+		return
+	var p := to_local(j.global_position)
+	j.piso = position.y + _altura_escalera(p)
+	if j.piso > position.y + SUBE - .01 and p.x * _hacia.x < .45:
+		_a_pie("azotea")
+
+
+func _escalera(blanco: Material) -> void:
+	var s := _hacia.x
+	var z := -_hacia.z
+	var madera := Recursos.tex(Color(.3, .2, .13), "madera", 1.5)
+	var hierro := Recursos.color(Color(.08, .08, .09), .4)
+	for k in 14:
+		var alto := SUBE * (k + 1) / 15.0
+		_caja(Vector3(s * (PIE - (k + .5) * (PIE - ALTA) / 14.0), alto / 2, z * 6.15), Vector3((PIE - ALTA) / 14.0, alto, 1.6), madera)
+	_caja(Vector3(s * .45, SUBE / 2, z * 6.15), Vector3(1.1, SUBE, 1.6), madera)
+	_pared(Vector3(s * 2.3, 1.6, z * 5.3), Vector3(4.8, 3.2, .1), null, trastos)
+	_pared(Vector3(s * -.15, 2.14, z * 6.15), Vector3(.1, 4.28, 1.8), blanco)
+	# barandilla
+	var largo := Vector2(PIE - ALTA, SUBE).length()
+	var b := _caja(Vector3(s * (PIE + ALTA) / 2, SUBE / 2 + .95, z * 5.36), Vector3(largo, .06, .06), hierro)
+	b.rotation.z = -s * atan2(SUBE, PIE - ALTA)
+	for k in 7:
+		var u := PIE - .15 - k * .62
+		_caja(Vector3(s * u, (PIE - u) / (PIE - ALTA) * SUBE + .47, z * 5.36), Vector3(.03, .95, .03), hierro)
+	# el hueco del techo
+	_pared(Vector3(0, 3.3, -z * .95), Vector3(14.2, .2, 12.3), blanco)
+	_pared(Vector3(s * 5.35, 3.3, z * 6.15), Vector3(3.5, .2, 1.9), blanco)
+	_pared(Vector3(s * -3.65, 3.3, z * 6.15), Vector3(6.9, .2, 1.9), blanco)
+	_pared(Vector3(s * 1.75, 3.79, z * 5.15), Vector3(3.9, 1.0, .1), blanco)
+	_pared(Vector3(s * 1.75, 3.74, z * 7.0), Vector3(3.9, 1.1, .2), blanco)
+	_pared(Vector3(s * 3.65, 3.79, z * 6.15), Vector3(.1, 1.0, 1.9), blanco)
+	_pared(Vector3(s * 1.75, 4.27, z * 6.15), Vector3(3.9, .05, 1.9), blanco)
+	_hoja("AZOTEA", Vector3(s * -.09, SUBE, z * 6.15), Vector3(s, 0, 0), false, .76)
+	_luz(Vector3(s * 1.4, 4.0, z * 6.15), Color(1, .9, .74), 1.0, 5.0)
+	_rotulo("AZOTEA", Vector3(s * (PIE + .9), 2.36, z * 6.88), Vector3(0, 0, -z))
+	_punto_salida("Subir a la azotea", Vector3(s * (PIE + .9), 0, z * 6.1), _a_pie.bind("azotea"))
+
+
 ## Último piso, a su altura real: por los ventanales se ve la ciudad.
 func _atico() -> void:
 	var h := cubierta(dato) - 4.3
@@ -503,7 +669,8 @@ func _atico() -> void:
 	var hacia := Vector3(signf(dato.q.x - dato.c.x), 0, signf(dato.q.z - dato.c.z))
 	var blanco := Recursos.tex(Color(.72, .69, .63), "revoco", 2.0)
 	_pared(Vector3(0, -.1, 0), Vector3(14.2, .2, 14.2), Recursos.tex(Color(.34, .23, .15), "tarima", 2.0))
-	_pared(Vector3(0, 3.3, 0), Vector3(14.2, .2, 14.2), blanco)
+	_hacia = hacia
+	_escalera(blanco)
 	_pared(Vector3(-hacia.x * 7.0, 1.6, 0), Vector3(.2, 3.2, 14.2), blanco)
 	_pared(Vector3(0, 1.6, -hacia.z * 7.0), Vector3(14.2, 3.2, .2), blanco)
 	var marco := Recursos.color(Color(.06, .06, .065), .4)
@@ -522,16 +689,20 @@ func _atico() -> void:
 	_mueble("libreria", Vector3(a.x * 6.5, 0, a.z * 2.1), -a.x * PI / 2, Vector3(1.4, 2.0, .6))
 	_mueble("tele", Vector3(a.x * 6.3, .8, a.z * -.4), -a.x * PI / 2)
 	_pared(Vector3(a.x * 6.4, .4, a.z * -.4), Vector3(.6, .8, 1.4), Recursos.tex(Color(.26, .16, .09), "madera", 1.5), trastos)
-	_mueble("cuadro_pared", Vector3(a.x * 2.5, 1.5, a.z * 6.86), 0.0 if a.z < 0 else PI, Vector3.ZERO, 1.5)
+	_cuadro(Vector3(a.x * 2.2, 1.3, a.z * 6.86), 0.0 if a.z < 0 else PI)
 	_mueble("maceta", Vector3(hacia.x * 5.8, 0, hacia.z * 5.8), 0.0, Vector3(.5, 1, .5))
 	_mueble("mesa", Vector3(hacia.x * 3.6, 0, a.z * 2.6), 0.0, Vector3(1.2, 1, 1.2))
 	for g: float in [0.3, 2.3, 4.4]:
 		_mueble("silla", Vector3(hacia.x * 3.6, 0, a.z * 2.6) + Vector3(0, 0, 1.15).rotated(Vector3.UP, g), g, Vector3(.42, .9, .42))
 	_mueble("lampara_casa", Vector3(0, 3.2 - .3, a.z * 2.0))
 	_luz(Vector3(a.x * 2.0, 2.7, a.z * 2.5), Color(1, .84, .62), 1.8 if nivel.noche else .8, 10.0)
-	_puerta("Ascensor", Vector3(a.x * 5.8, 0, a.z * 5.8), _ascensor)
+	_salida("ASCENSOR", "Ascensor", Vector3(a.x * 6.88, 0, a.z * 5.7), hacia * Vector3(1, 0, 0), _ascensor, true)
+	_salida("ESCALERAS", "Bajar a la calle por las escaleras", Vector3(a.x * 4.3, 0, a.z * 6.88), hacia * Vector3(0, 0, 1), _a_pie.bind(""))
 	var j := nivel.jugador
-	j.trasladar(global_position + Vector3(a.x * 4.9, 0, a.z * 4.9), h, atan2(-hacia.x, -hacia.z))
+	if andando:
+		j.trasladar(global_position + Vector3(hacia.x * ALTA, 0, a.z * 6.15), h + SUBE, -hacia.x * PI / 2)
+	else:
+		j.trasladar(global_position + Vector3(a.x * 5.4, 0, a.z * 5.2), h, atan2(-hacia.x, -hacia.z))
 	j.camara.far = 900.0 if Clima.calidad() > 0 else 500.0
 	if nivel.noche:
 		var q := Punto.crear("Registrar los cajones", 1.9, 3.5, Color(1, .6, .2))

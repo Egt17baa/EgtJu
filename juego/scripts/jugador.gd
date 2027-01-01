@@ -40,6 +40,13 @@ var _t_herido := 9.0
 var _combo := 0
 var _pega_a: Npc
 var cae := false                ## Se precipita desde una azotea.
+var _far := 330.0
+var salto := 0.0                ## Segundos que le quedan en el aire.
+var _salto_t := 1.0
+var _salto_de := Vector3.ZERO
+var _salto_a := Vector3.INF     ## Dónde cae al otro lado de un obstáculo.
+var _salto_alto := .5
+var _topa := 0.0
 var mira := false               ## Mirando por los prismáticos.
 var linterna := false
 var cuchillo := false
@@ -89,6 +96,8 @@ func trasladar(p: Vector3, altura := NAN, giro := NAN) -> void:
 	piso = altura
 	nada = false
 	velocity = Vector3.ZERO
+	salto = 0.0
+	figura.salto = 0.0
 	global_position = Vector3(p.x, altura if not is_nan(altura) else p.y, p.z)
 	global_position.y = altura if not is_nan(altura) else nivel.suelo(global_position)
 	if global_position.y < -1.05 and is_nan(altura):
@@ -128,7 +137,9 @@ func mirar_lejos(si: bool) -> void:
 	mira = si
 	figura.visible = not si
 	camara.fov = 10.0 if si else 68.0
-	camara.far = 700.0 if si else 330.0
+	if si:
+		_far = camara.far
+	camara.far = maxf(700.0, _far) if si else _far
 	cabeceo = -.03 if si else -.28
 	if not si:
 		brazo.spring_length = 1.0
@@ -191,6 +202,11 @@ func _utiles(dt: float) -> void:
 ## Por un cortado no se sube ni se baja andando: resbala de lado.
 func _frenar_cuesta() -> void:
 	if global_position.x > -256.0 or not is_nan(piso) or velocity.length() < .05:
+		return
+	# a la carrera no da tiempo a frenar: se va abajo
+	var v := Vector3(velocity.x, 0, velocity.z)
+	if v.length() > 5.0 and nivel.suelo(global_position) - nivel.suelo(global_position + v.normalized() * 2.4) > 5.0:
+		precipitarse(v.normalized())
 		return
 	velocity = nivel.ladera(global_position, velocity, .55, 1.15)
 
@@ -356,11 +372,21 @@ func _andar(dt: float) -> void:
 	elif position.y < -.45:      # con el agua por las rodillas o la cintura
 		v *= lerpf(.8, .4, clampf((-position.y - .45) / .6, 0.0, 1.0))
 	ruido = 0.0 if e.length() < .2 or agachado else (6.0 if corre else (0.0 if despacio else 2.4))
+	if Input.is_action_just_pressed("subir") and salto <= 0.0:
+		saltar(dir if e.length() > .2 else -figura.global_basis.z, false)
+	if salto > 0.0:
+		_en_el_aire(dt, dir * v)
+		return
 	velocity = _colocarse(dt) if trabajo else velocity.move_toward(dir * v, dt * 34.0)
 	_frenar_cuesta()
 	move_and_slide()
 	_asentar(dt)
 	var r := velocity.length()
+	# al trote o corriendo, lo que no pasa de la cintura se salta solo
+	_topa = _topa + dt if e.length() > .55 and not camina and not agachado and get_real_velocity().length() < v * .45 and (nivel.get("dentro") == null or nivel.get("dentro").sitio == "azotea") else 0.0
+	if _topa > .1:
+		_topa = 0.0
+		saltar(dir, true)
 	if r > 0.3 and trabajo == null:
 		figura.rotation.y = lerp_angle(figura.rotation.y, atan2(-velocity.x, -velocity.z), minf(dt * 11.0, 1.0))
 		paso += r * dt
@@ -373,6 +399,78 @@ func _andar(dt: float) -> void:
 	figura.agachado = move_toward(figura.agachado, 1.0 if agachado and trabajo == null else 0.0, dt * 5.0)
 	figura.cargando = carga != null
 	figura.animar(dt, r)
+
+
+## Salta hacia [param dir]. Si hay algo bajo delante, pasa al otro lado; si [param solo_si_hay], sin obstáculo no hace nada.
+func saltar(dir: Vector3, solo_si_hay: bool) -> bool:
+	if carga or trabajo or nada or cae or cubierto or position.y < -.45 and is_nan(piso):
+		return false
+	dir.y = 0.0
+	dir = dir.normalized()
+	var mundo := get_world_3d().direct_space_state
+	var o := global_position
+	var capas := 1 | 2 | 8 | 16
+	var q := PhysicsRayQueryParameters3D.create(o + Vector3.UP * .28, o + Vector3.UP * .28 + dir * 1.25, capas, [get_rid()])
+	var da := mundo.intersect_ray(q)
+	_salto_a = Vector3.INF
+	_salto_alto = .55
+	_salto_t = .55
+	if not da.is_empty():
+		var lejos: float = o.distance_to(Vector3(da.position.x, o.y, da.position.z))
+		var forma_q := PhysicsShapeQueryParameters3D.new()
+		forma_q.shape = forma.shape
+		forma_q.collision_mask = capas
+		forma_q.exclude = [get_rid()]
+		for k in range(4, 15):
+			var p := o + dir * (lejos + k * .2)
+			p.y = o.y if not is_nan(piso) else nivel.suelo(p)
+			if absf(p.y - o.y) > .6:
+				break
+			# nada a la altura del pecho en todo el recorrido
+			if not mundo.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3.UP * 1.1, Vector3(p.x, o.y + 1.1, p.z), capas, [get_rid()])).is_empty():
+				break
+			forma_q.transform = Transform3D(Basis(), p + forma.position + Vector3.UP * .06)
+			if mundo.intersect_shape(forma_q, 1).is_empty():
+				_salto_a = p
+				break
+		if _salto_a != Vector3.INF:
+			_salto_alto = .95
+			_salto_t = clampf(o.distance_to(_salto_a) / 4.2, .5, .8)
+	if _salto_a == Vector3.INF and solo_si_hay:
+		return false
+	salto = _salto_t
+	_salto_de = o
+	agachado = false
+	aguante = maxf(aguante - .06, 0.0)
+	figura.rotation.y = atan2(-dir.x, -dir.z)
+	Sonido.tocar("paso", -4.0, 1.25)
+	return true
+
+
+func _en_el_aire(dt: float, quiere: Vector3) -> void:
+	salto = maxf(salto - dt, 0.0)
+	var w := 1.0 - salto / _salto_t
+	if _salto_a != Vector3.INF:
+		var p := _salto_de.lerp(_salto_a, w)
+		global_position = Vector3(p.x, global_position.y, p.z)
+		velocity = (_salto_a - _salto_de) / _salto_t
+	else:
+		velocity = velocity.move_toward(quiere, dt * 6.0)
+		_frenar_cuesta()
+		if cae:
+			salto = 0.0
+			figura.salto = 0.0
+			return
+		move_and_slide()
+	_asentar(dt)
+	var alto := sin(PI * w)
+	figura.position.y = (nivel.altura(global_position) if is_nan(piso) else 0.0) + alto * _salto_alto
+	figura.salto = alto
+	figura.cargando = false
+	figura.animar(dt, 2.5)
+	if salto <= 0.0:
+		figura.salto = 0.0
+		Sonido.tocar("paso", -2.0, .8)
 
 
 ## Rival con ganas de pelea al alcance de la vista.
@@ -606,7 +704,7 @@ func coche_cercano() -> Coche:
 	var dist := 1.0
 	for c: Coche in get_tree().get_nodes_in_group("coches"):
 		var d := c.global_position.distance_to(global_position) / c.alcance
-		if d < dist and not c.persigue and c.conductor == null and absf(c.rapidez) < 5.0 and c.visible:
+		if d < dist and absf(c.global_position.y - global_position.y) < 2.6 and not c.persigue and c.conductor == null and absf(c.rapidez) < 5.0 and c.visible:
 			mejor = c
 			dist = d
 	return mejor
@@ -618,21 +716,25 @@ func _subir_cercano() -> void:
 		return
 	if not nivel.puede_subir(c):
 		return
+	if mira:
+		mirar_lejos(false)
 	if c.con_gente():
 		nivel.desalojar(c)
 	if c is Aeronave and nivel is Ciudad and nivel.dentro:
 		Interior.despegar(nivel)
 	coche = c
 	agachado = false
-	c.ocupar(self)
+	salto = 0.0
+	figura.salto = 0.0
 	forma.disabled = true
 	figura.visible = false
+	c.ocupar(self)      # después: cada vehículo decide si se ve a quien lo lleva
 	guinada = c.rotation.y
 	brazo.add_excluded_object(c.get_rid())
 
 
 func bajar() -> void:
-	if coche == null or absf(coche.rapidez) > 6.0:
+	if coche == null or coche.cae or absf(coche.rapidez) > 6.0:
 		return
 	var c := coche
 	if c is Aeronave:
@@ -644,8 +746,14 @@ func bajar() -> void:
 			return
 	var p := c.salida()
 	if p == Vector3.INF:
-		UI.aviso("Aquí no puedes abrir la puerta.")
-		return
+		if not (c is Aeronave and c.dano >= 1.0):
+			UI.aviso("Aquí no puedes abrir la puerta.")
+			return
+		# averiado en una ladera: no puede despegar, así que baja a pie hasta el primer sitio por el que se anda
+		var q := nivel.celda_libre(c.global_position, 60)
+		p = Vector3(q.x + .5, 0, q.y + .5) * Nivel.CELDA
+		p.y = nivel.suelo(p)
+		UI.aviso("Dejas el aparato y bajas como puedes.")
 	c.soltar()
 	coche = null
 	velocity = Vector3.ZERO

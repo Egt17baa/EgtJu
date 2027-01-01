@@ -21,6 +21,9 @@ func _rodar() -> void:
 	Juego.nueva()
 	var n: Ciudad = load({"dia": "res://scripts/dia.gd", "noche": "res://scripts/noche.gd"}[a[1]]).new()
 	add_child(n)
+	if OS.has_environment("TACTIL"):
+		UI.es_tactil = true
+		UI.tactil.visible = true
 	if a[2] != "-":
 		n.clima.cambiar(a[2])
 	for k in a.slice(3):
@@ -68,6 +71,29 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 			await get_tree().physics_frame
 		j._golpear()
 		for f in 7:
+			await get_tree().physics_frame
+	elif que.begins_with("en_"):      # en_lancha, en_coche…: al mando, desde la cámara de juego
+		var t := que.get_slice("_", 1)
+		for c: Coche in get_tree().get_nodes_in_group("coches"):
+			if (t == "coche" and c.is_in_group("mio") and not c is Barco and not c is Aeronave) or c.get("tipo") == t and c.ruta.is_empty():
+				j.coche = c
+				j.figura.visible = false
+				c.ocupar(j)
+				j.forma.disabled = true
+				j.guinada = c.rotation.y + (.9 if que.ends_with("_lado") else 2.5 if que.ends_with("_frente") else .25)
+				j.cabeceo = -.16
+				j.brazo.add_excluded_object(c.get_rid())
+				c.camara_lejos = minf(c.camara_lejos, 6.0) if que.count("_") > 1 else c.camara_lejos
+				break
+		for f in 150:
+			await get_tree().physics_frame
+	elif que == "salto":
+		j.trasladar(Vector3(28, 0, -60))
+		for f in 30:
+			await get_tree().physics_frame
+		j.saltar(Vector3(1, 0, 0), false)
+		j.guinada = .6
+		for f in 15:
 			await get_tree().physics_frame
 	elif que in ["mapa", "maparuta", "mapalejos", "bolsa", "linterna", "cuchillo", "prismaticos", "vuelo", "volar"]:
 		j.trasladar(Vector3(28, 0, -60))
@@ -125,8 +151,8 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 			await get_tree().physics_frame
 	else:
 		for d in n.puertas:
-			if d.clase == que or (que in ["atico", "azotea", "borde", "caida"] and d.tipo == "edificio_d" and absf(d.q.x) < 120.0):
-				Interior.entrar(n, d, "atico" if que == "atico" else ("azotea" if que in ["azotea", "borde", "caida"] else "local"), d.tienda)
+			if d.clase == que.trim_suffix("_puerta") or (que.get_slice("_", 0) in ["atico", "azotea", "borde", "caida"] and d.tipo == "edificio_d" and absf(d.q.x) < 120.0):
+				Interior.entrar(n, d, "atico" if que.begins_with("atico") else ("azotea" if que.get_slice("_", 0) in ["azotea", "borde", "caida"] else "local"), d.tienda)
 				break
 		for f in 60:
 			await get_tree().physics_frame
@@ -147,6 +173,17 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 				j.guinada += .8
 				n.dentro.set_physics_process(false)
 				j.figura.vertigo = .9
+		elif que == "azotea_puertas":
+			j.trasladar(n.dentro.to_global(Vector3(2.2, 0, 3.6)), n.dentro.global_position.y, 0.0)
+			j.guinada = n.dentro.rotation.y + PI / 2 + .25
+		elif que == "atico_escalera":
+			j.trasladar(n.dentro.to_global(Vector3(n.dentro._hacia.x * 4.5, 0, n.dentro._hacia.z * 1.5)), n.dentro.global_position.y, 0.0)
+			j.guinada = (0.0 if n.dentro._hacia.z > 0 else PI) + .5 * n.dentro._hacia.x * n.dentro._hacia.z
+		elif que == "atico_puertas":
+			j.trasladar(n.dentro.to_global(Vector3(0, 0, 0)), n.dentro.global_position.y, 0.0)
+			j.guinada = atan2(n.dentro._hacia.x, n.dentro._hacia.z)
+		elif que.ends_with("_puerta"):
+			j.trasladar(n.dentro.global_position + Vector3(.6, 0, 1.2), -40.0, PI - .2)
 		elif que != "atico":
 			j.trasladar(n.dentro.global_position + Vector3(.6, 0, 1.2), -40.0, .25)
 		for f in (0 if que == "caida" else 50):

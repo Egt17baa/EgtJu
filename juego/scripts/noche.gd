@@ -1064,7 +1064,7 @@ func estrellado(_metros: float) -> void:
 	Juego.ir(sigue)
 
 
-func accidentado(_a: Aeronave, metros: float) -> void:
+func accidentado(_a: Coche, metros: float) -> void:
 	estrellado(metros)
 
 

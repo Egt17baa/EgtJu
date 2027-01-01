@@ -3,7 +3,7 @@
 De día eres policía. De noche, asesino en serie. Que nadie una los dos turnos.
 
 Juego 3D en tercera persona para **Android 16 y 17** y **Windows**, hecho con Godot 4.8 y Blender 5.3.1.
-Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.6**.
+Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.7**.
 
 ## Controles
 
@@ -12,7 +12,11 @@ Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta
 | Moverse / conducir | WASD | Joystick izquierdo |
 | Cámara | Ratón | Arrastrar a la derecha |
 | Acción (un toque; moverse la interrumpe) | E | ACCIÓN |
-| Subir y bajar de coches y barcos | F | COCHE / BARCO |
+| Subir y bajar de coches, barcos y aeronaves | F | COCHE / BARCO / VOLAR |
+| Volar: subir y bajar | Espacio y C | SUBIR / BAJAR |
+| Mapa | Enter o M | Tocar el minimapa |
+| Objetos | I | BOLSA |
+| Usar el objeto a mano | R | USAR |
 | Sigilo; en una pelea, cubrirse | C | SIGILO / CUBRIR |
 | Pegar | Clic izquierdo o Q | GOLPE |
 | Trotar | Ritmo normal | Joystick a fondo |
@@ -34,6 +38,7 @@ godot --headless --path juego --export-release Android ../construido/DobleTurno.
 pip install bpy==5.3.1                                 # Python 3.13
 python herramientas/crear_modelos.py juego/modelos     # rehacer los modelos
 python herramientas/crear_sonidos.py juego/sonidos     # rehacer los sonidos
+python herramientas/crear_iconos.py                    # rehacer los iconos del mapa y los objetos
 python herramientas/crear_texturas.py juego/texturas   # rehacer rótulos y nubes (numpy y pillow)
 ```
 

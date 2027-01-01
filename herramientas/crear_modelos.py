@@ -363,6 +363,16 @@ def fuselaje(m, secs, n=20, e=2.2):
     f = [(r * n + k, r * n + (k + 1) % n, (r + 1) * n + (k + 1) % n, (r + 1) * n + k) for r in range(len(secs) - 1) for k in range(n)]
     return malla(m, v, f + [tuple(range(n)), tuple(range((len(secs) - 1) * n, len(secs) * n))], 40)
 
+def parabrisas_rejilla(secs, y0, y1, a0, a1, e, k, holgura):
+    r = []
+    for u in range(k + 1):
+        y = y0 + (y1 - y0) * u / k
+        s, t = next((s, t) for s, t in zip(secs, secs[1:]) if t[0] <= y <= s[0]); w = (s[0] - y) / (s[0] - t[0]); z, rx, rz = (s[i] + (t[i] - s[i]) * w for i in (1, 2, 3))
+        for v in range(k + 1):
+            a = math.radians(a0 + (a1 - a0) * v / k); c, q = math.cos(a), math.sin(a)
+            r.append(((rx + holgura) * math.copysign(abs(c) ** (2 / e), c), y, z + (rz + holgura) * math.copysign(abs(q) ** (2 / e), q)))
+    return r
+
 def parabrisas(m, secs, y0, y1, a0, a1, panos=1, e=2.0, k=4, holgura=.02):
     """Lunas pegadas a un fuselaje de las mismas secciones: entre y0 e y1 y entre los ángulos a0 y a1 (90 = arriba)."""
     def en(y, a):
@@ -376,6 +386,14 @@ def parabrisas(m, secs, y0, y1, a0, a1, panos=1, e=2.0, k=4, holgura=.02):
         b0, b1 = a0 + d * i + d * .03, a0 + d * (i + 1) - d * .03
         r += lamina(m, [[en(y0 + (y1 - y0) * u / k, b0 + (b1 - b0) * v / k) for v in range(k + 1)] for u in range(k + 1)], .01)
     return r
+
+def vaciar(o, *cortes):
+    """Quita de una pieza el volumen de otras, que se gastan: cabinas huecas y huecos de ventana."""
+    for c in cortes:
+        b = o.modifiers.new("b", "BOOLEAN"); b.operation = "DIFFERENCE"; b.object = c; b.solver = "EXACT"
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="b")
+        bpy.data.objects.remove(c)
+    return o
 
 PERFIL = [(1, 0), (.8, .36), (.6, .66), (.4, .92), (.25, 1), (.12, .86), (.04, .52), (0, 0), (.04, -.34), (.12, -.5), (.25, -.52), (.5, -.38), (.8, -.14)]
 def ala(m, secs, vertical=False):
@@ -393,6 +411,9 @@ def aire():
     # avioneta de ala alta, 8,3 m de largo y 11 de envergadura
     limpiar()
     p = [fuselaje("casco", [(3.55, 1.28, .2, .2), (3.45, 1.28, .42, .36), (3.1, 1.3, .5, .44), (2.4, 1.34, .55, .5), (1.75, 1.4, .58, .56), (1.0, 1.5, .6, .68), (-.3, 1.5, .6, .68), (-1.1, 1.46, .52, .58), (-2.6, 1.46, .32, .36), (-4.5, 1.5, .1, .17)], 20, 2.8)]
+    LUNA = [(1.72, 1.66, .5, .28), (1.05, 1.86, .555, .34), (.2, 1.9, .605, .25), (-.6, 1.88, .59, .24), (-1.25, 1.8, .44, .2)]
+    vaciar(p[0], fuselaje("casco", [(1.2, 1.5, .5, .52), (.2, 1.5, .54, .6), (-.6, 1.5, .5, .54), (-1.1, 1.5, .4, .42)], 16, 3.4), fuselaje("casco", [(y, z, rx - .004, rz - .004) for y, z, rx, rz in LUNA], 16, 3.4))
+    p += [caja("asiento", (s * .27, -.2 - .1, 1.24), (.44, .46, .12), .03) for s in (-1, 1)] + [caja("asiento", (s * .27, -.56 - .02, 1.56), (.42, .1, .6), .03) for s in (-1, 1)] + [caja("goma", (0, 1.16, 1.5), (.9, .2, .34), .03)]
     p += [fuselaje("pintura", [(3.2, 1.16, .505, .09), (1.5, 1.16, .605, .1), (-.4, 1.2, .612, .1), (-2.0, 1.3, .44, .08), (-4.4, 1.45, .12, .05)], 12, 4)]
     p += [fuselaje("cristal", [(1.72, 1.66, .5, .28), (1.05, 1.86, .555, .34), (.2, 1.9, .605, .25), (-.6, 1.88, .59, .24), (-1.25, 1.8, .44, .2)], 16, 3.4)]
     p += [viga("casco", (s * .57, 1.45, 1.66), (s * .53, .95, 2.2), (.05, .07)) for s in (-1, 1)] + [caja("casco", (s * .6, -.02, 1.9), (.05, .09, .56)) for s in (-1, 1)]
@@ -410,12 +431,26 @@ def aire():
     unir("Helice", h, (0, 3.68, 1.28), c); exportar("avioneta")
     # helicóptero ligero
     limpiar()
+    def HUECOS(H):   # tacos macizos con el contorno de cada luna
+        r = []
+        for y0, y1, a0, a1, panos in ((2.2, .97, 4, 176, 2), (.8, .04, 6, 50, 1), (.8, .04, 130, 174, 1), (-.12, -.73, 10, 44, 1), (-.12, -.73, 136, 170, 1)):
+            d = (a1 - a0) / panos
+            for i in range(panos):
+                caras = [parabrisas_rejilla(H, y0, y1, a0 + d * i + d * .04, a0 + d * (i + 1) - d * .04, 2.5, 8, h) for h in (.06, -.16)]
+                n = 9; v = caras[0] + caras[1]; N = n * n; f = []
+                for u in range(n - 1):
+                    for w in range(n - 1):
+                        k = u * n + w; f += [(k, k + 1, k + n + 1, k + n), (N + k + n, N + k + n + 1, N + k + 1, N + k)]
+                    for x, y in ((u, u + 1), ((n - 1) * n + u + 1, (n - 1) * n + u), ((u + 1) * n, u * n), (u * n + n - 1, (u + 1) * n + n - 1)): f.append((y, x, N + x, N + y))
+                r.append(malla("casco", v, f))
+        return r
     H = [(2.35, 1.1, .12, .12), (2.15, 1.12, .42, .34), (1.6, 1.22, .7, .6), (.9, 1.35, .8, .8), (0, 1.42, .82, .86), (-.8, 1.48, .74, .76), (-1.5, 1.66, .46, .46), (-2.1, 1.78, .24, .26), (-5.6, 1.98, .11, .12)]
-    p = [fuselaje("pintura", H, 22, 2.5)] + parabrisas("cristal", H, 2.24, .95, 2, 178, 2, 2.5, 8) + parabrisas("cristal", H, .82, .02, 4, 52, 1, 2.5) + parabrisas("cristal", H, .82, .02, 128, 176, 1, 2.5) + parabrisas("cristal", H, -.1, -.75, 8, 46, 1, 2.5) + parabrisas("cristal", H, -.1, -.75, 134, 172, 1, 2.5)
+    p = [vaciar(fuselaje("pintura", H, 22, 2.5), fuselaje("casco", [(y, z, rx - .05, rz - .05) for y, z, rx, rz in H[1:7]], 22, 2.5), *HUECOS(H))] + parabrisas("cristal", H, 2.24, .95, 2, 178, 2, 2.5, 8) + parabrisas("cristal", H, .82, .02, 4, 52, 1, 2.5) + parabrisas("cristal", H, .82, .02, 128, 176, 1, 2.5) + parabrisas("cristal", H, -.1, -.75, 8, 46, 1, 2.5) + parabrisas("cristal", H, -.1, -.75, 134, 172, 1, 2.5)
     p += [fuselaje("casco", [(.75, 2.3, .2, .1), (.2, 2.36, .42, .24), (-.9, 2.34, .4, .24), (-1.7, 2.1, .2, .12)], 16, 2.6), cil("metal", (.3, -1.35, 2.42), .09, .5, 10, rot=(1.1, 0, .2)), cil("metal", (-.3, -1.35, 2.42), .09, .5, 10, rot=(1.1, 0, -.2))]
     p += [cil("metal", (0, 0, 2.72), .06, .5, 10)] + [ala("casco", [(1.5, -5.1, 0, .75, .07), (2.1, -5.25, 0, .6, .07), (2.95, -5.75, 0, .42, .05)], True), ala("casco", [(1.0, -5.75, 0, .35, .04), (1.9, -5.2, 0, .6, .06)], True)] + alas("casco", [(0, -4.0, 1.9, .5, .05), (.95, -4.05, 1.9, .42, .04)])
     for s in (-1, 1):
         p += [cil("metal", (s * 1.02, .1, .07), .05, 3.5, 10, rot=(math.pi / 2, 0, 0)), viga("metal", (s * 1.02, 1.84, .07), (s * 1.02, 2.15, .3), (.08, .08))] + [viga("metal", (s * 1.02, y, .07), (s * .55, y, .72), (.07, .07)) for y in (1.0, -.8)]
+    p += [caja("asiento", (s * .36, .55, .98), (.5, .5, .12), .03) for s in (-1, 1)] + [caja("asiento", (s * .36, .27, 1.36), (.48, .11, .72), .03) for s in (-1, 1)] + [caja("goma", (0, 1.5, 1.0), (1.0, .3, .3), .04)]
     p += [caja("luz", (0, 2.1, .84), (.2, .1, .1)), bola("piloto", (0, -5.75, 2.96), (.05, .05, .05), 1)]
     c = unir("Cuerpo", p)
     unir("Rotor", [caja("goma", (0, s * 2.6, 2.98), (.24, 5.0, .035)) for s in (-1, 1)] + [cil("metal", (0, 0, 2.96), .16, .14, 12), caja("metal", (0, 0, 2.98), (.1, .9, .07))], (0, 0, 2.98), c)

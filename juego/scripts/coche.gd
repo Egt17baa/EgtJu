@@ -51,6 +51,10 @@ var en_rojo := false            ## Espera un semáforo, o va en la cola de uno.
 var _clavado := 0.0
 var _recula := 0.0
 var bloqueo := 0.0              ## Segundos sin poder avanzar por otra causa.
+var cae := false               ## Despeñándose.
+var _vcae := Vector3.ZERO
+var _desde := 0.0
+var _en_el_aire := false
 var adelanta := 0.0
 
 
@@ -384,8 +388,57 @@ func sirena(si: bool) -> void:
 
 
 ## Coloca a quien conduce donde se le vea. En un coche va dentro.
-func sentar(_f: Figura) -> void:
-	pass
+const PLAZA := Vector3(-.37, .17, .22)
+var cabina: Node3D
+
+
+func sentar(f: Figura) -> void:
+	f.global_transform = modelo.global_transform * Transform3D(Basis(), PLAZA)
+	f.asiento = .34
+	f.timon = Vector3(0, .66, -.42)
+
+
+func _levantar(f: Figura) -> void:
+	f.asiento = 0.0
+	f.timon = Vector3.ZERO
+	f.transform = Transform3D(Basis(Vector3.UP, f.global_rotation.y), Vector3.ZERO)
+
+
+## Cristales que dejan ver y un interior sencillo: solo en el coche que conduce el jugador.
+func _ver_dentro(si: bool) -> void:
+	if chapa == null:
+		return
+	if si and not chapa.has_meta("pintura"):
+		var base: ShaderMaterial = chapa.get_surface_override_material(0)
+		chapa.set_meta("pintura", base)
+		chapa.set_surface_override_material(0, Recursos.carroceria_lunas(base))
+	elif not si and chapa.has_meta("pintura"):
+		chapa.set_surface_override_material(0, chapa.get_meta("pintura"))
+		chapa.remove_meta("pintura")
+	if si and cabina == null:
+		cabina = Node3D.new()
+		modelo.add_child(cabina)
+		var tela := Color(.2, .19, .18)
+		for q: Array in [[Vector3(0, .25, .1), Vector3(1.5, .06, 2.6), tela], [Vector3(0, .74, -.72), Vector3(1.42, .26, .42), Color(.03, .03, .032)],
+				[Vector3(-.37, .40, .24), Vector3(.5, .14, .5), tela], [Vector3(.37, .40, .24), Vector3(.5, .14, .5), tela], [Vector3(-.37, .74, .53), Vector3(.48, .62, .13), tela], [Vector3(.37, .74, .53), Vector3(.48, .62, .13), tela],
+				[Vector3(-.37, 1.12, .58), Vector3(.24, .15, .08), tela], [Vector3(.37, 1.12, .58), Vector3(.24, .15, .08), tela], [Vector3(0, .62, 1.3), Vector3(1.36, .5, .2), tela]]:
+			var m := Recursos.caja_suelta(q[1], q[2], .9)
+			m.position = q[0]
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			cabina.add_child(m)
+		var v := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = .155
+		t.outer_radius = .185
+		t.rings = 20
+		t.ring_segments = 6
+		t.material = Recursos.color(Color(.02, .02, .02), .6)
+		v.mesh = t
+		v.position = PLAZA + Vector3(0, .66, -.42)
+		v.rotation.x = 1.15
+		cabina.add_child(v)
+	if cabina:
+		cabina.visible = si
 
 
 ## Por dónde se baja, o INF si no hay sitio.
@@ -406,6 +459,8 @@ func ocupar(j: Jugador) -> void:
 	adelanta = 0.0
 	ruta.clear()
 	rapidez = 0.0
+	j.figura.visible = true
+	_ver_dentro(true)
 	motor.play()
 	if nivel.noche and faros == null:
 		faros = SpotLight3D.new()
@@ -419,6 +474,9 @@ func ocupar(j: Jugador) -> void:
 
 
 func soltar() -> void:
+	if conductor:
+		_levantar(conductor.figura)
+	_ver_dentro(false)
 	conductor = null
 	collision_mask = 1 | 2 | 8 | 16 | 32
 	rapidez = 0.0
@@ -433,6 +491,9 @@ func _physics_process(dt: float) -> void:
 	if haz:
 		haz.visible = conductor == null and (persigue or not ruta.is_empty())
 	if Juego.bloqueado or nivel.jugador == null:
+		return
+	if cae:
+		_caer(dt)
 		return
 	var giro := 0.0
 	_sin_golpes -= dt
@@ -467,6 +528,9 @@ func _physics_process(dt: float) -> void:
 	var antes_v := velocity
 	if absf(rapidez) > 0.05 or patina:
 		if global_position.x < -256.0:
+			if conductor and _borde_del_cortado():
+				_despenarse()
+				return
 			var v := nivel.ladera(global_position, Vector3(velocity.x, 0, velocity.z), 2.6, .75)
 			if nivel.suelo(global_position + v.normalized() * 2.6) < -.35:      # al río no se entra
 				v = Vector3.ZERO
@@ -479,6 +543,172 @@ func _physics_process(dt: float) -> void:
 			_chocar(antes_v)
 	for k in ruedas.size():
 		ruedas[k].rotate_object_local(Vector3.RIGHT, -rapidez * dt / 0.34) if k > 1 else ruedas[k].set("rotation", Vector3(ruedas[k].rotation.x - rapidez * dt / 0.34, clampf(giro * 0.35, -0.38, 0.38), 0))
+
+
+# --- Despeñarse ---
+## Delante no hay cuesta sino vacío, y va lo bastante rápido para no quedarse en el borde.
+func _borde_del_cortado() -> bool:
+	var v := Vector3(velocity.x, 0, velocity.z)
+	if v.length() < 2.0:
+		return false
+	var p := global_position
+	return nivel.suelo(p) - nivel.suelo(p + v.normalized() * 4.0) > 5.0
+
+
+func _despenarse() -> void:
+	cae = true
+	_en_el_aire = false
+	_desde = global_position.y
+	_vcae = Vector3(velocity.x, 0, velocity.z)
+	_vcae = _vcae.normalized() * maxf(_vcae.length(), 6.0)      # lo justo para separarse de la pared
+	motor.pitch_scale = 2.2
+	Sonido.tocar("latido", 2.0)
+
+
+func _caer(dt: float) -> void:
+	var s := nivel.suelo(global_position)
+	var morro := 1.0 if _vcae.dot(-global_basis.z) >= 0.0 else -1.0
+	if not _en_el_aire:      # las ruedas de delante ya cuelgan
+		global_position += _vcae * dt
+		global_position.y = maxf(global_position.y - dt * 1.5, nivel.suelo(global_position) if nivel.suelo(global_position) > _desde - 1.0 else -INF)
+		rotate_object_local(Vector3.RIGHT, -morro * .5 * dt)
+		_en_el_aire = nivel.suelo(global_position) < _desde - 2.5
+		return
+	_vcae.y -= 11.0 * dt
+	global_position += _vcae * dt
+	rotate_object_local(Vector3.RIGHT, -morro * .95 * dt)
+	rotate_object_local(Vector3.BACK, .35 * dt)
+	var agua := s < -.35
+	if global_position.y <= maxf(s, -.6) + .5:
+		global_position.y = maxf(s, -.6) + .5
+		_destrozarse(agua)
+
+
+func _destrozarse(agua: bool) -> void:
+	cae = false
+	var j := conductor
+	if j:
+		j.figura.visible = false
+	var metros := _desde - global_position.y
+	rapidez = 0.0
+	velocity = Vector3.ZERO
+	for p: Vector3 in [Vector3(-.5, .7, -2.2), Vector3(.9, .7, .2), Vector3(-.9, .7, -.6), Vector3(.3, .7, 2.2)]:
+		for k in 3:
+			abollar(global_transform * p, 14.0)
+	dano = 1.0
+	motor.stop()
+	Sonido.tocar("splash" if agua else "choque", 4.0, .8)
+	Sonido.tocar("estallido", 2.0)
+	_soltar_piezas()
+	if not agua:
+		_bola_de_fuego()
+	_esquirlas(global_position + Vector3.UP * .6, 20.0)
+	set_physics_process(false)
+	var w := create_tween()
+	if agua:
+		w.tween_property(self, "position:y", -4.5, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if j:
+		Juego.bloqueado = true
+		UI.sacudir()
+	await get_tree().create_timer(2.2).timeout
+	if not is_inside_tree() or not is_instance_valid(nivel):
+		return
+	w.kill()
+	if j and is_instance_valid(j):
+		j.abandonar()
+		j.velocity = Vector3.ZERO
+		nivel.accidentado(self, metros)
+		await get_tree().create_timer(.3).timeout      # ya en negro
+	if not is_inside_tree() or not nivel is Ciudad:
+		return
+	# el que queda al volver a empezar es otro igual: los encargos siguen contando con él
+	_rehacer()
+	(nivel as Ciudad).grua(self)
+
+
+## Ruedas, puertas y chapas sueltas que ruedan por el suelo.
+func _soltar_piezas() -> void:
+	for r in ruedas:
+		r.visible = false
+	for k in 10:
+		var c := RigidBody3D.new()
+		c.collision_layer = 0
+		c.collision_mask = 1 | 128
+		var f := CollisionShape3D.new()
+		var m := MeshInstance3D.new()
+		if k < 4:
+			var cil := CylinderMesh.new()
+			cil.top_radius = .33
+			cil.bottom_radius = .33
+			cil.height = .22
+			cil.radial_segments = 18
+			cil.material = Recursos.color(Color(.03, .03, .03), .9)
+			m.mesh = cil
+			var fc := CylinderShape3D.new()
+			fc.radius = .33
+			fc.height = .22
+			f.shape = fc
+		else:
+			var t3 := Vector3(.9, .07, .7) if k < 7 else Vector3(.5, .05, .3)
+			m.mesh = Recursos.malla_caja(t3, Recursos.color(Color(.62, .63, .65) if policial else Color(.3, .31, .33), .45))
+			var fb := BoxShape3D.new()
+			fb.size = t3
+			f.shape = fb
+		c.add_child(f)
+		c.add_child(m)
+		nivel.add_child(c)
+		c.global_transform = global_transform * Transform3D(Basis(Vector3.BACK, PI / 2) if k < 4 else Basis(Vector3.UP, k), Vector3((-1.0 if k % 2 else 1.0) * 1.0, .8, -1.5 + (k % 4)))
+		c.linear_velocity = Vector3(randf_range(-5, 5), randf_range(3, 8), randf_range(-5, 5))
+		c.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
+		nivel.get_tree().create_timer(12.0).timeout.connect(c.queue_free)
+
+
+func _rehacer() -> void:
+	reparar()
+	for r in ruedas:
+		r.visible = true
+	rotation = Vector3.ZERO
+	rapidez = 0.0
+	_vcae = Vector3.ZERO
+	set_physics_process(true)
+
+
+func _bola_de_fuego() -> void:
+	if UI.automatico and DisplayServer.get_name() == "headless":
+		return
+	for q: Array in [[Color(1, .55, .12), 26, 1.0, 9.0, 3.2], [Color(.06, .055, .05), 30, 4.5, 4.5, 5.5]]:
+		var p := CPUParticles3D.new()
+		var b := QuadMesh.new()
+		b.size = Vector2.ONE * q[4]
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true
+		m.vertex_color_use_as_albedo = true
+		m.albedo_texture = Recursos.mancha()
+		if q[0].r > .5:
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		b.material = m
+		p.mesh = b
+		p.amount = q[1]
+		p.lifetime = q[2]
+		p.one_shot = true
+		p.explosiveness = .9
+		p.direction = Vector3.UP
+		p.spread = 80.0
+		p.gravity = Vector3(0, 1.5, 0)
+		p.initial_velocity_min = q[3] * .3
+		p.initial_velocity_max = q[3]
+		p.damping_min = 3.0
+		p.damping_max = 5.0
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(q[0], .0), Color(q[0], .9), Color(q[0], 0)])
+		g.offsets = PackedFloat32Array([0, .08, 1])
+		p.color_ramp = g
+		p.position = Vector3(0, 1.5, 0)
+		add_child(p)
+		p.emitting = true
 
 
 ## Altura y cabeceo según la cuesta (solo la hay en el puente y en la playa).

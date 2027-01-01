@@ -28,7 +28,7 @@ func _ready() -> void:
 	UI.automatico = true
 	UI.responder = func(titulo: String, ops: Array) -> int:
 		return mini(1, ops.size() - 1) if titulo.begins_with("Equipo") and modo == "bueno" else 0
-	Juego.fase_cambiada.connect(func(f: String) -> void: fases.append(f); print("FASE ", f, " dia=", Juego.dia, " vidas=", Juego.vidas, " pruebas=", Juego.pruebas, " pistas=", Juego.pistas))
+	Juego.fase_cambiada.connect(func(f: String) -> void: fases.append(f); print("FASE ", f, " dia=", Juego.dia, " vidas=", Juego.vidas, " pruebas=", Juego.pruebas, " pistas=", Juego.pistas, " t=", int(t)))
 	if modo == "calle":
 		Juego.servicio_forzado = "ladron"
 	if modo.begins_with("servicios"):
@@ -49,6 +49,7 @@ func _ready() -> void:
 		# el robot no navega: el rescate, el yate y la laguna los prueba mundo.gd
 		Juego.servicios.append("rescate")
 		Juego.servicios.append("aereo")
+		Juego.servicios.append("fugitivo")
 		for i in Noche.EXPEDIENTES.size():
 			if Noche.EXPEDIENTES[i][3] in ["yate", "laguna", "aeroclub"]:
 				Juego.victimas.append(i)
@@ -78,7 +79,7 @@ func _siguiente_servicio(f: String) -> void:
 
 func _physics_process(dt: float) -> void:
 	t += dt
-	if t > 700.0:
+	if t > (1400.0 if modo == "calle" else 700.0):
 		if is_instance_valid(principal.nivel) and principal.nivel.jugador:
 			var jj: Jugador = principal.nivel.jugador
 			print("  jugador ", jj.global_position, " bloqueado ", Juego.bloqueado, " interior ", jj.piso, " cae ", jj.cae, " objetivo ", principal.nivel.posicion_objetivo(), " diálogo ", UI.lb_texto.text if "lb_texto" in UI else "")

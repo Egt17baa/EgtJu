@@ -233,6 +233,8 @@ func limpiar() -> void:
 	if pausa:
 		alternar_pausa()
 	hud.visible = false
+	if _lentes:
+		ver_prismaticos(false)
 	panel.visible = false
 	menu.visible = false
 	en_dialogo = false
@@ -519,6 +521,9 @@ func _leer_lentes(j: Jugador) -> void:
 
 
 func _notification(que: int) -> void:
+	if que == NOTIFICATION_WM_GO_BACK_REQUEST and pausa is Libreta:
+		alternar_pausa()
+		return
 	if que in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST] and hud.visible and pausa == null and not en_menu and not en_dialogo:
 		alternar_pausa()
 
@@ -602,7 +607,12 @@ func alternar_pausa() -> void:
 		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo o cubrirse · Q o clic golpear · X caminar o trotar · Mayús correr\nEnter mapa y objetos · I objetos · R usar lo que tienes a mano · Esc pausa\nVolando: W y S potencia · A y D girar · Espacio subir · C bajar"
 		c.modulate = Color(1, 1, 1, .65)
 		v.add_child(c)
-	for q in [["Seguir", alternar_pausa], ["Salir al título", func() -> void:
+	var i: Interior = minimapa.nivel.dentro if is_instance_valid(minimapa.nivel) and minimapa.nivel.dentro is Interior else null
+	var fuera := func() -> void:
+		alternar_pausa()
+		if is_instance_valid(i) and not Juego.bloqueado and not i.nivel.jugador.cae:
+			i.salir()
+	for q in [["Seguir", alternar_pausa]] + ([["Salir a la calle", fuera]] if i else []) + [["Salir al título", func() -> void:
 		alternar_pausa()
 		Juego.ir("titulo")]]:
 		var b := Button.new()

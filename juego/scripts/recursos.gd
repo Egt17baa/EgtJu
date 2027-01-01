@@ -463,6 +463,28 @@ static func carroceria_abierta(base: ShaderMaterial, tapa: bool) -> ShaderMateri
 	return m
 
 
+## Lunas que dejan ver el interior: un punto sí y otro no, que en pantalla parece cristal tintado y no cuesta transparencias.
+static func carroceria_lunas(base: ShaderMaterial) -> ShaderMaterial:
+	if not _mats.has("_coche_lunas"):
+		var s := Shader.new()
+		s.code = (_mats["_coche"] as Shader).code.replace("shader_type spatial;", "shader_type spatial; render_mode cull_disabled;").replace("	float l = espejo ?", "	if (!espejo && c.a < 0.5 && p.z > 0.88 && p.z < 1.40 && abs(p.y) < 1.75 && dot(c.rgb, vec3(0.33)) < 0.09 && (!FRONT_FACING || mod(floor(FRAGCOORD.x), 2.0) + mod(floor(FRAGCOORD.y), 2.0) > 0.5)) discard;\n	float l = espejo ?").replace("	AO = mix(", "	if (!FRONT_FACING) { ALBEDO = vec3(0.03); METALLIC = 0.0; ROUGHNESS = 0.9; EMISSION = vec3(0.0); CLEARCOAT = 0.0; }\n	AO = mix(")
+		_mats["_coche_lunas"] = s
+	var m: ShaderMaterial = base.duplicate()
+	m.shader = _mats["_coche_lunas"]
+	return m
+
+
+static func luna() -> StandardMaterial3D:
+	if not _mats.has("_luna"):
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(.05, .08, .1, .28)
+		m.roughness = .05
+		m.metallic_specular = .8
+		_mats["_luna"] = m
+	return _mats["_luna"]
+
+
 static func caja_suelta(t: Vector3, c: Color, rug := .8) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = malla_caja(t, color(c, rug))

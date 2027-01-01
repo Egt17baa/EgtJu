@@ -92,17 +92,18 @@ static func _relieve_valle() -> void:
 	Campo.cargar()
 	var w := Campo._nx
 	var h := Campo._nz
-	var im := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
-	for j in h:
-		for i in w:
+	var im := Image.create_empty(w / 2, h / 2, false,      # a la mitad: cuatro veces menos espera al abrir el mapa
+			 Image.FORMAT_RGBA8)
+	for j in range(0, h / 2 * 2, 2):
+		for i in range(0, w / 2 * 2, 2):
 			var k := j * w + i
 			var a := Campo.alturas[k]
 			var luz := .5 + clampf((Campo.alturas[j * w + maxi(i - 1, 0)] - Campo.alturas[j * w + mini(i + 1, w - 1)] + Campo.alturas[maxi(j - 1, 0) * w + i] - Campo.alturas[mini(j + 1, h - 1) * w + i]) * .11, -.3, .3)
 			var c := Color(.8, .9, .76).lerp(Color(.64, .82, .6), clampf(Campo.verde[k], 0.0, 1.0)).lerp(Color(.86, .84, .78), clampf((a - 14.0) / 22.0, 0.0, .8))
 			if a < Campo.AGUA:
-				im.set_pixel(i, j, Color(0, 0, 0, 0))
+				im.set_pixel(i / 2, j / 2, Color(0, 0, 0, 0))
 			else:
-				im.set_pixel(i, j, Color(c.r * (.5 + luz), c.g * (.5 + luz), c.b * (.5 + luz)))
+				im.set_pixel(i / 2, j / 2, Color(c.r * (.5 + luz), c.g * (.5 + luz), c.b * (.5 + luz)))
 	_relieve = ImageTexture.create_from_image(im)
 
 

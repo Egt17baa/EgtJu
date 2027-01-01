@@ -49,6 +49,8 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Rescate | Sacar en lancha a un bañista a la deriva |
 | Bronca | Calmar, o reducir a golpes, a un borracho en un bar |
 | Senderista | Subir a la cascada y bajar a un herido a su paso |
+| Montaña | Recoger en helicóptero a un escalador en lo alto de la cascada y llevarlo al aeropuerto |
+| Fugitivo | Hablar con cuatro viajeros en la terminal y decidir a cuál detener |
 
 **De noche** la ficha del objetivo avisa de cómo se protege:
 
@@ -71,6 +73,7 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Sin rostro | Robar su agenda de un coche vigilado para saber quién es |
 | Yate | Abordar su barco en mitad del estrecho |
 | Acampada | Buscarlo junto a la laguna del valle, sin calles ni farolas |
+| Aeroclub | Entrar entre hangares vigilados mientras prepara su avioneta |
 
 Dos recursos para todas: el **aviso falso** desde una cabina, que aleja a los policías cercanos, y la **sala de pruebas** de la comisaría, un robo opcional que quita 15 puntos a la investigación.
 
@@ -105,6 +108,19 @@ Quien conduce se para con los intermitentes puestos y luego sigue. El daño rest
 Se puede subir a cualquiera, de día y de noche. Si lleva gente, el conductor se baja: de uniforme lo requisas y el barrio se fía menos de ti;
 de noche es un robo, y quien conducía huye y llama a la policía si no le haces colgar. Solo se resisten los que la misión necesita cerrados.
 De día circulan entre una y tres patrullas, según el día, que a veces acuden a un aviso con la sirena, y puede haber alguno aparcado. Los compañeros te ceden el suyo.
+
+## Aeronaves
+
+- **Helicóptero:** sube cuando el rotor ha cogido vueltas. Se posa en cualquier sitio llano, también en azoteas.
+- **Avioneta y avión:** hay que coger velocidad en la pista; si van demasiado despacio, entran en pérdida.
+- Un golpe fuerte las avería y el jugador acaba en el hospital. Se compran en el aeroclub o se toman prestadas.
+
+## Mapa y objetos
+
+- **Mapa:** se arrastra, se amplía y se reduce. Tiene buscador, categorías y fichas; «Cómo llegar» traza la ruta por las calles, también en el minimapa.
+- **Objetos:** cada uno tiene su icono, nombre, color de categoría y uso. Uno queda a mano para usarlo sin abrir la bolsa. De lo que se gasta caben 5.
+- **Prismáticos:** dicen qué es y a qué distancia está lo que se mira. **Linterna:** alumbra, pero de noche se te ve de más lejos. **Cuchillo:** duplica el daño en una pelea y asusta a quien lo ve.
+- El juego se para mientras la libreta está abierta.
 
 ## Clima
 
@@ -149,6 +165,7 @@ el bueno no tiene a quién culpar y por eso puede parar.
 - **Nueva Almudena:** 9 x 9 manzanas (unos 500 m de lado), con centro de rascacielos, parque, puerto, obra, pinar y comisaría.
 - **Puerto Claro:** la ciudad de enfrente, con paseo marítimo, playa y faro. Se llega por el puente o por mar.
 - **Valle del Salto:** al oeste, con carretera, río, laguna, sendero y cascada.
+- **Aeropuerto de Almudena:** al sur, con terminal, torre, pista, aeroclub y helipuertos. Hay vuelos regulares que despegan y aterrizan.
 - **Edificios:** todos tienen un comercio abierto y un portal con ascensor al último piso y a la azotea.
 
 Los peatones y el tráfico se recolocan cerca del jugador, así que hay vida en cualquier calle con un coste fijo.
