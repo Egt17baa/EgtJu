@@ -23,6 +23,9 @@ const FLYING_HEIGHT: Vector2 = Vector2(3.5, 14.0)
 const FALLING_HEIGHT: Vector2 = Vector2(7.0, 14.0)
 const DOOR_HEIGHT: float = 2.6
 const DOOR_ODDS: float = 0.5
+## Of those that come to a place with somewhere high to stand, how many go up there, and how many can be there at once.
+const HIGH_ODDS: float = 0.4
+const MOST_HIGH: int = 2
 ## Of the doors of a place, the part that is open on each visit.
 const OPEN_DOORS: float = 0.5
 ## Off the middle of the screen, more than this is out of sight.
@@ -76,6 +79,11 @@ static func sector_of(from: Vector3, at: Vector3) -> int:
 
 ## On the floor. Vector3.INF if there is nowhere.
 func choose(rng: RandomNumberGenerator, ground: WalkGrid, from: Vector3, others: Array[Enemy], kind: StringName) -> Vector3:
+	if kind == &"walker" and not ground.high_places.is_empty() and rng.randf() < HIGH_ODDS:
+		var high: Vector3 = _choose_high(rng, ground, from, others)
+		if high.is_finite():
+			last = high
+			return high
 	var best: Array[Vector3] = []
 	best.resize(SECTORS)
 	best.fill(Vector3.INF)
@@ -109,6 +117,21 @@ func choose(rng: RandomNumberGenerator, ground: WalkGrid, from: Vector3, others:
 			if sector_of(from, place) == chosen and _distance(from, place) >= least and _merit(place, from, others) > 0.0:
 				last = place
 	return last
+
+
+## Up on something, if there is room.
+func _choose_high(rng: RandomNumberGenerator, ground: WalkGrid, from: Vector3, others: Array[Enemy]) -> Vector3:
+	var best: Vector3 = Vector3.INF
+	if others.filter(func(one: Enemy) -> bool: return ground.is_high(one.global_position)).size() >= MOST_HIGH:
+		return best
+	var highest: float = 0.0
+	for i: int in SAMPLES / SECTORS:
+		var place: Vector3 = ground.high_places[rng.randi() % ground.high_places.size()]
+		var merit: float = _merit(place, from, others)
+		if merit > highest:
+			highest = merit
+			best = place
+	return best
 
 
 ## Over the floor.

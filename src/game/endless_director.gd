@@ -26,6 +26,8 @@ const PLACES: Array[Dictionary] = [
 			"kinds": [], "is_secret": false},
 	{"id": &"hangar", "name": "place.hangar", "gravity": 1.0, "light": 1.0, "events": EVERY_EVENT,
 			"kinds": [], "is_secret": false},
+	{"id": &"yard", "name": "place.yard", "gravity": 1.0, "light": 1.0, "events": EVERY_EVENT,
+			"kinds": [], "is_secret": false},
 	{"id": &"plaza", "name": "place.plaza", "gravity": 1.0, "light": 1.0, "events": EVERY_EVENT,
 			"kinds": [], "is_secret": true},
 	# Out in the open: it has no lamps that could go down, and always little weight.
@@ -86,6 +88,11 @@ const GENERATORS: Dictionary[StringName, Array] = {
 	&"weight": ["endless.weight", "endless.weight_note"],
 	&"repair": ["endless.repair", "endless.repair_note"],
 	&"pulse": ["endless.pulse", "endless.pulse_note"],
+	&"tide": ["endless.tide_system", "endless.tide_system_note"],
+}
+## What some places have of their own, told as soon as one is there.
+const WONDERS: Dictionary[StringName, Array] = {
+	&"yard": ["endless.tide", "endless.tide_note"],
 }
 const GENERATOR_SECONDS: float = 4.0
 const BOSS_NAME: String = "endless.boss"
@@ -111,6 +118,8 @@ var door: GoalMark = GoalMark.new()
 var side_door: GoalMark = GoalMark.new()
 var side_place: StringName = &""
 var station: Station = Station.new()
+## Set it before it enters the tree, as the session and the hud.
+var companion: Companion
 ## Of the story. Without it, only what is no secret is open.
 var data: CampaignData
 ## PLACES, but for the tests.
@@ -297,7 +306,9 @@ func _tell() -> void:
 	if _waiting.is_empty() or session.is_over or hud.is_announcing():
 		return
 	var what: StringName = _waiting.pop_front()
-	if GENERATORS.has(what):
+	if WONDERS.has(what):
+		hud.announce(WONDERS[what][0], WONDERS[what][1], GENERATOR_SECONDS)
+	elif GENERATORS.has(what):
 		hud.announce(GENERATORS[what][0], GENERATORS[what][1], GENERATOR_SECONDS)
 	else:
 		hud.announce(MEETINGS[what][0], MEETINGS[what][1], MEETING_SECONDS)
@@ -403,6 +414,7 @@ func _choose_door(is_good: Callable) -> Vector3:
 ## Neither its doors nor its station: the game goes somewhere else, or nowhere.
 func _leave_the_place() -> void:
 	_is_door_due = false
+	companion.leave()
 	station.leave()
 	_close(door)
 	_close(side_door)
@@ -421,6 +433,8 @@ func _watch_the_door(delta: float) -> void:
 		_open_the_door()
 		if not session.is_waiting:
 			_settle_the_station()
+			companion.settle(place_at(stop)["id"])
+			companion.behave(CompanionRules.PRESENT, true)
 	if not door.visible or session.is_over or crossing != Crossing.NONE:
 		return
 	hud.goal = door.position + Vector3.UP * 1.5
@@ -448,6 +462,8 @@ func _settle_the_station() -> void:
 	station.settle(place_at(stop)["id"], door.position if door.visible else Vector3.INF)
 	if not station.place.is_empty() and station.place not in _explained:
 		_explained.append(station.place)
+		if WONDERS.has(station.place):
+			_waiting.append(station.place)
 		_waiting.append(station.system())
 
 
@@ -573,6 +589,7 @@ func _on_restarted() -> void:
 	_visits.clear()
 	_visits[place_at(0)["id"]] = 0
 	station.begin_run()
+	companion.begin_run()
 	menu.close()
 	upgrades = UpgradeModel.new()
 	if session.is_endless:

@@ -11,6 +11,7 @@ const SPOTS: Dictionary[StringName, Array] = {
 	&"reactor": [Vector3(-4.0, 0.0, 4.0), Vector3(8.5, 0.0, 25.7)],
 	&"cargo_deck": [Vector3(2.0, 0.0, -3.0), Vector3(3.4, 0.0, 21.5)],
 	&"hangar": [Vector3(2.0, 0.0, -12.0), Vector3(-1.3, 0.0, 12.8)],
+	&"yard": [Vector3(12.0, 0.0, 13.6), Vector3(1.0, 0.0, 16.0)],
 	&"plaza": [Vector3(6.0, 0.0, 24.0), Vector3(-19.0, 0.0, 24.0)],
 	&"beach": [Vector3(0.0, 0.0, -14.0), Vector3(0.0, 0.0, 11.0)],
 }

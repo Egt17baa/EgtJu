@@ -881,3 +881,22 @@ func test_a_blow_burns_and_goes_and_death_does_not_stay() -> void:
 	check(_model.scale.is_equal_approx(Vector3.ONE), "and whole, got %s" % _model.scale)
 	Settings.data.reduce_flashes = reduced
 	_teardown()
+
+
+## Once its round edges are gone, a box that kept their normals would look like a cushion.
+func test_the_debris_has_flat_faces_from_afar() -> void:
+	for index: int in Debris.VARIANTS.size():
+		for is_far: bool in [false, true] as Array[bool]:
+			var arrays: Array = Debris.variant_mesh(index, is_far).surface_get_arrays(0)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var all: float = 0.0
+			var bent: float = 0.0
+			for i: int in range(0, order.size(), 3):
+				var face: Vector3 = (points[order[i + 2]] - points[order[i]]).cross(points[order[i + 1]] - points[order[i]])
+				all += face.length()
+				for k: int in 3:
+					if face.normalized().dot(normals[order[i + k]]) < cos(deg_to_rad(35.0)):
+						bent += face.length() / 3.0
+			check(bent < all * 0.06, "%s, far %s: %.0f%% of it is bent" % [Debris.VARIANTS[index]["model"], is_far, 100.0 * bent / all])

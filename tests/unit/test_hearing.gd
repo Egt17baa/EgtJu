@@ -1,7 +1,7 @@
 extends TestCase
 ## Rooms, walls and distances.
 
-const PLACES: Array[StringName] = [&"Dock", &"CargoDeck", &"Reactor", &"Hangar", &"Plaza", &"Beach", &"Outside"]
+const PLACES: Array[StringName] = [&"Dock", &"CargoDeck", &"Reactor", &"Hangar", &"Yard", &"Plaza", &"Beach", &"Outside"]
 
 
 func test_each_place_has_a_character() -> void:

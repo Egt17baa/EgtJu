@@ -37,6 +37,9 @@ const vec3 PALETTE[20] = vec3[](
 const float KEPT = 0.55;
 const float DENTED = 0.6;
 const float DENT = 0.055;
+// Of a barrel, whose outline tells what it is.
+const float ROUND_DENT = 0.02;
+const int BARREL = 1;
 
 varying flat vec3 state;
 varying flat vec3 tint;
@@ -58,7 +61,7 @@ void vertex() {
 	vec3 chances = fract(look * vec3(37.0, 61.0, 113.0));
 	if (chances.y > 1.0 - DENTED) {
 		vec3 corner = (step(0.5, fract(chances.yzx * 7.0)) * 2.0 - 1.0) * vec3(0.8, 0.9, 0.8);
-		VERTEX -= normalize(corner) * DENT * (1.0 - smoothstep(0.0, 0.8, distance(CUSTOM0.xyz, corner)));
+		VERTEX -= normalize(corner) * (int(UV2.y + 0.5) == BARREL ? ROUND_DENT : DENT) * (1.0 - smoothstep(0.0, 0.8, distance(CUSTOM0.xyz, corner)));
 	}
 	if (CUSTOM0.w > 0.5 && chances.x > KEPT) {
 		VERTEX = vec3(0.0);

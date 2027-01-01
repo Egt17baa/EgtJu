@@ -5,12 +5,13 @@ extends RefCounted
 
 const PATH: String = "res://data/station.json"
 ## The fields of each system, besides its name, and the least and the most of each one.
-## every: seconds between two times. reach, near and far: metres. light and heavy: pieces.
+## every: seconds between two times. wait: the same, of the tide. reach, near and far: metres. light and heavy: pieces.
 const FIELDS: Dictionary[String, Dictionary] = {
 	"defence": {"every": [0.2, 60.0], "damage": [0.0, 60.0], "reach": [1.0, 100.0]},
 	"supply": {"every": [0.2, 60.0], "light": [0.0, 6.0], "heavy": [0.0, 3.0], "near": [2.0, 20.0], "far": [2.0, 20.0]},
 	"weight": {"pace": [0.3, 1.0]},
 	"repair": {"health": [0.0, 20.0]},
+	"tide": {"wait": [6.0, 120.0], "damage": [0.0, 60.0]},
 	"pulse": {"every": [0.2, 60.0], "reach": [1.0, 100.0], "push": [0.0, 40.0]},
 }
 

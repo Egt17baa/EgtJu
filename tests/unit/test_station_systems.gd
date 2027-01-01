@@ -9,12 +9,13 @@ func test_every_place_of_the_endless_mode_has_its_system() -> void:
 	var found: Array[StringName] = []
 	for place: Dictionary in EndlessDirector.PLACES:
 		found.append(systems.of(place["id"]).get("system", &""))
-	check_eq(found, [&"defence", &"supply", &"weight", &"repair", &"pulse"] as Array[StringName])
+	check_eq(found, [&"defence", &"supply", &"weight", &"tide", &"repair", &"pulse"] as Array[StringName])
 	for system: StringName in found:
 		check(EndlessDirector.GENERATORS.has(system), "it is told: %s" % system)
 	check_eq((data as Dictionary).size(), EndlessDirector.PLACES.size(), "and no more places")
 	check_eq(systems.of(&"nowhere"), {})
 	check_near(systems.of(&"hangar")["pace"], 0.7)
+	check_near(systems.of(&"yard")["wait"], 13.0)
 	check_near(systems.of(&"plaza")["health"], 1.0)
 
 

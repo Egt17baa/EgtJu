@@ -48,12 +48,26 @@ def weights_of(part, points):
     return {bone: np.broadcast_to(level, len(points)) for bone, level in part.bone(points).items()}
 
 
+def flatten(things):
+    """Large faces count for more in the normals: a plate with a round edge is flat up to it. If not, its relief would bend it all, and
+    it would look like a cushion."""
+    for thing in things:
+        modifier = thing.modifiers.new("flat", "WEIGHTED_NORMAL")
+        modifier.mode, modifier.weight, modifier.keep_sharp = "FACE_AREA_WITH_ANGLE", 100, True
+    seen = bpy.context.evaluated_depsgraph_get()
+    flat = [bpy.data.meshes.new_from_object(thing.evaluated_get(seen)) for thing in things]
+    for thing, mesh in zip(things, flat):
+        thing.modifiers.clear()
+        thing.data = mesh
+
+
 def main():
     which, work, things = sys.argv[1], Path(sys.argv[2]), sys.argv[3].split(",")
     shapes.fine = which == "fine"
     began = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     made = {thing: build(thing) for thing in things}
+    scale = surface.scale = max(model.scale for model in made.values())
     if which == "fine":
         kept = set()
         for thing, model in made.items():
@@ -66,6 +80,7 @@ def main():
         for one in list(bpy.data.objects):
             if one not in kept:
                 bpy.data.objects.remove(one)
+        flatten(kept)
         bpy.data.orphans_purge(do_recursive=True)
         print("fine: %d solids, %d faces" % (len(kept), sum(len(one.data.polygons) for one in kept)))
         bpy.ops.wm.save_as_mainfile(filepath=str(work / "fine.blend"), check_existing=False)
@@ -73,17 +88,19 @@ def main():
         listed = []
         for thing, model in made.items():
             for part in model.parts.values():
+                if not part.solids:
+                    raise RuntimeError("%s of %s: it only has fine detail, that needs something under it" % (part.name, thing))
                 if part.is_neon:
                     points, triangles = arrays(shapes.together([solid for solid, _ in part.solids]).thing.data)
                 else:
-                    points, triangles = arrays(melt(part))
+                    points, triangles = arrays(melt(part) if part.voxel else shapes.together([solid for solid, _ in part.solids]).thing.data)
                 points = points.astype(float)
                 weights = weights_of(part, points)
                 order = part.order(points) if callable(part.order) else np.full(len(points), float(part.order))
                 file = "%s.%s.npz" % (thing, part.name)
                 np.savez(work / file, points=points, triangles=triangles, order=order, weights=np.column_stack(list(weights.values())))
                 listed.append({"thing": thing, "name": part.name, "file": file, "bones": list(weights), "twin": part.twin, "copies": part.copies, "error": part.error,
-                               "share": part.share, "glow": part.glow, "limb": part.limb, "casts": part.casts, "neon": part.is_neon})
+                               "share": part.share, "glow": part.glow, "limb": part.limb, "casts": part.casts, "neon": part.is_neon, "piece": part.piece, "torn": part.torn, "scale": scale})
         (work / "parts.json").write_text(json.dumps(listed))
         print("rough: %d parts" % len(listed))
     print("%s: %.0f s" % (which, time.time() - began))

@@ -65,8 +65,8 @@ const STEPS: Dictionary[String, Dictionary] = {
 		"text": "text", "home_text": "text", "hint": "text", "home_hint": "text", "barks?": "barks", "acts?": "acts"},
 	"leap": {"jumps": "jumps", "text": "text", "hint": "text", "acts?": "acts"},
 }
-## Every step can have these: where it is, and in which ending.
-const COMMON: Dictionary[String, String] = {"id": "id", "type": "id", "level?": "level", "ending?": "ending"}
+## Every step can have these: where it is, in which ending, and how Nexo is there (see CompanionRules.MANNERS).
+const COMMON: Dictionary[String, String] = {"id": "id", "type": "id", "level?": "level", "ending?": "ending", "nexo?": "manner"}
 const MARK: Dictionary[String, String] = {"text": "text", "place": "place", "look": "place", "radius": "positive",
 	"seconds": "number", "pull": "number", "dims": "number", "barks": "barks", "ends?": "id", "touch?": "text",
 	"desktop?": "text", "one_finger?": "text", "keys_left?": "text", "keys_right?": "text"}
@@ -261,6 +261,9 @@ func _check_value(value: Variant, kind: String, field: String, where: String) ->
 		"level":
 			if value is not String or not NAMES.has(value as String):
 				_found.append("%s: there is no level '%s'" % [where, value])
+		"manner":
+			if value is not String or StringName(value as String) not in CompanionRules.MANNERS:
+				_found.append("%s: '%s' cannot be '%s'" % [where, field, value])
 		"ending":
 			if value is not String or value not in _endings:
 				_found.append("%s: there is no ending '%s'" % [where, value])

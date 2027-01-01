@@ -103,12 +103,6 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"bed_air": 4.0,
 	&"swell_air": 4.0,
 	&"warn_air": 0.45,
-	&"bed_glass": 4.0,
-	&"swell_glass": 4.0,
-	&"warn_glass": 0.5,
-	&"bed_magnet": 4.0,
-	&"swell_magnet": 4.0,
-	&"warn_magnet": 0.45,
 	&"march": SynthMusic.MENU_BAR,
 	&"rush": SynthMusic.LEVEL_BAR,
 	&"heart": SynthMusic.LEVEL_BAR,
@@ -117,8 +111,7 @@ const SECONDS: Dictionary[StringName, float] = {
 ## These start again when they end, with no seam.
 const LOOPS: Array[StringName] = [&"ambient", &"alert", &"hover", &"core", &"pad_echo", &"pad_home",
 		&"bells", &"pulse_level", &"pulse_menu", &"strain", &"drag", &"bees", &"fountain", &"mach_hum", &"mach_fan", &"mach_pipe", &"mach_field",
-		&"gen_loop", &"bed_air", &"swell_air", &"bed_glass", &"swell_glass",
-		&"bed_magnet", &"swell_magnet", &"march", &"rush", &"heart", &"glass"]
+		&"gen_loop", &"bed_air", &"swell_air", &"march", &"rush", &"heart", &"glass"]
 ## The ones with nothing high in them need fewer samples.
 const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000,
 		&"bells": 11025, &"motif": 11025, &"motif_home": 11025, &"cleared": 11025, &"choice": 11025, &"goal": 11025,

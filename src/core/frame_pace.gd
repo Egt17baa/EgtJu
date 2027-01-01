@@ -7,6 +7,8 @@ extends RefCounted
 const LIMITS: Array[int] = [30, 60, 120, 0]
 const DEFAULT: int = 60
 const PHONE_LIMITS: Array[int] = [30, 60, 120]
+## What a phone that is asked for 120 should hold: a smaller picture is worth it to get near, but not to have them all.
+const FAST_GOAL: float = 100.0
 ## In the menus and in the pause, where almost nothing moves.
 const STILL: int = 30
 ## With another window in front. Enough for the clock of the engine: it does no more than 8 ticks of 60 in a frame,
@@ -50,3 +52,11 @@ static func goal(wanted: int, refresh: float) -> float:
 ## were made.
 static func phone_limit(wanted: int, rate: float) -> int:
 	return wanted if rate < 1.0 or wanted < rate / MARGIN else ceili(rate * MARGIN)
+
+
+## What it should hold, to know if it is late: see goal(). Never more than its limit.
+static func phone_goal(wanted: int, rate: float) -> float:
+	if wanted > DEFAULT and rate >= PhoneScreen.FAST_RATE:
+		return FAST_GOAL
+	var most: int = mini(wanted, DEFAULT)
+	return minf(even(most, rate), most) if rate >= 1.0 else float(most)

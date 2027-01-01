@@ -233,6 +233,13 @@ func is_charging() -> bool:
 	return _is_charging
 
 
+## In how many seconds it could begin to warn of an attack, if its turn comes; 0 while it warns. INF if it cannot from here.
+func warns_in() -> float:
+	if _is_charging:
+		return 0.0
+	return maxf(_ready_in(), grace) if can_fire and sees_player and health > 0.0 else INF
+
+
 ## at: where it was touched; anywhere if it is not given.
 func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 	if is_queued_for_deletion() or health <= 0.0:
@@ -279,6 +286,11 @@ func aim_node() -> Node3D:
 
 
 @abstract func _act(delta: float) -> void
+
+
+## Until it has rested enough to attack, on its own.
+func _ready_in() -> float:
+	return INF
 
 
 ## Puts it in another place, from the air, as when it came.
@@ -373,7 +385,7 @@ func _look_out(delta: float) -> void:
 	sees_player = ground.sees(global_position, player.vortex_center())
 	_lost_time = 0.0 if sees_player else _lost_time + SIGHT_SECONDS
 	var is_out: bool = global_position.y < LOWEST or global_position.y > HIGHEST \
-			or not ground.is_near(global_position, _reach)
+			or not _belongs_there()
 	if is_out or _lost_time >= LOST_SECONDS:
 		_lost_time = 0.0
 		var place: Vector3 = ground.sample(rng, player.vortex_center(), 9.0, 17.0, 2.0)
@@ -381,6 +393,11 @@ func _look_out(delta: float) -> void:
 			_stop_charging()
 			_appear(place)
 			grace = maxf(grace, return_grace)
+
+
+## If it can go on from where it is.
+func _belongs_there() -> bool:
+	return ground.is_near(global_position, _reach)
 
 
 ## The player has nothing in orbit to stop a shot: that is when to attack.

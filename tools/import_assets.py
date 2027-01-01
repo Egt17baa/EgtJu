@@ -29,7 +29,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assetlib import (audio, bake, beach, cargo_deck, dock, fetch, finish, gltf, ground, hangar, mesh, outside, paint, play, plaza, reactor,  # noqa: E402
-                      surfaces, village, wear)
+                      surfaces, village, wear, yard)
 from assetlib.pieces import BACKING, FLOOR, NEON, THING, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
@@ -146,7 +146,7 @@ WHOLE = ("reactor_cylinder",)
 LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ("structure", "props")),
           "dock": (dock, ("structure", "props", "megakit")),
           "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ("props",)),
-          "plaza": (plaza, ()), "beach": (beach, ("stones",))}
+          "plaza": (plaza, ()), "yard": (yard, ()), "beach": (beach, ("stones",))}
 
 
 def log(text):

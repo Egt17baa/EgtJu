@@ -25,6 +25,9 @@ const HIGHEST_TAKEN: float = 9.0
 ## The camera of the game goes over the shoulder of the player, at 2.85 m. Obstacles that
 ## are taller than this keep the player this far, so that the shoulder is never inside.
 const SHOULDER_HEIGHT: float = 2.5
+## Of what is worth a look, and how wide it can be.
+const SIGHT_HEIGHT: float = 1.5
+const LARGEST_SIGHT: float = 3.0
 const SHOULDER_ROOM: float = 1.2
 ## What is left of its lamps in a partial blackout: a median of 60 of 255 at least, also in LOW.
 const BLACKOUT_LIGHT: float = 0.58
@@ -41,6 +44,9 @@ const PARTS: Array[String] = ["%s.glb", "surroundings.hdr", "floor_light.png", "
 ## Of the levels with two lights: what the second one has. See Look.set_day().
 const DAY_PARTS: Array[String] = ["surroundings_day.hdr", "floor_light_day.png", "floor_flow_day.png"]
 const DAY_LEVELS: Array[String] = ["plaza"]
+
+## What a place feels of a fight: a wave comes, it is over, something heavy has hit or has blown up, or the player is hurt.
+enum Feeling { WAVE, CALM, BLOW, HURT }
 
 ## The levels that load_ahead() was asked for, and nobody has used yet.
 static var _asked: Array[String] = []
@@ -162,6 +168,23 @@ func be_alarmed(_is_on: bool) -> void:
 	pass
 
 
+## The tide of the place in the endless mode, if it has one: see Tide. at: the middle of the floor that holds whoever stands
+## on it, and its radius; height: how high it takes the player.
+func tide() -> Dictionary:
+	return {}
+
+
+## How the tide goes, on each tick: from 0 to 1, how near it is once it warns, and how much of it there is.
+func swell(_warning: float, _strength: float) -> void:
+	pass
+
+
+## Something has happened in it, for whoever works there and for its machines. at: where, if it is a blow or what hurt the
+## player. strength: from 0 to 1; of what hurt them, the part of their health that is missing. See PlaceSenses.
+func feel(_what: Feeling, _at: Vector3, _strength: float) -> void:
+	pass
+
+
 ## The zones of gravity that it has in a step of the story or, without one, in the endless mode: see GravityKeeper.
 func gravity(_step: StringName) -> Array[Dictionary]:
 	return []
@@ -176,6 +199,19 @@ func doors() -> Array[Vector3]:
 	for marker: Marker3D in enemy_spawns:
 		places.append(marker.position)
 	return places
+
+
+## Its doors and what stands on its floor, if it is no wall.
+func sights() -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	for way: Vector3 in doors():
+		found.append(way + Vector3.UP * SIGHT_HEIGHT)
+	for i: int in _boxes.size():
+		var size: Vector3 = _box_sizes[i]
+		var at: Vector3 = _boxes[i].origin
+		if maxf(size.x, size.z) <= LARGEST_SIGHT and at.y - size.y / 2.0 < SIGHT_HEIGHT:
+			found.append(Vector3(at.x, minf(at.y + size.y / 2.0, SIGHT_HEIGHT), at.z))
+	return found
 
 
 func random_point(rng: RandomNumberGenerator, margin: float, clearance: float = OBSTACLE_CLEARANCE) -> Vector3:
@@ -221,13 +257,18 @@ static func _is_in_box(point: Vector3, box: Transform3D, size: Vector3) -> bool:
 func _wall_over(index: int) -> Transform3D:
 	var at: Transform3D = _boxes[index]
 	var bottom: float = at.origin.y - _box_sizes[index].y / 2.0
-	return Transform3D(at.basis, Vector3(at.origin.x, (bottom + LIMIT_HEIGHT) / 2.0, at.origin.z))
+	return Transform3D(at.basis, Vector3(at.origin.x, (bottom + _wall_top(at, _box_sizes[index])) / 2.0, at.origin.z))
 
 
 func _wall_size(index: int) -> Vector3:
 	var size: Vector3 = _box_sizes[index]
-	return Vector3(size.x + SHOULDER_ROOM * 2.0, LIMIT_HEIGHT - _boxes[index].origin.y + size.y / 2.0,
+	return Vector3(size.x + SHOULDER_ROOM * 2.0, _wall_top(_boxes[index], size) - _boxes[index].origin.y + size.y / 2.0,
 			size.z + SHOULDER_ROOM * 2.0)
+
+
+## Up to where the invisible wall around a tall box goes: lower, for the ones that something can stay on.
+func _wall_top(_at: Transform3D, _size: Vector3) -> float:
+	return LIMIT_HEIGHT
 
 
 ## A point that the story calls by its name. Vector3.INF if there is none.
