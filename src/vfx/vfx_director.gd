@@ -1117,12 +1117,10 @@ func _start_warm_up() -> void:
 	enemies[0].show_warning(at)
 	for enemy: Enemy in enemies.slice(3):
 		enemy.show_warning(at)
+	wreckage.lay_all(Transform3D(Basis.IDENTITY, at))
 	wreckage.throw(&"sentinel_tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
-	wreckage.lay(&"sentinel_body", Transform3D(Basis.IDENTITY, at))
 	wreckage.throw(&"miniboss_tank", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
-	wreckage.lay(&"miniboss_body", Transform3D(Basis.IDENTITY, at))
 	wreckage.throw(&"guardian_pack_l", Transform3D(Basis.IDENTITY, at), Vector3.ZERO)
-	wreckage.lay(&"guardian_plate_l", Transform3D(Basis.IDENTITY, at))
 	_ember.position = at
 	_ember.show()
 

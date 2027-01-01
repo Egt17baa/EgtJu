@@ -34,6 +34,8 @@ func test_everything_is_drawn_while_loading() -> void:
 			check(pool.playing() > 0, "frame %d: every kind of effect" % frame)
 		var nexos: Array[Node] = _vfx.find_children("*", "NexoModel", true, false)
 		check(nexos.size() == 1 and (nexos[0] as NexoModel).pointer.is_visible_in_tree(), "frame %d: Nexo, and what it points with" % frame)
+		for pile: Wreckage.Pile in (_vfx.wreckage.get("_piles") as Dictionary).values():
+			check(pile.node.is_visible_in_tree() and pile.used > 0, "frame %d: one of each thing that is left on the floor" % frame)
 		await _frames(1)
 	_teardown()
 

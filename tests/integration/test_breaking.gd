@@ -395,6 +395,31 @@ func test_what_flies_bursts_up_and_out() -> void:
 	_teardown()
 
 
+## Each pile is one more thing to draw, and there are fifty.
+func test_an_empty_pile_is_not_drawn() -> void:
+	await _setup()
+	var wreckage: Wreckage = _vfx.wreckage
+	var piles: Dictionary = wreckage.get("_piles")
+	var seen: Callable = func() -> Array:
+		return piles.keys().filter(func(kind: StringName) -> bool: return (piles[kind] as Wreckage.Pile).node.visible)
+	wreckage.clear()
+	check_eq(seen.call(), [], "none at first")
+	var kind: StringName = &"drone_body"
+	wreckage.lay(kind, Transform3D(Basis.IDENTITY, Vector3(12.0, 0.2, 0.0)))
+	wreckage.lay(kind, Transform3D(Basis.IDENTITY, Vector3(12.0, 0.2, 3.0)))
+	check_eq(seen.call(), [kind], "only the one that has something")
+	wreckage._wake(kind, piles[kind] as Wreckage.Pile, 0)
+	check_eq(seen.call(), [kind], "one is left")
+	wreckage._wake(kind, piles[kind] as Wreckage.Pile, 1)
+	check_eq(seen.call(), [], "both are in the air")
+	wreckage.lay(kind, Transform3D(Basis.IDENTITY, Vector3(12.0, 0.2, 0.0)))
+	check_eq(seen.call(), [kind], "and again")
+	check_eq(wreckage.count(), 3)
+	wreckage.clear()
+	check_eq(seen.call(), [], "nor after all is swept")
+	_teardown()
+
+
 ## With every body busy, one of them is left in the pile to wake another up: maybe in the very place of that one.
 func test_waking_one_up_loses_none() -> void:
 	await _setup()
