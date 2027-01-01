@@ -2,9 +2,9 @@
 
 [ext_resource type="Shader" path="res://src/game/generator.gdshader" id="1"]
 [ext_resource type="Texture2D" path="res://assets/ambientcg/wear.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/vortice/characters/generator_albedo.png" id="3"]
-[ext_resource type="Texture2D" path="res://assets/vortice/characters/generator_orm.png" id="4"]
-[ext_resource type="Texture2D" path="res://assets/vortice/characters/generator_normal.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/vortice/props/generator_albedo.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/vortice/props/generator_orm.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/vortice/props/generator_normal.png" id="5"]
 
 [resource]
 resource_name = "generator"
