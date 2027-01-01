@@ -29,13 +29,13 @@ static func poner(v: VBoxContainer, en_partida := false) -> void:
 		if not si:
 			Sonido.callar())
 	v.add_child(vz)
-	if not en_partida and Cerebro.hay_motor():
+	if Cerebro.hay_motor():
 		_ia(v)
 
 
 ## La IA de conversación: se descarga, se cambia o se borra desde aquí.
 static func _ia(v: VBoxContainer) -> void:
-	_rotulo(v, "Vecinos con inteligencia artificial", "Podrás escribirles lo que quieras y te contestarán. Funciona dentro del aparato, sin conexión. El modelo se descarga una sola vez; esa descarga es lo único que sale a internet.")
+	_rotulo(v, "Vecinos con inteligencia artificial", "Hablan con la IA: les escribes lo que quieras, o tocas una de las preguntas que propone, y contestan sin frases fijas. Funciona dentro del aparato, sin conexión. El modelo se descarga una sola vez; esa descarga es lo único que sale a internet.")
 	var caja := VBoxContainer.new()
 	v.add_child(caja)
 	_ia_botones(caja)
@@ -89,7 +89,7 @@ static func _ia_espera(caja: VBoxContainer, _k: String) -> void:
 	while Cerebro.descargando != "":
 		await Cerebro.get_tree().process_frame
 	if is_instance_valid(caja):
-		_ia_botones(caja, Cerebro.ultimo if Cerebro.ultimo != "" else "Lista. Para a alguien por la calle y elige «Hablar de lo que sea».")
+		_ia_botones(caja, Cerebro.ultimo if Cerebro.ultimo != "" else "Lista. Habla con cualquiera por la calle: te contesta la IA.")
 
 
 static func _boton(c: Container, t: String, al_tocar: Callable) -> void:

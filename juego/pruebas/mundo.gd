@@ -51,11 +51,11 @@ func _rodar() -> void:
 	Juego.nueva()
 	Juego.dia = 2
 	Juego.dinero = 2000
-	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub"]
-	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "perdidas": "aereo", "fugitivo": "fugitivo"}.get(parte, "paseo")
+	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub", "empujon", "arena"]
+	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "perdidas": "aereo", "fugitivo": "fugitivo", "ladron_playa": "playa", "contrabando": "contrabando", "tejado": "tejado", "busqueda": "busqueda"}.get(parte, "paseo")
 	if de_noche:
 		for i in Noche.EXPEDIENTES.size():
-			if Noche.EXPEDIENTES[i][3] != {"yate": "yate", "laguna": "laguna", "aeroclub": "aeroclub"}.get(parte, "calle"):
+			if Noche.EXPEDIENTES[i][3] != {"yate": "yate", "laguna": "laguna", "aeroclub": "aeroclub", "empujon": "azotea", "arena": "playa"}.get(parte, "calle"):
 				Juego.victimas.append(i)
 	n = load("res://scripts/noche.gd" if de_noche else "res://scripts/dia.gd").new()
 	add_child(n)
@@ -1385,3 +1385,177 @@ func _hacia_local(i: Node3D, d: Vector3) -> void:
 	var v := i.global_basis * d
 	n.jugador.guinada = atan2(-v.x, -v.z)
 	Juego.mover = Vector2(0, -1)
+
+
+# --- misiones de lo nuevo (0.7) ---
+func _ladron_playa() -> void:
+	var j := n.jugador
+	await esperar(.5)
+	j.trasladar(Vector3(772, 0, 4))
+	await esperar(.5)
+	var visto: Npc = null
+	for k in 60 * 40:
+		for x: Npc in get_tree().get_nodes_in_group("npcs"):
+			if x.figura.agachado > .5 and x.global_position.x > 766.0:
+				visto = x
+		if visto:
+			break
+		await get_tree().physics_frame
+	comprobar(visto != null, "se ve a uno agacharse junto a las toallas")
+	for k in 200:
+		if Juego.dinero > 2000:
+			break
+		for p: Punto in get_tree().get_nodes_in_group("puntos"):
+			if p.texto == "Detener" and p.get_parent() == visto and not p.is_queued_for_deletion():
+				j.trasladar(visto.global_position + Vector3(-1, 0, 0))
+				await esperar(.05)
+				if is_instance_valid(p):
+					p.usar()
+				break
+		await esperar(.2)
+	comprobar(Juego.dinero > 2000, "ladrón de la playa detenido (%d €)" % Juego.dinero)
+
+
+func _contrabando() -> void:
+	var j := n.jugador
+	await esperar(.5)
+	var b: Barco = null
+	var malos: Barco = null
+	for x: Barco in get_tree().get_nodes_in_group("barcos"):
+		if x.policial:
+			b = x
+		elif x.ruta.size() == 5:
+			malos = x
+	j.trasladar(Vector3(290, 0, 58))
+	j.coche = b
+	b.ocupar(j)
+	j.forma.disabled = true
+	await esperar(.5)
+	b.global_position = malos.global_position + Vector3(-45, 0, 0)
+	await esperar(2.0)
+	comprobar(malos.rapidez > 8.0, "huyen al verte (%.1f m/s)" % malos.rapidez)
+	var t := 0.0
+	while not malos.ruta.is_empty() and t < 90.0:      # se pilota de verdad: rumbo a ellos y gas
+		var d := b.to_local(malos.global_position)
+		Juego.mover = Vector2(clampf(d.x / 12.0, -1, 1) if d.z < 0.0 else signf(d.x), -1.0 if d.length() > 7.0 else -.4)
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	comprobar(malos.ruta.is_empty(), "se les alcanza pilotando (%.0f s)" % t)
+	t = 0.0
+	while Juego.dinero <= 2000 and t < 120.0:
+		var o: Variant = n.posicion_objetivo()
+		var d: Vector3 = b.to_local(o) if o != Vector3.INF else Vector3.ZERO
+		Juego.mover = Vector2(clampf(d.x / 8.0, -1, 1) if d.z < 0.0 else signf(d.x), -.45)
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	Juego.mover = Vector2.ZERO
+	comprobar(Juego.dinero > 2000, "fardos recogidos y servicio cobrado (%d €)" % Juego.dinero)
+
+
+func _tejado() -> void:
+	var j := n.jugador
+	await esperar(.5)
+	var portal: Vector3 = n.objetivo
+	var d: Dictionary = n.puertas.filter(func(x: Dictionary) -> bool: return x.has("portal") and x.portal.distance_to(portal) < 1.0)[0]
+	await Interior.entrar(n, d, "azotea", d.portal)
+	await esperar(1.0)
+	var l: Npc = null
+	for x: Npc in get_tree().get_nodes_in_group("npcs"):
+		if x.has_meta("rival"):
+			l = x
+	comprobar(l != null and absf(l.global_position.y - j.global_position.y) < .2, "el ladrón está en la azotea")
+	var p0 := l.global_position
+	var seg := 0.0
+	while Juego.dinero <= 2000 and seg < 60.0:
+		if is_instance_valid(l):
+			await andar(l.global_position, .2)
+			await esperar(.05)
+			if is_instance_valid(l) and l.global_position.distance_to(p0) > 5.0 and seg < 1000.0:
+				p0 = Vector3.INF
+			var q := punto("Detener")
+			if q and p0 == Vector3.INF and j.objetivo_accion == q:
+				q.usar()
+		else:
+			await esperar(.25)
+		seg += .25
+	comprobar(p0 == Vector3.INF, "echa a correr por el tejado")
+	comprobar(Juego.dinero > 2000 and not j.cae, "se le alcanza corriendo y saltando (%.0f s, %d €)" % [seg, Juego.dinero])
+
+
+func _busqueda() -> void:
+	var j := n.jugador
+	await esperar(1.0)
+	var a := n.objetivo as Aeronave
+	comprobar(a != null, "señala un aparato")
+	await montar(a)
+	mando(1)
+	await esperar(8.0)
+	mando(0)
+	for k in 3:
+		await esperar(.3)
+		var z: Vector3 = n.objetivo
+		comprobar(z.x < -258.0, "zona %d en el valle" % (k + 1))
+		await pilotar(a, Vector3(z.x, 0, z.z), 70.0, 90.0, 20.0)
+	comprobar(n.objetivo_texto.begins_with("Vuelve"), "encuentra la avioneta (%s)" % n.objetivo_texto)
+	await pilotar(a, Vector3(205, 0, 320), 80.0, 120.0, 6.0)
+	await bajar_del_todo(a)
+	await esperar(1.0)
+	comprobar(Juego.dinero > 2000, "servicio cobrado (%d €)" % Juego.dinero)
+
+
+func _empujon() -> void:
+	var noche := n as Noche
+	var j := n.jugador
+	await esperar(.5)
+	var o := noche.objetivo_npc
+	comprobar(noche.modo == "azotea" and o.global_position.y > 8.0, "está en una azotea (%.0f m)" % o.global_position.y)
+	var portal: Vector3 = n.objetivo
+	var d: Dictionary = n.puertas.filter(func(x: Dictionary) -> bool: return x.has("portal") and x.portal.distance_to(portal) < 1.0)[0]
+	await Interior.entrar(n, d, "azotea", d.portal)
+	var p0 := o.global_position
+	await esperar(10.0)
+	comprobar(o.global_position.distance_to(p0) > 2.0 and absf(o.global_position.y - p0.y) < .1, "pasea por el borde")
+	o.alcance = .1
+	var q: Punto = null
+	for k in 120:
+		j.trasladar(o.global_position - o.frente() * 1.0, j.piso)
+		await esperar(.1)
+		q = punto("Empujarlo")
+		if q:
+			break
+	comprobar(q != null, "se le puede empujar por la espalda")
+	if q:
+		q.usar()
+		await esperar(3.5)
+		comprobar(noche.resuelto and o.global_position.y < .5, "cae a la calle (%.1f m)" % o.global_position.y)
+		comprobar(noche.i_exp in Juego.victimas, "cuenta como objetivo")
+
+
+func _arena() -> void:
+	var noche := n as Noche
+	var j := n.jugador
+	await esperar(.5)
+	var o := noche.objetivo_npc
+	comprobar(noche.modo == "playa" and o.global_position.x > 766.0, "pasea por la playa")
+	comprobar(n.camino(n.frente_casa(), o.global_position).size() > 50, "se llega andando desde casa")
+	var p0 := o.global_position
+	await esperar(8.0)
+	comprobar(o.global_position.distance_to(p0) > 4.0, "se mueve")
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = .1
+	j.trasladar(o.global_position - o.frente() * 1.0)
+	await esperar(.1)
+	var q := punto("Atacar por la espalda")
+	comprobar(q != null, "puede atacar")
+	q.usar()
+	await esperar(1.5)
+	punto("Cargar el cuerpo").usar()
+	await esperar(.5)
+	j.trasladar(Vector3(776, 0, 94))
+	await esperar(.2)
+	q = punto("Enterrarlo en la arena")
+	comprobar(q != null, "se puede enterrar en la arena")
+	if q:
+		q.usar()
+		await esperar(.3)
+		comprobar(noche.resuelto, "enterrado")

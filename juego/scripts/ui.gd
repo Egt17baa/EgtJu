@@ -312,7 +312,8 @@ func sacudir() -> void:
 
 
 ## Pide una frase escrita. Vacío si se cancela.
-func preguntar(titulo: String, detalle := "") -> String:
+## Se escribe o se toca una de las [param ideas].
+func preguntar(titulo: String, detalle := "", ideas: Array = []) -> String:
 	if automatico:
 		await get_tree().process_frame
 		return ""
@@ -331,6 +332,19 @@ func preguntar(titulo: String, detalle := "") -> String:
 		d.text = detalle
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		menu_caja.add_child(d)
+	var tocada := [""]
+	var botones: Array[Button] = []
+	for q: String in ideas:
+		var b := Button.new()
+		b.text = q
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(590, 46)
+		b.pressed.connect(func() -> void:
+			tocada[0] = q
+			elegido.emit.call_deferred(1))
+		menu_caja.add_child(b)
+		botones.append(b)
 	var t := LineEdit.new()
 	t.placeholder_text = "Escribe lo que le dices…"
 	t.max_length = 200
@@ -346,11 +360,20 @@ func preguntar(titulo: String, detalle := "") -> String:
 		fila.add_child(b)
 	t.text_submitted.connect(func(_x: String) -> void: elegido.emit.call_deferred(1))
 	menu.visible = true
-	# el teclado del móvil tapa media pantalla: el cuadro sube
-	menu_marco.offset_bottom = -raiz.size.y * .46 if es_tactil else 0.0
-	t.grab_focus.call_deferred()
+	if es_tactil:
+		# el teclado del móvil tapa media pantalla: al escribir, el cuadro sube y deja solo lo necesario
+		var al_escribir := func(si: bool) -> void:
+			menu_marco.offset_bottom = -raiz.size.y * .46 if si else 0.0
+			for b in botones:
+				b.visible = not si
+		t.focus_entered.connect(al_escribir.bind(true))
+		t.focus_exited.connect(al_escribir.bind(false))
+		if ideas.is_empty():
+			t.grab_focus.call_deferred()
+	else:
+		t.grab_focus.call_deferred()
 	var r: int = await elegido
-	var texto := t.text.strip_edges()
+	var texto: String = tocada[0] if tocada[0] != "" else t.text.strip_edges()
 	menu.visible = false
 	menu_marco.offset_bottom = 0.0
 	en_menu = false
@@ -604,7 +627,7 @@ func alternar_pausa() -> void:
 	Ajustes.poner(v, true)
 	if not es_tactil:
 		var c := Label.new()
-		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo o cubrirse · Q o clic golpear · X caminar o trotar · Mayús correr\nEnter mapa y objetos · I objetos · R usar lo que tienes a mano · Esc pausa\nVolando: W y S potencia · A y D girar · Espacio subir · C bajar"
+		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo o cubrirse · Q o clic golpear · X caminar o trotar · Mayús correr · Espacio saltar\nEnter mapa y objetos · I objetos · R usar lo que tienes a mano · Esc pausa\nVolando: W y S potencia · A y D girar · Espacio subir · C bajar"
 		c.modulate = Color(1, 1, 1, .65)
 		v.add_child(c)
 	var i: Interior = minimapa.nivel.dentro if is_instance_valid(minimapa.nivel) and minimapa.nivel.dentro is Interior else null

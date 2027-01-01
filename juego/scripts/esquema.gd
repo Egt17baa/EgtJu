@@ -8,7 +8,7 @@ const MOVIL := [
 	[Vector2(.77, .78), 30.0, "CORRER", "Un toque: correr", Vector2(.42, .60)], [Vector2(.63, .84), 30.0, "CAMINAR", "Sin ruido", Vector2(.36, .76)],
 	[Vector2(.92, .42), 30.0, "SIGILO", "Agacharse", Vector2(.72, .24)], [Vector2(.79, .52), 30.0, "COCHE", "Sale junto a un coche", Vector2(.36, .32)],
 ]
-const TECLAS := [["W A S D", "Moverte"], ["Ratón", "Mirar"], ["E", "Acción"], ["F", "Subir o bajar del coche"], ["C", "Sigilo"], ["X", "Caminar o trotar"], ["Mayús", "Correr"], ["Esc", "Pausa y ajustes"]]
+const TECLAS := [["W A S D", "Moverte"], ["Ratón", "Mirar"], ["E", "Acción"], ["F", "Subir o bajar del coche"], ["C", "Sigilo"], ["X", "Caminar o trotar"], ["Mayús", "Correr"], ["Espacio", "Saltar"], ["Esc", "Pausa y ajustes"]]
 
 
 func _init() -> void:

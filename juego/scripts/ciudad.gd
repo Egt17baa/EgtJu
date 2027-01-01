@@ -342,6 +342,7 @@ func construir(de_noche: bool, tiempo := "") -> void:
 	_paseos(losa_lisa)
 	_marcas()
 	_aparcados()
+	_indicadores()
 	_flota()
 	for par: Array in [["palmera", 0], ["palmera2", 1]]:
 		Recursos.repetir_trozos(self, par[0], palmeras.filter(func(t: Transform3D) -> bool: return int(absf(t.origin.z) + absf(t.origin.x)) % 2 == par[1]) as Array[Transform3D])
@@ -566,6 +567,46 @@ func _flota() -> void:
 		b.i_ruta = 1
 		b.crucero = q[2]
 		b.tripular()
+
+
+## Pórticos de carretera: nadie debería buscar la playa a ciegas.
+func _indicadores() -> void:
+	for s: Array in [[Vector3(-112, 0, 28), Vector3(1, 0, 0), "PUENTE · PLAYA\nPUERTO CLARO", "↑"], [Vector3(56, 0, 28), Vector3(1, 0, 0), "PUENTE · PLAYA\nPUERTO CLARO", "↑"], [Vector3(232, 0, 28), Vector3(1, 0, 0), "PUERTO CLARO\nPLAYA", "↑"],
+			[Vector3(500, 0, 28), Vector3(1, 0, 0), "PLAYA\n250 m", "↑"], [Vector3(736, 0, 28), Vector3(1, 0, 0), "PLAYA", "↑"], [Vector3(480, 0, 28), Vector3(-1, 0, 0), "NUEVA ALMUDENA", "↑"],
+			[Vector3(28, 0, 64), Vector3(0, 0, 1), "AEROPUERTO", "↑"], [Vector3(28, 0, 226), Vector3(0, 0, 1), "AEROPUERTO", "↑"], [Vector3(28, 0, -6), Vector3(0, 0, 1), "PUENTE · PLAYA", "←"], [Vector3(28, 0, 62), Vector3(0, 0, -1), "PUENTE · PLAYA", "→"],
+			[Vector3(-112, 0, 28), Vector3(-1, 0, 0), "EL VALLE\nEL SALTO", "↑"], [Vector3(-228, 0, 28), Vector3(-1, 0, 0), "EL VALLE\nEL SALTO", "↑"]]:
+		_portico(s[0], s[1], s[2], s[3])
+
+
+func _portico(p: Vector3, va: Vector3, texto: String, flecha: String) -> void:
+	var g := Node3D.new()
+	g.position = p
+	g.rotation.y = atan2(-va.x, -va.z)      # el cartel mira a quien llega
+	add_child(g)
+	var acero := Recursos.color(Color(.32, .33, .34), .5)
+	for q: Array in [[Vector3(6.7, 3.2, 0), Vector3(.2, 6.4, .2)], [Vector3(-6.7, 3.2, 0), Vector3(.2, 6.4, .2)], [Vector3(0, 6.3, 0), Vector3(13.4, .2, .2)]]:
+		var m := MeshInstance3D.new()
+		m.mesh = Recursos.malla_caja(q[1], acero)
+		m.position = q[0]
+		g.add_child(m)
+	for l: float in [-6.7, 6.7]:
+		mueble(g.transform * Vector3(l, 0, 0), Vector3(.25, 3, .25))
+	for q: Array in [[Vector3(7.0, 2.0, .08), Color(.85, .86, .86), 0.0], [Vector3(6.84, 1.84, .1), Color(.02, .1, .34), .02]]:
+		var m := MeshInstance3D.new()
+		m.mesh = Recursos.malla_caja(q[0], Recursos.color(q[1], .6))
+		m.position = Vector3(3.0, 5.75, .14 + q[2])
+		g.add_child(m)
+	for q: Array in [[texto, Vector3(2.45, 5.75, .25), .62 if "\n" in texto else .7], [flecha, Vector3(5.7, 5.75, .25), 1.3]]:
+		var t := Label3D.new()
+		t.text = q[0]
+		t.font_size = 96
+		t.pixel_size = q[2] / 96.0
+		t.outline_size = 0
+		t.modulate = Color(.95, .96, .97)
+		t.double_sided = false
+		t.position = q[1]
+		t.visibility_range_end = 120.0
+		g.add_child(t)
 
 
 func amarrar(t: String) -> void:

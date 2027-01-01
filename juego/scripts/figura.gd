@@ -351,8 +351,8 @@ func animar(dt: float, vel: float) -> void:
 			pie(l, Vector3(-.13 if l == "L" else .13, .10, -.60), .35)
 	if salto > .01:
 		for l: String in ["L", "R"]:
-			_girar(l + " Thigh", X, salto * (1.5 if l == "L" else 1.1))
-			_girar(l + " Calf", X, -salto * (1.5 if l == "L" else 1.9))
+			_girar(l + " Thigh", X, salto * (1.15 if l == "L" else .55))
+			_girar(l + " Calf", X, -salto * (1.1 if l == "L" else 1.5))
 			_girar(l + " UpperArm", X, salto * (1.1 if l == "R" else .5))
 			_girar(l + " Forearm", X, salto * .7)
 		_girar("Spine", X, -salto * .25)

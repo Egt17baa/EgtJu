@@ -619,6 +619,69 @@
    "locucion": "[quietly, thinking to himself] Él también pensaba que bastaba con irse lejos."
   },
   {
+   "id": "05c87b9124",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "En la playa nadie mira a nadie. Por eso vengo. Por eso venía.",
+   "locucion": "En la playa nadie mira a nadie. Por eso vengo. Por eso venía."
+  },
+  {
+   "id": "76370892ad",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Tiene razón. Nadie mira a nadie.)",
+   "locucion": "[quietly, thinking to himself] Tiene razón. Nadie mira a nadie."
+  },
+  {
+   "id": "a5f4345010",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "¡Vale! ¡Paro motores! Ahí no queda nada, agente. Mire, mire usted. Vacía.",
+   "locucion": "[nervous] ¡Vale! ¡Paro motores! Ahí no queda nada, agente. Mire, mire usted. Vacía."
+  },
+  {
+   "id": "241a8af8ec",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Recibido. La patrullera se queda con ellos. Buen trabajo ahí fuera.",
+   "locucion": "Recibido. La patrullera se queda con ellos. Buen trabajo ahí fuera."
+  },
+  {
+   "id": "3b5d4ff3c8",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "¡No se acerque! ¡Que salto! Bueno, no salto. ¡Pero no se acerque!",
+   "locucion": "[panicked] ¡No se acerque! ¡Que salto! Bueno, no salto. ¡Pero no se acerque!"
+  },
+  {
+   "id": "3f903267cf",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "Cuatro plantas con una tele al hombro y me para una tubería. Una tubería.",
+   "locucion": "[breathless] Cuatro plantas con una tele al hombro y me para una tubería. Una tubería."
+  },
+  {
+   "id": "a0d2a31f99",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Desde aquí arriba se ve mi casa. Y la ventana que dejé abierta.)",
+   "locucion": "[quietly, thinking to himself] Desde aquí arriba se ve mi casa. Y la ventana que dejé abierta."
+  },
+  {
+   "id": "251279fea6",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "¡Aquí! ¡Aquí abajo! ¡Estoy bien! ¡La avioneta no, pero yo sí!",
+   "locucion": "[shouting] ¡Aquí! ¡Aquí abajo! ¡Estoy bien! ¡La avioneta no, pero yo sí!"
+  },
+  {
+   "id": "2be7ecbafc",
+   "personaje": "Médica",
+   "voz": "medica",
+   "texto": "Dos costillas y un susto. Dice que lo primero que vio fue su sombra pasándole por encima.",
+   "locucion": "Dos costillas y un susto. Dice que lo primero que vio fue su sombra pasándole por encima."
+  },
+  {
    "id": "5246d9b76c",
    "personaje": "Ladrón",
    "voz": "ladron",
@@ -2376,6 +2439,34 @@
    "locucion": "[urgent] Un hombre buscado por estafa va a coger un avión. Sin equipaje y con billete de ida. Encuéntralo antes de que embarque."
   },
   {
+   "id": "c356926f5d",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Están robando bolsos en la playa de Puerto Claro. Nadie ha visto quién. Cruza el puente y observa.",
+   "locucion": "[urgent] Están robando bolsos en la playa de Puerto Claro. Nadie ha visto quién. Cruza el puente y observa."
+  },
+  {
+   "id": "c9612bda39",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Lancha negra sin luces al norte del puente. Descargan tabaco, o algo peor. Coge la lancha y córtales el paso.",
+   "locucion": "[urgent] Lancha negra sin luces al norte del puente. Descargan tabaco, o algo peor. Coge la lancha y córtales el paso."
+  },
+  {
+   "id": "bf2350546a",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Un ladrón de pisos ha subido a una azotea y no tiene por dónde bajar. Ve con cuidado: el pretil es bajo.",
+   "locucion": "[urgent] Un ladrón de pisos ha subido a una azotea y no tiene por dónde bajar. Ve con cuidado: el pretil es bajo."
+  },
+  {
+   "id": "85a4293fe3",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Una avioneta ha dejado de contestar sobre el valle. Necesitamos ojos en el aire. Busca humo.",
+   "locucion": "[urgent] Una avioneta ha dejado de contestar sobre el valle. Necesitamos ojos en el aire. Busca humo."
+  },
+  {
    "id": "2a892398b9",
    "personaje": "Emisora",
    "voz": "emisora",
@@ -2451,6 +2542,20 @@
    "voz": "emisora",
    "texto": "Aeropuerto de Almudena.",
    "locucion": "Aeropuerto de Almudena."
+  },
+  {
+   "id": "b378741c00",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Playa de Levante.",
+   "locucion": "Playa de Levante."
+  },
+  {
+   "id": "8410d265fb",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Aeroclub.",
+   "locucion": "Aeroclub."
   },
   {
    "id": "6b458d3200",
@@ -2801,6 +2906,20 @@
    "voz": "sole",
    "texto": "Despegar es fácil. Lo difícil es querer bajar. ¿Qué necesitas?",
    "locucion": "[warmly] Despegar es fácil. Lo difícil es querer bajar. ¿Qué necesitas?"
+  },
+  {
+   "id": "1f2409e9f7",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "¿Yo? Yo estoy paseando, agente. Mire en mi bolsa si quiere: una toalla y arena.",
+   "locucion": "[annoyed] ¿Yo? Yo estoy paseando, agente. Mire en mi bolsa si quiere: una toalla y arena."
+  },
+  {
+   "id": "5b25454002",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¿Yo? Yo estoy paseando, agente. Mire en mi bolsa si quiere: una toalla y arena.",
+   "locucion": "[annoyed] ¿Yo? Yo estoy paseando, agente. Mire en mi bolsa si quiere: una toalla y arena."
   },
   {
    "id": "895206f747",

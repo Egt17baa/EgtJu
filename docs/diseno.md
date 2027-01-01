@@ -51,6 +51,10 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Senderista | Subir a la cascada y bajar a un herido a su paso |
 | Montaña | Recoger en helicóptero a un escalador en lo alto de la cascada y llevarlo al aeropuerto |
 | Fugitivo | Hablar con cuatro viajeros en la terminal y decidir a cuál detener |
+| Playa | Fijarse en quién se agacha junto a las toallas y detenerlo |
+| Contrabando | Pegarse a una lancha con otra hasta que pare y recoger los fardos |
+| Azotea | Subir por dentro de un edificio y atrapar a un ladrón entre la maquinaria |
+| Búsqueda aérea | Sobrevolar el valle hasta ver el humo de una avioneta caída |
 
 **De noche** la ficha del objetivo avisa de cómo se protege:
 
@@ -74,12 +78,15 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Yate | Abordar su barco en mitad del estrecho |
 | Acampada | Buscarlo junto a la laguna del valle, sin calles ni farolas |
 | Aeroclub | Entrar entre hangares vigilados mientras prepara su avioneta |
+| En lo alto | Sorprenderlo en una azotea, o empujarlo cuando se asoma |
+| En la arena | Seguirlo por la playa de noche, con un escolta |
 
 Dos recursos para todas: el **aviso falso** desde una cabina, que aleja a los policías cercanos, y la **sala de pruebas** de la comisaría, un robo opcional que quita 15 puntos a la investigación.
 
 ## Ritmos
 
 Caminar (1,75 m/s) no hace ruido, trotar (3,6) se oye a 2,4 m y correr (6,6), a 6 m. La lluvia y el viento tapan los pasos.
+Saltar pasa por encima de lo que no llega a la cintura; al trote o corriendo, en la calle y en las azoteas, se salta solo.
 
 ## Trabajos manuales
 
@@ -108,6 +115,7 @@ Quien conduce se para con los intermitentes puestos y luego sigue. El daño rest
 Se puede subir a cualquiera, de día y de noche. Si lleva gente, el conductor se baja: de uniforme lo requisas y el barrio se fía menos de ti;
 de noche es un robo, y quien conducía huye y llama a la policía si no le haces colgar. Solo se resisten los que la misión necesita cerrados.
 De día circulan entre una y tres patrullas, según el día, que a veces acuden a un aviso con la sirena, y puede haber alguno aparcado. Los compañeros te ceden el suyo.
+Se ve a quien conduce cualquier vehículo, salvo el avión de línea. Si el coche se sale por un cortado, cae, se destroza y hay que volver a empezar: de día, hospital; de noche, una vida.
 
 ## Aeronaves
 
@@ -142,7 +150,7 @@ La lluvia moja el suelo y forma charcos, la niebla y el agua acortan la vista de
 - **Mujeres de la noche** (`nocturnas.gd`): cuatro mujeres adultas que trabajan en la calle en Malasombra y El Faro. Son informadoras: venden lo que han visto. Si defiendes a una de un cliente violento, te da una coartada.
 
 Todo eso son reglas escritas en GDScript. Aparte, `cerebro.gd` permite hablar por escrito con los vecinos usando un modelo de lenguaje local y opcional:
-cada uno tiene nombre, edad, oficio, carácter y un secreto, y su respuesta trae un ánimo que cambia lo que hace (enfadarse, asustarse o pelear).
+las reglas deciden qué sabe cada uno y el modelo escribe toda la conversación, también las preguntas que propone. Cada vecino tiene nombre, edad, oficio, carácter y un secreto, y su respuesta trae un ánimo que cambia lo que hace (enfadarse, asustarse o pelear).
 Funciona sin conexión y no envía datos.
 
 ## Los dos finales
@@ -166,7 +174,8 @@ el bueno no tiene a quién culpar y por eso puede parar.
 - **Puerto Claro:** la ciudad de enfrente, con paseo marítimo, playa y faro. Se llega por el puente o por mar.
 - **Valle del Salto:** al oeste, con carretera, río, laguna, sendero y cascada.
 - **Aeropuerto de Almudena:** al sur, con terminal, torre, pista, aeroclub y helipuertos. Hay vuelos regulares que despegan y aterrizan.
-- **Edificios:** todos tienen un comercio abierto y un portal con ascensor al último piso y a la azotea.
+- **Edificios:** todos tienen un comercio abierto y un portal con ascensor al último piso y a la azotea. Arriba, las salidas están señaladas y hay escaleras entre el último piso, la azotea y la calle.
+- **Señales:** pórticos en las calles principales indican el puente, la playa, el aeropuerto y el valle.
 
 Los peatones y el tráfico se recolocan cerca del jugador, así que hay vida en cualquier calle con un coste fijo.
 

@@ -22,6 +22,7 @@ Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta
 | Trotar | Ritmo normal | Joystick a fondo |
 | Caminar (nadie te oye) | X | CAMINAR, o inclinar poco el joystick |
 | Correr | Mantener Mayús | CORRER (un toque) |
+| Saltar | Espacio (al trote, lo bajo se salta solo) | SALTAR |
 | Pausa | Esc | II |
 
 También admite mando.
@@ -58,8 +59,9 @@ El diseño y las reglas están en [docs/diseno.md](docs/diseno.md).
 
 ## Vecinos con inteligencia artificial (opcional)
 
-En Ajustes, desde el menú principal, se puede descargar un modelo de lenguaje: Gemma 4 E2B, de Google (2,6 GB, Apache-2.0).
-Después, al hablar con un vecino se le puede escribir lo que se quiera. Todo se calcula en el dispositivo: la conexión solo se usa para esa descarga y lo que escribes no sale de él.
+Se activa desde el menú principal («Vecinos con IA»), en Ajustes o al hablar con cualquiera: descarga Gemma 4 E2B, de Google (2,6 GB, Apache-2.0).
+Después los vecinos no usan frases fijas: contestan con la IA, y se les escribe o se toca una de las preguntas que ella misma propone. Las reglas del juego deciden qué saben; la IA, cómo lo cuentan.
+Todo se calcula en el dispositivo: la conexión solo se usa para esa descarga y lo que escribes no sale de él.
 Sin modelo, el juego funciona igual con sus diálogos escritos.
 
 ## Voces

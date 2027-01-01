@@ -51,7 +51,7 @@ func _ready() -> void:
 		Juego.servicios.append("aereo")
 		Juego.servicios.append("fugitivo")
 		for i in Noche.EXPEDIENTES.size():
-			if Noche.EXPEDIENTES[i][3] in ["yate", "laguna", "aeroclub"]:
+			if Noche.EXPEDIENTES[i][3] in ["yate", "laguna", "aeroclub", "azotea", "playa"]:
 				Juego.victimas.append(i)
 
 

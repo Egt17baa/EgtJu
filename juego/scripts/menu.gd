@@ -132,6 +132,8 @@ func _botones() -> void:
 		l.modulate = Color(1, 1, 1, .75)
 		lista.add_child(l)
 		lista.add_child(_boton("Nueva partida", func() -> void: abrir("Nueva partida")))
+	if Cerebro.hay_motor() and not Cerebro.lista():
+		lista.add_child(_boton("Vecinos con IA  ·  " + ("descargando…" if Cerebro.descargando != "" else "activar"), func() -> void: abrir("Vecinos con IA")))
 	for t in ["Cómo se juega", "Ajustes"]:
 		lista.add_child(_boton(t, func() -> void: abrir(t)))
 	var h := HBoxContainer.new()
@@ -183,6 +185,9 @@ func abrir(que: String, pestana := "Tu doble vida") -> void:
 			return
 		"Ajustes":
 			Ajustes.poner(caja)
+		"Vecinos con IA":
+			_parrafo("Gemma 4 E2B, de Google (licencia Apache 2.0). Mejor con wifi: son 2,6 GB, una sola vez.")
+			Ajustes._ia(caja)
 		"Créditos":
 			for c: Array in CREDITOS:
 				_titulillo(c[0])

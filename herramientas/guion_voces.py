@@ -29,7 +29,9 @@ VOCES = {  # personaje -> (identificador, voz de ElevenLabs, voice_id)
     "Sole": ("sole", "Estela", "iuYybvSfclFoJ9ab2Im6"),
 }
 ALIAS = {"Tendero": "Conductor", "Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias", "Patrullera": "Médica", "Testigo": "Agente", "Instructora": "Sole"}
-TONO = [  # comienzo de la frase -> indicación
+TONO = [
+    ("Están robando", "urgent"), ("Lancha negra", "urgent"), ("Un ladrón de pisos", "urgent"), ("Una avioneta ha", "urgent"), ("¡No se acerque", "panicked"), ("Cuatro plantas", "breathless"), ("¡Vale! ¡Paro", "nervous"), ("¡Aquí! ¡Aqu", "shouting"), ("¿Yo? Yo est", "annoyed"),
+     # comienzo de la frase -> indicación
     ("Despegar es", "warmly"), ("Un escalador her", "urgent"), ("Un hombre buscado", "urgent"), ("Llevo seis horas", "breathless"), ("Cuatro minutos. Me", "breathless"), ("Negocios. Solo", "nervous"), ("El escalador est", "annoyed"),
     ("Tú no vienes", "suspicious"), ("Otra vez tú. Ya", "amused"), ("Cansada. Est", "tired"), ("La policía viene", "bitterly"), ("Nadie había", "softly"), ("A ese lo", "whispers"), ("Desde esta esq", "whispers"),
     ("Esto no va con", "threatening"), ("¿Y tú qué mir", "drunk, angry"), ("¿Última? ¡V", "drunk, shouting"), ("Me han echado", "sad"), ("Creía que", "breathless"), ("He tragado", "breathless"), ("Me resbal", "embarrassed"),
@@ -87,7 +89,7 @@ for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "vecinos", 
 barrios = re.findall(CARA, re.search(r"const BARRIOS := (.*)", leer("ciudad"))[1])
 for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia")):
     pon("Emisora", t)
-for t in ("El Salto.", "Valle del Salto.", "Puente del Estrecho.", "La Marina.", "Paseo del Mar.", "El Faro.", "Parque de la Ribera.", "Aeropuerto de Almudena."):
+for t in ("El Salto.", "Valle del Salto.", "Puente del Estrecho.", "La Marina.", "Paseo del Mar.", "El Faro.", "Parque de la Ribera.", "Aeropuerto de Almudena.", "Playa de Levante.", "Aeroclub."):
     pon("Emisora", t)
 i = leer("interior")
 for t in re.findall(r'UI\.decir\(quien, "([^"]+)"', i) + re.findall(r'"\w+": "([^"]+)"', re.search(r"UI\.decir\(quien, \{(.*?)\}", i, re.S)[1]):
@@ -103,6 +105,8 @@ for t in re.findall(r'\n\t\["([^"]+)", \[', leer("dia")):
     pon("Marcos", t)
 for t in re.findall(CARA, re.search(r'UI\.decir\("Instructora", (.* if .*)', leer("aeropuerto"))[1]):
     pon("Instructora", t)
+for q in ("Vecina", "Conductor"):
+    pon(q, "¿Yo? Yo estoy paseando, agente. Mire en mi bolsa si quiere: una toalla y arena.")
 pon("", "Despiertas en el hospital. El médico no se explica cómo sigues vivo. Tú tampoco.")
 pon("", "Alguien llama a una ambulancia. Un sanitario te quita la capucha antes de que puedas impedirlo.")
 pon("", "Convences al agente de que era un error de protocolo. No te cree del todo.")

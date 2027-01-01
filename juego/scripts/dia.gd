@@ -19,6 +19,8 @@ const SERVICIOS := {
 	"pelea": ["Riña: que no lleguen a las manos", 55], "paseo": ["Ronda a pie: habla con los vecinos", 60], "incendio": ["Humo en un portal: saca a la gente", 95],
 	"rescate": ["Mar: un bañista arrastrado por la corriente", 110], "bronca": ["Bronca en un bar: alguien ha bebido de más", 75], "senderista": ["Valle: un senderista no ha vuelto del Salto", 105],
 	"aereo": ["Aire: un escalador atrapado en lo alto de la cascada", 150], "fugitivo": ["Aeropuerto: un fugitivo quiere coger un avión", 95],
+	"playa": ["Playa: alguien roba bolsos entre las sombrillas", 85], "contrabando": ["Mar: una lancha de contrabandistas", 130],
+	"tejado": ["Azoteas: un ladrón acorralado en lo alto de un edificio", 110], "busqueda": ["Aire: una avioneta no contesta sobre el valle", 140],
 }
 var extra := 0
 var necesita_coche := false
@@ -1127,6 +1129,260 @@ func _fugitivo() -> void:
 	await UI.conversar([["Ladrón", "Cuatro minutos. Me faltaban cuatro minutos para no volver a veros."], ["Tú", "(Él también pensaba que bastaba con irse lejos.)"]])
 	for g in gente:
 		g.solo_cerca = true
+
+
+## Cuatro personas pasean por la arena. Una se agacha donde no debe: hay que mirar antes de detener.
+func _playa() -> void:
+	var gente: Array[Npc] = []
+	var culpable := azar.randi() % 4
+	for k in 4:
+		var n := Npc.crear(self, "civil", Vector3(775 + k % 2 * 4, 0, -36 + k * 22), 230 + k * 7)
+		n.solo_cerca = false
+		n.vel = 1.3
+		for q in 4:
+			var c := celda_libre(Vector3(774.0 + (q % 2) * 7.0, 0, -44 + k * 22 + (q / 2) * 16))
+			n.ruta.append(Vector3(c.x + .5, 0, c.y + .5) * CELDA)
+		n.pausa_ruta = 3.0
+		gente.append(n)
+	var sitio := Vector3(770, 0, 4)
+	fijar_objetivo("Ve a la playa, al otro lado del puente", sitio)
+	await _radio(sitio, "Están robando bolsos en la playa de Puerto Claro. Nadie ha visto quién. Cruza el puente y observa.")
+	while jugador.global_position.distance_to(sitio) > 60.0 or Juego.bloqueado:
+		await tick
+	fijar_objetivo("Fíjate en quién se agacha junto a las toallas y detenlo", Vector3(777, 0, 0))
+	UI.aviso("Uno de los cuatro que pasean es el ladrón.")
+	var quien := [-1]
+	var puntos: Array[Punto] = []
+	for k in 4:
+		var q := Punto.crear("Detener", 2.2, 0.0, Color.TRANSPARENT)
+		gente[k].add_child(q)
+		q.usado.connect(func() -> void: quien[0] = k)
+		puntos.append(q)
+	var fallos := 0
+	while true:
+		await tick
+		var l := gente[culpable]
+		l.agachar(l.espera > .5 and not l.quieto)
+		if quien[0] < 0:
+			continue
+		var k: int = quien[0]
+		quien[0] = -1
+		if k == culpable:
+			break
+		puntos[k].queue_free()
+		fallos += 1
+		gente[k].mirar_a(jugador.global_position, 1.0)
+		await UI.decir("Vecina" if gente[k].figura.mujer else "Conductor", "¿Yo? Yo estoy paseando, agente. Mire en mi bolsa si quiere: una toalla y arena.")
+	for q in puntos:
+		if is_instance_valid(q):
+			q.queue_free()
+	var n := gente[culpable]
+	n.agachar(false)
+	n.ruta.clear()
+	n.huye = true
+	n.vel_carrera = 5.4
+	_cansar(n)
+	UI.aviso("¡Echa a correr con los bolsos!")
+	fijar_objetivo("¡Atrápalo!", n)
+	var q := Punto.crear("Detener", 2.6, 0.0, Color.TRANSPARENT)
+	n.add_child(q)
+	await q.usado
+	q.queue_free()
+	n.huye = false
+	n.quieto = true
+	extra = 30 - fallos * 25
+	await UI.conversar([["Ladrón", "En la playa nadie mira a nadie. Por eso vengo. Por eso venía."], ["Tú", "(Tiene razón. Nadie mira a nadie.)"]])
+	for g in gente:
+		g.solo_cerca = true
+
+
+## Hay que pegarse a ellos con una lancha hasta que paren, y luego recoger lo que han ido tirando.
+func _contrabando() -> void:
+	var malos := Barco.botar(self, "lancha", Vector3(330, 0, -215), -PI / 2, Color(.04, .04, .05))
+	for p: Vector3 in [Vector3(405, 0, -215), Vector3(412, 0, -130), Vector3(385, 0, -75), Vector3(330, 0, -90), Vector3(318, 0, -160)]:
+		malos.ruta.append(p)
+	malos.crucero = 5.0
+	malos.tripular()
+	var lancha: Coche = null
+	for b: Coche in get_tree().get_nodes_in_group("barcos"):
+		if b.policial:
+			lancha = b
+	fijar_objetivo("Corre a la lancha de la policía, en el pantalán del puente", lancha)
+	await _radio(PANTALAN, "Lancha negra sin luces al norte del puente. Descargan tabaco, o algo peor. Coge la lancha y córtales el paso.")
+	while not jugador.coche is Barco or Juego.bloqueado:
+		await tick
+	fijar_objetivo("Pégate a la lancha negra hasta que paren", malos)
+	var fardos: Array[Node3D] = []
+	var pegado := 0.0
+	var t := 0.0
+	var dicho := false
+	while pegado < 4.0:
+		await tick
+		if Juego.bloqueado:
+			continue
+		var dt := get_process_delta_time()
+		var d := jugador.global_position.distance_to(malos.global_position)
+		if d < 70.0 and jugador.coche is Barco:
+			malos.crucero = 12.0
+			if not dicho:
+				dicho = true
+				UI.aviso("Te han visto. ¡Están tirando la carga!")
+			t += dt
+			if fardos.size() < 3 and t > 1.5 + fardos.size() * 3.0:
+				fardos.append(_fardo(malos.global_position + malos.global_basis.z * 5.0))
+		pegado = pegado + dt if d < 13.0 and jugador.coche is Barco else maxf(pegado - dt * .5, 0.0)
+	malos.ruta.clear()
+	while fardos.size() < 3:
+		fardos.append(_fardo(malos.global_position + Vector3(8 + fardos.size() * 5, 0, 9)))
+	await UI.decir("Ladrón", "¡Vale! ¡Paro motores! Ahí no queda nada, agente. Mire, mire usted. Vacía.")
+	while not fardos.is_empty():
+		fijar_objetivo("Recoge los fardos del agua (%d)" % fardos.size(), fardos[0])
+		await tick
+		for f in fardos.duplicate():
+			if jugador.coche is Barco and Vector2(f.global_position.x - jugador.global_position.x, f.global_position.z - jugador.global_position.z).length() < 6.0:
+				fardos.erase(f)
+				f.queue_free()
+				Sonido.tocar("chapuzon", -8.0)
+	extra = 30 if t < 60.0 else 0
+	await UI.decir("Emisora", "Recibido. La patrullera se queda con ellos. Buen trabajo ahí fuera.")
+
+
+func _fardo(p: Vector3) -> Node3D:
+	var f := Recursos.caja_suelta(Vector3(1.1, .55, .75), Color(.34, .25, .13), .95)
+	f.position = Vector3(p.x, Costa.MAR + .1, p.z)
+	f.rotation.y = azar.randf() * TAU
+	add_child(f)
+	var t := f.create_tween().set_loops()
+	t.tween_property(f, "position:y", Costa.MAR + .22, 1.1).set_trans(Tween.TRANS_SINE)
+	t.tween_property(f, "position:y", Costa.MAR + .04, 1.1).set_trans(Tween.TRANS_SINE)
+	return f
+
+
+func _edificio_lejos(tipos: Array, cerca: float) -> Dictionary:
+	var d := {}
+	var mejor := INF
+	for x: Dictionary in puertas:
+		var l: float = x.portal.distance_to(jugador.global_position) if x.has("portal") else INF
+		if x.tipo in tipos and l > cerca and l < mejor and x.portal.x < MEDIO:
+			mejor = l
+			d = x
+	return d
+
+
+## Se sube por dentro y se le persigue entre la maquinaria, saltando tuberías.
+func _tejado() -> void:
+	var d := _edificio_lejos(["edificio_c", "edificio_d"], 50.0)
+	fijar_objetivo("Entra en el edificio y sube a la azotea", d.portal)
+	await _radio(d.portal, "Un ladrón de pisos ha subido a una azotea y no tiene por dónde bajar. Ve con cuidado: el pretil es bajo.")
+	while dentro == null or (dentro as Interior).dato.q != d.q or (dentro as Interior).sitio != "azotea" or Juego.bloqueado:
+		await tick
+	var arriba := dentro as Interior
+	var sitios := [Vector3(5.6, 0, 5.6), Vector3(4.7, 0, -5.8), Vector3(-5.7, 0, -5.7), Vector3(-5.7, 0, 5.7)]      # las esquinas, por fuera de la maquinaria
+	var n := Npc.crear(self, "civil", arriba.to_global(sitios[0]), 79)
+	n.fijo = true
+	n.set_meta("rival", true)
+	if n.mente:      # aquí manda la persecución: ni charla ni se entretiene
+		n.mente.charla.queue_free()
+		n.mente = null
+	n.vel = 4.6
+	n.pausa_ruta = 99.0
+	n.mirar_a(jugador.global_position, 1.0)
+	fijar_objetivo("Atrápalo. Salta las tuberías para cortarle el paso")
+	await UI.decir("Ladrón", "¡No se acerque! ¡Que salto! Bueno, no salto. ¡Pero no se acerque!")
+	var q := Punto.crear("Detener", 2.0, 0.0, Color.TRANSPARENT)
+	n.add_child(q)
+	var hecho := [false]
+	q.usado.connect(func() -> void: hecho[0] = true)
+	var i := 0
+	var carreras := 0
+	while not hecho[0]:
+		await tick
+		if dentro != arriba:
+			if is_instance_valid(n):
+				n.visible = false
+			fijar_objetivo("Vuelve a la azotea", d.portal)
+			while dentro == null or (dentro as Interior).dato.q != d.q or (dentro as Interior).sitio != "azotea" or Juego.bloqueado:
+				await tick
+			arriba = dentro as Interior
+			n.visible = true
+			fijar_objetivo("Atrápalo. Salta las tuberías para cortarle el paso")
+		if Juego.bloqueado or carreras >= 4:
+			continue
+		if n.global_position.distance_to(jugador.global_position) < 3.4 and (n.ruta.is_empty() or n.espera > 0.0):
+			# a la esquina de al lado que le aleje de ti
+			var yo := arriba.to_local(jugador.global_position) - arriba.to_local(n.global_position)
+			var una := (i + 1) % 4
+			var otra := (i + 3) % 4
+			i = una if yo.normalized().dot((sitios[una] - sitios[i]).normalized()) < yo.normalized().dot((sitios[otra] - sitios[i]).normalized()) else otra
+			carreras += 1
+			n.espera = 0.0
+			n.i_ruta = 0
+			n.ruta = [arriba.to_global(sitios[i])] as Array[Vector3]
+			n.vel = 4.8 - carreras * .5
+			if carreras == 4:
+				UI.aviso("Ya no puede más. ¡Ahora!")
+	q.queue_free()
+	n.ruta.clear()
+	n.quieto = true
+	extra = 20
+	await UI.conversar([["Ladrón", "Cuatro plantas con una tele al hombro y me para una tubería. Una tubería."], ["Tú", "(Desde aquí arriba se ve mi casa. Y la ventana que dejé abierta.)"]])
+	await get_tree().create_timer(.1).timeout
+	n.queue_free()
+
+
+const RESTOS := [Vector3(-420, 0, -150), Vector3(-560, 0, 190), Vector3(-470, 0, 250)]
+
+
+## Se busca desde el aire una columna de humo en el valle.
+func _busqueda() -> void:
+	var zonas: Array = RESTOS.duplicate()
+	zonas.shuffle()
+	var p: Vector3 = zonas[2]
+	p.y = suelo(p)
+	var caida := Recursos.modelo("avioneta", {"pintura": Color(.75, .72, .2)})
+	caida.position = p + Vector3(0, -.15, 0)
+	caida.rotation = Vector3(-.16, azar.randf() * TAU, .22)
+	add_child(caida)
+	var humo := _humo(self)
+	humo.position = p + Vector3(0, 1.5, 0)
+	humo.scale = Vector3.ONE * 3.0
+	var n := Npc.crear(self, "civil", p + Vector3(5, 0, 4), 74)
+	n.fijo = true
+	n.quieto = true
+	n.global_position.y = suelo(n.global_position)
+	var aparato: Aeronave = null
+	for a: Aeronave in get_tree().get_nodes_in_group("aeronaves"):
+		if a.policial:
+			aparato = a
+	fijar_objetivo("Ve al aeropuerto y sube a un helicóptero o a una avioneta", aparato)
+	await _radio(Aeropuerto.HELIPUERTOS[0], "Una avioneta ha dejado de contestar sobre el valle. Necesitamos ojos en el aire. Busca humo.")
+	var i := 0
+	while i < 3:
+		await tick
+		var a := jugador.coche as Aeronave
+		if a == null or a.tipo == "avion":
+			fijar_objetivo("Sube a un helicóptero o a una avioneta", aparato if is_instance_valid(aparato) else Aeropuerto.HELIPUERTOS[0])
+			while not jugador.coche is Aeronave or Juego.bloqueado:
+				await tick
+			continue
+		var z: Vector3 = zonas[i]
+		if not objetivo is Vector3 or objetivo.distance_to(z) > 1.0:
+			fijar_objetivo("Sobrevuela el valle (%d/3)" % (i + 1), z)
+		if not a.en_tierra and Vector2(a.global_position.x - z.x, a.global_position.z - z.z).length() < 75.0:
+			i += 1
+			if i < 3:
+				UI.aviso("Aquí no hay nada. Sigue buscando.")
+	await UI.decir("Estudiante", "¡Aquí! ¡Aquí abajo! ¡Estoy bien! ¡La avioneta no, pero yo sí!")
+	UI.aviso("Posición enviada. Los equipos de tierra van para allá.")
+	fijar_objetivo("Vuelve y aterriza en el aeropuerto", Aeropuerto.HELIPUERTOS[0])
+	while true:
+		await tick
+		var a := jugador.coche as Aeronave
+		if not Juego.bloqueado and (a == null and jugador.figura.visible or a != null and a.en_tierra) and Aeropuerto.dentro(jugador.global_position):
+			break
+	humo.emitting = false
+	extra = 20
+	await UI.decir("Médica", "Dos costillas y un susto. Dice que lo primero que vio fue su sombra pasándole por encima.")
 
 
 ## Dentro de un local de verdad: se puede hablar o acabar a golpes.

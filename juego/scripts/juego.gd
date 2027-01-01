@@ -158,8 +158,8 @@ func animo(barrio: String) -> String:
 ## Sitio que repites al deshacerte de los cuerpos, o vacío.
 func costumbre() -> String:
 	var k := ""
-	for s: String in habitos:
-		if int(habitos[s]) >= 2 and int(habitos[s]) > int(habitos.get(k, 1)):
+	for s: String in ["puerto", "pinar", "obra"]:
+		if int(habitos.get(s, 0)) >= 2 and int(habitos[s]) > int(habitos.get(k, 1)):
 			k = s
 	return k
 

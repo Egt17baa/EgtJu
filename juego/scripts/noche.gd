@@ -21,6 +21,8 @@ const EXPEDIENTES := [
 	["Consejero Ibarra", "PERSONAL", "Ordenó perder la prueba que condenaba a Lobo. Guarda copia de todo, por si acaso.", "papeles"],
 	["Esteban Lara", "IMPUNE", "Naviero. Dejó hundirse una patera para no pagar el rescate. Duerme en su yate, fondeado, donde cree que nadie llega.", "yate"],
 	["Matías Roldán", "IMPUNE", "Cazador furtivo, y algo peor. Dos excursionistas no volvieron del valle. Acampa junto a la laguna.", "laguna"],
+	["Leandro Quiroga", "IMPUNE", "Exboxeador. Cobra deudas tirando a la gente por la ventana. Esta noche fuma solo en una azotea.", "azotea"],
+	["Berta Olmos", "PERSONAL", "Periodista. Le pagaron por escribir que tu hermana iba bebida. Pasea de madrugada por la playa.", "playa"],
 	["Tomás Iriarte", "IMPUNE", "Piloto. Lanza al mar lo que le estorba, y una vez le estorbó gente. Esta noche prepara su avioneta.", "aeroclub"],
 ]
 const PISTAS_MODO := {
@@ -32,6 +34,7 @@ const PISTAS_MODO := {
 	"imitador": "De caza: sigue a una mujer. Llega a él antes de que él llegue a ella.", "senuelo": "Trampa: un agente se hace pasar por él. El falso se lleva la mano al oído.",
 	"yate": "En el mar: su yate está fondeado al norte del puente. Hace falta un barco, o nadar mucho.", "laguna": "En el valle: acampa a oscuras junto al agua con un vigilante. Lejos de la ciudad, sin cámaras.",
 	"aeroclub": "En la pista: prepara su avioneta en el aeroclub, con un vigilante y cámaras en los hangares. Al sur de la ciudad.",
+	"azotea": "En lo alto: sube por las escaleras y no hagas ruido. Si te ve, no huye: pelea.", "playa": "En la arena: pasea junto al agua con un escolta. Al otro lado del puente, sin cámaras.",
 	"huida": "Contrarreloj: va a pie hacia un coche. Si llega, tendrás que sacarla de la carretera.", "papeles": "Sin rostro: nadie sabe qué aspecto tiene. Su agenda está en un coche vigilado.",
 }
 const VISTA := PI / 2 + .03        ## Los policías ven algo más de 180° por delante.
@@ -142,6 +145,11 @@ func _desplegar(i: int) -> void:
 	elif modo == "yate":
 		_en_el_yate()
 		return
+	elif modo == "azotea":
+		_en_la_azotea()
+		return
+	elif modo == "playa":
+		r = _vuelta_playa()
 	elif modo == "laguna":
 		r = _vuelta_laguna()
 	elif modo == "aeroclub":
@@ -170,6 +178,12 @@ func _desplegar(i: int) -> void:
 		_acampada()
 		fijar_objetivo("Ve al valle y busca a %s junto a la laguna" % nombre, objetivo_npc)
 		UI.aviso("Toma la carretera del oeste y cruza el puente de madera.")
+		_rondas_ciudad()
+		return
+	if modo == "playa":
+		_escolta(r[0] + Vector3(-6, 0, 0), [r[0] + Vector3(-6, 0, 0), r[2] + Vector3(-6, 0, 0)] as Array[Vector3], 554).pausa_ruta = 5.0
+		fijar_objetivo("Cruza el puente y busca a %s en la playa" % nombre, objetivo_npc)
+		UI.aviso("Todo recto por el puente: la playa está al final de Puerto Claro.")
 		_rondas_ciudad()
 		return
 	if modo == "aeroclub":
@@ -211,6 +225,90 @@ func _vuelta_laguna() -> Array[Vector3]:
 		q.y = suelo(q)
 		r.append(q)
 	return r
+
+
+func _vuelta_playa() -> Array[Vector3]:
+	var r: Array[Vector3] = []
+	for z: float in [-60.0, -20.0, 30.0, 70.0]:
+		var c := celda_libre(Vector3(783, 0, z))
+		r.append(Vector3(c.x + .5, 0, c.y + .5) * CELDA)
+	return r
+
+
+## Está arriba desde el principio; se le puede atacar como a cualquiera o empujarlo cuando se asoma.
+func _en_la_azotea() -> void:
+	var d := {}
+	var mejor := INF
+	for x: Dictionary in puertas:
+		var l: float = x.portal.distance_to(frente_casa()) if x.has("portal") else INF
+		if x.tipo in ["edificio_c", "edificio_d"] and l > 90.0 and l < mejor and x.portal.x < MEDIO:
+			mejor = l
+			d = x
+	var base := Transform3D(Basis(Vector3.UP, d.giro), Vector3(d.q.x, Interior.cubierta(d), d.q.z))
+	var r: Array[Vector3] = []
+	for p: Vector3 in [Vector3(6.3, 0, -2), Vector3(6.3, 0, 4.5), Vector3(0, 0, 6.3), Vector3(6.3, 0, 4.5)]:
+		r.append(base * p)
+	objetivo_npc = Npc.crear(self, "traje", r[0], 319)
+	objetivo_npc.fijo = true
+	objetivo_npc.set_meta("rival", true)
+	objetivo_npc.ruta = r
+	objetivo_npc.i_ruta = 1
+	objetivo_npc.vel = .9
+	objetivo_npc.pausa_ruta = 7.0
+	objetivo_npc.vigilar(7.0, .75, .8)
+	_presentir()
+	var q := Punto.crear("Atacar por la espalda", 1.9, 0.0, Color.TRANSPARENT)
+	q.ilegal = true
+	q.condicion = _por_la_espalda
+	objetivo_npc.add_child(q)
+	q.usado.connect(_matar.bind(q))
+	var e := Punto.crear("Empujarlo al vacío", 1.8, 0.0, Color.TRANSPARENT)
+	e.ilegal = true
+	e.prioridad = 3
+	e.condicion = func() -> bool:
+		var l := base.affine_inverse() * objetivo_npc.global_position
+		return _por_la_espalda() and dentro != null and maxf(absf(l.x), absf(l.z)) > 6.0
+	objetivo_npc.add_child(e)
+	e.usado.connect(func() -> void:
+		var l := base.affine_inverse() * objetivo_npc.global_position
+		_empujar(q, e, base.basis * (Vector3(signf(l.x), 0, 0) if absf(l.x) > absf(l.z) else Vector3(0, 0, signf(l.z)))))
+	_rondas_ciudad()
+	for k in 2:
+		patrulla(manzana(d.portal), k * 3 + 2).vigilar((15.0 + Juego.dia) * (0.78 if "ropa" in extra else 1.0), VISTA, .75 + Juego.dia * .1)
+	fijar_objetivo("Entra en el edificio y sube a la azotea", d.portal)
+	UI.aviso("%s está arriba del todo, en %s." % [nombre, barrio(d.portal)])
+
+
+## Cae a la calle: no hay cuerpo que esconder, pero todo el barrio se entera.
+func _empujar(q: Punto, e: Punto, hacia: Vector3) -> void:
+	q.queue_free()
+	e.queue_free()
+	muerto = true
+	resuelto = true
+	var n := objetivo_npc
+	n.morir()
+	Juego.victimas.append(i_exp)
+	Juego.ultimo_barrio = barrio(jugador.global_position)
+	Sonido.tocar("golpe")
+	var de := n.global_position
+	var h := de.y
+	var t := n.create_tween()
+	t.tween_property(n, "global_position", de + hacia * 1.6 + Vector3(0, .5, 0), .35)
+	t.tween_property(n, "global_position", Vector3(de.x + hacia.x * 4.0, .1, de.z + hacia.z * 4.0), sqrt(2.0 * h / 9.8)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_callback(func() -> void:
+		Sonido.tocar("choque", -12.0, .7)
+		suceso("ataque", n.global_position, 20.0, true))
+	casa = poner_punto(Punto.crear("Volver a casa", 3.0), frente_casa())
+	casa.en_coche = true
+	casa.condicion = func() -> bool: return not perseguido()
+	casa.usado.connect(_fin)
+	fijar_objetivo("Baja y vuelve a casa antes de que acordonen la calle", casa)
+	if azar.randf() < .35:
+		Juego.agregar_pista("testigos")
+		UI.aviso("Parece un accidente. Pero alguien ha oído dos voces ahí arriba.", true)
+	else:
+		UI.aviso("Parece un accidente.")
+	_sala_de_pruebas()
 
 
 ## De su avioneta al hangar y vuelta, con una pausa larga en cada sitio.
@@ -346,7 +444,7 @@ func agresion(n: Npc) -> void:
 ## La policía aprende: si repites sitio para los cuerpos, allí te espera gente.
 func _repetido() -> String:
 	var k := Juego.costumbre()
-	if k == "":
+	if k not in ["puerto", "pinar", "obra"]:
 		return ""
 	var c := centro({"puerto": PUERTO, "pinar": BOSQUE, "obra": OBRA}[k])
 	for i in 2:
@@ -859,7 +957,7 @@ func _matar(q: Punto) -> void:
 
 
 func _ir_a_verter() -> void:
-	for s in ([] if not vertederos.is_empty() else [[Vector3(MUELLE - .72, 0, centro(PUERTO).z + 2.75), Vector3(-1, 0, 0), "Hundirlo en el puerto", "puerto", "lastre", 8.0], [centro(BOSQUE) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Enterrarlo en el pinar", "pinar", "enterrar", 15.4], [centro(OBRA) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Taparlo con hormigón", "obra", "hormigon", 9.8]]):
+	for s in ([] if not vertederos.is_empty() else [[Vector3(MUELLE - .72, 0, centro(PUERTO).z + 2.75), Vector3(-1, 0, 0), "Hundirlo en el puerto", "puerto", "lastre", 8.0], [centro(BOSQUE) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Enterrarlo en el pinar", "pinar", "enterrar", 15.4], [centro(OBRA) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Taparlo con hormigón", "obra", "hormigon", 9.8]] + ([[Vector3(776, .35, 92), Vector3(0, 0, 1), "Enterrarlo en la arena", "playa", "enterrar", 15.4]] if modo == "playa" else [])):
 		var q := poner_punto(Punto.crear(s[2], 3.2, s[5]).hacer(s[4], func() -> Array: return [s[0], s[1], true]), s[0])
 		q.ilegal = true
 		q.prioridad = 2
@@ -870,7 +968,7 @@ func _ir_a_verter() -> void:
 	for q in vertederos:
 		if q.global_position.distance_to(jugador.global_position) < cerca.global_position.distance_to(jugador.global_position):
 			cerca = q
-	fijar_objetivo("Mételo en un maletero y llévalo al pinar, a la obra o al puerto", cerca)
+	fijar_objetivo("Entiérralo en la arena o llévatelo en un maletero" if modo == "playa" else "Mételo en un maletero y llévalo al pinar, a la obra o al puerto", cerca)
 
 
 func cuerpo_soltado() -> void:
@@ -993,6 +1091,11 @@ func es_sospechoso(n: Npc) -> bool:
 
 
 func alertado(n: Npc) -> void:
+	if n == objetivo_npc and modo == "azotea":      # no tiene por dónde huir, ni ganas
+		if not n.pelea and n.ko <= 0.0:
+			UI.aviso("Te ha visto. Viene a por ti: golpea y cúbrete.", true)
+			n.retar()
+		return
 	if n == objetivo_npc:
 		if not n.huye:
 			n.huye = true
