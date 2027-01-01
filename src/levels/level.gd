@@ -45,6 +45,9 @@ const PARTS: Array[String] = ["%s.glb", "surroundings.hdr", "floor_light.png", "
 const DAY_PARTS: Array[String] = ["surroundings_day.hdr", "floor_light_day.png", "floor_flow_day.png"]
 const DAY_LEVELS: Array[String] = ["plaza"]
 
+## What a place feels of a fight: a wave comes, it is over, something heavy has hit or has blown up, or the player is hurt.
+enum Feeling { WAVE, CALM, BLOW, HURT }
+
 ## The levels that load_ahead() was asked for, and nobody has used yet.
 static var _asked: Array[String] = []
 ## What _take() is waiting for.
@@ -159,6 +162,12 @@ static func _take(path: String) -> Resource:
 
 ## There is a fight in it, or it is over: for whoever works there.
 func be_alarmed(_is_on: bool) -> void:
+	pass
+
+
+## Something has happened in it, for whoever works there and for its machines. at: where, if it is a blow or what hurt the
+## player. strength: from 0 to 1; of what hurt them, the part of their health that is missing. See PlaceSenses.
+func feel(_what: Feeling, _at: Vector3, _strength: float) -> void:
 	pass
 
 
