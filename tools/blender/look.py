@@ -39,11 +39,11 @@ def camera(at, to, size):
 
 def lamp(way, size, power, color):
     light = bpy.data.lights.new("lamp", "AREA")
-    light.size, light.energy, light.color = size, power, color
+    light.size, light.energy, light.color = size * surface.scale, power * surface.scale ** 2, color
     thing = bpy.data.objects.new("lamp", light)
     bpy.context.scene.collection.objects.link(thing)
-    at = Vector(way) + Vector((0, 1, 0))
-    thing.matrix_world = Matrix.Translation(at) @ (Vector((0, 1, 0)) - at).to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    at = (Vector(way) + Vector((0, 1, 0))) * surface.scale
+    thing.matrix_world = Matrix.Translation(at) @ (Vector((0, surface.scale, 0)) - at).to_track_quat("-Z", "Y").to_matrix().to_4x4()
 
 
 def main():
@@ -56,6 +56,8 @@ def main():
     parser.add_argument("--samples", type=int, default=24)
     parser.add_argument("--size", default="1000x1000")
     parser.add_argument("--rough", action="store_true")
+    parser.add_argument("--piece", help="only this one of those that it breaks into, or with nothing, all of them, with what their tears show")
+    parser.add_argument("--light", default="0.1,0.78,1.0", help="the color of its lights")
     parser.add_argument("--apart", type=float, default=1.5)
     parser.add_argument("--tint", default="")
     options = parser.parse_args()
@@ -64,11 +66,15 @@ def main():
     shapes.fine = not options.rough
     if options.tint:
         surface.preview = tuple(map(float, options.tint.split(",")))
-    things = options.thing.split(",")
-    made = [(k, part) for k, thing in enumerate(things) for part in build(thing, options.only.split(",") if options.only else ()).parts.values()]
+    surface.neon = tuple(map(float, options.light.split(",")))
+    models = [build(thing, options.only.split(",") if options.only else ()) for thing in options.thing.split(",")]
+    surface.scale = models[0].scale
+    made = [(k, part) for k, model in enumerate(models) for part in model.parts.values()]
     shown = set()
     for k, part in made:
-        aside = Vector(((k - (len(things) - 1) / 2.0) * options.apart, 0.0, 0.0))
+        if part.torn and options.piece is None or options.piece and part.piece != options.piece:
+            continue
+        aside = Vector(((k - (len(models) - 1) / 2.0) * options.apart, 0.0, 0.0))
         for solid, coat in part.solids:
             surface.dress(solid, coat, part.use)
             shown.add(solid.thing)
@@ -93,7 +99,7 @@ def main():
     lamp((1.5, 2.5, 3.0), 1.6, 190.0, (1.0, 0.97, 0.94))
     x, y, z, size = map(float, options.at.split(","))
     way = Vector(VIEWS[options.view]).normalized()
-    camera(Vector((x, y, z)) + way * 5.0, (x, y, z), size)
+    camera(Vector((x, y, z)) + way * 5.0 * surface.scale, (x, y, z), size)
     scene.view_settings.view_transform = "AgX"
     scene.render.resolution_x, scene.render.resolution_y = map(int, options.size.split("x"))
     scene.render.filepath = options.out

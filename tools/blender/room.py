@@ -24,7 +24,6 @@ from embreex import mesh_construction, rtcore_scene
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE.parent))
-from assetlib import machine  # noqa: E402
 from blender import build  # noqa: E402
 
 #: A room is modelled this small.
@@ -85,7 +84,7 @@ def make_low(work, size, name):
         points, triangles = data["points"], data["triangles"]
         # The same point, in each of the pieces that touch.
         _, first, where = np.unique(np.round(points, 6), axis=0, return_index=True, return_inverse=True)
-        points, triangles, normals, source = machine.soften(points[first], where.reshape(-1)[triangles], CREASE)
+        points, triangles, normals, source = build.soften(points[first], where.reshape(-1)[triangles], CREASE)
         shapes.append((points, triangles, normals, first[source]))
     before = sum(len(shape[1]) for shape in shapes)
     build.uncover(parts, shapes, far=0.5)
