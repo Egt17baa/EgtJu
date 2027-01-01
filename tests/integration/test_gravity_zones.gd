@@ -77,7 +77,8 @@ func test_the_light_ones_float_and_the_heavy_ones_do_not() -> void:
 	await _ticks(60)
 	for one: Enemy in light:
 		check(one.is_held(), "%s is held" % one.kind)
-	check(light[0].global_position.y > 2.2, "off the floor: %.1f" % light[0].global_position.y)
+	# Each has a height of its own, from 2 m on; on the floor it is at 1.2.
+	check(light[0].global_position.y > 1.7, "off the floor: %.1f" % light[0].global_position.y)
 	check(not heavy.is_held() and heavy.global_position.y < 2.2, "the escort is not: %.1f" % heavy.global_position.y)
 	await _ticks(120)
 	check(not light[0].is_charging(), "it can do nothing")
