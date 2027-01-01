@@ -900,3 +900,13 @@ func test_the_debris_has_flat_faces_from_afar() -> void:
 					if face.normalized().dot(normals[order[i + k]]) < cos(deg_to_rad(35.0)):
 						bent += face.length() / 3.0
 			check(bent < all * 0.1, "%s, far %s: %.0f%% of it is bent" % [Debris.VARIANTS[index]["model"], is_far, 100.0 * bent / all])
+
+
+## Or each new look would change who comes next, and from where.
+func test_the_look_of_a_piece_does_not_change_the_luck_of_the_game() -> void:
+	seed(5)
+	var next: int = randi()
+	seed(5)
+	Debris.create(Debris.Kind.CRATE, 0).free()
+	check_eq(randi(), next)
+	seed(1)

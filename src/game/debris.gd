@@ -58,6 +58,8 @@ const GRAZE: float = 0.12
 
 ## Every piece in the tree.
 static var active: Array[Debris] = []
+## Apart from the luck of the game, that what is only seen must not change.
+static var _looks: RandomNumberGenerator = RandomNumberGenerator.new()
 ## By variant.
 static var _meshes: Array[Mesh] = []
 static var _far_meshes: Array[Mesh] = []
@@ -108,7 +110,7 @@ static func create(new_kind: Kind, new_variant: int = -1) -> Debris:
 	piece.kind = new_kind
 	piece.variant = new_variant if new_variant >= 0 else _rarest_variant(new_kind)
 	piece.size = _sizes[piece.variant]
-	piece.look = randf()
+	piece.look = _looks.randf()
 	piece.mass_value = MASSES[new_kind]
 	piece.mass = piece.mass_value
 	piece.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
