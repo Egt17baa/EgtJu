@@ -51,6 +51,17 @@ on the floor at once, with no levels of detail.
 A limb is what its shader moves by itself, or tells from the rest (`limb=`, in the fourth value of `CUSTOM0`). The orders of its lights
 are in each shader: see `plated.gdshaderinc`.
 
+## The plaza, the outside of the station and the beach
+
+Their pieces are `things/street.py`, `hull.py`, `cabin.py` and `craft.py`, made with `room.py` (see it for how). Besides:
+
+- **A piece can be of any color**: its coat is `plain`, and `houses.piece(title, matrix, color)` or `tinted()` says which. In a place with two
+  lights the color is not in the light of its vertices but chosen from up to 16 (`bake.pack()`), or the shade would leave it grey.
+- **`leaves.py OUT`** grows a picture of each plant. With `LEAVES_GROWN=OUT`, and without `assets/vortice/textures/leaves_albedo.webp`,
+  the next bake of a place puts them in the sheet, each one as light and as green as `village.py` says.
+- **`plaza_life.py` and `beach_life.py`** make what moves there: a mesh for each thing, whose `UV.x` says which part turns, for a shader.
+- **A lit window is a `pane()`**, two triangles in front of the rough model: what is behind it gets lost in the levels below.
+
 ## Times
 
 With 4 cores that are also doing other things; the robot has 390 solids, 60 parts and 480 000 faces.

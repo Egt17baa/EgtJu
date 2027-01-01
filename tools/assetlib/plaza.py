@@ -544,6 +544,13 @@ def _litter(leaves):
             px, pz = x + np.cos(a) * r, z + np.sin(a) * r
             a = rng.uniform(0, 6.28)
             flat(kind, px, pz, rng.uniform(1.0, 1.7))
+    # The wind leaves them along the kerbs, on the side away from the sun.
+    for x, z, wide in [(x, z, side / 2 + 1.5) for x, z, side in SHADE] + [(*LEMON, 3.65), (*FOUNTAIN, 4.9)]:
+        for _ in range(11):
+            a = rng.normal(-0.6, 0.55)
+            px, pz = x + np.cos(a) * (wide + rng.uniform(0, 0.25)), z + np.sin(a) * (wide + rng.uniform(0, 0.25))
+            a = rng.uniform(0, 6.28)
+            flat("petals", px, pz, rng.uniform(0.6, 1.0))
     # At the foot of the beds, where nobody treads on it.
     w, _, d = FLOWER_BOX
     for x, z, degrees, _ in FLOWERS:
@@ -770,7 +777,8 @@ def worn(points):
     # Some in the open too, where nobody goes.
     moss = np.maximum(moss, np.clip((_noise(x, z, 6.0, 5) + rough * 0.7 - 0.55) * 1.6, 0, 0.75) * (1 - trodden))
     grey = (1.0 + 0.09 * _noise(x, z, 5.0, 6) + 0.07 * rough) * (0.92 + 0.14 * trodden)
-    return grey[:, None] * (1 + moss[:, None] * (np.array([0.62, 0.78, 0.50]) - 1))
+    # Never less light than a plain floor would have: what is trodden is lighter, and that is all.
+    return 1.05 * grey[:, None] * (1 + moss[:, None] * (np.array([0.62, 0.78, 0.50]) - 1))
 
 
 def _around():

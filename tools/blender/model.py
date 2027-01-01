@@ -77,7 +77,7 @@ COATS = {
     # Of the plaza. The plain one gets its color where it is placed: see TINT in assetlib/pieces.py.
     "plain": Coat((0.84, 0.84, 0.83), 0.0, 0.42, 0.0040, 0.0),
     "timber": Coat((0.50, 0.325, 0.19), 0.0, 0.55, 0.0040, 0.2, (0.74, 0.56, 0.38), 0.35),
-    "stone": Coat((0.74, 0.72, 0.68), 0.0, 0.62, 0.0060, 0.05, (0.56, 0.54, 0.50), 0.5),
+    "stone": Coat((0.85, 0.83, 0.785), 0.0, 0.62, 0.0060, 0.03, (0.66, 0.65, 0.60), 0.3),
     "clay": Coat((0.72, 0.37, 0.24), 0.0, 0.60, 0.0040, 0.2, (0.82, 0.60, 0.48), 0.3),
     "linen": Coat((0.90, 0.87, 0.80), 0.0, 0.85, 0.0030, 0.0),
     # The cells of the wings of the station.

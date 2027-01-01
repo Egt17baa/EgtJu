@@ -271,26 +271,32 @@ def bed(_only=()):
     m = Piece()
     half, deep, high = 1.7, 0.7, 0.46
     m.part("side", twin=True, copies=BACK)
-    m.add(side([(deep - 0.15, 0), (deep - 0.03, 0), (deep - 0.03, 0.08), (deep - 0.06, 0.10), (deep - 0.06, high - 0.07), (deep - 0.15, high - 0.07)], 0, half - 0.12), "stone")
-    m.fine(lambda: [cube(a + 0.01, b - 0.01, c + 0.008, d - 0.008, deep - 0.075, deep - 0.05, 0.012)
-                    for c, d, cuts in ((0.11, 0.24, (0, 0.38, 0.86, 1.30, 1.58)), (0.24, 0.385, (0, 0.62, 1.05, 1.58))) for a, b in zip(cuts, cuts[1:])], "stone")
+    m.add(side([(deep - 0.15, 0), (deep - 0.03, 0), (deep - 0.03, 0.08), (deep - 0.06, 0.10), (deep - 0.06, high - 0.07), (deep - 0.15, high - 0.07)], 0, half - 0.20), "stone")
+    m.fine(lambda: [cube(a + 0.01, b - 0.01, c + 0.006, d - 0.006, deep - 0.082, deep - 0.05, 0.014)
+                    for c, d, cuts in ((0.11, 0.385, (0, 0.52, 1.05, 1.58)),) for a, b in zip(cuts, cuts[1:])], "stone")
     m.add(cube(0, half - 0.20, high - 0.07, high, deep - 0.20, deep + 0.02, 0.018), "timber")
     m.part("end", twin=True, copies=BACK)
     m.add(cube(half - 0.15, half - 0.06, 0, high - 0.07, 0, deep - 0.1, 0.01), "stone")
     m.add(cube(half - 0.20, half + 0.02, high - 0.07, high, 0, deep - 0.20, 0.018), "timber")
-    m.add(cube(half - 0.20, half + 0.02, 0, high + 0.03, deep - 0.20, deep + 0.02, 0.025), "stone")
+    m.add(cube(half - 0.20, half, 0, high + 0.03, deep - 0.20, deep, 0.025), "stone")
     return m
 
 
 def curb(_only=()):
-    """A box for a tree, 2.60 on each side and 0.56 high, with its seat of wood around."""
+    """A box for a tree, 2.60 on each side and 0.56 high, with its seat of wood around. Each wall ends against the next one."""
     m = Piece()
-    half = 1.3
+    half, out = 1.3, 1.25
     m.part("side", copies=tuple(again(turn=("y", 90.0 * k)) for k in range(1, 4)))
-    m.add(side([(half - 0.26, 0), (half - 0.03, 0), (half - 0.03, 0.10), (half - 0.07, 0.12), (half - 0.07, 0.50), (half - 0.26, 0.50)], -half + 0.03, half - 0.07), "cream")
-    m.fine(lambda: [cube(x, x + 0.03, 0.14, 0.50, half - 0.075, half - 0.055, 0.008) for x in np.arange(-1.1, 1.11, 0.22)], "cream")
-    for z, end in ((half - 0.32, half - 0.15), (half - 0.13, half + 0.04)):
-        m.add(sh.prism([(z, -z), (z, z), (end, end), (end, -end)], 0.505, 0.56, "y"), "timber")
+    if sh.is_fine():
+        m.add(cube(-out, out - 0.2, 0, 0.50, out - 0.2, out - 0.02, 0), "stone")
+        m.add(cube(-out, out - 0.2, 0, 0.11, out - 0.2, out, 0.012), "stone")
+        m.add([cube(a + 0.008, b - 0.008, 0.125, 0.51, out - 0.1, out, 0.016) for a, b in ((-out - 0.008, -0.42), (-0.42, 0.42), (0.42, out - 0.19))], "stone")
+        for z, end in ((half - 0.32, half - 0.15), (half - 0.13, half + 0.04)):
+            m.add(sh.prism([(z, -z), (z, z), (end, end), (end, -end)], 0.505, 0.56, "y"), "timber")
+        m.add(sh.prism([(half - 0.32, -half + 0.32), (half - 0.32, half - 0.32), (half + 0.03, half + 0.03), (half + 0.03, -half - 0.03)], 0.505, 0.545, "y"), "timber")
+    else:
+        m.add(cube(-out, out - 0.2, 0, 0.51, out - 0.2, out, 0), "stone")
+        m.add(sh.prism([(half - 0.32, -half + 0.32), (half - 0.32, half - 0.32), (half + 0.04, half + 0.04), (half + 0.04, -half - 0.04)], 0.505, 0.56, "y"), "timber")
     return m
 
 
@@ -322,20 +328,21 @@ def gate(_only=()):
 
 
 def rib(_only=()):
-    """A stretch of the arches of the vault, 2.00 long in x: y goes inwards, from 0 to 0.70, and z is its width, 0.84."""
+    """A stretch of the arches of the vault, 2.00 long in x: y goes inwards, from 0 to 0.70, and z is its width, 0.84.
+    Its rough shape has no step: the light is baked in its corners, and one in a nook darkens the whole face."""
     m = Piece()
-    m.part("web", copies=BACK, share=0.7)
-    m.add(cube(-1, 1, 0.0, 0.10, 0, 0.42, 0.01), "white")
+    m.part("web", copies=BACK, share=0.9)
     if sh.is_fine():
-        hole = lambda x: sh.prism([(x - 0.30, 0.19), (x + 0.30, 0.19), (x + 0.20, 0.47), (x - 0.20, 0.47)], 0.22, 1.0, "z", 0.07)
-        m.add(cube(-1, 1, 0.08, 0.56, 0.0, 0.33, 0) - hole(-0.5) - hole(0.5), "white")
-        m.add(cube(-1, 1, 0.1, 0.55, 0, 0.225, 0), "pearl")
-        m.add([cube(x - 0.10, x + 0.10, 0.10, 0.60, 0.32, 0.36, 0.01) for x in (-1.0, 0.0, 1.0)], "pearl")
-        m.add(bolts([(x + dx, y, 0.358) for x in (-1.0, 0.0, 1.0) for dx in (-0.05, 0.05) for y in (0.18, 0.34, 0.50)], (0, 0, 1), 0.018), "steel")
+        hole = lambda x: sh.prism([(x - 0.30, 0.17), (x + 0.30, 0.17), (x + 0.20, 0.46), (x - 0.20, 0.46)], 0.34, 1.0, "z", 0.07)
+        m.add(cube(-1, 1, 0.0, 0.10, 0, 0.42, 0.01), "white")
+        m.add(side([(0.0, 0.53), (0.42, 0.53), (0.42, 0.60), (0.25, 0.70), (0.07, 0.70), (0.07, 0.68), (0.0, 0.68)], -1, 1), "white")
+        m.add(cube(-1, 1, 0.08, 0.56, 0.0, 0.395, 0) - hole(-0.5) - hole(0.5), "white")
+        # What is behind its holes is as light as the rest: they are relief, and frame every view.
+        m.add(cube(-1, 1, 0.1, 0.55, 0, 0.36, 0), "white")
+        m.add([cube(x - 0.10, x + 0.10, 0.10, 0.54, 0.38, 0.41, 0.01) for x in (-1.0, 0.0, 1.0)], "white")
+        m.add(bolts([(x + dx, y, 0.408) for x in (-1.0, 0.0, 1.0) for dx in (-0.05, 0.05) for y in (0.18, 0.32, 0.46)], (0, 0, 1), 0.018), "steel")
     else:
-        m.add(cube(-1, 1, 0.08, 0.56, 0.0, 0.33, 0), "white")
-    m.part("nose", copies=BACK, share=0.7)
-    m.add(side([(0.0, 0.55), (0.42, 0.55), (0.42, 0.60), (0.25, 0.70), (0.07, 0.70), (0.07, 0.68), (0.0, 0.68)], -1, 1), "white")
+        m.add(side([(0.0, 0.0), (0.42, 0.0), (0.42, 0.60), (0.25, 0.70), (0.07, 0.70), (0.07, 0.68), (0.0, 0.68)], -1, 1), "white")
     return m
 
 

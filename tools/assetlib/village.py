@@ -59,24 +59,26 @@ def paving():
         gap = 0.017
         area = tuple(slice(int(round(a * scale)), int(round(b * scale))) for a, b in ((y0, y1), (x0, x1)))
         slab = _mask(side, lambda pen: pen.rounded_rectangle([v * scale for v in (x0 + gap, y0 + gap, x1 - gap, y1 - gap)],
-                                                             0.05 * scale, fill=255))[area]
+                                                             0.08 * scale, fill=255))[area]
         tilt = rng.normal(0, 0.02, 2)
         v, u = np.mgrid[0:slab.shape[0], 0:slab.shape[1]] / scale
         height[area] = slab * (1 + u * tilt[0] + v * tilt[1])
-        tone[area] = rng.choice([-0.07, -0.03, 0.0, 0.0, 0.03, 0.06]) + rng.normal(0, 0.012)
-        warm[area] = rng.choice([0.0, 0.0, 0.35, 0.7, -0.4])
+        tone[area] = rng.choice([-0.06, -0.02, 0.01, 0.03, 0.07, 0.11]) + rng.normal(0, 0.012)
+        warm[area] = rng.choice([0.0, 0.5, 1.2, 1.9, -0.6, -1.1])
     slabs = np.clip(height, 0, 1)
     soft = gaussian_filter(slabs, 5.0, mode="wrap")
     veins = _noise(rng, side, 26, (1.0, 2.4)) * 0.035 + _noise(rng, side, 7) * 0.022 + _noise(rng, side, 1.4) * 0.03
     pits = np.clip(_noise(rng, side, 2.2) - 0.42, 0, 1) * 2.0
     gray = 0.60 + tone + veins - pits * 0.10
     stone = np.stack([gray * (1 + 0.045 * warm), gray * (1 + 0.008 * warm), gray * (1.03 - 0.055 * warm)], 2)
-    stone *= 1 - np.clip(1.0 - soft, 0, 1)[..., None] * 0.32
-    joint = np.array([0.30, 0.325, 0.29]) * (1 + _noise(rng, side, 6)[..., None] * 0.35)
+    # Its edges, that so many feet have rounded, are lighter than the middle; and between them some moss grows.
+    edge = np.clip(gaussian_filter(slabs, 9.0, mode="wrap") - soft, -1, 0) + np.clip(1.0 - gaussian_filter(slabs, 14.0, mode="wrap"), 0, 0.4)
+    stone *= 1 - np.clip(1.0 - soft, 0, 1)[..., None] * 0.14 + np.clip(edge, 0, 1)[..., None] * 0.30
+    joint = np.array([0.36, 0.41, 0.29]) * (1 + _noise(rng, side, 6)[..., None] * 0.35)
     color = joint + (stone - joint) * slabs[..., None]
-    relief = gaussian_filter(height, 2.4, mode="wrap") * 5.0 + veins * 6.0 - pits * 0.6
+    relief = gaussian_filter(height, 3.4, mode="wrap") * 6.5 + veins * 6.0 - pits * 0.6
     rough = np.clip(0.62 + _noise(rng, side, 40) * 0.13 - tone + pits * 0.2, 0.3, 1) * slabs + 0.95 * (1 - slabs)
-    orm = np.stack([1 - (1 - soft) * 0.55, rough, np.zeros_like(rough)], 2)
+    orm = np.stack([1 - (1 - soft) * 0.35, rough, np.zeros_like(rough)], 2)
     return {"albedo": _picture(color, 1024), "normal": _picture(_relief(relief, 1.1), 1024), "orm": _picture(orm, 512)}
 
 
@@ -137,8 +139,8 @@ LIGHTNESS = {"lemon": 0.35, "broad": 0.42, "olive": 0.47, "ivy": 0.37, "blossom"
 
 
 #: And its color, of the ones that are only leaves: a clear green, as in a garden that somebody waters.
-GREEN = {"lemon": (0.215, 0.42, 0.125), "broad": (0.29, 0.49, 0.16), "olive": (0.41, 0.52, 0.335), "ivy": (0.23, 0.44, 0.20), "cypress": (0.16, 0.365, 0.175),
-         "fern": (0.335, 0.59, 0.18), "herb": (0.33, 0.52, 0.20), "grass": (0.36, 0.57, 0.18), "petals": (0.75, 0.35, 0.48), "round": (0.25, 0.465, 0.165)}
+GREEN = {"lemon": (0.21, 0.44, 0.115), "broad": (0.29, 0.51, 0.155), "olive": (0.41, 0.54, 0.33), "ivy": (0.23, 0.46, 0.195), "cypress": (0.16, 0.385, 0.175),
+         "fern": (0.33, 0.62, 0.165), "herb": (0.33, 0.55, 0.195), "grass": (0.36, 0.60, 0.165), "petals": (0.80, 0.35, 0.50), "round": (0.25, 0.49, 0.155)}
 
 
 def leaves():
@@ -156,6 +158,12 @@ def leaves():
         pixels[..., :3] = (grey[..., None] + (pixels[..., :3] - grey[..., None]) * 1.25) * LIGHTNESS[kind] * 255 / grey[inside].mean()
         if kind in GREEN:
             pixels[..., :3] *= np.array(GREEN[kind]) * 255 / pixels[inside][:, :3].mean(0)
+        elif kind != "blossom":
+            # Of the flowers, only what is green: their grass is the one of the meadow.
+            r, g, b = (pixels[..., i] for i in range(3))
+            blades = np.clip((g / np.maximum(np.maximum(r * 1.02, b * 1.12), 1) - 1.0) * 12.0, 0, 1)
+            chosen = inside & (blades > 0.5)
+            pixels[..., :3] *= 1 + blades[..., None] * (np.array(GREEN["grass"]) * 255 / pixels[chosen][:, :3].mean(0) - 1)
         nearest = distance_transform_edt(~inside, return_distances=False, return_indices=True)
         color = Image.fromarray(np.clip(pixels[..., :3], 0, 255)[tuple(nearest)].astype(np.uint8)).resize((square - 4,) * 2, Image.LANCZOS)
         alpha = big.getchannel("A").resize((square - 4,) * 2, Image.LANCZOS)

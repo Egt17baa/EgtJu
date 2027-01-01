@@ -191,7 +191,8 @@ def clothes():
 
 def water():
     """What runs in the fountain: the jet, and the two sheets that fall from a bowl to the next one; and in the channel that takes it to the
-    lemon tree. v: how far it has gone; u: 0 for what falls, 0.5 for the rings where it lands, and 1 for the channel."""
+    lemon tree. v: how far it has gone; u: 0 for what falls, 0.5 for the rings where it lands, 0.75 for the
+    stones that it wets, where v goes from wet to dry, and 1 for the channel."""
     w = Alive("water")
     ink = (1.0, 1.0, 1.0, 1.0)
     w.turned([(0.02, 2.0), (0.035, 2.16), (0.10, 2.27), (0.19, 2.22), (0.27, 2.02), (0.31, 1.78)], ink, 16, v=[0.0, 0.12, 0.25, 0.42, 0.68, 1.0])
@@ -200,6 +201,8 @@ def water():
     w.part = 0.5
     for y, r0, r1 in ((1.16, 0.36, 0.82), (0.37, 0.75, 1.50)):
         w.turned([(r1, y), (r0, y)], ink, 28, v=[1.0, 0.0])
+    w.part = 0.75
+    w.turned([(2.9, 0.010), (1.72, 0.010)], ink, 28, v=[1.0, 0.0])
     # From FOUNTAIN to LEMON, in tools/assetlib/plaza.py.
     w.part = 1.0
     x, z = -13.0, 14.0
