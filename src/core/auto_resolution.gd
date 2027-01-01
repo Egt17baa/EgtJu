@@ -17,6 +17,8 @@ const PATIENCE: int = 3
 ## Calm seconds before it tries a larger one. Each time that it was too much, twice as many.
 const REST: float = 15.0
 const MOST_REST: float = 240.0
+## A larger one that has lasted this long is not too much. What is heavy only now and then shows later than at once.
+const PROOF: float = 120.0
 ## A frame longer than this is something that loads, in seconds.
 const HITCH: float = 0.1
 ## After so many steps, if each frame does not take this much less, it was not for the size: it goes back.
@@ -40,6 +42,8 @@ var _calm: float = 0.0
 var _rest: float = REST
 ## Windows left to know if the larger one was too much.
 var _trying: int = 0
+## Seconds left until the larger one has lasted; 0 if it has, or if none is being proved.
+var _proof: float = 0.0
 ## Where it began to go down, and how late it was.
 var _from: float = 1.0
 var _lateness: float = 0.0
@@ -53,6 +57,7 @@ func start(largest: float) -> void:
 	_calm = 0.0
 	_rest = REST
 	_trying = 0
+	_proof = 0.0
 	_given_up = 0.0
 	_give_up = GIVE_UP
 	_lateness = 0.0
@@ -90,9 +95,10 @@ func _think(ratio: float) -> void:
 		return
 	_late = 0
 	_lateness = 0.0
-	if _trying > 0:
-		_trying -= 1
-		if _trying == 0:
+	_trying = maxi(_trying - 1, 0)
+	if _proof > 0.0:
+		_proof -= WINDOW
+		if _proof <= 0.0:
 			_rest = REST
 	if ratio > ON_TIME:
 		return
@@ -101,12 +107,13 @@ func _think(ratio: float) -> void:
 		scale = minf(snappedf(scale + STEP, 0.01), most)
 		_calm = 0.0
 		_trying = PATIENCE
+		_proof = PROOF
 
 
 func _be_late(ratio: float) -> void:
 	if _trying > 0:
 		_trying = 0
-		_rest = minf(_rest * 2.0, MOST_REST)
+		_refute()
 		_shrink()
 		return
 	_late += 1
@@ -114,6 +121,7 @@ func _be_late(ratio: float) -> void:
 	if _late < (PATIENCE if _lateness == 0.0 else PATIENCE - 1) or _given_up > 0.0:
 		return
 	_late = 0
+	_refute()
 	if _lateness == 0.0:
 		_from = scale
 		_lateness = ratio
@@ -124,6 +132,13 @@ func _be_late(ratio: float) -> void:
 		_give_up = minf(_give_up * 2.0, MOST_GIVE_UP)
 		return
 	_shrink()
+
+
+## The last larger one was too much.
+func _refute() -> void:
+	if _proof > 0.0:
+		_proof = 0.0
+		_rest = minf(_rest * 2.0, MOST_REST)
 
 
 func _is_judged() -> bool:
