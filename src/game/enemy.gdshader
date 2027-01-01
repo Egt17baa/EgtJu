@@ -19,9 +19,6 @@ uniform vec3 dark_paint : source_color = vec3(0.2, 0.225, 0.27);
 uniform vec3 pale_paint : source_color = vec3(0.86, 0.84, 0.78);
 // Its own paint, new: what is painted loses the stains of its texture, and keeps its lines.
 uniform vec3 red_paint : source_color = vec3(0.62, 0.11, 0.09);
-// Of the sentinel: its pieces have no texture, but the blue of their vertices tells, by quarters, what each thing is
-// made of: dark iron, steel, its amber paint or its red one. See WRECK_COATS in tools/assetlib/sentinel.py.
-const vec3 SENTINEL_COATS[4] = { vec3(0.024, 0.027, 0.035), vec3(0.45, 0.46, 0.49), vec3(0.85, 0.23, 0.004), vec3(0.21, 0.004, 0.003) };
 // Metal with no paint: joints, pipes and what shows where the paint is gone.
 uniform vec3 bare_metal : source_color = vec3(0.66, 0.68, 0.72);
 // Closer than this its paint is worn: see Settings. 0: never.
@@ -106,12 +103,6 @@ void fragment() {
 	vec3 coat = mix(red_paint, mix(dark_paint, pale_paint, COLOR.g), paint_kind) * fine;
 	float steel = 0.0;
 #ifdef WRECK
-	int own = int(COLOR.b * 4.0 + 0.5);
-	if (own > 0) {
-		paint = 1.0;
-		naked = 0.0;
-		coat = SENTINEL_COATS[own - 1];
-	}
 	// Those with a transparent color say themselves which one they have: see color_of() in tools/build_characters.py.
 	bool tells = COLOR.a < 0.5;
 	if (tells) {
@@ -175,7 +166,7 @@ void fragment() {
 	float scratch = smoothstep(0.55, 0.8, clouds(place * vec3(5.0, 17.0, 5.0) * (tells ? 3.0 : 1.0) + grain * 7.0));
 	// The paint has burnt: what is left of its color is not that of a robot, nor of scrap.
 	// That of the sentinel is told by both of its paints, and keeps more.
-	ALBEDO = mix(vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))), ALBEDO, own > 0 || tells ? 0.85 : 0.45);
+	ALBEDO = mix(vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))), ALBEDO, tells ? 0.85 : 0.45);
 	vec3 bare = vec3(0.34, 0.35, 0.37) * clamp(value * 5.0, 0.25, 1.0);
 	// One whose coat is all that it has is told by it, so it is covered less.
 	vec2 covered = tells ? vec2(0.1 + 0.75 * scratch, 0.05 + 0.65 * soot) : vec2(0.35 + 0.65 * scratch, 0.15 + 0.75 * soot);
