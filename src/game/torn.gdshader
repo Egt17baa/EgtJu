@@ -18,6 +18,10 @@ instance uniform float seed = 0.0;
 
 /// From this order on, what glows is a torn edge: under it, they are the lights that it had.
 const float TORN = 9.0;
+/// What was inside is out now, whatever its textures say: at least so much light gets to it, and nothing is darker than dark
+/// metal, or it would be a black hole.
+const float LEAST_OPEN = 0.45;
+const float DARKEST = 0.045;
 
 varying vec3 place;
 varying float grain;
@@ -31,7 +35,8 @@ void vertex() {
 void fragment() {
 	float is_lamp = step(0.5, UV2.x);
 	vec3 orm = mix(texture(orm_map, UV).rgb, vec3(1.0, 0.25, 0.0), is_lamp);
-	vec3 albedo = mix(texture(albedo_map, UV).rgb, vec3(0.02), is_lamp) * mix(0.5, 1.0, orm.r);
+	float open = max(orm.r, LEAST_OPEN);
+	vec3 albedo = mix(texture(albedo_map, UV).rgb, vec3(0.02), is_lamp) * mix(0.5, 1.0, open);
 	// It keeps its paint, so that it is known; but it is a dead thing: smoke has blackened a side of it, and the blow has
 	// left thin lines of bare metal.
 	float cloud = clouds(place * 1.6 + grain * 19.0);
@@ -40,12 +45,13 @@ void fragment() {
 	scratch *= smoothstep(0.55, 0.65, clouds(place * 2.7 + grain * 3.0));
 	albedo = mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 0.92) * 0.92;
 	albedo = mix(albedo, vec3(0.34, 0.35, 0.37), 0.7 * scratch);
-	ALBEDO = mix(albedo, vec3(0.022, 0.021, 0.021), 0.03 + 0.55 * soot);
+	albedo = mix(albedo, vec3(0.022, 0.021, 0.021), 0.03 + 0.55 * soot);
+	ALBEDO = albedo * (1.0 - DARKEST) + DARKEST * vec3(1.0, 1.05, 1.15);
 	METALLIC = mix(mix(orm.b, 0.8, scratch), 0.1, soot);
 	ROUGHNESS = mix(max(orm.g, 0.35), 0.9, soot);
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.0 - is_lamp;
-	AO = orm.r;
+	AO = open;
 	// Only the cracks of the metal are hot, thin and bright, where it has burnt, and not for long: they go red as they cool.
 	float crack = 1.0 - smoothstep(0.0, 0.028, abs(cloud - 0.6));
 	float hot = min(heat * 4.0, 1.0);

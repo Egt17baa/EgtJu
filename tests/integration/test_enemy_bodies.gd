@@ -199,6 +199,16 @@ func test_their_weapons_light_up_with_the_warning() -> void:
 	_teardown()
 
 
+## What was inside shows when it breaks, and no light had reached it: it would be a black hole in the floor.
+func test_no_wreck_is_black_inside() -> void:
+	for library: MeshLibrary in Wreckage.PIECES:
+		for id: int in library.get_item_list():
+			var material: ShaderMaterial = library.get_item_mesh(id).surface_get_material(0)
+			var title: String = library.get_item_name(id)
+			check(material.shader.code.get_slice("const float DARKEST = ", 1).to_float() >= 0.03, "%s: no darker than dark metal" % title)
+			check(material.shader.code.get_slice("const float LEAST_OPEN = ", 1).to_float() >= 0.3, "%s: light gets inside" % title)
+
+
 ## The same paint and the same metal that each one wore, and something that glows where one was torn from the rest.
 func test_they_break_into_what_they_were_made_of() -> void:
 	await _setup()
