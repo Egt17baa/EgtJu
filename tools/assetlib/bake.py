@@ -218,6 +218,24 @@ def _fill_hidden(light, flow, hidden, corner_points):
     return light, flow
 
 
+def even_out(values, points, normals, corner_points, reach=0.7, passes=4):
+    """Between coils and flanges, each lamp is seen from one point and not from the next one: on a smooth surface whose points are
+    closer than reach, each one takes some of the light of those around it. Those at the seam of something turned are the same."""
+    pairs = np.concatenate([corner_points[:, [0, 1]], corner_points[:, [1, 2]], corner_points[:, [2, 0]]])
+    keys = np.round(points, 2)
+    order = np.lexsort(keys.T)
+    same = np.flatnonzero((keys[order[1:]] == keys[order[:-1]]).all(1))
+    pairs = np.concatenate([pairs, pairs[:, ::-1], np.stack([order[same], order[same + 1]], 1), np.stack([order[same + 1], order[same]], 1)])
+    far = np.linalg.norm(points[pairs[:, 0]] - points[pairs[:, 1]], axis=1)
+    near = (far < reach) & ((normals[pairs[:, 0]] * normals[pairs[:, 1]]).sum(1) > 0.85)
+    pairs, weight = pairs[near], 1.0 / (far[near] + 0.05)
+    total = np.bincount(pairs[:, 1], weight, len(points))
+    for _ in range(passes):
+        around = np.stack([np.bincount(pairs[:, 1], weight * values[pairs[:, 0], k], len(points)) for k in range(values.shape[1])], 1)
+        values = np.where(total[:, None] > 0.0, values * 0.4 + around / np.maximum(total, 1e-9)[:, None] * 0.6, values)
+    return values
+
+
 def fill_grid(light, flow, hidden, size):
     """The same for a square grid of points."""
     index = np.arange(size * size).reshape(size, size)

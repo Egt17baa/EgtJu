@@ -42,6 +42,11 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "materials": {
+"bench": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/bench.tres",
+"use_external/path": "res://assets/godot_tps_demo/dock/materials/bench.tres"
+},
 "dock_teal": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/dock_teal.tres",
@@ -62,45 +67,15 @@ _subresources={
 "use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/hex_floor_floor.tres",
 "use_external/path": "res://assets/godot_tps_demo/dock/materials/hex_floor_floor.tres"
 },
-"mi_trim_01": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_trim_01.tres",
-"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_trim_01.tres"
-},
-"mi_trim_02": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_trim_02.tres",
-"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_trim_02.tres"
-},
-"mi_trim_03_cables": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mi_trim_03_cables.tres",
-"use_external/path": "res://assets/godot_tps_demo/dock/materials/mi_trim_03_cables.tres"
-},
-"mid_cargo_box": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/mid_cargo_box.tres",
-"use_external/path": "res://assets/godot_tps_demo/dock/materials/mid_cargo_box.tres"
-},
 "neon": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/neon.tres",
 "use_external/path": "res://assets/godot_tps_demo/dock/materials/neon.tres"
 },
-"scifi_car": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/scifi_car.tres",
-"use_external/path": "res://assets/godot_tps_demo/dock/materials/scifi_car.tres"
-},
 "shell_white": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/shell_white.tres",
 "use_external/path": "res://assets/godot_tps_demo/dock/materials/shell_white.tres"
-},
-"tile_painted_gun_metal": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/dock/materials/tile_painted_gun_metal.tres",
-"use_external/path": "res://assets/godot_tps_demo/dock/materials/tile_painted_gun_metal.tres"
 }
 }
 }

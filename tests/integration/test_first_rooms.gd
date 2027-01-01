@@ -3,7 +3,7 @@ extends TestCase
 
 ## Things of the demo, rusty or with words on them, that these rooms do without.
 const OLD: Array[String] = ["door", "door_reactor", "set_asphalt", "tile_tech_panels", "trim_misc_2", "mi_paddedwall", "container2",
-		"container3", "container4"]
+		"container3", "container4", "scifi_car", "reactor_emitter", "tile_simple_floor", "tile_default_metal"]
 ## How far from where the reader is there has to be something of it.
 const NEAR: float = 0.7
 ## The color of the lines of a room that does not say another: that of neon.gdshader.
@@ -30,7 +30,7 @@ func test_each_room_has_its_color() -> void:
 
 
 func test_nothing_of_the_old_rooms_is_left() -> void:
-	for script: GDScript in [Dock, CargoDeck] as Array[GDScript]:
+	for script: GDScript in [Dock, CargoDeck, Reactor] as Array[GDScript]:
 		_setup(script)
 		for title: String in OLD:
 			for floor_too: String in ["", "_floor"] as Array[String]:
