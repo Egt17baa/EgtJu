@@ -40,7 +40,8 @@ func test_a_frame_that_is_drawn_goes_on_during_a_mix() -> void:
 			guard.finish()
 		check(not _is_mixing, "but it does not end before the mix")
 		thread.wait_to_finish()
-	guard.finish()
+		# Or the one that it asked for last could meet the next mix, and the next frame would wait for it.
+		guard.finish()
 	guard.finish()
 	guard.stop()
 	guard.stop()
