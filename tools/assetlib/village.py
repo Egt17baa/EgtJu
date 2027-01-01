@@ -136,6 +136,11 @@ LIGHTNESS = {"lemon": 0.35, "broad": 0.42, "olive": 0.47, "ivy": 0.37, "blossom"
              "poppy": 0.45, "marigold": 0.55, "grass": 0.48, "petals": 0.44, "bell": 0.51, "round": 0.39}
 
 
+#: And its color, of the ones that are only leaves: a clear green, as in a garden that somebody waters.
+GREEN = {"lemon": (0.215, 0.42, 0.125), "broad": (0.29, 0.49, 0.16), "olive": (0.41, 0.52, 0.335), "ivy": (0.23, 0.44, 0.20), "cypress": (0.16, 0.365, 0.175),
+         "fern": (0.335, 0.59, 0.18), "herb": (0.33, 0.52, 0.20), "grass": (0.36, 0.57, 0.18), "petals": (0.75, 0.35, 0.48), "round": (0.25, 0.465, 0.165)}
+
+
 def leaves():
     """All of them in a sheet, with what is around of the color of its nearest leaf, or its edges would be black."""
     if not GROWN:
@@ -149,6 +154,8 @@ def leaves():
         grey = pixels[..., :3] @ [0.2126, 0.7152, 0.0722]
         # The light of who grew them has washed them a little.
         pixels[..., :3] = (grey[..., None] + (pixels[..., :3] - grey[..., None]) * 1.25) * LIGHTNESS[kind] * 255 / grey[inside].mean()
+        if kind in GREEN:
+            pixels[..., :3] *= np.array(GREEN[kind]) * 255 / pixels[inside][:, :3].mean(0)
         nearest = distance_transform_edt(~inside, return_distances=False, return_indices=True)
         color = Image.fromarray(np.clip(pixels[..., :3], 0, 255)[tuple(nearest)].astype(np.uint8)).resize((square - 4,) * 2, Image.LANCZOS)
         alpha = big.getchannel("A").resize((square - 4,) * 2, Image.LANCZOS)

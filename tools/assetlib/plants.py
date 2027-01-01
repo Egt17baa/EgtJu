@@ -115,7 +115,8 @@ def tree(leaves, at, kind, high, radii, count, size, branches=5, thick=0.2, lean
         a = turn + i * 2 * np.pi / branches
         end = at + [np.cos(a) * radii[0] * 0.55, high + rng.uniform(-0.15, 0.3) * radii[1], np.sin(a) * radii[2] * 0.55]
         elbow = fork + (end - fork) * [0.6, 0.35, 0.6]
-        parts.append(trunk((1 - t) ** 2 * fork + 2 * t * (1 - t) * elbow + t ** 2 * end, thick * 0.55, thick * 0.12, 6))
+        u = t[::2]
+        parts.append(trunk((1 - u) ** 2 * fork + 2 * u * (1 - u) * elbow + u ** 2 * end, thick * 0.55, thick * 0.12, 5))
         centers.append(end)
     centers.append(at + [0, high + radii[1] * 0.45, 0])
     for center in centers:
@@ -146,12 +147,12 @@ def pot(at, wide, high, material="clay", soil="soil"):
     parts, x, y, z = [], *at
     angles = np.arange(11) / 10 * 2 * np.pi
     ring = lambda r, h: np.c_[x + np.cos(angles) * r, np.full(11, y + h), z + np.sin(angles) * r]
-    outline = [(0.68, 0.0), (0.92, 0.82), (1.04, 0.82), (1.04, 1.0), (0.9, 1.0), (0.88, 0.9)]
+    outline = [(0.68, 0.0), (0.92, 0.82), (1.04, 0.82), (1.04, 1.0), (0.88, 0.94)]
     for (r0, h0), (r1, h1) in zip(outline, outline[1:]):
         a, b = ring(r0 * wide / 2, h0 * high), ring(r1 * wide / 2, h1 * high)
         quads = [[a[i + 1], a[i], b[i], b[i + 1]] for i in range(10)]
         parts.append(faces(material, quads, METRES))
-    top = ring(0.88 * wide / 2, 0.9 * high)
+    top = ring(0.88 * wide / 2, 0.94 * high)
     parts.append(faces(soil, [top[:-1][::-1]], METRES))
     return parts
 

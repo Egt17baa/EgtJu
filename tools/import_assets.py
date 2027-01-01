@@ -30,7 +30,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assetlib import (audio, bake, beach, cargo_deck, dock, fetch, finish, gltf, ground, hangar, kits, mesh, outside, paint, play, plaza, reactor,  # noqa: E402
                       scans, surfaces, village, wear, yard)
-from assetlib.pieces import BACKING, FLOOR, NEON, THING, loose  # noqa: E402
+from assetlib.pieces import BACKING, FLOOR, NEON, THING, loose, tint_of, untinted  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
 TPS_COMMIT = "a82f15448e9b015440d3bbdf5e10801b260c4e9f"
@@ -167,7 +167,7 @@ WHOLE = ("reactor_cylinder",)
 #: The levels, and the models of the demo that each one is made of.
 LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ("structure", "props")),
           "dock": (dock, ("structure", "props", "megakit")),
-          "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ("props",)),
+          "outside": (outside, ("structure", "props")), "hangar": (hangar, ("props",)),
           "plaza": (plaza, ()), "yard": (yard, ()), "beach": (beach, ("stones",))}
 
 
@@ -339,7 +339,7 @@ def build_level(name, layout, library, sources, draft):
                                 return_index=True, return_inverse=True)
     where = where.reshape(-1)
     plain = lambda material: library.all[plain_name(material)]
-    albedo = np.concatenate([np.tile(np.clip(plain(p.material).mean_albedo() * 1.5 + 0.03, 0, 0.8), (len(p.tris), 1))
+    albedo = np.concatenate([np.tile(np.clip(plain(p.material).mean_albedo() * tint_of(p.material) * 1.5 + 0.03, 0, 0.8), (len(p.tris), 1))
                              for p in parts])
     lengths = [len(p.tris) for p in parts]
     absent = lambda shown: np.repeat([thing_of(p) not in (*shown, "") for p in parts], lengths)
@@ -368,17 +368,26 @@ def build_level(name, layout, library, sources, draft):
         light, flow = light[where], flow[where]
         if hasattr(layout, "tone"):
             light = light * layout.tone(points, normals, np.repeat([plain_name(p.material) for p in parts], [len(p.p) for p in parts]))
+        if day is None:
+            light = light * np.concatenate([np.tile(tint_of(p.material), (len(p.p), 1)) for p in parts])
         length = np.linalg.norm(flow, axis=1)
         lights.append((bake.encode_light(light, length), bake.encode_direction(flow / (length[:, None] + 1e-9))))
     baked = {"color": lights[0][0], "uv2": lights[0][1]}
     if len(lights) > 1:
-        baked["uv3"] = bake.pack(*lights[1])
+        own = [tuple(tint_of(p.material)) for p in parts]
+        paints = [(1.0, 1.0, 1.0), *sorted({*own} - {(1.0, 1.0, 1.0)})]
+        if len(paints) > bake.PAINTS:
+            sys.exit(f"{name}: {len(paints)} colors, and there is only room for {bake.PAINTS}")
+        # With two lights, the color is not in them but on its own: in the shade, the light that is added everywhere would take it away.
+        baked["uv3"] = bake.pack(*lights[1], np.repeat([paints.index(color) for color in own], [len(p.p) for p in parts]))
+    else:
+        paints = None
     extras, start = {}, 0
     for part in parts:
         extras[part.material] = part, {kind: values[start:start + len(part.p)] for kind, values in baked.items()}
         start += len(part.p)
     save_room(name, folder, extras, library, solids, getattr(layout, "left_out", None), layout.marks() if hasattr(layout, "marks") else None,
-              getattr(layout, "PACKED", False))
+              getattr(layout, "PACKED", False), paints)
 
 
 def thing_of(part):
@@ -391,16 +400,16 @@ def plain_name(material):
     return material.split("@")[0]
 
 
-def save_room(name, folder, extras, library, solids, left_out=None, marks=None, packed=False):
+def save_room(name, folder, extras, library, solids, left_out=None, marks=None, packed=False, paints=None):
     """The model, by material and by quarter of the room, so that what is behind is not drawn.
     left_out: says which triangles of a part the low quality does without, besides the small things.
-    marks: points that the game reads, by name. packed: see gltf.Writer."""
-    names = sorted({m.split(THING)[0] for m in extras if library.all[plain_name(m)].is_flat and m != NEON})
+    marks: points that the game reads, by name. packed: see gltf.Writer. paints: see bake.pack()."""
+    names = sorted({untinted(m).split(THING)[0] for m in extras if library.all[plain_name(m)].is_flat and m != NEON})
     flat, flat_files = save_palette(names, library, folder)
     has_two = any("uv3" in light for _, light in extras.values())
     writer, groups, things, materials = gltf.Writer(small=has_two or packed), {}, {}, {}
     for material, (part, light) in extras.items():
-        material, _, thing = material.partition(THING)
+        material, _, thing = untinted(material).partition(THING)
         if material in names:
             uv = np.tile([(names.index(material) + 0.5) / palette_size(names), 0.5], (len(part.p), 1))
             part, material = gltf.Part("", part.p, part.n, uv, part.tris), "flat" + (FLOOR if material.endswith(FLOOR) else "")
@@ -421,7 +430,8 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
             surfaces.save_leaves_material(library.textures(surface), target)
         else:
             files = files or library.textures(surface)
-            surfaces.save_room_material(surface, files, target, floor=material.endswith(FLOOR))
+            is_floor = material.endswith(FLOOR)
+            surfaces.save_room_material(surface, files, target, is_floor, None if is_floor else paints)
         materials[clean] = res(target)
         if material not in groups:
             continue
@@ -711,7 +721,7 @@ def main():
             sources = sources_of(name, options.tps, options.megakit, options.downloads)
             build_level(name, layout, library, sources, options.draft)
             if name == "outside":
-                save_loose("vessels", outside.vessels(*sources[:2]), library, {})
+                save_loose("vessels", outside.vessels(), library, {})
 
 
 if __name__ == "__main__":
