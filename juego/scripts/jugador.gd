@@ -145,6 +145,8 @@ func _process(dt: float) -> void:
 	Juego.girar = Vector2.ZERO
 	var foco: Vector3 = (coche if coche else self).get_global_transform_interpolated().origin
 	foco.y += 1.9 if coche else (1.05 if agachado else 1.55)
+	if coche is Aeronave:
+		foco.y += coche.camara_lejos * .08
 	if coche and absf(coche.rapidez) > 3.0:
 		var detras := coche.rotation.y + (PI if coche.rapidez < -3.0 else 0.0)
 		guinada = lerp_angle(guinada, detras, dt * 1.6)
@@ -537,6 +539,8 @@ func _subir_cercano() -> void:
 		return
 	if c.con_gente():
 		nivel.desalojar(c)
+	if c is Aeronave and nivel is Ciudad and nivel.dentro:
+		Interior.despegar(nivel)
 	coche = c
 	agachado = false
 	c.ocupar(self)
@@ -550,6 +554,13 @@ func bajar() -> void:
 	if coche == null or absf(coche.rapidez) > 6.0:
 		return
 	var c := coche
+	if c is Aeronave:
+		if not c.en_tierra:
+			UI.aviso("Aterriza antes de bajar.")
+			return
+		if not c.tejado.is_empty():
+			c.bajar_en_azotea()
+			return
 	var p := c.salida()
 	if p == Vector3.INF:
 		UI.aviso("Aquí no puedes abrir la puerta.")

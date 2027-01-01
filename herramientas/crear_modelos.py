@@ -353,7 +353,116 @@ def mar():
     limpiar(); random.seed(5); p = [caja("madera", (0, -2.9 + .2 * k, -.03 + random.uniform(-.006, .006)), (2.4, .18, .06), 0, (0, 0, random.uniform(-.008, .008))) for k in range(30)] + [caja("tronco", (s * 1.0, 0, -.16), (.14, 6, .2)) for s in (-1, 1)]
     p += [cil("tronco", (s * 1.12, 2.4, -1), .13, 3.6, 10) for s in (-1, 1)]; unir("pantalan", p); exportar("pantalan")
 
+def fuselaje(m, secs, n=20, e=2.2):
+    """Cuerpo por secciones a lo largo de Y: (y, z del centro, semiancho, semialto). e > 2 lo hace más cuadrado."""
+    v = []
+    for y, z, rx, rz in secs:
+        for k in range(n):
+            a = 2 * math.pi * k / n; c, q = math.cos(a), math.sin(a)
+            v.append((rx * math.copysign(abs(c) ** (2 / e), c), y, z + rz * math.copysign(abs(q) ** (2 / e), q)))
+    f = [(r * n + k, r * n + (k + 1) % n, (r + 1) * n + (k + 1) % n, (r + 1) * n + k) for r in range(len(secs) - 1) for k in range(n)]
+    return malla(m, v, f + [tuple(range(n)), tuple(range((len(secs) - 1) * n, len(secs) * n))], 40)
+
+def parabrisas(m, secs, y0, y1, a0, a1, panos=1, e=2.0, k=4, holgura=.02):
+    """Lunas pegadas a un fuselaje de las mismas secciones: entre y0 e y1 y entre los ángulos a0 y a1 (90 = arriba)."""
+    def en(y, a):
+        for s, t in zip(secs, secs[1:]):
+            if t[0] <= y <= s[0]:
+                w = (s[0] - y) / (s[0] - t[0]); z, rx, rz = (s[i] + (t[i] - s[i]) * w for i in (1, 2, 3)); break
+        c, q = math.cos(math.radians(a)), math.sin(math.radians(a))
+        return ((rx + holgura) * math.copysign(abs(c) ** (2 / e), c), y, z + (rz + holgura) * math.copysign(abs(q) ** (2 / e), q))
+    r = []; d = (a1 - a0) / panos
+    for i in range(panos):
+        b0, b1 = a0 + d * i + d * .03, a0 + d * (i + 1) - d * .03
+        r += lamina(m, [[en(y0 + (y1 - y0) * u / k, b0 + (b1 - b0) * v / k) for v in range(k + 1)] for u in range(k + 1)], .01)
+    return r
+
+PERFIL = [(1, 0), (.8, .36), (.6, .66), (.4, .92), (.25, 1), (.12, .86), (.04, .52), (0, 0), (.04, -.34), (.12, -.5), (.25, -.52), (.5, -.38), (.8, -.14)]
+def ala(m, secs, vertical=False):
+    """Ala por secciones: (x, y del borde de ataque, z, cuerda, grosor). En vertical, la x es altura."""
+    v = []
+    for x, y, z, c, g in secs:
+        for t, h in PERFIL: v.append((z + h * g / 2, y - t * c, x) if vertical else (x, y - t * c, z + h * g / 2))
+    n = len(PERFIL); f = [(r * n + k, r * n + (k + 1) % n, (r + 1) * n + (k + 1) % n, (r + 1) * n + k) for r in range(len(secs) - 1) for k in range(n)]
+    return malla(m, v, f + [tuple(range(n)), tuple(range((len(secs) - 1) * n, len(secs) * n))], 45)
+def alas(m, secs): return [ala(m, secs), ala(m, [(-x, y, z, c, g) for x, y, z, c, g in secs])]
+
+def rueda_avion(x, y, r, g): return [cil("goma", (x, y, r), r, g, 16, rot=(0, math.pi / 2, 0)), cil("metal", (x, y, r), r * .5, g + .02, 12, rot=(0, math.pi / 2, 0))]
+
+def aire():
+    # avioneta de ala alta, 8,3 m de largo y 11 de envergadura
+    limpiar()
+    p = [fuselaje("casco", [(3.55, 1.28, .2, .2), (3.45, 1.28, .42, .36), (3.1, 1.3, .5, .44), (2.4, 1.34, .55, .5), (1.75, 1.4, .58, .56), (1.0, 1.5, .6, .68), (-.3, 1.5, .6, .68), (-1.1, 1.46, .52, .58), (-2.6, 1.46, .32, .36), (-4.5, 1.5, .1, .17)], 20, 2.8)]
+    p += [fuselaje("pintura", [(3.2, 1.16, .505, .09), (1.5, 1.16, .605, .1), (-.4, 1.2, .612, .1), (-2.0, 1.3, .44, .08), (-4.4, 1.45, .12, .05)], 12, 4)]
+    p += [fuselaje("cristal", [(1.72, 1.66, .5, .28), (1.05, 1.86, .555, .34), (.2, 1.9, .605, .25), (-.6, 1.88, .59, .24), (-1.25, 1.8, .44, .2)], 16, 3.4)]
+    p += [viga("casco", (s * .57, 1.45, 1.66), (s * .53, .95, 2.2), (.05, .07)) for s in (-1, 1)] + [caja("casco", (s * .6, -.02, 1.9), (.05, .09, .56)) for s in (-1, 1)]
+    p += alas("casco", [(0, 1.05, 2.26, 1.62, .2), (2.9, 1.05, 2.3, 1.6, .19), (5.35, .9, 2.38, 1.12, .12), (5.52, .8, 2.39, .8, .05)])
+    p += alas("pintura", [(4.5, .99, 2.356, 1.34, .165), (5.3, .93, 2.382, 1.17, .145)])
+    p += [viga("casco", (s * .55, .55, 1.0), (s * 2.7, .55, 2.24), (.14, .04)) for s in (-1, 1)]
+    p += alas("casco", [(0, -3.5, 1.55, .98, .1), (1.7, -3.68, 1.55, .66, .06)]) + [ala("pintura", [(1.5, -3.1, 0, 1.45, .1), (2.05, -3.45, 0, 1.08, .09), (2.95, -3.85, 0, .7, .06)], True)]
+    p += rueda_avion(1.25, .25, .25, .17) + rueda_avion(-1.25, .25, .25, .17) + rueda_avion(0, 2.65, .22, .14)
+    p += [viga("metal", (s * .45, .35, .98), (s * 1.2, .25, .28), (.07, .05)) for s in (-1, 1)] + [viga("metal", (0, 2.72, .95), (0, 2.65, .3), (.07, .07))]
+    for x, y in ((-1.25, .25), (1.25, .25), (0, 2.65)): p.append(deformar(fuselaje("casco", [(.46, .26, .04, .05), (.2, .34, .13, .16), (-.15, .34, .12, .14), (-.55, .3, .02, .03)], 10), lambda v, x=x, y=y: v + Vector((x, y, 0))))
+    p += [bola("piloto", (-5.5, .5, 2.4), (.05, .09, .05), 1), bola("verde", (5.5, .5, 2.4), (.05, .09, .05), 1), caja("luz", (0, 3.5, 1.05), (.2, .05, .1)), cil("metal", (.28, 3.0, .84), .04, .3, 8, rot=(.5, 0, 0))]
+    c = unir("Cuerpo", p)
+    h = [cil("casco", (0, 3.74, 1.28), .17, .36, 14, .03, rot=(-math.pi / 2, 0, 0))]
+    for s in (1, -1): h += [caja("goma", (0, 3.68, 1.28 + s * .5), (.15, .03, .86))]
+    unir("Helice", h, (0, 3.68, 1.28), c); exportar("avioneta")
+    # helicóptero ligero
+    limpiar()
+    H = [(2.35, 1.1, .12, .12), (2.15, 1.12, .42, .34), (1.6, 1.22, .7, .6), (.9, 1.35, .8, .8), (0, 1.42, .82, .86), (-.8, 1.48, .74, .76), (-1.5, 1.66, .46, .46), (-2.1, 1.78, .24, .26), (-5.6, 1.98, .11, .12)]
+    p = [fuselaje("pintura", H, 22, 2.5)] + parabrisas("cristal", H, 2.24, .95, 2, 178, 2, 2.5, 8) + parabrisas("cristal", H, .82, .02, 4, 52, 1, 2.5) + parabrisas("cristal", H, .82, .02, 128, 176, 1, 2.5) + parabrisas("cristal", H, -.1, -.75, 8, 46, 1, 2.5) + parabrisas("cristal", H, -.1, -.75, 134, 172, 1, 2.5)
+    p += [fuselaje("casco", [(.75, 2.3, .2, .1), (.2, 2.36, .42, .24), (-.9, 2.34, .4, .24), (-1.7, 2.1, .2, .12)], 16, 2.6), cil("metal", (.3, -1.35, 2.42), .09, .5, 10, rot=(1.1, 0, .2)), cil("metal", (-.3, -1.35, 2.42), .09, .5, 10, rot=(1.1, 0, -.2))]
+    p += [cil("metal", (0, 0, 2.72), .06, .5, 10)] + [ala("casco", [(1.5, -5.1, 0, .75, .07), (2.1, -5.25, 0, .6, .07), (2.95, -5.75, 0, .42, .05)], True), ala("casco", [(1.0, -5.75, 0, .35, .04), (1.9, -5.2, 0, .6, .06)], True)] + alas("casco", [(0, -4.0, 1.9, .5, .05), (.95, -4.05, 1.9, .42, .04)])
+    for s in (-1, 1):
+        p += [cil("metal", (s * 1.02, .1, .07), .05, 3.5, 10, rot=(math.pi / 2, 0, 0)), viga("metal", (s * 1.02, 1.84, .07), (s * 1.02, 2.15, .3), (.08, .08))] + [viga("metal", (s * 1.02, y, .07), (s * .55, y, .72), (.07, .07)) for y in (1.0, -.8)]
+    p += [caja("luz", (0, 2.1, .84), (.2, .1, .1)), bola("piloto", (0, -5.75, 2.96), (.05, .05, .05), 1)]
+    c = unir("Cuerpo", p)
+    unir("Rotor", [caja("goma", (0, s * 2.6, 2.98), (.24, 5.0, .035)) for s in (-1, 1)] + [cil("metal", (0, 0, 2.96), .16, .14, 12), caja("metal", (0, 0, 2.98), (.1, .9, .07))], (0, 0, 2.98), c)
+    unir("RotorCola", [caja("goma", (.16, -5.55, 1.98), (.02, .13, 1.5)), cil("metal", (.12, -5.55, 1.98), .05, .14, 8, rot=(0, math.pi / 2, 0))], (.16, -5.55, 1.98), c); exportar("helicoptero")
+    # avión de pasajeros, 37 m
+    limpiar()
+    S = [(18.5, 3.0, .15, .15), (18.1, 3.05, .7, .62), (17.2, 3.2, 1.25, 1.2), (15.8, 3.4, 1.72, 1.72), (14, 3.5, 1.95, 1.98), (-8, 3.5, 1.95, 1.98), (-12, 3.75, 1.6, 1.68), (-15.5, 4.2, .9, 1.05), (-18.6, 4.7, .22, .32)]
+    p = [fuselaje("casco", S, 28, 2), *parabrisas("cristal", S, 17.1, 16.2, 28, 152, 6)]
+    p += [caja("cristal", (s * 1.925, 12.6 - k * .78, 3.95), (.05, .28, .42)) for s in (-1, 1) for k in range(29)]
+    p += [caja("marco", (s * 1.93, y, 3.45), (.04, .05, 1.9)) for s in (-1, 1) for y in (14.5, 13.55, -9.3, -10.1)]
+    p += alas("casco", [(0, 5.2, 2.5, 7.6, .9), (2.0, 4.5, 2.5, 6.6, .8), (6.5, 1.9, 2.85, 4.0, .45), (16.2, -3.6, 3.65, 1.6, .18), (17.0, -4.3, 4.9, .8, .08)]) + [fuselaje("casco", [(6.2, 2.1, 1.2, .5), (3, 1.95, 1.85, .75), (-2, 1.95, 1.85, .75), (-5, 2.2, 1.1, .45)], 18, 2.6)]
+    p += alas("casco", [(0, -13.3, 4.7, 3.6, .3), (6.2, -16.6, 5.1, 1.4, .1)]) + [ala("pintura", [(4.6, -10.3, 0, 7, .4), (6.0, -12.4, 0, 5.0, .38), (11.6, -16.6, 0, 2.2, .16)], True)]
+    for s in (-1, 1):
+        p += [fuselaje("pintura", [(5.5, 1.5, 1.02, 1.02), (5.2, 1.5, 1.14, 1.14), (3.2, 1.5, 1.12, 1.12), (1.9, 1.55, .78, .78)], 22, 2), cil("goma", (0, 5.52, 1.5), .9, .06, 22, rot=(math.pi / 2, 0, 0)), cil("metal", (0, 5.58, 1.5), .26, .3, 14, .04, rot=(-math.pi / 2, 0, 0)), cil("metal", (0, 1.6, 1.55), .5, .9, 16, .3, rot=(math.pi / 2, 0, 0)), viga("casco", (0, 3.2, 2.5), (0, 1.0, 2.75), (.2, .9))]
+        for o in p[-5:]: deformar(o, lambda v, s=s: v + Vector((s * 5.7, 0, 0)))
+        p += rueda_avion(s * 3.6, -1.2, .55, .42) + rueda_avion(s * 4.15, -1.2, .55, .42) + [cil("metal", (s * 3.88, -1.2, 1.4), .13, 1.7, 10)]
+    p += rueda_avion(-.22, 13.2, .38, .24) + rueda_avion(.22, 13.2, .38, .24) + [cil("metal", (0, 13.2, 1.0), .09, 1.3, 10)]
+    p += [bola("piloto", (-17, -4.7, 4.9), (.1, .25, .1), 1), bola("verde", (17, -4.7, 4.9), (.1, .25, .1), 1)] + [caja("luz", (s * 2.1, 5.0, 2.55), (.5, .1, .16)) for s in (-1, 1)]
+    c = unir("Cuerpo", p); exportar("avion")
+    # torre de control
+    limpiar(); p = [cil("hormigon", (0, 0, 11), 2.3, 22, 20, 1.9), cil("casco", (0, 0, 22.4), 2.2, 1.6, 24, 4.2), cil("cristal", (0, 0, 24.8), 4.0, 3.2, 12, 4.7, suave=False), cil("casco", (0, 0, 26.65), 5.1, .5, 24), cil("casco", (0, 0, 27.2), 2.2, .7, 16), cil("metal", (0, 0, 30), .07, 5, 8), cil("metal", (1.2, .6, 28.7), .04, 2.6, 6), bola("rojo", (0, 0, 32.6), (.2, .2, .2), 1)]
+    p += [viga("casco", (4.0 * math.cos(a), 4.0 * math.sin(a), 23.2), (4.7 * math.cos(a), 4.7 * math.sin(a), 26.4), (.14, .14)) for a in (2 * math.pi * k / 12 for k in range(12))] + [caja("cristal", (0, 2.08 - .004 * z, z), (.9, .5, 1.2)) for z in range(4, 21, 4)]
+    p += [caja("hormigon", (0, 0, 1.7), (9, 7, 3.4), .1), caja("cristal", (0, 3.5, 1.9), (6, .08, 1.5)), caja("puerta", (3.7, 3.5, 1.1), (1, .08, 2.2))]; unir("torre_control", p); exportar("torre_control")
+    # terminal de 84 m: vidrio, costillas y cubierta en ala. El frente (+Y) da a la pista
+    limpiar(); W = 42; p = [caja("hormigon", (0, 0, .15), (2 * W + 4, 17, .3)), caja("cristal", (0, 0, 4.65), (2 * W - 1, 13, 8.7)), caja("casco", (0, 0, 4.2), (2 * W - .6, 13.3, .5)), caja("luz", (0, 6.53, 8.2), (2 * W - 4, .06, .12)), caja("luz", (0, -6.53, 8.2), (2 * W - 4, .06, .12)), caja("casco", (-W, 0, 4.55), (1.2, 13.6, 9.1)), caja("casco", (W, 0, 4.55), (1.2, 13.6, 9.1))]
+    cub = lambda y: 8.4 + 1.5 * math.cos(y / 10.5 * 1.35) + .05 * y
+    ys = [-10.5 + 21 * k / 14 for k in range(15)]; v = [(x, y, cub(y) + d) for d in (0, .35) for y in ys for x in (-W - 2, W + 2)]; n = 30
+    p += [malla("casco", v, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(14)] + [(n + 2 * k, n + 2 * k + 2, n + 2 * k + 3, n + 2 * k + 1) for k in range(14)] + [(0, n, n + 1, 1), (28, 29, n + 29, n + 28)] + [(2 * k, 2 * k + 2, n + 2 * k + 2, n + 2 * k) for k in range(14)] + [(2 * k + 1, n + 2 * k + 1, n + 2 * k + 3, 2 * k + 3) for k in range(14)], 50)]
+    for k in range(15):
+        x = -W + 6 * k; p += [caja("casco", (x, s * 6.6, 4.6), (.28, .5, 9)) for s in (-1, 1)] + [viga("casco", (x, s * 6.6, 7.2), (x, s * 9.8, cub(s * 9.8)), (.2, .2)) for s in (-1, 1)]
+    p += [caja("marco", (x, -6.62, 1.45), (4.2, .25, 2.5)) for x in (-24, 0, 24)] + [caja("luz", (x, -7.2, 3.05), (4.6, 1.2, .1)) for x in (-24, 0, 24)] + [caja("casco", (x, -7.6, 3.2), (5.4, 2.6, .18)) for x in (-24, 0, 24)]
+    unir("terminal", p); exportar("terminal")
+    # pasarela de embarque
+    limpiar(); p = [caja("casco", (0, 6, 4.6), (2.9, 15, 2.8), .1), caja("cristal", (0, 6, 4.9), (2.96, 13.6, 1.1)), caja("casco", (0, 14.2, 4.6), (3.9, 3.6, 3.2), .15), caja("marco", (0, 16.0, 4.5), (3.3, .5, 2.9), .1), cil("metal", (0, 12.2, 1.7), .35, 3.2, 12), caja("aparato", (0, 12.2, .5), (3, 1.2, .7), .1)] + rueda_avion(-1.2, 12.2, .45, .35) + rueda_avion(1.2, 12.2, .45, .35)
+    unir("pasarela", p); exportar("pasarela")
+    # hangar abierto por delante
+    limpiar(); n = 14; A = [(11.5 * math.cos(math.pi * k / n), 3.2 + 6.0 * math.sin(math.pi * k / n)) for k in range(n + 1)]; A = [(11.5, 0)] + A + [(-11.5, 0)]; q = len(A); v = [(x * e, y, z * e2) for e, e2 in ((1, 1), (.975, .97)) for y in (9, -9) for x, z in A]
+    f = [(k, k + 1, q + k + 1, q + k) for k in range(q - 1)] + [(2 * q + k, 3 * q + k, 3 * q + k + 1, 2 * q + k + 1) for k in range(q - 1)] + [(k, 2 * q + k, 2 * q + k + 1, k + 1) for k in range(q - 1)]
+    p = [malla("aparato", v, f, 40), malla("aparato", [(x, -8.9, z) for x, z in A] + [(x, -8.7, z) for x, z in A], [tuple(range(q)), tuple(reversed(range(q, 2 * q)))])]
+    p += [viga("metal", (A[k][0] * .96, y, A[k][1] * .95), (A[k + 1][0] * .96, y, A[k + 1][1] * .95), (.18, .25)) for y in (-6, -2, 2, 6) for k in range(q - 1)] + [caja("pintura", (0, 9.06, 8.35), (9, .1, 1.1))] + [caja("luz", (x, y, 8.0), (2.2, .2, .08)) for x in (-4, 4) for y in (-4, 3)]
+    p += [caja("aparato", (-10, -7.6, 1), (1.8, .8, 2), .03), caja("rojo", (9.4, -7.6, .5), (1.2, .6, 1), .03), cil("metal", (8, -7.8, .45), .3, .9, 12)]; unir("hangar", p); exportar("hangar")
+    # manga de viento
+    limpiar(); p = [cil("metal", (0, 0, 3), .06, 6, 8)]; x = .0
+    for k in range(5): p.append(cil("pintura" if k % 2 == 0 else "blanco", (.3 + .6 * k, 0, 5.8 - .05 * k * k), .32 - .035 * k, .6, 14, .285 - .035 * k, rot=(0, math.pi / 2 + .05 * k, 0)))
+    unir("manga", p); exportar("manga")
+
 os.makedirs(SALIDA, exist_ok=True)
 random.seed(8)
-QUE = dict(edificios=edificios, objetos=objetos, calle=calle, mar=mar)
+QUE = dict(edificios=edificios, objetos=objetos, calle=calle, mar=mar, aire=aire)
 for k in ([x for x in sys.argv[1:-1] if x in QUE] or QUE): QUE[k]()

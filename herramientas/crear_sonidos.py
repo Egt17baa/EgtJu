@@ -39,3 +39,8 @@ a = t(1.3); w("campanilla", sum(v * np.sin(2 * np.pi * f * a) * np.exp(-a * k) f
 a = t(1.2); w("ascensor", np.sin(2 * np.pi * np.where(a < .35, 988, 784) * a) * np.exp(-np.where(a < .35, a, a - .35) * 4), .35)
 a = t(.35); w("caja", sum(np.sin(2 * np.pi * f * a) for f in (1568, 2349, 3136)) * np.exp(-a * 12) + .6 * baja(ruido(.35), 3) * np.exp(-a * 40), .35)
 a = t(7); w("cascada", ciclo(baja(ruido(7), 4) + 1.6 * baja(ruido(7), 18) + 2.4 * baja(ruido(7), 70), R), .5)
+a = t(1); pala = np.exp(-((a * 11) % 1) * 9); w("rotor", ciclo(baja(ruido(1.1), 26), int(.1 * R)) * pala * 2.2 + .35 * sum(np.sin(2 * np.pi * 66 * k * a) / k for k in range(1, 6)) * (.4 + .6 * pala) + .12 * np.sin(2 * np.pi * 610 * a), .55)
+a = t(1); w("helice", sum(np.sin(2 * np.pi * 76 * k * a + k * k) / k ** .7 for k in range(1, 14)) * (1 + .3 * np.sin(2 * np.pi * 38 * a)) + .5 * ciclo(baja(ruido(1.1), 5), int(.1 * R)), .5)
+a = t(3); w("reactor", ciclo(baja(ruido(3.3), 4), int(.3 * R)) + 1.4 * ciclo(baja(ruido(3.3), 30), int(.3 * R)) + .1 * np.sin(2 * np.pi * 1340 * a) + .07 * np.sin(2 * np.pi * 1787 * a), .5)
+a = t(.5); w("rueda_pista", baja(ruido(.5), 2) * np.exp(-a * 9) * (1 - np.exp(-a * 200)) + .5 * np.sin(2 * np.pi * 900 * a) * np.exp(-a * 14), .45)
+a = t(2.6); w("estallido", baja(ruido(2.6), 30) * np.exp(-a * 2) * 2.2 + baja(ruido(2.6), 5) * np.exp(-a * 5) + np.sin(2 * np.pi * (60 - 14 * a) * a) * np.exp(-a * 3), .95)

@@ -16,6 +16,7 @@ var ocaso := false
 var rejilla := AStarGrid2D.new()
 var bloques: Array[Rect2] = []   ## Huellas de paredes y edificios (minimapa).
 var estatico := StaticBody3D.new()
+var borde := StaticBody3D.new()       ## Los límites invisibles del mapa: a los aparatos no les paran.
 var mobiliario := StaticBody3D.new()   ## Farolas, bancos, papeleras...: se choca con ellos, pero no tapan la vista.
 var objetivo: Variant = null     ## Node3D, Vector3 o null.
 var objetivo_texto := ""
@@ -93,29 +94,37 @@ func suceso(tipo: String, pos: Vector3, radio: float, con_vista := false) -> int
 
 
 ## [param hasta_x]: borde este, si el nivel no es simétrico.
-func preparar(medio_x: float, medio_z: float, hasta_x := 0.0) -> void:
+func preparar(medio_x: float, medio_z: float, hasta_x := 0.0, sur := 0.0) -> void:
 	var este := hasta_x if hasta_x > 0.0 else medio_x
 	estatico.collision_layer = 1
 	add_child(estatico)
+	add_child(borde)
 	mobiliario.collision_layer = 8
 	add_child(mobiliario)
-	rejilla.region = Rect2i(int(-medio_x / CELDA), int(-medio_z / CELDA), int((medio_x + este) / CELDA), int(medio_z * 2 / CELDA))
+	rejilla.region = Rect2i(int(-medio_x / CELDA), int(-medio_z / CELDA), int((medio_x + este) / CELDA), int((medio_z + maxf(sur, medio_z)) / CELDA))
 	rejilla.cell_size = Vector2(CELDA, CELDA)
 	rejilla.offset = Vector2(CELDA / 2, CELDA / 2)
 	rejilla.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	rejilla.update()
+	if sur > medio_z:      # la ciudad: el valle acaba en medio_z y el mar y el aeropuerto siguen hasta sur
+		var z := (sur - medio_z) / 2
+		rejilla.fill_solid_region(Rect2i(rejilla.region.position.x, int(medio_z / CELDA), int((medio_x - 256.0) / CELDA), int((sur - medio_z) / CELDA)), true)
+		for q: Array in [[Vector3((este - medio_x) / 2, 6, -medio_z - .5), Vector3(medio_x + este, 12, 1)], [Vector3(-(medio_x + 257.0) / 2, 6, medio_z + .5), Vector3(medio_x - 257.0, 12, 1)],
+				[Vector3(-medio_x - .5, 6, 0), Vector3(1, 12, medio_z * 2)], [Vector3(este + .5, 6, z), Vector3(1, 12, medio_z + sur)], [Vector3((este - 257.0) / 2, 6, sur + .5), Vector3(este + 257.0, 12, 1)], [Vector3(-257.0, 6, medio_z + z), Vector3(1, 12, sur - medio_z)]]:
+			colision(q[0], q[1], borde)
+		return
 	for s in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
 		var t := Vector3(1, 12, medio_z * 2) if s.x != 0 else Vector3(medio_x + este, 12, 1)
-		colision(Vector3((este - medio_x) / 2 if s.x == 0.0 else (este + .5 if s.x > 0.0 else -medio_x - .5), 6, s.z * (medio_z + .5)), t)
+		colision(Vector3((este - medio_x) / 2 if s.x == 0.0 else (este + .5 if s.x > 0.0 else -medio_x - .5), 6, s.z * (medio_z + .5)), t, borde)
 
 
-func colision(centro: Vector3, tam: Vector3) -> CollisionShape3D:
+func colision(centro: Vector3, tam: Vector3, en: StaticBody3D = estatico) -> CollisionShape3D:
 	var f := CollisionShape3D.new()
 	var b := BoxShape3D.new()
 	b.size = tam
 	f.shape = b
 	f.position = centro
-	estatico.add_child(f)
+	en.add_child(f)
 	return f
 
 
@@ -283,6 +292,11 @@ func noqueado() -> void:
 ## El jugador se ha caído de una azotea de [param _metros].
 func estrellado(_metros: float) -> void:
 	noqueado()
+
+
+## Se ha estrellado a los mandos de un aparato.
+func accidentado(_a: Aeronave, metros: float) -> void:
+	estrellado(metros)
 
 
 func cuerpo_soltado() -> void:

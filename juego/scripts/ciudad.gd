@@ -29,6 +29,7 @@ var tumbonas: Array[Transform3D] = []
 var puertas: Array[Dictionary] = []       ## Comercios y portales: dónde están, qué hay dentro y qué altura tiene el edificio.
 var costa: Costa
 var campo: Campo
+var aeropuerto: Aeropuerto
 var p_tienda: Punto
 var p_portal: Punto
 var rotulo_tienda: Label3D
@@ -91,7 +92,9 @@ static func ajustar(b: Vector2i, otra := false) -> Vector2i:
 
 
 static func barrio(p: Vector3) -> String:
-	var z := Campo.zona(p) if p.x < Campo.ESTE - 2.0 else Costa.zona(p)
+	var z := Aeropuerto.zona(p)
+	if z == "":
+		z = Campo.zona(p) if p.x < Campo.ESTE - 2.0 else Costa.zona(p)
 	if z:
 		return z
 	var b := manzana(p)
@@ -112,11 +115,18 @@ func calzada(b: Vector2i) -> Array[Vector3]:
 
 
 func suelo(p: Vector3) -> float:
+	if absf(p.z) > MEDIO:
+		if p.x < Campo.ESTE and absf(p.z) > 344.0:
+			return -9.0
+		if p.x >= Campo.ESTE and p.x <= MEDIO:
+			return 0.0 if p.z > 0.0 and p.z < Aeropuerto.SUR else -9.0
+	if p.x < -800.0:
+		return -9.0
 	return Campo.suelo(p) if p.x < Campo.ESTE else Costa.suelo(p)
 
 
 func altura(p: Vector3) -> float:
-	if p.x < Campo.ESTE:
+	if p.x < Campo.ESTE or (p.z > MEDIO and p.x < MEDIO):
 		return 0.0
 	if Costa.en_puente(p):
 		return .09 if absf(p.z - Costa.PUENTE_Z) > 6.0 else 0.0
@@ -166,17 +176,18 @@ func _darsena() -> void:
 ## [param tiempo]: estado inicial del clima; vacío, al azar.
 func construir(de_noche: bool, tiempo := "") -> void:
 	ambientar(de_noche, 0.005 if de_noche else 0.0009)
-	preparar(-Campo.OESTE, MEDIO, Costa.FIN)
+	preparar(-Campo.OESTE, MEDIO, Costa.FIN, Aeropuerto.SUR)
 	azar.seed = 2025
 	var asfalto := Recursos.suelo("asfalto", Color(.125, .128, .135), {"via": 1.0, "girar": 1.0, "roto": .2}, "asfalto2")
 	var contacto := .55 if RenderingServer.get_current_rendering_method() == "mobile" else .35
 	var losa := Recursos.suelo("losa", Color(.38, .365, .34), {"charcos": .85, "zocalo": contacto})
 	var losa_lisa := Recursos.suelo("losa", Color(.38, .365, .34), {"charcos": .85})
 	var cesped := Recursos.suelo("hierba", Color(.095, .15, .042), {"girar": 1.0, "roto": .25, "charcos": .6, "contraste": 1.7, "brillo_mojado": 0.0}, "tierra")
-	caja(Vector3(0, -.25, 0), Vector3(MEDIO * 2, .5, MEDIO * 2 + 500), asfalto).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	caja(Vector3(0, -.25, 0), Vector3(MEDIO * 2, .5, MEDIO * 2), asfalto).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	suelos = [asfalto, cesped]
 	costa = Costa.levantar(self, asfalto, losa)
 	campo = Campo.levantar(self)
+	aeropuerto = Aeropuerto.levantar(self, asfalto)
 	_darsena()
 	var ed := {}
 	var arboles: Array[Transform3D] = []
@@ -290,7 +301,7 @@ func construir(de_noche: bool, tiempo := "") -> void:
 				fino[cerca].append(tr)
 				tintes_fino[cerca].append(tinte)
 				_rotulos(rotulos, q, c, tipo, alto)
-				var forma := obstaculo(q, 15, 15, 30, true, 0.0)   # sin margen: los callejones de 4 m son transitables
+				var forma := obstaculo(q, 15, 15, float(Interior.AZOTEA[tipo]) * alto, true, 0.0)   # sin margen: los callejones de 4 m son transitables
 				_apuntar_puerta(b, k, q, c, tipo, alto, tr.basis.get_euler().y, forma)
 			if azar.randf() < .7:
 				var q := c + Vector3(1.25, 0, azar.randf_range(-12, 12))
@@ -568,6 +579,13 @@ func puede_subir(c: Coche) -> bool:
 		c.set_meta("tomado", true)
 		Juego.sumar_prueba("testigos", 2)
 		UI.aviso("No es tuyo: mañana el dueño lo echará en falta.", true)
+	if c is Aeronave and not c.is_in_group("mio") and not c.has_meta("tomado") and c.cerrado == "" and not (c.policial and not noche):
+		c.set_meta("tomado", true)
+		if noche:
+			Juego.sumar_prueba("testigos", 3)
+			UI.aviso("No es tuyo: mañana habrá preguntas en el aeroclub.", true)
+		else:
+			UI.aviso("Te identificas: la policía necesita el aparato.")
 	return super(c)
 
 
@@ -609,6 +627,15 @@ func noqueado() -> void:
 
 ## De día cuesta medio bolsillo y un rato de hospital; de noche, [Noche] lo paga con una vida.
 func estrellado(metros: float) -> void:
+	_al_hospital("Una caída de %d metros." % roundi(metros))
+
+
+## Con un aparato no importa la altura: el golpe es el golpe.
+func accidentado(_a: Aeronave, _metros: float) -> void:
+	_al_hospital("Siniestro total.")
+
+
+func _al_hospital(que: String) -> void:
 	Juego.bloqueado = true
 	await UI.fundir(1.0, .05)
 	if not is_inside_tree():
@@ -625,7 +652,7 @@ func estrellado(metros: float) -> void:
 		return
 	Juego.bloqueado = false
 	await UI.fundir(0.0, .8)
-	UI.aviso("Una caída de %d metros. La factura: %d €." % [roundi(metros), pierde], true)
+	UI.aviso("%s La factura: %d €." % [que, pierde], true)
 
 
 ## Gente fuera de las calles: el parque, el valle y la playa, solo de día.
@@ -764,6 +791,7 @@ func _aparcados() -> void:
 
 ## Llena las calles alrededor del jugador.
 func poblar(gente: int, coches: int, patrullas := 0) -> void:
+	aeropuerto.poblar()
 	# más vida si el aparato da para ello
 	var q := Clima.calidad()
 	gente = int(gente * [1.0, 1.25, 1.5, 1.7][q])

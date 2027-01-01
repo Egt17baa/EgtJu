@@ -646,3 +646,258 @@ func _laguna() -> void:
 		a.usar()
 		await esperar(1.5)
 		comprobar(noche.muerto, "hecho")
+
+
+# --- aeropuerto y vuelo (0.7) ---
+
+func aparato(t: String, otro := 0) -> Aeronave:
+	var k := 0
+	for a: Aeronave in get_tree().get_nodes_in_group("aeronaves"):
+		if a.tipo == t and a.cerrado == "":
+			if k == otro:
+				return a
+			k += 1
+	return null
+
+
+func montar(a: Aeronave) -> void:
+	n.jugador.trasladar(a.global_position + a.global_basis.x * 2.6)
+	await esperar(.2)
+	n.jugador._subir_cercano()
+	await esperar(.1)
+
+
+## Pilota hacia un punto a una altura dada. Devuelve si llegó.
+func pilotar(a: Aeronave, hacia: Vector3, alto: float, seg: float, cerca := 14.0) -> bool:
+	for k in int(seg * 60.0):
+		if a.conductor == null:
+			break
+		var d := hacia - a.global_position
+		d.y = 0.0
+		var g := angle_difference(a.rotation.y, atan2(-d.x, -d.z))
+		var gas := 1.0
+		if a.tipo == "helicoptero":
+			gas = clampf(d.length() / 90.0, .03, 1.0) * (1.0 if absf(g) < .4 else 0.0)
+		if d.length() < cerca and (a.tipo != "helicoptero" or absf(a.rapidez) < 1.5):
+			Juego.mover = Vector2.ZERO
+			mando(0)
+			return true
+		Juego.mover = Vector2(-clampf(g * 2.0, -1.0, 1.0), -gas)
+		var falta := alto - a.global_position.y
+		mando(1 if falta > 1.5 else (-1 if falta < -1.5 else 0))
+		await get_tree().physics_frame
+	Juego.mover = Vector2.ZERO
+	mando(0)
+	return false
+
+
+func mando(s: int) -> void:
+	for q: Array in [["subir", s > 0], ["descender", s < 0]]:
+		if q[1]:
+			Input.action_press(q[0])
+		else:
+			Input.action_release(q[0])
+
+
+func bajar_del_todo(a: Aeronave, seg := 60.0) -> void:
+	mando(-1)
+	for k in int(seg * 60.0):
+		if a.en_tierra or a.conductor == null:
+			break
+		await get_tree().physics_frame
+	mando(0)
+
+
+func _aeropuerto() -> void:
+	var j := n.jugador
+	# a pie, desde la calle hasta la pista
+	j.trasladar(Vector3(28, 0, 250))
+	await andar(Vector3(28, 0, 290), 14.0)
+	comprobar(j.global_position.z > 285.0, "se entra andando por el vial (%s)" % j.global_position)
+	comprobar(Ciudad.barrio(j.global_position) == "Aeropuerto de Almudena", "el sitio tiene nombre")
+	var c := n.camino(Vector3(28, 0, 245), Vector3(140, 0, 330))
+	comprobar(c.size() > 5 and c[c.size() - 1].distance_to(Vector3(140, 0, 330)) < 4.0, "hay camino de la ciudad al aeroclub")
+	j.trasladar(Vector3(0, 0, 470))
+	await andar(Vector3(0, 0, 520), 20.0)
+	comprobar(j.global_position.z < 512.0, "el límite sur para al jugador (%s)" % j.global_position)
+	comprobar(n.suelo(Vector3(0, 0, 508)) < -1.0 and n.suelo(Vector3(0, 0, 490)) == 0.0, "después de la orilla hay mar")
+	j.trasladar(Aeropuerto.HANGARES[0] + Vector3(-6.5, 0, 5.2))
+	await esperar(.3)
+	var q := punto("Hablar con la instructora")
+	comprobar(q != null, "la instructora atiende")
+	Juego.dinero = 4000
+	var pasos := [0]
+	UI.responder = func(_t: String, ops: Array) -> int:
+		pasos[0] += 1
+		return 2 if ops.size() > 2 else 0
+	await n.aeropuerto._vender()
+	comprobar(Juego.aeronaves.size() == 2 and Juego.dinero == 600, "se compran los dos aparatos (%s, %d €)" % [Juego.aeronaves, Juego.dinero])
+	comprobar(get_tree().get_nodes_in_group("aeronaves").filter(func(a: Node) -> bool: return a.is_in_group("mio")).size() == 2, "y esperan en el aeroclub")
+
+
+func _avioneta() -> void:
+	var j := n.jugador
+	var a := aparato("avioneta")
+	await montar(a)
+	comprobar(j.coche == a, "se sube a la avioneta")
+	a.global_position = Vector3(-200, 0, Aeropuerto.PISTA_Z)
+	a.rotation.y = -PI / 2
+	mando(1)
+	await esperar(1.0)
+	comprobar(a.en_tierra and a.position.y < .1, "parada no despega")
+	mando(0)
+	Juego.mover = Vector2(0, -1)
+	await esperar(3.5)
+	mando(1)
+	await esperar(3.0)
+	var x := a.global_position.x
+	comprobar(not a.en_tierra and a.global_position.y > 6.0 and x < 236.0, "despega dentro de la pista (x %.0f, altura %.0f)" % [x, a.global_position.y])
+	comprobar(await pilotar(a, Vector3(560, 0, 300), 90.0, 40.0, 25.0), "vuela hacia Puerto Claro (%s)" % a.global_position)
+	comprobar(absf(a.global_position.y - 90.0) < 12.0, "mantiene la altura pedida (%.0f)" % a.global_position.y)
+	j.bajar()
+	comprobar(j.coche == a, "no deja bajarse en el aire")
+	await pilotar(a, Vector3(-420, 0, 120), 110.0, 60.0, 30.0)
+	comprobar(a.global_position.x < -380.0, "cruza la ciudad hasta el valle")
+	# vuelta al oeste y aproximación a la pista
+	await pilotar(a, Vector3(-560, 0, 440), 70.0, 60.0, 40.0)
+	await pilotar(a, Vector3(-420, 0, Aeropuerto.PISTA_Z), 40.0, 40.0, 30.0)
+	await pilotar(a, Vector3(-300, 0, Aeropuerto.PISTA_Z), 18.0, 30.0, 22.0)
+	comprobar(a.conductor != null, "sigue entera antes de aterrizar (%s)" % a.global_position)
+	mando(-1)
+	for k in 1200:
+		var g := angle_difference(a.rotation.y, atan2(-1.0, -(Aeropuerto.PISTA_Z - a.global_position.z) * .02))
+		Juego.mover = Vector2(-clampf(g * 2.0, -1, 1), .7 if a.rapidez > 22.0 or a.en_tierra else 0.0)
+		if a.en_tierra and absf(a.rapidez) < 1.0:
+			break
+		await get_tree().physics_frame
+	mando(0)
+	Juego.mover = Vector2.ZERO
+	comprobar(a.en_tierra and a.dano < .3 and Aeropuerto.dentro(a.global_position), "aterriza y frena en el aeropuerto (%s, daño %.2f)" % [a.global_position, a.dano])
+	j.bajar()
+	await esperar(.3)
+	comprobar(j.coche == null and j.global_position.y < .2 and j.camara.far < 400.0, "se baja")
+
+
+func _helicoptero() -> void:
+	var j := n.jugador
+	var a := aparato("helicoptero")
+	await montar(a)
+	comprobar(j.coche == a, "se sube al helicóptero")
+	mando(1)
+	await esperar(1.0)
+	comprobar(a.en_tierra, "el rotor tarda en coger vueltas")
+	await esperar(8.0)
+	mando(0)
+	comprobar(a.global_position.y > 25.0, "sube en vertical (%.0f m)" % a.global_position.y)
+	var y := a.global_position.y
+	await esperar(3.0)
+	comprobar(absf(a.global_position.y - y) < 6.0 and absf(a.rapidez) < .5, "se queda quieto en el aire")
+	# azotea
+	var d: Dictionary = {}
+	for p: Dictionary in n.puertas:
+		if p.tipo == "edificio_c" and not Ciudad.costera(p.q):
+			d = p
+			break
+	var alto := Interior.cubierta(d)
+	await pilotar(a, d.q, maxf(alto, 84.0) + 14.0, 60.0, 3.0)
+	await esperar(3.0)
+	await pilotar(a, d.q, maxf(alto, 84.0) + 14.0, 20.0, 1.6)
+	await esperar(2.5)
+	print("  sobre la azotea: ", a.global_position - d.q, " ", a.rapidez)
+	await bajar_del_todo(a)
+	await esperar(.3)
+	comprobar(not a.tejado.is_empty() and absf(a.global_position.y - alto) < .6, "se posa en la azotea (%.1f de %.1f, daño %.2f, a %s)" % [a.global_position.y, alto, a.dano, a.global_position - d.q])
+	j.bajar()
+	await esperar(1.5)
+	comprobar(n.dentro != null and n.dentro.sitio == "azotea" and absf(j.global_position.y - alto) < .5 and j.coche == null, "se baja en la azotea de verdad (%s)" % j.global_position)
+	comprobar(j.global_position.distance_to(a.global_position) < 6.0, "al lado del aparato")
+	await esperar(1.0)
+	comprobar(absf(a.global_position.y - alto) < .6, "el helicóptero no atraviesa el tejado")
+	j._subir_cercano()
+	await esperar(.3)
+	comprobar(j.coche == a and n.dentro == null and not (d.forma as CollisionShape3D).disabled, "vuelve a subirse y el edificio sigue entero")
+	mando(1)
+	await esperar(6.0)
+	mando(0)
+	comprobar(a.global_position.y > alto + 8.0, "despega del tejado")
+	# contra una fachada, despacio y luego deprisa
+	var torre: Dictionary = {}
+	for p: Dictionary in n.puertas:
+		if p.tipo == "edificio_e" and not Ciudad.costera(p.q):
+			torre = p
+			break
+	a.global_position = torre.q + Vector3(20, 60, 0)
+	a.rotation.y = PI / 2
+	a.rapidez = 6.0
+	a._deriva = Vector3(-6, 0, 0)
+	Juego.mover = Vector2(0, -.15)
+	await esperar(2.5)
+	comprobar(a.conductor != null and a.global_position.x > torre.q.x + 7.0, "las torres altas también chocan arriba (daño %.2f)" % a.dano)
+	a.global_position = torre.q + Vector3(45, 60, 0)
+	a.rotation.y = PI / 2
+	a.rapidez = 38.0
+	a._deriva = Vector3(-38, 0, 0)
+	Juego.mover = Vector2(0, -1)
+	await esperar(5.0)
+	Juego.mover = Vector2.ZERO
+	comprobar(j.coche == null and j.global_position.distance_to(n.frente_comisaria()) < 12.0 and not Juego.bloqueado, "a toda velocidad se estrella y acaba en el hospital (%s)" % j.global_position)
+
+
+func _avion() -> void:
+	var j := n.jugador
+	for a: Aeronave in get_tree().get_nodes_in_group("aeronaves"):
+		if a.cerrado != "":
+			j.trasladar(a.global_position + Vector3(4.5, 0, -12))
+			await esperar(.1)
+			j._subir_cercano()
+			comprobar(j.coche == null, "el avión que embarca está cerrado")
+			break
+	var a := aparato("avion")
+	j.trasladar(a.global_transform * Vector3(4.5, 0, -12))
+	await esperar(.1)
+	j._subir_cercano()
+	comprobar(j.coche == a, "se sube al avión grande")
+	a.global_position = Vector3(-210, 0, Aeropuerto.PISTA_Z)
+	a.rotation.y = -PI / 2
+	Juego.mover = Vector2(0, -1)
+	for k in 1200:
+		if a.rapidez > 43.0:
+			mando(1)
+		if a.global_position.x > 240.0:
+			break
+		await get_tree().physics_frame
+	comprobar(not a.en_tierra and a.global_position.y > 1.5, "despega antes de que acabe la pista (altura %.1f, %.0f m/s)" % [a.global_position.y, a.rapidez])
+	await pilotar(a, Vector3(700, 0, 380), 120.0, 30.0, 60.0)
+	# fuera del mapa: vira solo
+	a.global_position = Vector3(940, 120, 300)
+	a.rotation.y = -PI / 2
+	Juego.mover = Vector2.ZERO
+	await esperar(14.0)
+	comprobar(a.global_position.x < 1250.0 and a.conductor != null and (-a.global_basis.z).x < .2, "al borde del espacio aéreo vira hacia dentro (%s)" % a.global_position)
+	# al agua, despacio
+	a.global_position = Vector3(600, 3, 380)
+	a.rapidez = 30.0
+	mando(-1)
+	await esperar(6.0)
+	mando(0)
+	comprobar(j.coche == null and j.nada, "en el mar se hunde y el jugador nada (%s)" % j.global_position)
+
+
+func _linea() -> void:
+	var l: AvionLinea = n.aeropuerto.linea
+	n.jugador.trasladar(Vector3(28, 0, 285))
+	l.t = .1
+	Engine.time_scale = 1.0
+	var vistas := {}
+	for k in 60 * 420:
+		vistas[l.fase] = true
+		if vistas.size() == 8 and l.fase == AvionLinea.ESPERA:
+			break
+		if l.fase == AvionLinea.LEJOS:
+			l.t = minf(l.t, 1.0)
+		await get_tree().physics_frame
+	comprobar(vistas.size() == 8 and l.fase == AvionLinea.ESPERA, "el vuelo regular completa su vuelta (fases %s, en %s)" % [vistas.keys(), l.position])
+	n.jugador.trasladar(Vector3(-100, 0, Aeropuerto.PISTA_Z))
+	l.t = .1
+	await esperar(6.0)
+	comprobar(l.fase == AvionLinea.ESPERA, "no entra en pista si hay alguien")

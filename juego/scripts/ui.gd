@@ -586,8 +586,11 @@ func _process(dt: float) -> void:
 	var c := j.coche_cercano() if j.coche == null and j.carga == null else null
 	tactil.con_coche = c != null or j.coche != null
 	tactil.en_barco = (c if c else j.coche) is Barco
+	tactil.en_aire = (c if c else j.coche) is Aeronave
+	if j.coche is Aeronave and hint == "":
+		hint = "Altura %d m   ·   %d km/h" % [maxi(0, roundi(j.coche.altura_libre())), roundi(absf(j.coche.rapidez) * 3.6)]
 	if not es_tactil and c and hint == "":
-		hint = "[F] " + ("Subir a bordo" if c is Barco else "Subir al coche" if not c.con_gente() else ("Robar el coche" if n.noche else "Requisar el coche"))
+		hint = "[F] " + ("Subir a " + Aeronave.NOMBRES[c.tipo] if c is Aeronave else "Subir a bordo" if c is Barco else "Subir al coche" if not c.con_gente() else ("Robar el coche" if n.noche else "Requisar el coche"))
 	lb_accion.text = hint if jugando else ""
 	pr_accion.visible = j.progreso > 0.0
 	pr_accion.value = j.progreso

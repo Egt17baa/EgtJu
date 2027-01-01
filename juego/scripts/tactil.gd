@@ -9,6 +9,7 @@ var dedos := {}                ## índice -> acción pulsada o "camara"
 var botones := {}
 var con_coche := false
 var en_barco := false
+var en_aire := false
 
 
 func _process(_dt: float) -> void:
@@ -20,6 +21,14 @@ func _process(_dt: float) -> void:
 		"golpear": [Vector2(s.x - 355, s.y - 178), 42.0, "GOLPE"],
 		"pausa": [Vector2(s.x - 232, 46), 28.0, "II"],
 	}
+	if en_aire and al_volante():
+		for b in ["correr", "agachar", "accion", "ritmo", "golpear"]:
+			botones.erase(b)
+		botones.subir = [Vector2(s.x - 105, s.y - 250), 60.0, "SUBIR"]
+		botones.descender = [Vector2(s.x - 105, s.y - 105), 60.0, "BAJAR"]
+		botones.coche = [Vector2(s.x - 255, s.y - 90), 44.0, "SALIR"]
+	elif en_aire:
+		botones.coche[2] = "VOLAR"
 	queue_redraw()
 
 

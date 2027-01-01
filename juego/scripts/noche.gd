@@ -1037,6 +1037,10 @@ func estrellado(_metros: float) -> void:
 	Juego.ir(sigue)
 
 
+func accidentado(_a: Aeronave, metros: float) -> void:
+	estrellado(metros)
+
+
 func pillado(_por: Node3D) -> void:
 	if terminado:
 		return

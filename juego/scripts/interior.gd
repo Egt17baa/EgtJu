@@ -26,7 +26,8 @@ var _llevaba := 0.0             ## Velocidad con la que llegaba.
 var _avisado := false
 
 
-static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3) -> void:
+## [param junto_a]: sitio de la azotea donde se aparece, si no se sube en ascensor.
+static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_a := Vector3.INF) -> void:
 	if n.perseguido() or n.alerta_maxima() > .6:
 		UI.aviso("Te están viendo. Despístalos antes de entrar.", true)
 		return
@@ -50,6 +51,8 @@ static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3) -> voi
 	n.dentro = i
 	n.add_child(i)
 	i._montar()
+	if junto_a != Vector3.INF:
+		n.jugador.trasladar(junto_a, cubierta(d))
 	Juego.bloqueado = false
 	await UI.fundir(0.0, .35)
 
@@ -68,6 +71,14 @@ func salir(otro := "") -> void:
 	queue_free()
 	Juego.bloqueado = false
 	UI.fundir(0.0, .35)
+
+
+## Se va volando: la azotea se desmonta sin tocar al jugador.
+static func despegar(n: Ciudad) -> void:
+	var viejo := n.dentro
+	n.dentro = null
+	n.remove_child(viejo)
+	viejo.queue_free()
 
 
 func _exit_tree() -> void:

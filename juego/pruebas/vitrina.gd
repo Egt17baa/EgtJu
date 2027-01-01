@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 extends Nivel
-## Muestra de cerca. Uso: xvfb-run godot --path juego pruebas/vitrina.tscn -- salida.png gente|coches [noche]
+## Muestra de cerca. Uso: xvfb-run godot --path juego pruebas/vitrina.tscn -- salida.png gente|coches|golpes [noche] · o bien salida.png modelo:x,y,z:mx,my,mz[:color] ...  (una foto por modelo)
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
+	if ":" in a[1]:
+		await _modelos(a)
+		return
 	var coches := a[1] == "coches"
 	var golpes := a[1] == "golpes"
 	ambientar(a.size() > 2, .002)
@@ -54,4 +57,27 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(a[0])
+	get_tree().quit()
+
+
+func _modelos(a: PackedStringArray) -> void:
+	ambientar(false, .0005)
+	caja(Vector3(0, -.1, 0), Vector3(300, .2, 300), Recursos.tex(Color(.3, .3, .31), "asfalto"))
+	var cam := Camera3D.new()
+	cam.fov = 50
+	add_child(cam)
+	UI.negro.color.a = 0
+	for i in range(1, a.size()):
+		var q := a[i].split(":")
+		var m := Recursos.modelo(q[0], {"pintura": Color(q[3])} if q.size() > 3 else {})
+		add_child(m)
+		var de := q[1].split_floats(",")
+		var mira := q[2].split_floats(",")
+		cam.position = Vector3(de[0], de[1], de[2])
+		cam.look_at(Vector3(mira[0], mira[1], mira[2]))
+		for k in 5:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(a[0].replace(".png", "_%d.png" % i))
+		m.free()
 	get_tree().quit()
