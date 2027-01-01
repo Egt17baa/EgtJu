@@ -273,6 +273,15 @@ def box(x, y, z, at=(0.0, 0.0, 0.0), corner=0.0):
     return prism(p, -z / 2, z / 2, "z", corner).move(*at)
 
 
+def soft_box(x, y, z, at=(0.0, 0.0, 0.0), radius=0.01, steps=4):
+    """A box with all its edges round. at: its middle."""
+    made = box(x, y, z)
+    bevel = made.thing.modifiers.new("bevel", "BEVEL")
+    bevel.width, bevel.segments, bevel.limit_method = min(radius, min(x, y, z) * 0.49), scale_of(steps, 2), "NONE"
+    mesh = bpy.data.meshes.new_from_object(made.thing.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    return Solid(_link(mesh)).move(*at)
+
+
 def lathe(profile, axis="y", around=96, at=(0.0, 0.0, 0.0)):
     """Something turned. profile: (radius, along), closed, or from the axis to the axis."""
     p = np.asarray(profile, float)

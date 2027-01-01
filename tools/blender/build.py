@@ -136,13 +136,13 @@ def uncover(parts, shapes, far=0.7, rays=48):
     around = {}
     for part, (points, triangles, _, _) in zip(parts, shapes):
         for turn, flip, move, bones, limb, _ in places_of(part):
-            around.setdefault((tuple(bones), limb), []).append((points @ turn.T + move)[triangles[:, ::flip]])
+            around.setdefault((part["thing"], tuple(bones), limb), []).append((points @ turn.T + move)[triangles[:, ::flip]])
     i = np.arange(rays) + 0.5
     up, turned = 1.0 - i / rays, i * 2.399963
     side = np.sqrt(1.0 - up * up)
     for k, (part, (points, triangles, normals, origin)) in enumerate(zip(parts, shapes)):
         scene = rtcore_scene.EmbreeScene()
-        mesh_construction.TriangleMesh(scene, np.concatenate(around[tuple(part["bones"]), part["limb"]]).astype(np.float32))
+        mesh_construction.TriangleMesh(scene, np.concatenate(around[part["thing"], tuple(part["bones"]), part["limb"]]).astype(np.float32))
         corners = points[triangles]
         out = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
         out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-20
@@ -200,8 +200,8 @@ def picture(path, values, texture):
 
 
 def make_pictures(work, chosen):
-    """color with, in its alpha, the light of the lamps that falls there; and shade, roughness and metal; and relief."""
-    baked = {title: np.load(work / (title + ".npy")).astype(float) for title in ("normal", "color", "made_of", "near", "far", "spill") if (work / (title + ".npy")).exists()}
+    """color with, in its alpha, the light of the lamps that falls there, or what the game gives its color to; and shade, roughness and metal; and relief."""
+    baked = {title: np.load(work / (title + ".npy")).astype(float) for title in ("normal", "color", "made_of", "near", "far", "spill", "tint") if (work / (title + ".npy")).exists()}
     size = len(baked["color"])
     # Few rays are enough for what is large, once it is blurred a little.
     near, far = (gaussian_filter(baked[title][:, :, 0], size / 1024.0 * blur) for title, blur in (("near", 0.45), ("far", 0.9)))
@@ -210,6 +210,9 @@ def make_pictures(work, chosen):
     if "spill" in baked:
         spill = gaussian_filter(baked["spill"][:, :, 0], size / 1024.0)
         spill = np.clip(spill / chosen.get("spill_most", 0.6), 0.0, 1.0) ** 0.5
+    # What the game colors, instead of the light.
+    if "tint" in baked:
+        spill = np.clip(baked["tint"][:, :, 0], 0.0, 1.0)
     path = str(ROOT / chosen["textures"])
     picture(path + "_albedo.png", np.dstack([_srgb(baked["color"]), spill]), "albedo")
     # Steps that no phone keeps only make the files larger.
@@ -258,6 +261,10 @@ def make_meshes(work, chosen):
             if part["casts"]:
                 casting = sum(len(t) for t in triangles)
         merged = [np.concatenate(column) for column in zip(*columns)]
+        if target.get("limbs") == "box":
+            # From -1 to 1 along each side of its box.
+            low, high = merged[0].min(0), merged[0].max(0)
+            merged[5][:, :3] = (merged[0] - low) / (high - low) * 2.0 - 1.0
         # The engine draws the ones that go around clockwise.
         order = np.concatenate(triangles)[:, ::-1]
         with open(work / (thing + ".mesh"), "wb") as file:
