@@ -20,6 +20,7 @@ func test_the_arm_mends_the_rover() -> void:
 		check_near(elbow.distance_to(_works._upper.transform * (DockWorks.SHOULDER + Vector3.DOWN * DockWorks.UPPER)), 0.0, 0.01, "its elbow")
 		var wrist: Vector3 = DockWorks.SHOULDER + Vector3.DOWN * (DockWorks.UPPER + DockWorks.FORE)
 		check_near((_works._hand.transform * wrist).distance_to(_works._fore.transform * wrist), 0.0, 0.01, "its wrist")
+		check(absf(elbow.x) < 9.2, "nor does it go through the wall: %.2f" % elbow.x)
 		check(elbow.y < 5.7, "its elbow fits under the rail: %.2f" % elbow.y)
 		var tip: Vector3 = _works._hand.transform * (wrist + Vector3.DOWN * DockWorks.HAND)
 		check(tip.y > OVER_ALL or ROVER.has_point(Vector2(tip.x, tip.z)), "its hand, %s, is over the rover" % tip)
@@ -45,11 +46,11 @@ func test_the_arm_goes_up_in_a_fight() -> void:
 		_works._process(STEP)
 		least = minf(least, _works._pose.w)
 		places = Vector2(minf(places.x, _works._pose.x), maxf(places.y, _works._pose.x))
-	check(least > 3.0, "out of the way: %.2f" % least)
+	check(least > 3.9, "out of the way: %.2f" % least)
 	check(places.y - places.x > 2.0, "and it keeps watch: %s" % places)
 	_level.be_alarmed(false)
 	_run(6.0)
-	check(_works._pose.w < 3.0, "then it goes on with its work: %.2f" % _works._pose.w)
+	check(_works._pose.w < 3.5, "then it goes on with its work: %.2f" % _works._pose.w)
 	_teardown()
 
 

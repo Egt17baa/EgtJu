@@ -9,6 +9,7 @@ from .bake import Emitters
 from .gltf import Part, scaling, translation, turn
 from .kits import piece
 from .pieces import (BACKING, FLOOR, THING, add_glowing, panel, ribbon, sheet, sphere, wall_light)
+from .play import piece_sizes, pieces_of
 
 CORE_Z = -19.0
 CORE_HEIGHT = 12.54
@@ -34,10 +35,11 @@ PUMP_FAR = 13.5
 #: Where lamps out of sight light the walls, in degrees from the south, and how much. Next to the
 #: core the machines are darker and have their back to it.
 WASHED = ((20, 1.0), (40, 1.0), (60, 1.0), (80, 1.3), (100, 1.7), (120, 2.0), (140, 2.0), (160, 1.8))
-WASH_LIGHT = np.array([0.42, 0.78, 1.0]) * 4.5
+WASH_LIGHT = np.array([0.26, 0.70, 1.0]) * 4.8
 #: And lower, on the walls that face the core: with its light alone they would be plain orange.
 CALMED = ((0, 1.0), (20, 1.0), (40, 1.0), (60, 0.5), (80, 0.4))
-CALM_LIGHT = np.array([0.42, 0.80, 1.0]) * 4.5
+CALM_LIGHT = np.array([0.26, 0.72, 1.0]) * 4.8
+CORE_PART, LAMPS_PART = 0.44, 0.17
 CORE_LIGHT = np.array([1.0, 0.47, 0.10]) * 40.0
 
 #: Of the channel of the lines of light of the floor.
@@ -216,6 +218,10 @@ def emitters(parts, surfaces):
             out = np.array([side * np.sin(np.radians(degrees)), 0.0, np.cos(np.radians(degrees))])
             result.add(wall_light(out * 22.0 + np.array([0, 7.0, 0]), out, 5.0, 3.0), CALM_LIGHT * strength, 12)
     add_glowing(result, parts, surfaces)
+    # White walls give back much of what they get: all the lamps are this much weaker, and the core not so much, for its gold.
+    core, *others = result.groups
+    dimmed = lambda group, part: (*group[:2], group[2] * part, *group[3:])
+    result.groups = [dimmed(core, CORE_PART)] + [dimmed(group, LAMPS_PART) for group in others]
     return result
 
 
@@ -235,6 +241,14 @@ def eyes():
     for x, z in ((-12, 0), (12, 0), (0, 10), (-18, 14), (18, 14), (0, 24), (-10, 20), (10, 20), (0, 0)):
         result += [(x, 9.0, z), (x, 14.0, z)]
     return np.array(result)
+
+
+def left_out(part):
+    """The coils and the flanges of the machines, that have their tanks behind, the hoops of the tanks, and the ribs of the stock."""
+    small, middle, large = piece_sizes(part, pieces_of(part)).T
+    is_ring = (large > 0.5) & (large - middle < 0.1)
+    return {"heart": is_ring & (small < 0.35) & (large < 3.5), "works": is_ring & (small < 0.25) & (large < 4.25),
+            "stock": (is_ring & (small < 0.25)) | ((middle < 0.25) & (large < 2.1))}.get(part.material, np.zeros(len(part.tris), bool))
 
 
 def edge_limit(points):

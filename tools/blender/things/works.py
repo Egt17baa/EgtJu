@@ -27,15 +27,15 @@ def gallery(_only=()):
     """Where people walk, over the two pipes: in front of any of the bays."""
     m = Piece()
     m.part("gallery", twin=True, share=0.9)
-    m.add(cube(0, HALF, GALLERY - 0.16, GALLERY, 0.05, 1.9, 0.02), "slate")
-    m.add(cube(0, HALF, GALLERY - 0.34, GALLERY + 0.10, 1.9, 2.0, 0.02), "plate")
+    m.add(cube(0, HALF, GALLERY - 0.16, GALLERY, 0.05, 2.3, 0.02), "slate")
+    m.add(cube(0, HALF, GALLERY - 0.34, GALLERY + 0.10, 2.3, 2.4, 0.02), "plate")
     for x in (3.7,):
-        m.add(side([(0, GALLERY - 0.16), (0, 2.7), (0.35, 2.7), (1.9, GALLERY - 0.5), (1.9, GALLERY - 0.16)], x - 0.1, x + 0.1), "navy")
-    # The balustrade.
+        m.add(side([(0, GALLERY - 0.16), (0, 2.7), (0.35, 2.7), (2.3, GALLERY - 0.5), (2.3, GALLERY - 0.16)], x - 0.1, x + 0.1), "navy")
+    # The balustrade, that goes in front of the tanks.
     for x in (0.92, 2.75, 4.58):
-        m.add(cube(x - 0.04, x + 0.04, GALLERY, GALLERY + 1.02, 1.87, 1.95, 0), "gun")
-    m.add(sh.tube([(0, GALLERY + 1.05, 1.91), (HALF, GALLERY + 1.05, 1.91)], 0.055, 12), "steel")
-    m.add(sh.tube([(0, GALLERY + 0.56, 1.91), (HALF, GALLERY + 0.56, 1.91)], 0.03, 8), "steel")
+        m.add(cube(x - 0.04, x + 0.04, GALLERY, GALLERY + 1.02, 2.27, 2.35, 0), "gun")
+    m.add(sh.tube([(0, GALLERY + 1.05, 2.31), (HALF, GALLERY + 1.05, 2.31)], 0.055, 12), "steel")
+    m.add(sh.tube([(0, GALLERY + 0.56, 2.31), (HALF, GALLERY + 0.56, 2.31)], 0.03, 8), "steel")
     m.part("pipes", twin=True, share=0.9)
     for y, z, r, coat in ((3.35, 0.95, 0.44, "azure"), (4.28, 1.1, 0.30, "copper")):
         way = [(0, y, z), (HALF, y, z)]
@@ -175,7 +175,7 @@ def dome(_only=()):
     m.part("skin", twin=True, share=0.42)
     wide = np.tan(np.radians(10.0))
     for k, ((r0, y0), (r1, y1)) in enumerate(zip(stops, stops[1:])):
-        for a, b, coat, up in (((0.0, 0.52, "plate", 0.0), (0.52, 1.0, "navy", 0.25)) if k % 2 else ((0.0, 0.52, "pearl", 0.0), (0.52, 1.0, "navy", 0.25))):
+        for a, b, coat, up in (((0.0, 0.52, "slate", 0.0), (0.52, 1.0, "navy", 0.25)) if k % 2 else ((0.0, 0.52, "plate", 0.0), (0.52, 1.0, "navy", 0.25))):
             p = []
             for low in (0.0, 0.3):
                 p += [(x * wide * r, y + low + up, r) for x, r, y in ((a, r0, y0), (b, r0, y0), (b, r1, y1), (a, r1, y1))]
@@ -197,5 +197,5 @@ def keel(_only=()):
     stops = [_dome_line(t) for t in np.linspace(0.05, 0.97, 8)]
     for (r0, y0), (r1, y1) in zip(stops, stops[1:]):
         w0, w1 = 0.25 + 0.022 * r0, 0.25 + 0.022 * r1
-        m.add(hull([(0, y0 - 1.0, r0), (w0, y0 - 1.0, r0), (w1, y1 - 1.0, r1), (0, y1 - 1.0, r1), (0, y0 + 0.4, r0), (w0, y0 + 0.4, r0), (w1, y1 + 0.4, r1), (0, y1 + 0.4, r1)]), "white")
+        m.add(hull([(0, y0 - 1.0, r0), (w0, y0 - 1.0, r0), (w1, y1 - 1.0, r1), (0, y1 - 1.0, r1), (0, y0 + 0.4, r0), (w0, y0 + 0.4, r0), (w1, y1 + 0.4, r1), (0, y1 + 0.4, r1)]), "pearl")
     return m

@@ -17,9 +17,11 @@ const HAND: float = 0.55
 const TASKS: Array[Vector4] = [Vector4(-1.6, 0.25, 1.3, 1.72), Vector4(-1.0, -0.15, 1.0, 1.66), Vector4(-3.2, 2.9, 0.9, 2.3),
 		Vector4(-0.9, 0.2, 1.1, 1.64), Vector4(-2.6, 3.3, 1.1, 2.3)]
 const LIMP: Vector4 = Vector4(-0.6, 0.0, 0.5, 2.55)
-const WATCHING: Vector4 = Vector4(-3.1, 0.0, 1.2, 3.25)
+const WATCHING: Vector4 = Vector4(-3.1, 0.0, 1.5, 4.2)
 ## It goes from a task to another over the roof of the rover.
-const TRAVEL: float = 2.95
+const TRAVEL: float = 3.4
+## Up there its elbow would not fit under the ceiling: from the first height of its hand to the second, it goes to one side.
+const FOLDED: Vector2 = Vector2(2.6, 3.8)
 const TASK_SECONDS: Vector2 = Vector2(2.5, 4.5)
 ## How fast each of those changes, by second: calm, and with a fight.
 const PACE: Vector4 = Vector4(0.9, 0.7, 0.7, 0.8)
@@ -176,29 +178,24 @@ func _put_arm() -> void:
 	var shoulder: Vector3 = Vector3(SHOULDER.x, SHOULDER.y, _pose.x)
 	var swaying: float = sway * sin(_sway_time)
 	var ahead: Vector3 = Vector3(sin(_pose.y + swaying * 0.5), 0.0, cos(_pose.y + swaying * 0.5))
-	var far: float = _pose.z
-	var deep: float = SHOULDER.y - _pose.w - HAND
-	var long: float = clampf(Vector2(far, deep).length(), 0.3, UPPER + FORE - 0.01)
-	# From straight down to ahead: its elbow is always over the line from its shoulder to its wrist.
-	var upper_turn: float = atan2(far, deep) + acos(clampf((UPPER * UPPER + long * long - FORE * FORE) / (2.0 * UPPER * long), -1.0, 1.0))
-	var elbow: Vector3 = shoulder + _along(ahead, upper_turn) * UPPER
-	var wrist: Vector3 = shoulder + ahead * far + Vector3.DOWN * deep
-	var fore_turn: float = atan2((wrist - elbow).dot(ahead), elbow.y - wrist.y)
-	_put(_carriage, SHOULDER, Basis.IDENTITY, shoulder)
-	_put(_upper, SHOULDER, _bone(ahead, upper_turn), shoulder)
-	_put(_fore, SHOULDER + Vector3.DOWN * UPPER, _bone(ahead, fore_turn), elbow)
-	_put(_hand, SHOULDER + Vector3.DOWN * (UPPER + FORE), _bone(ahead, swaying), wrist)
-
-
-static func _along(ahead: Vector3, turned: float) -> Vector3:
-	return ahead * sin(turned) + Vector3.DOWN * cos(turned)
-
-
-## What hangs straight down, turned towards ahead.
-static func _bone(ahead: Vector3, turned: float) -> Basis:
-	var up: Vector3 = -_along(ahead, turned)
+	var wrist: Vector3 = shoulder + ahead * _pose.z + Vector3.DOWN * (SHOULDER.y - _pose.w - HAND)
+	var way: Vector3 = shoulder.direction_to(wrist)
+	var long: float = clampf(shoulder.distance_to(wrist), 0.3, UPPER + FORE - 0.01)
+	# Where its elbow is, along that line and away from it: over it or, folded, to one side.
+	var along: float = (UPPER * UPPER + long * long - FORE * FORE) / (2.0 * long)
 	var side: Vector3 = Vector3.UP.cross(ahead)
-	return Basis(side, up, side.cross(up))
+	var out: Vector3 = way.cross(side).rotated(way, -smoothstep(FOLDED.x, FOLDED.y, _pose.w) * PI / 2.0)
+	var elbow: Vector3 = shoulder + way * along + out * sqrt(maxf(UPPER * UPPER - along * along, 0.0))
+	var turned: Vector3 = out.cross(way)
+	_put(_carriage, SHOULDER, Basis.IDENTITY, shoulder)
+	_put(_upper, SHOULDER, _bone(shoulder.direction_to(elbow), turned), shoulder)
+	_put(_fore, SHOULDER + Vector3.DOWN * UPPER, _bone(elbow.direction_to(wrist), turned), elbow)
+	_put(_hand, SHOULDER + Vector3.DOWN * (UPPER + FORE), _bone(Vector3.DOWN.rotated(side, swaying), side), wrist)
+
+
+## What hangs straight down, along way, and bends around side.
+static func _bone(way: Vector3, side: Vector3) -> Basis:
+	return Basis(side, -way, side.cross(-way))
 
 
 ## part: its model is where the room has it, with its joint at from.

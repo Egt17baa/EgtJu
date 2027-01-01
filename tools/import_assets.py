@@ -158,9 +158,8 @@ EYES = 500
 #: Textures whose red becomes teal.
 COOLER = (("tile_tech_panels_color", "albedo"), ("container2", "albedo"), ("MI_Trim_01", "emission"))
 #: Of things that are small, plain or seen from afar: half of the size is enough for how they shine.
-PLAIN = ("scifi_car", "container2", "container3", "container4", "mid_cargo_box", "door", "door_reactor", "column",
-         "train_texture", "trim_misc_2", "trim_emission_lights", "reactor_emitter", "reactor_cylinder", "tile_rivet_panels",
-         "tile_tech_panels_color", "set_asphalt", "tile_painted_gun_metal", "tile_default_metal", "trim_misc_1",
+PLAIN = ("container2", "container3", "container4", "mid_cargo_box", "door", "column", "train_texture", "trim_misc_2",
+         "trim_emission_lights", "reactor_cylinder", "tile_rivet_panels", "tile_tech_panels_color", "tile_painted_gun_metal", "trim_misc_1",
          "tile_tech_panels", "MI_Trim_02", "MI_Trim_03")
 #: Their small pieces close the big ones: without them, a hole would be seen.
 WHOLE = ("reactor_cylinder", "heart", "stock")
@@ -211,24 +210,18 @@ class Library:
                 "flat_emitter_powerful_white": dict(energy=2.6, power=9.0),
                 "trim_emission_lights": dict(energy=1.8, power=4.0), "reactor_cylinder": dict(energy=2.6, power=2.5),
                 "tile_steel": dict(metallic=0.75, roughness=0.42, color=(0.62, 0.64, 0.68)),
-                "tile_anti_slip_metal": dict(metallic=0.6),
                 "flat_emitter_red": dict(glow=(1.0, 0.08, 0.03), energy=1.5),
-                "door_reactor": dict(energy=2.0), "MI_Trim_01": dict(energy=1.5),
+                "MI_Trim_01": dict(energy=1.5),
                 # The walls of the demo are olive; less yellow, the orange of the core stands out.
                 "tile_painted_gun_metal": dict(tint=(0.84, 0.95, 1.0)), "trim_misc_1": dict(tint=(0.88, 0.96, 1.0)),
                 "trim_misc_2": dict(tint=(0.88, 0.96, 1.0)), "tile_tech_panels": dict(tint=(0.86, 0.95, 1.0)),
-                "tile_default_metal": dict(tint=(0.86, 0.95, 1.0)),
-                "tile_simple_floor": dict(tint=(0.57, 0.63, 0.71), metallic=0.55, roughness=0.8),
-                "tile_scifi_floor_panel": dict(tint=(0.75, 0.86, 1.0)),
                 "MI_Trim_02": dict(tint=(0.72, 0.93, 0.95)),
                 # Flat colors, the ones of a toy: here they have been used for years.
                 "mid_cargo_box": dict(faded=0.5, used=1.8),
                 "container2": dict(faded=0.3, used=1.4), "container3": dict(faded=0.3, used=1.4),
                 "container4": dict(faded=0.3, used=1.4), "tile_tech_panels_color": dict(faded=0.35),
-                "set_asphalt": dict(tint=(1.32, 1.6, 2.1)),
                 "trim_pipes": dict(color=(0.16, 0.15, 0.17), metallic=0.4, roughness=0.45),
-                "tile_black_plastic": dict(color=(0.12, 0.125, 0.16), roughness=0.4),
-                "tile_glass": dict(energy=1.0, metallic=0.2, color=(0.35, 0.45, 0.5))}
+                "tile_black_plastic": dict(color=(0.12, 0.125, 0.16), roughness=0.4)}
         for name, values in tune.items():
             for field, value in values.items():
                 setattr(self.all[name], field, value)

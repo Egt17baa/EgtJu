@@ -10,7 +10,9 @@ from ..room_model import (Piece, bands, beam, bolts, cube, grid, half_of, hose, 
 #: The pieces of this set, in the order in which they are made.
 PIECES = ("magnet", "base", "arm", "ring", "cylinder", "piston", "brink", "pit", "station", "pedestal", "tender", "tender_head")
 #: From where some of them are seen, in metres: what is not seen from there is left out.
-SEEN = {"station": ((-16, 2, 22), (-5, 2, 24), (0, 2, 18), (5, 2, 24), (16, 2, 22), (-15, 4, 12), (15, 4, 12), (0, 9, 26)),
+SEEN = {"station": ((-16, 2, 22), (-5, 2, 24), (0, 2, 18), (5, 2, 24), (16, 2, 22), (-15, 4, 12), (15, 4, 12), (0, 9, 26),
+                    *((side * x, y, z) for side in (-1, 1) for x, y, z in ((8, 3, 3), (8, 3, 8), (8, 3, 13), (6.5, 5, 10), (10, 6, 14),
+                                                                           (25, 3, 34), (15, 3, 48), (22, 6, 18), (12, 8, 40), (4, 3, 55)))),
         "brink": ((0, 2, 22), (-6, 2, 20), (6, 2, 20), (0, 5, 8), (-8, 3, 12), (8, 3, 12)),
         "pit": ((0, 3, 18), (-6, 4, 18), (6, 4, 18), (-8, 4, 2), (8, 4, 2)),
         "base": tuple((20 * x, y, 20 * z) for y in (-10, -4) for x, z in ((0, 1), (0.87, 0.5), (0.87, -0.5), (0, -1), (-0.87, -0.5), (-0.87, 0.5)))}
@@ -33,7 +35,7 @@ def magnet(_only=()):
     m.add(_turned([(0, -4.95), (1.5, -4.95), (1.75, -4.75), (2.55, -4.75), (3.15, -5.35), (3.15, -5.7), (2.5, -5.7), (0, -5.7)]), "graphite")
     m.glow(_turned([(1.52, -4.96), (1.52, -4.86), (1.78, -4.68), (1.78, -4.80)]), CYAN)
     m.add(_turned([(0, -5.7), (2.72, -5.7), (2.72, -8.5), (0, -8.5)]), "navy")
-    m.add(_turned([(0, -8.4), (3.1, -8.4), (3.95, -8.75), (3.95, -9.55), (3.5, -9.8), (3.5, -10.6), (0, -10.6)]), "white")
+    m.add(_turned([(0, -8.4), (3.1, -8.4), (3.95, -8.75), (3.95, -9.55), (3.5, -9.8), (3.5, -10.6), (0, -10.6)]), "pearl")
     m.fine(lambda: [_around(sh.box(0.05, 0.5, 0.5, at=(0, -10.2, 3.5)), a) for a in (15, 45)], "slate")
     m.fine(lambda: [_around(sh.bolt((0, -9.15, 3.95), (0, 0, 1), 0.11), a) for a in (7.5, 22.5, 37.5, 52.5)], "steel")
     m.part("coil", copies=SIX, share=0.8)
@@ -45,7 +47,7 @@ def magnet(_only=()):
         m.add(_turned([(2.9 + r * np.cos(t), y + r * np.sin(t)) for t in np.arange(8) / 8 * 2 * np.pi]), "copper")
     # The clamps that hold the turns together.
     m.part("clamp", copies=SIX)
-    m.add(_around(cube(-0.28, 0.28, -8.5, -5.5, 2.6, 3.42, 0.05), 30), "white")
+    m.add(_around(cube(-0.28, 0.28, -8.5, -5.5, 2.6, 3.42, 0.05), 30), "pearl")
     m.add(_around(cube(-0.14, 0.14, -8.2, -7.6, 3.42, 3.5, 0.02), 30), "azure")
     return m
 
@@ -59,7 +61,7 @@ def base(_only=()):
     m.fine(lambda: [_around(sh.bolt((0, -15.5, 5.4), (0, 0, 1), 0.12), a) for a in (5, 20, 40, 55)], "steel")
     m.glow(_around(cube(-1.1, 1.1, -13.8, -13.68, 4.5, 4.64, 0), 30), CYAN)
     m.part("leg", copies=SIX, share=0.7)
-    m.add(side([(3.3, -16.1), (8.6, -16.1), (8.6, -15.3), (6.2, -14.6), (4.7, -11.6), (3.3, -11.2)], -0.45, 0.45), "white")
+    m.add(side([(3.3, -16.1), (8.6, -16.1), (8.6, -15.3), (6.2, -14.6), (4.7, -11.6), (3.3, -11.2)], -0.45, 0.45), "pearl")
     m.add(side([(3.3, -13.6), (5.4, -14.5), (5.0, -12.9), (3.3, -12.4)], -0.5, 0.5), "navy")
     m.add(_around(sh.tube([(0, -16.0, 7.2), (0, -14.1, 7.2)], 0.42, 20), 30), "copper")
     m.add(_around(hose([(0, -14.1, 7.2), (0, -12.7, 6.6), (0, -11.9, 5.2), (0, -11.6, 3.3)], 0.3, 16, 10), 30), "azure")
@@ -74,7 +76,7 @@ def arm(_only=()):
     path = np.vstack([[0, -9.2, 3.0], path, [0, 9.2, 3.0]])
     thick = 1.25 + 0.35 * np.cos(np.linspace(-np.pi / 2, np.pi / 2, len(path)))
     m.part("spine", share=0.65)
-    m.add(beam(path, 1.35, thick), "white")
+    m.add(beam(path, 1.35, thick), "pearl")
     inner = path * [1, 0.985, 1] - np.column_stack([0 * thick, 0 * thick, thick * 0.42])
     m.part("rail", share=0.6)
     m.add(beam(inner[3:-3], 0.7, 0.5), "graphite")
@@ -89,7 +91,7 @@ def arm(_only=()):
             m.add(beam([at - way * 0.11, at + way * 0.11], 1.72, 1.9, cut=0.3), "copper")
     # The shoe that looks at the core, where the arm is the thickest.
     m.part("shoe", twin=True)
-    m.add(cube(0, 0.95, -1.3, 1.3, 7.35, 9.35, 0.06), "white")
+    m.add(cube(0, 0.95, -1.3, 1.3, 7.35, 9.35, 0.06), "pearl")
     m.add(cube(0, 0.6, -0.95, 0.95, 6.95, 7.4, 0.04), "graphite")
     m.add(cube(0.9, 1.1, -0.75, 0.75, 7.9, 8.9, 0.04), "azure")
     m.fine(lambda: bolts([(0.8, y, 9.35) for y in (-1.1, 1.1)] + [(0.25, y, 9.35) for y in (-1.1, 1.1)], (0, 0, 1), 0.07), "steel")
@@ -205,19 +207,27 @@ def station(_only=()):
     m.add(panels((0, 2.05, 4.1), (0, 5.2), 0.0, 13.4), "plate")
     m.glow([cube(4.25, 6.5, 0.66, 0.74, 14.98, 15.03, 0), cube(6.65, 9.5, 0.66, 0.74, 9.98, 10.03, 0)], CYAN)
     # The pump of the front, and the tall one behind it.
-    pump = lambda x, z, r, low, high: (
-        [sh.lathe([(0, low), (r, low), (r, low + 0.5), (r * 0.9, low + 0.7), (r * 0.9, high - 0.9), (r, high - 0.7), (r, high - 0.25), (r * 0.8, high), (0, high)], around=40, at=(x, 0, z))],
-        [sh.lathe([(r * 0.86, y - 0.13), (r * 1.0, y - 0.13), (r * 1.0, y + 0.13), (r * 0.86, y + 0.13)], around=40, at=(x, 0, z)) for y in np.linspace(low + 1.25, high - 1.4, 4)])
     for name, x, z, r, low, high in (("pump", 5.35, 13.7, 1.08, 0.9, 4.9), ("tall", 7.9, 8.0, 1.55, 0.9, 7.2)):
-        m.part(name, twin=True)
-        body, turns = pump(x, z, r, low, high)
-        m.add(body, "white")
-        m.add(turns, "copper")
-        m.add(cube(x - 0.34, x + 0.34, low + 0.75, high - 0.95, z + r * 0.8, z + r * 1.06, 0.05), "azure")
-        m.glow(cube(x - 0.07, x + 0.07, low + 1.1, high - 1.3, z + r * 1.05, z + r * 1.09, 0), CYAN)
+        # A tank with its flanges, that are screwed, and its coils: with steps that are sharp, or from up close it would be a cushion.
+        m.part(name, twin=True, share=1.3)
+        turned = lambda *profile: sh.lathe([(r * out, up) for out, up in profile], around=64, at=(x, 0, z))
+        coils = np.linspace(low + 1.15, high - 1.45, 4)
+        # With a line at each coil: what a coil hides of a tall triangle is not all of it.
+        m.add(turned((0, low), (0.86, low), *((0.86, float(y)) for y in coils), (0.86, high - 0.42), (0.70, high - 0.12), (0, high - 0.12)), "white")
+        m.add([turned((0.8, low), (1.0, low), (1.0, low + 0.3), (0.8, low + 0.3)), turned((0.8, high - 0.75), (0.98, high - 0.75), (0.98, high - 0.5), (0.8, high - 0.5)),
+               turned((0, high - 0.14), (0.42, high - 0.14), (0.42, high), (0, high))], "slate")
+        m.add([turned((0.8, y - 0.11), (0.96, y - 0.11), (0.96, y + 0.11), (0.8, y + 0.11)) for y in coils], "copper")
+        m.add(turned((0.8, low + 0.42), (0.875, low + 0.42), (0.875, low + 0.7), (0.8, low + 0.7)), "azure")
+        around = [(float(np.sin(t)), float(np.cos(t))) for t in np.arange(20) / 20.0 * 2.0 * np.pi]
+        m.fine(lambda: [sh.bolt((x + r * 0.93 * a, low + 0.3, z + r * 0.93 * b), (0, 1, 0), 0.045) for a, b in around], "gun")
+        m.fine(lambda: [sh.bolt((x + r * 0.98 * a, high - 0.625, z + r * 0.98 * b), (a, 0, b), 0.045) for a, b in around], "gun")
+        m.add(cube(x - 0.34, x + 0.34, low + 0.85, high - 1.1, z + r * 0.6, z + r * 1.06, 0.05), "azure")
+        m.glow(cube(x - 0.07, x + 0.07, low + 1.1, high - 1.35, z + r * 1.05, z + r * 1.09, 0), CYAN)
     m.part("pipes", twin=True, share=0.8)
     m.add(hose([(5.35, 4.8, 13.7), (5.35, 5.9, 13.4), (5.35, 6.3, 12.2), (5.5, 6.3, 8.0), (5.5, 6.3, 3.0)], 0.38, 20, 12), "azure")
-    m.add(hose([(7.9, 7.1, 8.0), (7.9, 8.3, 7.7), (7.9, 8.8, 6.6), (7.9, 8.8, 3.0)], 0.5, 20, 10), "copper")
+    # From the tall one to the roof of the way in.
+    m.add(hose([(7.9, 7.1, 8.0), (7.9, 8.0, 8.0), (7.3, 8.75, 8.0), (5.6, 8.9, 8.0), (3.9, 8.75, 8.0), (3.2, 8.0, 8.0), (3.2, 5.2, 8.0)], 0.46, 24, 14), "copper")
+    m.add(sh.lathe([(0.3, 5.15), (0.78, 5.15), (0.78, 5.4), (0.3, 5.4)], around=48, at=(3.2, 0, 8.0)), "slate")
     m.fine(lambda: bands([(5.5, 6.3, 8.0), (5.5, 6.3, 3.0)], 0.38, 1.6, 0.2, 0.05), "gun")
     m.add(cube(4.1, 9.6, 5.0, 5.35, 2.4, 3.6), "navy")
     m.add([cube(x - 0.2, x + 0.2, 0.9, 5.0, 2.6, 3.4) for x in (4.6, 9.2)], "navy")
@@ -258,7 +268,7 @@ def tender_head(_only=()):
     m = Piece()
     m.part("head", twin=True, share=2.0)
     m.add(half_of(sh.lathe([(0, 0.0), (0.16, 0.0), (0.27, 0.1), (0.3, 0.2), (0.26, 0.33), (0.14, 0.4), (0, 0.42)], around=32).warp(lambda p: p * [1.12, 1, 0.95])), "white")
-    m.add(half_of(sh.prism([(-0.21, 0.11), (0.21, 0.11), (0.2, 0.28), (-0.2, 0.28)], 0.12, 0.315, "z", 0.06)), "glass")
+    m.add(slant([(0, 0.11), (0.17, 0.11), (0.21, 0.145), (0.2, 0.25), (0.165, 0.28), (0, 0.28)], 0.12, 0.315), "glass")
     m.add(sh.tube([(0.3, 0.2, 0), (0.37, 0.2, 0)], 0.09, 20), "azure")
     m.add(sh.rod((0.35, 0.22, 0), (0.37, 0.52, -0.06), 0.012, 8), "gun")
     m.glow([sh.drum(0.045, 0.3, 0.335, "z", 14, at=(0.095, 0.195, 0)), sh.lathe([(0, -0.03), (0.026, -0.016), (0.026, 0.016), (0, 0.03)], around=8, at=(0.37, 0.53, -0.06))], CYAN)

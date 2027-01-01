@@ -198,7 +198,7 @@ Vórtice es software libre bajo la [GNU AGPL-3.0](LICENSE). Puedes usarlo, estud
 
 Los shaders y muchos de los sonidos se generan con código de este repositorio. El resto es de otros autores:
 
-- **Personaje, robots, objetos, reactor, animaciones y otros sonidos:** «[Third Person Shooter Demo](https://github.com/godotengine/tps-demo)» de Godot Engine, de Juan Linietsky y Fernando Miguel Calabró, con licencia [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). Muchos de sus materiales los cedió [GameTextures.com](https://gametextures.com).
+- **Personaje, robots, objetos, la textura del núcleo del reactor, animaciones y otros sonidos:** «[Third Person Shooter Demo](https://github.com/godotengine/tps-demo)» de Godot Engine, de Juan Linietsky y Fernando Miguel Calabró, con licencia [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). Muchos de sus materiales los cedió [GameTextures.com](https://gametextures.com).
 - **Música:** Christian Fernando Perucchi, de la misma demostración y con la misma licencia.
 - **Paredes, suelos y puertas:** [Modular SciFi MegaKit](https://quaternius.com/packs/modularscifimegakit.html), de Quaternius, con licencia CC0 1.0.
 - **Bidones, armarios, tuberías y demás objetos:** modelos de [Poly Haven](https://polyhaven.com), con licencia CC0 1.0.
