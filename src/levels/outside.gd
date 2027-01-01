@@ -22,6 +22,7 @@ const HOLE_CLOSE_BRIGHTNESS: float = 0.85
 var _sky: ShaderMaterial = SpaceSky.create_material()
 ## Who goes in the other seat, if someone was given it.
 var _speaker: Node3D
+var _life: OutsideLife
 
 
 func _ready() -> void:
@@ -37,10 +38,17 @@ func _ready() -> void:
 	add_child(SpaceSky.create_dome(DOME, _sky))
 	_speaker = _model.get_node(^"speaker_seat") as Node3D
 	_speaker.hide()
+	_life = OutsideLife.new(_model)
+	add_child(_life)
 	_add_floor_and_limits()
 	start = _add_marker(Vector3(1.9, 0.0, 0.0), Vector3(4.0, 0.0, -1.5), "PlayerStart")
 	_add_shots()
 	apply_quality(SettingsData.Quality.MEDIUM)
+
+
+func apply_quality(quality: SettingsData.Quality) -> void:
+	super(quality)
+	_life.set_quality(quality)
 
 
 ## There is no point for anything.

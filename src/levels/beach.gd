@@ -33,6 +33,12 @@ const GROUND_MARGIN: float = 1.0
 const DUST_COUNT: int = 150
 const DUST_HEIGHT: float = 9.0
 const DUST_COLOR: Color = Color(1.0, 0.8, 0.52)
+## The antenna on the top of the drum: its foot, as beach.py has it, and where its bowl turns.
+const ANTENNA: Vector3 = Vector3(-84.0, 119.2, 9.0)
+const ANTENNA_AXIS: float = 8.4
+const ANTENNA_SECONDS: float = 40.0
+const ANTENNA_TURN: float = 1.1
+const ANTENNA_UP: float = 0.35
 
 ## The ring of chairs, and the room that it takes: nothing loose is left in there.
 const RING: Vector2 = Vector2(0.0, -48.5)
@@ -65,6 +71,8 @@ const GUARD_SLEEP: float = 0.3
 const GUARD_PITCH: float = 0.75
 const SALUTE_SECONDS: float = 1.4
 
+var creatures: BeachLife
+
 ## The outlines of the ground that is there now.
 var _grounds: Dictionary[StringName, Curve2D] = {}
 var _is_story: bool = false
@@ -73,6 +81,9 @@ var _things: Dictionary[StringName, Node3D] = {}
 ## Only what is solid in the story: the chairs and the stones.
 var _story_solids: StaticBody3D
 var _guards: Array[Node3D] = []
+## The large one on the top of the station: what turns, and what goes up and down with it.
+var _antenna: Array[Node3D] = []
+var _antenna_time: float = 0.0
 var _aims: Array[TurretAim] = []
 var _guard_lights: Array[CalmLight] = []
 var _guard_bodies: Array[MeshInstance3D] = []
@@ -84,6 +95,9 @@ func _ready() -> void:
 	_add_lights()
 	_add_outside()
 	_add_dust()
+	creatures = BeachLife.new(_areas[ROCK])
+	add_child(creatures)
+	_antenna = [_model.get_node(^"fork_drum") as Node3D, _model.get_node(^"dish_drum") as Node3D]
 	for id: StringName in _areas:
 		_add_ground(id)
 	_areas[&"field"] = Geometry2D.intersect_polygons(_areas[ROCK], PackedVector2Array([Vector2(-60, FIELD_NORTH), Vector2(60, FIELD_NORTH),
@@ -250,6 +264,30 @@ func forget() -> void:
 func _process(delta: float) -> void:
 	if _acts.advance(delta):
 		_show_acts()
+	_antenna_time += delta
+	_turn_antenna()
+
+
+func _turn_antenna() -> void:
+	var turned: Basis = Basis(Vector3.UP, sin(_antenna_time / ANTENNA_SECONDS * TAU) * ANTENNA_TURN)
+	var tipped: Basis = Basis(turned.x, -ANTENNA_UP)
+	var axis: Vector3 = ANTENNA + Vector3.UP * ANTENNA_AXIS
+	_antenna[0].transform = Transform3D(turned, ANTENNA - turned * ANTENNA)
+	_antenna[1].transform = Transform3D(tipped * turned, axis - tipped * turned * axis)
+
+
+func apply_quality(quality: SettingsData.Quality) -> void:
+	super(quality)
+	creatures.visible = quality != SettingsData.Quality.LOW
+	creatures.set_process(creatures.visible)
+
+
+func be_alarmed(is_on: bool) -> void:
+	creatures.is_alarmed = is_on
+
+
+func feel(what: Feeling, at: Vector3, strength: float) -> void:
+	creatures.feel(what, at, strength)
 
 
 ## Everything as the acts have left it so far.

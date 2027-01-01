@@ -17,7 +17,7 @@ LONG = 13.96
 
 
 def _plated(m, cuts, rows, deep=0.16, skip=()):
-    """Plates that do not touch, over a dark wall. cuts: for each row, where its joints are."""
+    """Plates that do not touch, over a wall a little darker: from afar what is seen is the hull, not its joints. cuts: for each row, where its joints are."""
     for (y0, y1), xs in zip(zip(rows, rows[1:]), cuts):
         for k, (a, b) in enumerate(zip(xs, xs[1:])):
             if (y0, k) not in skip:
@@ -32,10 +32,10 @@ def plates(_only=()):
     """Armour: large plates, a hatch, the rungs that go up to it, and what is written nowhere: 10.34 x 12.00."""
     m, half = Piece(), WIDE / 2
     m.part("wall")
-    m.add(cube(-half, half, 0, HIGH, -0.3, 0.05, 0), "slate")
+    m.add(cube(-half, half, 0, HIGH, -0.3, 0.05, 0), "pearl")
     if sh.is_fine():
-        _plated(m, ((-half, -1.9, 1.6, half), (-half, -3.2, 0.3, 2.7, half), (-half, -1.9, 1.6, half), (-half, -0.4, 3.4, half)), (0, 2.7, 6.3, 9.2, 12.0))
-        for y in (2.55, 6.15, 9.05):
+        _plated(m, ((-half, -0.2, half), (-half, -0.2, 1.7, half), (-half, -0.2, half)), (0, 3.1, 9.2, 12.0))
+        for y in (2.95, 9.05):
             m.add(_row_of_bolts(y, 0.17), "steel")
         m.add(cube(1.7, half - 0.25, 9.55, 9.95, 0.16, 0.25, 0.03), "amber")
         m.add([cube(x, x + 0.9, 10.5, 10.75, 0.15, 0.24, 0.02) for x in (-3.9, -2.7, -1.5)], "navy")
@@ -43,12 +43,12 @@ def plates(_only=()):
     else:
         m.add(cube(-half + 0.05, half - 0.05, 0.05, HIGH - 0.05, 0.0, 0.2, 0), "wall")
     m.part("hatch", share=1.2)
-    m.add(slant([(-3.3, 6.6), (-0.9, 6.6), (-0.5, 7.0), (-0.5, 8.5), (-0.9, 8.9), (-3.3, 8.9), (-3.7, 8.5), (-3.7, 7.0)], 0.1, 0.42), "navy")
-    m.fine(lambda: slant([(-3.1, 6.85), (-1.1, 6.85), (-0.8, 7.15), (-0.8, 8.35), (-1.1, 8.65), (-3.1, 8.65), (-3.4, 8.35), (-3.4, 7.15)], 0.3, 0.52), "wall")
-    m.fine(lambda: [sh.ring(0.34, 0.05, "z", (-2.1, 7.75, 0.58)), cube(-2.4, -1.8, 7.71, 7.79, 0.5, 0.6, 0.02)], "amber")
+    m.add(slant([(-3.3, 6.6), (-0.9, 6.6), (-0.5, 7.0), (-0.5, 8.5), (-0.9, 8.9), (-3.3, 8.9), (-3.7, 8.5), (-3.7, 7.0)], 0.1, 0.42), "pearl")
+    m.fine(lambda: slant([(-3.1, 6.85), (-1.1, 6.85), (-0.8, 7.15), (-0.8, 8.35), (-1.1, 8.65), (-3.1, 8.65), (-3.4, 8.35), (-3.4, 7.15)], 0.3, 0.46), "wall")
+    m.fine(lambda: [sh.ring(0.34, 0.05, "z", (-2.1, 7.75, 0.46)), cube(-2.4, -1.8, 7.71, 7.79, 0.4, 0.49, 0.02)], "amber")
     m.part("box")
     m.add(cube(2.0, 4.1, 3.4, 5.6, 0.1, 0.75, 0.08), "pearl")
-    m.fine(lambda: [cube(2.15, 3.95, y, y + 0.12, 0.70, 0.80, 0.02) for y in np.arange(3.6, 5.4, 0.26)], "slate")
+    m.fine(lambda: [cube(2.15, 3.95, y, y + 0.12, 0.70, 0.80, 0.02) for y in np.arange(3.6, 5.4, 0.26)], "steel")
     m.glow(pane(2.2, 2.8, 5.75, 5.87, 0.26), 1)
     return m
 
@@ -87,18 +87,18 @@ def works(_only=()):
     m, half = Piece(), WIDE / 2
     m.part("wall")
     m.add(cube(-half, half, 0, HIGH, -0.3, 0.05, 0), "navy")
-    m.fine(lambda: [cube(-half + 0.04, half - 0.04, y, y + 0.5, 0.0, 0.28, 0.04) for y in (0.1, 5.75, 11.4)], "wall")
-    m.fine(lambda: [cube(x - 0.1, x + 0.1, 0.6, 11.4, 0.0, 0.2, 0.03) for x in (-4.9, -1.7, 1.9, 4.9)], "slate")
+    m.fine(lambda: [cube(-half + 0.04, half - 0.04, y, y + 0.5, 0.0, 0.13, 0.04) for y in (0.1, 5.75, 11.4)], "wall")
+    m.fine(lambda: [cube(x - 0.1, x + 0.1, 0.6, 11.4, 0.0, 0.12, 0.03) for x in (-4.9, -1.7, 1.9, 4.9)], "slate")
     m.part("tanks")
     for y in (0.9, 6.5):
         m.add(sh.lathe([(0, 0), (0.55, 0.06), (1.05, 0.45), (1.12, 0.9), (1.12, 3.4), (1.05, 3.85), (0.55, 4.24), (0, 4.3)], "y", 20, (-3.3, y, 0.9)), "pearl")
-        m.fine(lambda: [sh.ring(1.14, 0.07, "y", (-3.3, y + h, 0.9)) for h in (0.95, 2.15, 3.35)], "slate")
+        m.fine(lambda: [sh.ring(1.13, 0.05, "y", (-3.3, y + h, 0.9)) for h in (0.95, 2.15, 3.35)], "slate")
         m.fine(lambda: sh.drum(1.135, y + 2.5, y + 2.9, "y", 40, (-3.3, 0, 0.9)), "amber")
     m.part("pipes")
     for x, r, coat in ((-1.25, 0.20, "steel"), (-0.55, 0.32, "pearl"), (0.35, 0.32, "pearl"), (1.15, 0.20, "copper")):
         m.add(sh.drum(r, 0, HIGH, "y", 10 if r < 0.3 else 14, (x, 0, 0.42)), coat)
         m.fine(lambda: [sh.drum(r + 0.07, y, y + 0.18, "y", 20, (x, 0, 0.42)) for y in (1.5, 4.9, 8.3, 10.9)], "gun")
-    m.fine(lambda: [cube(-1.6, 1.5, y, y + 0.14, 0.05, 0.5, 0.03) for y in (3.0, 6.6, 9.8)], "slate")
+    m.fine(lambda: [cube(-1.6, 1.5, y, y + 0.14, 0.0, 0.12, 0.03) for y in (3.0, 6.6, 9.8)], "slate")
     m.part("fins")
     if sh.is_fine():
         m.add([cube(2.1, 4.7, y, y + 0.10, 0.1, 1.05, 0.02) for y in np.arange(1.0, 11.1, 0.36)], "steel")
@@ -113,12 +113,12 @@ def pillar(_only=()):
     m = Piece()
     m.part("pillar", twin=True)
     if sh.is_fine():
-        m.add(cube(0, 1.3, 0, HIGH, -0.5, 0.5, 0.05), "slate")
+        m.add(cube(0, 1.3, 0, HIGH, -0.5, 1.12, 0.05), "pearl")
         m.add(slant([(0.62, 0), (1.25, 0), (1.25, HIGH), (0.62, HIGH)], 0.3, 1.25), "wall")
-        m.add([cube(0, 0.95, y, y + 0.8, 0.3, 1.45, 0.08) for y in (0.0, 3.73, 7.47, 11.2)], "wall")
-        m.add([cube(0, 1.05, y + 0.28, y + 0.52, 1.3, 1.52, 0.04) for y in (0.0, 3.73, 7.47, 11.2)], "navy")
-        m.add([sh.tube([(0.0, y + 2.26, 0.75), (0.62, y + 0.8, 0.75)], 0.11, 8) for y in (0.0, 3.73, 7.47)], "gun")
-        m.add([sh.tube([(0.0, y + 2.26, 0.75), (0.62, y + 3.73, 0.75)], 0.11, 8) for y in (0.0, 3.73, 7.47)], "gun")
+        m.add([cube(0, 0.95, y, y + 0.8, 0.3, 1.32, 0.05) for y in (0.0, 3.73, 7.47, 11.2)], "wall")
+        m.add([cube(0, 1.05, y + 0.30, y + 0.50, 1.25, 1.335, 0.01) for y in (0.0, 11.2)], "navy")
+        m.add([sh.tube([(0.0, y + 2.26, 1.16), (0.62, y + 0.8, 1.16)], 0.11, 8) for y in (0.0, 3.73, 7.47)], "gun")
+        m.add([sh.tube([(0.0, y + 2.26, 1.16), (0.62, y + 3.73, 1.16)], 0.11, 8) for y in (0.0, 3.73, 7.47)], "gun")
         m.add(bolts([(0.94, y, 1.25) for y in np.arange(1.2, 11, 0.8)], (0, 0, 1), 0.07), "steel")
     else:
         m.add(slant([(0, 0), (1.25, 0), (1.25, HIGH), (0, HIGH)], -0.5, 1.25), "wall")
@@ -148,21 +148,21 @@ def ring(_only=()):
     m.part("hull")
     m.add(side(_around_the_ring(), -half - 0.3, half + 0.3), "wall")
     if sh.is_fine():
-        m.add([side(_around_the_ring(0.10), x - 0.35, x + 0.35) for x in (-3.5, 3.5)], "pearl")
+        m.add([side(_around_the_ring(0.07), x - 0.35, x + 0.35) for x in (-3.5, 3.5)], "pearl")
         # Under it, what is seen from the ground: hatches, pipes and the seams of its plates.
-        m.add([cube(x - 1.5, x + 1.5, -4.42, -4.1, z - 1.3, z + 1.3, 0.1) for x, z in ((-1.2, -4.8), (1.6, 4.6))], "navy")
-        m.add([cube(-half, half, -4.36, -4.1, z - 0.28, z + 0.28, 0.06) for z in (-2.5, 2.5)], "slate")
-        m.add([sh.drum(0.16, -half, half, "x", 12, (0, -4.4, z)) for z in (-1.75, 1.75)], "steel")
+        m.add([cube(x - 1.5, x + 1.5, -4.28, -4.1, z - 1.3, z + 1.3, 0.05) for x, z in ((-1.2, -4.8), (1.6, 4.6))], "navy")
+        m.add([cube(-half, half, -4.27, -4.1, z - 0.28, z + 0.28, 0.06) for z in (-2.5, 2.5)], "slate")
+        m.add([sh.drum(0.16, -half, half, "x", 12, (0, -4.12, z)) for z in (-1.75, 1.75)], "steel")
         m.add([cube(x - 0.05, x + 0.05, -4.27, -4.1, -6.8, 6.8, 0.01) for x in (-5.6, 0.2, 5.5)], "gun")
-        m.add([cube(x - 1.0, x + 1.0, 4.1, 4.6, -2.2, 2.2, 0.1) for x in (-5.0, 0, 5.0)], "slate")
+        m.add([cube(x - 1.0, x + 1.0, 4.1, 4.28, -2.2, 2.2, 0.05) for x in (-5.0, 0, 5.0)], "slate")
         for s in (-1, 1):
-            m.add([cube(-half, half, y, y + 0.22, min(s * 8.3, s * 8.55), max(s * 8.3, s * 8.55), 0.04) for y in (-2.1, -0.11, 1.9)], "slate")
-            m.add([cube(x - 0.14, x + 0.14, -2.0, 2.0, min(s * 8.3, s * 8.52), max(s * 8.3, s * 8.52), 0.04) for x in np.arange(-5.6, 5.7, 1.4)], "pearl")
+            m.add([cube(-half, half, y, y + 0.22, min(s * 8.3, s * 8.47), max(s * 8.3, s * 8.47), 0.04) for y in (-2.1, -0.11, 1.9)], "slate")
+            m.add([cube(x - 0.14, x + 0.14, -2.0, 2.0, min(s * 8.3, s * 8.46), max(s * 8.3, s * 8.46), 0.04) for x in np.arange(-5.6, 5.7, 1.4)], "pearl")
     # Its windows, at both sides, and the lamps under it.
     for s, groups in ((-1, ((-5.4, -1.5), (0.1, 5.4))), (1, ((-5.4, 1.3), (2.9, 5.4)))):
         for a, b in groups:
             for y in (-1.62, 0.5):
-                m.glow(pane(*(a, b)[::s], y, y + 1.0, s * 8.47), 2)
+                m.glow(pane(*(a, b)[::s], y, y + 1.0, s * 8.50), 2)
     under = lambda x0, x1, z0, z1: pane(x0, x1, z0, z1, 4.33).turn("x", 90)
     m.glow(under(-half, half, -0.22, 0.22), 0)
     for z in (-5.6, 5.9):
@@ -175,8 +175,8 @@ def joint(_only=()):
     m = Piece()
     m.part("joint")
     m.add(side(_around_the_ring(0.55), -0.95, 0.95), "slate")
-    m.fine(lambda: [side(_around_the_ring(0.68), x - 0.14, x + 0.14) for x in (-0.72, 0.72)], "pearl")
-    m.fine(lambda: [cube(-0.5, 0.5, -4.95, -4.6, z - 0.7, z + 0.7, 0.06) for z in (-5.2, 0, 5.2)], "amber")
+    m.fine(lambda: [side(_around_the_ring(0.62), x - 0.14, x + 0.14) for x in (-0.72, 0.72)], "pearl")
+    m.fine(lambda: [cube(-0.5, 0.5, -4.83, -4.6, z - 0.7, z + 0.7, 0.06) for z in (-5.2, 0, 5.2)], "amber")
     return m
 
 
@@ -193,7 +193,7 @@ def truss(_only=()):
         m.add(sh.tube([(-x, y, -2.05), (0, y, 2.05), (x, y, -2.05)], 0.13, 6), "pearl")
     m.part("tube", share=0.8)
     m.add(sh.drum(1.05, -x, x, "x", 14), "slate")
-    m.fine(lambda: [sh.drum(1.15, c - 0.12, c + 0.12, "x", 32) for c in (-2.0, 0.0, 2.0)], "steel")
+    m.fine(lambda: [sh.drum(1.12, c - 0.12, c + 0.12, "x", 32) for c in (-2.0, 0.0, 2.0)], "steel")
     return m
 
 
@@ -237,7 +237,7 @@ def stand(_only=()):
     m = Piece()
     m.part("fork", twin=True)
     m.add(side([(-0.7, 0.9), (0.7, 0.9), (0.45, 4.7), (-0.45, 4.7)], 1.0, 1.45), "wall")
-    m.fine(lambda: sh.drum(0.62, 1.4, 1.58, "x", 24, (0, 4.2, 0)), "amber")
+    m.fine(lambda: sh.drum(0.62, 1.4, 1.52, "x", 24, (0, 4.2, 0)), "amber")
     m.part("foot")
     m.add(sh.lathe([(0, 0), (2.1, 0), (2.1, 0.5), (1.6, 0.9), (1.6, 1.2), (0, 1.2)], "y", 20), "slate")
     m.fine(lambda: bolts([(np.cos(a) * 1.85, 0.5, np.sin(a) * 1.85) for a in np.arange(12) * np.pi / 6], (0, 1, 0), 0.1), "steel")
@@ -265,7 +265,7 @@ def port(_only=()):
     m = Piece()
     m.part("neck")
     m.add(sh.lathe([(0, 0), (3.5, 0), (3.5, 0.5), (2.5, 1.1), (2.5, 3.9), (3.0, 4.4), (3.0, 5.0), (2.2, 5.0), (2.0, 4.5), (0, 4.5)], "z", 24, (0, 0, 0)), "wall")
-    m.fine(lambda: [sh.ring(2.52, 0.10, "z", (0, 0, z)) for z in (1.4, 1.8, 2.2, 2.6, 3.0, 3.4)], "slate")
+    m.fine(lambda: [sh.ring(2.50, 0.07, "z", (0, 0, z)) for z in (1.4, 1.8, 2.2, 2.6, 3.0, 3.4)], "slate")
     m.fine(lambda: sh.lathe([(2.95, 4.5), (3.06, 4.5), (3.06, 4.8), (2.95, 4.8)], "z", 40), "amber")
     m.part("claws", copies=tuple(again(turn=("z", 90.0 * k)) for k in range(1, 4)))
     m.add(side([(4.1, 2.5), (5.2, 2.9), (5.9, 2.5), (5.9, 2.25), (5.2, 2.4), (4.6, 2.3)], -0.35, 0.35), "navy")
@@ -287,12 +287,12 @@ def cap(_only=()):
         out = np.cross([1, 0, 0], q - p)
         out = -out / np.linalg.norm(out) if out[1] < 0 else out / np.linalg.norm(out)
         ring_ = [(p[0] + grow, p[1], p[2]), (-p[0] - grow, p[1], p[2]), (-q[0] - grow, q[1], q[2]), (q[0] + grow, q[1], q[2])]
-        bottom, top = [np.array(c) - out * 0.3 for c in ring_], [np.array(c) + out * high for c in ring_]
+        bottom, top = [np.array(c) - out * (0.0 if grow else 0.3) for c in ring_], [np.array(c) + out * high for c in ring_]
         return sh.hull(np.array(bottom + top))
 
     m.part("roof")
     m.add(sheet(0, 0, 0.05, 0, 1), "slate")
     m.add(sheet(0, 1, 0.05, 0, 1), "slate")
-    m.fine(lambda: [sheet(0.12, 0, 0.2, 0.03, 0.47), sheet(0.12, 0, 0.2, 0.53, 0.97)], "wall")
-    m.fine(lambda: [sheet(0.12, 1, 0.2, a, b) for a, b in ((0.02, 0.30), (0.33, 0.62), (0.65, 0.97))], "wall")
+    m.fine(lambda: [sheet(0.12, 0, 0.11, 0.03, 0.47), sheet(0.12, 0, 0.11, 0.53, 0.97)], "wall")
+    m.fine(lambda: [sheet(0.12, 1, 0.11, a, b) for a, b in ((0.02, 0.30), (0.33, 0.62), (0.65, 0.97))], "wall")
     return m
