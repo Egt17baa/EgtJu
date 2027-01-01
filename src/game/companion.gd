@@ -91,8 +91,9 @@ var _think_in: float = 0.0
 var _thought_at: float = 0.0
 var _goal: Vector3 = Vector3.ZERO
 var _velocity: Vector3 = Vector3.ZERO
-## Where the player looked in the tick before.
+## Where the player looked in the tick before, and where they were.
 var _yaw: float = 0.0
+var _player_at: Vector3 = Vector3.ZERO
 ## How long it has been doing what it does, and behind something.
 var _time: float = 0.0
 var _lost: float = 0.0
@@ -333,6 +334,7 @@ func _physics_process(delta: float) -> void:
 		_think()
 	_act(delta)
 	_move(delta)
+	_player_at = session.player.global_position
 	_hold_piece()
 
 
@@ -708,6 +710,7 @@ func _play_part(delta: float) -> void:
 	body.point_at(part.point)
 	_goal = part.at
 	_yaw = session.player.look_yaw
+	_player_at = session.player.global_position
 	_steer(part.is_hurried, part.carried, delta)
 	global_position += _velocity * delta
 
@@ -767,7 +770,9 @@ func _move(delta: float) -> void:
 	_yaw = session.player.look_yaw
 	var carried: Vector3 = Vector3.ZERO
 	if _is_beside():
-		carried = session.player.velocity + (Vector3.UP * turned).cross(_goal - session.player.global_position) * ALONG
+		# Whoever is carried may stand still on what moves.
+		carried = (session.player.global_position - _player_at) / delta if session.player.is_carried else session.player.velocity
+		carried += (Vector3.UP * turned).cross(_goal - session.player.global_position) * ALONG
 	_steer(is_hurried, carried, delta)
 	_advance(_velocity * delta, true)
 
@@ -795,6 +800,7 @@ func _advance(motion: Vector3, slides: bool) -> void:
 
 ## Next to the player at once.
 func _jump_back() -> void:
+	_player_at = session.player.global_position
 	if not is_here() or part != null:
 		return
 	if mind.wish != Wish.FOLLOW:

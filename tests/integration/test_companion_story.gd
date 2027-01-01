@@ -307,6 +307,54 @@ func test_it_shows_the_goal_to_who_wanders() -> void:
 	await _teardown()
 
 
+## They stand on what flies: it goes as fast as they do, and neither their start nor their stop is a jolt for it.
+func test_it_keeps_up_with_the_ride() -> void:
+	await _setup()
+	await _go_to(&"tow_engine_2")
+	_main.set_physics_process(false)
+	var ride: Ride = _campaign.errands[&"ride"]
+	_player.teleport(ride.load_place() * Vector3(1, 0, 1))
+	await _until(func() -> bool: return _player.is_carried, 400)
+	var farthest: float = 0.0
+	var fastest: float = 0.0
+	var sharpest: float = 0.0
+	var hidden: int = 0
+	var flown: int = 0
+	var since: int = 0
+	var at: Vector3 = _friend.global_position
+	var velocity: Vector3 = Vector3.ZERO
+	var theirs: Vector3 = _player.global_position
+	for i: int in 1500:
+		if ride.is_riding():
+			var way: Vector3 = (_hud.goal - _player.global_position) * Vector3(1, 0, 1)
+			_player.look_yaw = lerp_angle(_player.look_yaw, atan2(-way.x, -way.z), 0.1)
+			_player.intent.move = Vector2(0, 1 if _player.wish().dot(way) >= 0.0 else -1)
+		else:
+			_player.intent.move = Vector2.ZERO
+		await _ticks(1)
+		var now: Vector3 = (_friend.global_position - at) * 60.0
+		at = _friend.global_position
+		flown += int(ride.is_riding())
+		# On the way it may brush against something that they go over.
+		if i > 1 and (flown < 30 or not ride.is_riding()):
+			sharpest = maxf(sharpest, (now - velocity).length())
+		velocity = now
+		fastest = maxf(fastest, (_player.global_position - theirs).length() * 60.0)
+		theirs = _player.global_position
+		if ride.is_riding():
+			farthest = maxf(farthest, at.distance_to(_player.vortex_center()))
+			hidden += int(not _friend.call("_is_in_view", at))
+		since = 0 if _player.is_carried else since + 1
+		if since > 60:
+			break
+	check(since > 60 and fastest > 9.0, "they flew, at %.1f m/s" % fastest)
+	check(farthest < 3.0, "%.1f m away" % farthest)
+	check(hidden < 15, "out of the picture for %d ticks" % hidden)
+	check(sharpest < 2.6, "%.2f m/s in a tick" % sharpest)
+	check(at.distance_to(_player.vortex_center()) < 3.0, "and it is there")
+	await _teardown()
+
+
 func test_it_does_not_talk_over_the_voices() -> void:
 	await _setup()
 	await _go_to(_first(&"combat", 2))
