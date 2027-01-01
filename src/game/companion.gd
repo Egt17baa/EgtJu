@@ -232,6 +232,8 @@ func knows_them() -> bool:
 ## Glad to see them: with words if it knows them, and with its name if it does not.
 func greet() -> void:
 	_cheer = rules.of(&"bond")["cheer_seconds"]
+	# However little it is since the last one: this one is not to be missed.
+	_say_in = 0.0
 	_say("companion.hello" if knows_them() else "companion.name")
 
 

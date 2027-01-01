@@ -115,6 +115,22 @@ func test_a_friend_comes_straight_to_them() -> void:
 	await _teardown()
 
 
+## Whatever it has said just before, in another game.
+func test_its_name_is_always_told_in_the_dock() -> void:
+	await _setup()
+	_main.call("start_endless")
+	await _until(func() -> bool: return _friend.is_here(), 400)
+	_friend.set("_say_in", 0.0)
+	_friend.call("_say", "companion.here")
+	await _go_to(&"training")
+	await _go_to(&"meet")
+	check(_friend.get("_say_in") > 10.0, "it has just talked")
+	await _ticks(230)
+	var text: Label3D = _friend.get("_text")
+	check_eq([text.text, text.visible], ["companion.name", true])
+	await _teardown()
+
+
 ## Whoever learns without that crate finds it all the same.
 func test_the_crate_is_not_needed() -> void:
 	await _setup()
