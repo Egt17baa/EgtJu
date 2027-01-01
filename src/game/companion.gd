@@ -100,6 +100,7 @@ var _cheer: float = 0.0
 var _hurt_ago: float = INF
 ## WARN
 var _threat: Enemy
+var _danger_at: Vector3 = Vector3.ZERO
 var _threat_time: float = 0.0
 ## -1 for the left and 1 for the right: one right behind does not make it go from one to the other.
 var _side: float = -1.0
@@ -512,9 +513,11 @@ func _act(delta: float) -> void:
 	_note_the_view()
 	match mind.wish:
 		Wish.FOLLOW:
-			# It stays a moment on the side of the danger: there may be more.
+			# After a danger it stays a moment on that side, and looks there: there may be more.
 			_goal = _beside(mind.follow_spot() if mood != &"alert" else mind.warn_spot(Vector3(_side, 0.0, 0.0)))
-			if _glance_in < 0.0:
+			if mood == &"alert":
+				look = _danger_at
+			elif _glance_in < 0.0:
 				_glance_in = mind.glance_seconds()
 			elif _glance_in > mind.glance_seconds() - GLANCE_SECONDS or _cheer > 0.0:
 				look = player.global_position + Vector3.UP * HEAD_HEIGHT
@@ -523,6 +526,7 @@ func _act(delta: float) -> void:
 		Wish.WARN:
 			if is_instance_valid(_threat):
 				look = _threat.global_position
+				_danger_at = look
 				point = look
 			var way: Vector3 = _way_to(look)
 			if absf(way.x) > SURE_SIDE:
