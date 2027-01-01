@@ -163,6 +163,58 @@ func test_neither_the_player_nor_the_camera_go_into_things() -> void:
 		_teardown()
 
 
+## Held up by a column they see over what the floor never does, and their camera goes back into it: the ships, the arches.
+func test_the_camera_sees_who_floats() -> void:
+	const MANY: int = 3000
+	const STEPS: Dictionary[StringName, Array] = {&"hangar": [&"", &"hangar_ready"], &"cargo_deck": [&""]}
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	for title: StringName in STEPS:
+		await _setup(title)
+		# Not what goes by: the crane and what hangs from it.
+		for part: Node in _level.find_children("crane*", "MeshInstance3D", true, false):
+			(part as MeshInstance3D).visible = false
+		_add_visible()
+		await tree.physics_frame
+		await tree.physics_frame
+		var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
+		var body: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+		var capsule: CapsuleShape3D = CapsuleShape3D.new()
+		capsule.radius = 0.4
+		capsule.height = 1.8
+		body.shape = capsule
+		body.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+		var player: Player = Player.new()
+		_level.add_child(player)
+		var rig: CameraRig = CameraRig.new()
+		rig.target = player
+		_level.add_child(rig)
+		for step: StringName in STEPS[title] as Array:
+			for zone: Dictionary in _level.gravity(step):
+				if zone["kind"] == GravityField.Kind.HEAVY:
+					continue
+				var column: GravityZone = GravityZone.new(zone["kind"] as GravityField.Kind, zone["radius"] as float, zone["height"] as float)
+				var hold: float = column.hold()
+				column.free()
+				rng.seed = 9
+				var hidden: int = 0
+				var tried: int = 0
+				while tried < MANY:
+					var aside: Vector2 = Vector2.from_angle(rng.randf_range(-PI, PI)) * (zone["radius"] as float) * sqrt(rng.randf())
+					# Half of them on their way up.
+					var feet: Vector3 = (zone["at"] as Vector3) + Vector3(aside.x, hold * (1.0 if tried % 2 == 0 else rng.randf()), aside.y)
+					body.transform.origin = feet + Vector3.UP * 0.95
+					if not space.intersect_shape(body, 1).is_empty():
+						continue
+					tried += 1
+					player.look_yaw = rng.randf_range(-PI, PI)
+					player.look_pitch = rng.randf_range(Player.MIN_PITCH, Player.MAX_PITCH)
+					player.teleport(feet)
+					if _is_covered(space, feet, Basis(Vector3.UP, player.look_yaw).x, rig.camera.global_position):
+						hidden += 1
+				check(hidden <= MANY * MOST_HIDDEN, "%s: from the column at %s, %d views of %d do not see the player" % [title, zone["at"], hidden, MANY])
+		_teardown()
+
+
 ## What stops the camera also stops the scrap: wherever a piece lands, the glove takes it.
 func test_scrap_never_rests_out_of_reach() -> void:
 	const GLOVE_HEIGHT: float = 1.0
@@ -691,12 +743,25 @@ func _area(mesh: Mesh) -> float:
 
 ## If none of five points of the body can be seen.
 func _is_hidden(space: PhysicsDirectSpaceState3D, feet: Vector3, right: Vector3, eye: Vector3) -> bool:
-	for point: Vector3 in [Vector3.UP * 1.6, Vector3.UP * 1.3 + right * 0.3, Vector3.UP * 1.3 - right * 0.3,
-			Vector3.UP * 0.9, Vector3.UP * 0.4] as Array[Vector3]:
+	for point: Vector3 in _body_points(right):
 		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(feet + point, eye, LAYER_VISIBLE)
 		if space.intersect_ray(ray).is_empty():
 			return false
 	return true
+
+
+## The same by what is drawn: nobody sees the back of anything, and the nose of a ship can be around the camera.
+func _is_covered(space: PhysicsDirectSpaceState3D, feet: Vector3, right: Vector3, eye: Vector3) -> bool:
+	for point: Vector3 in _body_points(right):
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, feet + point, LAYER_VISIBLE)
+		ray.hit_back_faces = false
+		if space.intersect_ray(ray).is_empty():
+			return false
+	return true
+
+
+static func _body_points(right: Vector3) -> Array[Vector3]:
+	return [Vector3.UP * 1.6, Vector3.UP * 1.3 + right * 0.3, Vector3.UP * 1.3 - right * 0.3, Vector3.UP * 0.9, Vector3.UP * 0.4]
 
 
 func _free_places(clearance: float) -> int:
