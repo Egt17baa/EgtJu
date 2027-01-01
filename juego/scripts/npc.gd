@@ -27,6 +27,16 @@ var quieto := false
 
 var mente: Mente               ## Solo los peatones.
 var policial := false
+var solo_cerca := false         ## Paseante del campo o la playa: lejos del jugador no gasta nada.
+var fijo := false               ## Está en un interior o a bordo: no se asienta en la calle.
+var vida := 1.0
+var ko := 0.0                  ## Segundos que le quedan en el suelo.
+var pelea := false
+var suelta := Callable()       ## Qué pasa si lo dejas fuera de combate.
+var _t_pega := 0.0
+var _pega_en := 0.0
+var _aturdido := 0.0
+var _t_pelea := 0.0
 var voz := 0                   ## Cuál de las dos voces de su sexo tiene.
 var _rodeo := 0.0              ## Hacia qué lado esquiva a quien tiene delante.
 var _reloj_rodeo := randf() * .3
@@ -60,6 +70,12 @@ const FRASES := {
 	"susto": [["Vecina", "¡Ay, Dios mío!"], ["Tendera", "¡Policía!"], ["Estudiante", "¡Corre, corre!"], ["Conductor", "¡Socorro!"]],
 	"telefono": [["Vecina", "¿Policía? Acabo de ver algo horrible. Vengan, rápido."], ["Tendera", "Hay un hombre en el suelo. No se mueve."], ["Estudiante", "Oiga, manden a alguien ya. Han atacado a una persona."], ["Conductor", "¿Emergencias? Aquí pasa algo muy raro."]],
 	"calla": [["Vecina", "No diré nada. Se lo juro."], ["Tendera", "Tengo nietos. Por favor."], ["Estudiante", "Vale, vale. Yo no he visto nada."], ["Conductor", "Tranquilo. Ya cuelgo."]],
+	"golpeado": [["Vecina", "¡Me ha pegado! ¡Este hombre me ha pegado!"], ["Tendera", "¡Ay! ¡Socorro, que me matan!"], ["Estudiante", "¡Pero qué haces! ¿Estás loco?"], ["Conductor", "¡Mi cara! ¡Llamad a alguien!"]],
+	"pelea": [["Vecina", "¿A mí? Yo he criado a cuatro chicos, majo."], ["Tendera", "Ven aquí, que te vas a enterar."], ["Estudiante", "¿Quieres bronca? Pues la vas a tener."], ["Conductor", "Te has equivocado de hombre, amigo."],
+		["Vecina", "A mi edad ya no me asusta nadie."], ["Tendera", "¡Con la escoba te daba yo!"], ["Estudiante", "Hice dos años de boxeo. Avisado quedas."], ["Conductor", "Llevo todo el día conduciendo. Me vienes de perlas."]],
+	"rendicion": [["Vecina", "Vale, vale. Ya está. Ya está."], ["Tendera", "Déjeme en paz, por lo que más quiera."], ["Estudiante", "¡Para! Me rindo. Para ya."], ["Conductor", "Suficiente. Tú ganas."]],
+	"levanta": [["Vecina", "Ay, la cabeza. Esto lo va a saber todo el barrio."], ["Tendera", "¿Dónde estoy? Ay, Señor."], ["Estudiante", "Estás enfermo, tío."], ["Conductor", "Me acordaré de tu cara."]],
+	"mirones": [["Vecina", "¡Que se matan! ¡Separadlos!"], ["Tendera", "¡Basta ya, que hay niños!"], ["Estudiante", "¡Dale! No, espera. ¡Parad!"], ["Conductor", "Yo no me meto. Pero lo estoy viendo."]],
 	"atropello": [["Vecina", "¡Que me mata!"], ["Tendera", "¡Animal!"], ["Estudiante", "¡Eh! ¡Casi me atropellas!"], ["Conductor", "¡Mira por dónde vas!"]],
 	"sospecha": [["Policía", "¿Quién anda ahí?"], ["Agente", "He oído algo."], ["Patrullera", "Voy a echar un vistazo."]],
 	"persigue": [["Policía", "¡Se escapa! ¡Cortadle el paso!"], ["Agente", "¡Eh, tú! ¡Alto!"], ["Patrullera", "¡Va hacia ti! ¡Rodéalo!"]],
@@ -87,6 +103,130 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, semilla: int) -> Npc:
 	x.add_to_group("npcs")
 	n.add_child(x)
 	return x
+
+
+## Recibe un puñetazo del jugador.
+func encajar(d: float, jug: Jugador) -> void:
+	if muerto or ko > 0.0:
+		return
+	var primera: bool = vida >= 1.0 and not pelea
+	vida -= d
+	_aturdido = .32
+	_pega_en = 0.0
+	figura.impacto = 1.0
+	Sonido.tocar("punetazo", -3.0, randf_range(.9, 1.12))
+	var atras := (global_position - jug.global_position).slide(Vector3.UP).normalized() * .22
+	if fijo or nivel.libre(global_position + atras):
+		global_position += atras if not fijo else Vector3.ZERO
+	if mente:
+		mente.olvidar()
+		mente.recuerdo["golpeado"] = true
+	if primera and not has_meta("rival"):
+		nivel.agresion(self)
+	nivel.suceso("rina", global_position, 13.0, true)
+	if vida <= 0.0:
+		_caer()
+		return
+	if vigila and persigue == false and not fijo:
+		alerta = 1.0
+		nivel.alertado(self)
+		return
+	if not mente:
+		return
+	if primera and not pelea:
+		var c := mente.caracter
+		if c == "valiente" or (c != "miedoso" and randf() < .5):
+			retar()
+		else:
+			gritar("golpeado", true)
+			if not fijo:
+				mente.percibe("raro", jug.global_position)
+	elif pelea and vida < .34 and not has_meta("rival") and randf() < .6:
+		_rendirse(jug)
+
+
+## Planta cara: levanta los puños y va a por ti.
+func retar() -> void:
+	if pelea or muerto or ko > 0.0:
+		return
+	pelea = true
+	_t_pelea = 0.0
+	_t_pega = randf_range(.5, 1.0)
+	add_to_group("pelean")
+	gritar("pelea", true)
+
+
+func _dejar_pelea() -> void:
+	pelea = false
+	_pega_en = 0.0
+	figura.guardia = 0.0
+	remove_from_group("pelean")
+
+
+func _rendirse(jug: Jugador) -> void:
+	_dejar_pelea()
+	gritar("rendicion", true)
+	nivel.vencido(self, false)
+	if not fijo:
+		mente.percibe("raro", jug.global_position)
+
+
+func _caer() -> void:
+	_dejar_pelea()
+	ko = 26.0
+	figura.impacto = 0.0
+	figura.guardia = 0.0
+	figura.animar(0.0, 0.0)
+	figura.tumbar()
+	aviso.text = ""
+	nivel.vencido(self, true)
+	if suelta.is_valid():
+		suelta.call()
+
+
+func _en_el_suelo(dt: float) -> void:
+	ko -= dt
+	if ko > 0.0:
+		return
+	ko = 0.0
+	vida = .6
+	figura.levantar()
+	gritar("levanta", true)
+	if mente and not fijo:
+		mente.percibe("raro", nivel.jugador.global_position)
+
+
+func _pelear(dt: float, jug: Jugador, d: float) -> void:
+	_t_pelea += dt
+	if d > 13.0 or jug.coche or _t_pelea > 60.0:
+		_dejar_pelea()
+		if mente and not fijo and not has_meta("rival"):
+			mente.percibe("raro", jug.global_position)
+		return
+	figura.guardia = move_toward(figura.guardia, .7, dt * 4.0)
+	mirar_a(jug.global_position, dt * 2.0)
+	if _aturdido > 0.0:
+		_aturdido -= dt
+		return
+	if d > 1.25:
+		if fijo:
+			if d < 3.5:
+				global_position = global_position.move_toward(Vector3(jug.global_position.x, global_position.y, jug.global_position.z), dt * 1.6)
+		else:
+			_ir_a(jug.global_position, 3.4 if d > 3.0 else 2.0, dt, .4)
+	if _pega_en > 0.0:       # el golpe se ve venir: da tiempo a cubrirse o apartarse
+		_pega_en -= dt
+		if _pega_en <= 0.0:
+			if d < 1.75:
+				jug.encajar(.13, global_position)
+			else:
+				Sonido.tocar("paso", -14.0, 1.7)
+		return
+	_t_pega -= dt
+	if _t_pega <= 0.0 and d < 1.6:
+		_t_pega = randf_range(.9, 1.9)
+		_pega_en = .2
+		figura.pegar("R" if randf() < .6 else "L", randf() < .3)
 
 
 func vigilar(alc: float, ang: float, rap: float) -> Npc:
@@ -121,6 +261,11 @@ func morir() -> void:
 	persigue = false
 	figura.visible = true
 	aviso.text = ""
+	if pelea:
+		_dejar_pelea()
+	ko = 0.0
+	figura.levantar()
+	figura.guardia = 0.0
 	if cono:
 		cono.queue_free()
 		cono = null
@@ -208,6 +353,12 @@ func _physics_process(dt: float) -> void:
 		figura.animar(dt, 0.0)
 		return
 	var d := global_position.distance_to(jug.global_position)
+	if ko > 0.0:
+		_en_el_suelo(dt)
+		return
+	if solo_cerca and d > 150.0:
+		figura.visible = false
+		return
 	if vigila:
 		_mirar(dt, jug, d)
 	if vigila and nivel.coordinados and not persigue:
@@ -219,6 +370,8 @@ func _physics_process(dt: float) -> void:
 		_ir_a(nivel.visto_en if a_ciegas else jug.global_position, vel_carrera, dt, 0.35)
 		if d < 1.5 and (jug.coche == null or absf(jug.coche.rapidez) < 3.0):
 			nivel.pillado(self)
+	elif pelea:
+		_pelear(dt, jug, d)
 	elif mente and mente.paso(dt, jug, d):
 		pass
 	elif huye:
@@ -268,8 +421,10 @@ func _physics_process(dt: float) -> void:
 			fuera_de_ruta = false
 			if mente:
 				mente.esquina()
-	_separarse(jug, d)
-	_apartarse(jug, dt)
+	if not fijo:
+		_separarse(jug, d)
+		_apartarse(jug, dt)
+		global_position.y = maxf(nivel.suelo(global_position), -.9)
 	velocidad_real = lerpf(velocidad_real, antes.distance_to(global_position) / maxf(dt, 0.001), 0.3)
 	figura.visible = d < 110.0
 	if d < 6.0:
@@ -281,7 +436,7 @@ func _physics_process(dt: float) -> void:
 	else:
 		figura.mirada = 0.0
 	if figura.visible:
-		figura.position.y = move_toward(figura.position.y, nivel.altura(global_position), dt * .6)
+		figura.position.y = move_toward(figura.position.y, 0.0 if fijo else nivel.altura(global_position), dt * .6)
 		figura.animar(dt, velocidad_real)
 	if cono:
 		cono.visible = d < 45.0
@@ -410,7 +565,7 @@ func _separarse(jug: Jugador, d: float) -> void:
 	var p := global_position + dir * (.62 - d)
 	if quieto or not nivel.libre(p):
 		jug.move_and_collide(-dir * (.62 - d))
-		jug.position.y = 0.0
+		jug.position.y = nivel.suelo(jug.position) if is_nan(jug.piso) else jug.piso
 	else:
 		global_position = p
 	if mente and jug.velocity.length() > 3.0:

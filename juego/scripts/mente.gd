@@ -168,7 +168,7 @@ func _costumbre(c: Clima) -> void:
 			var dif := p - b
 			foco = Vector3(signf(dif.x), 0, 0) if absf(dif.x) > absf(dif.z) else Vector3(0, 0, signf(dif.z))
 			sitio = p - foco * maxf(0.0, absf(dif.dot(foco)) - 17.75)
-			if n.nivel.paso_directo(p, sitio):
+			if absf(dif.x) < 24.0 and absf(dif.z) < 24.0 and not n.fijo and n.nivel.paso_directo(p, sitio):
 				que = "refugio"
 				n.gritar("lluvia")
 		return
@@ -201,7 +201,7 @@ var _eje_x := false
 
 ## Al llegar a una esquina a veces cruza a la manzana de enfrente, con su semáforo.
 func esquina() -> void:
-	if randf() > .4 or not n.nivel is Ciudad:
+	if randf() > .4 or not n.nivel is Ciudad or n.solo_cerca:
 		return
 	var b := Ciudad.manzana(n.global_position)
 	var c := Ciudad.centro(b)
@@ -209,7 +209,7 @@ func esquina() -> void:
 	_eje_x = randf() < .5         # ¿la calle que cruza va de este a oeste?
 	var v := Vector2i(0, s.y) if _eje_x else Vector2i(s.x, 0)
 	var a := b + v
-	if a.x < 0 or a.y < 0 or a.x >= Ciudad.N or a.y >= Ciudad.N:
+	if not Ciudad.existe(a):
 		return
 	_cruce = Vector2i(b.x + (1 if s.x > 0 else 0), b.y + (1 if s.y > 0 else 0))
 	sitio = c + (Vector3(s.x * 19.9, 0, s.y * 21.5) if _eje_x else Vector3(s.x * 21.5, 0, s.y * 19.9))
@@ -285,11 +285,30 @@ func percibe(tipo: String, pos: Vector3) -> void:
 			else:
 				que = "curiosear"
 				t = randf_range(9.0, 15.0)
+		"rina":
+			if otro_golpe():
+				return
+			n.fuera_de_ruta = true
+			n.gritar("mirones", true)
+			if caracter == "miedoso":
+				sabe = "" if callado else "raro"
+				que = "escapar"
+				t = 5.0
+				n.camino = PackedVector3Array()
+				n.i_camino = 0
+			else:
+				que = "curiosear"
+				t = randf_range(6.0, 11.0)
 		"trueno":
 			if caracter == "miedoso" and que == "":
 				n.fuera_de_ruta = true
 				que = "escapar"
 				t = 1.6
+
+
+## Quien está en la pelea no la mira desde fuera.
+func otro_golpe() -> bool:
+	return n.pelea or n.ko > 0.0 or n.vida < 1.0 or que == "curiosear"
 
 
 func _llamar() -> void:

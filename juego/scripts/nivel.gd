@@ -6,6 +6,7 @@ signal tick                    ## Un pulso por fotograma; muere con el nivel, as
 
 const CELDA := 2.0
 var jugador: Jugador
+var dentro: Node3D               ## Comercio, piso o azotea en el que está el jugador.
 var noche := false
 var lluvia := false             ## Lo mantiene al día el clima.
 var clima: Clima
@@ -91,19 +92,21 @@ func suceso(tipo: String, pos: Vector3, radio: float, con_vista := false) -> int
 	return c
 
 
-func preparar(medio_x: float, medio_z: float) -> void:
+## [param hasta_x]: borde este, si el nivel no es simétrico.
+func preparar(medio_x: float, medio_z: float, hasta_x := 0.0) -> void:
+	var este := hasta_x if hasta_x > 0.0 else medio_x
 	estatico.collision_layer = 1
 	add_child(estatico)
 	mobiliario.collision_layer = 8
 	add_child(mobiliario)
-	rejilla.region = Rect2i(int(-medio_x / CELDA), int(-medio_z / CELDA), int(medio_x * 2 / CELDA), int(medio_z * 2 / CELDA))
+	rejilla.region = Rect2i(int(-medio_x / CELDA), int(-medio_z / CELDA), int((medio_x + este) / CELDA), int(medio_z * 2 / CELDA))
 	rejilla.cell_size = Vector2(CELDA, CELDA)
 	rejilla.offset = Vector2(CELDA / 2, CELDA / 2)
 	rejilla.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	rejilla.update()
 	for s in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
-		var t := Vector3(1, 12, medio_z * 2) if s.x != 0 else Vector3(medio_x * 2, 12, 1)
-		colision(Vector3(s.x * (medio_x + .5), 6, s.z * (medio_z + .5)), t)
+		var t := Vector3(1, 12, medio_z * 2) if s.x != 0 else Vector3(medio_x + este, 12, 1)
+		colision(Vector3((este - medio_x) / 2 if s.x == 0.0 else (este + .5 if s.x > 0.0 else -medio_x - .5), 6, s.z * (medio_z + .5)), t)
 
 
 func colision(centro: Vector3, tam: Vector3) -> CollisionShape3D:
@@ -170,7 +173,7 @@ func camino(a: Vector3, b: Vector3) -> PackedVector3Array:
 	if not rejilla.is_in_boundsv(ca) or not rejilla.is_in_boundsv(cb):
 		return r
 	for p in rejilla.get_point_path(ca, cb):
-		r.append(Vector3(p.x, 0, p.y))
+		r.append(Vector3(p.x, maxf(suelo(Vector3(p.x, 99, p.y)), -1.5), p.y))
 	return r
 
 
@@ -180,7 +183,7 @@ func paso_directo(a: Vector3, b: Vector3) -> bool:
 
 
 func linea_libre(ojo: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(ojo, jugador.global_position + Vector3.UP * (0.7 if jugador.agachado else 1.4), 1)
+	var q := PhysicsRayQueryParameters3D.create(ojo, jugador.global_position + Vector3.UP * (0.7 if jugador.agachado else 1.4), 1 | 128)
 	q.hit_from_inside = true   # nadie ve desde dentro de una pared
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
@@ -188,6 +191,8 @@ func linea_libre(ojo: Vector3) -> bool:
 ## 0 si no ve al jugador; si lo ve, más cuanto más cerca esté.
 func visibilidad(ojo: Vector3, frente: Vector3, alcance: float, angulo: float) -> float:
 	var dif := jugador.global_position - ojo
+	if absf(dif.y + 1.6) > 4.0:      # ni a quien está en un tejado ni a quien pasa por debajo del puente
+		return 0.0
 	dif.y = 0.0
 	var d := dif.length()
 	var a := alcance * (0.68 if jugador.agachado and jugador.carga == null else 1.0) * (clima.vision() if clima else 1.0)
@@ -228,6 +233,8 @@ func fijar_objetivo(texto: String, donde: Variant = null) -> void:
 
 
 func posicion_objetivo() -> Vector3:
+	if dentro:
+		return Vector3.INF
 	if objetivo is Vector3:
 		return objetivo
 	if is_instance_valid(objetivo) and objetivo is Node3D and objetivo.is_inside_tree():
@@ -256,6 +263,21 @@ func pillado(_por: Node3D) -> void:
 
 func grabado_por(_c: CamaraSeg) -> void:
 	pass
+
+
+## El jugador ha pegado a alguien que no buscaba pelea.
+func agresion(_n: Npc) -> void:
+	pass
+
+
+## Alguien se rinde o acaba en el suelo.
+func vencido(_n: Npc, _en_el_suelo: bool) -> void:
+	pass
+
+
+## El jugador pierde una pelea.
+func noqueado() -> void:
+	jugador.salud = .5
 
 
 func cuerpo_soltado() -> void:
@@ -290,6 +312,13 @@ func puede_subir(c: Coche) -> bool:
 ## Quien conducía se baja porque el jugador se queda el coche.
 func desalojar(_c: Coche) -> void:
 	pass
+
+
+## Un cuerpo echado al agua mar adentro.
+func cuerpo_al_mar(c: Coche) -> void:
+	c.cuerpo.queue_free()
+	c.cuerpo = null
+	Sonido.tocar("chapuzon")
 
 
 func sacar_del_maletero(c: Coche) -> void:
@@ -367,6 +396,23 @@ func caja(centro: Vector3, tam: Vector3, mat: Material, padre: Node3D = self) ->
 
 func muro(centro: Vector3, ancho: float, fondo: float, alto: float, mat: Material) -> Array:
 	return [caja(Vector3(centro.x, alto / 2, centro.z), Vector3(ancho, alto, fondo), mat), obstaculo(centro, ancho, fondo, alto)]
+
+
+## Altura real del terreno bajo [param p]: puentes, playas, fondo del mar.
+func suelo(_p: Vector3) -> float:
+	return 0.0
+
+
+## Quita a [param v] lo que iría contra una pendiente mayor que [param tope], mirando [param d] metros por delante.
+func ladera(p: Vector3, v: Vector3, d: float, tope: float) -> Vector3:
+	var h := suelo(p)
+	if absf(suelo(p + v.normalized() * d) - h) < tope * d or h < -.9:
+		return v
+	var g := Vector3(suelo(p + Vector3(.4, 0, 0)) - suelo(p - Vector3(.4, 0, 0)), 0, suelo(p + Vector3(0, 0, .4)) - suelo(p - Vector3(0, 0, .4)))
+	if g.length() < .01:
+		return Vector3.ZERO
+	v = v.slide(g.normalized())
+	return v if absf(suelo(p + v.normalized() * d) - h) < tope * d else Vector3.ZERO
 
 
 ## Altura visual del suelo (la acera está unos centímetros por encima de la calzada).

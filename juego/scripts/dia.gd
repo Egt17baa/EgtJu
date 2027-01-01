@@ -17,6 +17,7 @@ const SERVICIOS := {
 	"extraviado": ["Anciano desorientado: encuéntralo y llévalo a casa", 75], "paquete": ["Paquete sospechoso: desaloja la calle", 90], "proteccion": ["Protección: acompaña a un testigo", 105],
 	"alarma": ["Alarma: sigue el rastro del ladrón", 80], "control": ["Control de carretera: ¿quién miente?", 70], "convoy": ["Convoy: escolta un furgón blindado", 100],
 	"pelea": ["Riña: que no lleguen a las manos", 55], "paseo": ["Ronda a pie: habla con los vecinos", 60], "incendio": ["Humo en un portal: saca a la gente", 95],
+	"rescate": ["Mar: un bañista arrastrado por la corriente", 110], "bronca": ["Bronca en un bar: alguien ha bebido de más", 75], "senderista": ["Valle: un senderista no ha vuelto del Salto", 105],
 }
 var extra := 0
 var necesita_coche := false
@@ -939,6 +940,144 @@ func _pelea() -> void:
 			await UI.decir("Médica", "Una nariz rota y dos costillas. ¿Dónde estaba la policía? Ah, ya. Delante.")
 	for n: Npc in [a, d]:
 		_dispersar(n)
+
+
+## Se lo lleva la corriente bajo el puente: hay que llegar en la lancha de la policía.
+func _rescate() -> void:
+	var p := Vector3(360, 0, -58)
+	var n := Npc.crear(self, "civil", p, 74)
+	n.fijo = true
+	n.quieto = true
+	n.figura.nado = 1.0
+	n.global_position.y = -1.3
+	var lancha: Coche = null
+	for b: Coche in get_tree().get_nodes_in_group("barcos"):
+		if b.policial:
+			lancha = b
+	fijar_objetivo("Corre a la lancha de la policía, en el pantalán del puente", lancha)
+	await _radio(PANTALAN, "Un bañista a la deriva en el estrecho. No le quedan fuerzas. Coge la lancha.")
+	while is_instance_valid(n) and not jugador.coche is Barco:
+		await tick
+	fijar_objetivo("Llega hasta el bañista y para a su lado", n)
+	var t := 0.0
+	var largo := 120.0 if not UI.automatico else 999.0
+	while jugador.global_position.distance_to(n.global_position) > 7.5 or jugador.coche == null or absf(jugador.coche.rapidez) > 4.0:
+		await tick
+		if not Juego.bloqueado:
+			t += get_process_delta_time()
+			n.global_position += Vector3(.16, 0, -.28) * get_process_delta_time()
+	n.reparent(jugador.coche.modelo, false)
+	n.figura.nado = 0.0
+	n.position = Vector3(.35, .3, 1.9)
+	n.rotation = Vector3.ZERO
+	n.agachar()
+	var b: Coche = jugador.coche
+	extra = 30 if t < largo * .6 else (0 if t < largo else -40)
+	await UI.decir("Estudiante", "Creía que... creía que no venía nadie. Gracias. Gracias." if t < largo else "He tragado medio mar. Un poco más y no lo cuento.")
+	fijar_objetivo("Llévalo al pantalán", PANTALAN)
+	while b.global_position.distance_to(PANTALAN) > 16.0:
+		await tick
+	n.reparent(self, false)
+	n.agachar(false)
+	n.global_position = PANTALAN
+	n.fijo = false
+	await UI.decir("Médica", "Hipotermia leve. Otro cuarto de hora ahí fuera y estaríamos hablando de otra cosa.")
+	n.solo_cerca = true
+
+
+const PANTALAN := Vector3(262, 0, 57)
+
+
+## Dentro de un local de verdad: se puede hablar o acabar a golpes.
+func _bronca() -> void:
+	var d := {}
+	var mejor := INF
+	for x in puertas:
+		var l: float = x.tienda.distance_to(jugador.global_position)
+		if x.clase == "bar" and l > 50.0 and l < mejor:
+			mejor = l
+			d = x
+	fijar_objetivo("Entra en " + d.nombre, d.tienda)
+	await _radio(d.tienda, "Un hombre está rompiendo vasos en un bar. El dueño se ha encerrado en el almacén.")
+	while dentro == null or not (dentro as Interior).dato.has("q") or (dentro as Interior).dato.q != d.q or Juego.bloqueado:
+		await tick
+	var local := dentro as Interior
+	var n := Npc.crear(self, "civil", local.global_position + Vector3(1.6, 0, .6), 76)
+	n.fijo = true
+	n.quieto = true
+	n.set_meta("rival", true)
+	n.mente = Mente.new(n, 2)
+	n.mente.charla.condicion = func() -> bool: return false
+	n.mirar_a(jugador.global_position, 1.0)
+	local.tree_exiting.connect(func() -> void:
+		if is_instance_valid(n):
+			n.queue_free())
+	await UI.conversar([["Ladrón", "¿Y tú qué miras, uniforme? ¡Otra copa! ¡He dicho que otra!"], ["Tú", "(Tiene un vaso roto en la mano y no sabe que se ha cortado.)"]])
+	var hecho := [false]
+	n.suelta = func() -> void: hecho[0] = true
+	match await UI.elegir("Se te encara", ["Estás sangrando. Siéntate y cuéntame qué ha pasado.", "Suelta eso. Última vez que te lo digo.", "Agarrarlo del brazo."]):
+		0:
+			extra = 35
+			await UI.conversar([["Ladrón", "Me han echado. Veintidós años. Me han echado con un mensaje."], ["Tú", "(Se ha quedado sentado, mirándose la mano. No hacía falta nada más.)"]])
+			hecho[0] = true
+		1:
+			await UI.decir("Ladrón", "¿Última? ¡Ven a quitármelo!")
+			n.retar()
+		_:
+			extra = -20
+			n.retar()
+	if not hecho[0]:
+		UI.aviso("Golpea y cúbrete. Cuando eche el brazo atrás, va a pegar.")
+	while not hecho[0] and is_instance_valid(n) and dentro == local:
+		await tick
+		if not Juego.bloqueado and is_instance_valid(n) and not n.pelea and n.ko <= 0.0:
+			n.retar()
+	if not hecho[0]:
+		extra = -45
+
+
+func vencido(n: Npc, _en_el_suelo: bool) -> void:
+	if n.suelta.is_valid():
+		return
+	UI.aviso("Ha tenido bastante.")
+
+
+## Arriba de la cascada, con el tobillo torcido. Hay que bajarlo andando por el sendero.
+func _senderista() -> void:
+	var s: Array = Campo.d.subida
+	var q: Array = s[s.size() - 3]
+	var p := Vector3(q[0], q[2], q[1])
+	var n := Npc.crear(self, "civil", p, 78)
+	n.quieto = true
+	n.solo_cerca = true
+	n.agachar()
+	var ir := Punto.crear("Vendarle el tobillo", 2.4, 4.0)
+	n.add_child(ir)
+	fijar_objetivo("Busca al senderista en lo alto del Salto", n)
+	await _radio(p, "Un senderista salió de madrugada hacia el Salto del Ciervo y no contesta. Carretera del oeste, pasado el puente de madera.")
+	await ir.usado
+	ir.queue_free()
+	await UI.conversar([["Conductor", "Me resbalé haciendo una foto. Qué tontería, ¿verdad? Toda la noche oyendo el agua."], ["Tú", "(Desde aquí arriba la ciudad parece un sitio tranquilo.)"]])
+	n.agachar(false)
+	n.quieto = false
+	n.seguir_a = jugador
+	n.seguir_vel = 1.9
+	var fin := Vector3(-556, 0, 4)
+	fin.y = suelo(fin)
+	fijar_objetivo("Acompáñalo sendero abajo, sin dejarlo atrás", fin)
+	while n.global_position.distance_to(fin) > 7.0:
+		await tick
+		if not Juego.bloqueado and n.global_position.distance_to(jugador.global_position) > 30.0 and t_aviso_espera <= 0.0:
+			t_aviso_espera = 8.0
+			UI.aviso("Espéralo: cojea.")
+		t_aviso_espera -= get_process_delta_time()
+	extra = 20
+	n.seguir_a = null
+	await UI.decir("Conductor", "Desde aquí me apaño. Le debo una, agente. Una de verdad.")
+	_dispersar(n)
+
+
+var t_aviso_espera := 0.0
 
 
 ## Hablar con tres vecinos de verdad: lo que digas cambia lo que piensan de ti.

@@ -7,6 +7,8 @@ var nivel: Nivel
 var modelo: Node3D
 var rapidez := 0.0
 var maxima := 21.0
+var camara_lejos := 7.5
+var alcance := 3.6              ## Desde qué distancia se puede subir.
 var ruta: Array[Vector3] = []
 var i_ruta := 0
 var conductor: Jugador
@@ -380,9 +382,23 @@ func sirena(si: bool) -> void:
 			get_node("SonidoSirena").queue_free()
 
 
+## Coloca a quien conduce donde se le vea. En un coche va dentro.
+func sentar(_f: Figura) -> void:
+	pass
+
+
+## Por dónde se baja, o INF si no hay sitio.
+func salida() -> Vector3:
+	for l: Vector3 in [Vector3(-1.7, 0, 0), Vector3(1.7, 0, 0), Vector3(0, 0, 3.2), Vector3(0, 0, -3.2)]:
+		var p := global_transform * l
+		if nivel.libre(p):
+			return p
+	return Vector3.INF
+
+
 func ocupar(j: Jugador) -> void:
 	conductor = j
-	collision_mask = 1 | 2 | 8
+	collision_mask = 1 | 2 | 8 | 16 | 32
 	deambula = false
 	aturdido = 0.0
 	_averia(false)
@@ -403,7 +419,7 @@ func ocupar(j: Jugador) -> void:
 
 func soltar() -> void:
 	conductor = null
-	collision_mask = 1 | 2 | 8
+	collision_mask = 1 | 2 | 8 | 16 | 32
 	rapidez = 0.0
 	velocity = Vector3.ZERO
 	motor.stop()
@@ -449,12 +465,36 @@ func _physics_process(dt: float) -> void:
 	trompo = move_toward(trompo, 0.0, 3.2 * dt)
 	var antes_v := velocity
 	if absf(rapidez) > 0.05 or patina:
+		if global_position.x < -256.0:
+			var v := nivel.ladera(global_position, Vector3(velocity.x, 0, velocity.z), 2.6, .75)
+			if nivel.suelo(global_position + v.normalized() * 2.6) < -.35:      # al río no se entra
+				v = Vector3.ZERO
+			if v.length() < velocity.length() * .7:
+				rapidez *= .8
+			velocity = v
 		move_and_slide()
-		position.y = 0.0
+		_asentar()
 		if get_slide_collision_count() > 0 and (conductor or patina or persigue):
 			_chocar(antes_v)
 	for k in ruedas.size():
 		ruedas[k].rotate_object_local(Vector3.RIGHT, -rapidez * dt / 0.34) if k > 1 else ruedas[k].set("rotation", Vector3(ruedas[k].rotation.x - rapidez * dt / 0.34, clampf(giro * 0.35, -0.38, 0.38), 0))
+
+
+## Altura y cabeceo según la cuesta (solo la hay en el puente y en la playa).
+func _asentar() -> void:
+	var s := nivel.suelo(global_position)
+	position.y = maxf(s, -.6)
+	var f := -global_basis.z
+	f.y = 0.0
+	f = f.normalized() * 1.4
+	var cuesta := 0.0
+	if s != 0.0 or absf(global_position.x) > 250.0:
+		cuesta = atan2(nivel.suelo(global_position + f) - nivel.suelo(global_position - f), 2.8)
+	var ladeo := 0.0
+	if global_position.x < -256.0:
+		var l := f.cross(Vector3.UP) * .6
+		ladeo = atan2(nivel.suelo(global_position + l) - nivel.suelo(global_position - l), 1.7)
+	rotation = Vector3(clampf(cuesta, -.4, .4), rotation.y, clampf(ladeo, -.35, .35))
 
 
 func _hacia(p: Vector3) -> float:
@@ -547,7 +587,7 @@ func _perseguir(dt: float) -> float:
 		recalcular = 0.6
 		camino = nivel.camino(global_position, j.global_position)
 		i_camino = mini(2, camino.size())
-	while i_camino < camino.size() and global_position.distance_to(camino[i_camino]) < 4.0:
+	while i_camino < camino.size() and Vector2(global_position.x - camino[i_camino].x, global_position.z - camino[i_camino].z).length() < 4.0:
 		i_camino += 1
 	var d := global_position.distance_to(j.global_position)
 	var p := j.global_position if i_camino >= camino.size() else camino[i_camino]

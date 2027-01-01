@@ -24,6 +24,8 @@ var anim: AnimationPlayer
 var h := {}                      ## Hueso -> índice.
 var mujer := false
 var t := 0.0
+var nado := 0.0                ## 1: tendido en el agua, a crol.
+var timon := Vector3.ZERO        ## Centro de la rueda que sujeta, si lleva un barco.
 var agachado := 0.0
 var cargando := false              ## Lleva un cuerpo al hombro.
 var gesto: Gesto                   ## Trabajo manual en curso: manda sobre brazos, espalda y piernas.
@@ -42,6 +44,11 @@ var _pendiente := 0.0
 var _turno := 0
 var _postura := false
 var _brazos := 0.0
+var guardia := 0.0               ## Puños en alto; 1 = cubierto del todo.
+var impacto := 0.0               ## Acaba de recibir un golpe: se va apagando.
+var _punch := 1.0                ## Recorrido del puñetazo, de 0 a 1.
+var _punch_l := "R"
+var _punch_f := false
 
 
 func vestir(ropa: String, semilla := 0) -> Figura:
@@ -120,6 +127,47 @@ func _girar(hueso: String, eje: Vector3, ang: float) -> void:
 	var i: int = h[hueso]
 	var padre := esq.get_bone_global_pose(esq.get_bone_parent(i)).basis.get_rotation_quaternion()
 	esq.set_bone_pose_rotation(i, padre.inverse() * Quaternion(eje, ang) * padre * esq.get_bone_pose_rotation(i))
+
+
+func pegar(lado: String, fuerte := false) -> void:
+	_punch = 0.0
+	_punch_l = lado
+	_punch_f = fuerte
+
+
+## Guardia, puñetazos y retroceso al encajarlos. Se suma a lo que hagan las piernas.
+func _boxear(dt: float) -> void:
+	_punch = minf(_punch + dt / (.5 if _punch_f else .4), 1.0)
+	impacto = move_toward(impacto, 0.0, dt * 2.6)
+	var g := maxf(guardia, 1.0 if _punch < 1.0 else 0.0)
+	if g > .01:
+		var antes := postura()
+		_girar("Spine", X, -.12)
+		_girar("Spine1", Vector3.UP, -.22)
+		var ext := sin(minf(_punch / .8, 1.0) * PI) if _punch < .8 else 0.0
+		if ext > 0.0:
+			_girar("Spine1", Vector3.UP, (.55 if _punch_l == "R" else -.35) * ext * (1.3 if _punch_f else 1.0))
+		var alta := 1.0 if guardia > .9 else 0.0
+		for l: String in ["L", "R"]:
+			var s := -1.0 if l == "L" else 1.0
+			var reposo := Vector3(s * (.13 - .05 * alta), 1.38 + .1 * alta, -.34 + (.06 if l == "R" else 0.0))
+			var meta := reposo
+			if l == _punch_l and ext > 0.0:
+				var arco := Vector3(s * .28 * sin(ext * PI) if _punch_f else 0.0, 0, 0)
+				meta = reposo.lerp(Vector3(s * -.02, 1.5, -.74), ext) + arco
+			mano(l, meta, Vector3.ZERO, Vector3(-s, -.25, 0).lerp(Vector3.DOWN, ext if l == _punch_l else 0.0), 1.0, Vector3(s * .6, -1, .15))
+		mezclar(antes, g)
+	if impacto > .01:
+		_girar("Spine1", X, .28 * impacto)
+		_girar("Neck", X, .35 * impacto)
+		_girar("Neck", Vector3.UP, .35 * impacto * (1.0 if _punch_f else -1.0))
+
+
+## Vuelve a ponerse en pie tras [method tumbar].
+func levantar() -> void:
+	sombra.visible = true
+	rotation.x = 0.0
+	position.y = 0.0
 
 
 func tumbar() -> void:
@@ -309,8 +357,39 @@ func animar(dt: float, vel: float) -> void:
 		_movil = g
 	if _movil:
 		_movil.visible = telefono
+	if modelo:
+		modelo.rotation.x = -nado * (1.32 if vel > .5 else .5)
+		modelo.position = Vector3(0, nado * (1.02 if vel > .5 else .1), nado * (.75 if vel > .5 else .1))
+	if timon != Vector3.ZERO and gesto == null:
+		mano("L", timon + Vector3(-.17, .02, 0), Vector3.ZERO, Vector3(.2, 0, -1), .7, Vector3(-.6, -1, .2))
+		mano("R", timon + Vector3(.17, .02, 0), Vector3.ZERO, Vector3(-.2, 0, -1), .7, Vector3(.6, -1, .2))
+	if nado > .01:
+		_nadar(vel)
+	elif gesto == null and not cargando:
+		_boxear(dt)
 	if gesto:
 		gesto.posar()
+
+
+## Crol si avanza; si no, se mantiene a flote moviendo brazos y piernas.
+func _nadar(vel: float) -> void:
+	for l: String in ["L", "R"]:
+		var s := 1.0 if l == "L" else -1.0
+		var f := t * (4.2 if vel > 2.3 else 2.8) + (0.0 if l == "L" else PI)
+		esq.reset_bone_pose(h[l + " Thigh"])
+		esq.reset_bone_pose(h[l + " Calf"])
+		if vel > .5:
+			_girar(l + " UpperArm", X, (fposmod(f, TAU)) * nado)
+			_girar(l + " Thigh", X, sin(f * 2.4) * .28 * nado)
+			_girar(l + " Calf", X, -(.25 + .2 * sin(f * 2.4 + 1.0)) * nado)
+			_girar(l + " Foot", X, -.9 * nado)
+		else:
+			_girar(l + " UpperArm", Vector3.BACK, s * (.75 + .3 * sin(t * 2.2)) * nado)
+			_girar(l + " UpperArm", X, .6 * nado)
+			_girar(l + " Thigh", X, (.35 + .3 * sin(f)) * nado)
+			_girar(l + " Calf", X, -(.7 + .3 * sin(f)) * nado)
+	if vel > .5:
+		_girar("Head", X, .75 * nado)
 
 
 ## Paraguas de ocho varillas, abierto sobre la cabeza y algo inclinado.

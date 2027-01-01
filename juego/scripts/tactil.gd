@@ -8,6 +8,7 @@ var actual := Vector2.ZERO
 var dedos := {}                ## índice -> acción pulsada o "camara"
 var botones := {}
 var con_coche := false
+var en_barco := false
 
 
 func _process(_dt: float) -> void:
@@ -15,7 +16,8 @@ func _process(_dt: float) -> void:
 	botones = {
 		"accion": [Vector2(s.x - 105, s.y - 120), 62.0, "ACCIÓN"], "correr": [Vector2(s.x - 240, s.y - 80), 46.0, "CORRER"],
 		"ritmo": [Vector2(s.x - 352, s.y - 66), 42.0, "TROTAR" if ritmo_lento() else "CAMINAR"],
-		"agachar": [Vector2(s.x - 95, s.y - 255), 44.0, "SIGILO"], "coche": [Vector2(s.x - 225, s.y - 205), 44.0, "COCHE"],
+		"agachar": [Vector2(s.x - 95, s.y - 255), 44.0, "CUBRIR" if _jugador() and _jugador().rival() else "SIGILO"], "coche": [Vector2(s.x - 225, s.y - 205), 44.0, "BARCO" if en_barco else "COCHE"],
+		"golpear": [Vector2(s.x - 355, s.y - 178), 42.0, "GOLPE"],
 		"pausa": [Vector2(s.x - 232, 46), 28.0, "II"],
 	}
 	queue_redraw()
@@ -52,7 +54,7 @@ func _input(e: InputEvent) -> void:
 		var p: Vector2 = make_input_local(e).position
 		if e.pressed:
 			for b in botones:
-				if (b == "coche" and not con_coche) or (b == "ritmo" and al_volante()):
+				if (b == "coche" and not con_coche) or (b in ["ritmo", "golpear"] and al_volante()):
 					continue
 				if p.distance_to(botones[b][0]) < botones[b][1] * 1.15:
 					if b == "pausa":
@@ -98,7 +100,7 @@ func _draw() -> void:
 	draw_arc(c, 78, 0, TAU, 48, Color(1, 1, 1, .3), 2, true)
 	draw_circle(c + (Juego.mover * 60 if dedo_mover >= 0 else Vector2.ZERO), 32, Color(1, 1, 1, .32))
 	for b in botones:
-		if (b == "coche" and not con_coche) or (b == "ritmo" and al_volante()):
+		if (b == "coche" and not con_coche) or (b in ["ritmo", "golpear"] and al_volante()):
 			continue
 		var q: Array = botones[b]
 		var on: bool = b in dedos.values() or (b == "correr" and Juego.correr_fijo)

@@ -14,6 +14,7 @@ const TEX := {
 	"techo": ["azotea", Color(1.1, 1.1, 1.1)], "teja": ["teja", Color(.8, .75, .75)], "madera": ["madera", Color(.8, .72, .66)], "tronco": ["corteza", Color(.7, .7, .72)],
 	"hoja": ["hierba", Color(.3, .5, .15)], "hoja2": ["hierba", Color(.4, .6, .2)], "contenedor": ["azotea", Color(.25, .75, .45)], "granero": ["chapa", Color(1.3, 1.1, 1)],
 	"tierra": ["tierra", Color(1.2, 1, .85)], "toldo": ["revoco", Color(.38, .05, .05)], "aparato": ["azotea", Color(2.0, 2.0, 2.0)],
+	"lona": ["revoco", Color(1.1, 1.05, .9)], "antideslizante": ["azotea", Color(1.9, 1.9, 1.8)],
 }
 const MUROS := ["ladrillo", "ladrillo2", "yeso", "caliza", "torre", "hormigon"]
 ## Color medio de cada foto y metros reales que cubre.
@@ -21,6 +22,7 @@ const MEDIAS := {
 	"asfalto": [.524, .508, .495, 4.04], "losa": [.5, .456, .402, 1.8], "ladrillo": [.417, .327, .295, 1.0], "ladrillo2": [.529, .425, .338, 1.5],
 	"revoco": [.67, .638, .626, 2.0], "hormigon": [.552, .524, .438, 2.71], "hierba": [.592, .515, .35, 2.0], "tierra": [.302, .267, .216, 1.3],
 	"corteza": [.372, .337, .25, 1.0], "teja": [.57, .313, .168, 2.5], "madera": [.473, .346, .223, 1.5], "chapa": [.416, .148, .09, 2.0], "azotea": [.337, .339, .33, 3.0], "asfalto2": [0.292, 0.226, 0.171, 2.2],
+	"roca": [.486, .324, .194, 4.5], "hojarasca": [.568, .529, .366, 2.0], "cantos": [.484, .409, .319, 2.0], "arena": [.648, .586, .436, 1.5], "tarima": [.502, .375, .259, 1.7], "baldosa": [.476, .437, .42, 3.0],
 }
 
 
@@ -267,8 +269,9 @@ void fragment(){
 static func _foto(ruta: String, metros: float, rug: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(ruta + "_c.jpg")
-	m.normal_enabled = true
-	m.normal_texture = load(ruta + "_n.jpg")
+	if ResourceLoader.exists(ruta + "_n.jpg"):
+		m.normal_enabled = true
+		m.normal_texture = load(ruta + "_n.jpg")
 	m.uv1_scale = Vector3.ONE / metros
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.roughness = rug
@@ -322,6 +325,12 @@ static func _del_modelo(nombre: String, base: Material) -> Material:
 		return _ventana()
 	if nombre == "carroceria":
 		return carroceria(Color(.3, .3, .32))
+	if nombre.begins_with("ph_") and not ResourceLoader.exists("res://texturas/" + nombre + "_c.jpg"):      # vidrio de botellas y lámparas
+		if "globe" in nombre or "lamp" in nombre:
+			return brillo(Color(1, .86, .66), 1.6)
+		var v := color(Color(.16, .03, .03) if "red" in nombre else Color(.07, .1, .05), .08)
+		v.metallic = .3
+		return v
 	if nombre.begins_with("ph_"):
 		return _foto("res://texturas/" + nombre, 1.0, 1.0)
 	if nombre == "follaje":

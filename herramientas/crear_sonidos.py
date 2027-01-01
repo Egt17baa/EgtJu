@@ -25,3 +25,17 @@ x = baja(ruido(13), 80) * .5
 for k in range(22):
     i = int(g.uniform(0, 12) * R); d = t(.15); x[i:i + len(d)] += .05 * np.sin(2 * np.pi * (2600 + 900 * np.sin(2 * np.pi * 18 * d)) * d) * np.sin(np.pi * d / .15)
 w("ambiente_campo", ciclo(x, R), .3)
+
+# --- 0.6: agua, peleas, comercios. Siempre al final, para no alterar el sorteo de los anteriores ---
+a = t(.5); w("brazada", baja(ruido(.5), 14) * np.sin(np.pi * a / .5) ** 2 * (1 + .6 * np.sin(2 * np.pi * 23 * a)), .35)
+a = t(.28); w("chapoteo", baja(ruido(.28), 6) * np.exp(-a * 14) * (1 - np.exp(-a * 90)), .4)
+a = t(1.1); w("splash", (baja(ruido(1.1), 5) * np.exp(-a * 5) + .5 * baja(ruido(1.1), 40) * np.exp(-a * 9)) * (1 - np.exp(-a * 60)), .7)
+a = t(1); m = sum(np.sin(2 * np.pi * 32 * k * a + k) / k ** .8 for k in range(1, 12)); w("motor_barco", m + .5 * ciclo(baja(ruido(1.1), 12), int(.1 * R)) * (1 + .5 * np.sin(2 * np.pi * 8 * a)), .5)
+a = t(14); w("olas", ciclo(baja(ruido(14), 10) * (.15 + .85 * np.sin(np.pi * ((a / 4.33) % 1)) ** 3), R), .4)
+a = t(.22); w("punetazo", (np.sin(2 * np.pi * (150 - 260 * a) * a) + .8 * baja(ruido(.22), 8)) * np.exp(-a * 26), .9)
+a = t(.18); w("bloqueo", (np.sin(2 * np.pi * 95 * a) + .5 * baja(ruido(.18), 16)) * np.exp(-a * 32), .6)
+a = t(.25); w("silbido", baja(ruido(.25), 4) * np.sin(np.pi * a / .25) ** 4, .3)
+a = t(1.3); w("campanilla", sum(v * np.sin(2 * np.pi * f * a) * np.exp(-a * k) for f, v, k in ((1865, 1, 4), (2794, .6, 6), (4186, .3, 9))) + np.where(a > .17, .7 * np.sin(2 * np.pi * 2093 * a) * np.exp(-np.abs(a - .17) * 5), 0), .35)
+a = t(1.2); w("ascensor", np.sin(2 * np.pi * np.where(a < .35, 988, 784) * a) * np.exp(-np.where(a < .35, a, a - .35) * 4), .35)
+a = t(.35); w("caja", sum(np.sin(2 * np.pi * f * a) for f in (1568, 2349, 3136)) * np.exp(-a * 12) + .6 * baja(ruido(.35), 3) * np.exp(-a * 40), .35)
+a = t(7); w("cascada", ciclo(baja(ruido(7), 4) + 1.6 * baja(ruido(7), 18) + 2.4 * baja(ruido(7), 70), R), .5)

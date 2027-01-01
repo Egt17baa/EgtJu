@@ -178,6 +178,10 @@ func sembrar(verdes: Array, suelo := .07, calvas: Array = []) -> void:
 	st.set_material(m)
 	hierba = _repartir(st.commit(), [0, 4200, 11000, 18000][q], Vector3(36, 1, 36))
 	m.set_shader_parameter("lado", 36.0)
+	if nivel is Ciudad and (nivel as Ciudad).campo:
+		var n := Vector2(Campo.d.nx, Campo.d.nz) * 2.0
+		m.set_shader_parameter("campo", Campo.mapa())
+		m.set_shader_parameter("campo_en", Vector4(Campo.d.x0 - 1.0, Campo.d.z0 - 1.0, n.x, n.y))
 
 
 ## Reflejos de la calle en charcos y coches: una captura que se renueva cada pocos metros.
@@ -293,6 +297,16 @@ func _aplicar(ya: bool) -> void:
 		var j := nivel.jugador
 		lente.visible = a.lluvia > .3 and (j == null or j.coche == null)
 		(lente.material as ShaderMaterial).set_shader_parameter("cantidad", a.lluvia)
+	if nivel.dentro:      # bajo techo ni llueve ni salpica
+		for x: Node3D in [gotas, salpica, hojas]:
+			if x:
+				x.visible = false
+		if lente:
+			lente.visible = false
+		Sonido.clima(a.lluvia * .3, a.viento * .2)
+		if (nivel.dentro as Interior).sitio != "azotea":
+			return
+		gotas.visible = a.lluvia > .01
 	if sonda and nivel.jugador:
 		var p := nivel.jugador.global_position + Vector3(0, 2.2, 0)
 		var quieta := nivel.jugador.coche != null and OS.has_feature("mobile")     # recapturar a toda velocidad cuesta demasiado

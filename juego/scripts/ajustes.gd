@@ -29,6 +29,73 @@ static func poner(v: VBoxContainer, en_partida := false) -> void:
 		if not si:
 			Sonido.callar())
 	v.add_child(vz)
+	if not en_partida and Cerebro.hay_motor():
+		_ia(v)
+
+
+## La IA de conversación: se descarga, se cambia o se borra desde aquí.
+static func _ia(v: VBoxContainer) -> void:
+	_rotulo(v, "Vecinos con inteligencia artificial", "Podrás escribirles lo que quieras y te contestarán. Funciona dentro del aparato, sin conexión. El modelo se descarga una sola vez; esa descarga es lo único que sale a internet.")
+	var caja := VBoxContainer.new()
+	v.add_child(caja)
+	_ia_botones(caja)
+
+
+static func _ia_botones(caja: VBoxContainer, mensaje := "") -> void:
+	for h in caja.get_children():
+		h.queue_free()
+	var estado := Label.new()
+	estado.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	estado.add_theme_font_size_override("font_size", 16)
+	estado.text = mensaje
+	caja.add_child(estado)
+	var al_bajar := func(hecho: int, total: int, que: String) -> void:
+		estado.text = "%s… %d %% (%.2f de %.2f GB)" % [que, hecho * 100 / total, hecho / 1e9, total / 1e9]
+	Cerebro.progreso.connect(al_bajar)
+	estado.tree_exiting.connect(func() -> void: Cerebro.progreso.disconnect(al_bajar))
+	if Cerebro.descargando != "":
+		if mensaje == "":
+			estado.text = "Descargando… sigue aunque cierres este menú."
+		_boton(caja, "Pausar la descarga", func() -> void: Cerebro.parar = true)
+		return
+	for k: String in Cerebro.MODELOS:
+		var m: Dictionary = Cerebro.MODELOS[k]
+		if Cerebro.tiene(k):
+			if Cerebro.elegido() == k:
+				if mensaje == "":
+					estado.text = "Activa: %s." % m.nombre
+				_boton(caja, "Desactivar", func() -> void:
+					Juego.guardar_ajuste("ia", "")
+					Cerebro.descansar()
+					_ia_botones(caja))
+			else:
+				_boton(caja, "Usar " + m.nombre, func() -> void:
+					Juego.guardar_ajuste("ia", k)
+					_ia_botones(caja))
+			_boton(caja, "Borrar %s (libera %.1f GB)" % [m.nombre, m.bytes / 1e9], func() -> void:
+				Cerebro.borrar(k)
+				_ia_botones(caja))
+		else:
+			_boton(caja, "Descargar %s: %s, %.1f GB" % [m.nombre, "la que mejor habla" if k == "completa" else "más ligera y más torpe", m.bytes / 1e9], func() -> void:
+				Cerebro.descargar(k)
+				_ia_botones(caja)
+				_ia_espera(caja, k))
+
+
+static func _ia_espera(caja: VBoxContainer, _k: String) -> void:
+	while Cerebro.descargando != "":
+		await Cerebro.get_tree().process_frame
+	if is_instance_valid(caja):
+		_ia_botones(caja, Cerebro.ultimo if Cerebro.ultimo != "" else "Lista. Para a alguien por la calle y elige «Hablar de lo que sea».")
+
+
+static func _boton(c: Container, t: String, al_tocar: Callable) -> void:
+	var b := Button.new()
+	b.text = t
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size.y = 46
+	b.pressed.connect(func() -> void: al_tocar.call_deferred())
+	c.add_child(b)
 
 
 static func poner_volumen(x: float) -> void:

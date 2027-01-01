@@ -18,6 +18,7 @@ config/icon="res://icono.png"
 Juego="*res://scripts/juego.gd"
 Sonido="*res://scripts/sonido.gd"
 UI="*res://scripts/ui.gd"
+Cerebro="*res://scripts/cerebro.gd"
 
 [display]
 

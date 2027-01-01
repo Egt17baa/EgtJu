@@ -15,7 +15,7 @@ COL = {
     "ventana": (.07, .1, .15), "toldo": (.5, .1, .1), "techo": (.14, .13, .13), "teja": (.38, .13, .08),
     "madera": (.3, .17, .08), "hoja": (.09, .24, .07), "hoja2": (.16, .33, .08), "tronco": (.17, .1, .06),
     "contenedor": (.07, .25, .15), "granero": (.42, .07, .05), "blanco": (.8, .78, .72), "patata": (.5, .33, .15),
-    "tierra": (.2, .11, .06), "marco": (.05, .05, .048), "bajo": (.3, .29, .27), "caliza": (.62, .56, .46), "ladrillo2": (.4, .3, .22), "rotulo": (.03, .035, .04), "aparato": (.42, .43, .43), "puerta": (.12, .13, .14), "piedra": (.5, .47, .42), "reja": (.03, .035, .04), "luz": (1, .8, .5), "labio": (.5, .24, .2), "ambar": (1, .45, .05), "verde": (.05, .8, .25), "neon": (.2, .8, 1),
+    "tierra": (.2, .11, .06), "marco": (.05, .05, .048), "bajo": (.3, .29, .27), "caliza": (.62, .56, .46), "ladrillo2": (.4, .3, .22), "rotulo": (.03, .035, .04), "aparato": (.42, .43, .43), "puerta": (.12, .13, .14), "piedra": (.5, .47, .42), "reja": (.03, .035, .04), "luz": (1, .8, .5), "labio": (.5, .24, .2), "ambar": (1, .45, .05), "verde": (.05, .8, .25), "neon": (.2, .8, 1), "vela": (.86, .85, .8), "palma": (.13, .25, .05), "lona": (.75, .72, .62), "casco": (.82, .83, .84), "antideslizante": (.55, .55, .52), "asiento": (.72, .68, .6),
 }
 
 def limpiar():
@@ -248,7 +248,112 @@ def calle():
     limpiar(); unir("parada", [caja("reja", (x, y, 1.25), (.08, .08, 2.5)) for x in (-1.9, 1.9) for y in (-.6, .5)] + [caja("reja", (0, 0, 2.53), (4.2, 1.6, .1), .02), caja("cristal", (0, -.6, 1.3), (3.7, .04, 1.9)), caja("madera", (-.4, -.35, .5), (2.4, .4, .06)), caja("reja", (-1.4, -.35, .25), (.06, .3, .5)), caja("reja", (.6, -.35, .25), (.06, .3, .5)), caja("luz", (1.9, 0, 1.4), (.1, .9, 1.5)), caja("luz", (0, 0, 2.46), (3.4, .2, .04))]); exportar("parada")
     limpiar(); unir("cabina", [caja("rojo", (x, y, 1.15), (.08, .08, 2.3)) for x in (-.45, .45) for y in (-.45, .45)] + [caja("rojo", (0, 0, 2.4), (1.05, 1.05, .25), .04), caja("luz", (0, .5, 2.4), (.75, .06, .13)), caja("cristal", (-.45, 0, 1.2), (.03, .82, 1.9)), caja("cristal", (.45, 0, 1.2), (.03, .82, 1.9)), caja("reja", (0, -.42, 1.35), (.5, .14, .7), .02), caja("metal", (0, -.34, 1.45), (.22, .04, .25)), caja("rojo", (0, 0, .06), (1, 1, .12))]); exportar("cabina")
 
+def orientar(o, fuera=True, centro=(0, 0, .2), arriba=False):
+    """Pone las caras mirando hacia fuera del eje longitudinal (o hacia dentro, o hacia arriba)."""
+    me = o.data
+    for q in me.polygons:
+        c = q.center; d = Vector((0, 0, 1)) if arriba else Vector((c.x - centro[0], 0, c.z - centro[2]))
+        if (q.normal.dot(d) > 0) != (fuera or arriba): q.flip()
+    me.update(); return o
+
+def casco(L, B, calado, borda, banera, n=22, m="pintura"):
+    """Casco por secciones, con la proa hacia +Y y la flotación en z = 0. banera = (y inicial, y final, altura del piso)."""
+    def sec(i):
+        s = i / n; a = max(0, (s - .42) / .58); w = max(.03, B / 2 * (.9 + .1 * min(1, s / .3)) * (1 - a ** 2.4)); return (-L / 2 + L * s, w, borda * (1 + .32 * s * s), -calado * (1 - max(0, (s - .55) / .45) ** 2.2))
+    S = [sec(i) for i in range(n + 1)]; v = []; f = []
+    for y, w, z, q in S: v += [(x * w, y + (z * .16 * max(0, (y / L)) if k == 0 else 0), a) for k, (x, a) in enumerate(((-1, z), (-.97, z * .45), (-.8, q * .3), (0, q), (.8, q * .3), (.97, z * .45), (1, z)))]
+    for i in range(n): f += [(7 * i + k, 7 * i + k + 1, 7 * i + k + 8, 7 * i + k + 7) for k in range(6)]
+    p = [orientar(suelta(m, v, f, suaves=range(len(f))), centro=(0, 0, borda))]
+    p.append(suelta(m, v[:7], [tuple(range(7))]))
+    if p[-1].data.polygons[0].normal.y > 0: p[-1].data.polygons[0].flip()
+    y0, y1, piso = banera; cub = []; d = .1
+    for i in range(n):
+        a, b = S[i], S[i + 1]; dentro = a[0] >= y0 - 1e-6 and b[0] <= y1 + 1e-6
+        if dentro:
+            for s in (-1, 1):
+                cub.append(orientar(suelta("casco", [(s * a[1], a[0], a[2]), (s * (a[1] - d), a[0], a[2] + .02), (s * (b[1] - d), b[0], b[2] + .02), (s * b[1], b[0], b[2])], [(0, 1, 2, 3)]), arriba=True))
+                cub.append(orientar(suelta("casco", [(s * (a[1] - d), a[0], a[2] + .02), (s * (a[1] - d * 1.3), a[0], piso), (s * (b[1] - d * 1.3), b[0], piso), (s * (b[1] - d), b[0], b[2] + .02)], [(0, 1, 2, 3)]), False, (0, 0, a[2] * .5)))
+            cub.append(orientar(suelta("antideslizante", [(-a[1] + d * 1.3, a[0], piso), (a[1] - d * 1.3, a[0], piso), (b[1] - d * 1.3, b[0], piso), (-b[1] + d * 1.3, b[0], piso)], [(0, 1, 2, 3)]), arriba=True))
+        else: cub.append(orientar(suelta("casco", [(-a[1], a[0], a[2]), (0, a[0], a[2] + .05), (a[1], a[0], a[2]), (b[1], b[0], b[2]), (0, b[0], b[2] + .05), (-b[1], b[0], b[2])], [(0, 1, 4, 5), (1, 2, 3, 4)]), arriba=True))
+    dentro = [s for s in S if y0 - 1e-6 <= s[0] <= y1 + 1e-6]
+    for s, g in ((dentro[0], 1), (dentro[-1], -1)):
+        o = suelta("casco", [(-s[1] + d, s[0], piso), (s[1] - d, s[0], piso), (s[1] - d, s[0], s[2] + .04), (-s[1] + d, s[0], s[2] + .04)], [(0, 1, 2, 3)]); cub.append(o)
+        if o.data.polygons[0].normal.y * g < 0: o.data.polygons[0].flip()
+    return p + cub, S
+
+def barandilla(S, desde, hasta, alto):
+    q = [(s, x) for x in (-1, 1) for s in S if desde <= s[0] <= hasta]; r = []
+    for x in (-1, 1):
+        l = [Vector((x * max(0, s[1] - .06), s[0], s[2])) for s in S if desde <= s[0] <= hasta]
+        r += [viga("metal", a + Vector((0, 0, alto)), b + Vector((0, 0, alto)), (.03, .03)) for a, b in zip(l, l[1:])] + [cil("metal", a + Vector((0, 0, alto / 2)), .014, alto, 6) for a in l[::2]]
+    return r
+
+def lamina(m, g, grosor=.012):
+    """Superficie de rejilla vista por las dos caras."""
+    n, k = len(g), len(g[0]); v = [Vector(x) for f in g for x in f]; f = [(i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j) for i in range(n - 1) for j in range(k - 1)]
+    a = suelta(m, v, f, suaves=range(len(f))); d = a.data.polygons[len(f) // 2].normal * grosor; return [a, suelta(m, [x - d for x in v], [tuple(reversed(q)) for q in f], suaves=range(len(f)))]
+
+def volante(y, z, inclina=.5, r=.19):
+    R = Euler((-inclina, 0, 0)).to_matrix(); c = Vector((0, y, z)); a = [c + R @ Vector((r * math.cos(t * math.pi / 8), 0, r * math.sin(t * math.pi / 8))) for t in range(17)]
+    return [viga("goma", a[i], a[i + 1], (.035, .035)) for i in range(16)] + [viga("metal", c, a[i], (.025, .025)) for i in (1, 7, 12)]
+
+def mar():
+    limpiar()   # lancha de 6,4 m: puesto de mando central
+    p, S = casco(6.4, 2.3, .38, .72, (-2.62, 1.2, .12)); p += barandilla(S, 1.2, 3.1, .3)
+    p += [caja("casco", (0, .1, .55), (.8, .5, .9), .05), caja("reja", (0, -.14, .96), (.62, .06, .26), .02, (-.5, 0, 0)), caja("cristal", (0, .36, 1.25), (.86, .02, .5), 0, (.35, 0, 0))] + volante(-.24, .98)
+    p += [caja("asiento", (0, -.95, .42), (.9, .5, .16), .05), caja("casco", (0, -.95, .23), (.8, .42, .24)), caja("asiento", (0, -1.22, .74), (.9, .1, .5), .04), caja("asiento", (0, -2.35, .46), (1.7, .45, .14), .05), caja("casco", (0, -2.35, .26), (1.6, .42, .3))]
+    p += [caja("goma", (0, -3.42, .75), (.46, .5, .55), .1), caja("reja", (0, -3.42, .2), (.2, .3, .7), .03), caja("reja", (0, -3.42, -.35), (.08, .42, .5), .02), cil("metal", (0, -3.66, -.42), .17, .06, 10, rot=(math.pi / 2, 0, 0))]
+    p += [viga("metal", (s * .5, .3, .9), (s * .55, -.35, 2.15), (.045, .045)) for s in (-1, 1)] + [viga("metal", (s * .5, -.75, .12), (s * .55, -.9, 2.15), (.045, .045)) for s in (-1, 1)] + [caja("lona", (0, -.5, 2.18), (1.5, 1.5, .06), .03)]
+    unir("Casco", p); exportar("lancha")
+    limpiar()   # velero de 9 m
+    p, S = casco(9.2, 2.9, .5, .95, (-4.2, -1.1, .3)); p += barandilla(S, -3.6, 4.4, .55)
+    p += [caja("casco", (0, .7, 1.25), (1.7, 3.5, .62), .14), caja("madera", (0, -1.02, 1.1), (.7, .05, .75))] + [caja("cristal", (s * .86, .8 + k, 1.32), (.03, .62, .2), .01) for s in (-1, 1) for k in (-1, 0, 1)]
+    p += [caja("madera", (s * .95, -2.5, .62), (.5, 2.4, .08), .02) for s in (-1, 1)] + [caja("casco", (0, -3.05, .65), (.3, .25, .8), .05)] + volante(-3.25, 1.2, .2, .42)
+    p += [cil("metal", (0, 1.1, 6.4), .075, 10.6, 10, .05), caja("reja", (0, 0, -.95), (.14, 1.6, 1.2), .03), caja("reja", (0, -3.9, -.5), (.06, .4, .9), .02)]
+    p += [viga("metal", (0, 1.1, 11.6), q, (.014, .014)) for q in ((0, 4.55, 1.25), (0, -4.5, 1.0), (1.3, .9, 1.05), (-1.3, .9, 1.05))] + [viga("metal", (-.7, 1.1, 7), (.7, 1.1, 7), (.04, .04))]
+    c = unir("Casco", p)
+    def tela(pun, n=9, hinche=.34):   # triángulo combado: puño de amura, de escota y de driza
+        A, E, D = (Vector(x) for x in pun); g = []
+        for i in range(n + 1):
+            t = i / n; a, e = A.lerp(D, t), E.lerp(D, t * .985); g.append([a.lerp(e, j / 6) + Vector((hinche * math.sin(math.pi * j / 6) * math.sin(math.pi * min(1, t + .12)) ** .7, 0, 0)) for j in range(7)])
+        return lamina("vela", g)
+    unir("Mayor", tela(((0, .98, 2.5), (0, -3.1, 2.55), (0, 1.0, 11.2))) + [cil("metal", (0, -1, 2.4), .055, 4.3, 8, rot=(math.pi / 2, 0, 0))], (0, 1.1, 2.4), c)
+    unir("Foque", tela(((0, 4.35, 1.5), (0, 1.35, 1.9), (0, 1.5, 10.2)), 9, .3), (0, 4.4, 1.4), c); exportar("velero")
+    limpiar()   # yate de 17 m
+    p, S = casco(17, 4.8, .8, 1.75, (-7.7, -3.9, 1.0), 30); p += barandilla(S, -3.5, 8.3, .8)
+    p += [caja("casco", (0, .6, 2.75), (3.7, 8.6, 1.9), .22), caja("cristal", (0, .8, 2.95), (3.76, 7.6, .72), .03), caja("cristal", (0, 4.78, 2.9), (3.1, .5, .8), .05, (.5, 0, 0)), caja("casco", (0, -.4, 3.76), (4.1, 8.6, .14), .05)]
+    p += [caja("casco", (0, .9, 4.35), (2.9, 3.6, 1.1), .2), caja("cristal", (0, 1.1, 4.5), (2.96, 3.2, .5), .03), caja("casco", (0, .2, 5.7), (3.3, 4.4, .12), .05)] + [viga("casco", (s * 1.35, -1.6, 3.8), (s * 1.4, -1.9, 5.7), (.12, .3)) for s in (-1, 1)]
+    p += [viga("casco", (0, -.8, 5.7), (0, -1.6, 7), (.5, .2)), caja("casco", (0, -1.6, 7), (1.5, .25, .14), .04), cil("casco", (.5, -1.6, 7.15), .22, .2, 14), cil("metal", (-.5, -1.6, 7.8), .02, 1.6, 6)]
+    p += [caja("madera", (0, -5.8, 1.02), (3.9, 3.6, .03)), caja("asiento", (0, -7.1, 1.35), (3.2, .7, .5), .08), caja("asiento", (0, -7.42, 1.75), (3.2, .16, .5), .06), caja("cristal", (0, -3.72, 2.5), (2.2, .05, 1.6)), caja("madera", (0, -8.85, .25), (3.8, 1, .1), .02), caja("madera", (0, -5.9, 1.5), (1.2, .8, .06), .02), cil("metal", (0, -5.9, 1.25), .06, .5, 8)]
+    p += [caja("piloto", (0, -8.52, 1.3), (1.6, .02, .06)), caja("luz", (0, -3.66, 3.55), (1.6, .04, .05))]
+    unir("Casco", p); exportar("yate")
+    for n, sem in (("palmera", 3), ("palmera2", 9)):
+        limpiar(); random.seed(sem); alto = 6.4 + sem * .12; q = []; x = Vector((0, 0, 0)); lado = random.uniform(.5, 1.1)
+        for i in range(14):
+            t = i / 14; y = Vector((lado * math.sin(t * 1.5) * .9, .15 * math.sin(t * 3), alto * (i + 1) / 14)); q.append(viga("tronco", x, y, (.3 - .11 * t, .3 - .11 * t))); q.append(cil("tronco", (x + y) / 2, .2 - .07 * t, .12, 9, .17 - .07 * t)); x = y
+        for k in range(15):
+            a = k * 2.4; sube = .75 - .1 * k; largo = random.uniform(2.5, 3.1); d = Vector((math.cos(a), math.sin(a), 0)); l = Vector((-d.y, d.x, 0)); e = []; v = []; f = []
+            for i in range(13): t = i / 12; e.append(x + d * largo * (t - .18 * t * t) + Vector((0, 0, largo * (sube * t - (.62 + .03 * k) * t * t))))
+            for i in range(1, 12):
+                t = i / 12; w = .62 * math.sin(math.pi * min(1, t * .85 + .12)) + .1; av = (e[i + 1] - e[i]).normalized()
+                for s in (-1, 1):
+                    b = len(v); v += [e[i] - av * .075, e[i] + av * .075, e[i] + l * s * w + av * .34 - Vector((0, 0, w * .42))]; f += [(b, b + 1, b + 2), (b + 2, b + 1, b)]
+            q += [suelta("palma", v, f)] + [viga("palma", e[i], e[i + 1], (.045 - .003 * i, .03)) for i in range(12)]
+        q += [bola("tronco", x + Vector((math.cos(t) * .2, math.sin(t) * .2, -.15)), (.12, .12, .14), 1) for t in (0, 2, 4)]; unir(n, q); exportar(n)
+    limpiar(); n = 16; p = [cil("casco", (0, 0, 1.15), .025, 2.3, 8)]   # sombrilla
+    for k in range(n):
+        a, b = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n; r = [(0, 2.35), (.75, 2.2), (1.35, 1.88), (1.36, 1.74)]; v = [(math.cos(t) * w, math.sin(t) * w, z) for w, z in r for t in (a, b)]
+        f = [(0, 2, 3), (2, 4, 5, 3), (4, 6, 7, 5)]; p += [suelta("pintura" if k % 2 else "lona", v, f + [tuple(reversed(x)) for x in f])]
+    unir("sombrilla", p); exportar("sombrilla")
+    limpiar(); p = [viga("madera", (s * .32, -.95, .3), (s * .32, .45, .3), (.05, .05)) for s in (-1, 1)] + [caja("madera", (s * .32, y, .15), (.05, .05, .3)) for s in (-1, 1) for y in (-.85, .35)]   # tumbona
+    p += [caja("pintura", (0, -.3, .37), (.6, 1.35, .07), .03), caja("pintura", (0, .68, .62), (.6, .78, .07), .03, (.72, 0, 0))]; unir("tumbona", p); exportar("tumbona")
+    limpiar(); p = [viga("madera", (x * 1.25, y * 1.25, 0), (x, y, 2), (.14, .14)) for x in (-1, 1) for y in (-1, 1)] + [caja("madera", (0, -1.1 + .2 * k, 2.03), (2.5, .18, .06)) for k in range(12)]   # puesto de socorrista
+    p += [caja("pintura", (0, -1, 3), (2.3, .06, 2)), caja("pintura", (-1.12, -.2, 2.65), (.06, 1.6, 1.25)), caja("pintura", (1.12, -.2, 2.65), (.06, 1.6, 1.25)), caja("blanco", (0, 0, 4.12), (2.9, 2.8, .09), 0, (.1, 0, 0))] + [caja("madera", (s * 1.12, .95, 3.05), (.08, .08, 2)) for s in (-1, 1)]
+    p += [viga("madera", (s * .35, 2.2, 0), (s * .35, 1.05, 2.05), (.08, .08)) for s in (-1, 1)] + [caja("madera", (0, 2.2 - 1.15 * k / 7, .28 * k), (.7, .09, .05)) for k in range(1, 7)]; unir("socorrista", p); exportar("socorrista")
+    limpiar(); random.seed(5); p = [caja("madera", (0, -2.9 + .2 * k, -.03 + random.uniform(-.006, .006)), (2.4, .18, .06), 0, (0, 0, random.uniform(-.008, .008))) for k in range(30)] + [caja("tronco", (s * 1.0, 0, -.16), (.14, 6, .2)) for s in (-1, 1)]
+    p += [cil("tronco", (s * 1.12, 2.4, -1), .13, 3.6, 10) for s in (-1, 1)]; unir("pantalan", p); exportar("pantalan")
+
 os.makedirs(SALIDA, exist_ok=True)
 random.seed(8)
-QUE = dict(edificios=edificios, objetos=objetos, calle=calle)
+QUE = dict(edificios=edificios, objetos=objetos, calle=calle, mar=mar)
 for k in ([x for x in sys.argv[1:-1] if x in QUE] or QUE): QUE[k]()

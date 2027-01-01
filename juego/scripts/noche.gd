@@ -19,6 +19,8 @@ const EXPEDIENTES := [
 	["Gonzalo Paz", "IMPUNE", "Cirujano. Vendía los puestos de la lista de espera. Once personas murieron esperando.", "senuelo"],
 	["Laura Cifuentes", "PERSONAL", "Perito. Cambió la tasa de alcohol de Lobo en el informe. Esta noche se va del país.", "huida"],
 	["Consejero Ibarra", "PERSONAL", "Ordenó perder la prueba que condenaba a Lobo. Guarda copia de todo, por si acaso.", "papeles"],
+	["Esteban Lara", "IMPUNE", "Naviero. Dejó hundirse una patera para no pagar el rescate. Duerme en su yate, fondeado, donde cree que nadie llega.", "yate"],
+	["Matías Roldán", "IMPUNE", "Cazador furtivo, y algo peor. Dos excursionistas no volvieron del valle. Acampa junto a la laguna.", "laguna"],
 ]
 const PISTAS_MODO := {
 	"calle": "Rutina: pasea solo por su manzana.", "escolta": "Protección: lleva dos escoltas.", "trato": "Cita: cierra tratos en el parque, a oscuras.",
@@ -27,6 +29,7 @@ const PISTAS_MODO := {
 	"apagon": "Obra iluminada: focos, cámaras y guardias. Todo cuelga de un solo cuadro eléctrico.", "disfraz": "Escoltas de uniforme: no se conocen todos entre sí. Quítale el suyo al que va solo.",
 	"chofer": "Al volante: no se baja nunca. Un golpe por detrás le hará bajar a mirar.", "pareja": "Dos socios: se vigilan la espalda, pero uno sale a fumar cada poco.",
 	"imitador": "De caza: sigue a una mujer. Llega a él antes de que él llegue a ella.", "senuelo": "Trampa: un agente se hace pasar por él. El falso se lleva la mano al oído.",
+	"yate": "En el mar: su yate está fondeado al norte del puente. Hace falta un barco, o nadar mucho.", "laguna": "En el valle: acampa a oscuras junto al agua con un vigilante. Lejos de la ciudad, sin cámaras.",
 	"huida": "Contrarreloj: va a pie hacia un coche. Si llega, tendrás que sacarla de la carretera.", "papeles": "Sin rostro: nadie sabe qué aspecto tiene. Su agenda está en un coche vigilado.",
 }
 const VISTA := PI / 2 + .03        ## Los policías ven algo más de 180° por delante.
@@ -47,6 +50,11 @@ var vertederos: Array[Punto] = []
 var disfrazado := false
 var hallado := false
 var focos_obra: Array[Node] = []
+
+
+func vencido(n: Npc, en_el_suelo: bool) -> void:
+	if n == objetivo_npc and en_el_suelo:
+		UI.aviso("Está en el suelo. Acaba antes de que se levante.")
 
 
 func _ready() -> void:
@@ -95,7 +103,7 @@ func _caza() -> void:
 		var ops := ["Salir a la calle"]
 		var que := []
 		for e in EQUIPO:
-			if e[2] not in extra and Juego.dinero >= e[1]:
+			if e[2] not in extra and e[2] not in Juego.mochila and Juego.dinero >= e[1]:
 				ops.append(e[0])
 				que.append(e)
 		if ops.size() == 1:
@@ -106,7 +114,12 @@ func _caza() -> void:
 		Juego.dinero -= que[r - 1][1]
 		Juego.sumar_prueba("compras", 4)
 		extra.append(que[r - 1][2])
+	for x: String in Juego.mochila:
+		if x not in extra:
+			extra.append(x)
+	Juego.mochila.clear()
 	_desplegar(i)
+	Nocturnas.poner(self)
 
 
 func _ficha(i: int) -> String:
@@ -124,6 +137,11 @@ func _desplegar(i: int) -> void:
 	elif modo == "puerto":
 		m = PUERTO
 		r = acera(m, 16.0)
+	elif modo == "yate":
+		_en_el_yate()
+		return
+	elif modo == "laguna":
+		r = _vuelta_laguna()
 	elif modo == "apagon":
 		m = OBRA
 		r = acera(m, 9.0)
@@ -144,21 +162,148 @@ func _desplegar(i: int) -> void:
 	objetivo_npc.add_child(q)
 	q.usado.connect(_matar.bind(q))
 	# policía: más agentes, con mejor vista, cada noche
+	if modo == "laguna":
+		_acampada()
+		fijar_objetivo("Ve al valle y busca a %s junto a la laguna" % nombre, objetivo_npc)
+		UI.aviso("Toma la carretera del oeste y cruza el puente de madera.")
+		_rondas_ciudad()
+		return
 	var total := 4 + Juego.dia * 2 - (2 if i in Juego.soplos else 0)
 	var patron := _repetido()
 	for k in total:
-		var b := m if k < 1 + Juego.dia / 3 else Vector2i(clampi(m.x + azar.randi_range(-2, 2), 0, 8), clampi(m.y + azar.randi_range(-2, 2), 0, 8))
+		var b := m if k < 1 + Juego.dia / 3 else ajustar(m + Vector2i(azar.randi_range(-2, 2), azar.randi_range(-2, 2)), m.x >= COSTERA.position.x)
 		var n := patrulla(b, k * 3 + 2)
 		n.vigilar((15.0 + Juego.dia) * (0.78 if "ropa" in extra else 1.0), VISTA, 0.75 + Juego.dia * 0.1)
 		n.vel_carrera = 4.9 + Juego.dia * 0.15
 	_cabinas(m)
 	for k in 4 + Juego.dia * 2:
-		var b := m if k < 2 else Vector2i(clampi(m.x + azar.randi_range(-1, 1), 0, 8), clampi(m.y + azar.randi_range(-1, 1), 0, 8))
+		var b := m if k < 2 else ajustar(m + Vector2i(azar.randi_range(-1, 1), azar.randi_range(-1, 1)), m.x >= COSTERA.position.x)
 		var lado := (k * 3 + azar.randi() % 2) % 4
 		CamaraSeg.crear(self, centro(b) + Vector3(16.6, 0, -17.3).rotated(Vector3.UP, lado * PI / 2), lado * PI / 2 - PI / 4, (10.0 + Juego.dia * .5) * (0.55 if "inhibidor" in extra else 1.0))
 	if objetivo == null:
 		fijar_objetivo("Sigue a %s sin que te vean" % nombre, objetivo_npc)
 	UI.aviso("Lo encontrarás en " + barrio(objetivo_npc.global_position) + "." + patron)
+
+
+## Unas pocas patrullas repartidas: el objetivo no está en la ciudad.
+func _rondas_ciudad() -> void:
+	for k in 3 + Juego.dia:
+		var n := patrulla(ajustar(manzana(jugador.global_position) + Vector2i(azar.randi_range(-3, 3), azar.randi_range(-3, 3)), false), k * 3 + 2)
+		n.vigilar((15.0 + Juego.dia) * (0.78 if "ropa" in extra else 1.0), VISTA, 0.75 + Juego.dia * 0.1)
+		n.vel_carrera = 4.9 + Juego.dia * 0.15
+
+
+func _vuelta_laguna() -> Array[Vector3]:
+	var r: Array[Vector3] = []
+	for p: Vector2 in [Vector2(-362, 176), Vector2(-356, 196), Vector2(-364, 216), Vector2(-357, 196)]:
+		var c := celda_libre(Vector3(p.x, 0, p.y))
+		var q := Vector3(c.x + .5, 0, c.y + .5) * CELDA
+		q.y = suelo(q)
+		r.append(q)
+	return r
+
+
+func _acampada() -> void:
+	var c := Vector3(-353, 0, 186)
+	c.y = suelo(c)
+	var fuego := OmniLight3D.new()
+	fuego.light_color = Color(1, .5, .18)
+	fuego.light_energy = 5.0
+	fuego.omni_range = 11.0
+	fuego.position = c + Vector3(0, .8, 0)
+	add_child(fuego)
+	var brasas := MeshInstance3D.new()
+	var e := SphereMesh.new()
+	e.radius = .35
+	e.height = .3
+	e.material = Recursos.brillo(Color(1, .42, .1), 3.0)
+	brasas.mesh = e
+	brasas.position = c + Vector3(0, .08, 0)
+	add_child(brasas)
+	var a := celda_libre(c + Vector3(5, 0, -8))
+	var b := celda_libre(c + Vector3(6, 0, 10))
+	var pa := Vector3(a.x + .5, 0, a.y + .5) * CELDA
+	var pb := Vector3(b.x + .5, 0, b.y + .5) * CELDA
+	_escolta(pa, [pa, pb] as Array[Vector3], 551).pausa_ruta = 5.0
+
+
+## Duerme a bordo, fondeado. Se sube por la plataforma de popa.
+func _en_el_yate() -> void:
+	var b := Barco.botar(self, "yate", Vector3(362, 0, -118), PI / 2, Color(.1, .1, .12))
+	b.set_meta("cerrado", true)
+	b.set_physics_process(false)
+	objetivo_npc = Npc.crear(self, "traje", b.global_transform * Vector3(.9, 1.0, 4.6), 318)
+	objetivo_npc.fijo = true
+	objetivo_npc.quieto = true
+	objetivo_npc.rotation.y = b.rotation.y
+	objetivo_npc.vigilar(6.0, .7, .8)
+	var g := Npc.crear(self, "traje", b.global_transform * Vector3(-1.2, 1.0, 5.4), 552)
+	g.fijo = true
+	g.vigilar(20.0, .5, .7)
+	g.rotation.y = b.rotation.y + PI
+	_barrer(g, b.rotation.y + PI)
+	var sube := Punto.crear("Subir a bordo", 4.2, 0.0, Color(.5, .8, 1))
+	sube.position = b.global_transform * Vector3(0, 0, 9.6)
+	sube.en_coche = true
+	sube.prioridad = 3
+	sube.condicion = func() -> bool: return is_nan(jugador.piso) and jugador.carga == null
+	add_child(sube)
+	sube.usado.connect(func() -> void:
+		if jugador.coche:
+			jugador.coche.rapidez = 0.0
+			jugador.abandonar()
+		jugador.trasladar(b.global_transform * Vector3(0, 0, 7.1), 1.0, b.rotation.y)
+		UI.aviso("A bordo. El vigilante mira al mar por turnos: pasa por detrás."))
+	var baja := Punto.crear("Saltar al agua", 1.5, 0.0, Color.TRANSPARENT)
+	baja.position = b.global_transform * Vector3(0, 1.0, 7.5)
+	baja.prioridad = -1
+	baja.condicion = func() -> bool: return not is_nan(jugador.piso) and jugador.carga == null
+	add_child(baja)
+	baja.usado.connect(func() -> void: jugador.trasladar(b.global_transform * Vector3(0, -2, 10.6)))
+	var borda := Punto.crear("Echarlo por la borda, con lastre", 1.9, 4.0, Color.TRANSPARENT)
+	borda.position = b.global_transform * Vector3(0, 1.0, 7.3)
+	borda.prioridad = 4
+	borda.ilegal = true
+	borda.condicion = func() -> bool: return jugador.carga != null and not resuelto
+	borda.usado.connect(func() -> void: _verter("puerto"))
+	add_child(borda)
+	_presentir()
+	var q := Punto.crear("Atacar por la espalda", 1.9, 0.0, Color.TRANSPARENT)
+	q.ilegal = true
+	q.condicion = _por_la_espalda
+	objetivo_npc.add_child(q)
+	q.usado.connect(_matar.bind(q))
+	_rondas_ciudad()
+	if "lancha" not in Juego.barcos:
+		UI.aviso("Hay una lancha amarrada en el pantalán, junto al puente.")
+	fijar_objetivo("Llega al yate de %s por el agua" % nombre, b)
+
+
+## Gira la vista de un lado a otro de la cubierta.
+func _barrer(g: Npc, centro_g: float) -> void:
+	var t := 0.0
+	while is_instance_valid(g) and not g.muerto and g.ko <= 0.0:
+		await tick
+		if Juego.bloqueado or g.alerta > .05 or g.persigue:
+			continue
+		t += get_physics_process_delta_time()
+		g.rotation.y = centro_g + sin(t * .45) * 1.5
+
+
+var _mapa_hasta := 0.0
+
+
+## Durante un rato el mapa enseña media ciudad y quién la vigila.
+func mapa_abierto(seg: float) -> void:
+	UI.minimapa.alcance = 190.0
+	await get_tree().create_timer(seg, false).timeout
+	if is_inside_tree() and dentro == null:
+		UI.minimapa.alcance = UI.minimapa.ALCANCE
+
+
+func agresion(n: Npc) -> void:
+	super(n)
+	dar_alarma(n.global_position, 22.0, 2)
 
 
 ## La policía aprende: si repites sitio para los cuerpos, allí te espera gente.
@@ -592,7 +737,7 @@ func _cabina(p: Vector3, texto: String) -> Punto:
 func _cabinas(m: Vector2i) -> void:
 	var usadas: Array[Vector2i] = []
 	for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
-		var b := Vector2i(clampi(m.x + d.x, 0, 8), clampi(m.y + d.y, 0, 8))
+		var b := ajustar(m + d, m.x >= COSTERA.position.x)
 		if b in usadas or b in PARQUE or b in [PUERTO, BOSQUE, OBRA, CASA]:
 			continue
 		usadas.append(b)
@@ -633,6 +778,8 @@ func _sala_de_pruebas() -> void:
 
 
 func _por_la_espalda() -> bool:
+	if not muerto and objetivo_npc.ko > 0.0:      # en el suelo no hay espalda que buscar
+		return jugador.carga == null
 	if muerto or jugador.carga or (encerrado and not objetivo_npc.huye):
 		return false
 	var d := (jugador.global_position - objetivo_npc.global_position).normalized()
@@ -722,10 +869,16 @@ func _junto_al_cuerpo() -> Array:
 	return [cadera, lado]
 
 
+func cuerpo_al_mar(_c: Coche) -> void:
+	if not resuelto:
+		_verter("puerto")
+
+
 func _verter(donde: String) -> void:
 	resuelto = true
 	Juego.habitos[donde] = int(Juego.habitos.get(donde, 0)) + 1
-	jugador.quitar_carga()
+	if jugador.carga:
+		jugador.quitar_carga()
 	for c: Coche in get_tree().get_nodes_in_group("coches"):
 		c.cuerpo = null
 	objetivo_npc.queue_free()
@@ -783,6 +936,8 @@ func _hallar() -> void:
 
 
 func puede_subir(c: Coche) -> bool:
+	if c.has_meta("cerrado"):
+		return false
 	if c == coche_objetivo and encerrado:
 		UI.aviso("Está dentro, con el seguro echado.")
 		return false

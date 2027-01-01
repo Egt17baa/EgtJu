@@ -8,15 +8,17 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 PH, HOR, J = sys.argv[1:4]; QUE = [q for q in sys.argv[4:] if "=" not in q] or ["texturas", "atlas", "follaje", "clima", "objetos", "herramientas", "cielos"]
 T = J + "/texturas"
+SOLO = sys.argv[5].split("=")[1].split(",") if len(sys.argv) > 5 and sys.argv[5].startswith("solo=") else None
 # nombre en el juego: (Poly Haven, metros que cubre)
 DOS_K = ("asfalto", "losa", "ladrillo", "ladrillo2", "revoco", "hormigon", "asfalto2")     # lo que se ve de cerca, a 2048
-FOTOS = {"asfalto": ("asphalt_04", 4.04), "losa": ("concrete_pavement", 1.8), "ladrillo": ("red_brick_03", 1.0), "ladrillo2": ("factory_brick", 1.5), "revoco": ("painted_plaster_wall", 2.0), "hormigon": ("concrete_wall_008", 2.71),
-         "hierba": ("leafy_grass", 2.0), "tierra": ("brown_mud_02", 1.3), "corteza": ("bark_brown_02", 1.0), "teja": ("clay_roof_tiles_02", 2.5), "madera": ("wood_planks", 1.5), "chapa": ("box_profile_metal_sheet", 2.0), "azotea": ("concrete_floor_worn_001", 3.0)}
+FOTOS = {"roca": ("cliff_side", 4.5), "hojarasca": ("forrest_ground_01", 2.0), "cantos": ("dry_river_pebbles", 2.0), "asfalto": ("asphalt_04", 4.04), "losa": ("concrete_pavement", 1.8), "ladrillo": ("red_brick_03", 1.0), "ladrillo2": ("factory_brick", 1.5), "revoco": ("painted_plaster_wall", 2.0), "hormigon": ("concrete_wall_008", 2.71),
+         "hierba": ("leafy_grass", 2.0), "tierra": ("brown_mud_02", 1.3), "corteza": ("bark_brown_02", 1.0), "teja": ("clay_roof_tiles_02", 2.5), "madera": ("wood_planks", 1.5), "chapa": ("box_profile_metal_sheet", 2.0), "azotea": ("concrete_floor_worn_001", 3.0), "arena": ("sand_01", 1.5), "tarima": ("wood_floor", 1.7), "baldosa": ("floor_tiles_06", 3.0)}
 
 
 def texturas():
     medias = {}
     for n, (p, m) in FOTOS.items():
+        if SOLO and n not in SOLO: continue
         fuente = f"{PH}/../2k/{p}" if n in DOS_K else f"{PH}/{p}"
         a = Image.open(f"{fuente}/Diffuse.jpg").convert("RGB"); a.save(f"{T}/{n}_c.jpg", quality=90)
         Image.open(f"{fuente}/nor_gl.jpg").convert("RGB").save(f"{T}/{n}_n.jpg", quality=92)
@@ -74,8 +76,16 @@ def clima():
 
 OBJ = {"hidrante": ("fire_hydrant", 1400), "papelera": ("metal_trash_can", 900), "armario": ("utility_box_02", 700), "basura": ("trashbag", 500), "alcantarilla": ("water_manhole_cover", 300),
        "banco": ("painted_wooden_bench", 630), "terraza": ("outdoor_table_chair_set_01", 3600), "jardinera": ("planter_box_02", 1400), "barrera": ("concrete_road_barrier_02", 900), "pizarra": ("standing_chalkboard_01", 1200),
-       "carton": ("cardboard_box_01", 700), "fruta": ("plastic_crate_02", 1200)}
-SOLO = sys.argv[5].split("=")[1].split(",") if len(sys.argv) > 5 and sys.argv[5].startswith("solo=") else None
+       "carton": ("cardboard_box_01", 700), "fruta": ("plastic_crate_02", 1200),
+       # comercios, pisos y mar
+       "estante": ("steel_frame_shelves_01", 900), "expositor": ("wooden_display_shelves_01", 1100), "caja_cobro": ("CashRegister_01", 2200), "taburete": ("bar_chair_round_01", 900), "mesa": ("round_wooden_table_01", 800), "silla": ("dining_chair_02", 900),
+       "sofa": ("sofa_02", 2200), "tele": ("television_02", 700), "mesita": ("modern_coffee_table_01", 500), "maceta": ("potted_plant_04", 3500), "butaca": ("modern_arm_chair_01", 1800), "libreria": ("wooden_bookshelf_worn", 900),
+       "latas": ("russian_food_cans_01", 1800), "botellas": ("wine_bottles_01", 1600), "cafetera": ("CoffeeCart_01", 5000), "cofre_taller": ("metal_tool_chest", 2200), "cuadro_pared": ("hanging_picture_frame_01", 300), "conservas": ("long_life_food", 1200),
+       "merendero": ("wooden_picnic_table", 900), "lampara": ("hanging_industrial_lamp", 1000), "lampara_casa": ("modern_ceiling_lamp_01", 1200), "salvavidas": ("lifebuoy", 900), "chaleco": ("life_jacket", 1600), "boya": ("ocean_buoy", 1600),
+       "rocas": ("coast_rocks_01", 2600), "tronco_caido": ("dead_tree_trunk", 900), "prismaticos": ("vintage_binocular", 1600)}
+ESCALA = {"estante": .1, "rocas": .16}     # estos vienen a otra escala
+
+
 def objetos():
     import bpy
     from mathutils import Matrix
@@ -89,6 +99,7 @@ def objetos():
         bpy.context.view_layer.objects.active = o[0]
         if len(o) > 1: bpy.ops.object.join()
         o = o[0]; o.data.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix(); o.name = n
+        if n in ESCALA: o.data.transform(Matrix.Scale(ESCALA[n], 4))
         t = len(o.data.polygons); m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, caras / t); bpy.ops.object.modifier_apply(modifier="d")
         v = [q.co for q in o.data.vertices]; cx, cy = (min(q.x for q in v) + max(q.x for q in v)) / 2, (min(q.y for q in v) + max(q.y for q in v)) / 2; o.data.transform(Matrix.Translation((-cx, -cy, -min(q.z for q in v))))
         for s in o.material_slots:

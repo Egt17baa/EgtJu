@@ -28,6 +28,17 @@ var _neutro := false
 var _mirado := 0.0
 var paso := 0.0
 var soltado := true
+var piso := NAN                ## Altura fija cuando está dentro de un edificio o en una azotea.
+var nada := false              ## En el agua, sin hacer pie.
+var _hondo := 0.0
+var _brazada := 0.0
+var salud := 1.0
+var brio := 0.0                 ## Segundos que dura el café.
+var cubierto := false
+var _t_golpe := 0.0
+var _t_herido := 9.0
+var _combo := 0
+var _pega_a: Npc
 
 
 static func crear(n: Nivel, ropa: String, pos: Vector3, giro := 0.0) -> Jugador:
@@ -36,7 +47,7 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, giro := 0.0) -> Jugador:
 	j.position = pos
 	j.guinada = giro
 	j.collision_layer = 4
-	j.collision_mask = 1 | 2 | 8
+	j.collision_mask = 1 | 2 | 8 | 16
 	j.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var c := CapsuleShape3D.new()
 	c.radius = 0.32
@@ -50,7 +61,7 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, giro := 0.0) -> Jugador:
 	var esf := SphereShape3D.new()
 	esf.radius = 0.25
 	j.brazo.shape = esf
-	j.brazo.collision_mask = 1
+	j.brazo.collision_mask = 1 | 128
 	j.brazo.spring_length = 4.3
 	j.brazo.top_level = true
 	j.brazo.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -61,6 +72,53 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, giro := 0.0) -> Jugador:
 	n.add_child(j)
 	j.camara.make_current()
 	return j
+
+
+## Lo lleva a otro sitio de golpe: escaleras, ascensores, el borde del muelle.
+func trasladar(p: Vector3, altura := NAN, giro := NAN) -> void:
+	dejar_trabajo()
+	piso = altura
+	nada = false
+	velocity = Vector3.ZERO
+	global_position = Vector3(p.x, altura if not is_nan(altura) else p.y, p.z)
+	global_position.y = altura if not is_nan(altura) else nivel.suelo(global_position)
+	if global_position.y < -1.05 and is_nan(altura):
+		nada = true
+		global_position.y = -1.3
+	if not is_nan(giro):
+		guinada = giro
+		figura.rotation.y = giro
+	figura.position.y = 0.0
+	reset_physics_interpolation()
+	brazo.global_position = global_position + Vector3(0, 1.5, 0)
+
+
+## Al suelo que toca: la calle, la cuesta del puente, la arena o el agua.
+func _asentar(dt: float) -> void:
+	if not is_nan(piso):
+		position.y = piso
+		return
+	var s := nivel.suelo(global_position)
+	if s > -1.05:
+		if nada:
+			nada = false
+			Sonido.tocar("splash", -8.0)
+		position.y = s
+		return
+	if not nada:
+		nada = true
+		agachado = false
+		Sonido.tocar("splash", -2.0)
+		if carga:
+			soltar_cuerpo()
+	position.y = lerpf(position.y, -1.3 + sin(Time.get_ticks_msec() * .0016) * .05, minf(dt * 5.0, 1.0))
+
+
+## Por un cortado no se sube ni se baja andando: resbala de lado.
+func _frenar_cuesta() -> void:
+	if global_position.x > -256.0 or not is_nan(piso) or velocity.length() < .05:
+		return
+	velocity = nivel.ladera(global_position, velocity, .55, 1.15)
 
 
 func entrada() -> Vector2:
@@ -96,7 +154,7 @@ func _process(dt: float) -> void:
 		var base := figura.global_rotation.y
 		guinada = lerp_angle(guinada, base + (.95 if angle_difference(base, guinada) > 0.0 else -.95), minf(dt * 1.5, 1.0))
 		cabeceo = lerpf(cabeceo, -.34, minf(dt * 1.5, 1.0))
-	brazo.spring_length = lerpf(brazo.spring_length, 7.5 if coche else (3.3 if cerca else 4.3), minf(dt * (2.0 if cerca else 4.0), 1.0))
+	brazo.spring_length = lerpf(brazo.spring_length, coche.camara_lejos if coche else (3.3 if cerca else 4.3), minf(dt * (2.0 if cerca else 4.0), 1.0))
 
 
 ## El punto puede desaparecer a mitad de trabajo (un testigo que cuelga, un nivel que se cierra).
@@ -126,13 +184,17 @@ func _physics_process(dt: float) -> void:
 			_subir_cercano()
 	if coche:
 		global_position = coche.global_position
+		coche.sentar(figura)
+		if figura.visible:
+			figura.animar(dt, 0.0)
 	else:
 		_andar(dt)
 	_interactuar(dt)
 
 
 func _andar(dt: float) -> void:
-	if Input.is_action_just_pressed("agachar"):
+	_pelear(dt)
+	if Input.is_action_just_pressed("agachar") and not cubierto:
 		if carga:
 			if trabajo:
 				dejar_trabajo()
@@ -152,7 +214,8 @@ func _andar(dt: float) -> void:
 	var despacio := camina or e.length() < .55
 	if corre:
 		agachado = false
-	aguante = clampf(aguante + (-dt / 9.0 if corre else dt / (3.5 if e.length() < .2 else (5.0 if despacio else 8.0))), 0.0, 1.0)
+	brio = maxf(brio - dt, 0.0)
+	aguante = clampf(aguante + (0.0 if corre and brio > 0.0 else -dt / 9.0 if corre else dt / (3.5 if e.length() < .2 else (5.0 if despacio else 8.0))), 0.0, 1.0)
 	if aguante <= 0.0:
 		agotado = true
 		Juego.correr_fijo = false
@@ -163,21 +226,103 @@ func _andar(dt: float) -> void:
 		dir = dir.normalized()
 	if carga:
 		v = 2.3
+	if cubierto or _t_golpe > .1:
+		v *= .45
+	if nada:
+		v = 3.0 if corre else 1.7
+	elif position.y < -.45:      # con el agua por las rodillas o la cintura
+		v *= lerpf(.8, .4, clampf((-position.y - .45) / .6, 0.0, 1.0))
 	ruido = 0.0 if e.length() < .2 or agachado else (6.0 if corre else (0.0 if despacio else 2.4))
 	velocity = _colocarse(dt) if trabajo else velocity.move_toward(dir * v, dt * 34.0)
+	_frenar_cuesta()
 	move_and_slide()
-	position.y = 0.0
+	_asentar(dt)
 	var r := velocity.length()
 	if r > 0.3 and trabajo == null:
 		figura.rotation.y = lerp_angle(figura.rotation.y, atan2(-velocity.x, -velocity.z), minf(dt * 11.0, 1.0))
 		paso += r * dt
 		if paso > (2.1 if corre else (.78 if despacio and not agachado else 1.4)):
 			paso = 0.0
-			Sonido.tocar("paso", -20.0 if agachado else (-6.0 if corre else (-17.0 if despacio else -12.0)), randf_range(0.85, 1.15))
-	figura.position.y = move_toward(figura.position.y, nivel.altura(global_position), dt * .6)
+			Sonido.tocar("brazada" if nada else ("chapoteo" if position.y < -.1 and is_nan(piso) else "paso"), -20.0 if agachado else (-6.0 if corre else (-17.0 if despacio else -12.0)), randf_range(0.85, 1.15))
+	figura.position.y = move_toward(figura.position.y, nivel.altura(global_position) if is_nan(piso) and not nada else 0.0, dt * .6)
+	_hondo = move_toward(_hondo, 1.0 if nada else 0.0, dt * 2.5)
+	figura.nado = _hondo
 	figura.agachado = move_toward(figura.agachado, 1.0 if agachado and trabajo == null else 0.0, dt * 5.0)
 	figura.cargando = carga != null
 	figura.animar(dt, r)
+
+
+## Rival con ganas de pelea al alcance de la vista.
+func rival() -> Npc:
+	var r: Npc = null
+	for n: Npc in get_tree().get_nodes_in_group("pelean"):
+		if n.global_position.distance_to(global_position) < 7.0 and (r == null or n.global_position.distance_to(global_position) < r.global_position.distance_to(global_position)):
+			r = n
+	return r
+
+
+func _pelear(dt: float) -> void:
+	_t_golpe = maxf(_t_golpe - dt, 0.0)
+	_t_herido += dt
+	if _t_herido > 7.0 and salud < 1.0:
+		salud = minf(1.0, salud + dt / 40.0)
+	var r := rival()
+	cubierto = r != null and Input.is_action_pressed("agachar") and carga == null and not nada and trabajo == null
+	if r:
+		agachado = false
+	figura.guardia = move_toward(figura.guardia, (1.0 if cubierto else .7) if r or _t_golpe > 0.0 else 0.0, dt * 5.0)
+	if carga or nada or trabajo:
+		return
+	if r and _t_golpe <= 0.0 and velocity.length() < 2.5:
+		figura.rotation.y = lerp_angle(figura.rotation.y, atan2(global_position.x - r.global_position.x, global_position.z - r.global_position.z), minf(dt * 8.0, 1.0))
+	if Input.is_action_just_pressed("golpear") and _t_golpe <= .08 and not cubierto and aguante > .05:
+		_golpear()
+
+
+func _golpear() -> void:
+	var mejor: Npc = null
+	var dist := 1.9
+	var adelante := -figura.global_basis.z
+	for n: Npc in get_tree().get_nodes_in_group("npcs"):
+		var dif := n.global_position - global_position
+		if dif.length() < dist and not n.muerto and n.ko <= 0.0 and n.visible and (dif.length() < .6 or adelante.angle_to(Vector3(dif.x, 0, dif.z)) < 1.3):
+			mejor = n
+			dist = dif.length()
+	_combo = (_combo + 1) % 3 if _t_golpe > 0.0 or _t_herido < 2.0 or mejor else 0
+	_t_golpe = .44
+	aguante = maxf(aguante - .045, 0.0)
+	figura.pegar("R" if _combo % 2 else "L", _combo == 2)
+	_pega_a = mejor
+	if mejor:
+		figura.rotation.y = atan2(global_position.x - mejor.global_position.x, global_position.z - mejor.global_position.z)
+	get_tree().create_timer(.15, false, true).timeout.connect(_impactar.bind(mejor, _combo == 2))
+
+
+func _impactar(n: Npc, fuerte: bool) -> void:
+	if not is_instance_valid(n) or n.muerto or coche or n.global_position.distance_to(global_position) > 2.1:
+		Sonido.tocar("paso", -14.0, 1.7)
+		return
+	n.encajar(.34 if fuerte else .2, self)
+
+
+## Le dan un golpe.
+func encajar(d: float, de: Vector3) -> void:
+	if salud <= 0.0 or coche:
+		return
+	_t_herido = 0.0
+	dejar_trabajo()
+	if cubierto:
+		d *= .15
+		aguante = maxf(aguante - .12, 0.0)
+		Sonido.tocar("bloqueo", -6.0, randf_range(.9, 1.1))
+	else:
+		Sonido.tocar("punetazo", -2.0, randf_range(.85, 1.0))
+		figura.impacto = 1.0
+		velocity = (global_position - de).slide(Vector3.UP).normalized() * 3.0
+		UI.sacudir()
+	salud = maxf(salud - d, 0.0)
+	if salud <= 0.0:
+		nivel.noqueado()
 
 
 func _interactuar(dt: float) -> void:
@@ -189,7 +334,7 @@ func _interactuar(dt: float) -> void:
 	var rango := -99
 	for q: Punto in get_tree().get_nodes_in_group("puntos"):
 		var d := Vector2(q.global_position.x - global_position.x, q.global_position.z - global_position.z).length()
-		if d < q.radio * (1.6 if coche else 1.0) and (q.prioridad > rango or (q.prioridad == rango and d < dist)) and q.disponible(self):
+		if d < q.radio * (1.6 if coche else 1.0) and absf(q.global_position.y - global_position.y) < 3.6 and (q.prioridad > rango or (q.prioridad == rango and d < dist)) and q.disponible(self):
 			mejor = q
 			rango = q.prioridad
 			dist = d
@@ -255,7 +400,7 @@ func _colocarse(dt: float) -> Vector3:
 	if (falta.length() < .04 and absf(angle_difference(figura.rotation.y, rumbo)) < .06) or _t_coloca > _limite:
 		_colocado = true
 		if s.size() > 2 and falta.length() > .1 and nivel.libre(meta):      # algo cortaba el paso: el gesto solo cuadra en su sitio
-			global_position = Vector3(meta.x, 0, meta.z)
+			global_position = Vector3(meta.x, global_position.y, meta.z)
 			reset_physics_interpolation()
 		figura.rotation.y = rumbo
 		_abrir_gesto()
@@ -335,9 +480,9 @@ func dejar_trabajo() -> void:
 
 func coche_cercano() -> Coche:
 	var mejor: Coche = null
-	var dist := 3.6
+	var dist := 1.0
 	for c: Coche in get_tree().get_nodes_in_group("coches"):
-		var d := c.global_position.distance_to(global_position)
+		var d := c.global_position.distance_to(global_position) / c.alcance
 		if d < dist and not c.persigue and c.conductor == null and absf(c.rapidez) < 5.0 and c.visible:
 			mejor = c
 			dist = d
@@ -365,18 +510,27 @@ func bajar() -> void:
 	if coche == null or absf(coche.rapidez) > 6.0:
 		return
 	var c := coche
-	for l: Vector3 in [Vector3(-1.7, 0, 0), Vector3(1.7, 0, 0), Vector3(0, 0, 3.2), Vector3(0, 0, -3.2)]:
-		var p := c.global_transform * l
-		if nivel.libre(p):
-			c.soltar()
-			coche = null
-			global_position = Vector3(p.x, 0, p.z)
-			velocity = Vector3.ZERO
-			reset_physics_interpolation()
-			forma.disabled = false
-			figura.visible = true
-			return
-	UI.aviso("Aquí no puedes abrir la puerta.")
+	var p := c.salida()
+	if p == Vector3.INF:
+		UI.aviso("Aquí no puedes abrir la puerta.")
+		return
+	c.soltar()
+	coche = null
+	velocity = Vector3.ZERO
+	forma.disabled = false
+	figura.visible = true
+	trasladar(p)
+
+
+## Deja el vehículo sin buscar por dónde salir: lo siguiente es recolocarlo.
+func abandonar() -> void:
+	if coche == null:
+		return
+	coche.soltar()
+	coche = null
+	velocity = Vector3.ZERO
+	forma.disabled = false
+	figura.visible = true
 
 
 func coger(n: Npc) -> void:

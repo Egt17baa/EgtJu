@@ -31,6 +31,8 @@ var confianza := {}            ## Barrio -> de -3 a 5: lo que se fían de ti los
 var soplos: Array = []         ## Expedientes de los que un vecino te ha contado algo.
 var habitos := {}              ## Dónde te deshaces de los cuerpos: la policía lo estudia.
 var servicios: Array = []      ## Servicios de día ya hechos, para no repetir.
+var mochila: Array = []       ## Comprado de día para usarlo esta noche.
+var barcos: Array = []        ## Tipos de barco en propiedad.
 var servicio_forzado := ""      ## Solo pruebas.
 
 var bloqueado := false         ## Diálogos y menús congelan el mundo.
@@ -43,12 +45,13 @@ var persistir := true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_preparar_raton.call_deferred()
 	sensibilidad = clampf(ajuste("sensibilidad", 1.0), .3, 2.5)
 	var t := {
 		"adelante": [KEY_W, KEY_UP], "atras": [KEY_S, KEY_DOWN], "izquierda": [KEY_A, KEY_LEFT], "derecha": [KEY_D, KEY_RIGHT],
-		"accion": [KEY_E], "coche": [KEY_F], "agachar": [KEY_C, KEY_CTRL], "correr": [KEY_SHIFT], "ritmo": [KEY_X, KEY_CAPSLOCK], "pausa": [KEY_ESCAPE],
+		"accion": [KEY_E], "coche": [KEY_F], "agachar": [KEY_C, KEY_CTRL], "correr": [KEY_SHIFT], "ritmo": [KEY_X, KEY_CAPSLOCK], "golpear": [KEY_Q], "pausa": [KEY_ESCAPE],
 	}
-	var mando := {"accion": JOY_BUTTON_X, "coche": JOY_BUTTON_Y, "agachar": JOY_BUTTON_B, "correr": JOY_BUTTON_LEFT_SHOULDER, "ritmo": JOY_BUTTON_LEFT_STICK, "pausa": JOY_BUTTON_START}
+	var mando := {"accion": JOY_BUTTON_X, "coche": JOY_BUTTON_Y, "agachar": JOY_BUTTON_B, "correr": JOY_BUTTON_LEFT_SHOULDER, "ritmo": JOY_BUTTON_LEFT_STICK, "golpear": JOY_BUTTON_RIGHT_SHOULDER, "pausa": JOY_BUTTON_START}
 	var ejes := {"adelante": [JOY_AXIS_LEFT_Y, -1.0], "atras": [JOY_AXIS_LEFT_Y, 1.0], "izquierda": [JOY_AXIS_LEFT_X, -1.0], "derecha": [JOY_AXIS_LEFT_X, 1.0]}
 	for a in t:
 		InputMap.add_action(a, 0.2)
@@ -67,6 +70,13 @@ func _ready() -> void:
 			InputMap.action_add_event(a, j)
 
 
+func _preparar_raton() -> void:
+	var clic := InputEventMouseButton.new()
+	clic.button_index = MOUSE_BUTTON_LEFT
+	clic.device = 0      # el clic que Android fabrica a partir de un dedo lleva otro número y no cuenta
+	InputMap.action_add_event("golpear", clic)
+
+
 func nueva() -> void:
 	dia = 1
 	vidas = 3
@@ -81,6 +91,8 @@ func nueva() -> void:
 	confianza = {}
 	soplos = []
 	habitos = {}
+	mochila = []
+	barcos = []
 	ultimo_barrio = ""
 	ir("dia")
 
@@ -205,7 +217,7 @@ func guardar() -> void:
 	f.store_string(JSON.stringify({
 		"version": 1, "fase": fase_guardada, "dia": dia, "vidas": vidas, "dinero": dinero, "victimas": victimas, "pruebas": pruebas,
 		"pistas": pistas, "ruta": ruta, "zona_prision": zona_prision, "traidores_muertos": traidores_muertos, "ultimo_barrio": ultimo_barrio, "servicios": servicios,
-		"confianza": confianza, "soplos": soplos, "habitos": habitos,
+		"confianza": confianza, "soplos": soplos, "habitos": habitos, "mochila": mochila, "barcos": barcos,
 	}))
 	f.close()
 	DirAccess.rename_absolute(ARCHIVO + ".tmp", ARCHIVO)
@@ -288,6 +300,16 @@ func continuar() -> bool:
 		for k in d.habitos:
 			if str(k) in ["puerto", "pinar", "obra"]:
 				habitos[str(k)] = clampi(int(d.habitos[k]), 0, 99)
+	mochila = []
+	if d.get("mochila") is Array:
+		for x in d.mochila:
+			if str(x) in ["ropa", "inhibidor", "limpieza"]:
+				mochila.append(str(x))
+	barcos = []
+	if d.get("barcos") is Array:
+		for x in d.barcos:
+			if str(x) in Barco.TIPOS and str(x) not in barcos:
+				barcos.append(str(x))
 	ir(d.fase)
 	return true
 

@@ -16,6 +16,7 @@ var lb_objetivo := Label.new()
 var lb_accion := Label.new()
 var pr_accion := ProgressBar.new()
 var pr_aguante := ProgressBar.new()
+var pr_salud := ProgressBar.new()
 var lb_aviso := Label.new()
 var marca := Label.new()
 var vineta := ColorRect.new()
@@ -58,7 +59,7 @@ func _ready() -> void:
 	vineta.set_anchors_preset(Control.PRESET_FULL_RECT)
 	vineta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s := Shader.new()
-	s.code = "shader_type canvas_item; uniform float a = 0.0; void fragment(){ float d = distance(UV, vec2(0.5)); COLOR = vec4(0.55,0.0,0.0, smoothstep(0.38,0.8,d) * a); }"
+	s.code = "shader_type canvas_item; uniform float a = 0.0; uniform float golpe = 0.0; void fragment(){ float d = distance(UV, vec2(0.5)); COLOR = vec4(0.55,0.0,0.0, smoothstep(0.38,0.8,d) * a + smoothstep(0.2,0.75,d) * golpe * 0.8); }"
 	var sm := ShaderMaterial.new()
 	sm.shader = s
 	vineta.material = sm
@@ -95,7 +96,7 @@ func _ready() -> void:
 	lb_aviso.modulate = AMBAR
 	lb_accion.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_centrar(lb_accion, -150, 20)
-	for q in [[pr_accion, -112, 220, AMBAR], [pr_aguante, -24, 180, Color(.75, .85, 1)]]:
+	for q in [[pr_accion, -112, 220, AMBAR], [pr_aguante, -24, 180, Color(.75, .85, 1)], [pr_salud, -40, 180, Color(.85, .2, .18)]]:
 		var b: ProgressBar = q[0]
 		_barra(b, q[3])
 		b.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -288,6 +289,88 @@ func decir(quien: String, texto: String, voz: Array = [texto]) -> void:
 	Juego.bloqueado = false
 
 
+var _golpe := 0.0
+
+
+## Golpe recibido: la imagen da un tirón.
+func sacudir() -> void:
+	var n: Nivel = minimapa.nivel
+	if automatico or not is_instance_valid(n) or n.jugador == null:
+		return
+	var c := n.jugador.camara
+	var t := c.create_tween()
+	for k in 4:
+		t.tween_property(c, "h_offset", (.09 if k % 2 else -.09) * (1.0 - k * .25), .035)
+	t.tween_property(c, "h_offset", 0.0, .05)
+	_golpe = 1.0
+
+
+## Pide una frase escrita. Vacío si se cancela.
+func preguntar(titulo: String, detalle := "") -> String:
+	if automatico:
+		await get_tree().process_frame
+		return ""
+	Juego.bloqueado = true
+	en_menu = true
+	for h in menu_caja.get_children():
+		h.free()
+	var l := Label.new()
+	l.text = titulo
+	l.add_theme_font_size_override("font_size", 23)
+	l.modulate = AMBAR
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	menu_caja.add_child(l)
+	if detalle != "":
+		var d := Label.new()
+		d.text = detalle
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		menu_caja.add_child(d)
+	var t := LineEdit.new()
+	t.placeholder_text = "Escribe lo que le dices…"
+	t.max_length = 200
+	t.custom_minimum_size = Vector2(590, 56)
+	menu_caja.add_child(t)
+	var fila := HBoxContainer.new()
+	menu_caja.add_child(fila)
+	for q: Array in [["Decirlo", 1], ["Despedirse", 0]]:
+		var b := Button.new()
+		b.text = q[0]
+		b.custom_minimum_size = Vector2(290, 52)
+		b.pressed.connect(func() -> void: elegido.emit.call_deferred(q[1]))
+		fila.add_child(b)
+	t.text_submitted.connect(func(_x: String) -> void: elegido.emit.call_deferred(1))
+	menu.visible = true
+	# el teclado del móvil tapa media pantalla: el cuadro sube
+	menu_marco.offset_bottom = -raiz.size.y * .46 if es_tactil else 0.0
+	t.grab_focus.call_deferred()
+	var r: int = await elegido
+	var texto := t.text.strip_edges()
+	menu.visible = false
+	menu_marco.offset_bottom = 0.0
+	en_menu = false
+	Juego.bloqueado = false
+	return texto if r == 1 else ""
+
+
+## Texto que va apareciendo según se piensa. Se cierra con [method decir] o [method callar_vivo].
+func vivo(quien: String, texto: String) -> void:
+	if automatico:
+		return
+	Juego.bloqueado = true
+	panel.visible = true
+	lb_nombre.text = quien
+	lb_nombre.visible = true
+	lb_texto.text = texto if texto != "" else "…"
+	lb_texto.visible_ratio = 1.0
+
+
+func callar_vivo() -> void:
+	if automatico:
+		return
+	panel.visible = false
+	Juego.bloqueado = false
+
+
 func conversar(lineas: Array) -> void:
 	for l in lineas:
 		if l.size() > 2:
@@ -433,7 +516,7 @@ func alternar_pausa() -> void:
 	Ajustes.poner(v, true)
 	if not es_tactil:
 		var c := Label.new()
-		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo · X caminar o trotar · Mayús correr · Esc pausa"
+		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo o cubrirse · Q o clic golpear · X caminar o trotar · Mayús correr · Esc pausa"
 		c.modulate = Color(1, 1, 1, .65)
 		v.add_child(c)
 	for q in [["Seguir", alternar_pausa], ["Salir al título", func() -> void:
@@ -492,15 +575,20 @@ func _process(dt: float) -> void:
 		hint = "SIGILO: soltar el cuerpo" if es_tactil else "[C] Soltar el cuerpo"
 	var c := j.coche_cercano() if j.coche == null and j.carga == null else null
 	tactil.con_coche = c != null or j.coche != null
+	tactil.en_barco = (c if c else j.coche) is Barco
 	if not es_tactil and c and hint == "":
-		hint = "[F] " + ("Subir al coche" if not c.con_gente() else ("Robar el coche" if n.noche else "Requisar el coche"))
+		hint = "[F] " + ("Subir a bordo" if c is Barco else "Subir al coche" if not c.con_gente() else ("Robar el coche" if n.noche else "Requisar el coche"))
 	lb_accion.text = hint if jugando else ""
 	pr_accion.visible = j.progreso > 0.0
 	pr_accion.value = j.progreso
 	pr_aguante.visible = j.aguante < 0.99
 	pr_aguante.value = j.aguante
+	pr_salud.visible = j.salud < .99 or j.rival() != null
+	pr_salud.value = j.salud
 	var al := n.alerta_maxima()
 	vineta.material.set_shader_parameter("a", al * .85)
+	_golpe = move_toward(_golpe, 0.0, dt * 2.5)
+	vineta.material.set_shader_parameter("golpe", _golpe)
 	Sonido.tension(al if not Juego.bloqueado else 0.0)
 	var o := n.posicion_objetivo()
 	marca.visible = o != Vector3.INF and jugando
