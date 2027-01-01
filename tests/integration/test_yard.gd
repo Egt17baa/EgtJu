@@ -274,3 +274,23 @@ func test_both_doors_are_always_open() -> void:
 			check((_session.arena as Level).can_reach(Vector2(mark.position.x, mark.position.z)), "%s: it can be walked to" % title)
 		await _cross()
 	await _teardown()
+
+
+## As the crew of the hangar.
+func test_its_life_is_slower_in_the_comfort_mode() -> void:
+	var was: SettingsData = Settings.data
+	var gone: Array[Array] = []
+	for is_calm: bool in [false, true] as Array[bool]:
+		Settings.data = SettingsData.new()
+		Settings.data.comfort = is_calm
+		var life: YardLife = YardLife.new()
+		tree.root.add_child(life)
+		life.set_process(false)
+		var from: float = ((life.get("_robots") as Array)[0] as YardLife.Robot).along
+		for i: int in 30:
+			life._process(1.0 / 30.0)
+		gone.append([life.get("_time"), life.get("_clock"), ((life.get("_robots") as Array)[0] as YardLife.Robot).along - from])
+		life.free()
+	Settings.data = was
+	for i: int in 3:
+		check_near(gone[1][i], gone[0][i] * HangarCrew.CALM_PACE, 0.001, ["the fish", "the water", "the gardeners"][i])
