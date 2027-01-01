@@ -199,8 +199,8 @@ def _resource(kind, external, sub, lines):
     return "\n".join(head + [""] + sub + ["[resource]"] + lines) + "\n"
 
 
-def save_room_material(surface, files, target, floor):
-    """A material of a level, lit by the bake. files: the res:// path of each texture."""
+def save_room_material(surface, files, target, floor, paints=None):
+    """A material of a level, lit by the bake. files: the res:// path of each texture. paints: the colors that its vertices choose from."""
     external = [("Shader", FLOOR_SHADER if floor else ROOM_SHADER, "0")]
     lines = [f'resource_name = "{target.stem}"', 'shader = ExtResource("0")']
     for index, (kind, path) in enumerate(sorted(files.items()), 1):
@@ -215,6 +215,8 @@ def save_room_material(surface, files, target, floor):
         lines.append(f"shader_parameter/far_blur = {surface.far_blur}")
     if surface.mirror != 1.0:
         lines.append(f"shader_parameter/mirror = {surface.mirror}")
+    if paints:
+        lines.append("shader_parameter/paints = PackedVector3Array(%s)" % ", ".join(f"{value:g}" for color in paints for value in color))
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(_resource("ShaderMaterial", external, [], lines))
 

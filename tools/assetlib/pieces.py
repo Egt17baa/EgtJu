@@ -9,6 +9,9 @@ FLOOR = "@floor"
 BACKING = "@backing"
 #: Before the name of something that the game moves or hides: it goes to a node of its own, "paint_white@thing_door".
 THING = "@thing_"
+#: Before the color that the light of a part is given in the bake, so that things of many colors share a material: "street@tint_1,0.2,0.1",
+#: linear. See tinted().
+TINT = "@tint_"
 #: The lines of light of a level, that src/levels/neon.gdshader draws: a tube set into a dark channel. See ribbon().
 NEON = "neon"
 #: Where the disc of the black hole is, seen from the station (see src/levels/space_sky.gd), and its light.
@@ -21,6 +24,24 @@ KIT_MATERIALS = {"MI_Trim_02_Floor": "MI_Trim_02",
                  "MI_Trim_03_Dark": "MI_Trim_03", "MI_Trim_03_Cables_Blue": "MI_Trim_03_Cables",
                  "M_Black": "kit_black", "M_Light": "kit_light", "M_Glass": "kit_glass",
                  "M_Decal_Screen": "kit_screen", "M_LightFade_Red": "kit_light"}
+
+
+def tinted(parts, color):
+    """The same, of another color. color: what its texture is multiplied by, linear."""
+    for part in parts:
+        name, mark, thing = part.material.partition(THING)
+        part.material = name + TINT + ",".join("%.3f" % value for value in color) + mark + thing
+    return parts
+
+
+def tint_of(material):
+    found = material.partition(THING)[0].partition(TINT)[2]
+    return np.array([float(value) for value in found.split(",")]) if found else np.ones(3)
+
+
+def untinted(material):
+    name, mark, thing = material.partition(THING)
+    return name.partition(TINT)[0] + mark + thing
 
 
 def size_of(parts):

@@ -76,6 +76,18 @@ The light of a room is in the corners of its triangles, and three things show it
 - Between coils that are close, a lamp is seen from one corner and not from the next one: the paint looks dirty. `EVEN_LIGHT = True` in the
   layout of the room evens it out (`bake.even_out()`).
 
+## The plaza, the outside of the station and the beach
+
+Their pieces are `things/street.py`, `hull.py`, `cabin.py` and `vessels.py`, made in the same way. Besides:
+
+- **A piece can be of any color**: its coat is `plain`, and `houses.piece(title, matrix, color)` or `tinted()` says which. In a place with two
+  lights the color is not in the light of its vertices but chosen from up to 16 (`bake.pack()`), or the shade would leave it grey.
+- **`leaves.py OUT`** grows a picture of each plant. With `LEAVES_GROWN=OUT`, and without `assets/vortice/textures/leaves_albedo.webp`,
+  the next bake of a place puts them in the sheet, each one as light and as green as `village.py` says.
+- **`plaza_life.py` and `beach_life.py`** make what moves there: a mesh for each thing, whose `UV.x` says which part turns, for a shader.
+  Nothing grows nor lives on the rock: the story has no life out there, no air, and not one chair but those of the ring. See `beach_life.gd`.
+- **A lit window is a `pane()`**, two triangles in front of the rough model: what is behind it gets lost in the levels below.
+
 ## Times
 
 With 4 cores that are also doing other things; the robot has 390 solids, 60 parts and 480 000 faces.

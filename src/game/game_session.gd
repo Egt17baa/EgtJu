@@ -76,6 +76,9 @@ const SUPPLY_MASS: float = 30.0
 const SUPPLY_RADIUS: float = 11.0
 const SUPPLY_SECONDS: float = 0.7
 const SUPPLY_HEIGHT: float = 8.0
+## How far whoever is caught between solid things is taken, and how high nothing may be in between.
+const FREE_REACH: float = 8.0
+const FREE_EYE: float = 1.6
 
 @export var arena: Place
 @export var player: Player
@@ -161,6 +164,7 @@ func _ready() -> void:
 	vortex.launched.connect(_on_launched)
 	vortex.overloaded.connect(_on_overloaded)
 	player.collision_mask |= Enemy.LAYER_BULK
+	player.wedged.connect(_free_player)
 	for i: int in SHOTS:
 		var shot: Projectile = Projectile.new()
 		shot.vortex = vortex
@@ -459,6 +463,24 @@ func ground() -> WalkGrid:
 		for at: Vector3 in arena.high_places():
 			_ground.add_high(at)
 	return _ground
+
+
+## Of the free places where they fit now, the nearest one that is seen from where they are caught, or else the nearest.
+func _free_player() -> void:
+	if arena == null or not is_settled() or ground().is_empty():
+		return
+	var from: Vector3 = player.global_position
+	var near: Array[Vector3] = []
+	for place: Vector3 in ground().free_places + ground().high_places:
+		if place.distance_to(from) < FREE_REACH:
+			near.append(place)
+	near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(from) < b.distance_squared_to(from))
+	near = near.filter(player.fits)
+	for place: Vector3 in near:
+		if ground().sees(from + Vector3.UP * FREE_EYE, place + Vector3.UP * FREE_EYE):
+			player.come_out(place)
+			return
+	player.come_out(near[0] if not near.is_empty() else ground().nearest(from))
 
 
 ## What can be walked is another part of the place, from that point on: Vector3.INF for where the

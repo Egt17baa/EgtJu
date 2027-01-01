@@ -5,17 +5,17 @@ airlock; loose slabs lead from it to the rock, on one side, and back, on the oth
 textures of Poly Haven, and its stones are theirs too (see ground.py); the station is made as the hangar is."""
 import numpy as np
 
-from . import ground, hangar, mesh
+from . import ground, hangar, mesh, station
 from .bake import Emitters
 from .gltf import scaling, translation, turn
 from .outlines import faces, lathe, loft, prism, slab, tube
 from .pieces import DISC_LIGHT, FLOOR, THING, add_glowing, box_around, panel, placed
-from .ships import DARK, NEON, STEEL, WHITE, tipped
+from .ships import DARK, LAMP, NEON, STEEL, WHITE, tipped
 
 FLOOR_HALF = 64.0
 PANORAMA_EYE = (0.0, 3.0, 0.0)
 SAND, CRAG, AMBER = "regolith", "crag", "hull_amber"
-AMBER_PAINT, STEEL_PAINT = "paint_amber", "chair_tube"
+AMBER_PAINT, STEEL_PAINT, YELLOW, BLUE = "paint_amber", "chair_tube", "paint_yellow", "hull_blue"
 METRES = 7.0
 #: Where the black hole is seen from here. src/levels/beach.gd paints it there.
 HOLE = np.array([0.03, 0.25, -0.97]) / np.linalg.norm([0.03, 0.25, -0.97])
@@ -47,8 +47,7 @@ PAINTED = ((-12.5, 5.5, 3.4), (8.5, 12.0, 4.6), (13.0, -9.5, 2.2), (-6.0, -13.0,
            (19.0, 3.0, 1.5), (-14.0, 40.0, 2.3), (-41.0, 53.5, 2.8), (-20.0, 17.5, 1.4), (7.5, -20.5, 1.1), (-17.5, -46.0, 1.7))
 DUG = ((48.0, 16.0, 11.0), (30.0, 54.0, 9.0), (62.0, -34.0, 14.0), (36.0, -14.0, 4.0), (14.0, 40.0, 5.0), (90.0, 40.0, 20.0))
 #: The wall of the reactor: its middle and its radius, and the ring of the station over everything.
-DRUM, DRUM_RADIUS = (-88.0, -1.0), 26.0
-HALO, HALO_HEIGHT = 80.0, 66.0
+DRUM, DRUM_RADIUS, HALO_HEIGHT = (-88.0, -1.0), station.RADIUS, station.HALO_HEIGHT
 #: The front of the airlock.
 LOCK_X, LOCK_Z = -59.0, -1.0
 #: The bolts that hold the station: x, z, the turn, and the height of the wall that each cable goes to.
@@ -192,34 +191,23 @@ def _stones(library, rng):
 
 # --- The station -----------------------------------------------------------------------------------------------------
 
-def _around(profile, sides, middle, start, sweep):
-    """A wall that turns around an upright axis. profile: height, radius and the material of what goes on from there."""
-    angles = start + np.arange(sides + 1) / sides * sweep
-    rings = [[(middle[0] + r * np.cos(a), y, middle[1] + r * np.sin(a)) for y, r, _ in profile] for a in angles]
-    return loft(rings, [material for _, _, material in profile[:-1]] + [None], METRES)
-
-
-def _line(y, r):
-    """Of a profile: a channel with its line of light."""
-    return ((y - 0.24, r, DARK), (y - 0.16, r - 0.22, DARK), (y - 0.08, r - 0.22, NEON), (y + 0.08, r - 0.22, DARK), (y + 0.16, r - 0.22, DARK), (y + 0.24, r, WHITE))
-
-
 def _drum():
-    r = DRUM_RADIUS
-    profile = [(-46, r - 5, DARK), (-14, r - 1.5, DARK), (-3, r + 0.6, DARK), (-0.4, r + 0.6, WHITE), (-0.2, r, WHITE), *_line(8.4, r), (9.4, r, DARK), (9.9, r + 0.9, DARK),
-               (11.6, r + 0.9, DARK), (12.1, r - 0.6, "booth"), (14.2, r - 0.6, DARK), (14.6, r, WHITE), (24.0, r, DARK), (24.6, r + 1.3, AMBER), (26.2, r + 1.3, DARK),
-               (26.8, r, WHITE), *_line(34.0, r), (40.0, r - 1.0, DARK), (40.6, r - 1.8, "booth"), (42.6, r - 1.8, DARK), (43.2, r - 1.0, WHITE),
-               (HALO_HEIGHT - 9, r - 4, DARK), (HALO_HEIGHT - 8, r - 1, DARK), (HALO_HEIGHT + 8, r - 1, DARK), (HALO_HEIGHT + 9, r - 7, WHITE),
-               *_line(HALO_HEIGHT + 16, r - 7), (120, r - 12, DARK), (121, 0.5, None)]
-    parts = [_without_lock(part) for part in _around(profile, 40, DRUM, -np.pi / 2 - 0.15, np.pi + 0.3)]
-    # Its ribs, which end in feet that grip the rock.
-    for i in (-5, -4, -3, -2, -1, 1, 2, 3, 4, 5):
-        place = translation(DRUM[0], 0, DRUM[1]) @ turn(90 - i * 16.0)
-        parts += placed(prism([DARK, WHITE, DARK, DARK, NEON, DARK, DARK, WHITE],
-                              [(-1.1, 0), (-0.85, 1.4), (-0.3, 1.5), (-0.16, 1.32), (0.16, 1.32), (0.3, 1.5), (0.85, 1.4), (1.1, 0)][::-1],
-                              (0, -8, r - 0.5), (1, 0, 0), (0, 0, 1), (0, 47.6, 0), METRES), place)
-        for y in (3.0, 19.0, 37.5):
-            parts += placed(slab(AMBER if y == 19.0 else DARK, (-1.35, y - 0.8, r - 0.6), (1.35, y + 0.8, r + 1.35), METRES, 0.2), place)
+    """The half of it that is seen from here: see station.py."""
+    place, parts = translation(DRUM[0], 0, DRUM[1]), []
+    for side, y, made in station.drum(range(-4, 5), (-12.0, *station.ROWS)):
+        made = placed(made, place)
+        parts += [_without_lock(part) for part in made] if side == 0 and y == 0.0 else made
+    parts += placed(station.caps(range(-5, 6)), place)
+    # What goes down into the dark.
+    angles = np.radians((np.arange(-5, 6) - 0.5) * station.STEP)
+    rings = [[(DRUM[0] + r * np.cos(a), y, DRUM[1] + r * np.sin(a)) for y, r in ((-46, DRUM_RADIUS - 5), (-16, DRUM_RADIUS - 1), (-12, DRUM_RADIUS + 0.6))] for a in angles]
+    parts += loft(rings, [DARK, DARK, None], METRES)
+    # On its top, what hears and what is heard. The large one turns: src/levels/beach.gd.
+    parts += placed(station.antenna(translation(4.0, station.TOP + 13.6, 10.0) @ scaling(2.0), "drum"), place)
+    for x, z, size in ((9.0, -8.0, 1.5), (13.0, -2.0, 1.0), (2.0, -3.0, 2.0)):
+        parts += placed(station.piece("mast"), place @ translation(x, station.TOP + 9.0, z) @ scaling(size))
+    for side, y in ((-3, 15.0), (3, 15.0), (2, 41.0)):
+        parts += placed(station.piece("port"), place @ station.on_side(side, y + 3.0))
     return parts
 
 
@@ -239,29 +227,47 @@ def _without_lock(part):
 
 def _halo():
     """The ring where people lived, far over the head."""
-    parts, angles = [], np.linspace(-1.25, 1.25, 31)
-    middle = np.array([DRUM[0], HALO_HEIGHT, DRUM[1]])
+    parts = station.ring(range(-7, 8))
+    for degrees in (-56.25, -11.25, 33.75, 56.25):
+        parts += station.spoke(degrees)
+    return placed(parts, translation(DRUM[0], 0, DRUM[1]))
 
-    def at(angle, u, v):
-        return middle + ((HALO + u) * np.cos(angle), v, (HALO + u) * np.sin(angle))
 
-    section = [(-7, -4.2), (7, -4.2), (8.4, -2.4), (8.4, 2.4), (7, 4.2), (-7, 4.2), (-8.4, 2.4), (-8.4, -2.4)]
-    kinds = [[WHITE if i % 3 else DARK for i in range(30)]] + [WHITE] * 7
-    parts += loft([[at(a, u, v) for u, v in section] for a in angles], kinds, METRES)
-    for u, v, material, wide in ((-8.44, 0.9, "booth", 0.55), (-8.44, -0.9, "booth", 0.55), (0.0, -4.24, NEON, 0.22), (-5.2, -4.24, "slope_lamp", 0.3), (5.2, -4.24, "slope_lamp", 0.3)):
-        for i, (a, b) in enumerate(zip(angles, angles[1:])):
-            if material != NEON:
-                if i % 6 == 5:
-                    continue
-                a, b = a + (b - a) * 0.12, a + (b - a) * 0.88
-            low, high = ((u, v - wide), (u, v + wide)) if v > -4 else ((u - wide, v), (u + wide, v))
-            quad = np.array([at(a, *low), at(b, *low), at(b, *high), at(a, *high)])
-            seen_from = middle if v > -4 else quad[0] - (0, 1, 0)
-            facing = np.cross(quad[1] - quad[0], quad[2] - quad[0]) @ (seen_from - quad[0])
-            parts.append(faces(material, [quad if facing > 0 else quad[::-1]], 1.0))
-    for a in (-1.0, -0.33, 0.33, 1.0):
-        ends = at(a, DRUM_RADIUS - 2 - HALO, 0), at(a, -8, 0)
-        parts += hangar._girder(WHITE, *ends, 4.5, 3.6, 6.0) + [tube(DARK, ends, 1.1, 8)]
+def _gate():
+    """The one of the airlock, for machines, seen from +Z."""
+    half, high, front = 3.5, 4.5, hangar.DEPTH
+    arch = [(-half, 0), (-half, high - 1.0), (-half + 1.0, high), (half - 1.0, high), (half, high - 1.0), (half, 0)]
+    wide, top = 4.55, hangar.GALLERY - 0.25
+    parts = []
+    # The wall around the arch.
+    for a, b, c, d in (((-wide, 0), (-half, 0), (-half, high - 1.0), (-wide, high - 1.0)), ((half, 0), (wide, 0), (wide, high - 1.0), (half, high - 1.0)),
+                       ((-wide, high - 1.0), (-half, high - 1.0), (-half + 1.0, high), (-wide, high)),
+                       ((half, high - 1.0), (wide, high - 1.0), (wide, high), (half - 1.0, high)), ((-wide, high), (wide, high), (wide, top), (-wide, top))):
+        parts.append(faces(WHITE, [[(x, y, front) for x, y in (a, b, c, d)]], METRES))
+    for (x0, y0), (x1, y1) in zip(arch, arch[1:]):
+        parts.append(faces(DARK, [[(x0, y0, front), (x0, y0, 0.6), (x1, y1, 0.6), (x1, y1, front)]], METRES))
+        # The line of light around it, set into the edge.
+        way = np.array([x1 - x0, y1 - y0]) / np.hypot(x1 - x0, y1 - y0)
+        out = np.array([-way[1], way[0]])
+        for near, far, material in ((0.0, 0.10, DARK), (0.10, 0.20, NEON), (0.20, 0.30, DARK)):
+            quad = [(x0, y0) + out * near, (x1, y1) + out * near, (x1, y1) + out * far, (x0, y0) + out * far]
+            parts.append(faces(material, [[(x, y, front + 0.012) for x, y in quad]], METRES))
+    # Its two leaves, with marks of yellow and black at the joint.
+    for side in (-1, 1):
+        leaf = [(0.06, 0), (half, 0), (half, high - 1.0), (half - 1.0, high), (0.06, high)]
+        parts += prism(BLUE, [(side * x, y) for x, y in leaf], (0, 0, 0.55), (1, 0, 0), (0, 1, 0), (0, 0, 0.25), METRES)
+        parts += prism(DARK, [(side * x, y) for x, y in ((0.75, 0.5), (2.9, 0.5), (2.9, 1.9), (0.75, 1.9))], (0, 0, 0.8), (1, 0, 0), (0, 1, 0), (0, 0, 0.1), METRES)
+        parts += prism(DARK, [(side * x, y) for x, y in ((0.75, 2.3), (2.9, 2.3), (2.9, 3.0), (2.2, 3.7), (0.75, 3.7))], (0, 0, 0.8), (1, 0, 0), (0, 1, 0), (0, 0, 0.1), METRES)
+        for i in range(8):
+            y = 0.1 + i * 0.56
+            quad = [(side * 0.08, y, 0.815), (side * 0.55, y + 0.3, 0.815), (side * 0.55, y + 0.58, 0.815), (side * 0.08, y + 0.28, 0.815)]
+            if y + 0.58 < high:
+                parts.append(faces(YELLOW, [quad if side > 0 else quad[::-1]], METRES))
+    parts.append(faces(LAMP, [[(-1.6, high + 0.42, front + 0.02), (1.6, high + 0.42, front + 0.02), (1.6, high + 0.6, front + 0.02), (-1.6, high + 0.6, front + 0.02)]], 1.0))
+    for side in (-1, 1):
+        # Back to the wall.
+        quad = [(side * wide, 0, front), (side * wide, 0, 0), (side * wide, top, 0), (side * wide, top, front)]
+        parts.append(faces(WHITE, [quad if side > 0 else quad[::-1]], METRES))
     return parts
 
 
@@ -269,7 +275,7 @@ def _lock():
     """The airlock."""
     top, front = hangar.GALLERY - 0.25, hangar.DEPTH
     parts = []
-    for part in hangar._door():
+    for part in _gate():
         # The two leaves are there to be moved.
         x, _y, z = part.centers().T
         leaves = (z > 0.5) & (z < 0.95) & (np.abs(x) < 3.51) & (part.material != NEON)
@@ -708,16 +714,23 @@ def eyes():
     return np.array(result + [(0, 12, 20), (0, 12, -20), (0, 10, -40)], float)
 
 
+#: A material with less triangles is one draw call, wherever one looks.
+FEW = 5000
+#: See import_assets.py.
+EYES = 3000
+
+
 def edge_limit(points):
     x, y, z = points.T
     near = (np.abs(x) < 34) & (z > -66) & (z < 34) | (x > -66) & (x < -4) & (np.abs(z) < 64)
-    return np.where(np.abs(y) < 0.001, 6.0, np.where(y > 12.0, 9.0, np.where(near & (y > -5.0), 1.6, np.where(near, 3.2, 5.0))))
+    return np.where(np.abs(y) < 0.001, 6.0, np.where(y > 12.0, 9.0, np.where(near & (y > -5.0), 1.7, np.where(near, 3.4, 6.0))))
 
 
 def left_out(part):
     """What the low quality does without: the beams of the ring over the head."""
     centers = part.centers()
-    return (part.material == WHITE) & (np.abs(centers[:, 1] - HALO_HEIGHT) < 2.6) & (np.hypot(*(centers[:, [0, 2]] - DRUM).T) < HALO - 8)
+    far = np.hypot(*(centers[:, [0, 2]] - DRUM).T)
+    return (part.material == station.SET) & (np.abs(centers[:, 1] - HALO_HEIGHT) < 2.6) & (far < station.HALO - 9) & (far > DRUM_RADIUS + 3)
 
 
 def seen_outside(_eye, directions, distances):

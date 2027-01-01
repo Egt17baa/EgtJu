@@ -256,10 +256,16 @@ def encode_direction(direction):
     return np.where(d[:, 1:2] >= 0, d[:, [0, 2]], folded) * 0.5 + 0.5
 
 
-def pack(color, direction):
-    """A light as encode_light() and encode_direction() give it, in two numbers: three bytes in each one."""
+#: How many paints there are, and how many steps of how one-sided the light is, for each byte of pack().
+PAINTS = 16
+
+
+def pack(color, direction, paint=0):
+    """A light as encode_light() and encode_direction() give it, in two numbers: three bytes in each one. paint: which of the
+    colors of its material each vertex has, in the half of a byte that how one-sided the light is can do without."""
     color, way = np.round(color).astype(np.int64), np.round(np.clip(direction, 0, 1) * 255.0).astype(np.int64)
-    return np.stack([color[:, 0] + (color[:, 1] << 8) + (color[:, 2] << 16), way[:, 0] + (way[:, 1] << 8) + (color[:, 3] << 16)], 1)
+    last = np.round(color[:, 3] / 255.0 * (PAINTS - 1)).astype(np.int64) * PAINTS + paint
+    return np.stack([color[:, 0] + (color[:, 1] << 8) + (color[:, 2] << 16), way[:, 0] + (way[:, 1] << 8) + (last << 16)], 1)
 
 
 def write_hdr(path, pixels):

@@ -61,6 +61,11 @@ const float BLUR_FAR = 24.0;
 uniform float day = 0.0;
 uniform float day_lamps = 0.2;
 uniform sampler2D surroundings_day : filter_linear_mipmap, repeat_enable;
+#ifndef FLOOR
+/// What people have painted, linear: each vertex says which one it has. The first one is white.
+uniform vec3 paints[16];
+varying vec3 coat;
+#endif
 #ifdef FLOOR
 uniform sampler2D floor_light_day : filter_linear, repeat_disable;
 uniform sampler2D floor_flow_day : filter_linear, repeat_disable;
@@ -295,9 +300,11 @@ void vertex() {
 #ifndef FLOOR
 	light_direction = decode_direction(UV2);
 #ifdef DAY
+	ivec2 packed = ivec2(CUSTOM0.xy + 0.5);
+	int painted = (packed.y >> 16) & 15;
+	coat = painted > 0 ? paints[painted] : vec3(1.0);
 	if (day > 0.0) {
-		ivec2 packed = ivec2(CUSTOM0.xy + 0.5);
-		vec4 color = vec4(ivec4(packed.x & 255, (packed.x >> 8) & 255, (packed.x >> 16) & 255, (packed.y >> 16) & 255)) / 255.0;
+		vec4 color = vec4(vec3(ivec3(packed.x & 255, (packed.x >> 8) & 255, (packed.x >> 16) & 255)) / 255.0, float((packed.y >> 20) & 15) / 15.0);
 		vec3 way = decode_direction(vec2(ivec2(packed.y & 255, (packed.y >> 8) & 255)) / 255.0);
 		// Its light is added up as such, not as it is kept.
 		COLOR.rgb = pow(mix(pow(COLOR.rgb, vec3(LIGHT_GAMMA)), pow(color.rgb, vec3(LIGHT_GAMMA)), day), vec3(1.0 / LIGHT_GAMMA));
@@ -310,6 +317,9 @@ void vertex() {
 
 void fragment() {
 	vec3 albedo = texture(albedo_map, UV BLUR).rgb * tint;
+#if defined(DAY) && !defined(FLOOR)
+	albedo *= coat;
+#endif
 	albedo = mix(albedo, vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), faded);
 	vec3 orm = texture(orm_map, UV BLUR).rgb * vec3(1.0, roughness, metallic);
 	vec3 normal = NORMAL;

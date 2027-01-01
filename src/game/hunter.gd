@@ -211,6 +211,10 @@ func _enter(next: State) -> void:
 			_cool = HUNT_SECONDS * difficulty.rest
 
 
+func _is_falling() -> bool:
+	return state == State.FALLING
+
+
 func _fall(delta: float) -> void:
 	var away: Vector3 = global_position - player.global_position
 	away.y = 0.0

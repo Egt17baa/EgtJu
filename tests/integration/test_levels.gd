@@ -12,6 +12,8 @@ const ENEMY_RADIUS: float = 1.7
 ## Views of the game that are tried in each level, and how many of them can hide the player.
 const VIEWS: int = 1500
 const MOST_HIDDEN: float = 0.01
+## The same for the views in which the player is out of the picture, from up in a column.
+const MOST_GONE: float = 0.03
 const MOST_CLOSE: float = 0.04
 ## Of all the surface of a level, how much its lines of light can have.
 const MOST_NEON: float = 0.05
@@ -20,8 +22,12 @@ const RAYS: int = 20_000
 const SIGHT: float = 800.0
 ## A layer of its own for what is seen.
 const LAYER_VISIBLE: int = 1 << 20
+## Nearer to the camera than this, the leaves have vanished by half: see leaves.gdshader.
+const LEAVES_VANISH: float = 1.1
 
 var _level: Level
+## What is seen of the leaves, which do not hide the player from as near as that.
+var _leaves: StaticBody3D
 
 
 func test_has_places_for_everybody() -> void:
@@ -197,6 +203,7 @@ func test_the_camera_sees_who_floats() -> void:
 				column.free()
 				rng.seed = 9
 				var hidden: int = 0
+				var gone: int = 0
 				var tried: int = 0
 				while tried < MANY:
 					var aside: Vector2 = Vector2.from_angle(rng.randf_range(-PI, PI)) * (zone["radius"] as float) * sqrt(rng.randf())
@@ -209,9 +216,13 @@ func test_the_camera_sees_who_floats() -> void:
 					player.look_yaw = rng.randf_range(-PI, PI)
 					player.look_pitch = rng.randf_range(Player.MIN_PITCH, Player.MAX_PITCH)
 					player.teleport(feet)
-					if _is_covered(space, feet, Basis(Vector3.UP, player.look_yaw).x, rig.camera.global_position):
+					var right: Vector3 = Basis(Vector3.UP, player.look_yaw).x
+					if _is_covered(space, feet, right, rig.camera.global_position):
 						hidden += 1
+					if not _body_points(right).any(func(point: Vector3) -> bool: return rig.camera.is_position_in_frustum(feet + point)):
+						gone += 1
 				check(hidden <= MANY * MOST_HIDDEN, "%s: from the column at %s, %d views of %d do not see the player" % [title, zone["at"], hidden, MANY])
+				check(gone <= MANY * MOST_GONE, "%s: from the column at %s, the player is out of %d views of %d" % [title, zone["at"], gone, MANY])
 		_teardown()
 
 
@@ -744,9 +755,13 @@ func _area(mesh: Mesh) -> float:
 ## If none of five points of the body can be seen.
 func _is_hidden(space: PhysicsDirectSpaceState3D, feet: Vector3, right: Vector3, eye: Vector3) -> bool:
 	for point: Vector3 in _body_points(right):
-		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(feet + point, eye, LAYER_VISIBLE)
+		var from: Vector3 = feet + point
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, eye, LAYER_VISIBLE, [_leaves.get_rid()])
 		if space.intersect_ray(ray).is_empty():
-			return false
+			ray.to = eye.move_toward(from, LEAVES_VANISH)
+			ray.exclude = []
+			if space.intersect_ray(ray).is_empty():
+				return false
 	return true
 
 
@@ -775,8 +790,10 @@ func _shown() -> int:
 ## What is seen of the room as a body, without its floor. with_all: with it, and with the sky.
 func _add_visible(with_all: bool = false) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
-	body.collision_layer = LAYER_VISIBLE
-	body.collision_mask = 0
+	_leaves = StaticBody3D.new()
+	for one: StaticBody3D in [body, _leaves] as Array[StaticBody3D]:
+		one.collision_layer = LAYER_VISIBLE
+		one.collision_mask = 0
 	for node: Node in _level.find_children("*", "MeshInstance3D", true, false):
 		var part: MeshInstance3D = node as MeshInstance3D
 		var material: Material = part.mesh.surface_get_material(0)
@@ -791,8 +808,10 @@ func _add_visible(with_all: bool = false) -> void:
 		var collider: CollisionShape3D = CollisionShape3D.new()
 		collider.shape = shape
 		collider.transform = part.global_transform
-		body.add_child(collider)
+		var are_leaves: bool = material != null and material.resource_name == "leaves"
+		(_leaves if are_leaves else body).add_child(collider)
 	_level.add_child(body)
+	_level.add_child(_leaves)
 
 
 func _hits_solid(at: Vector3, radius: float) -> bool:

@@ -26,6 +26,7 @@ const HOLE_CLOSE_BRIGHTNESS: float = 0.85
 var _sky: ShaderMaterial = SpaceSky.create_material()
 ## Who goes in the other seat, if someone was given it.
 var _speaker: MeshInstance3D = MeshInstance3D.new()
+var _life: OutsideLife
 
 
 func _ready() -> void:
@@ -45,10 +46,17 @@ func _ready() -> void:
 	_speaker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_speaker)
 	_speaker.hide()
+	_life = OutsideLife.new(_model)
+	add_child(_life)
 	_add_floor_and_limits()
 	start = _add_marker(Vector3(1.9, 0.0, 0.0), Vector3(4.0, 0.0, -1.5), "PlayerStart")
 	_add_shots()
 	apply_quality(SettingsData.Quality.MEDIUM)
+
+
+func apply_quality(quality: SettingsData.Quality) -> void:
+	super(quality)
+	_life.set_quality(quality)
 
 
 ## There is no point for anything.

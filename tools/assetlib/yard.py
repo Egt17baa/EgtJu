@@ -225,10 +225,10 @@ def _garden():
     rng = leaves.rng
     trees = ("blossom", "lemon", "broad", "blossom")
     for i, (x, z, top, half, _) in enumerate(ISLANDS):
-        # Its tree, away from where one arrives.
+        # Its tree, away from where one arrives, and small: the camera of who stands there is as high as it.
         sx, sz = np.sign(x), np.sign(z)
-        at = (x + sx * half * 0.42, top - 0.05, z + sz * half * 0.42)
-        parts += tree(leaves, at, trees[i], 3.6, (1.9, 1.35, 1.9), 150, 1.15, 4, 0.17, 0.2)
+        at = (x + sx * half * 0.55, top - 0.05, z + sz * half * 0.55)
+        parts += tree(leaves, at, trees[i], 2.7, (1.3, 0.95, 1.3), 112, 0.95, 4, 0.13, 0.15)
         for j in range(26):
             a = rng.uniform(0, 6.28)
             r = half * rng.uniform(0.45, 0.80)
@@ -331,10 +331,23 @@ def emitters(parts, surfaces):
     return lamps
 
 
+def tone(points, normals, materials):
+    """What the light is multiplied by: the pale walls have all the light of the great window on them, so they were the brightest thing when one
+    looks away from it. Less towards the south, and a little less at their feet, where the eyes are."""
+    pale = np.isin(materials, (IVORY, WHITE)) & (np.hypot(points[:, 0], points[:, 2]) > EDGE)
+    south = np.clip((points[:, 2] + 4.0) / 18.0, 0, 1)
+    low = np.clip(1.0 - points[:, 1] / HIGH, 0, 1)
+    return (1.0 - pale * south * (0.24 + 0.10 * low))[:, None] * np.ones(3)
+
+
 def can_walk(x, z):
     """src/levels/yard.gd has the same limits."""
     angles = np.radians(45.0 * np.arange(8))
     return (np.outer(x, np.sin(angles)) + np.outer(z, np.cos(angles))).max(1) < REACH
+
+
+#: See import_assets.py.
+EYES = 3000
 
 
 def eyes():

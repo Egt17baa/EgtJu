@@ -121,6 +121,7 @@ var daylight: float = 0.0
 ## Its groups: 0, the bees of house 41, and from 1 to 6 the ones of flowers_1 to flowers_6. What it does in a step of the
 ## story is up to the step: join(), target and enter().
 var bees: BeeCloud = BeeCloud.new()
+var creatures: PlazaLife = PlazaLife.new()
 
 var _sky: ShaderMaterial
 ## Of all the levels, before this one changes it.
@@ -153,6 +154,7 @@ func _ready() -> void:
 		_lamps.append(look.add_lamp(at, LAMP_FIRST, LAMP_ENERGY.x, 34.0))
 	add_child(_create_vault())
 	_add_life()
+	add_child(creatures)
 	_add_floor_and_limits()
 	_add_solids_of_model()
 	_add_limit(Transform3D(Basis.IDENTITY, Vector3(0.0, TOP + 0.5, 0.0)), Vector3(bounds.size.x + 4.0, 1.0, bounds.size.z + 4.0))
@@ -177,6 +179,19 @@ func _process(delta: float) -> void:
 	if _dawning:
 		set_daylight(minf(daylight + delta / DAWN_TIME, 1.0))
 		_dawning = daylight < 1.0
+
+
+func apply_quality(quality: SettingsData.Quality) -> void:
+	super(quality)
+	creatures.set_quality(quality)
+
+
+func be_alarmed(is_on: bool) -> void:
+	creatures.is_alarmed = is_on
+
+
+func feel(what: Feeling, at: Vector3, strength: float) -> void:
+	creatures.feel(what, at, strength)
 
 
 ## The hour, from 0, the sunset, to 1, the morning: the screens, the light of everything and the lamps.

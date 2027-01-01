@@ -10,8 +10,12 @@ other places, in the folder godot_tps_demo/yard.
 And in ui, the letters of the title, drawn for Vórtice.
 The textures of the hangar, hull_* and deck_*, and those of the dock and the cargo deck, shell_*, hexes_* and coat_*, are
 also made by its own code: tools/assetlib/paint.py draws them.
-So are the ones of the plaza, stucco_*, paving_*, timber_*, turf_*, leaves_* and clouds: tools/assetlib/village.py draws
-them. Its houses and plants (houses.py, plants.py and plaza.py) are too, although the model that has them all is, as
-those of the other places, in the folder godot_tps_demo/plaza.
+So are the ones of the plaza, stucco_*, paving_*, timber_*, turf_* and clouds: tools/assetlib/village.py draws them. Its
+leaves, leaves_*, grow in tools/blender/leaves.py. Its houses and plants (houses.py, plants.py and plaza.py) are too, although
+the model that has them all is, as those of the other places, in the folder godot_tps_demo/plaza.
+The pieces of its street, of the outside of the station, of the cabin of the endings and of what flies there are modelled by
+tools/blender/things (street.py, hull.py, cabin.py and vessels.py), with their textures: places/street_*, hull_*, cabin_*
+and vessels_*. Who lives in the plaza, places/plaza_life.glb, and what is on the rock of the station, places/beach_life.glb, by
+tools/blender/plaza_life.py and beach_life.py.
 They are part of the game and under its license, the GNU AGPL-3.0: see LICENSE at the root of the repository
 (https://www.gnu.org/licenses/agpl-3.0.html). Nothing by anyone else is in them.
