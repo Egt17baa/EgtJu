@@ -5,7 +5,8 @@ extends Node
 
 const MOST: Vector3 = Vector3(0.013, 0.015, 0.018)
 const RECOVERY: float = 1.9
-const FREQUENCY: float = 11.0
+## Each swing makes every hard edge of the picture flicker once: there are three a second, which is what a flash may do.
+const FREQUENCY: float = 3.0
 ## Of a blow that the player takes: how far the view turns towards where it came from, in
 ## radians, and in how long it does and comes back.
 const KICK: float = 0.03
@@ -28,6 +29,8 @@ var _noise: FastNoiseLite = FastNoiseLite.new()
 
 func _ready() -> void:
 	_noise.frequency = 1.0
+	# Alone: the finer ones that come on top by default made it buzz, over ten times a second.
+	_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
 
 
 func _process(delta: float) -> void:

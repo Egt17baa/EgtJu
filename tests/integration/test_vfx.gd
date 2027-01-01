@@ -434,6 +434,25 @@ func test_what_comes_soon_after_a_light_is_dim() -> void:
 	_teardown()
 
 
+## Each swing makes the edges of all that is seen flicker.
+func test_the_shake_is_slow() -> void:
+	await _setup()
+	_vfx.shake.stop()
+	var swings: int = 0
+	var last: float = 0.0
+	var way: float = 0.0
+	for i: int in 600:
+		_vfx.shake.set("_trauma", 1.0)
+		_vfx.shake.call("_process", 1.0 / 60.0)
+		var now: float = _vfx.shake.offset().y
+		if absf(now - last) > 0.00001 and signf(now - last) != way:
+			way = signf(now - last)
+			swings += 1
+		last = now
+	check(swings / 20.0 <= 3.1, "there and back, %.1f times a second" % (swings / 20.0))
+	_teardown()
+
+
 func test_what_shines_at_once_shines_together() -> void:
 	await _setup()
 	_vfx.set("_shine_rest", 0.0)
