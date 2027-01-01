@@ -30,6 +30,9 @@ from assetlib import machine  # noqa: E402
 from assetlib.surfaces import _import_file  # noqa: E402
 from blender.sets import SETS  # noqa: E402
 
+#: Edges of the game's triangles that turn more than this, in degrees, are cut. Less would cut the sides of a rough cylinder, and the
+#: pictures of the relief cannot hide a larger one from far, where they are blurred. The levels of detail do as much: see save.gd.
+CREASE = 50.0
 STEPS = ("model", "low", "bake", "save")
 
 
@@ -100,7 +103,7 @@ def make_low(work, size):
         data = np.load(work / part["file"])
         few = np.frombuffer((work / "raw" / (part["file"] + ".few")).read_bytes(), np.int32).reshape(-1, 3)
         used, back = np.unique(few, return_inverse=True)
-        points, triangles, normals, source = machine.soften(data["points"][used], back.reshape(-1, 3), 180.0)
+        points, triangles, normals, source = machine.soften(data["points"][used], back.reshape(-1, 3), CREASE)
         soft.append((points, triangles, normals, used[source]))
     before = sum(len(shape[1]) for shape in soft)
     uncover(parts, soft)

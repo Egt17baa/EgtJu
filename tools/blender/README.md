@@ -77,8 +77,11 @@ large it is in the textures: `--from low`.
 - **Two solids of the same part must not have a face in the same place.** Make one of them end inside the other one.
 - **A mirror turns triangles inside out.** `Solid.mirror()` and `twin` take care of it; a matrix by hand does not.
 - **Ribs, springs and bellows** are a plain cylinder in the rough model, and ribs in the fine one.
-- **Sharp edges between two islands of the textures are seen as lines.** The game's triangles are all smooth, and the baked normals
-  make the edges: do not split them by angle.
+- **Flat faces have to be flat without the textures.** Those of the relief are blurred from far, and are for the triangles of the
+  first level of detail only: with normals that are smooth around a corner, a box looks like a cushion as soon as it goes away.
+  So large faces count for more in the normals, corners of more than 50 degrees are cut, and each level of detail has its own normals
+  (`CREASE` in `build.py` and `save.gd`, which have to agree). After a change there, or with a set baked before it: `--from low`.
+- **Cut corners are seen as lines if they are where it should be smooth**: give the rough model a round edge there.
 - **White that is too white loses all its detail** under the lights of the rooms: not over 0.87.
 - **Wear is for a few places.** Seen from the camera of the game, chips all over look like noise. `use` is how much each part has.
 - What the rough and the fine model say has to be the same shape. If a part only exists in the fine one, and it sticks out more
