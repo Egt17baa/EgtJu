@@ -136,11 +136,11 @@ EYES = 500
 #: Textures whose red becomes teal.
 COOLER = (("tile_tech_panels_color", "albedo"), ("container2", "albedo"), ("MI_Trim_01", "emission"))
 #: Of things that are small, plain or seen from afar: half of the size is enough for how they shine.
-PLAIN = ("container2", "container3", "container4", "train_texture", "trim_misc_2", "trim_emission_lights", "tile_rivet_panels",
+PLAIN = ("container2", "container3", "container4", "trim_misc_2", "trim_emission_lights", "tile_rivet_panels",
          "tile_tech_panels_color", "tile_painted_gun_metal", "trim_misc_1",
          "tile_tech_panels", "MI_Trim_02", "MI_Trim_03")
-#: Their small pieces close the big ones: without them, a hole would be seen.
-WHOLE = ("heart", "hall", "craft", "port", "freight", "stock", "sorter")
+#: Their small pieces close the big ones, or hold them: without them, a hole would be seen, or a lamp in the air.
+WHOLE = ("heart", "hall", "craft", "port", "freight", "stock", "sorter", "street")
 #: The sets of pieces of which there is a little of everywhere.
 SMALL = ("stock", "sorter")
 #: The levels, and the models of the demo that each one is made of.
@@ -376,7 +376,7 @@ def plain_name(material):
 
 def save_room(name, folder, extras, library, solids, left_out=None, marks=None, packed=False, paints=None, few=2500, corner=1200):
     """The model, by material and by quarter of the room, so that what is behind is not drawn.
-    left_out: says which triangles of a part the low quality does without, besides the small things.
+    left_out: says which triangles of a part the low quality does without, besides the small things, if no solid is left empty by it.
     marks: points that the game reads, by name. packed: see gltf.Writer. paints: see bake.pack().
     few: with less triangles than these, a material is not divided. corner: with less than these, one of its quarters goes with another."""
     names = sorted({untinted(m).split(THING)[0] for m in extras if library.all[plain_name(m)].is_flat and m != NEON})
@@ -394,6 +394,7 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
         whole = mesh.merge([gltf.Part(material, p.p, p.n, p.uv, p.tris) for p, _ in pieces])[0]
         return whole, {kind: np.concatenate([light[kind] for _, light in pieces]) for kind in pieces[0][1]}
 
+    ready, left = [], []
     for material in sorted({*groups, *(material for own in things.values() for material in own)}):
         base = material.replace(FLOOR, "")
         surface, files = (flat, flat_files) if base == "flat" else (library.all[base], None)
@@ -411,11 +412,16 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
         if material not in groups:
             continue
         whole, light = joined(material, groups[material])
-        centers = whole.centers()
         small = play.is_detail(whole) & (not material.endswith(FLOOR)) & (not base.startswith("flat")) \
             & (base not in (*WHOLE, NEON, village.LEAVES))
         if left_out is not None:
             small |= left_out(whole)
+        ready.append((material, clean, base, whole, light))
+        left.append(small)
+    # Nothing solid can be left with nothing to be seen.
+    for (material, clean, base, whole, light), small, stays in zip(ready, left, play.needed_in([each[3] for each in ready], left, solids)):
+        small = small & ~stays
+        centers = whole.centers()
         quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
         # Few triangles are not worth more draw calls: nor are more of them, in what is small and all over the room.
         if len(whole.tris) < (max(few, 8000) if base in SMALL else few):

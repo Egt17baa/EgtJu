@@ -14,11 +14,12 @@ const DRIZZLE_SHADER: Shader = preload("res://src/levels/drizzle.gdshader")
 const NOISE: Texture2D = preload("res://assets/godot_tps_demo/textures/core_inner_noise.png")
 
 const CALM_SECONDS: float = 3.0
-## By robot: the side, and from where to where it goes, in z: before the houses, out of where one walks.
-const GARDENERS: Array[Vector3] = [Vector3(-1, -26.0, -19.6), Vector3(1, 6.4, 17.6), Vector3(-1, -5.0, 5.4), Vector3(1, -17.0, -6.6)]
+## By robot: the side, and from where to where it goes, in z: before the houses, out of where one walks. Nothing grows over their lanes, nor is
+## there anything in them: tools/assetlib/plaza.py has the same numbers.
+const GARDENERS: Array[Vector3] = [Vector3(-1, -26.8, -23.4), Vector3(1, 9.3, 15.4), Vector3(-1, -3.9, 1.0), Vector3(1, -15.9, -10.2)]
 ## The first ones, which medium shows: one on each side.
 const FEW_GARDENERS: int = 2
-const LANE: float = 25.1
+const LANE: float = 24.92
 const GARDENER_SCALE: float = 1.15
 const GARDENER_PACE: float = 0.9
 ## Metres from a plant to the next one, and seconds that it takes to water each.
@@ -77,6 +78,8 @@ var _material: ShaderMaterial = ShaderMaterial.new()
 var _water: ShaderMaterial = ShaderMaterial.new()
 var _drizzle: ShaderMaterial = ShaderMaterial.new()
 var _gardener_items: MultiMesh
+## How many of the robots are seen: the others wait where they are.
+var _shown: int = GARDENERS.size()
 var _balloon_node: Node3D = Node3D.new()
 
 
@@ -118,7 +121,7 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter(&"wind", lerpf(1.0, 2.6, _gust))
 	flow = move_toward(flow, (LOW_FLOW if is_scared() else 1.0) + (GLAD_FLOW - 1.0) * minf(_gladness * 3.0, 1.0), delta * 0.5)
 	_water.set_shader_parameter(&"flow", flow)
-	for i: int in gardeners.size():
+	for i: int in _shown:
 		_tend(gardeners[i], delta * pace)
 		_pose_gardener(i)
 	_float(delta * pace)
@@ -127,7 +130,8 @@ func _process(delta: float) -> void:
 func set_quality(quality: SettingsData.Quality) -> void:
 	visible = quality != SettingsData.Quality.LOW
 	set_process(visible)
-	_gardener_items.visible_instance_count = GARDENERS.size() if quality == SettingsData.Quality.HIGH else FEW_GARDENERS
+	_shown = GARDENERS.size() if quality == SettingsData.Quality.HIGH else FEW_GARDENERS
+	_gardener_items.visible_instance_count = _shown
 
 
 func is_scared() -> bool:

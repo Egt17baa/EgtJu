@@ -13,7 +13,7 @@ from .houses import DARK, EDGE, FRAME, LINE
 from .outlines import faces, lathe, loft, prism, slab, tube
 from .pieces import FLOOR, THING, add_glowing, panel, placed, room_boxes, sheet, sphere, tinted, window_light
 from .plants import Leaves, cypress, ring_planter, tree
-from .village import MATERIALS, PAVING_METRES, STUCCO_METRES, TIMBER_METRES, TURF_METRES
+from .village import LEAVES, MATERIALS, PAVING_METRES, STUCCO_METRES, TIMBER_METRES, TURF_METRES
 
 HAS_DAY = True
 #: It is in many small pieces between the grass and the rings of tiles: none is left out because nobody was seen to see it.
@@ -234,6 +234,12 @@ def _airlock():
     parts.append(sheet("metal_white", (-x, 0, -0.4), (0, 0, z + 0.4), (0, y, 0), METRES))
     parts.append(sheet("metal_white", (x, 0, z), (0, 0, -0.4 - z), (0, y, 0), METRES))
     parts.append(sheet("metal_white", (-x, 0, z), (2 * x, 0, 0), (0, y, 0), METRES))
+    # And from outside: the camera looks over the garden wall beside it.
+    wide, high, back = x + 0.1, y + 0.1, z - 0.1
+    parts.append(sheet("metal_white", (-wide, 0, back), (0, 0, -0.4 - back), (0, high, 0), METRES))
+    parts.append(sheet("metal_white", (wide, 0, -0.4), (0, 0, back + 0.4), (0, high, 0), METRES))
+    parts.append(sheet("metal_white", (wide, 0, back), (-2 * wide, 0, 0), (0, high, 0), METRES))
+    parts.append(sheet("metal_white", (-wide, high, -0.4), (2 * wide, 0, 0), (0, 0, back + 0.4), METRES))
     for t in (-1.2, -2.4, -3.6):
         for a, b in (((-x, 0), (-x + 0.18, y)), ((x - 0.18, 0), (x, y))):
             parts += slab(DARK, (a[0], a[1], t - 0.12), (b[0], b[1], t + 0.12), METRES)
@@ -535,6 +541,29 @@ def _garden():
     return parts + [leaves.part()]
 
 
+#: Where the robots that water go, as src/levels/plaza_life.gd has them: the side, and from where to where in z. Their lane is from where one
+#: walks to where the plants start, and as high as they are.
+GARDENERS = ((-1, -26.8, -23.4), (1, 9.3, 15.4), (-1, -3.9, 1.0), (1, -15.9, -10.2))
+LANE, LANE_HIGH = (24.48, 25.36), 1.45
+#: How far the can goes ahead of them.
+LANE_AHEAD = 0.9
+
+
+def _clear_lanes(parts):
+    """Nothing grows over the lanes of the robots: each leaf that comes into one is left out."""
+    for part in parts:
+        if not part.material.startswith(LEAVES):
+            continue
+        corners, label = part.p[part.tris], play.pieces_of(part)
+        low, high, taken = corners.min(1), corners.max(1), np.zeros(label.max() + 1, bool)
+        for side, start, end in GARDENERS:
+            near, far = (low[:, 0], high[:, 0]) if side > 0 else (-high[:, 0], -low[:, 0])
+            within = (near < LANE[1]) & (far > LANE[0]) & (low[:, 2] < end + LANE_AHEAD) & (high[:, 2] > start - LANE_AHEAD)
+            taken[label[within & (low[:, 1] < LANE_HIGH) & (high[:, 1] > 0.06)]] = True
+        part.tris = part.tris[~taken[label]]
+    return parts
+
+
 def _litter(leaves):
     """What nobody has swept: petals and leaves on the stones, and grass that comes up between them."""
     rng = leaves.rng
@@ -834,7 +863,7 @@ def compose():
         for i in range(3):
             parts += placed([houses.quad(("chalk", "cloth_yellow", "chalk")[i] + THING + "notes", 0, 0, 0.2, 0.26, 0.0)],
                             translation(*at) @ turn(degrees) @ translation(i * 0.25, (i % 2) * 0.07, 0.01))
-    return [_one_stucco(part) for part in parts if len(part.tris)]
+    return [_one_stucco(part) for part in _clear_lanes(parts) if len(part.tris)]
 
 
 def solids():

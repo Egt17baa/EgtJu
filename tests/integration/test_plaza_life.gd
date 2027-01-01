@@ -42,6 +42,31 @@ func test_they_water_and_are_never_where_one_walks() -> void:
 	_plaza.free()
 
 
+## Of the model of the plaza, along the whole lane of each one: neither the plants nor what there is before the houses.
+func test_their_lanes_are_clean() -> void:
+	const HALF: float = 0.4
+	const AHEAD: float = 0.85
+	await _setup()
+	var shapes: Array[TriangleMesh] = []
+	for node: Node in _plaza.find_children("*", "MeshInstance3D", true, false):
+		if node.owner != null and (node as MeshInstance3D).mesh != null:
+			shapes.append((node as MeshInstance3D).mesh.generate_triangle_mesh())
+	check(shapes.size() > 10, "the plaza is there: %d" % shapes.size())
+	for i: int in PlazaLife.GARDENERS.size():
+		var about: Vector3 = PlazaLife.GARDENERS[i]
+		var hits: PackedStringArray = []
+		for off: float in [-HALF, -HALF / 2.0, 0.0, HALF / 2.0, HALF] as Array[float]:
+			for high: float in [0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 1.0, 1.2] as Array[float]:
+				var from: Vector3 = Vector3(about.x * PlazaLife.LANE + off, high, about.y - AHEAD)
+				var to: Vector3 = Vector3(from.x, high, about.z + AHEAD)
+				for shape: TriangleMesh in shapes:
+					var hit: Dictionary = shape.intersect_segment(from, to)
+					if not hit.is_empty():
+						hits.append("%s" % (hit["position"] as Vector3).snappedf(0.01))
+		check(hits.is_empty(), "%d: %s" % [i, hits.slice(0, 6)])
+	_plaza.free()
+
+
 ## The bees are the first living beings of the game, and the sentinels lower their weapons before anything alive.
 func test_nothing_but_machines_cloth_and_water_moves() -> void:
 	await _setup()
@@ -109,6 +134,9 @@ func test_low_goes_without_them() -> void:
 	var robots: MultiMesh = (_plaza.creatures.get_node(^"Gardeners") as MultiMeshInstance3D).multimesh
 	_plaza.apply_quality(SettingsData.Quality.MEDIUM)
 	check_eq(robots.visible_instance_count, PlazaLife.FEW_GARDENERS, "medium has less of them")
+	var waits: float = _plaza.creatures.gardeners[-1].z
+	_run(_plaza.creatures, 2.0)
+	check_eq(_plaza.creatures.gardeners[-1].z, waits, "and does not work out the others")
 	check(_plaza.creatures.gardeners[0].side != _plaza.creatures.gardeners[1].side, "one on each side")
 	_plaza.apply_quality(SettingsData.Quality.HIGH)
 	check_eq(robots.visible_instance_count, PlazaLife.GARDENERS.size(), "high has them all")
@@ -123,6 +151,9 @@ func _run(life: PlazaLife, seconds: float) -> void:
 func _setup() -> void:
 	_plaza = Place.create(&"plaza") as Plaza
 	tree.root.add_child(_plaza)
+	_plaza.creatures.set_process(false)
+	# With all that there is.
+	_plaza.apply_quality(SettingsData.Quality.HIGH)
 	_plaza.creatures.set_process(false)
 	await tree.physics_frame
 

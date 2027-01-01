@@ -102,6 +102,49 @@ def is_trim(part):
     return is_detail(part) & (piece_sizes(part, pieces_of(part))[:, 1] < 0.5)
 
 
+def _dust(corners, step=0.12):
+    """Points all over some triangles."""
+    for corner in corners:
+        count = max(int(np.ceil(np.linalg.norm(corner - np.roll(corner, 1, 0), axis=1).max() / step)), 1)
+        i, j = np.meshgrid(np.arange(count + 1), np.arange(count + 1))
+        u, v = i[i + j <= count] / count, j[i + j <= count] / count
+        yield corner[0] + u[:, None] * (corner[1] - corner[0]) + v[:, None] * (corner[2] - corner[0])
+
+
+def needed_in(parts, small, solids, beside=0.15, touching=0.03, slice_height=0.5, highest=9.0):
+    """Of the small things that would be left out, as `small` says for each part, the ones of a solid of which a slice would be left with
+    nothing to be seen: whoever walks there would stumble over nothing. All of that solid stays, not only the slice: half a stool is worse
+    than none. tests/integration/test_solids_seen.gd looks at the same.
+    solids: where each box is, and its size. beside: how far from it its things can be; what stays counts for it only this `touching`, or the
+    wall behind a stool would pass for the stool."""
+    needed = [np.zeros(len(part.tris), bool) for part in parts]
+    labels = [pieces_of(part) if out.any() else None for part, out in zip(parts, small)]
+    for place, size in solids:
+        size, back = np.array(size, float), np.linalg.inv(place)
+        slices = int(np.ceil(size[1] / slice_height))
+        drawn = {True: set(), False: set()}
+        for part, out in zip(parts, small):
+            corners = (part.p @ back[:3, :3].T + back[:3, 3])[part.tris]
+            near = (corners.min(1) < size / 2 + beside).all(1) & (corners.max(1) > -size / 2 - beside).all(1)
+            for is_out in (True, False):
+                for dust in _dust(corners[near & (out == is_out)]):
+                    margin = beside if is_out else touching
+                    within = dust[(np.abs(dust) < size / 2 + [margin, 0.0, margin]).all(1)]
+                    drawn[is_out].update(np.floor((within[:, 1] + size[1] / 2) / size[1] * slices).astype(int).tolist())
+        lost = [i for i in drawn[True] - drawn[False] if 0.02 < (place @ [0.0, (i + 0.5) / slices * size[1] - size[1] / 2, 0.0, 1.0])[1] < highest]
+        if not lost:
+            continue
+        for part, out, label, stays in zip(parts, small, labels, needed):
+            if label is None:
+                continue
+            at = (part.p @ back[:3, :3].T + back[:3, 3])[part.tris]
+            low, high = np.full((label.max() + 1, 3), np.inf), np.full((label.max() + 1, 3), -np.inf)
+            np.minimum.at(low, label, at.min(1))
+            np.maximum.at(high, label, at.max(1))
+            stays |= out & (np.abs((low + high) / 2) < size / 2 + beside).all(1)[label]
+    return needed
+
+
 def camera_blockers(parts, boxes, shoulder, back):
     """What the camera must not go through, near the places where it can be: the triangles
     of everything that is not thin nor cover, made simpler."""

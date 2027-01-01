@@ -6,6 +6,7 @@ walls bend into its ceiling, and nothing in it has a sharp corner. What stands o
 are modelled by tools/blender (things/bench.py): see kits.py."""
 import numpy as np
 
+from . import play
 from .bake import Emitters
 from .gltf import Part, translation, turn
 from .outlines import faces, lathe, slab, tube
@@ -472,6 +473,13 @@ def solids():
     boxes = [(translation(x, y + size[1] / 2, z) @ turn(degrees), np.array(size)) for _, x, y, z, degrees, size in COVER]
     at, degrees, size = PATIENT_BOX
     return boxes + [(translation(*at) @ turn(degrees), np.array(size))] + room_boxes((-9.4, 0, -6.9), (9.6, 5.7, 6.7))
+
+
+def left_out(part):
+    """What the low quality does without: bolts, hinges and small caps, higher than one's head."""
+    if part.material != "flat":
+        return np.zeros(len(part.tris), bool)
+    return (part.centers()[:, 1] > 2.5) & (play.piece_sizes(part, play.pieces_of(part))[:, 2] < 0.5)
 
 
 def emitters(parts, surfaces):
