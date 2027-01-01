@@ -159,6 +159,9 @@ var _is_faint: bool = false
 var _flicker_time: float = 0.0
 var _sight_time: float = 0.0
 var _lost_time: float = 0.0
+## Where it fell to without getting to a floor, and for how long it has been there: caught between solid things.
+var _wedged_at: Vector3 = Vector3.INF
+var _wedged_time: float = 0.0
 ## One for each cannon, made the first time that it charges.
 var _glares: Array[MeshInstance3D] = []
 var _beams: Array[MeshInstance3D] = []
@@ -176,6 +179,7 @@ func _physics_process(delta: float) -> void:
 		_float(delta)
 	else:
 		_act(delta)
+	_feel_wedged(delta)
 	burden = 1.0
 	_glow(delta)
 
@@ -215,6 +219,19 @@ func _float(delta: float) -> void:
 	_advance()
 	if _lifted <= 0.0:
 		_be_held(false)
+
+
+## On its way down to the floor.
+func _is_falling() -> bool:
+	return false
+
+
+func _feel_wedged(delta: float) -> void:
+	if not _is_falling() or is_held() or global_position.distance_to(_wedged_at) > Player.WEDGED_ROOM:
+		_wedged_at = global_position
+		_wedged_time = 0.0
+	else:
+		_wedged_time += delta
 
 
 ## Something takes it off the floor, or lets it go.
@@ -386,7 +403,7 @@ func _look_out(delta: float) -> void:
 	sees_player = ground.sees(global_position, player.vortex_center())
 	_lost_time = 0.0 if sees_player else _lost_time + SIGHT_SECONDS
 	var is_out: bool = global_position.y < LOWEST or global_position.y > HIGHEST \
-			or not _belongs_there()
+			or not _belongs_there() or _wedged_time >= Player.WEDGED_SECONDS
 	if is_out or _lost_time >= LOST_SECONDS:
 		_lost_time = 0.0
 		var place: Vector3 = ground.sample(rng, player.vortex_center(), 9.0, 17.0, 2.0)
