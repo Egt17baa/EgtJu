@@ -86,7 +86,7 @@ static func _ia_botones(caja: VBoxContainer, mensaje := "") -> void:
 			_boton(caja, "Descargar %s, %.1f GB" % [m.nombre, m.bytes / 1e9], func() -> void:
 				Cerebro.descargar(k)
 				_ia_botones(caja))
-	if Cerebro.elegido() != "":
+	if Cerebro.elegido() != "" or Cerebro.relevo() != "":
 		_boton(caja, "Desactivar", func() -> void:
 			Juego.guardar_ajuste("ia", "")
 			Cerebro.perdonar()

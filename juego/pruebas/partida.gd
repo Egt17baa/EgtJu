@@ -13,6 +13,8 @@ var t := 0.0
 var pulsando := 0
 var atasco := 0.0
 var ancla := Vector3.INF
+var muro := Vector3.ZERO      ## Hacia dónde empuja lo que le corta el paso.
+var adentro := 0.0            ## Segundos en un local, un piso o una azotea.
 var intentos_prision := 0
 var fallos: Array[String] = []
 
@@ -115,6 +117,14 @@ func _pulsar(si: bool) -> void:
 
 func _jugar(n: Nivel) -> void:
 	var j := n.jugador
+	# si se ha metido en un edificio sin querer, sale; los dos segundos dejan empezar lo que se hace dentro
+	adentro = adentro + 1.0 / 30.0 if n.dentro is Interior else 0.0
+	if adentro > 2.0:
+		adentro = 0.0
+		_pulsar(false)
+		Juego.mover = Vector2.ZERO
+		(n.dentro as Interior).salir()
+		return
 	var dejarse: bool = (modo == "malo" and Juego.fase == "noche") or (modo in ["dia", "cambio"] and Juego.fase == "dia" and n.get("limpiando") == true)
 	if modo == "prision" and intentos_prision == 0 and n.get("guardias") and n.zona == 1:
 		var g: Npc = n.guardias[0]
@@ -193,8 +203,27 @@ func _caminar(n: Nivel) -> void:
 	var d := Vector2(p.x - j.global_position.x, p.z - j.global_position.z)
 	if d.length() < 0.6 and c.size() > 2:
 		d = Vector2(c[2].x - j.global_position.x, c[2].z - j.global_position.z)
-	# los coches no están en la rejilla: si se atasca, los rodea por un lado y luego por el otro
-	Juego.mover = d.normalized().rotated(0.0 if atasco < 3.0 else (1.7 if int(atasco / 3.0) % 2 else -1.7))
+	# los coches no están en la rejilla: si se atasca, sigue su chapa por un lado, luego por el otro y al final pasa a la celda libre siguiente
+	d = d.normalized()
+	for k in j.get_slide_collision_count():
+		var w := j.get_slide_collision(k).get_normal()
+		if Vector2(w.x, w.z).length() > .5:
+			muro = Vector3(w.x, 0, w.z).normalized()
+	if atasco > 9.0:
+		for k in range(2, mini(c.size(), 12)):
+			if get_tree().get_nodes_in_group("coches").all(func(x: Node3D) -> bool: return x.global_position.distance_to(c[k]) > 3.2):
+				print("  salta un coche: de ", j.global_position, " a ", c[k])
+				j.trasladar(c[k])
+				break
+	elif atasco > 3.0 and muro != Vector3.ZERO:
+		var w := Vector2(muro.x, muro.z)
+		var lado := w.orthogonal()
+		if lado.dot(d) < 0.0:
+			lado = -lado
+		d = (lado * (1.0 if atasco < 6.0 else -1.0) + w * .25).normalized()
+	elif atasco <= 3.0:
+		muro = Vector3.ZERO
+	Juego.mover = d
 	atasco += 1.0 / 60.0
 	if j.global_position.distance_to(ancla) > 4.0:
 		ancla = j.global_position

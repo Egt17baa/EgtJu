@@ -93,10 +93,11 @@ static func _cliente(n: Noche, x: Npc) -> void:
 	n.set_meta("cliente", t)
 	var q := Punto.crear("Apártate de ella", 2.6, 0.0, Color(1, .35, .25, .5))
 	t.add_child(q)
+	var id := q.get_instance_id()      # si se ha usado ya no existe, y una lambda no puede guardar algo liberado
 	t.suelta = func() -> void:
 		t.suelta = Callable()      # el favor se cobra una vez
-		if is_instance_valid(q):
-			q.queue_free()
+		if is_instance_id_valid(id):
+			instance_from_id(id).queue_free()
 		_gracias(n, x, t)
 	q.usado.connect(func() -> void:
 		q.queue_free()

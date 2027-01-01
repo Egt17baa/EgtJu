@@ -1,5 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Dibuja el icono en SVG (A = completo; delante, detras y mono = icono adaptable de Android). Los PNG de juego/icono.png y juego/icono_app salen de ahí.
+"""Dibuja el icono en SVG (A = completo; delante, detras y mono = icono adaptable de Android) y de ahí saca juego/icono.png y juego/icono_app.
+Uso: python icono.py [carpeta]   (con carpeta, deja ahí los SVG y los PNG y no toca el juego)
+Los PNG los pinta Chromium: hace falta Node con Playwright (npm install -g playwright && npx playwright install chromium)."""
+import os, subprocess, sys, tempfile
+JUEGO=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'juego')
+SUELTO=sys.argv[1] if len(sys.argv)>1 else None
+SVG=SUELTO or tempfile.mkdtemp()
+os.makedirs(SVG,exist_ok=True)
+def guarda(n,t):
+    with open(os.path.join(SVG,n+'.svg'),'w') as f: f.write(t)
 DEF='''<defs>
 <linearGradient id="dia" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#FFD23F"/><stop offset=".55" stop-color="#FF8A3D"/><stop offset="1" stop-color="#FF4F79"/></linearGradient>
 <linearGradient id="noc" x1="1" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#6A2BFF"/><stop offset=".5" stop-color="#3512A8"/><stop offset="1" stop-color="#150638"/></linearGradient>
@@ -51,9 +60,20 @@ def svg(c,f=True,k=1.0,w=1024):
     t='translate(%f %f) scale(%f)'%(512*(1-k),512*(1-k),k)
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="%d" height="%d">%s%s<g transform="%s">%s</g></svg>'%(w,w,DEF,fondo() if f else '',t,c)
 Z='<g transform="translate(-61 -76) scale(1.12)">%s</g>'%A
-open('A.svg','w').write(svg(Z)); open('delante.svg','w').write(svg(Z,False,2/3))
-open('detras.svg','w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">%s%s</svg>'%(DEF,fondo()))
+guarda('A',svg(Z)); guarda('delante',svg(Z,False,2/3))
+guarda('detras','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">%s%s</svg>'%(DEF,fondo()))
 # de un solo color, para los iconos con el tema del móvil
 M='''<g fill="#fff"><path clip-path="url(#iz)" fill-rule="evenodd" d="M196 330C170 190 330 130 500 130V424C380 424 250 428 222 470C208 490 214 510 236 506L270 500V590C270 730 380 810 500 810V738Q478 738 446 722L460 700Q480 712 500 712V486C400 478 340 484 290 494V470H500V424ZM352 560L436 568C434 612 416 632 392 630C366 628 350 602 352 560Z"/>
 <path clip-path="url(#de)" d="M524 112C760 130 846 330 832 590C824 760 730 880 524 886V806C650 800 736 720 744 570C752 420 690 262 524 262Z"/><path d="M586 566L694 512C704 590 636 622 592 604C578 598 576 578 586 566Z"/><path d="M150 1700V1030C160 870 290 830 500 826V1700ZM524 910V1700H874V1030C870 940 820 890 760 870Q660 910 524 910Z"/></g>'''
-open('mono.svg','w').write(svg('<g transform="translate(-61 -76) scale(1.12)">%s</g>'%M,False,2/3))
+guarda('mono',svg('<g transform="translate(-61 -76) scale(1.12)">%s</g>'%M,False,2/3))
+PNG=[('A',512,'icono.png'),('A',192,'icono_app/192.png'),('delante',432,'icono_app/delante.png'),('detras',432,'icono_app/detras.png'),('mono',432,'icono_app/mono.png')]
+JS='''const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch();
+for(const [svg,w,png] of JSON.parse(process.argv[1])){const p=await b.newPage({viewport:{width:w,height:w}});
+await p.setContent(`<body style="margin:0;background:transparent"><img src="data:image/svg+xml;base64,${fs.readFileSync(svg).toString('base64')}" style="width:${w}px;display:block">`);
+await p.screenshot({path:png,omitBackground:true});await p.close()}
+await b.close()})().catch(e=>{console.error(e.message);process.exit(1)})'''
+import json
+destino=SUELTO or JUEGO
+os.makedirs(os.path.join(destino,'icono_app'),exist_ok=True)
+globales=subprocess.run(['npm','root','-g'],capture_output=True,text=True).stdout.strip()
+subprocess.run(['node','-e',JS,json.dumps([(os.path.join(SVG,a+'.svg'),w,os.path.join(destino,p)) for a,w,p in PNG])],check=True,env={**os.environ,'NODE_PATH':globales})

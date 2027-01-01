@@ -6,6 +6,36 @@ extends Node
 var mal := 0
 
 
+## Una charla que contesta siempre lo mismo, sin modelo.
+class Falsa:
+	var texto := ""
+	var al_empezar := Callable()
+	var dado := false
+
+
+	func _init(t: String, f := Callable()) -> void:
+		texto = t
+		al_empezar = f
+
+
+	func ask(_t: String) -> Object:
+		dado = false
+		return self
+
+
+	func next_token() -> Variant:
+		if dado or texto == "":
+			if al_empezar.is_valid():
+				al_empezar.call()
+			return null
+		dado = true
+		return texto
+
+
+	func stop_generation() -> void:
+		pass
+
+
 func _ready() -> void:
 	_rodar.call_deferred()
 
@@ -24,7 +54,7 @@ func _rodar() -> void:
 	# la app se cerró mientras Gemma cargaba
 	Juego.guardar_ajuste("ia", "completa")
 	Juego.guardar_ajuste("ia_en_marcha", "completa")
-	Cerebro._ready()
+	Cerebro._tras_cierre()
 	_ok("tras un cierre en plena carga, le toca a Qwen", Cerebro.descartada("completa") and Cerebro.relevo() == "ligera", Cerebro.relevo())
 	_ok("y es la que se ofrece", Cerebro.adecuada() == "ligera")
 	Cerebro.perdonar()
@@ -44,5 +74,42 @@ func _rodar() -> void:
 	print("  < ", r)
 	_ok("y contesta", (r[0] as String).length() > 8, r)
 	_ok("no queda nada a medias", Juego.ajuste("ia_en_marcha", "") == "")
+	# contestar solo con la etiqueta es contestar: ni se reintenta ni se descarta a nadie
+	Cerebro.rutas_prueba = {"completa": a[1], "ligera": a[1]}      # las dos sanas
+	Cerebro.perdonar()
+	_ok("perdonar limpia los dos descartes", not Cerebro.descartada("completa") and not Juego.ajuste("ia_no_completa", false))
+	_ok("vuelve Gemma", await Cerebro.presentar(x) and Cerebro._usado == "completa", Cerebro._usado)
+	var falsa := Falsa.new("[pelea]")
+	Cerebro._charla = falsa
+	r = await Cerebro.preguntar("No digas nada.")
+	_ok("solo etiqueta: llega el ánimo y sigue el mismo modelo", r == ["", "pelea", []] and Cerebro._charla == falsa and not Cerebro.descartada("completa"), r)
+	# dejar la charla a medias no es quedarse mudo
+	falsa = Falsa.new("", func() -> void: Cerebro.cancelar())
+	Cerebro._charla = falsa
+	await Cerebro.preguntar("Hola.")
+	_ok("cancelar no cuenta como silencio", Cerebro._charla == falsa and not Cerebro.descartada("completa"))
+	# callada una vez: se le vuelve a preguntar a ella
+	Cerebro._charla = Falsa.new("")
+	r = await Cerebro.preguntar("Buenas. ¿Tiene un momento?")
+	_ok("muda una vez: segunda oportunidad", r[0] != "" and Cerebro._usado == "completa" and not Cerebro.descartada("completa"), r)
+	# callada siempre: contesta la otra, pero solo hasta cerrar el juego. Cada charla nueva de Gemma se cambia por una muda
+	var enmudecer := func(nombre: String, valor: Variant) -> void:
+		if nombre == "ia_en_marcha" and valor == "" and Cerebro._usado == "completa" and Cerebro._charla:
+			Cerebro._charla = Falsa.new("")
+	Juego.ajuste_guardado.connect(enmudecer)
+	Cerebro._charla = Falsa.new("")
+	r = await Cerebro.preguntar("Buenas. ¿Tiene un momento?")
+	Juego.ajuste_guardado.disconnect(enmudecer)
+	_ok("muda dos veces: contesta Qwen", r[0] != "" and Cerebro._usado == "ligera" and Cerebro.descartada("completa"), [r, Cerebro._usado])
+	_ok("sin dejarlo guardado", not Juego.ajuste("ia_no_completa", false))
+	Cerebro.perdonar()
+	_ok("y se puede perdonar", not Cerebro.descartada("completa") and Cerebro.relevo() == "completa")
+	# si el archivo elegido ya no está, pero el otro sí, también se puede desactivar
+	Cerebro.rutas_prueba = {"completa": "user://no_existe.gguf", "ligera": a[1]}
+	var caja := VBoxContainer.new()
+	add_child(caja)
+	Ajustes._ia_botones(caja)
+	var botones := caja.get_children().filter(func(b: Node) -> bool: return b is Button and b.text == "Desactivar")
+	_ok("Ajustes deja desactivar el relevo", Cerebro.elegido() == "" and Cerebro.relevo() == "ligera" and botones.size() == 1)
 	print("RESULTADO relevo ", "OK" if mal == 0 else "FALLO")
 	get_tree().quit(mal)

@@ -488,8 +488,10 @@ func _apuntar_puerta(b: Vector2i, k: int, q: Vector3, c: Vector3, tipo: String, 
 func _atender_puertas(pj: Vector3) -> void:
 	if p_tienda == null:
 		p_tienda = poner_punto(Punto.crear("", 1.9, 0.0, Color.TRANSPARENT), Vector3(0, -900, 0))
+		p_tienda.prioridad = -1      # no le quita la acción a un punto de la misión
 		p_tienda.usado.connect(func() -> void: Interior.entrar(self, _tienda, "local", _tienda.tienda + (_tienda.tienda - _tienda.q).normalized() * .9))
 		p_portal = poner_punto(Punto.crear("Llamar al ascensor", 1.7, 0.0, Color.TRANSPARENT), Vector3(0, -900, 0))
+		p_portal.prioridad = -1
 		p_portal.usado.connect(_subir_edificio)
 		rotulo_tienda = Label3D.new()
 		rotulo_tienda.font_size = 84
@@ -877,7 +879,7 @@ func _recolocar(n: Npc, minimo := 45.0) -> void:
 		if p.distance_to(jugador.global_position) > minimo and p.distance_to(jugador.global_position) < LEJOS:
 			if azar.randf() < .5:
 				r.reverse()
-				n.i_ruta = (4 - k) % 4
+				n.i_ruta = 3 - k      # el mismo punto k, contado desde el final
 			else:
 				n.i_ruta = (k + 1) % 4
 			n.ruta = r

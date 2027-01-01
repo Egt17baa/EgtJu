@@ -31,19 +31,36 @@ var _peticion: HTTPRequest
 var _cargando := false
 var fallo := false              ## Ninguno de los modelos descargados funciona: no se insiste hasta reiniciar o reactivarlo en Ajustes.
 var rutas_prueba := {}          ## Solo pruebas: {modelo: archivo}, para ensayar el relevo.
+var _mudo := false              ## La última pregunta no ha dado ni un carácter. Contestar solo con la etiqueta no es callarse.
 var _con: Array = []            ## Con quién se habla: si hay relevo a media conversación, el otro modelo sigue el papel.
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS      # la descarga sigue en los menús y en la pausa
 	progreso.connect(_contar)
-	# si la app se cerró de golpe mientras la IA cargaba o pensaba, ese modelo no cabe aquí: le toca al otro
-	var caido: String = Juego.ajuste("ia_en_marcha", "")
+	Juego.ajuste_guardado.connect(func(nombre: String, valor: Variant) -> void:
+		if nombre.begins_with("ia"):
+			_ajustes[nombre] = valor)
+	_tras_cierre()
+
+
+## Si la app se cerró de golpe mientras la IA cargaba o pensaba, ese modelo no cabe aquí: le toca al otro.
+func _tras_cierre() -> void:
+	var caido: String = _ajuste("ia_en_marcha", "")
 	if MODELOS.has(caido):
 		Juego.guardar_ajuste("ia_en_marcha", "")
 		_descartar(caido)
 		if hay_motor() and relevo() == "":
 			_pedir_relevo.call_deferred()
+
+
+var _ajustes := {}              ## Los ajustes de la IA ya leídos: se consultan en cada fotograma. Juego avisa cuando alguien los cambia.
+
+
+func _ajuste(nombre: String, por_defecto: Variant) -> Variant:
+	if not _ajustes.has(nombre):
+		_ajustes[nombre] = Juego.ajuste(nombre, por_defecto)
+	return _ajustes[nombre]
 
 
 var _contado := -1
@@ -78,19 +95,19 @@ func adecuada() -> String:
 
 
 func descartada(m: String) -> bool:
-	return Juego.ajuste("ia_no_" + m, false) == true if Juego.persistir else _no.has(m)
+	return _no.has(m) or Juego.persistir and _ajuste("ia_no_" + m, false) == true
 
 
-var _no := {}                   ## Descartadas cuando no se guarda nada (pruebas).
+var _no := {}                   ## Descartadas solo hasta cerrar el juego: las que se quedan mudas y, en las pruebas sin guardado, todas.
 
 
 func _descartar(m: String, si := true) -> void:
-	if Juego.persistir:
-		Juego.guardar_ajuste("ia_no_" + m, si)
-	elif si:
-		_no[m] = true
-	else:
+	if not si:
 		_no.erase(m)
+	elif not Juego.persistir:
+		_no[m] = true
+	if Juego.persistir and _ajuste("ia_no_" + m, false) != si:
+		Juego.guardar_ajuste("ia_no_" + m, si)
 
 
 ## Vuelve a dar una oportunidad a todas.
@@ -105,7 +122,7 @@ func relevo() -> String:
 	var m := elegido()
 	if m != "" and not descartada(m):
 		return m
-	if ruta_forzada == "" and not MODELOS.has(Juego.ajuste("ia", "")):      # la IA está desactivada
+	if ruta_forzada == "" and not MODELOS.has(_ajuste("ia", "")):      # la IA está desactivada
 		return ""
 	for o: String in MODELOS:
 		if tiene(o) and not descartada(o):
@@ -126,7 +143,7 @@ func _pedir_relevo() -> void:
 
 ## Mientras hay un nombre apuntado, el modelo está cargando o pensando. Si la app muere, al volver se sabe cuál fue.
 func _en_marcha(m: String) -> void:
-	if Juego.persistir and Juego.ajuste("ia_en_marcha", "") != m:
+	if Juego.persistir and _ajuste("ia_en_marcha", "") != m:
 		Juego.guardar_ajuste("ia_en_marcha", m)
 
 
@@ -143,7 +160,7 @@ func tiene(m: String) -> bool:
 func elegido() -> String:
 	if ruta_forzada != "":
 		return "completa"
-	var m: String = Juego.ajuste("ia", "")
+	var m: String = _ajuste("ia", "")
 	return m if MODELOS.has(m) and tiene(m) else ""
 
 
@@ -313,7 +330,7 @@ func borrar(clave: String) -> void:
 	for x: String in [archivo(clave), archivo(clave) + ".parcial", archivo(clave) + ".trozo"]:
 		if FileAccess.file_exists(x):
 			DirAccess.remove_absolute(x)
-	if Juego.ajuste("ia", "") == clave:
+	if _ajuste("ia", "") == clave:
 		var otra := ""
 		for m: String in MODELOS:
 			if tiene(m):
@@ -396,7 +413,8 @@ func _no_vale(cual: String) -> void:
 		WorkerThreadPool.wait_for_task_completion(tarea)
 		if estado[1] != MODELOS[cual].sha:
 			DirAccess.remove_absolute(archivo(cual))
-			return
+			if not tiene(cual):      # si no se deja borrar, se descarta como los demás
+				return
 	_descartar(cual)
 
 
@@ -481,11 +499,12 @@ func preguntar(texto: String, al_vuelo := Callable()) -> Array:
 	var r: Array = ["", "neutral", []]
 	for vuelta in MODELOS.size() + 1:
 		r = await _preguntar(texto, al_vuelo)
-		if r[0] != "" or charla != mia or _con.is_empty() or not is_instance_valid(_con[0]):
+		if not _mudo or charla != mia or _con.is_empty() or not is_instance_valid(_con[0]):
 			break
-		# ni una palabra: una segunda oportunidad y, si sigue mudo, que conteste el otro modelo
+		# ni un carácter: una segunda oportunidad y, si sigue mudo, que conteste el otro modelo hasta que se cierre el juego
 		if vuelta > 0:
-			await _no_vale(_usado)
+			_no[_usado] = true
+			descansar()
 		if charla != mia or not await presentar(_con[0], _con[1]) or charla != mia:
 			break
 	return r
@@ -493,6 +512,7 @@ func preguntar(texto: String, al_vuelo := Callable()) -> Array:
 
 func _preguntar(texto: String, al_vuelo: Callable) -> Array:
 	_reloj = 0.0
+	_mudo = true
 	if _charla == null:
 		return ["", "neutral", []]
 	var mia := charla
@@ -519,6 +539,7 @@ func _preguntar(texto: String, al_vuelo: Callable) -> Array:
 			con.call("stop_generation")
 			break
 	_en_marcha("")
+	_mudo = todo.strip_edges() == ""
 	var r := limpiar(todo)
 	# los modelos pequeños copian a veces las preguntas del ejemplo
 	r[2] = (r[2] as Array).filter(func(q: String) -> bool: return not EJEMPLO.contains(q))

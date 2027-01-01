@@ -3,6 +3,7 @@ extends Node
 ## Estado global de la partida, reglas de la doble vida y guardado.
 
 signal fase_cambiada(fase: String)
+signal ajuste_guardado(nombre: String, valor: Variant)
 
 const ARCHIVO := "user://partida.json"
 const AJUSTES := "user://ajustes.cfg"
@@ -387,3 +388,4 @@ func guardar_ajuste(nombre: String, valor: Variant) -> void:
 	c.set_value("juego", nombre, valor)
 	if c.save(AJUSTES + ".tmp") == OK:      # como la partida: se escribe aparte y se renombra
 		DirAccess.rename_absolute(AJUSTES + ".tmp", AJUSTES)
+	ajuste_guardado.emit(nombre, valor)
