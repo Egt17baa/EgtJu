@@ -1,7 +1,7 @@
 extends SceneTree
 ## The half of tools/build_characters.py that needs the engine: it simplifies what that one models, and saves it as
 ## meshes with levels of detail. Not to be run by hand:
-##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|player_skin|own_pieces --work=DIR
+##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|player_skin --work=DIR
 
 const OUT: String = "res://assets/vortice/characters/"
 ## The skin that everything that VEGA-7 wears hangs from, that tools/blender uses: with --step=player_skin.
@@ -13,8 +13,6 @@ const SKELETONS: Dictionary[String, PackedScene] = {"sentinel": ROBOT}
 const SHADOW_DETAIL: float = 0.12
 ## The same, of those that have their small detail in textures: only what is large is in it.
 const SKIN_SHADOW_DETAIL: float = 0.22
-## Of the lights, the first order that is not of a weapon: see UV2 in machine.gdshaderinc.
-const LAST_LAMP: float = 1.25
 
 var _work: String = ""
 
@@ -33,8 +31,6 @@ func _initialize() -> void:
 			_save_machines()
 		"player_skin":
 			_save(_skin_of_player(), PLAYER_SKIN)
-		"own_pieces":
-			_save_own_pieces()
 	quit()
 
 
@@ -79,7 +75,7 @@ func _save_machines() -> void:
 		var flags: int = Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		var whole: ImporterMesh = _with_details(arrays, material, flags)
 		var title: String = machine["name"]
-		_save((_with_lamps(whole, arrays, material, flags) if machine["keeps_lamps"] else whole).get_mesh(), OUT + title)
+		_save(whole.get_mesh(), OUT + title)
 		if machine["shadow"]:
 			var detail: float = SHADOW_DETAIL
 			if machine["has_skin"]:
@@ -87,59 +83,6 @@ func _save_machines() -> void:
 				arrays[Mesh.ARRAY_INDEX] = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, (machine["casting"] as int) * 3)
 				whole = _with_details(arrays, material, flags)
 			_save(_shadow_of(whole, arrays, detail), "%s%s_shadow" % [OUT, title])
-
-
-## What a machine with textures breaks into, each one around its own middle: Wreckage takes them as they are.
-func _save_own_pieces() -> void:
-	var list: Dictionary = _read("own_pieces.json")
-	var material: Material = load(list["material"] as String)
-	var library: MeshLibrary = MeshLibrary.new()
-	var total: int = 0
-	for piece: Dictionary in list["pieces"] as Array:
-		var file: FileAccess = FileAccess.open(_work.path_join(piece["file"] as String), FileAccess.READ)
-		var count: int = piece["points"]
-		var arrays: Array = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = file.get_buffer(count * 12).to_vector3_array()
-		arrays[Mesh.ARRAY_NORMAL] = file.get_buffer(count * 12).to_vector3_array()
-		arrays[Mesh.ARRAY_TANGENT] = file.get_buffer(count * 16).to_float32_array()
-		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
-		arrays[Mesh.ARRAY_TEX_UV2] = file.get_buffer(count * 8).to_vector2_array()
-		arrays[Mesh.ARRAY_INDEX] = file.get_buffer((piece["triangles"] as int) * 12).to_int32_array()
-		var mesh: ArrayMesh = _with_fewer(arrays, material, piece["most"] as int)
-		var middle: Array = piece["middle"]
-		var id: int = library.get_item_count()
-		library.create_item(id)
-		library.set_item_name(id, piece["name"] as String)
-		library.set_item_mesh(id, mesh)
-		library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(middle[0] as float, middle[1] as float, middle[2] as float)))
-		@warning_ignore("integer_division")
-		var left: int = mesh.surface_get_array_index_len(0) / 3
-		total += left
-		print("%s: %d triangles, %s" % [piece["name"], left, mesh.get_aabb().size])
-	print("%s: %d triangles in its pieces" % [list["name"], total])
-	_save(library, OUT + (list["name"] as String) + "_pieces")
-
-
-## The same surface with that many triangles at most, or a few more, and with its levels of detail.
-func _with_fewer(arrays: Array, material: Material, most: int) -> ArrayMesh:
-	var whole: ImporterMesh = _with_details(arrays, null, 0)
-	var chosen: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	for lod: int in whole.get_surface_lod_count(0):
-		if chosen.size() <= most * 3:
-			break
-		chosen = whole.get_surface_lod_indices(0, lod)
-	var tool: SurfaceTool = SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
-	for i: int in chosen:
-		tool.set_normal((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i])
-		tool.set_tangent(Plane(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2], tangents[i * 4 + 3]))
-		tool.set_uv((arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[i])
-		tool.set_uv2((arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)[i])
-		tool.add_vertex((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
-	tool.index()
-	return _with_details(tool.commit_to_arrays(), material, 0).get_mesh()
 
 
 func _rig(arrays: Array, bones: PackedInt32Array, names: Array, skeleton: String) -> void:
@@ -157,16 +100,11 @@ func _rig(arrays: Array, bones: PackedInt32Array, names: Array, skeleton: String
 ## models were bound to them where they rest.
 func _binds(skeleton: String) -> Array[StringName]:
 	var names: Array[StringName] = []
-	if skeleton == "guardian":
-		# The game makes it by itself, and its scripts do not compile without the game: see BONES in guardian.py.
-		for machine: Dictionary in (_read("machines.json") as Array).filter(func(one: Dictionary) -> bool: return one["skeleton"] == skeleton):
-			names.assign(machine["binds"] as Array)
-	else:
-		var robot: Node = SKELETONS[skeleton].instantiate()
-		var bones: Skeleton3D = robot.find_children("*", "Skeleton3D", true, false)[0]
-		for i: int in bones.get_bone_count():
-			names.append(bones.get_bone_name(i))
-		robot.free()
+	var robot: Node = SKELETONS[skeleton].instantiate()
+	var bones: Skeleton3D = robot.find_children("*", "Skeleton3D", true, false)[0]
+	for i: int in bones.get_bone_count():
+		names.append(bones.get_bone_name(i))
+	robot.free()
 	return names
 
 
@@ -195,27 +133,6 @@ func _with_details(arrays: Array, material: Material, flags: int) -> ImporterMes
 	var importer: ImporterMesh = ImporterMesh.new()
 	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, material, "", flags)
 	importer.generate_lods(25.0, 60.0, [])
-	return importer
-
-
-## The same, but none of its levels loses its lights, that are what tells from afar what it is and what it is about to do: as
-## they are small, they are the first that the engine takes away. The last level only keeps those that are not of its weapon.
-func _with_lamps(whole: ImporterMesh, arrays: Array, material: Material, flags: int) -> ImporterMesh:
-	var glow: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
-	var lods: Dictionary = {}
-	var count: int = whole.get_surface_lod_count(0)
-	for lod: int in count:
-		var least: float = LAST_LAMP if lod == count - 1 and lod > 0 else 0.0
-		var kept: PackedInt32Array = []
-		for source: PackedInt32Array in [whole.get_surface_lod_indices(0, lod), arrays[Mesh.ARRAY_INDEX]] as Array[PackedInt32Array]:
-			var is_whole: bool = source.size() == (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
-			for i: int in range(0, source.size(), 3):
-				var lamp: Vector2 = glow[source[i]]
-				if is_whole == (lamp.x > 0.01 and lamp.y >= least):
-					kept.append_array(source.slice(i, i + 3))
-		lods[whole.get_surface_lod_size(0, lod)] = kept
-	var importer: ImporterMesh = ImporterMesh.new()
-	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, material, "", flags)
 	return importer
 
 

@@ -3,7 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // The Guardian. The lines of its armour are pale cyan at rest, and red when it is about to strike: first and most of all
 // what it is going to strike with, that lights up as the warning goes on. Its heart and the veins of the plates around it
 // show how much it can be hurt there, and what is under the covers of its cannons, how hot they are. In the fourth value
-// of CUSTOM0, what each part strikes with. See Guardian and tools/assetlib/guardian.py.
+// of CUSTOM0, what each part strikes with. See Guardian and tools/blender/things/guardian.py.
 #include "res://src/game/machine.gdshaderinc"
 #include "res://src/game/robot.gdshaderinc"
 
@@ -15,6 +15,8 @@ const float HEART = 4.0;
 const float VENTS = 5.0;
 /// Of a light that waits.
 const float ASLEEP = 0.12;
+/// Of what its lights light around them.
+const float SPILL = 1.2;
 /// What its paint gives off, from near and from afar: the rooms are dark.
 const vec2 PAINT_LIGHT = vec2(0.08, 0.2);
 /// As in Guardian.CORE, and how far its light gets, in metres.
@@ -57,9 +59,10 @@ void fragment() {
 	if (is_veiled(FRAGCOORD.xy, -VERTEX.z)) {
 		discard;
 	}
-	float is_lamp = step(0.01, UV2.x);
+	float is_lamp = step(0.5, UV2.x);
 	float order = UV2.y;
-	vec3 albedo = mix(texture(albedo_map, UV).rgb, vec3(0.01), is_lamp);
+	vec4 painted = texture(albedo_map, UV);
+	vec3 albedo = mix(painted.rgb, vec3(0.01), is_lamp);
 	vec3 orm = mix(texture(orm_map, UV).rgb, vec3(1.0, 0.4, 0.0), is_lamp);
 	float metallic = orm.b;
 	float roughness = orm.g;
@@ -78,7 +81,9 @@ void fragment() {
 	// Its upper faces burn more than those below.
 	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	light += alert_color * alert * alert * mix(0.05 + 0.1 * shade * (0.4 + 0.6 * up.y) + 0.9 * rim * rim, 0.3 + 0.9 * rim * rim, striker);
-	if (is_lamp > 0.5) {
+	// What a light gives, or what falls of it on what is around.
+	vec3 falls = mix((albedo + 0.03) * painted.a * painted.a * SPILL, vec3(UV2.x), is_lamp);
+	if (is_lamp + painted.a > 0.05) {
 		float lit = power;
 		if (order > VENTS) {
 			// White when it is the hottest.
@@ -103,8 +108,9 @@ void fragment() {
 		} else {
 			lit = power * mix(1.0, 1.4, alert);
 		}
-		light += color * UV2.x * lit;
-	} else {
+		light += color * falls * lit;
+	}
+	if (is_lamp < 0.5) {
 		// What the heart lights, when it is open.
 		vec3 to_core = CORE + vec3(0.0, 0.0, 0.4) - place;
 		float near = max(1.0 - length(to_core) / CORE_REACH, 0.0);

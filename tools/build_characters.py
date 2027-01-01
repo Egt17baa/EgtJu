@@ -2,11 +2,12 @@
 """Models the characters that are made for the game and saves them in assets/vortice/characters.
 
     python3 -m pip install numpy embreex pillow scipy xatlas
-    python3 tools/build_characters.py [--only guardian,generator] [--draft] [--work DIR]
+    python3 tools/build_characters.py [--only generator] [--draft] [--work DIR]
 
-They are solids (tools/assetlib/solid.py) that guardian.py and generator.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
-needed; and here again each vertex gets its normal and how much light reaches it, which is what a phone has no time to find
-out. VEGA-7, its glove, the sentinel and the drone are made with Blender: see tools/blender. Of the enemies all of that, and their small detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
+Only the generator is left: everybody else is made with Blender, see tools/blender. It is solids
+(tools/assetlib/solid.py) that generator.py describes. Here they become triangles; tools/build_characters.gd takes away those
+that are not needed; and here again each vertex gets its normal. How much light reaches it and its small detail go to
+textures: see skins.py. --draft is faster, and rougher."""
 import argparse
 import json
 import os
@@ -17,27 +18,18 @@ from pathlib import Path
 
 import numpy as np
 from embreex import mesh_construction, rtcore_scene
-from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import generator, guardian, machine, skins  # noqa: E402
+from assetlib import generator, machine, skins  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Of each side of the textures of a machine that has them.
 SKIN_SIZE = 1024
-#: The same, of those that need less, and of those that are far larger: of these, what they are made of and their relief are
-#: enough at the usual one.
-SKIN_SIZES = {"guardian": 1536}
 MATERIALS = "res://assets/vortice/characters/"
 #: What builds each one, the skeleton that moves it, its material and whether it has a mesh for its shadow.
 MACHINES = {
-    "guardian": (guardian.build, "guardian", "guardian.tres", True),
     "generator": (generator.build, "", "generator.tres", True),
 }
-#: Those whose pieces, when they break, are their own metal with their own textures: how many triangles they all have.
-SKINNED_PIECES = {"guardian": 6000}
-#: Those that keep all of them: what they are is in their relief.
-WHOLE_PIECES = {"miniboss": ("shield_l", "shield_r")}
 
 
 def engine(step, work):
@@ -94,26 +86,6 @@ def finish(parts):
     return [np.concatenate(c) for c in zip(*columns)], np.concatenate(triangles)[:, ::-1], names
 
 
-def come_apart(name, made, columns, triangles, work):
-    """The pieces of a machine with textures when it breaks: the same triangles, that the engine makes fewer."""
-    pieces = np.repeat([piece for piece, _ in made.spans], [count for _, count in made.spans])
-    listed = []
-    share = SKINNED_PIECES[name] / np.count_nonzero(pieces[triangles[:, 0]] != "")
-    for piece in sorted(set(pieces) - {""}):
-        tris = triangles[pieces[triangles[:, 0]] == piece]
-        used, back = np.unique(tris, return_inverse=True)
-        points, normals, tangents, uv, uv2 = (column[used] for column in columns[:5])
-        middle = (points.min(0) + points.max(0)) / 2.0
-        file = "piece_%s_%s" % (name, piece)
-        with open(work / file, "wb") as out:
-            for column in (points - middle, normals, tangents, uv, uv2):
-                out.write(column.astype(np.float32).tobytes())
-            out.write(back.reshape(-1, 3).astype(np.int32).tobytes())
-        listed.append({"name": "%s_%s" % (name, piece), "file": file, "points": len(points), "triangles": len(tris), "most": len(tris) if piece in WHOLE_PIECES.get(name, ()) else int(len(tris) * share), "middle": middle.tolist()})
-    (work / "own_pieces.json").write_text(json.dumps({"name": name, "material": MATERIALS + name + "_wreck.tres", "pieces": listed}))
-    engine("own_pieces", work)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", default=",".join(MACHINES))
@@ -122,23 +94,14 @@ def main():
     options = parser.parse_args()
     work = Path(options.work)
     work.mkdir(parents=True, exist_ok=True)
-    listed, broken = [], []
+    listed = []
     for name in options.only.split(","):
         build, skeleton, material, has_shadow = MACHINES[name]
         made = build(1.7 if options.draft else 1.0)
         simplify(made.parts, work)
         has_skin = isinstance(made, skins.SkinnedMachine)
         if has_skin:
-            columns, triangles, names, casting = skins.finish(made, SKIN_SIZES.get(name, SKIN_SIZE), scene_of, str(ROOT / "assets/vortice/characters" / name))
-            if SKIN_SIZES.get(name, 0) > SKIN_SIZE:
-                for title in ("orm", "normal"):
-                    path = ROOT / "assets/vortice/characters" / ("%s_%s.png" % (name, title))
-                    smaller = np.asarray(Image.open(path).resize((SKIN_SIZE, SKIN_SIZE), Image.BOX), float) / 255.0
-                    # As in skins.py: no phone keeps more steps than these.
-                    smaller = np.round(smaller * 63.0) / 63.0 if title == "orm" else smaller
-                    Image.fromarray(np.round(smaller * 255.0).astype(np.uint8)).save(path, optimize=True)
-            if name in SKINNED_PIECES:
-                broken.append((name, made, columns, triangles))
+            columns, triangles, names, casting = skins.finish(made, SKIN_SIZE, scene_of, str(ROOT / "assets/vortice/characters" / name))
         else:
             columns, triangles, names = finish(made.parts)
             casting = len(triangles)
@@ -150,15 +113,12 @@ def main():
             file.write(columns[-1].astype(np.int32).tobytes() + triangles.astype(np.int32).tobytes())
         listed.append({"name": name, "file": name, "points": len(columns[0]), "triangles": len(triangles), "skeleton": skeleton,
                        "bones": names if skeleton else [], "material": MATERIALS + material, "shadow": has_shadow,
-                       "has_skin": has_skin, "casting": casting, "keeps_lamps": False,
-                       "binds": guardian.BONES if skeleton == "guardian" else []})
+                       "has_skin": has_skin, "casting": casting})
     if any(machine["has_skin"] for machine in listed):
         # Its material needs the textures, that have just changed.
         subprocess.run(["godot", "--headless", "--path", str(ROOT), "--import"], check=True)
     (work / "machines.json").write_text(json.dumps(listed))
     engine("save", work)
-    for one in broken:
-        come_apart(*one, work)
 
 
 if __name__ == "__main__":
