@@ -10,7 +10,7 @@ from . import shapes
 class Coat:
     """What something is made of. color: sRGB. edge: how round its edges look, in metres. chips: how much its edges have lost,
     from 0 to 1, and under: what is seen there. grain: how rough its surface is to the touch. smudge: how uneven its shine is.
-    rim: how far from its edges it is lighter, in metres, and how much."""
+    rim: how far from its edges it is lighter, in metres, and how much. tint: the game gives it its color: it is white here."""
     color: tuple
     metallic: float
     roughness: float
@@ -20,6 +20,7 @@ class Coat:
     grain: float = 0.0
     smudge: float = 0.25
     rim: tuple = (0.0055, 0.22)
+    tint: bool = False
 
 
 COATS = {
@@ -35,11 +36,11 @@ COATS = {
     "glass": Coat((0.012, 0.018, 0.035), 0.0, 0.07, 0.002, 0.0, smudge=0.1),
     "ink": Coat((0.13, 0.15, 0.19), 0.0, 0.42, 0.0, 0.0),
     # The paint of the enemies, that are seen from further than the player: with lighter edges.
-    "amber": Coat((0.97, 0.56, 0.035), 0.0, 0.28, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.55)),
+    "saffron": Coat((0.97, 0.56, 0.035), 0.0, 0.28, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.55)),
     "scarlet": Coat((0.80, 0.055, 0.04), 0.0, 0.28, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.5)),
     "crimson": Coat((0.62, 0.02, 0.075), 0.1, 0.24, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.5)),
     "cobalt": Coat((0.035, 0.20, 0.84), 0.15, 0.24, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.5)),
-    "teal": Coat((0.012, 0.36, 0.44), 0.15, 0.24, 0.004, 0.25, (0.62, 0.66, 0.68), rim=(0.009, 0.5)),
+    "petrol": Coat((0.012, 0.36, 0.44), 0.15, 0.24, 0.004, 0.25, (0.62, 0.66, 0.68), rim=(0.009, 0.5)),
     "gold": Coat((0.95, 0.64, 0.22), 1.0, 0.27, 0.0015, 0.0, smudge=0.4),
     "burnt": Coat((0.46, 0.27, 0.22), 0.9, 0.38, 0.003, 0.2, (0.6, 0.5, 0.45), 0.2),
     "emerald": Coat((0.015, 0.50, 0.27), 0.1, 0.24, 0.004, 0.25, (0.60, 0.66, 0.62), rim=(0.009, 0.5)),
@@ -49,7 +50,29 @@ COATS = {
     "night": Coat((0.115, 0.095, 0.20), 0.4, 0.32, 0.004, 0.35, (0.55, 0.55, 0.66), rim=(0.009, 0.7)),
     "lilac": Coat((0.80, 0.76, 0.90), 0.0, 0.28, 0.004, 0.2, rim=(0.009, 0.3)),
     "ivory": Coat((0.87, 0.85, 0.79), 0.0, 0.30, 0.004, 0.2, rim=(0.009, 0.3)),
-    "iron": Coat((0.21, 0.225, 0.26), 0.6, 0.40, 0.004, 0.4, (0.6, 0.62, 0.66), 0.2, rim=(0.009, 0.6)),
+    "gunmetal": Coat((0.21, 0.225, 0.26), 0.6, 0.40, 0.004, 0.4, (0.6, 0.62, 0.66), 0.2, rim=(0.009, 0.6)),
+    # Of what is scrap: larger marks, to be seen from further.
+    "paint": Coat((0.80, 0.80, 0.80), 0.0, 0.36, 0.0055, 0.55, (0.62, 0.64, 0.67), rim=(0.011, 0.5), tint=True),
+    "plastic": Coat((0.80, 0.80, 0.80), 0.0, 0.44, 0.0065, 0.0, grain=0.25, rim=(0.012, 0.4), tint=True),
+    "shell": Coat((0.80, 0.83, 0.86), 0.0, 0.36, 0.0055, 0.5, (0.55, 0.57, 0.6), rim=(0.011, 0.4)),
+    "zinc": Coat((0.66, 0.69, 0.73), 0.85, 0.38, 0.0045, 0.0, smudge=0.5),
+    "iron": Coat((0.20, 0.215, 0.25), 0.5, 0.44, 0.0045, 0.5, (0.6, 0.62, 0.65), 0.2, rim=(0.010, 0.5)),
+    "brass": Coat((0.80, 0.60, 0.28), 1.0, 0.30, 0.003, 0.0, smudge=0.4),
+    "orange": Coat((0.93, 0.56, 0.07), 0.0, 0.36, 0.004, 0.4, (0.62, 0.64, 0.67), rim=(0.009, 0.4)),
+    # Of the rooms, that are modelled ten times smaller: their edges are those of large things.
+    "wall": Coat((0.70, 0.745, 0.80), 0.0, 0.36, 0.0045, 0.12, (0.45, 0.48, 0.52)),
+    "navy": Coat((0.085, 0.165, 0.30), 0.1, 0.42, 0.0035, 0.2, (0.45, 0.48, 0.52)),
+    "azure": Coat((0.03, 0.30, 0.62), 0.2, 0.32, 0.0035, 0.15, (0.55, 0.60, 0.66)),
+    "slate": Coat((0.235, 0.265, 0.32), 0.25, 0.44, 0.0035, 0.35, (0.55, 0.57, 0.6), 0.2),
+    "deck": Coat((0.30, 0.34, 0.41), 0.15, 0.40, 0.0016, 0.3, (0.55, 0.57, 0.6), 0.1, rim=(0.003, 0.25)),
+    "deck_light": Coat((0.42, 0.465, 0.54), 0.1, 0.38, 0.0016, 0.25, (0.55, 0.57, 0.6), 0.1, rim=(0.003, 0.25)),
+    "deck_dark": Coat((0.16, 0.19, 0.25), 0.2, 0.42, 0.0016, 0.3, (0.55, 0.57, 0.6), 0.1, rim=(0.003, 0.25)),
+    "teal": Coat((0.05, 0.36, 0.39), 0.1, 0.34, 0.0035, 0.15, (0.55, 0.60, 0.62)),
+    "pine": Coat((0.055, 0.15, 0.175), 0.1, 0.42, 0.0035, 0.2, (0.45, 0.48, 0.52)),
+    "honey": Coat((0.95, 0.56, 0.13), 0.0, 0.38, 0.0035, 0.2, (0.45, 0.46, 0.48)),
+    "amber": Coat((0.94, 0.52, 0.12), 0.0, 0.40, 0.0035, 0.2, (0.45, 0.46, 0.48)),
+    "cream": Coat((0.80, 0.765, 0.70), 0.0, 0.40, 0.0045, 0.1, (0.45, 0.46, 0.48)),
+    "sign": Coat((0.93, 0.73, 0.12), 0.0, 0.45, 0.0, 0.0),
 }
 
 
@@ -62,7 +85,8 @@ class Part:
     twin: bool
     #: The same thing again, with the same textures: see again().
     copies: tuple = ()
-    #: How far the triangles of the game can be from it, in metres, and how fine what they come from is.
+    #: How far the triangles of the game can be from it, in metres, and how fine what they come from is. With a voxel of 0, they are
+    #: those of the rough model as they are: for walls and machines of plain shapes. See room.py.
     error: float = 0.0015
     voxel: float = 0.0028
     #: Of the textures, by the metre, from the usual.

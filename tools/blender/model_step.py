@@ -16,7 +16,9 @@ from blender import shapes, surface  # noqa: E402
 
 
 def build(thing, only=()):
-    return importlib.import_module("blender.things." + thing).build(only)
+    """thing: the name of its file, or that and, after a point, of the function that makes it."""
+    file, _, piece = thing.partition(".")
+    return getattr(importlib.import_module("blender.things." + file), piece or "build")(only)
 
 
 def arrays(mesh):
@@ -46,6 +48,19 @@ def weights_of(part, points):
     return {bone: np.broadcast_to(level, len(points)) for bone, level in part.bone(points).items()}
 
 
+def flatten(things):
+    """Large faces count for more in the normals: a plate with a round edge is flat up to it. If not, its relief would bend it all, and
+    it would look like a cushion."""
+    for thing in things:
+        modifier = thing.modifiers.new("flat", "WEIGHTED_NORMAL")
+        modifier.mode, modifier.weight, modifier.keep_sharp = "FACE_AREA_WITH_ANGLE", 100, True
+    seen = bpy.context.evaluated_depsgraph_get()
+    flat = [bpy.data.meshes.new_from_object(thing.evaluated_get(seen)) for thing in things]
+    for thing, mesh in zip(things, flat):
+        thing.modifiers.clear()
+        thing.data = mesh
+
+
 def main():
     which, work, things = sys.argv[1], Path(sys.argv[2]), sys.argv[3].split(",")
     shapes.fine = which == "fine"
@@ -65,6 +80,7 @@ def main():
         for one in list(bpy.data.objects):
             if one not in kept:
                 bpy.data.objects.remove(one)
+        flatten(kept)
         bpy.data.orphans_purge(do_recursive=True)
         print("fine: %d solids, %d faces" % (len(kept), sum(len(one.data.polygons) for one in kept)))
         bpy.ops.wm.save_as_mainfile(filepath=str(work / "fine.blend"), check_existing=False)
@@ -77,7 +93,7 @@ def main():
                 if part.is_neon:
                     points, triangles = arrays(shapes.together([solid for solid, _ in part.solids]).thing.data)
                 else:
-                    points, triangles = arrays(melt(part))
+                    points, triangles = arrays(melt(part) if part.voxel else shapes.together([solid for solid, _ in part.solids]).thing.data)
                 points = points.astype(float)
                 weights = weights_of(part, points)
                 order = part.order(points) if callable(part.order) else np.full(len(points), float(part.order))

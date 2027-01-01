@@ -156,7 +156,7 @@ def _ragged(radius, high, thick, seed, around=36):
     return from_faces(np.concatenate(rows), faces)
 
 
-def tears(m, name, places, radius, wires=("scarlet", "copper", "amber", "rubber", "copper"), metal="iron", seed=3):
+def tears(m, name, places, radius, wires=("scarlet", "copper", "saffron", "rubber", "copper"), metal="gunmetal", seed=3):
     """What is seen where a machine comes apart: a collar of torn metal, a core of copper and what was inside its cables. It is modelled
     once, for all the places. places: (piece, where, which way: (axis, degrees) from up)."""
     first, start, way = places[0]

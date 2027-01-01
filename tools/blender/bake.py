@@ -16,11 +16,14 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from blender import surface  # noqa: E402
 
-PICTURES = ("normal", "color", "made_of", "near", "far", "spill")
+PICTURES = ("normal", "color", "made_of", "tint", "near", "far", "spill")
 #: From one part to the next one, in metres. This and what follows, of a thing whose scale is 1: see Model.
 APART = 4.0
 #: How far over the triangles the rays start, and how far they go.
 OVER, REACH = 0.009, 0.024
+#: Blender looks at the middle of each point of a picture and nowhere else, so its borders would be stairs: those of what is painted
+#: and of the relief are baked so many times larger, and made smaller.
+SHARP = 3
 #: In how many things the fine model is baked.
 GROUPS = 6
 
@@ -62,24 +65,29 @@ def join_fine(places):
     return [things[0] for things in groups.values()]
 
 
-def picture_material(size):
-    """What the pictures are baked to: all the triangles of the game wear it meanwhile."""
+def image_of(size):
     image = bpy.data.images.new("baked", size, size, float_buffer=True, alpha=False)
     image.colorspace_settings.name = "Non-Color"
+    return image
+
+
+def picture_material(image):
+    """What the pictures are baked to: all the triangles of the game wear it meanwhile."""
     material = bpy.data.materials.new("baked")
     material.use_nodes = True
     node = material.node_tree.nodes.new("ShaderNodeTexImage")
     node.image = image
     material.node_tree.nodes.active = node
-    return material, image
+    return material, node
 
 
-def read(image):
+def read(image, smaller):
     size = image.size[0]
     values = np.empty(size * size * 4, np.float32)
     image.pixels.foreach_get(values)
     # The first row of a picture is that of the top.
-    return values.reshape(size, size, 4)[::-1, :, :3]
+    values = values.reshape(size, size, 4)[::-1, :, :3]
+    return values.reshape(size // smaller, smaller, size // smaller, smaller, 3).mean((1, 3))
 
 
 def lamp_material():
@@ -109,7 +117,8 @@ def main():
     scene.cycles.use_denoising = False
     world = scene.world = bpy.data.worlds.new("world")
     world.use_nodes = True
-    material, image = picture_material(size)
+    plain_image, sharp_image = image_of(size), image_of(size * SHARP)
+    material, node = picture_material(plain_image)
     lows, places = [], {}
     owners = [part for part in listed if not part["neon"]]
     for k, part in enumerate(owners):
@@ -135,25 +144,33 @@ def main():
     bpy.ops.object.join()
     low = lows[0]
     bake = scene.render.bake
-    bake.margin, bake.margin_type = max(size // 128, 4), "EXTEND"
+    bake.margin_type = "EXTEND"
     bake.use_selected_to_active, bake.cage_extrusion, bake.max_ray_distance = True, OVER * scale, REACH * scale
 
-    def run(kind, title, count, **more):
+    def run(kind, title, count, sharp=1, **more):
         if title not in wanted:
             return
+        image = node.image = plain_image if sharp == 1 else sharp_image
+        bake.margin = max(size // 128, 4) * sharp
         scene.cycles.samples = count
         start = time.time()
         bpy.ops.object.bake(type=kind, **more)
-        np.save(work / (title + ".npy"), read(image).astype(np.float16))
+        np.save(work / (title + ".npy"), read(image, sharp).astype(np.float16))
         print("%s: %.0f s" % (title, time.time() - start), file=sys.stderr, flush=True)
     for thing in fine:
         thing.select_set(True)
     surface.show("solid")
-    run("NORMAL", "normal", max(samples // 2, 4), normal_space="TANGENT")
+    run("NORMAL", "normal", 1, SHARP, normal_space="TANGENT")
+    # What is painted on a face is seen from right over it; if not, a straight line that crosses several triangles is not straight.
+    low.data.normals_split_custom_set(np.repeat(np.array([face.normal for face in low.data.polygons]), 3, axis=0).tolist())
     surface.show("color")
-    run("EMIT", "color", max(samples // 2, 4))
+    run("EMIT", "color", 1, SHARP)
     surface.show("made_of")
-    run("EMIT", "made_of", max(samples // 2, 4))
+    run("EMIT", "made_of", 1, SHARP)
+    if any(coat.tint for name, coat in surface.COATS.items() if name in bpy.data.materials):
+        surface.show("tint")
+        run("EMIT", "tint", 1, SHARP)
+        surface.show("made_of")
     # The shade of what is small, next to it.
     world.light_settings.distance = 0.06 * scale
     run("AO", "near", samples)
