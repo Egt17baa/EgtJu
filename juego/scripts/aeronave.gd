@@ -12,6 +12,10 @@ const TIPOS := {
 const ASIENTO := {"avioneta": Vector3(-.26, .89, -.2), "helicoptero": Vector3(-.36, .78, -.62)}
 const NOMBRES := {"avioneta": "la avioneta", "helicoptero": "el helicóptero", "avion": "el avión"}
 
+const REMATES := 256            ## Capa de choque de lo que sobresale de las azoteas.
+const CON_DEPOSITO := ["edificio_a", "edificio_b", "edificio_f"]
+const HUECO := Vector3(.7, 0, 3.8)      ## Hueco de cada azotea donde cabe el helicóptero sin tocar nada.
+
 var tipo := "avioneta"
 var en_tierra := true
 var tejado := {}                ## Edificio sobre cuya azotea se ha posado.
@@ -40,7 +44,7 @@ static func aparcar(n: Nivel, t: String, pos: Vector3, giro: float, pintura: Col
 	a.position = pos
 	a.rotation.y = giro
 	a.collision_layer = 2
-	a.collision_mask = 1 | 2
+	a.collision_mask = 1 | 2 | REMATES
 	a.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	a.modelo = Recursos.modelo(t, {"pintura": pintura})
 	a.add_child(a.modelo)
@@ -143,7 +147,7 @@ func sentar(f: Figura) -> void:
 func ocupar(j: Jugador) -> void:
 	conductor = j
 	j.figura.visible = tipo != "avion"
-	collision_mask = 1 | 2 | 8 | 32
+	collision_mask = 1 | 2 | 8 | 32 | REMATES
 	rapidez = 0.0
 	vy = 0.0
 	_deriva = Vector3.ZERO
@@ -182,7 +186,7 @@ func soltar() -> void:
 	conductor = null
 	if marca:
 		marca.visible = false
-	collision_mask = 1 | 2 | 8 | 32
+	collision_mask = 1 | 2 | 8 | 32 | REMATES
 	rapidez = 0.0
 	velocity = Vector3.ZERO
 	if faros:
@@ -215,7 +219,7 @@ func _marcar_suelo() -> void:
 		return
 	var s := _superficie(global_position)
 	if not en_tierra:
-		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, .2, 0), Vector3(global_position.x, s - .5, global_position.z), 1, [get_rid(), nivel.borde.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, .2, 0), Vector3(global_position.x, s - .5, global_position.z), 1 | REMATES, [get_rid(), nivel.borde.get_rid()])
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
 		if r:
 			s = maxf(s, r.position.y)
@@ -283,6 +287,13 @@ func _volar(dt: float) -> void:
 	var giro := -e.x
 	var sube := (0.0 if UI.subir_gastado() else Input.get_action_strength("subir")) - Input.get_action_strength("descender")
 	var punta := maxima * (1.0 - .35 * dano)
+	if not _hueco.is_empty():
+		_colocarse(dt, sube)
+		return
+	if tipo == "helicoptero" and not en_tierra and vy < -.1 and absf(rapidez) < 9.0 and (sube < -.2 or _roto or dano >= 1.0):
+		var d2 := _azotea_debajo()
+		if not d2.is_empty() and _reservar(d2):
+			return
 	if tipo == "helicoptero":
 		_helicoptero(dt, gas, giro, sube, d, punta)
 	else:
@@ -389,8 +400,10 @@ func _tocar(antes: Vector3) -> void:
 					vy = 0.0
 					_deriva = Vector3.ZERO
 					rapidez = 0.0
-					_buscar_tejado()
-					if tejado.is_empty() and global_position.y - _superficie(global_position) > 1.5:
+					if global_position.y - _superficie(global_position) > 1.5:
+						var d := _azotea_debajo()
+						if not d.is_empty() and _reservar(d):
+							return
 						vy = 2.0
 						if Time.get_ticks_msec() > _rechazo:
 							_rechazo = Time.get_ticks_msec() + 2500
@@ -510,18 +523,76 @@ func _hundir() -> void:
 
 
 var _rechazo := 0
+var _hueco := {}                ## Maniobra de posarse en una azotea: edificio, sitio, giro, altura de paso y fase.
 
 
-func _buscar_tejado() -> void:
-	tejado = {}
+static func en_helipuerto(d: Dictionary) -> bool:
+	return d.tipo == "edificio_e"
+
+
+## Azotea que queda justo debajo, a tiro de posarse.
+func _azotea_debajo() -> Dictionary:
 	var c := nivel as Ciudad
 	if c == null:
-		return
+		return {}
 	for d in c.puertas:
-		if absf(d.q.x - global_position.x) < 8.5 and absf(d.q.z - global_position.z) < 8.5 and absf(Interior.cubierta(d) - global_position.y) < 1.0:
-			tejado = d
-			UI.aviso("Te has posado en una azotea. Puedes bajarte.")
-			return
+		if absf(d.q.x - global_position.x) < 8.5 and absf(d.q.z - global_position.z) < 8.5:
+			var h := global_position.y - Interior.cubierta(d)
+			if h > -.5 and h < 3.6 + (Interior.REMATE if en_helipuerto(d) else (6.6 if d.tipo in CON_DEPOSITO else 0.0)):
+				return d
+	return {}
+
+
+## Las azoteas están llenas de trastos: el último tramo lo hace el aparato solo, hasta el único hueco en que cabe.
+func _reservar(d: Dictionary) -> bool:
+	var base := Transform3D(Basis(Vector3.UP, d.giro), Vector3(d.q.x, Interior.cubierta(d), d.q.z))
+	var arriba := en_helipuerto(d)
+	var a: Vector3 = base * (Vector3(0, Interior.REMATE, 0) if arriba else HUECO)
+	for o: Node3D in get_tree().get_nodes_in_group("aeronaves"):
+		if o != self and o.global_position.distance_to(a) < 9.0:
+			if Time.get_ticks_msec() > _rechazo:
+				_rechazo = Time.get_ticks_msec() + 2500
+				UI.aviso("En esta azotea ya hay otro aparato: no cabes.", true)
+			return false
+	var l: Vector3 = base.affine_inverse() * global_position
+	var paso := a.y + (7.6 if d.tipo in CON_DEPOSITO and l.z < 1.5 else 3.4)
+	_hueco = {"d": d, "a": a, "giro": float(d.giro) + (0.0 if arriba else PI), "paso": maxf(paso, minf(global_position.y, a.y + 8.0)), "fase": 0}
+	rapidez = 0.0
+	_deriva = Vector3.ZERO
+	velocity = Vector3.ZERO
+	UI.aviso("Te colocas en el helipuerto." if arriba else "Buscas el hueco libre de la azotea.")
+	return true
+
+
+func _colocarse(dt: float, sube: float) -> void:
+	var a: Vector3 = _hueco.a
+	var p := global_position
+	_ladeo = lerpf(_ladeo, 0.0, minf(dt * 4.0, 1.0))
+	match int(_hueco.fase):
+		0:
+			p.y = move_toward(p.y, _hueco.paso, 7.0 * dt)
+			if is_equal_approx(p.y, _hueco.paso):
+				_hueco.fase = 1
+		1:
+			if sube > .2:      # se arrepiente: a esta altura no hay nada con lo que chocar
+				_hueco = {}
+				vy = 1.0
+				return
+			p = p.move_toward(Vector3(a.x, p.y, a.z), 7.0 * dt)
+			rotation.y = rotate_toward(rotation.y, _hueco.giro, 2.6 * dt)
+			if p.is_equal_approx(Vector3(a.x, p.y, a.z)) and absf(angle_difference(rotation.y, _hueco.giro)) < .01:
+				_hueco.fase = 2
+		2:
+			p.y = move_toward(p.y, a.y + .03, clampf((p.y - a.y) * 1.6, .7, 4.0) * dt)
+			if p.y <= a.y + .031:
+				tejado = _hueco.d
+				_hueco = {}
+				en_tierra = true
+				vy = 0.0
+				Sonido.tocar("rueda_pista", -12.0, .6)
+				UI.aviso("Te has posado en lo alto. Puedes bajarte.")
+	vy = 0.0
+	global_position = p
 
 
 ## Se acabó el vuelo: fogonazo, humo negro y el jugador al hospital (o a comisaría).
@@ -529,6 +600,7 @@ func _estrellarse() -> void:
 	if _roto and conductor == null:
 		return
 	_roto = true
+	_hueco = {}
 	var j := conductor
 	var metros := altura_libre()
 	en_tierra = true
@@ -584,13 +656,8 @@ func bajar_en_azotea() -> void:
 		UI.aviso("Te están viendo. Despístalos antes de bajar.", true)
 		return
 	var d := tejado
-	var alto := Interior.cubierta(d)
-	var hueco := Vector3.INF
-	for k in 16:
-		var p := global_position + Vector3(2.7 + .7 * (k / 8), 0, 0).rotated(Vector3.UP, global_rotation.y + PI + (k % 8) * PI / 4.0)
-		if absf(p.x - d.q.x) < 5.9 and absf(p.z - d.q.z) < 5.9:
-			hueco = p
-			break
+	var arriba := en_helipuerto(d)
+	var al_lado := Vector3(d.q.x, 0, d.q.z) + Vector3(2.0 if arriba else -.85, 0, 0.0 if arriba else 3.6).rotated(Vector3.UP, d.giro)
 	j.abandonar()
-	j.trasladar(Vector3(global_position.x, 0, global_position.z), alto)
-	await Interior.entrar(nivel as Ciudad, d, "azotea", d.portal + (d.portal - d.q).normalized() * .9, hueco)
+	j.trasladar(Vector3(global_position.x, 0, global_position.z), global_position.y)
+	await Interior.entrar(nivel as Ciudad, d, "helipuerto" if arriba else "azotea", d.portal + (d.portal - d.q).normalized() * .9, al_lado)

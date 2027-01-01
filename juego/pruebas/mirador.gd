@@ -95,6 +95,29 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 		j.guinada = .6
 		for f in 15:
 			await get_tree().physics_frame
+	elif que.begins_with("posado"):      # posado_c, posado_e…: el helicóptero en la azotea y el jugador al lado
+		var d: Dictionary = n.puertas.filter(func(x: Dictionary) -> bool: return x.tipo == "edificio_" + que.get_slice("_", 1) and absf(x.q.x) < 120.0)[0]
+		var a: Aeronave = get_tree().get_nodes_in_group("aeronaves").filter(func(x: Aeronave) -> bool: return x.tipo == "helicoptero")[0]
+		j.global_position = a.global_position + Vector3(3, 0, 0)
+		j._subir_cercano()
+		a.global_position = d.q + Vector3.UP * (Interior.cubierta(d) + 12.0)
+		a.vueltas = 1.0
+		a.en_tierra = false
+		Input.action_press("descender")
+		for f in 900:
+			await get_tree().physics_frame
+			if a.en_tierra:
+				break
+		Input.action_release("descender")
+		j.bajar()
+		for f in 90:
+			await get_tree().physics_frame
+		j.guinada = d.giro + (.9 if que.ends_with("e") else 2.2)
+		if que.ends_with("escalera"):
+			j.trasladar(n.dentro.to_global(Vector3(2.0, 0, .8)), j.piso)
+			j.figura.rotation.y = d.giro + PI + .5
+			j.guinada = d.giro + PI + .35
+		j.cabeceo = -.35
 	elif que in ["mapa", "maparuta", "mapalejos", "bolsa", "linterna", "cuchillo", "prismaticos", "vuelo", "volar", "pausa", "pausa_ia"]:
 		j.trasladar(Vector3(28, 0, -60))
 		for f in 20:

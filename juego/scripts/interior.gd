@@ -11,11 +11,12 @@ const QUE := {"cafeteria": "la cafetería", "bar": "el bar", "ropa": "la tienda 
 const NOMBRES := {"cafeteria": ["Café Lisboa", "La Tahona", "Café Central"], "bar": ["Bar Morán", "El Ancla", "Bar Cuatro"], "ropa": ["Modas Elia", "Percha 9"], "ferreteria": ["Ferretería Ortiz", "Tornillo y Cía."], "super": ["Súper Díaz", "La Despensa"], "nautica": ["Náutica Farol"]}
 const COLORES := {"cafeteria": Color(.9, .62, .3), "bar": Color(.85, .3, .3), "ropa": Color(.75, .5, .9), "ferreteria": Color(.6, .65, .7), "super": Color(.4, .8, .45), "nautica": Color(.35, .65, 1)}
 const AZOTEA := {"edificio_a": 20.9, "edificio_b": 17.6, "edificio_c": 40.7, "edificio_d": 27.5, "edificio_e": 83.6, "edificio_f": 24.2, "edificio_g": 34.1}
+const REMATE := 8.0             ## Lo que sube el bloque del rascacielos («edificio_e») sobre su azotea: encima está el helipuerto.
 const BARCOS := {"lancha": 250, "velero": 200, "yate": 900}
 
 var nivel: Ciudad
 var dato: Dictionary
-var sitio := "local"            ## local, atico o azotea
+var sitio := "local"            ## local, atico, azotea o helipuerto
 var fuera := Vector3.ZERO       ## Dónde reaparece en la calle.
 var muros := StaticBody3D.new()
 var trastos := StaticBody3D.new()
@@ -54,7 +55,7 @@ static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_
 	n.add_child(i)
 	i._montar()
 	if junto_a != Vector3.INF:
-		n.jugador.trasladar(junto_a, cubierta(d))
+		n.jugador.trasladar(junto_a, cubierta(d) + (REMATE if que == "helipuerto" else 0.0))
 	Juego.bloqueado = false
 	await UI.fundir(0.0, .35)
 
@@ -106,6 +107,8 @@ func _montar() -> void:
 	match sitio:
 		"azotea":
 			_azotea()
+		"helipuerto":
+			_helipuerto()
 		"atico":
 			_atico()
 		_:
@@ -482,6 +485,10 @@ func _ronda(quien: String) -> void:
 	UI.aviso("Soplo: ya sabes cómo se mueve %s." % Noche.EXPEDIENTES[i][0])
 
 
+func al_raso() -> bool:
+	return sitio in ["azotea", "helipuerto"]
+
+
 ## Altura de la azotea de este edificio.
 static func cubierta(d: Dictionary) -> float:
 	return float(AZOTEA[d.tipo]) * float(d.alto)
@@ -521,6 +528,13 @@ func _azotea() -> void:
 	var cara := Vector3(0, 0, 1) if torre else Vector3(1, 0, 0)
 	_salida("ASCENSOR", "Ascensor", pa, cara, _ascensor, true)
 	_salida("ESCALERAS", "Escaleras", pe, cara, _escaleras)
+	if torre:
+		var chapa := Recursos.color(Color(.55, .56, .58), .4)
+		for x: float in [3.12, 3.68]:
+			_caja(Vector3(x, 4.1, 4.66), Vector3(.06, 8.2, .06), chapa)
+		for k in 24:
+			_caja(Vector3(3.4, .3 + k * .33, 4.66), Vector3(.5, .04, .04), chapa)
+		_punto_salida("Subir al helipuerto", Vector3(3.4, 0, 5.4), _a_pie.bind("helipuerto"))
 	_mueble("prismaticos", Vector3(0, 1.0, -6.95), 0.0, Vector3.ZERO, 1.4)
 	var mira := Punto.crear("Otear la ciudad", 1.8, 0.0, Color.TRANSPARENT)
 	mira.position = Vector3(0, 0, -6.2)
@@ -532,24 +546,74 @@ func _azotea() -> void:
 	Sonido.tocar("ascensor", -6.0)
 
 
+## Lo más alto de los rascacielos: aquí se posa el helicóptero y se baja a la azotea por una escala.
+func _helipuerto() -> void:
+	var h := cubierta(dato) + REMATE
+	position = Vector3(dato.q.x, h, dato.q.z)
+	rotation.y = dato.giro
+	_limite = 4.2
+	for k in 4:
+		_pared(Vector3(0, .65, -4.35).rotated(Vector3.UP, k * PI / 2), Vector3(9, 1.3, .3) if k % 2 == 0 else Vector3(.3, 1.3, 9), null, trastos)
+	_pared(Vector3(3.95, 2, -3.95), Vector3(.6, 4, .6), null, trastos)
+	var chapa := Recursos.color(Color(.9, .62, .08), .5)
+	_caja(Vector3(3.4, .03, 3.55), Vector3(.95, .06, .95), chapa)
+	_caja(Vector3(3.4, .065, 3.55), Vector3(.75, .02, .75), Recursos.color(Color(.04, .04, .045), .9))
+	for x: float in [2.98, 3.82]:      # los largueros de la escala asoman por la trampilla y sujetan el cartel
+		_caja(Vector3(x, 1.2, 4.05), Vector3(.07, 2.4, .07), chapa)
+	for k in 4:
+		_caja(Vector3(3.4, .28 + k * .3, 4.05), Vector3(.8, .05, .05), chapa)
+	_rotulo("ESCALERA", Vector3(3.4, 2.3, 4.0), Vector3(0, 0, -1))
+	_punto_salida("Escalera", Vector3(3.2, 0, 3.0), _bajar_del_helipuerto)
+	var j := nivel.jugador
+	j.trasladar(to_global(Vector3(2.5, 0, 2.5)), h, rotation.y)
+	j.camara.far = 900.0 if Clima.calidad() > 0 else 500.0
+
+
+func _bajar_del_helipuerto() -> void:
+	var r := await UI.elegir("Escalera", ["Bajar a la azotea", "Bajar a la calle", "Quedarse"])
+	if not is_inside_tree() or r == 2:
+		return
+	_a_pie("azotea" if r == 0 else "")
+
+
+var _limite := 7.0              ## Del centro a la cara de dentro del pretil.
+
+
+## Hacia dónde se saltaría al vacío yendo hacia [param dir]; cero si el borde no está a mano.
+func vacio(dir: Vector3) -> Vector3:
+	if not al_raso() or dir.length() < .1:
+		return Vector3.ZERO
+	var p := to_local(nivel.jugador.global_position)
+	for l: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		var d := (global_basis * l).normalized()
+		if p.dot(l) > _limite - 1.1 and d.dot(dir.normalized()) > .6:
+			return d
+	return Vector3.ZERO
+
+
+## Por encima del pretil. Desde el helipuerto hay que librar además la azotea de abajo.
+func tirarse(dir: Vector3) -> void:
+	nivel.jugador.precipitarse(dir, 5.9 if sitio == "helipuerto" else 2.5)
+
+
 ## El pretil llega a la cintura: andando o agachado no pasa nada, trotando contra él se pierde el equilibrio y corriendo se salta por encima.
 func _physics_process(dt: float) -> void:
 	if sitio == "atico" and is_instance_valid(nivel.jugador):
 		_peldanos()
-	if sitio != "azotea" or not is_instance_valid(nivel.jugador):
+	if not al_raso() or not is_instance_valid(nivel.jugador):
 		return
 	var j := nivel.jugador
 	if j.cae or Juego.bloqueado:
 		return
 	var p := to_local(j.global_position)
 	var fuera_l := Vector3(signf(p.x), 0, 0) if absf(p.x) > absf(p.z) else Vector3(0, 0, signf(p.z))
-	var borde := maxf(absf(p.x), absf(p.z)) > 6.55
+	var borde := maxf(absf(p.x), absf(p.z)) > _limite - .45
 	var dir := (global_basis * fuera_l).normalized()
 	var e := j.entrada()
 	var empuja := Vector3(e.x, 0, e.y).rotated(Vector3.UP, j.guinada).dot(dir)
 	var va := j.velocity.dot(dir)
 	if borde and empuja > .5 and _llevaba > 5.0:
-		j.precipitarse(dir)
+		tirarse(dir)
 		return
 	_llevaba = maxf(va, move_toward(_llevaba, 0.0, dt * 30.0))
 	if borde and empuja > .55 and not j.agachado and not j.camina:
@@ -562,9 +626,9 @@ func _physics_process(dt: float) -> void:
 		_apoyo = maxf(_apoyo - dt * 2.0, 0.0)
 		if _apoyo <= 0.0:
 			_avisado = false
-	j.figura.vertigo = clampf(_apoyo / 1.3, 0.0, 1.0)
-	if _apoyo > 1.3:
-		j.precipitarse(dir)
+	j.figura.vertigo = clampf(_apoyo / .9, 0.0, 1.0)
+	if _apoyo > .9:
+		tirarse(dir)
 
 
 ## Desde arriba se ve quién vigila: el mapa se abre y marca a todo el mundo.

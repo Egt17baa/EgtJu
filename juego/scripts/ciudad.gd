@@ -305,6 +305,7 @@ func construir(de_noche: bool, tiempo := "") -> void:
 				_rotulos(rotulos, q, c, tipo, alto)
 				var forma := obstaculo(q, 15, 15, float(Interior.AZOTEA[tipo]) * alto, true, 0.0)   # sin margen: los callejones de 4 m son transitables
 				_apuntar_puerta(b, k, q, c, tipo, alto, tr.basis.get_euler().y, forma)
+				_remate(tipo, Transform3D(Basis(Vector3.UP, tr.basis.get_euler().y), q + Vector3.UP * float(Interior.AZOTEA[tipo]) * alto))
 			if azar.randf() < .7:
 				var q := c + Vector3(1.25, 0, azar.randf_range(-12, 12))
 				basura.append(Transform3D(Basis(Vector3.UP, PI / 2), q))
@@ -482,6 +483,25 @@ func _apuntar_puerta(b: Vector2i, k: int, q: Vector3, c: Vector3, tipo: String, 
 	var nombres: Array = Interior.NOMBRES[clase]
 	puertas.append({"q": q, "c": c, "tipo": tipo, "alto": alto, "giro": giro, "forma": forma, "clase": clase, "nombre": nombres[r.randi() % nombres.size()],
 		"tienda": q + Vector3(0, 0, signf(q.z - c.z) * 8.5), "portal": q + Vector3(signf(q.x - c.x) * 8.5, 0, 0)})
+
+
+## Lo que sobresale de la azotea. En una capa propia: solo chocan con ello las aeronaves.
+func _remate(tipo: String, en: Transform3D) -> void:
+	if _remates == null:
+		_remates = StaticBody3D.new()
+		_remates.collision_layer = Aeronave.REMATES
+		_remates.collision_mask = 0
+		add_child(_remates)
+	var piezas := [[Vector3(-3.6, 1.3, 3.6), Vector3(2.7, 2.6, 2.7)], [Vector3(3, .9, 2), Vector3(2.4, 1.8, 2.4)], [Vector3(-4, .7, -3.6), Vector3(1.6, 1.4, 1.6)]]
+	if tipo in Aeronave.CON_DEPOSITO:
+		piezas.append([Vector3(4, 3.2, -4), Vector3(2.7, 6.4, 2.7)])
+	elif tipo == "edificio_e":
+		piezas = [[Vector3(0, Interior.REMATE / 2, 0), Vector3(9, Interior.REMATE, 9)]]      # la antena no cuenta: tan fina no se ve venir
+	for p: Array in piezas:
+		colision(en * (p[0] as Vector3), p[1], _remates).rotation.y = en.basis.get_euler().y
+
+
+var _remates: StaticBody3D
 
 
 ## La puerta más cercana de cada tipo lleva el punto de interacción y su rótulo.

@@ -304,7 +304,7 @@ func _aplicar(ya: bool) -> void:
 		if lente:
 			lente.visible = false
 		Sonido.clima(a.lluvia * .3, a.viento * .2)
-		if (nivel.dentro as Interior).sitio != "azotea":
+		if not (nivel.dentro as Interior).al_raso():
 			return
 		gotas.visible = a.lluvia > .01
 	if sonda and nivel.jugador:

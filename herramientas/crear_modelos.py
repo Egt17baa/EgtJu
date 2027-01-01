@@ -198,7 +198,7 @@ def edificios():
             for k in range(plantas):
                 z = 4.7 + k * alto; fino += [caja("reja", (8.05, 3 - 6 + t * .3, z), (1.1, .05, .04)) for t in range(16)] + [caja("reja", (8.55, -.75, z + t), (.04, 4.6, .04)) for t in (0, .5, 1)] + [caja("reja", (8.55, -3 + t * .9, z + .5), (.03, .03, 1)) for t in range(6)]
                 if k < plantas - 1: fino += [viga("reja", (7.9 + a, -2.6, z), (7.9 + a, .9, z + alto), (.04, .16)) for a in (0, .55)] + [caja("reja", (8.17, -2.6 + 3.5 * t / 11, z + alto * t / 11), (.55, .2, .03)) for t in range(1, 11)]
-        if n == "edificio_e": p += [caja("torre", (0, 0, H + 4), (9, 9, 8)), cornisa("metal", 9, H + 7.7, [(0, 0), (.15, 0), (.15, .5), (0, .5)])] + [caja("neon", (0, s * 4.55, H + 7.2), (9.2, .1, .3)) for s in (-1, 1)] + [caja("neon", (s * 4.55, 0, H + 7.2), (.1, 9.2, .3)) for s in (-1, 1)] + [cil("metal", (0, 0, H + 14), .3, 14, 8, .05), bola("rojo", (0, 0, H + 21), (.25, .25, .25), 1)]
+        if n == "edificio_e": p += [caja("torre", (0, 0, H + 4), (9, 9, 8)), cornisa("metal", 9, H + 7.7, [(0, 0), (.15, 0), (.15, .5), (0, .5)])] + [caja("neon", (0, s * 4.55, H + 7.2), (9.2, .1, .3)) for s in (-1, 1)] + [caja("neon", (s * 4.55, 0, H + 7.2), (.1, 9.2, .3)) for s in (-1, 1)] + [cil("metal", (3.95, 3.95, H + 14), .3, 14, 8, .05), bola("rojo", (3.95, 3.95, H + 21), (.25, .25, .25), 1)] + [caja("blanco", (x, 0, H + 8.02), (.34, 3, .05)) for x in (-.95, .95)] + [caja("blanco", (0, 0, H + 8.02), (1.6, .34, .05))] + [caja("ambar", (math.cos(t * math.pi / 16) * 3.1, math.sin(t * math.pi / 16) * 3.1, H + 8.02), (.14, .63, .05), rot=(0, 0, t * math.pi / 16)) for t in range(32)]
         unir("Base", p)
         if fino: unir("Fino", fino)
         exportar(n)

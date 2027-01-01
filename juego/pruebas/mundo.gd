@@ -1234,6 +1234,142 @@ func _escaleras() -> void:
 	comprobar(n.dentro == null and not get_tree().paused, "desde la pausa se sale a la calle")
 
 
+## El helicóptero en todos los tipos de azotea, entrando por cualquier lado: se posa, te bajas, vuelves y despega.
+func _posadas() -> void:
+	var j := n.jugador
+	var a := aparato("helicoptero")
+	var vistos := {}
+	for d: Dictionary in n.puertas:
+		if vistos.has(d.tipo):
+			continue
+		vistos[d.tipo] = true
+		var torre: bool = d.tipo == "edificio_e"
+		var alto := Interior.cubierta(d)
+		for de: Vector3 in [Vector3(4, 0, -4), Vector3(-5.5, 0, 5.5), Vector3(6.5, 0, 2)]:
+			if j.coche != a:
+				await montar(a)
+			a.vueltas = 1.0
+			a.en_tierra = false
+			a.tejado = {}
+			a.vy = 0.0
+			a.rapidez = 0.0
+			a._deriva = Vector3.ZERO
+			a.rotation.y = 1.0
+			a.global_position = d.q + de + Vector3.UP * (alto + 16.0)
+			await get_tree().physics_frame
+			await bajar_del_todo(a, 20.0)
+			var donde := "%s desde %s" % [d.tipo, de]
+			comprobar(a.en_tierra and a.tejado == d and absf(a.global_position.y - alto - (8.0 if torre else 0.0)) < .1 and a.dano < .05, "%s: se posa (%.1f sobre la azotea, daño %.2f)" % [donde, a.global_position.y - alto, a.dano])
+			j.bajar()
+			await esperar(1.2)
+			var i := n.dentro as Interior
+			comprobar(j.coche == null and i != null and i.sitio == ("helipuerto" if torre else "azotea"), "%s: te bajas" % donde)
+			if i == null:
+				continue
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.collision_mask = 1 | 8 | Aeronave.REMATES
+			q.exclude = [a.get_rid()]
+			for f: CollisionShape3D in a.find_children("*", "CollisionShape3D", true, false):
+				q.shape = f.shape
+				q.transform = f.global_transform
+				q.transform.origin.y += .1
+				comprobar(a.get_world_3d().direct_space_state.intersect_shape(q).is_empty(), "%s: nada sólido dentro del aparato" % donde)
+			q.shape = j.forma.shape
+			q.transform = Transform3D(Basis(), j.global_position + j.forma.position + Vector3.UP * .06)
+			q.exclude = []
+			q.collision_mask |= 2
+			comprobar(a.get_world_3d().direct_space_state.intersect_shape(q).is_empty(), "%s: ni tú" % donde)
+			var abajo := a.global_position
+			if torre and de.x > 6.0:      # baja por la escala a la azotea y vuelve
+				await andar(i.to_global(Vector3(3.2, 0, 2.6)), 3.0, false)
+				await esperar(.2)
+				comprobar(j.objetivo_accion == punto("Escalera"), "se llega andando a la escalera")
+				UI.responder = func(_t: String, _o: Array) -> int: return 0
+				punto("Escalera").usar()
+				await esperar(1.5)
+				i = n.dentro as Interior
+				comprobar(i.sitio == "azotea" and absf(j.position.y - alto) < .1, "la escala baja a la azotea")
+				await andar(i.to_global(Vector3(4.9, 0, 5.8)), 4.0, false)
+				await esperar(.2)
+				comprobar(j.objetivo_accion == punto("Subir al helipuerto"), "se llega andando a la escala")
+				punto("Subir al helipuerto").usar()
+				await esperar(1.5)
+				i = n.dentro as Interior
+				comprobar(i.sitio == "helipuerto" and absf(j.position.y - alto - 8.0) < .1, "y se vuelve a subir")
+				await andar(i.to_global(Vector3(1.6, 0, 1.6)), 2.0, false)
+				UI.responder = func(_t: String, _o: Array) -> int: return 1
+				punto("Escalera").usar()
+				await esperar(1.5)
+				comprobar(n.dentro == null and absf(j.position.y) < .2, "la escalera también lleva a la calle")
+				await Interior.entrar(n, d, "helipuerto", d.portal)
+				await esperar(.5)
+				await andar(i.to_global(Vector3(1.6, 0, 1.6)) if is_instance_valid(i) else a.global_position, 2.0, false)
+			else:
+				await esperar(1.0)
+			comprobar(a.global_position.distance_to(abajo) < .05, "%s: el aparato no se mueve" % donde)
+			j._subir_cercano()
+			await esperar(.2)
+			comprobar(j.coche == a and n.dentro == null, "%s: vuelves a subir" % donde)
+			mando(1)
+			await esperar(5.0)
+			mando(0)
+			comprobar(not a.en_tierra and a.global_position.y > abajo.y + 8.0 and a.dano < .05, "%s: despega (%.1f m)" % [donde, a.global_position.y - abajo.y])
+	# contra el bloque de arriba del rascacielos se choca también de lado
+	for d: Dictionary in n.puertas:
+		if d.tipo == "edificio_e":
+			a.global_position = d.q + Vector3(13, Interior.cubierta(d) + 4.0, 0)
+			a.rotation.y = PI / 2
+			a.en_tierra = false
+			Juego.mover = Vector2(0, -.15)
+			await esperar(4.0)
+			Juego.mover = Vector2.ZERO
+			comprobar(a.global_position.x - d.q.x > 7.0, "no atraviesa el bloque (%.1f)" % (a.global_position.x - d.q.x))
+			break
+
+
+## Con SALTAR en el borde uno se tira, también caminando o parado, y se libra lo que haya debajo.
+func _tirarse() -> void:
+	var j := n.jugador
+	var d: Dictionary = n.puertas.filter(func(x: Dictionary) -> bool: return x.tipo == "edificio_e")[0]
+	for que: String in ["azotea", "helipuerto"]:
+		for camina: bool in [true, false]:
+			await Interior.entrar(n, d, que, d.portal + (d.portal - d.q).normalized() * .9)
+			await esperar(.5)
+			var i := n.dentro as Interior
+			var alto := j.position.y
+			var dir := (i.global_basis * Vector3.LEFT).normalized()
+			var lim := i._limite
+			# lejos del borde, saltar es saltar
+			j.trasladar(i.to_global(Vector3(-lim + 2.0 if que == "azotea" else 0.0, 0, 1.0)), j.piso)
+			j.figura.rotation.y = atan2(-dir.x, -dir.z)
+			espacio(true)
+			await esperar(.1)
+			espacio(false)
+			await esperar(1.0)
+			comprobar(not j.cae and absf(j.position.y - alto) < .05, "%s: lejos del borde no se tira" % que)
+			j.trasladar(i.to_global(Vector3(-lim + .6, 0, 1.0)), j.piso)
+			j.figura.rotation.y = atan2(-dir.x, -dir.z)
+			j.camina = camina
+			await esperar(1.5)
+			comprobar(not j.cae, "%s: quieto en el borde no se cae" % que)
+			espacio(true)
+			await esperar(.1)
+			espacio(false)
+			comprobar(j.cae, "%s: SALTAR en el borde lo tira (caminando: %s)" % [que, camina])
+			var t := 0.0
+			while j.cae and t < 12.0:
+				await get_tree().physics_frame
+				t += 1.0 / 60.0
+				var l: Vector3 = (j.global_position - d.q).rotated(Vector3.UP, -d.giro)
+				if j.position.y < Interior.cubierta(d) - .5 and maxf(absf(l.x), absf(l.z)) < 7.7:
+					comprobar(false, "%s: atraviesa el edificio" % que)
+					break
+			comprobar(not j.cae and t > 3.0, "%s: llega a la calle (%.1f s)" % [que, t])
+			await esperar(2.0)
+			comprobar(n.dentro == null and not Juego.bloqueado, "%s: despierta en la calle" % que)
+			j.camina = false
+
+
 ## Perder el aparato no puede dejar la misión ni al jugador colgados.
 func _perdidas() -> void:
 	var j := n.jugador

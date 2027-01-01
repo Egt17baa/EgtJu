@@ -746,6 +746,8 @@ func _process(dt: float) -> void:
 	tactil.en_aire = (c if c else j.coche) is Aeronave
 	if j.coche is Aeronave and hint == "":
 		hint = "Altura %d m   ·   %d km/h" % [maxi(0, roundi(j.coche.altura_libre())), roundi(absf(j.coche.rapidez) * 3.6)]
+	if hint == "" and j.al_vacio() != Vector3.ZERO:
+		hint = "SALTAR: tirarte al vacío" if es_tactil else "[Espacio] Tirarte al vacío"
 	if not es_tactil and c and hint == "":
 		hint = "[F] " + ("Subir a " + Aeronave.NOMBRES[c.tipo] if c is Aeronave else "Subir a bordo" if c is Barco else "Subir al coche" if not c.con_gente() else ("Robar el coche" if n.noche else "Requisar el coche"))
 	lb_accion.text = hint if jugando else ""

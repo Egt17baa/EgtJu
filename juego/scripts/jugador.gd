@@ -296,7 +296,7 @@ func _physics_process(dt: float) -> void:
 
 
 ## Se va por encima del pretil hacia [param dir]. El callejón mide 4 m: no llega a la fachada de enfrente.
-func precipitarse(dir: Vector3) -> void:
+func precipitarse(dir: Vector3, lejos := 2.5) -> void:
 	if cae or coche:
 		return
 	dejar_trabajo()
@@ -305,7 +305,7 @@ func precipitarse(dir: Vector3) -> void:
 	piso = NAN
 	agachado = false
 	_caida_de = global_position.y
-	_caida_a = global_position + dir * 2.5
+	_caida_a = global_position + dir * lejos
 	velocity = dir * 3.2 + Vector3.UP * 3.4
 	figura.vertigo = 1.0
 	figura.rotation.y = atan2(-dir.x, -dir.z)
@@ -373,7 +373,12 @@ func _andar(dt: float) -> void:
 		v *= lerpf(.8, .4, clampf((-position.y - .45) / .6, 0.0, 1.0))
 	ruido = 0.0 if e.length() < .2 or agachado else (6.0 if corre else (0.0 if despacio else 2.4))
 	if Input.is_action_just_pressed("subir") and not UI.subir_gastado() and salto <= 0.0:
-		saltar(dir if e.length() > .2 else -figura.global_basis.z, false)
+		var hacia := dir if e.length() > .2 else -figura.global_basis.z
+		var abajo := al_vacio(hacia)
+		if abajo != Vector3.ZERO:
+			nivel.dentro.tirarse(abajo)
+			return
+		saltar(hacia, false)
 	if salto > 0.0:
 		_en_el_aire(dt, dir * v)
 		return
@@ -383,7 +388,7 @@ func _andar(dt: float) -> void:
 	_asentar(dt)
 	var r := velocity.length()
 	# al trote o corriendo, lo que no pasa de la cintura se salta solo
-	_topa = _topa + dt if e.length() > .55 and not camina and not agachado and get_real_velocity().length() < v * .45 and (nivel.get("dentro") == null or nivel.get("dentro").sitio == "azotea") else 0.0
+	_topa = _topa + dt if e.length() > .55 and not camina and not agachado and get_real_velocity().length() < v * .45 and (nivel.get("dentro") == null or nivel.get("dentro").al_raso()) else 0.0
 	if _topa > .1:
 		_topa = 0.0
 		saltar(dir, true)
@@ -399,6 +404,14 @@ func _andar(dt: float) -> void:
 	figura.agachado = move_toward(figura.agachado, 1.0 if agachado and trabajo == null else 0.0, dt * 5.0)
 	figura.cargando = carga != null
 	figura.animar(dt, r)
+
+
+## Lado del pretil que se saltaría mirando hacia [param dir], o cero.
+func al_vacio(dir := Vector3.ZERO) -> Vector3:
+	var i := nivel.get("dentro") as Interior
+	if i == null or cae or coche or trabajo or carga or not i.is_inside_tree():
+		return Vector3.ZERO
+	return i.vacio(dir if dir != Vector3.ZERO else -figura.global_basis.z)
 
 
 ## Salta hacia [param dir]. Si hay algo bajo delante, pasa al otro lado; si [param solo_si_hay], sin obstáculo no hace nada.
