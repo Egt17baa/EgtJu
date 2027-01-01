@@ -102,6 +102,7 @@ def south(_only=()):
     # The wall around it.
     m.part("wall", twin=True, share=0.45)
     m.add(panels((wide + 0.9, 16.5, 21.0, 25.0, 29.2), (5.88, 9.4, 12.6, 16.0), 0.1, 0.4), "wall")
+    m.add(panels((half + 1.4, wide + 0.95), (5.88, 9.75), 0.1, 0.4), "wall")
     m.add(panels((0, 5.9, wide + 0.9), (15.4, 21.2), 0.1, 0.4), "wall")
     m.add(panels((wide + 0.9, 16.5, 21.0), (16.0, 21.2), 0.1, 0.4), "wall")
     m.add(slant([(21.0, 16.0), (27.5, 16.0), (27.5, 21.2), (21.0, 21.2)], 0.1, 0.4), "wall")
