@@ -22,6 +22,9 @@ signal bond_grew(level: int)
 const Wish: Dictionary = CompanionMind.Wish
 const DOOR: StringName = &"door"
 const GOAL: StringName = &"goal"
+## As the memory counts it, and as it is read.
+const NAME: StringName = &"name"
+const NAME_TEXT: String = "companion.name"
 ## Of what is solid for it: a bit more than its body.
 const RADIUS: float = 0.148 * NexoModel.SIZE
 ## Of what it wants to do, how it feels meanwhile.
@@ -234,7 +237,7 @@ func greet() -> void:
 	_cheer = rules.of(&"bond")["cheer_seconds"]
 	# However little it is since the last one: this one is not to be missed.
 	_say_in = 0.0
-	_say("companion.hello" if knows_them() else "companion.name")
+	_say("companion.hello" if knows_them() else NAME_TEXT)
 
 
 ## Nothing of it is left there. It does not come back until somebody says how.
@@ -285,7 +288,8 @@ func _appear() -> void:
 		_is_new_run = false
 		# Whoever gives it a part says when.
 		if memory.runs > 0 and part == null:
-			_say("companion.hello")
+			if _has_told_its_name():
+				_say("companion.hello")
 			_cheer = rules.of(&"bond")["cheer_seconds"]
 		memory.note_run()
 		_grow("run")
@@ -356,6 +360,8 @@ func _count(delta: float) -> void:
 		_text_time -= delta if not _is_somebody_talking() else INF
 		_text.modulate.a = clampf(_text_time * 4.0, 0.0, 1.0)
 		if _text_time <= 0.0:
+			if _text.text == NAME_TEXT and not _is_somebody_talking():
+				memory.note(&"told", NAME)
 			_quiet_text()
 
 
@@ -368,6 +374,9 @@ func _think() -> void:
 	_thought_at = _clock
 	_grow("minute", every / 60.0)
 	_look_around(every)
+	if not _view.is_still and not _has_told_its_name():
+		# They have not met it in the dock: they come from before it was there, or from the other mode.
+		_say(NAME_TEXT)
 	var before: CompanionMind.Wish = mind.wish
 	if mind.decide(_view) != before:
 		_end(before)
@@ -943,6 +952,10 @@ func _say(key: String) -> void:
 	_text.text = key
 	_text.modulate.a = 1.0
 	_text.show()
+
+
+func _has_told_its_name() -> bool:
+	return memory.count(&"told", NAME) > 0
 
 
 func _is_somebody_talking() -> bool:

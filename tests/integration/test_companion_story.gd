@@ -131,6 +131,57 @@ func test_its_name_is_always_told_in_the_dock() -> void:
 	await _teardown()
 
 
+## Who was already in the middle of the story when it came to the game.
+func test_who_goes_on_learns_its_name_once() -> void:
+	await _setup()
+	await _go_to(&"hangar_lane")
+	check(_friend.is_here() and _friend.manner == CompanionRules.STILL, "it is there")
+	check_eq(await _names_in(200), 0, "it is not the moment")
+	await _go_to(_first(&"tow", 2))
+	_hud.barks.clear()
+	_hud.barks.say(&"eco", "hud.wave")
+	check_eq(await _names_in(40), 0, "somebody is talking")
+	_hud.barks.clear()
+	_friend.set("_say_in", 1.0)
+	check_eq(await _names_in(30), 0, "it has just said something else")
+	check_eq(await _names_in(60), 1, "now")
+	# Nobody has had the time to read it.
+	_hud.barks.say(&"eco", "hud.wave")
+	await _ticks(3)
+	_hud.barks.clear()
+	_friend.set("_say_in", 0.0)
+	check_eq(await _names_in(200), 1, "until it has been read")
+	_friend.set("_say_in", 0.0)
+	check_eq(await _names_in(200), 0, "and never again")
+	_friend.memory.save_file()
+	_friend.memory.load_file()
+	_main.call("start_endless")
+	await _until(func() -> bool: return _friend.is_here(), 400)
+	check_eq(await _names_in(200), 0, "nor in another game")
+	await _teardown()
+
+
+func test_who_begins_with_the_endless_mode_learns_its_name_once() -> void:
+	await _setup()
+	for i: int in 2:
+		_main.call("start_endless")
+		_friend.set("_say_in", 0.0)
+		check_eq(await _names_in(400), 1 - i, "run %d" % (i + 1))
+		check_eq(_friend.memory.runs, i + 1)
+	await _teardown()
+
+
+func test_who_has_met_it_in_the_dock_knows_its_name() -> void:
+	await _setup()
+	await _go_to(&"meet")
+	check_eq(await _names_in(330), 1, "there")
+	await _go_to(_first(&"tow", 2))
+	_hud.barks.clear()
+	_friend.set("_say_in", 0.0)
+	check_eq(await _names_in(200), 0, "and it is told once")
+	await _teardown()
+
+
 ## Whoever learns without that crate finds it all the same.
 func test_the_crate_is_not_needed() -> void:
 	await _setup()
@@ -425,6 +476,19 @@ func test_a_retry_is_the_same_game() -> void:
 	await _go_to(_first(&"combat", 2))
 	check_eq([_friend.memory.runs, _told], [2, ["greeted"] as Array[String]], "but coming back is")
 	await _teardown()
+
+
+## How many times its name comes up in so many ticks.
+func _names_in(ticks: int) -> int:
+	var text: Label3D = _friend.get("_text")
+	var times: int = 0
+	var was_seen: bool = false
+	for i: int in ticks:
+		await _ticks(1)
+		var is_seen: bool = text.visible and text.text == "companion.name"
+		times += int(is_seen and not was_seen)
+		was_seen = is_seen
+	return times
 
 
 ## The step and the ending of each one.

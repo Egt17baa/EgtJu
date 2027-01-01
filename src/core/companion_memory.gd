@@ -9,8 +9,8 @@ const PATH: String = "user://companion.cfg"
 const VERSION: int = 1
 const HEADER: String = "[companion]"
 ## down: a kind of enemy, or rain or overload, ended a run. visited: a place. heeded and alone: they did what there is to
-## show in a place, after it showed it or without it.
-const COUNTED: Array[StringName] = [&"down", &"visited", &"heeded", &"alone"]
+## show in a place, after it showed it or without it. told: its name, and they had the time to read it.
+const COUNTED: Array[StringName] = [&"down", &"visited", &"heeded", &"alone", &"told"]
 ## Of each thing that is counted.
 const MOST: int = 99
 ## The bond is written as a whole number, from 0 to this.
