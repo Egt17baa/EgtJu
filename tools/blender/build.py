@@ -360,7 +360,7 @@ def make_meshes(work, chosen):
                 if levels and len(some) > levels[-1]["triangles"] * 0.9:
                     break
                 file.write(some.astype(np.int32).tobytes())
-                levels.append({"triangles": len(some), "error": error * HIDES})
+                levels.append({"triangles": len(some), "error": error * target.get("hides", HIDES)})
             casts = shadow_of(merged[0], merged[6], order[:casting]) if "shadow" in target else order[:0]
             file.write(casts.astype(np.int32).tobytes())
         target = {**target, "levels": levels}

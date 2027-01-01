@@ -7,6 +7,7 @@ that are kept at half of it. Of each thing, whose model is things/NAME.py:
 - skin, whose binds are the bones that its parts name, or skeleton, a scene that has it, or binds, their names in order, or none;
 - keeps_lamps, if all its levels of detail have all its lights, because they tell something;
 - levels: the parts of its triangles that are left in its first levels of detail, if they are not those of LEVELS, in build.py;
+- hides: HIDES of build.py, if it is another one for it: with less, its simpler levels come from nearer;
 - pieces, what it breaks into: a MeshLibrary with one for each name that its parts say (see Part), in which triangles are left, more or
   less, but for those of whole, that keep all of theirs;
 - limbs, if its shader moves some of its parts: then CUSTOM0 is where each point is in the model, and which limb it is of.
@@ -82,7 +83,7 @@ SETS = {
     },
     **{name: enemy(name, size, triangles, **more) for name, size, triangles, more in (
         ("sentinel", 1024, 10400, {"skeleton": RED_ROBOT}),
-        ("drone", 768, 3600, {}),
+        ("drone", 768, 3600, {"levels": (0.66, 0.46), "hides": 7.5}),
         ("hunter", 736, 3800, {}),
         ("sniper", 768, 2700, {"levels": (0.6, 0.45)}),
         ("escort", 768, 6500, {"skeleton": RED_ROBOT}),
