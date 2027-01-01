@@ -63,6 +63,9 @@ const BEAT_SECONDS: float = 7.0
 const RELIEF: float = 1.7
 const RELIEF_SECONDS: float = 5.0
 
+## How fast all of it goes in the comfort mode, in which a blow does not shake the coolant, nor does it beat.
+const CALM_PACE: float = 0.5
+
 ## The rail, around the core: how far, how high, and what the tender stops at, in degrees from the south.
 const RAIL_FAR: float = 17.56
 const RAIL_Y: float = 0.9
@@ -172,11 +175,12 @@ func show_tender(is_there: bool) -> void:
 func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
 	match what:
 		Level.Feeling.BLOW:
-			slosh = minf(slosh + SLOSH * strength, SLOSH)
+			if not Settings.data.comfort:
+				slosh = minf(slosh + SLOSH * strength, SLOSH)
 			if strength >= 0.3:
 				_startled = STARTLED_SECONDS
 				_blow = at
-		Level.Feeling.HURT:
+		Level.Feeling.HURT when not (Settings.data.comfort or Settings.data.reduce_flashes):
 			_need = smoothstep(NEED.x, NEED.y, strength)
 			_beat_left = BEAT_SECONDS
 			if _need > 0.0:
@@ -190,6 +194,8 @@ func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if Settings.data.comfort:
+		delta *= CALM_PACE
 	_time += delta
 	var life: float = 1.0 - asleep
 	effort = move_toward(effort, 1.0 if is_alarmed else 0.0, delta * EASE)

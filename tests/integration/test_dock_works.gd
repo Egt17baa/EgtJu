@@ -123,6 +123,19 @@ func test_low_is_still() -> void:
 	_teardown()
 
 
+func test_the_comfort_mode_is_calmer() -> void:
+	await _setup()
+	var usual: float = _pulse(4.0)
+	var settings: SettingsData = Settings.data
+	Settings.data = SettingsData.new()
+	Settings.data.comfort = true
+	check_near(_pulse(4.0), usual * 0.5, 0.02, "at half the pace")
+	_level.feel(Level.Feeling.BLOW, Vector3.ZERO, 1.0)
+	check_eq(_works.sway, 0.0, "a blow does not make the arm sway")
+	Settings.data = settings
+	_teardown()
+
+
 func _gaze() -> Vector3:
 	return (_works._head.transform.basis * Basis(Vector3.UP, DockWorks.FACING) * Vector3.BACK * Vector3(1.0, 0.0, 1.0)).normalized()
 

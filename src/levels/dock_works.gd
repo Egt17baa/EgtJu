@@ -33,6 +33,8 @@ const WATCH_SECONDS: float = 26.0
 const SWAY: float = 0.16
 const SWAY_LEFT: float = 0.35
 const SWAY_RATE: float = 5.5
+## How fast all of it goes in the comfort mode, in which nothing sways.
+const CALM_PACE: float = 0.5
 ## All of it takes this long to wake up.
 const WAKE_SECONDS: float = 3.5
 
@@ -116,7 +118,8 @@ func sleep(is_on: bool) -> void:
 func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
 	match what:
 		Level.Feeling.BLOW:
-			sway = minf(sway + SWAY * strength, SWAY)
+			if not Settings.data.comfort:
+				sway = minf(sway + SWAY * strength, SWAY)
 			if strength >= 0.3:
 				_startled = STARTLED_SECONDS
 				_blow = at
@@ -127,6 +130,8 @@ func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if Settings.data.comfort:
+		delta *= CALM_PACE
 	_time += delta
 	awake = 0.0 if is_asleep else move_toward(awake, 1.0, delta / WAKE_SECONDS)
 	sway *= pow(SWAY_LEFT, delta)
