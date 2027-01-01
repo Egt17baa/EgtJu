@@ -107,6 +107,20 @@ func test_a_fight_stays_in_its_area() -> void:
 	_beach.free()
 
 
+## Where the game once took them for being out of the rock, in the middle of it: the ray of the engine went right through a corner.
+func test_the_middle_of_the_rock_is_never_out_of_it() -> void:
+	await _setup(true)
+	_beach.gather_in(&"field")
+	check(_beach.edge_distance(Vector2(-8.15387, 9.854844)) > 5.0, "%.3f m" % _beach.edge_distance(Vector2(-8.15387, 9.854844)))
+	var outline: PackedVector2Array = Level._closed(_beach.area(&"field")).get_baked_points()
+	var wrong: int = 0
+	for corner: Vector2 in outline:
+		var inwards: Vector2 = corner.lerp(Level._middle_of(_beach.area(&"field")), 0.01)
+		wrong += int(Level._is_within(outline, inwards) != Geometry2D.is_point_in_polygon(inwards, outline))
+	check(wrong <= 1, "%d of %d points are told apart" % [wrong, outline.size()])
+	_beach.free()
+
+
 func test_the_endless_mode_has_nothing_of_the_story() -> void:
 	await _setup(false)
 	check(_beach.edge_distance(_flat(_beach.point(&"field_start"))) > 0.0, "the rock is there")
