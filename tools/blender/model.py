@@ -42,6 +42,19 @@ COATS = {
     "zinc": Coat((0.66, 0.69, 0.73), 0.85, 0.38, 0.0045, 0.0, smudge=0.5),
     "iron": Coat((0.20, 0.215, 0.25), 0.5, 0.44, 0.0045, 0.5, (0.6, 0.62, 0.65), 0.2, rim=(0.010, 0.5)),
     "brass": Coat((0.80, 0.60, 0.28), 1.0, 0.30, 0.003, 0.0, smudge=0.4),
+    # Of the rooms, that are modelled ten times smaller: their edges are those of large things.
+    "wall": Coat((0.70, 0.745, 0.80), 0.0, 0.36, 0.0045, 0.12, (0.45, 0.48, 0.52)),
+    "navy": Coat((0.085, 0.165, 0.30), 0.1, 0.42, 0.0035, 0.2, (0.45, 0.48, 0.52)),
+    "azure": Coat((0.03, 0.30, 0.62), 0.2, 0.32, 0.0035, 0.15, (0.55, 0.60, 0.66)),
+    "slate": Coat((0.235, 0.265, 0.32), 0.25, 0.44, 0.0035, 0.35, (0.55, 0.57, 0.6), 0.2),
+    "deck": Coat((0.30, 0.34, 0.41), 0.15, 0.40, 0.0016, 0.3, (0.55, 0.57, 0.6), 0.1, rim=(0.003, 0.25)),
+    "deck_light": Coat((0.42, 0.465, 0.54), 0.1, 0.38, 0.0016, 0.25, (0.55, 0.57, 0.6), 0.1, rim=(0.003, 0.25)),
+    "deck_dark": Coat((0.16, 0.19, 0.25), 0.2, 0.42, 0.0016, 0.3, (0.55, 0.57, 0.6), 0.1, rim=(0.003, 0.25)),
+    "teal": Coat((0.05, 0.36, 0.39), 0.1, 0.34, 0.0035, 0.15, (0.55, 0.60, 0.62)),
+    "pine": Coat((0.055, 0.15, 0.175), 0.1, 0.42, 0.0035, 0.2, (0.45, 0.48, 0.52)),
+    "honey": Coat((0.95, 0.56, 0.13), 0.0, 0.38, 0.0035, 0.2, (0.45, 0.46, 0.48)),
+    "amber": Coat((0.94, 0.52, 0.12), 0.0, 0.40, 0.0035, 0.2, (0.45, 0.46, 0.48)),
+    "cream": Coat((0.80, 0.765, 0.70), 0.0, 0.40, 0.0045, 0.1, (0.45, 0.46, 0.48)),
     "sign": Coat((0.93, 0.73, 0.12), 0.0, 0.45, 0.0, 0.0),
 }
 
@@ -55,7 +68,8 @@ class Part:
     twin: bool
     #: The same thing again, with the same textures: see again().
     copies: tuple = ()
-    #: How far the triangles of the game can be from it, in metres, and how fine what they come from is.
+    #: How far the triangles of the game can be from it, in metres, and how fine what they come from is. With a voxel of 0, they are
+    #: those of the rough model as they are: for walls and machines of plain shapes. See room.py.
     error: float = 0.0015
     voxel: float = 0.0028
     #: Of the textures, by the metre, from the usual.

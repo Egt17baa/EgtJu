@@ -76,7 +76,7 @@ def main():
                 if part.is_neon:
                     points, triangles = arrays(shapes.together([solid for solid, _ in part.solids]).thing.data)
                 else:
-                    points, triangles = arrays(melt(part))
+                    points, triangles = arrays(melt(part) if part.voxel else shapes.together([solid for solid, _ in part.solids]).thing.data)
                 points = points.astype(float)
                 weights = weights_of(part, points)
                 order = part.order(points) if callable(part.order) else np.full(len(points), float(part.order))

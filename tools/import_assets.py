@@ -28,7 +28,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import (audio, bake, beach, cargo_deck, dock, fetch, finish, gltf, ground, hangar, mesh, outside, paint, play, plaza, reactor,  # noqa: E402
+from assetlib import (audio, bake, beach, cargo_deck, dock, fetch, finish, gltf, ground, hangar, kits, mesh, outside, paint, play, plaza, reactor,  # noqa: E402
                       scans, surfaces, village, wear, yard)
 from assetlib.pieces import BACKING, FLOOR, NEON, THING, loose  # noqa: E402
 
@@ -201,6 +201,7 @@ class Library:
         self.all.update(paint.surfaces(OWN_OUT / "textures"))
         self.all.update(ground.surfaces(HAVEN_OUT / "textures"))
         self.all.update(village.surfaces(OWN_OUT / "textures"))
+        self.all.update(kits.surfaces(OWN_OUT / "places"))
         self._adjust()
 
     def _adjust(self):
@@ -253,6 +254,8 @@ class Library:
         files = {}
         if surface.name in ground.MATERIALS:
             return {kind: res(getattr(surface, kind)) for kind in ground.KINDS}
+        if surface.name in kits.SETS:
+            return {kind: res(getattr(surface, kind)) for kind in ("albedo", "orm", "normal")}
         for kind in ("albedo", "orm", "normal", "emission"):
             source = getattr(surface, kind)
             if source is None:
@@ -374,7 +377,8 @@ def build_level(name, layout, library, sources, draft):
     for part in parts:
         extras[part.material] = part, {kind: values[start:start + len(part.p)] for kind, values in baked.items()}
         start += len(part.p)
-    save_room(name, folder, extras, library, solids, getattr(layout, "left_out", None), layout.marks() if hasattr(layout, "marks") else None)
+    save_room(name, folder, extras, library, solids, getattr(layout, "left_out", None), layout.marks() if hasattr(layout, "marks") else None,
+              getattr(layout, "PACKED", False))
 
 
 def thing_of(part):
@@ -387,14 +391,14 @@ def plain_name(material):
     return material.split("@")[0]
 
 
-def save_room(name, folder, extras, library, solids, left_out=None, marks=None):
+def save_room(name, folder, extras, library, solids, left_out=None, marks=None, packed=False):
     """The model, by material and by quarter of the room, so that what is behind is not drawn.
     left_out: says which triangles of a part the low quality does without, besides the small things.
-    marks: points that the game reads, by name."""
+    marks: points that the game reads, by name. packed: see gltf.Writer."""
     names = sorted({m.split(THING)[0] for m in extras if library.all[plain_name(m)].is_flat and m != NEON})
     flat, flat_files = save_palette(names, library, folder)
     has_two = any("uv3" in light for _, light in extras.values())
-    writer, groups, things, materials = gltf.Writer(small=has_two), {}, {}, {}
+    writer, groups, things, materials = gltf.Writer(small=has_two or packed), {}, {}, {}
     for material, (part, light) in extras.items():
         material, _, thing = material.partition(THING)
         if material in names:
