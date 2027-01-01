@@ -8,7 +8,7 @@ extends Node3D
 ## A piece has met something, with that much weight, from 0 to 1.
 signal touched(at: Vector3, weight: float)
 
-## Of each machine: the robots in plain coats, and the two large ones in their own metal with their own textures.
+## Of each machine, in its own metal, with its own textures.
 const PIECES: Array[MeshLibrary] = [
 	preload("res://assets/vortice/characters/sentinel_pieces.res"),
 	preload("res://assets/vortice/characters/drone_pieces.res"),
@@ -63,7 +63,6 @@ const WAKE_TICKS: int = 3
 static var few_pieces: bool = false
 
 static var _shapes: Dictionary[StringName, Shape] = {}
-static var _material: ShaderMaterial
 
 
 ## What each kind is like, at hand: asking the library for it takes longer than throwing it.
@@ -84,7 +83,6 @@ class Piece:
 	var speed: Vector3
 	var touches: int = 0
 	var seed: float = 0.0
-	var paint: float = 0.0
 	## Only what is seen holds it.
 	var is_let_go: bool = false
 
@@ -111,7 +109,7 @@ var _query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	_query.collision_mask = Level.LAYER_WORLD
-	if _material == null:
+	if _shapes.is_empty():
 		_prepare()
 	for i: int in BODIES:
 		_pieces.append(_add_piece())
@@ -136,12 +134,11 @@ func _process(delta: float) -> void:
 
 ## Breaks a robot into those parts. at: where its model stood; push: where the hit went;
 ## touch: where it was, as the parts of that side go the furthest.
-func break_up(parts: Array[StringName], at: Transform3D, push: Vector3, touch: Vector3 = Vector3.INF, power: float = 1.0,
-		paint: float = 0.0) -> void:
+func break_up(parts: Array[StringName], at: Transform3D, push: Vector3, touch: Vector3 = Vector3.INF, power: float = 1.0) -> void:
 	for kind: StringName in parts:
 		if few_pieces and (kind.contains("leg_") or kind.ends_with("tank")):
 			continue
-		throw(kind, at, push, touch, power, paint)
+		throw(kind, at, push, touch, power)
 
 
 ## With fewer allowed, the ones that are too many sink.
@@ -156,8 +153,7 @@ func apply_quality() -> void:
 
 ## Gives back the body, which others can follow, or null if every one is taken by what has
 ## been thrown in this same tick.
-func throw(kind: StringName, at: Transform3D, push: Vector3, touch: Vector3 = Vector3.INF, power: float = 1.0,
-		paint: float = 0.0) -> Node3D:
+func throw(kind: StringName, at: Transform3D, push: Vector3, touch: Vector3 = Vector3.INF, power: float = 1.0) -> Node3D:
 	var piece: Piece = _choose()
 	if piece == null:
 		return null
@@ -166,7 +162,6 @@ func throw(kind: StringName, at: Transform3D, push: Vector3, touch: Vector3 = Ve
 	var shape: Shape = _shapes[kind]
 	var place: Vector3 = at * shape.origin
 	piece.seed = randf()
-	piece.paint = paint
 	_embody(piece, kind, Transform3D(at.basis.orthonormalized(), place), at.basis.get_scale().x)
 	piece.visual.set_instance_shader_parameter(&"heat", HEAT)
 	var near: float = clampf(1.0 - place.distance_to(touch) / HIT_REACH, 0.0, 1.0) if touch.is_finite() else 0.4
@@ -193,7 +188,6 @@ func _embody(piece: Piece, kind: StringName, at: Transform3D, grown: float) -> v
 	piece.visual.material_override = shape.material
 	piece.visual.scale = Vector3.ONE * grown
 	piece.visual.set_instance_shader_parameter(&"seed", piece.seed)
-	piece.visual.set_instance_shader_parameter(&"painted", piece.paint)
 	# In this order: while frozen, a new transform waits for the next step.
 	piece.body.freeze = false
 	piece.body.process_mode = Node.PROCESS_MODE_INHERIT
@@ -203,8 +197,8 @@ func _embody(piece: Piece, kind: StringName, at: Transform3D, grown: float) -> v
 
 
 ## Leaves one there, as if it had always been.
-func lay(kind: StringName, at: Transform3D, paint: float = 0.0) -> void:
-	_add_to_pile(kind, at, randf(), paint)
+func lay(kind: StringName, at: Transform3D) -> void:
+	_add_to_pile(kind, at, randf())
 
 
 func clear() -> void:
@@ -333,11 +327,9 @@ func _wake(kind: StringName, pile: Pile, i: int) -> void:
 	if piece.age != INF:
 		_leave(piece)
 	var at: Transform3D = pile.places[i]
-	var data: Color = pile.node.multimesh.get_instance_custom_data(i)
+	piece.seed = pile.node.multimesh.get_instance_custom_data(i).r
 	pile.sunk[i] = SINK_SECONDS
 	pile.node.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), at.origin))
-	piece.seed = data.r
-	piece.paint = data.g
 	_embody(piece, kind, at.orthonormalized(), at.basis.get_scale().x)
 	piece.visual.set_instance_shader_parameter(&"heat", 0.0)
 	piece.speed = Vector3.ZERO
@@ -346,7 +338,7 @@ func _wake(kind: StringName, pile: Pile, i: int) -> void:
 
 
 func _leave(piece: Piece, sinks: bool = false) -> void:
-	_add_to_pile(piece.kind, piece.visual.global_transform, piece.seed, piece.paint, sinks)
+	_add_to_pile(piece.kind, piece.visual.global_transform, piece.seed, sinks)
 	_put_away(piece)
 
 
@@ -358,7 +350,7 @@ func _put_away(piece: Piece) -> void:
 	piece.body.process_mode = Node.PROCESS_MODE_DISABLED
 
 
-func _add_to_pile(kind: StringName, at: Transform3D, seed_value: float, paint: float, sinks: bool = false) -> void:
+func _add_to_pile(kind: StringName, at: Transform3D, seed_value: float, sinks: bool = false) -> void:
 	var pile: Pile = _piles[kind]
 	var most: int = RESTING_LOW if few_pieces else RESTING
 	pile.next %= most
@@ -367,7 +359,7 @@ func _add_to_pile(kind: StringName, at: Transform3D, seed_value: float, paint: f
 	pile.sunk[i] = 0.0 if sinks else -1.0
 	pile.is_sinking = pile.is_sinking or sinks
 	pile.node.multimesh.set_instance_transform(i, at)
-	pile.node.multimesh.set_instance_custom_data(i, Color(seed_value, paint, 0.0, 0.0))
+	pile.node.multimesh.set_instance_custom_data(i, Color(seed_value, 0.0, 0.0, 0.0))
 	pile.next = (i + 1) % most
 	pile.used = maxi(pile.used, i + 1)
 	pile.node.multimesh.visible_instance_count = pile.used
@@ -411,7 +403,6 @@ func _add_piece() -> Piece:
 	collider.shape = piece.box
 	piece.body.add_child(collider)
 	piece.visual = MeshInstance3D.new()
-	piece.visual.material_override = _material
 	piece.visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	piece.body.add_child(piece.visual)
 	add_child(piece.body)
@@ -448,11 +439,3 @@ static func _prepare() -> void:
 			shape.size = shape.mesh.get_aabb().size
 			shape.material = shape.mesh.surface_get_material(0)
 			_shapes[StringName(library.get_item_name(id))] = shape
-	var whole: ShaderMaterial = load("res://assets/godot_tps_demo/materials/enemy.tres")
-	_material = whole.duplicate()
-	var shader: Shader = Shader.new()
-	shader.code = whole.shader.code.replace("//VARIANT", "#define WRECK")
-	_material.shader = shader
-	for kind: StringName in _shapes:
-		if _shapes[kind].material == null:
-			_shapes[kind].material = _material
