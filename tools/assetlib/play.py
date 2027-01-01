@@ -91,6 +91,11 @@ def is_detail(part):
     return (sizes[:, 2] < 1.9) & (sizes[:, 0] > 0.06)
 
 
+def is_trim(part):
+    """Those of them that are narrow too: not the plates that close something, such as the side of a small container."""
+    return is_detail(part) & (piece_sizes(part, pieces_of(part))[:, 1] < 0.5)
+
+
 def camera_blockers(parts, boxes, shoulder, back):
     """What the camera must not go through, near the places where it can be: the triangles
     of everything that is not thin nor cover, made simpler."""

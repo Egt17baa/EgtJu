@@ -44,8 +44,8 @@ They are not as the authors published them. For Vórtice, tools/import_assets.py
 in another way, simplified, cut and merged them, changed some colors and finishes, reduced the textures, left out the
 animations that are not used and computed a new light for the rooms, which is in their vertices and in
 floor_light.png, floor_flow.png and surroundings.hdr. Of the red robot, the enemies that walk use its joints and how they
-move. What moves the player, in the folder characters, is the joints and the hands that tools/build_characters.py took out
-of the robot of the player. No code of the demo is included.
+move. Of the robot of the player, the player uses its bones, with the skin in the folder characters, and how it moves. No code
+of the demo is included.
 
 audio/menu_music.ogg is menu/menu_intro_music.ogg as it was published. The other .ogg files are parts of it (menu_*)
 and of level/level_music.ogg (level_*), cut on the bar so that they can be repeated, a little quieter and encoded
@@ -163,11 +163,13 @@ PLAIN = ("scifi_car", "container2", "container3", "container4", "mid_cargo_box",
          "tile_tech_panels_color", "set_asphalt", "tile_painted_gun_metal", "tile_default_metal", "trim_misc_1",
          "tile_tech_panels", "MI_Trim_02", "MI_Trim_03")
 #: Their small pieces close the big ones: without them, a hole would be seen.
-WHOLE = ("reactor_cylinder",)
+WHOLE = ("reactor_cylinder", "hall", "craft", "port", "freight", "stock", "sorter")
+#: The sets of pieces of which there is a little of everywhere.
+SMALL = ("stock", "sorter")
 #: The levels, and the models of the demo that each one is made of.
-LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ("structure", "props")),
+LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ()),
           "dock": (dock, ("structure", "props", "megakit")),
-          "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ("props",)),
+          "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ()),
           "plaza": (plaza, ()), "yard": (yard, ()), "beach": (beach, ("stones",))}
 
 
@@ -432,8 +434,8 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
         if left_out is not None:
             small |= left_out(whole)
         quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
-        # Few triangles are not worth more draw calls.
-        if len(whole.tris) < 2500:
+        # Few triangles are not worth more draw calls: nor are more of them, in what is small and all over the room.
+        if len(whole.tris) < (8000 if base in SMALL else 2500):
             quarter[:] = 0
         quarter[small if small.sum() > 300 else small & False] = 9
         for index in np.unique(quarter):
