@@ -25,7 +25,7 @@ const RING_FAR: Vector2 = Vector2(20.5, 4.6)
 const RING_Y: float = 0.04
 const RING_SIDES: int = 72
 ## The trees that lose theirs: where, over which floor.
-const TREES: Array[Vector3] = [Vector3(8.6, 7.8, 10.4), Vector3(-8.6, 7.8, 10.4), Vector3(9.9, 8.6, -12.7), Vector3(-9.9, 8.6, -12.7),
+const TREES: Array[Vector3] = [Vector3(9.0, 7.2, 10.8), Vector3(-9.0, 7.2, 10.8), Vector3(10.3, 8.2, -13.1), Vector3(-10.3, 8.2, -13.1),
 	Vector3(21.0, 6.4, 0.0), Vector3(-21.0, 6.4, 0.0)]
 ## The walk of the robots: how far from the middle, its height, and its corners, from the west to the east by the south.
 const WALK_FAR: float = 21.75
