@@ -46,7 +46,8 @@ void fragment() {
 	albedo = mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 0.92) * 0.92;
 	albedo = mix(albedo, vec3(0.34, 0.35, 0.37), 0.7 * scratch);
 	albedo = mix(albedo, vec3(0.022, 0.021, 0.021), 0.03 + 0.55 * soot);
-	ALBEDO = albedo * (1.0 - DARKEST) + DARKEST * vec3(1.0, 1.05, 1.15);
+	// Only to what is dark: its paint stays as vivid as it was.
+	ALBEDO = albedo + max(DARKEST - dot(albedo, vec3(0.3, 0.59, 0.11)), 0.0) * vec3(1.0, 1.05, 1.15);
 	METALLIC = mix(mix(orm.b, 0.8, scratch), 0.1, soot);
 	ROUGHNESS = mix(max(orm.g, 0.35), 0.9, soot);
 	NORMAL_MAP = texture(normal_map, UV).rgb;
