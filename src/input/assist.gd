@@ -156,6 +156,12 @@ static func is_guarded(in_session: GameSession) -> bool:
 			and not in_session.guardian.is_exposed()
 
 
+## What hangs over it, if anything does, is worth more than the enemy itself.
+func _aim_node(enemy: Enemy) -> Node3D:
+	var hanging: HangingLoad = session.hanging_over(enemy) if vortex.model.load_mass() > 0.0 else null
+	return hanging.aim_node() if hanging != null else enemy.aim_node()
+
+
 func is_in_a_fight() -> bool:
 	return is_one_handed and _target != null and _target.is_hostile
 
@@ -225,7 +231,7 @@ func _plan_turn(intent: PlayerIntent, delta: float) -> void:
 	var most: float = MOST_TURN if _target != null else MOST_WALK_TURN
 	var is_close: bool = false
 	if _target != null or session.point_of_interest.is_finite():
-		var at: Vector3 = _target.aim_node().global_position if _target != null else session.point_of_interest
+		var at: Vector3 = _aim_node(_target).global_position if _target != null else session.point_of_interest
 		wanted = angles_to(CameraRig.aim_origin(player), at)
 		wanted.y = clampf(wanted.y, Player.MIN_PITCH, Player.MAX_PITCH)
 		var distance: float = Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length()
@@ -311,7 +317,7 @@ func _is_time_to_absorb(is_launching: bool, delta: float) -> bool:
 func _aimed_enemy() -> Enemy:
 	var target: Node3D = vortex.clear_target()
 	for enemy: Enemy in session.enemies:
-		if target != null and enemy.aim_node() == target:
+		if target != null and (enemy.aim_node() == target or _aim_node(enemy) == target):
 			return enemy
 	return null
 

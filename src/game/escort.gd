@@ -82,6 +82,11 @@ func _mesh() -> Mesh:
 	return ESCORT_MESH
 
 
+## Its dome weighs.
+func is_light() -> bool:
+	return false
+
+
 func _shadow_mesh() -> Mesh:
 	return ESCORT_SHADOW
 
@@ -143,6 +148,10 @@ func _act(delta: float) -> void:
 		_choose_time = CHOOSE_SECONDS
 		_choose_covered()
 	_show_domes()
+
+
+func _ready_in() -> float:
+	return _attack_time if state == State.WALKING else INF
 
 
 ## The closest ones, and only while there is someone: never another escort.

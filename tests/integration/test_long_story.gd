@@ -125,7 +125,7 @@ func test_whoever_comes_back_is_beside_what_they_towed() -> void:
 	for id: StringName in [&"tow_engine_1", &"hangar_1", &"tow_engine_2", &"hangar_2"] as Array[StringName]:
 		await _continue_at(id)
 		check_eq(_inside(), [] as Array[String], "%s: in nothing" % id)
-		var towed: Node3D = (_session.arena as Level).tow_load(_campaign.model.before().filter(func(past: Dictionary) -> bool: return past["type"] == &"tow")[0]["load"])
+		var towed: Node3D = (_session.arena as Level).tow_load(_campaign.model.before().filter(func(past: Dictionary) -> bool: return past["type"] in [&"tow", &"hover", &"ride"])[0]["load"])
 		check(_far(_player.global_position, towed.global_position) > 4.0, "%s: beside it, at %.1f m" % [id, _far(_player.global_position, towed.global_position)])
 		var from: Vector3 = _player.global_position
 		_session.is_harmless = true

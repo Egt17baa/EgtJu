@@ -55,6 +55,7 @@ func test_each_mistake_is_told() -> void:
 		["any", func(step: Dictionary) -> void: step["marks"][0]["barks"][0]["if"] = "asked/maybe", "any: nobody answers 'asked/maybe' before"],
 		["walk", func(step: Dictionary) -> void: step["marks"][0]["barks"][0]["if"] = "asked/yes", "walk: nobody answers 'asked/yes' before"],
 		["walk", func(step: Dictionary) -> void: step["level"] = "attic", "walk: there is no level 'attic'"],
+		["walk", func(step: Dictionary) -> void: step["nexo"] = "dance", "walk: 'nexo' cannot be 'dance'"],
 		["walk", func(step: Dictionary) -> void: step["ending"] = "sleep", "walk: there is no ending 'sleep'"],
 	]
 	for about: Array in cases:

@@ -3,6 +3,7 @@ extends Node3D
 ## mode, always from the same cameras, to compare how they look before and after a change.
 ## godot --path . --rendering-method mobile --resolution 1600x900 res://tools/character_shots.tscn --
 ##   --out=DIR  --only=back,front  --quality=low|medium|high
+##   --level=hangar --at=X,Z  in another room of the story, and where the player stands
 ##   --bench=FRAMES  times each picture instead of saving it
 
 const READY_TICKS: int = 50
@@ -35,6 +36,8 @@ const PICTURES: Dictionary[StringName, Dictionary] = {
 	&"fight": {"walkers": 2, "charge": true, "load": 0.8, "absorb": true, "yaw": -6.0},
 }
 
+## Where the player stands in these pictures.
+var _here: Vector3 = HERE
 var _args: Dictionary[String, String] = {}
 var _main: Node
 var _player: Player
@@ -68,6 +71,10 @@ func _ready() -> void:
 	_main.set_physics_process(false)
 	_session.is_endless = false
 	_session.is_harmless = true
+	if _args.has("--level"):
+		_session.go_to(StringName(_args["--level"]))
+	if _args.has("--at"):
+		_here = Vector3(float(_args["--at"].get_slice(",", 0)), 0.0, float(_args["--at"].get_slice(",", 1)))
 	add_child(_camera)
 	_draw_frames(false)
 	var only: PackedStringArray = (_args.get("--only", ",".join(PICTURES.keys())) as String).split(",")
@@ -81,12 +88,12 @@ func _take(title: String, picture: Dictionary) -> void:
 	_walkers.clear()
 	_session.clear_enemies()
 	for debris: Debris in Debris.active:
-		var near_camera: float = debris.global_position.distance_to(HERE + (picture.get("at", Vector3.INF) as Vector3))
-		if debris.global_position.distance_to(HERE) < 5.0 or near_camera < 4.5:
+		var near_camera: float = debris.global_position.distance_to(_here + (picture.get("at", Vector3.INF) as Vector3))
+		if debris.global_position.distance_to(_here) < 5.0 or near_camera < 4.5:
 			debris.global_position += Vector3(9.0, 0.0, 4.0)
 	_player.look_yaw = deg_to_rad(picture.get("yaw", 0.0) as float)
 	_player.look_pitch = Player.START_PITCH
-	_player.teleport(HERE)
+	_player.teleport(_here)
 	var walkers: Array[Walker] = []
 	for i: int in picture.get("walkers", 0) as int:
 		var walker: Walker = _session.spawn_enemy(&"walker", NEAR_WALKERS[i] + Vector3.UP * Walker.CENTER)

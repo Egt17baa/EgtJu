@@ -133,7 +133,9 @@ func test_the_endless_mode_has_nothing_of_the_story() -> void:
 func test_what_the_acts_do_stays() -> void:
 	await _setup(true)
 	_hangar.begin_act(&"engine_half")
-	check(_hangar.tow_load(&"engine").position.is_equal_approx(_hangar.point(&"engine_half")), "the engine waits half way")
+	var waits: Vector3 = _hangar.tow_load(&"engine").position
+	check(Vector2(waits.x, waits.z).is_equal_approx(Vector2(_hangar.point(&"engine_half").x, _hangar.point(&"engine_half").z)), "the engine waits half way")
+	check(waits.y >= Level.HEADROOM, "up in the air: %.1f" % waits.y)
 	_hangar.begin_act(&"engine_on")
 	check(not _is_seen("engine") and _is_seen("engine_on") and _is_seen("engine_fire"), "it is in its ship, and lit")
 	_hangar.begin_act(&"speaker_on_seat")

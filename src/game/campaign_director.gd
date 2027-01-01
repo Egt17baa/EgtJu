@@ -11,7 +11,7 @@ signal changed
 signal finished
 
 ## The steps in which the player moves. In the rest nothing turns around them.
-const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat", &"truce", &"marks", &"tow", &"tether", &"swarm", &"leap"]
+const CONTROL_TYPES: Array[StringName] = [&"tutorial", &"combat", &"truce", &"marks", &"tow", &"hover", &"ride", &"tether", &"swarm", &"leap"]
 ## The places where a lost fight goes on from their start, unless somebody waits for them further in.
 ## In the rest, from where the story was.
 const OPEN_PLACES: Array[StringName] = [&"dock", &"cargo_deck", &"reactor"]
@@ -32,6 +32,7 @@ var player: Player
 var vortex: Vortex
 var rig: CameraRig
 var hud: Hud
+var companion: Companion
 
 var data: CampaignData = CampaignData.new()
 var model: CampaignModel = CampaignModel.new()
@@ -47,7 +48,7 @@ var marks: Marks = Marks.new()
 var stroll: Stroll = Stroll.new()
 ## The player for each kind of step that is only walked. A walk is a step of marks without strikes.
 var errands: Dictionary[StringName, Errand] = {
-	&"walk": stroll, &"tow": Tow.new(), &"tether": Tether.new(), &"swarm": Bees.new(), &"leap": Leap.new(),
+	&"walk": stroll, &"tow": Tow.new(), &"hover": Hover.new(), &"ride": Ride.new(), &"tether": Tether.new(), &"swarm": Bees.new(), &"leap": Leap.new(),
 }
 var line_keeper: LineKeeper = LineKeeper.new()
 var pointer: ThingPointer = ThingPointer.new()
@@ -142,6 +143,7 @@ func _ready() -> void:
 
 ## Leaves the saved game behind.
 func start_new() -> void:
+	companion.begin_run()
 	model = CampaignModel.new(model.story)
 	upgrades = UpgradeModel.new()
 	_losses = 0
@@ -151,6 +153,7 @@ func start_new() -> void:
 
 ## Goes on from the latest checkpoint.
 func resume() -> void:
+	companion.begin_run()
 	data.resume(model, upgrades)
 	_begin(true)
 
@@ -164,6 +167,7 @@ func retry() -> void:
 ## Back to the menu. What was saved stays.
 func leave() -> void:
 	_is_active = false
+	companion.leave()
 	_stop_all()
 	title.stop()
 	session.arena.set_story(false)
@@ -265,6 +269,7 @@ func _begin(with_title: bool) -> void:
 
 
 func _show_title() -> void:
+	companion.behave(CompanionRules.AWAY, false)
 	_let_go()
 	# It is loaded while the title is read.
 	Place.prepare(_level())
@@ -317,6 +322,7 @@ func _enter() -> void:
 	# What was asked over a shot may go on in it.
 	_stop_all(type in [&"dialogue", &"upgrade", &"choice", &"credits", &"ask"]
 			or (not shots.is_empty() and cutscene.is_showing(shots[0]["id"])))
+	_tell_companion(step)
 	match type:
 		&"cutscene":
 			cutscene.level = model.story.chapter_level(model.chapter)
@@ -335,7 +341,7 @@ func _enter() -> void:
 			else:
 				stroll.play(step, _is_fresh)
 			_prepare_after(step)
-		&"tow", &"tether", &"swarm", &"leap":
+		&"tow", &"hover", &"ride", &"tether", &"swarm", &"leap":
 			errands[type].play(step, _is_fresh)
 			_prepare_after(step)
 		&"dialogue":
@@ -368,6 +374,23 @@ func _enter() -> void:
 	if type != &"tether":
 		line_keeper.watch()
 	changed.emit()
+
+
+## How Nexo is in this step: what the step says or what goes with its type. A story without any step that says it has Nexo from
+## its first fight on; otherwise, from the first step that does not want it away.
+func _tell_companion(step: Dictionary) -> void:
+	if companion.place.is_empty():
+		companion.settle(Place.resolve(_level()))
+	companion.behave(step.get("nexo", companion.rules.manner(step["type"])) if _has_nexo_come() else CompanionRules.AWAY,
+			step["type"] == &"combat")
+
+
+func _has_nexo_come() -> bool:
+	var is_told: bool = model.story.steps.any(func(step: Dictionary) -> bool: return step.has("nexo"))
+	return model.story.steps.slice(0, model.step + 1).any(func(step: Dictionary) -> bool:
+		if step.get("ending", model.ending) != model.ending:
+			return false
+		return step.get("nexo", CompanionRules.AWAY) != CompanionRules.AWAY if is_told else step["type"] == &"combat")
 
 
 ## Before a step in which they move: they are in its place, and where the story left them if the game
@@ -453,7 +476,7 @@ func _last_stand() -> Transform3D:
 			&"marks":
 				if session.is_at(past.get("level", model.story.chapter_level(model.chapter))):
 					place = past["marks"].back()["place"]
-			&"tow":
+			&"tow", &"hover", &"ride":
 				place = past["to"]
 			&"tether", &"swarm":
 				place = past["home"]
@@ -463,12 +486,13 @@ func _last_stand() -> Transform3D:
 			continue
 		var at: Vector3 = _spot(place)
 		if at.is_finite():
-			return Transform3D(start, _beside(at, start) if past["type"] == &"tow" else at)
+			return Transform3D(start, _beside(at, start) if past["type"] in [&"tow", &"hover", &"ride"] else at)
 	return Transform3D.IDENTITY
 
 
 ## The place is new, or as new: it gets the things of the story, as the steps before left them.
 func _furnish() -> void:
+	companion.leave()
 	_acts.clear()
 	_settle_weight()
 	if not _is_active:

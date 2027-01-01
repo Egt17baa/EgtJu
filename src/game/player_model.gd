@@ -5,16 +5,14 @@ extends Node3D
 ## The legs go where the robot goes, at the pace of the floor, and the waist, the arm
 ## and the head turn to where the player looks.
 
-## Its skeleton and its animations, and what it keeps of the model that came with them.
+## Its skeleton and its animations: nothing is seen of the model that came with them.
 const SCENE: PackedScene = preload("res://assets/godot_tps_demo/player.glb")
-const CORE: Mesh = preload("res://assets/godot_tps_demo/characters/vega_core.res")
 const SKIN: Skin = preload("res://assets/godot_tps_demo/characters/vega_skin.res")
-## All that covers it. See tools/build_characters.py.
+## All of its body. See tools/blender/things/vega.py.
 const ARMOUR: Mesh = preload("res://assets/vortice/characters/vega.res")
 const SHADOW: Mesh = preload("res://assets/vortice/characters/vega_shadow.res")
 const SCALE: float = 0.8
 const SKELETON: String = "Robot_Skeleton/Skeleton3D"
-const HURT_COLOR: Color = Color(1.0, 0.1, 0.06)
 ## A blow turns it red for this long, the first part of it whole.
 const BURN_SECONDS: float = 0.5
 const BURN_HOLD: float = 0.16
@@ -116,12 +114,8 @@ var _tree: AnimationTree = AnimationTree.new()
 var _pose: Pose = Pose.new()
 var _glove: Gauntlet = Gauntlet.new()
 var _light: OmniLight3D = OmniLight3D.new()
-## Of its armour: its own, as its lines change.
+## Of its body: its own, as its lines change.
 var _armour: ShaderMaterial
-var _lamps: Array[StandardMaterial3D] = []
-var _lamp_energies: Array[float] = []
-var _lamp_colors: Array[Color] = []
-var _lamp_albedos: Array[Color] = []
 
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
@@ -398,13 +392,6 @@ func _shine(smoothing: float, delta: float) -> void:
 	var burn: float = burn_at(_burn_time)
 	# With reduced flashes the surface turns red, but it does not shine.
 	var shine: float = 0.0 if Settings.data.reduce_flashes else burn * HURT_SHINE
-	for i: int in _lamps.size():
-		var power: float = _lamp_energies[i] * (1.0 - fault * 0.92)
-		_lamps[i].emission_energy_multiplier = power
-		# The whole surface burns, at the same strength whatever its lamps do.
-		_lamps[i].emission = _lamp_colors[i] + HURT_COLOR * (shine / power)
-		# Over its white, more light would only look pink.
-		_lamps[i].albedo_color = _lamp_albedos[i].lerp(HURT_COLOR, burn * 0.9)
 	_armour.set_shader_parameter(&"power", 1.0 - fault * 0.92)
 	_armour.set_shader_parameter(&"burn", burn)
 	_armour.set_shader_parameter(&"shine", shine * 0.4)
@@ -433,19 +420,13 @@ func _look_alive(delta: float) -> void:
 	_armour.set_shader_parameter(&"eyes", _eyes)
 
 
-## Takes off what the robot of the demo wore: only its joints and its hands stay.
+## Takes off what the robot of the demo wore.
 func _dress(skeleton: Skeleton3D) -> void:
 	for part: Node in skeleton.get_children():
 		if part is MeshInstance3D:
 			part.free()
-	# Materials of its own, because its lamps change.
-	var core: StandardMaterial3D = CORE.surface_get_material(0).duplicate()
-	_lamps.append(core)
-	_lamp_energies.append(core.emission_energy_multiplier)
-	_lamp_colors.append(core.emission)
-	_lamp_albedos.append(core.albedo_color)
+	# A material of its own, because its lamps change.
 	_armour = ARMOUR.surface_get_material(0).duplicate()
-	_add_part(skeleton, CORE, core)
 	_add_part(skeleton, ARMOUR, _armour)
 	_add_part(skeleton, SHADOW, null).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 

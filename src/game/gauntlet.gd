@@ -3,7 +3,7 @@ extends Node3D
 ## The glove of the vortex: a sleeve of dark metal over the right forearm, with coils that shine
 ## inside, and five petals around it that open towards the elbow as it fills up: from behind,
 ## one looks into the flower. It is the only dark and lopsided thing on a white robot.
-## It hangs from the bone of the forearm: +Y goes to the hand. See tools/assetlib/gauntlet.py.
+## It hangs from the bone of the forearm: +Y goes to the hand. See tools/blender/things/glove.py.
 
 const MESH: Mesh = preload("res://assets/vortice/characters/gauntlet.res")
 ## Where its light is.
@@ -62,4 +62,5 @@ class Glow extends ShaderMaterial:
 
 	func _init() -> void:
 		shader = BASE.shader
-		set_shader_parameter(&"wear_map", BASE.get_shader_parameter(&"wear_map"))
+		for map: StringName in [&"albedo_map", &"orm_map", &"normal_map"] as Array[StringName]:
+			set_shader_parameter(map, BASE.get_shader_parameter(map))

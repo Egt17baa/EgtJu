@@ -195,6 +195,20 @@ func hit(damage: float, from: Vector3, at: Vector3 = Vector3.INF) -> void:
 	provoked.emit(at if at.is_finite() else global_position)
 
 
+func is_light() -> bool:
+	return not is_calm and size <= 1.0
+
+
+## Its legs look for the floor.
+func _be_held(is_up: bool) -> void:
+	if is_up:
+		_shadow.hide()
+		_way.clear()
+		_play(&"Walk-cycle", 2.2)
+	else:
+		_enter(State.FALLING)
+
+
 ## The name of one of its parts among those of Wreckage.
 func _piece(part: StringName) -> StringName:
 	return StringName("sentinel_" + part)
@@ -487,6 +501,10 @@ func _try_attack(has_view: bool, has_arrived: bool) -> bool:
 		return false
 	_enter(State.AIMING)
 	return true
+
+
+func _ready_in() -> float:
+	return REST_SECONDS * difficulty.rest - _walk_time if state == State.WALKING else INF
 
 
 func _walk_speed() -> float:

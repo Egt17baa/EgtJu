@@ -79,6 +79,12 @@
 	"settings.music": "Música",
 	"settings.voices": "Voces",
 	"settings.meter": "Medidor",
+	"settings.companion": "Nexo",
+
+	"companion.hello": "¡Hola otra vez!",
+	"companion.careful": "¡Cuidado!",
+	"companion.here": "¡Aquí!",
+	"companion.way": "¡Por aquí!",
 
 	"screen.full": "Pantalla completa",
 	"screen.frame_limit": "Límite de fotogramas",

@@ -74,7 +74,7 @@ func _ready() -> void:
 	var probe: SphereShape3D = SphereShape3D.new()
 	probe.radius = CLEAR_RADIUS
 	_path_query.shape = probe
-	_path_query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
+	_path_query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER | MovingLoad.LAYER
 	_overlap_query.collision_mask = _path_query.collision_mask
 	player.teleported.connect(_follow_teleport)
 	_follow_teleport()
@@ -243,7 +243,11 @@ func _move_orbits(delta: float) -> void:
 		var axis: Vector3 = piece.orbit_spin / spin
 		piece.orbit_spin = axis * lerpf(spin, SPIN_SPEED, 1.0 - exp(-SPIN_DECAY * delta))
 		var turned: Basis = (Basis(axis, spin * delta) * piece.global_basis).orthonormalized()
-		piece.move_in_orbit(Transform3D(turned, at + piece.orbit_velocity * delta), shrink)
+		var next: Vector3 = at + piece.orbit_velocity * delta
+		for load: MovingLoad in MovingLoad.active:
+			# Something large on its way, unlike the walls, is right there to be seen: they go round it.
+			next = load.keep_out(next, piece.size.length() * piece.visual_scale / 2.0)
+		piece.move_in_orbit(Transform3D(turned, next), shrink)
 
 
 func _launch() -> void:
@@ -274,7 +278,7 @@ func _launch_piece(piece: Debris, damage: float, target: Node3D, aimed: Vector3)
 ## null if there is none.
 func clear_target() -> Node3D:
 	var target: Node3D = _find_target()
-	return target if target != null and _is_in_sight(global_position, target.global_position) else null
+	return target if target != null and is_in_sight(global_position, target) else null
 
 
 ## The target closest to the crosshair, inside the cone and in sight; null if none.
@@ -288,16 +292,18 @@ func _find_target() -> Node3D:
 	for target: Node3D in targets:
 		var angle: float = player.aim_direction().angle_to(target.global_position - from)
 		if angle <= smallest and not target.is_queued_for_deletion() \
-				and _is_in_sight(from, target.global_position):
+				and is_in_sight(from, target):
 			best = target
 			smallest = angle
 	return best
 
 
-func _is_in_sight(from: Vector3, to: Vector3) -> bool:
+## If there is nothing before it, other than what it is the middle of.
+func is_in_sight(from: Vector3, target: Node3D) -> bool:
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-			from, to, _path_query.collision_mask)
-	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+			from, target.global_position, _path_query.collision_mask)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.is_empty() or hit["collider"] is MovingLoad and target.get_parent() == hit["collider"]
 
 
 ## Towards the target, or towards the aimed point if there is none.

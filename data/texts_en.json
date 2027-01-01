@@ -79,6 +79,12 @@
 	"settings.music": "Music",
 	"settings.voices": "Voices",
 	"settings.meter": "Meter",
+	"settings.companion": "Nexo",
+
+	"companion.hello": "Hello again!",
+	"companion.careful": "Careful!",
+	"companion.here": "Over here!",
+	"companion.way": "This way!",
 
 	"screen.full": "Full screen",
 	"screen.frame_limit": "Frame rate limit",
