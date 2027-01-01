@@ -89,6 +89,25 @@ func test_the_arms_touch_the_ship() -> void:
 	_end()
 
 
+## On the back of the ship, each one at all of its spots, and within the reach of its two pieces.
+func test_the_arms_go_round_their_spots() -> void:
+	_begin()
+	var ship: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(HangarWorks.SHIP_TURN)), HangarWorks.SHIP)
+	var seen: Array[Dictionary] = [{}, {}]
+	for i: int in 3000:
+		_works._process(STEP)
+		for index: int in 2:
+			var arm: HangarWorks.Arm = _works.get("_arms")[index]
+			if arm.way >= 1.0:
+				var at: Vector3 = ship.affine_inverse() * arm.tool
+				seen[index][at.snappedf(0.05)] = true
+				check(at.y > 7.0 and at.y < 8.2, "arm %d is at the back of the ship: %s" % [index, at])
+				check(arm.tool.distance_to(arm.shoulder) < HangarWorks.UPPER + HangarWorks.FORE, "arm %d gets there: %s" % [index, at])
+	for index: int in 2:
+		check_eq(seen[index].size(), 4, "the spots of arm %d" % index)
+	_end()
+
+
 func test_a_blow_shakes_what_hangs() -> void:
 	_begin()
 	_works.is_alarmed = true

@@ -40,9 +40,6 @@ const SHIP_TOP: float = 8.1
 const ARMS: Array[Vector3] = [Vector3(-1.7, 14.5, -3.4), Vector3(1.7, 14.5, 3.0)]
 const UPPER: float = 4.2
 const FORE: float = 3.6
-## What each arm works at, on the back of the ship.
-const SPOTS: Array[PackedVector3Array] = [[Vector3(-2.4, 8.13, -4.2), Vector3(-2.9, 7.75, -2.2), Vector3(-2.3, 8.13, -0.6), Vector3(-0.9, 8.13, -4.0)],
-	[Vector3(2.4, 8.13, 1.6), Vector3(2.9, 7.75, 3.4), Vector3(2.3, 8.13, 5.0), Vector3(3.3, 7.1, 0.4)]]
 ## Where its tool waits in a fight, from its shoulder: how far aside and how far down.
 const FOLDED: Vector2 = Vector2(2.6, 2.2)
 const MOVE_SECONDS: float = 2.6
@@ -70,6 +67,11 @@ const LAMP_SIZE: float = 2.6
 const LAMP_PACE: float = 0.8
 const WELD_COLOR: Color = Color(0.75, 0.9, 1.0)
 const WELD_SIZE: float = 1.7
+
+## What each arm works at, on the back of the ship. Not a constant: in one, Godot 4.8 leaves the lists inside as plain arrays,
+## and _spots[i][j] reads whatever is in the memory there.
+static var _spots: Array[PackedVector3Array] = [[Vector3(-2.4, 8.13, -4.2), Vector3(-2.9, 7.75, -2.2), Vector3(-2.3, 8.13, -0.6), Vector3(-2.9, 7.6, -3.3)],
+	[Vector3(2.4, 8.13, 1.6), Vector3(2.9, 7.75, 3.4), Vector3(2.3, 8.13, 5.0), Vector3(2.9, 7.6, 0.4)]]
 
 ## There is a fight.
 var is_alarmed: bool = false
@@ -132,7 +134,7 @@ func _init(model: Node3D) -> void:
 	for i: int in ARMS.size():
 		var arm: Arm = Arm.new()
 		arm.shoulder = _ship() * ARMS[i]
-		arm.tool = _ship() * SPOTS[i][0]
+		arm.tool = _ship() * _spots[i][0]
 		arm.from = arm.tool
 		arm.work = WORK_SECONDS * (1.0 - 0.5 * i)
 		_arms.append(arm)
@@ -179,7 +181,7 @@ func welder() -> int:
 
 ## What the one that welds is working at.
 func spot() -> Vector3:
-	return _ship() * SPOTS[_welder][_arms[_welder].spot]
+	return _ship() * _spots[_welder][_arms[_welder].spot]
 
 
 func tool_of(arm: int) -> Vector3:
@@ -243,14 +245,14 @@ func _work(index: int, delta: float) -> void:
 		elif arm.work > 0.0:
 			arm.work -= delta
 		else:
-			arm.from = _ship() * SPOTS[index][arm.spot]
-			arm.spot = (arm.spot + 1) % SPOTS[index].size()
+			arm.from = _ship() * _spots[index][arm.spot]
+			arm.spot = (arm.spot + 1) % _spots[index].size()
 			arm.way = 0.0
 			arm.work = WORK_SECONDS * (1.0 + 0.3 * index)
 			if index == _welder:
 				_welder = (_welder + 1) % _arms.size()
 	var eased: float = smoothstep(0.0, 1.0, arm.way)
-	var at: Vector3 = arm.from.lerp(_ship() * SPOTS[index][arm.spot], eased) + Vector3.UP * HOP * sin(eased * PI)
+	var at: Vector3 = arm.from.lerp(_ship() * _spots[index][arm.spot], eased) + Vector3.UP * HOP * sin(eased * PI)
 	var out: Vector3 = _ship().basis * Vector3(signf(ARMS[index].x), 0.0, 0.0)
 	var folded: Vector3 = arm.shoulder + out * FOLDED.x + Vector3.DOWN * FOLDED.y
 	arm.tool = at.lerp(folded, smoothstep(0.0, 1.0, arm.fold))
@@ -307,7 +309,7 @@ func _light() -> void:
 		_sparks.emitting = has_sparks
 
 
-## It was seen in a few plays that an arm had no place for some seconds, and not why: what it says is to find out. Once.
+## What came in, to find out from where. Once.
 func _warn(what: String) -> void:
 	if not _has_warned:
 		_has_warned = true
@@ -318,7 +320,7 @@ func _warn(what: String) -> void:
 func _tell(index: int) -> String:
 	var arm: Arm = _arms[index]
 	return "arm %d, tool %s, from %s, spot %d of %s, ship %s, way %s, work %s, fold %s, shoulder %s, shake %s of %s, time %s" % [index, arm.tool, arm.from,
-			arm.spot, SPOTS[index], _ship(), arm.way, arm.work, arm.fold, arm.shoulder, _shake, _shake_wanted, _time]
+			arm.spot, _spots[index], _ship(), arm.way, arm.work, arm.fold, arm.shoulder, _shake, _shake_wanted, _time]
 
 
 static func _ship() -> Transform3D:
