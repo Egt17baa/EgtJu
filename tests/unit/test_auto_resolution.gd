@@ -136,3 +136,25 @@ func _play(seconds: float) -> void:
 		if _auto.add(frame, GOAL):
 			_sizes.append(_auto.scale)
 			_times.append(_clock)
+
+
+## Some heavy seconds now and then, as in a fight, which only the larger sizes suffer.
+func test_a_load_that_comes_and_goes_does_not_move_it_all_the_time() -> void:
+	for about: Array in [[25.0, 5.0], [40.0, 5.0], [70.0, 15.0]] as Array[Array]:
+		_auto = AutoResolution.new()
+		_auto.goes_to_the_end = true
+		_auto.start(1.0)
+		_sizes.clear()
+		_times.clear()
+		_clock = 0.0
+		while _clock < 600.0:
+			_fixed = 0.004
+			_pixels = 0.008 if fmod(_clock, about[0] + about[1]) < about[0] else 0.0185
+			_play(1.0)
+		check(_sizes.size() <= 20, "%s: %d changes in ten minutes" % [str(about), _sizes.size()])
+		var last: Array[float] = _times.filter(func(at: float) -> bool: return at > 300.0)
+		check(last.size() <= 6, "%s: fewer and fewer: %d" % [str(about), last.size()])
+		# It is over.
+		_pixels = 0.008
+		_play(480.0)
+		check_eq(_auto.scale, 1.0, "%s: whole again" % [about])

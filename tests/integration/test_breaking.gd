@@ -312,6 +312,88 @@ func test_too_many_pieces_at_once() -> void:
 	_teardown()
 
 
+## Counts how many pieces it is really compared with.
+class Counted extends MovingLoad:
+	var asked: int = 0
+
+	func keep_out(at: Vector3, radius: float) -> Vector3:
+		asked += 1
+		return super(at, radius)
+
+
+func test_only_what_is_near_a_load_is_looked_at() -> void:
+	await _setup()
+	var wreckage: Wreckage = _vfx.wreckage
+	wreckage.clear()
+	var load: Counted = Counted.new(AABB(Vector3(-1, 0, -2), Vector3(2, 2, 4)))
+	_session.add_child(load)
+	load.set_physics_process(false)
+	for kind: StringName in [&"sentinel_body", &"sentinel_tank", &"drone_body"] as Array[StringName]:
+		for i: int in 20:
+			wreckage.lay(kind, Transform3D(Basis.IDENTITY, Vector3(8.0 + i, 0.2, 9.0)))
+	wreckage._give_way(load)
+	check_eq(load.asked, 0, "nothing is near")
+	check_eq(wreckage.moving(), 0)
+	# At its corner, where it is the furthest from its middle that it can be.
+	var room: float = Wreckage.WAKE_ROOM + Wreckage.mesh_of(&"drone_body").get_aabb().size.length() / 2.0
+	var corner: Vector3 = load.global_position + load.middle + load.half + Vector3.ONE * room
+	wreckage.lay(&"drone_body", Transform3D(Basis.IDENTITY, corner - Vector3.ONE * 0.05))
+	load.asked = 0
+	wreckage._give_way(load)
+	check_eq(load.asked, 1, "that one is")
+	check_eq(wreckage.moving(), 1, "and wakes up")
+	load.free()
+	_teardown()
+
+
+## Up there it touches nothing, and it is there all the time. Once it falls, it does.
+func test_what_hangs_wakes_nothing_until_it_falls() -> void:
+	await _setup()
+	var wreckage: Wreckage = _vfx.wreckage
+	wreckage.clear()
+	_player.teleport(Vector3(20, 0, 20))
+	var load: HangingLoad = HangingLoad.new()
+	load.session = _session
+	load.position = Vector3(0, 0, -9)
+	_session.add_child(load)
+	await _ticks(3)
+	wreckage.lay(&"sentinel_body", Transform3D(Basis.IDENTITY, Vector3(0, 0.4, -9)))
+	var high: Transform3D = Transform3D(Basis.IDENTITY, load.aim_node().global_position)
+	wreckage.lay(&"sentinel_tank", high)
+	await _ticks(Wreckage.WAKE_TICKS * 2)
+	check_eq(wreckage.moving(), 0, "not even what is in the same place")
+	wreckage.clear()
+	wreckage.lay(&"sentinel_body", Transform3D(Basis.IDENTITY, Vector3(0, 0.4, -9)))
+	load.drop()
+	await _until(func() -> bool: return wreckage.moving() > 0, 60)
+	check_eq(wreckage.moving(), 1, "what it falls on gets out of the way")
+	load.free()
+	_teardown()
+
+
+## With every body busy, one of them is left in the pile to wake another up: maybe in the very place of that one.
+func test_waking_one_up_loses_none() -> void:
+	await _setup()
+	var wreckage: Wreckage = _vfx.wreckage
+	wreckage.clear()
+	var kind: StringName = &"sentinel_body"
+	var pile: Wreckage.Pile = (wreckage.get("_piles") as Dictionary)[kind]
+	for i: int in 10:
+		wreckage.lay(kind, Transform3D(Basis.IDENTITY, Vector3(12.0, 0.2, i)))
+	var wanted: Vector3 = Vector3(12.0, 0.2, 4.0)
+	pile.next = 4
+	for i: int in Wreckage.BODIES:
+		wreckage.throw(kind, Transform3D(Basis.IDENTITY, Vector3(-8, 3, -9)), Vector3.ZERO)
+	await _ticks(1)
+	check_eq(wreckage.moving(), Wreckage.BODIES, "all of them busy")
+	wreckage._wake(kind, pile, 4)
+	var there: Array = (wreckage.get("_pieces") as Array).filter(func(one: Wreckage.Piece) -> bool:
+			return one.age != INF and one.body.global_position.distance_to(wanted) < 0.01)
+	check_eq(there.size(), 1, "the one that was asked for, where it lay")
+	check(pile.places[4].origin.distance_to(wanted) > 5.0 and pile.sunk[4] < 0.0, "and the other one lies in its place: %s" % pile.places[4].origin)
+	_teardown()
+
+
 ## What stops on something that nobody sees falls to where it is seen to lie.
 func test_no_piece_rests_in_the_air() -> void:
 	await _setup()

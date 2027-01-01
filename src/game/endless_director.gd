@@ -589,7 +589,9 @@ func _on_restarted() -> void:
 	_visits.clear()
 	_visits[place_at(0)["id"]] = 0
 	station.begin_run()
-	companion.begin_run()
+	if session.is_endless:
+		# In the story, trying again restarts it too: there the director of the story says when.
+		companion.begin_run()
 	menu.close()
 	upgrades = UpgradeModel.new()
 	if session.is_endless:

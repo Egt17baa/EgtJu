@@ -233,11 +233,12 @@ func is_charging() -> bool:
 	return _is_charging
 
 
-## In how many seconds it could begin to warn of an attack, if its turn comes; 0 while it warns. INF if it cannot from here.
+## In how many seconds it could begin to warn of an attack, if its turn comes; 0 while it warns. INF if it cannot from here, or if
+## something holds it up.
 func warns_in() -> float:
 	if _is_charging:
 		return 0.0
-	return maxf(_ready_in(), grace) if can_fire and sees_player and health > 0.0 else INF
+	return maxf(_ready_in(), grace) if can_fire and sees_player and health > 0.0 and not is_held() else INF
 
 
 ## at: where it was touched; anywhere if it is not given.

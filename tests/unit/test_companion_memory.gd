@@ -134,6 +134,44 @@ func test_all_that_there_is_fits_with_room_to_spare() -> void:
 	_remove()
 
 
+## Written by hand, or by something else: as long as it can be read.
+func test_what_the_game_does_not_know_is_dropped() -> void:
+	_remove()
+	var text: String = GOOD + "visited_nowhere=1\nalone_goal=3\nheeded_drone=2\n"
+	while text.length() < LineFile.MAX_BYTES - 30:
+		text += "down_k%d=1\n" % text.length()
+	_write(text)
+	_loaded().save_file()
+	check(FileAccess.get_file_as_string(_path) == GOOD, "saved again without it")
+	check(not FileAccess.file_exists(_path + ".old"), "it was understood")
+	_write(text)
+	var memory: CompanionMemory = _loaded()
+	check_eq([memory.runs, memory.count(&"down", &"drone"), memory.count(&"alone", &"door")], [3, 2, 5], "the rest is there")
+	memory.note(&"visited", &"reactor")
+	memory.save_file()
+	check_eq(_loaded().count(&"visited", &"reactor"), 5, "and goes on")
+	_remove()
+
+
+func test_all_that_the_game_notes_is_read_back() -> void:
+	_remove()
+	var noted: Array[Array] = [[&"told", &"name"], [&"down", &"rain"], [&"down", &"overload"], [&"down", &"guardian"]]
+	for kind: String in CompanionRules.load_default().of(&"kinds"):
+		noted.append([&"down", StringName(kind)])
+	for about: StringName in [&"visited", &"heeded", &"alone"] as Array[StringName]:
+		for place: StringName in Place.LEVELS + ([&"reactor", Companion.DOOR] as Array[StringName]):
+			noted.append([about, place])
+	var memory: CompanionMemory = _loaded()
+	for one: Array in noted:
+		memory.note(one[0], one[1])
+	memory.save_file()
+	check(FileAccess.get_file_as_bytes(_path).size() * 4 < LineFile.MAX_BYTES, "small")
+	memory = _loaded()
+	for one: Array in noted:
+		check_eq(memory.count(one[0], one[1]), 1, "%s %s" % one)
+	_remove()
+
+
 func _loaded() -> CompanionMemory:
 	var memory: CompanionMemory = CompanionMemory.new()
 	memory.path = _path

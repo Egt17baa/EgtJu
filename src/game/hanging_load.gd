@@ -170,10 +170,11 @@ func _push_out() -> void:
 
 
 func _pose(_delta: float) -> void:
-	var hangs: float = clampf(_height / HEIGHT, 0.0, 1.0)
+	var hangs: float = 0.0 if Settings.data.comfort else clampf(_height / HEIGHT, 0.0, 1.0)
 	var swing: Basis = Basis(Vector3.RIGHT, sin(_time * 0.9) * SWING * hangs) * Basis(Vector3.BACK, sin(_time * 0.7 + 1.0) * SWING * hangs)
 	var at: Transform3D = Transform3D(swing, Vector3.UP * _height)
 	_view.transform = at
+	_body.is_out_of_reach = state == State.HANGING
 	_body.go(global_transform * at)
 	_beam.at = global_position
 	_beam.strength = 0.75 if state in [State.HANGING, State.RISING] else 0.0

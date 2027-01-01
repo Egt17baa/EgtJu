@@ -22,6 +22,9 @@ signal bond_grew(level: int)
 const Wish: Dictionary = CompanionMind.Wish
 const DOOR: StringName = &"door"
 const GOAL: StringName = &"goal"
+## As the memory counts it, and as it is read.
+const NAME: StringName = &"name"
+const NAME_TEXT: String = "companion.name"
 ## Of what is solid for it: a bit more than its body.
 const RADIUS: float = 0.148 * NexoModel.SIZE
 ## Of what it wants to do, how it feels meanwhile.
@@ -91,8 +94,9 @@ var _think_in: float = 0.0
 var _thought_at: float = 0.0
 var _goal: Vector3 = Vector3.ZERO
 var _velocity: Vector3 = Vector3.ZERO
-## Where the player looked in the tick before.
+## Where the player looked in the tick before, and where they were.
 var _yaw: float = 0.0
+var _player_at: Vector3 = Vector3.ZERO
 ## How long it has been doing what it does, and behind something.
 var _time: float = 0.0
 var _lost: float = 0.0
@@ -122,7 +126,8 @@ var _dropped_ago: float = INF
 var _shown: StringName = &""
 var _show_in: float = 0.0
 var _times: Dictionary[StringName, int] = {}
-var _has_left: bool = false
+## If they were already on their way to another place in the thought before: see _note_the_way().
+var _was_crossing: bool = false
 ## Where they have to go, how near they have been and for how long they have not come any nearer.
 var _goal_of_now: Vector3 = Vector3.INF
 var _nearest: float = INF
@@ -230,7 +235,9 @@ func knows_them() -> bool:
 ## Glad to see them: with words if it knows them, and with its name if it does not.
 func greet() -> void:
 	_cheer = rules.of(&"bond")["cheer_seconds"]
-	_say("companion.hello" if knows_them() else "companion.name")
+	# However little it is since the last one: this one is not to be missed.
+	_say_in = 0.0
+	_say("companion.hello" if knows_them() else NAME_TEXT)
 
 
 ## Nothing of it is left there. It does not come back until somebody says how.
@@ -281,7 +288,8 @@ func _appear() -> void:
 		_is_new_run = false
 		# Whoever gives it a part says when.
 		if memory.runs > 0 and part == null:
-			_say("companion.hello")
+			if _has_told_its_name():
+				_say("companion.hello")
 			_cheer = rules.of(&"bond")["cheer_seconds"]
 		memory.note_run()
 		_grow("run")
@@ -291,7 +299,8 @@ func _appear() -> void:
 ## It may stay at home and come back during it: it is still the same one.
 func _begin_visit() -> void:
 	_is_new_visit = false
-	_has_left = false
+	# They may still be coming in.
+	_was_crossing = session.is_crossing
 	_goal_of_now = Vector3.INF
 	_astray = 0.0
 	memory.note(&"visited", place)
@@ -331,6 +340,7 @@ func _physics_process(delta: float) -> void:
 		_think()
 	_act(delta)
 	_move(delta)
+	_player_at = session.player.global_position
 	_hold_piece()
 
 
@@ -350,6 +360,8 @@ func _count(delta: float) -> void:
 		_text_time -= delta if not _is_somebody_talking() else INF
 		_text.modulate.a = clampf(_text_time * 4.0, 0.0, 1.0)
 		if _text_time <= 0.0:
+			if _text.text == NAME_TEXT and not _is_somebody_talking():
+				memory.note(&"told", NAME)
 			_quiet_text()
 
 
@@ -362,6 +374,9 @@ func _think() -> void:
 	_thought_at = _clock
 	_grow("minute", every / 60.0)
 	_look_around(every)
+	if not _view.is_still and not _has_told_its_name():
+		# They have not met it in the dock: they come from before it was there, or from the other mode.
+		_say(NAME_TEXT)
 	var before: CompanionMind.Wish = mind.wish
 	if mind.decide(_view) != before:
 		_end(before)
@@ -374,8 +389,7 @@ func _look_around(every: float) -> void:
 	_look_for_the_way_back(every)
 	_view.is_still = session.is_crossing or manner == CompanionRules.STILL
 	_look_at_the_goal(every)
-	if session.is_crossing:
-		_note_the_way()
+	_note_the_way()
 	var is_pressed: bool = _hurt_ago < rules.of(&"fetch")["calm"] or not session.projectiles.is_empty()
 	var is_seen: bool = false
 	for enemy: Enemy in session.enemies:
@@ -707,6 +721,7 @@ func _play_part(delta: float) -> void:
 	body.point_at(part.point)
 	_goal = part.at
 	_yaw = session.player.look_yaw
+	_player_at = session.player.global_position
 	_steer(part.is_hurried, part.carried, delta)
 	global_position += _velocity * delta
 
@@ -766,7 +781,9 @@ func _move(delta: float) -> void:
 	_yaw = session.player.look_yaw
 	var carried: Vector3 = Vector3.ZERO
 	if _is_beside():
-		carried = session.player.velocity + (Vector3.UP * turned).cross(_goal - session.player.global_position) * ALONG
+		# Whoever is carried may stand still on what moves.
+		carried = (session.player.global_position - _player_at) / delta if session.player.is_carried else session.player.velocity
+		carried += (Vector3.UP * turned).cross(_goal - session.player.global_position) * ALONG
 	_steer(is_hurried, carried, delta)
 	_advance(_velocity * delta, true)
 
@@ -794,6 +811,7 @@ func _advance(motion: Vector3, slides: bool) -> void:
 
 ## Next to the player at once.
 func _jump_back() -> void:
+	_player_at = session.player.global_position
 	if not is_here() or part != null:
 		return
 	if mind.wish != Wish.FOLLOW:
@@ -864,11 +882,11 @@ func _on_generator_started(id: StringName) -> void:
 		_times.erase(id)
 
 
-## They have gone in by a door.
+## If they have just gone in by a door of this place.
 func _note_the_way() -> void:
-	if not _has_left:
-		_has_left = true
+	if session.is_crossing and not _was_crossing:
 		_note_done(DOOR)
+	_was_crossing = session.is_crossing
 
 
 func _note_done(what: StringName) -> void:
@@ -934,6 +952,10 @@ func _say(key: String) -> void:
 	_text.text = key
 	_text.modulate.a = 1.0
 	_text.show()
+
+
+func _has_told_its_name() -> bool:
+	return memory.count(&"told", NAME) > 0
 
 
 func _is_somebody_talking() -> bool:

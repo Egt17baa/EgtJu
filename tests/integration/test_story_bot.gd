@@ -1,5 +1,5 @@
 extends TestCase
-## What tools/smoke_test.sh needs from the game to reach the three rooms.
+## What tools/smoke_test.sh needs from the game to reach each room.
 
 var _path: String = "user://test_story_bot_%d.cfg" % OS.get_process_id()
 
@@ -24,7 +24,17 @@ func test_without_it_the_bot_plays_the_endless_mode() -> void:
 	main.free()
 
 
-func _start(step: StringName, plays_story: bool) -> Node:
+## The gravity yard has no fight in the story.
+func test_it_can_begin_in_a_place() -> void:
+	for id: StringName in [&"yard", &"hangar"] as Array[StringName]:
+		var main: Node = await _start(&"", false, id)
+		var session: GameSession = main.get_node("World/GameSession")
+		check_eq(main.get("mode"), 1, "endless")
+		check(session.is_at(id), "in the %s" % id)
+		main.free()
+
+
+func _start(step: StringName, plays_story: bool, place: StringName = &"") -> Node:
 	var data: CampaignData = CampaignData.new()
 	data.path = _path
 	if FileAccess.file_exists(_path):
@@ -36,6 +46,7 @@ func _start(step: StringName, plays_story: bool) -> Node:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.set("campaign_path", _path)
 	main.set("bot_plays_story", plays_story)
+	main.set("bot_place", place)
 	tree.root.add_child(main)
 	(main.get("_input_source") as Node).free()
 	var bot: BotInput = BotInput.new()
