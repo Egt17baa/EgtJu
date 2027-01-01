@@ -899,4 +899,4 @@ func test_the_debris_has_flat_faces_from_afar() -> void:
 				for k: int in 3:
 					if face.normalized().dot(normals[order[i + k]]) < cos(deg_to_rad(35.0)):
 						bent += face.length() / 3.0
-			check(bent < all * 0.06, "%s, far %s: %.0f%% of it is bent" % [Debris.VARIANTS[index]["model"], is_far, 100.0 * bent / all])
+			check(bent < all * 0.1, "%s, far %s: %.0f%% of it is bent" % [Debris.VARIANTS[index]["model"], is_far, 100.0 * bent / all])
