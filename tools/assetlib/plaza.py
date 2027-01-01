@@ -11,7 +11,7 @@ from .gltf import scaling, translation, turn
 from .hangar import Ground
 from .houses import DARK, EDGE, FRAME, LINE
 from .outlines import faces, lathe, loft, prism, slab, tube
-from .pieces import THING, add_glowing, panel, placed, room_boxes, sheet, sphere, tinted, window_light
+from .pieces import FLOOR, THING, add_glowing, panel, placed, room_boxes, sheet, sphere, tinted, window_light
 from .plants import Leaves, cypress, ring_planter, tree
 from .village import MATERIALS, PAVING_METRES, STUCCO_METRES, TIMBER_METRES, TURF_METRES
 
@@ -26,6 +26,9 @@ FRONT_X, FRONT_Z, WALK_X, WALK_Z = 26.4, 31.3, 24.5, 29.4
 SLOT = 12.5
 #: The top of the vault. Its screens are a little over the ribs.
 VAULT = 15.5
+#: Where its screens reach the ground. src/levels/plaza.gd has the same.
+FOOT = (33.6, 40.0)
+BEHIND = -0.03
 #: Towards the light of each hour. src/levels/plaza.gd has the same.
 SUNS = {False: np.array([-0.80, 0.50, 0.30]), True: np.array([0.60, 0.92, 0.38])}
 
@@ -678,7 +681,7 @@ DOORS = ((-FRONT_X, -2 * SLOT), (-FRONT_X, -1.4), (-FRONT_X, SLOT), (-FRONT_X, 2
 
 
 class Paving(Ground):
-    """The floor of the plaza."""
+    """The floor of the plaza, and the grass that goes on behind its walls: the camera looks over them from the corners."""
 
     def __init__(self):
         low, high = (-FRONT_X - 2.0, -FRONT_Z - 2.0), (FRONT_X + 2.0, FRONT_Z + 2.0)
@@ -686,6 +689,10 @@ class Paving(Ground):
 
     def parts(self):
         pieces = super().parts()
+        # A little lower, for the floor of what has a room behind.
+        (x0, z0), (x1, z1), (x, z) = (-FRONT_X - 2.0, -FRONT_Z - 2.0), (FRONT_X + 2.0, FRONT_Z + 2.0), FOOT
+        for a, b, c, d in ((-x, -z, x, z0), (-x, z1, x, z), (-x, z0, x0, z1), (x1, z0, x, z1)):
+            pieces.append(sheet("turf" + FLOOR, (a, BEHIND, b), (0, 0, d - b), (c - a, 0, 0), TURF_METRES))
         for part in pieces:
             part.uv[:] = part.p[:, [0, 2]] / (TURF_METRES if part.material.startswith("turf") else PAVING_METRES)
         return pieces
@@ -897,10 +904,12 @@ def eyes():
 
 #: A material with less triangles is one draw call, wherever one looks.
 FEW = 6000
+#: See import_assets.py.
+EYES = 3000
 
 
 def edge_limit(points):
-    ground = np.abs(points[:, 1]) < 0.001
+    ground = (points[:, 1] > BEHIND - 0.001) & (points[:, 1] < 0.001)
     near = (points[:, 1] < 5.0) & (np.abs(points[:, 0]) < FRONT_X + 1.5) & (np.abs(points[:, 2]) < FRONT_Z + 1.5)
     return np.where(ground, 6.0, np.where(near, 1.6, np.where(points[:, 1] < 9.0, 2.4, 4.0)))
 

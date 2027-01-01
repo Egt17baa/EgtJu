@@ -716,6 +716,8 @@ def eyes():
 
 #: A material with less triangles is one draw call, wherever one looks.
 FEW = 5000
+#: See import_assets.py.
+EYES = 3000
 
 
 def edge_limit(points):

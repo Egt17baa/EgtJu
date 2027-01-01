@@ -346,6 +346,10 @@ def can_walk(x, z):
     return (np.outer(x, np.sin(angles)) + np.outer(z, np.cos(angles))).max(1) < REACH
 
 
+#: See import_assets.py.
+EYES = 3000
+
+
 def eyes():
     rng = np.random.default_rng(3)
     result = []

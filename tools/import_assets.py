@@ -131,7 +131,7 @@ PALETTE_SIZE = 32
 def palette_size(names):
     """Colours in the palette of a level: twice as many for the ones that need more."""
     return PALETTE_SIZE if len(names) <= PALETTE_SIZE else PALETTE_SIZE * 2
-#: Places of the camera of the game from where what can be seen is decided.
+#: Places of the camera of the game from where what can be seen is decided. A layout as large as the plaza asks for more.
 EYES = 500
 #: Textures whose red becomes teal.
 COOLER = (("tile_tech_panels_color", "albedo"), ("container2", "albedo"), ("MI_Trim_01", "emission"))
@@ -281,7 +281,7 @@ def build_level(name, layout, library, sources, draft):
         surfaces.save_shape(blocker, folder / "blocker.tres")
         log(f"{name}: {len(blocker.tris)} triangles stop the camera")
         cameras = play.camera_eyes(bake.Tracer(np.concatenate([blocker.p[blocker.tris], play.box_triangles(solids)])), shoulder, back)
-        eyes = np.concatenate([eyes, cameras[:EYES]])
+        eyes = np.concatenate([eyes, cameras[:getattr(layout, "EYES", EYES)]])
     seen = bake.visible_triangles(corners, eyes, rng, samples=2 if draft else 5)
     kept, start = [], 0
     for part in parts:
