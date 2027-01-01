@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Starts the exported game, played by the bot, in a fight of each of the six places, and
+# Starts the exported game, played by the bot, in a fight of each of the seven places, and
 # saves a screenshot of each one: OUT_DIR/PLATFORM_ROOM.png.
-# Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor|hangar|plaza|beach]
+# Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor|hangar|yard|plaza|beach]
 # Without a platform or a room, all of them. It takes some two minutes for each one;
 # SECONDS_TO_SHOT changes the wait (default: 120).
 #
@@ -14,21 +14,22 @@
 # The template comes with the official export templates; LINUX_TEMPLATE overrides it.
 set -euo pipefail
 
-# A checkpoint of the story for each room, and the class of the room.
+# A checkpoint of the story for each room, and the class of the room. Without a checkpoint,
+# as there is no fight of the story there, it is visited in the endless mode.
 declare -A steps=([dock]=dock_first [cargo_deck]=cargo_1 [reactor]=guardian
 	[hangar]=hangar_1 [plaza]=plaza_row [beach]=roof_1)
 declare -A classes=([dock]=Dock [cargo_deck]=CargoDeck [reactor]=Reactor
-	[hangar]=Hangar [plaza]=Plaza [beach]=Beach)
+	[hangar]=Hangar [yard]=Yard [plaza]=Plaza [beach]=Beach)
 
 if [ $# -lt 1 ] || [ $# -gt 3 ] || [[ "${2:-android}" != @(android|windows) ]] \
-		|| [ -z "${steps[${3:-dock}]:-}" ]; then
-	echo "Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor|hangar|plaza|beach]" >&2
+		|| [ -z "${classes[${3:-dock}]:-}" ]; then
+	echo "Usage: tools/smoke_test.sh OUT_DIR [android|windows] [dock|cargo_deck|reactor|hangar|yard|plaza|beach]" >&2
 	exit 2
 fi
 mkdir -p "$1"
 out="$(realpath "$1")"
 only="${2:-}"
-rooms="${3:-dock cargo_deck reactor hangar plaza beach}"
+rooms="${3:-dock cargo_deck reactor hangar yard plaza beach}"
 wait="${SECONDS_TO_SHOT:-120}"
 cd "$(dirname "$0")/.."
 
@@ -57,12 +58,16 @@ run() {
 	local name="$1_$3" code=0
 	local shot="$out/$name.png" log="$tmp/$name.log"
 	rm -f "$shot"
-	save_story "$3"
+	local way=("--place=$3")
+	if [ -n "${steps[$3]:-}" ]; then
+		save_story "$3"
+		way=(--story)
+	fi
 	install -m 755 "$template" "$tmp/$1/vortice"
 	HOME="$tmp/home" XDG_DATA_HOME="$tmp/data" XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}" \
 		timeout $((wait + 30)) xvfb-run -a -s "-screen 0 1280x720x24" \
 		"$tmp/$1/vortice" --rendering-method "$2" --audio-driver Dummy --resolution 1280x720 \
-		-- --bot --story "--shot=$shot" "--shot-after=$wait" 2>&1 | tee "$log" || code=$?
+		-- --bot "${way[@]}" "--shot=$shot" "--shot-after=$wait" 2>&1 | tee "$log" || code=$?
 	# A PNG of one plain colour takes about 4 KB; one of the game, more than 500.
 	if [ -s "$shot" ] && [ "$(stat -c %s "$shot")" -lt 100000 ]; then
 		echo "smoke_test.sh: $name was still loading, or shows nothing; see $shot. Try a higher SECONDS_TO_SHOT" >&2
