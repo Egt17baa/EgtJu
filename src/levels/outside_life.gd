@@ -27,6 +27,7 @@ var _time: float = 0.0
 var _forks: Array[Node3D] = []
 var _dishes: Array[Node3D] = []
 var _pods: MultiMesh
+var _has_pods: bool = true
 var _material: ShaderMaterial = ShaderMaterial.new()
 
 
@@ -39,7 +40,6 @@ func _init(model: Node3D) -> void:
 		_forks.append(model.get_node(NodePath("fork_%d" % i)) as Node3D)
 		_dishes.append(model.get_node(NodePath("dish_%d" % i)) as Node3D)
 	_material.shader = SHADER
-	_material.set_shader_parameter(&"gust", 0.0)
 	_material.set_shader_parameter(&"glow", 4.0)
 	_pods = MultiMesh.new()
 	_pods.transform_format = MultiMesh.TRANSFORM_3D
@@ -59,14 +59,15 @@ func _init(model: Node3D) -> void:
 
 
 func set_quality(quality: SettingsData.Quality) -> void:
-	(get_child(0) as MultiMeshInstance3D).visible = quality != SettingsData.Quality.LOW
+	_has_pods = quality != SettingsData.Quality.LOW
+	(get_child(0) as MultiMeshInstance3D).visible = _has_pods
 
 
 func _process(delta: float) -> void:
 	_time += delta * (HangarCrew.CALM_PACE if Settings.data.comfort else 1.0)
 	for i: int in ANTENNAS.size():
 		_look(i)
-	for i: int in PODS:
+	for i: int in PODS if _has_pods else 0:
 		var there: Vector3 = _pod_at(i, _time)
 		var ahead: Vector3 = _pod_at(i, _time + 0.2) - there
 		_pods.set_instance_transform(i, Transform3D(Basis.looking_at(ahead, Vector3.UP, true).scaled(Vector3.ONE * POD_SCALE * Outside.STATION_SCALE), there))

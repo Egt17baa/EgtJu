@@ -37,6 +37,10 @@ func test_low_goes_without_the_pods() -> void:
 	await _setup()
 	_outside.apply_quality(SettingsData.Quality.LOW)
 	check(not (_life.get_child(0) as Node3D).visible, "no pods")
+	var pods: MultiMesh = (_life.get_child(0) as MultiMeshInstance3D).multimesh
+	var last: Transform3D = pods.get_instance_transform(0)
+	_life._process(1.0)
+	check_eq(pods.get_instance_transform(0), last, "nor are they worked out")
 	_outside.apply_quality(SettingsData.Quality.HIGH)
 	check((_life.get_child(0) as Node3D).visible, "and they come back")
 	_outside.free()

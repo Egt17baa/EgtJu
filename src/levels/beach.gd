@@ -267,8 +267,10 @@ func forget() -> void:
 func _process(delta: float) -> void:
 	if _acts.advance(delta):
 		_show_acts()
-	_antenna_time += delta
-	_turn_antenna()
+	# Low goes without what lives here, and so it stands still.
+	if creatures.visible:
+		_antenna_time += delta * (HangarCrew.CALM_PACE if Settings.data.comfort else 1.0)
+		_turn_antenna()
 
 
 func _turn_antenna() -> void:
