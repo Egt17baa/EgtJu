@@ -30,6 +30,11 @@ def cube(x0, x1, y0, y1, z0, z1, round=0.03):
     return sh.soft_box(*size, at=middle, radius=round, steps=3) if sh.is_fine() and round else sh.box(*size, at=middle)
 
 
+def pane(x0, x1, y0, y1, z):
+    """A flat light that looks at +Z, or at -Z if x0 is the larger one: two triangles."""
+    return sh.from_faces([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], [(0, 1, 2, 3)])
+
+
 def panels(xs, ys, z0, z1, gap=0.035, round=0.03, skip=()):
     """A wall of plates, with the lines between them: one box, for the triangles of the game. skip: (column, row) of the holes."""
     if not sh.is_fine() and not skip:

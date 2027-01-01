@@ -20,45 +20,57 @@ var _bot: GoalPlayer
 var _mode: Mode = Mode.BOTH
 
 
+## One test for each way to play, as all of them together take too long for a busy computer.
 func test_from_the_choice_to_the_credits() -> void:
-	for mode: Mode in [Mode.BOTH, Mode.FINGER, Mode.KEYS] as Array[Mode]:
-		for ending: StringName in STRETCHES:
-			await _setup(mode)
-			var name: String = "%s, %s" % [ending, Mode.find_key(mode)]
-			_jump_to_choice()
-			_campaign.call("_on_option_chosen", ending)
-			if ending == &"release":
-				# They open it with their own hands, lock by lock.
-				check_eq(_step(), &"open_locks", name)
-				_check_in_control(name)
-				await _follow(func() -> bool: return _step() != &"open_locks", 60.0)
-				check_eq(_step(), &"cage_opened", name)
-				await _frames(60)
-				await _skip()
-			check_eq(_step(), STRETCHES[ending], name)
+	await _check_both_endings(Mode.BOTH)
+
+
+func test_from_the_choice_to_the_credits_with_a_finger() -> void:
+	await _check_both_endings(Mode.FINGER)
+
+
+func test_from_the_choice_to_the_credits_with_the_keys() -> void:
+	await _check_both_endings(Mode.KEYS)
+
+
+func _check_both_endings(mode: Mode) -> void:
+	for ending: StringName in STRETCHES:
+		await _setup(mode)
+		var name: String = "%s, %s" % [ending, Mode.find_key(mode)]
+		_jump_to_choice()
+		_campaign.call("_on_option_chosen", ending)
+		if ending == &"release":
+			# They open it with their own hands, lock by lock.
+			check_eq(_step(), &"open_locks", name)
 			_check_in_control(name)
-			var launches: Array[int] = [0]
-			_vortex.launched.connect(func(_piece: Debris) -> void: launches[0] += 1)
-			await _follow(func() -> bool: return _step() != STRETCHES[ending], 90.0)
-			await _check_the_cut(ending, name)
-			check_eq(launches[0], 0, "%s: nothing is launched" % name)
-			check_eq(_vortex.model.load_mass(), 0.0, "%s: nor carried" % name)
+			await _follow(func() -> bool: return _step() != &"open_locks", 60.0)
+			check_eq(_step(), &"cage_opened", name)
 			await _frames(60)
-			check_eq(_step(), StringName("ending_" + ending), "%s: the last gesture does not skip the scene" % name)
 			await _skip()
-			if ending == &"close":
-				# One more walk, without the glove.
-				check_eq(_step(), &"close_walk", name)
-				check(_campaign.has_control() and not _player.has_glove, "%s: they walk without it" % name)
-				await _follow(func() -> bool: return _step() != &"close_walk", 60.0)
-				check_eq(_step(), &"close_ship", name)
-				await _frames(60)
-				check_eq(_step(), &"close_ship", "%s: nor this one" % name)
-				await _skip()
-			check_eq(_step(), &"credits", name)
-			check_eq(_player.has_glove, ending == &"release", "%s: the glove" % name)
-			_check_clean(name)
-			await _teardown()
+		check_eq(_step(), STRETCHES[ending], name)
+		_check_in_control(name)
+		var launches: Array[int] = [0]
+		_vortex.launched.connect(func(_piece: Debris) -> void: launches[0] += 1)
+		await _follow(func() -> bool: return _step() != STRETCHES[ending], 90.0)
+		await _check_the_cut(ending, name)
+		check_eq(launches[0], 0, "%s: nothing is launched" % name)
+		check_eq(_vortex.model.load_mass(), 0.0, "%s: nor carried" % name)
+		await _frames(60)
+		check_eq(_step(), StringName("ending_" + ending), "%s: the last gesture does not skip the scene" % name)
+		await _skip()
+		if ending == &"close":
+			# One more walk, without the glove.
+			check_eq(_step(), &"close_walk", name)
+			check(_campaign.has_control() and not _player.has_glove, "%s: they walk without it" % name)
+			await _follow(func() -> bool: return _step() != &"close_walk", 60.0)
+			check_eq(_step(), &"close_ship", name)
+			await _frames(60)
+			check_eq(_step(), &"close_ship", "%s: nor this one" % name)
+			await _skip()
+		check_eq(_step(), &"credits", name)
+		check_eq(_player.has_glove, ending == &"release", "%s: the glove" % name)
+		_check_clean(name)
+		await _teardown()
 
 
 ## While they walk, so that the cut does not wait for it. The other ending goes on in the same

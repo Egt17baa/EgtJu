@@ -4,9 +4,18 @@ extends "res://tools/gravity_shots.gd"
 ##   --spots=x,z,yaw,pitch;...  where they are and look, in degrees  --wait=N  ticks at each one, 30 by default
 ##   --film=N  that many pictures from each spot, one each --every=TICKS  --enemies  three of them ahead, that do nothing
 ##   --event=wave|calm|blow|hurt  happens as the film begins  --bare  without the texts  --alone  nobody comes
+##   --hour=0..1  of the plaza, from the sunset to the morning  --at-event=N  pictures of the film before it happens
+##   --then=EVENT --at-then=N  the same, for what happens after it
 ##   --shots=ID,ID...  these framings of the story instead of the spots, as the cinema has them, without who is in them
 
 const AHEAD: Dictionary[StringName, Vector2] = {&"walker": Vector2(-3.5, 11.0), &"drone": Vector2(1.5, 9.0), &"escort": Vector2(5.0, 13.0)}
+
+
+## The secret places are open too.
+func _enter_endless() -> void:
+	for id: StringName in [&"plaza", &"beach"] as Array[StringName]:
+		(_main.get("campaign") as CampaignDirector).data.visit(id)
+	await super()
 
 
 func _take_all() -> void:
@@ -15,6 +24,8 @@ func _take_all() -> void:
 	_session.is_harmless = true
 	_session.director.set("_to_spawn", 0)
 	_session.clear_enemies()
+	if _args.has("--hour"):
+		_session.arena.vary((_args["--hour"] as String).to_float())
 	if _args.has("--alone"):
 		_session.director = Nobody.new()
 		(_main.get("campaign") as Node).process_mode = Node.PROCESS_MODE_DISABLED
@@ -31,9 +42,10 @@ func _take_all() -> void:
 		if _args.has("--enemies"):
 			_bring()
 		await _ticks((_args.get("--wait", "30") as String).to_int())
-		if _args.has("--event"):
-			_happen(_args["--event"])
 		for shot: int in films:
+			for what: String in ["event", "then"] as Array[String]:
+				if _args.has("--" + what) and shot == (_args.get("--at-" + what, "0") as String).to_int():
+					_happen(_args["--" + what])
 			await _save("%s_%d%s" % [_args.get("--tag", "room"), i, "_%03d" % shot if films > 1 else ""])
 			print("    %d triangles" % RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 			if films > 1:

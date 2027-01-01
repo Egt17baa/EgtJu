@@ -7,13 +7,13 @@ import numpy as np
 
 from . import houses, play
 from .bake import Emitters
-from .gltf import translation, turn
+from .gltf import scaling, translation, turn
 from .hangar import Ground
 from .houses import DARK, EDGE, FRAME, LINE
 from .outlines import faces, lathe, loft, prism, slab, tube
-from .pieces import THING, add_glowing, panel, placed, room_boxes, sheet, sphere, window_light
-from .plants import Leaves, cypress, planter, ring_planter, tree
-from .village import PAVING_METRES, STUCCO_METRES, TIMBER_METRES, TURF_METRES
+from .pieces import FLOOR, THING, add_glowing, panel, placed, room_boxes, sheet, sphere, tinted, window_light
+from .plants import Leaves, cypress, ring_planter, tree
+from .village import MATERIALS, PAVING_METRES, STUCCO_METRES, TIMBER_METRES, TURF_METRES
 
 HAS_DAY = True
 #: It is in many small pieces between the grass and the rings of tiles: none is left out because nobody was seen to see it.
@@ -26,6 +26,9 @@ FRONT_X, FRONT_Z, WALK_X, WALK_Z = 26.4, 31.3, 24.5, 29.4
 SLOT = 12.5
 #: The top of the vault. Its screens are a little over the ribs.
 VAULT = 15.5
+#: Where its screens reach the ground. src/levels/plaza.gd has the same.
+FOOT = (33.6, 40.0)
+BEHIND = -0.03
 #: Towards the light of each hour. src/levels/plaza.gd has the same.
 SUNS = {False: np.array([-0.80, 0.50, 0.30]), True: np.array([0.60, 0.92, 0.38])}
 
@@ -101,7 +104,7 @@ def _room():
     # The one at the back, with its small window open.
     hole = (0.35, 1.25, 1.35, 2.15)
     parts.append(houses.wall("stucco_sky", x0, x1, 0, high, [hole], z0))
-    parts += houses.window(*hole, z=z0, bars=0, curtain=False, lit=houses.WARM, deep=0.2)
+    parts += houses.window(*hole, z=z0, lit=houses.WARM)
     # Two shutters, folded against the wall.
     for side, x in ((-1, hole[0] - 0.27), (1, hole[2] + 0.27)):
         parts += placed(slab("cloth_teal", (0, hole[1] - 0.03, 0), (0.5, hole[3] + 0.03, 0.04), METRES), translation(x - 0.25, 0, z0 + 0.02))
@@ -130,7 +133,7 @@ def _room():
                     translation(1.95, 0.78, -3.6) @ _standing())
     parts += placed(_box("metal_dark", 0, 0, 0, 0.42, 0.30, 0.03) + _box("teal_line", 0, 0.03, 0.017, 0.36, 0.24, 0.004), translation(1.35, 0.79, -3.75) @ turn(-14))
     parts += _box("metal_dark", 1.35, 0.78, -3.77, 0.2, 0.02, 0.14)
-    parts += placed(houses.bench("planks", 0.9), translation(1.5, 0, -2.6) @ turn(180))
+    parts += placed(houses.bench(0.9), translation(1.5, 0, -2.6) @ turn(180))
     parts += _box("cloth_teal", 0.1, 0.02, -2.4, 1.9, 0.02, 1.3) + _box("cloth_white", 0.1, 0.025, -2.4, 1.6, 0.02, 1.0) + _box("cloth_teal", 0.1, 0.03, -2.4, 1.45, 0.02, 0.85)
     # What the neighbours have brought: drawings of the children over the bed, and a shelf with pots.
     for i, (color, mark) in enumerate((("cloth_yellow", "cloth_blue"), ("chalk", "cloth_rose"), ("chalk", "cloth_teal"), ("cloth_yellow", "cloth_rose"))):
@@ -154,25 +157,33 @@ def _standing():
     return m
 
 
-def _bulkhead(wide, high, hole, sides):
-    """A wall of the station with an opening: hole gives its outline, from its lower right corner upwards, to the lower left one."""
-    half = wide / 2
+def _bulkhead(wide, high, hole, _sides=0):
+    """A wall of the station with an opening: hole gives its outline, from its lower right corner upwards, to the lower left one. The
+    wall is laid in squares around the box of the opening, and a ring of narrow faces goes from one to the other."""
     hole = np.asarray(hole, float)
-    center = np.array([0.0, hole[:, 1].max() * 0.5])
-    quads = []
-    border = []
-    for p in hole:
+    half, top = np.abs(hole[:, 0]).max() + 0.25, hole[:, 1].max() + 0.25
+    parts = [houses.wall("stucco_white", -wide / 2, wide / 2, 0, high, [(-half, 0, half, top)])]
+    center = np.array([0.0, top * 0.5])
+
+    def border(p):
         way = p - center
-        t = min(half / max(abs(way[0]), 1e-9), ((high - center[1]) if way[1] > 0 else center[1]) / max(abs(way[1]), 1e-9))
-        border.append(center + way * t)
-    for i in range(len(hole) - 1):
-        a, b, c, d = hole[i], hole[i + 1], border[i + 1], border[i]
+        return center + way * min(half / max(abs(way[0]), 1e-9), (top * 0.5) / max(abs(way[1]), 1e-9))
+
+    quads = []
+    for a, b in zip(hole, hole[1:]):
+        c, d = border(b), border(a)
         ring = [a, d, c, b]
-        # The corner of the wall, when the border turns there.
-        if abs(abs(d[0]) - half) < 1e-6 and abs(c[1] - high) < 1e-6 or abs(abs(c[0]) - half) < 1e-6 and abs(d[1] - high) < 1e-6:
-            ring = [a, d, (np.sign(d[0] + c[0]) * half, high), c, b]
+        if abs(abs(d[0]) - half) < 1e-6 and abs(c[1] - top) < 1e-6 or abs(abs(c[0]) - half) < 1e-6 and abs(d[1] - top) < 1e-6:
+            ring = [a, d, (np.sign(d[0] + c[0]) * half, top), c, b]
         quads.append([(x, y, 0.0) for x, y in ring])
-    return faces("stucco_white", quads, METRES)
+    parts.append(faces("stucco_white", quads, METRES))
+    # It is of the station: two pillars at its ends, two beside the opening and a plinth between them.
+    for side in (-1, 1):
+        for x in (wide / 2 - 0.35, half + 0.55):
+            parts += _box(FRAME, side * x, 0, 0.0, 0.42, high - 0.3, 0.36, METRES, 0.07) + _box(DARK, side * x, 0, 0.0, 0.5, 0.34, 0.46, METRES, 0.05)
+        x0, x1 = sorted((side * (half + 0.76), side * (wide / 2 - 0.56)))
+        parts += slab(EDGE, (x0, 0, 0), (x1, 0.5, 0.08), METRES) + slab("planks", (x0, high - 1.5, 0), (x1, high - 1.2, 0.06), TIMBER_METRES)
+    return parts
 
 
 def _ring_of(outline, steps):
@@ -195,7 +206,7 @@ def _airlock():
         a = np.linspace(start, np.pi - start, 41)
         return np.c_[np.cos(a) * r, center + np.sin(a) * r]
 
-    parts = [_bulkhead(12.4, 7.4, circle(0.55), 40)]
+    parts = _bulkhead(12.4, 7.4, circle(0.55))
     parts += _ring_of(circle, [(0.55, 0.0, FRAME), (0.55, 0.34, FRAME), (0.46, 0.42, FRAME), (0.33, 0.42, DARK), (0.31, 0.36, "teal_line"), (0.25, 0.36, DARK),
                                (0.23, 0.42, FRAME), (0.04, 0.42, FRAME), (0.0, 0.34, DARK), (0.0, -0.7, DARK)])
     for i in range(12):
@@ -249,15 +260,11 @@ def _gate():
         w, h, c = half + out, high + out, 0.7
         return np.array([(w, 0), (w, h - c), (w - c, h), (0, h), (-w + c, h), (-w, h - c), (-w, 0)])
 
-    parts = [_bulkhead(12.4, 7.0, outline(0.45), 6)]
+    parts = _bulkhead(12.4, 7.0, outline(0.45))
     parts += _ring_of(outline, [(0.45, 0.0, FRAME), (0.45, 0.3, FRAME), (0.3, 0.38, DARK), (0.28, 0.33, "eave_line"), (0.22, 0.33, DARK), (0.2, 0.38, FRAME),
                                 (0.0, 0.38, DARK), (0.0, -0.3, DARK)])
     for side in (-1, 1):
-        points = [(x, y, -0.3) for x, y in (outline(0.05)[:4] if side > 0 else outline(0.05)[3:])]
-        parts.append(faces("door_green", [[(0.0, 0.0, -0.3)] + points], METRES))
-        for y0 in (0.4, 1.5, 2.6):
-            x0, x1 = sorted((side * 0.2, side * 2.1))
-            parts += slab("metal_white", (x0, y0, -0.3), (x1, y0 + 0.75, -0.24), METRES)
+        parts += houses.piece("gate", translation(0, 0, -0.3) @ scaling(side, 1.0, 1.0), "door_green")
     parts += houses.cornice(12.4, 6.8, 0.35)
     leaves = Leaves(33)
     leaves.climber("blossom", (-3.6, 0.2, 0.3), (7.2, 0, 0), (0, 5.4, 0), np.array([0, 0, 1.0]), 150, 0.66, 0.35,
@@ -343,17 +350,39 @@ def _ribs():
         curve = np.c_[np.sign(c) * np.abs(c) ** 0.72 * w, straight + np.abs(s) ** 0.9 * (h - straight)]
         return np.concatenate([[(w, 0.0)], curve, [(-w, 0.0)]])
 
+    outer = np.array([p for i, p in enumerate(arch(0.0)) if i == 0 or np.hypot(*(p - arch(0.0)[i - 1])) > 1e-6])
+    far = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(outer, axis=0).T))])
+    count = int(round(far[-1] / 2.0))
+    stretch = far[-1] / count / 2.0
+
+    def along(s):
+        """A point of the arch, by its length, and which way is in."""
+        at = lambda t: np.stack([np.interp(t, far, outer[:, 0]), np.interp(t, far, outer[:, 1])], 1)
+        way = at(np.minimum(s + 0.5, far[-1])) - at(np.maximum(s - 0.5, 0.0))
+        way /= np.linalg.norm(way, axis=1, keepdims=True)
+        return at(s), np.c_[-way[:, 1], way[:, 0]]
+
     for z in (-1.5 * SLOT, -0.5 * SLOT, 0.5 * SLOT, 1.5 * SLOT):
-        steps = [(0.0, z - 0.42), (0.55, z - 0.42), (0.7, z - 0.25), (0.7, z - 0.10), (0.7, z - 0.08), (0.7, z + 0.08), (0.7, z + 0.10), (0.7, z + 0.25),
-                 (0.55, z + 0.42), (0.0, z + 0.42)]
-        materials = [FRAME, FRAME, FRAME, FRAME, LINE, FRAME, FRAME, FRAME, FRAME]
-        rings = [arch(out) for out, _ in steps]
-        for material, p, q, (_, z0), (_, z1) in zip(materials, rings, rings[1:], steps, steps[1:]):
-            quads = [[(*p[i], z0), (*q[i], z1), (*q[i + 1], z1), (*p[i + 1], z0)] for i in range(len(p) - 1)]
-            parts.append(faces(material, quads, METRES))
+        for k in range(count):
+            # Each stretch is bent as the arch is there.
+            for part in houses.piece("rib"):
+                # Without its two ends, that touch the next ones, and its back, that touches the vault.
+                corners = part.p[part.tris]
+                hidden = (np.abs(corners[..., 0]) > 0.98).all(1) & (np.ptp(corners[..., 0], axis=1) < 0.01) | (corners[..., 1] < 0.012).all(1)
+                part.tris = part.tris[~hidden]
+                at, into = along((k + 0.5) * 2.0 * stretch + part.p[:, 0] * stretch)
+                out = at + into * part.p[:, 1:2]
+                ahead = np.c_[into[:, 1], -into[:, 0]]
+                part.p = np.c_[out, z - part.p[:, 2]]
+                part.n = np.c_[ahead * part.n[:, :1] + into * part.n[:, 1:2], -part.n[:, 2]]
+                corners = part.p[part.tris]
+                wrong = (np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]) * part.n[part.tris].sum(1)).sum(1) < 0
+                part.tris = np.where(wrong[:, None], part.tris[:, ::-1], part.tris)
+                parts.append(part)
+        light = arch(0.69)
+        parts.append(faces(LINE, [[(*light[i], z - 0.07), (*light[i], z + 0.07), (*light[i + 1], z + 0.07), (*light[i + 1], z - 0.07)] for i in range(len(light) - 1)], METRES))
         for side in (-1, 1):
-            x0, x1 = sorted((side * (FRONT_X + 1.0), side * (FRONT_X + 0.02)))
-            parts += slab(DARK, (x0, 0, z - 0.52), (x1, 0.9, z + 0.52), METRES, 0.08)
+            parts += houses.piece("foot", translation(side * (FRONT_X + 0.1), 0, z) @ turn(-90 * side))
     # Along the vault, from arch to arch.
     for t in (0.2, 0.36, 0.5, 0.64, 0.8):
         x, y = np.interp(t * np.pi, a, arch(0.12)[1:-1, 0]), np.interp(t * np.pi, a, arch(0.12)[1:-1, 1])
@@ -368,8 +397,8 @@ def _strings():
         t = np.linspace(-1, 1, 23)
         x, y = t * (FRONT_X + 0.4), 7.5 + 1.3 * t ** 2
         points = np.c_[x, y, np.full(23, z) + np.sin(t * 3 + i) * 0.5]
-        parts.append(tube(DARK, points, 0.024, 4))
-        bulbs = np.concatenate([sphere(p - [0, 0.17, 0], 0.095, 4) for p in points[1:-1]])
+        parts.append(tube(DARK, points, 0.024, 3))
+        bulbs = np.concatenate([sphere(p - [0, 0.17, 0], 0.1, 3) for p in points[1:-1]])
         parts.append(faces("bulb", bulbs, METRES))
         parts.append(faces(DARK, [q for p in points[1:-1] for q in _cap(p)], METRES))
     return parts
@@ -435,7 +464,7 @@ def _table():
             parts.append(tube(DARK, [(x + side * 0.5, 0, at), (x + side * 0.2, 0.74, at)], 0.035, 6))
         parts += slab(DARK, (x - 0.35, 0.36, at - 0.03), (x + 0.35, 0.42, at + 0.03), METRES)
     tag = THING + "plates"
-    plate = [lathe("china" + tag, [(0.0, 0.012), (0.075, 0.012), (0.125, 0.03), (0.13, 0.026), (0.08, 0.0), (0.0, 0.0)][::-1], 12, METRES)]
+    plate = [lathe("china" + tag, [(0.0, 0.012), (0.075, 0.012), (0.13, 0.03), (0.09, 0.0)][::-1], 12, METRES)]
     spots = [(x + side * 0.40, z - half + 0.42 + i * (TABLE_LONG - 0.84) / 19) for side in (-1, 1) for i in range(20)] + [(x, z - half + 0.2)]
     for px, pz in spots:
         parts += placed(plate, translation(px, 0.81, pz) @ _standing())
@@ -450,6 +479,10 @@ def _table():
     return parts + [leaves.part()]
 
 
+def _earth(x, z, w, d, y):
+    return faces("soil", [[(x - w / 2, y, z - d / 2), (x - w / 2, y, z + d / 2), (x + w / 2, y, z + d / 2), (x + w / 2, y, z - d / 2)]], METRES)
+
+
 def _garden():
     """What grows inside the plaza, and around the houses."""
     leaves, parts = Leaves(71), []
@@ -457,7 +490,7 @@ def _garden():
     # The lemon tree, in its round bed.
     x, z = LEMON
     parts += ring_planter(LEMON, 2.1, 0.5)
-    parts += tree(leaves, (x, 0.45, z), "lemon", 3.7, (1.75, 1.35, 1.75), 150, 0.95, 4, 0.13, 0.15)
+    parts += tree(leaves, (x, 0.45, z), "lemon", 3.7, (1.75, 1.35, 1.75), 126, 0.95, 4, 0.13, 0.15)
     for i in range(34):
         a, r = i * 2.4, 1.6 * np.sqrt((i + 0.5) / 34)
         leaves.tuft(("herb", "daisy", "grass", "fern")[i % 4], (x + np.cos(a) * r, 0.46, z + np.sin(a) * r), rng.uniform(0.34, 0.5))
@@ -466,11 +499,8 @@ def _garden():
     parts.append(tube("bark" + THING + "lemon", [(x + 1.05, 2.53, z - 1.05), (x + 0.95, 2.75, z - 0.95)], 0.012, 4))
     # The trees for shade, each one in a box with a seat around.
     for i, (x, z, side) in enumerate(SHADE):
-        h = side / 2
-        parts += planter((x - h, 0, z - h), (x + h, 0.52, z + h), "stucco_white", 0.28)
-        for a, b in (((-h - 0.05, -h - 0.05), (h + 0.05, -h + 0.3)), ((-h - 0.05, h - 0.3), (h + 0.05, h + 0.05)), ((-h - 0.05, -h + 0.3), (-h + 0.3, h - 0.3)), ((h - 0.3, -h + 0.3), (h + 0.05, h - 0.3))):
-            parts += slab("planks", (x + a[0], 0.52, z + a[1]), (x + b[0], 0.58, z + b[1]), TIMBER_METRES)
-        parts += tree(leaves, (x, 0.4, z), ("olive", "broad")[i], 6.6, (3.1, 1.7, 3.1), 260, 1.45, 5, 0.2, 0.3)
+        parts += houses.piece("curb", translation(x, 0, z)) + [_earth(x, z, side - 0.5, side - 0.5, 0.44)]
+        parts += tree(leaves, (x, 0.4, z), ("olive", "broad")[i], 6.6, (3.1, 1.7, 3.1), 216, 1.40, 5, 0.2, 0.3)
         for k in range(16):
             leaves.tuft(("fern", "herb", "grass")[k % 3], (x + rng.uniform(-0.8, 0.8), 0.44, z + rng.uniform(-0.8, 0.8)), rng.uniform(0.4, 0.6))
     # The beds of flowers.
@@ -478,7 +508,7 @@ def _garden():
     for x, z, degrees, kinds in FLOWERS:
         own = Leaves(int(abs(x * 7 + z)))
         own.bed((*kinds, kinds[0], "grass"), (-w / 2 + 0.22, h - 0.1, -d / 2 + 0.22), (w - 0.44, 0, 0), (0, 0, d - 0.44), 46, 0.52, 0.2)
-        parts += placed(planter((-w / 2, 0, -d / 2), (w / 2, h, d / 2)) + [own.part()], _at(x, z, degrees))
+        parts += placed(houses.piece("bed") + [_earth(0, 0, w - 0.3, d - 0.3, h - 0.08), own.part()], _at(x, z, degrees))
     _litter(leaves)
     # Behind the houses, and in the corners.
     for x, z, high, wide in ((-30.4, -18.6, 11.5, 1.0), (-30.6, 6.3, 12.0, 1.1), (30.6, -6.3, 11.8, 1.05), (30.4, 18.7, 11.0, 1.0), (-8.0, -33.2, 9.6, 0.9),
@@ -487,7 +517,7 @@ def _garden():
         parts += cypress(leaves, (x, 0, z), high, wide)
     for i, (x, z, high, size) in enumerate(((-31.8, -8.5, 8.6, 3.4), (31.8, 4.5, 8.8, 3.6), (-31.5, 18.5, 8.8, 3.2), (31.6, -19.0, 9.0, 3.4), (-5.5, -36.4, 9.2, 3.2), (5.8, -36.4, 9.6, 3.4),
                                             (-6.0, 36.2, 8.8, 3.2), (6.0, 36.2, 9.0, 3.2), (15.0, -36.6, 7.6, 3.4))):
-        parts += tree(leaves, (x, 0, z), ("broad", "blossom", "olive")[i % 3], high, (size, size * 0.62, size), 170, 1.7, 5, 0.24, 0.3)
+        parts += tree(leaves, (x, 0, z), ("broad", "blossom", "olive")[i % 3], high, (size, size * 0.62, size), 132, 1.75, 5, 0.24, 0.3)
     # The strips of grass by the houses, with bushes between one and the next.
     for sx in (-1, 1):
         for z in np.arange(-29.0, 29.1, 0.62):
@@ -517,6 +547,13 @@ def _litter(leaves):
             px, pz = x + np.cos(a) * r, z + np.sin(a) * r
             a = rng.uniform(0, 6.28)
             flat(kind, px, pz, rng.uniform(1.0, 1.7))
+    # The wind leaves them along the kerbs, on the side away from the sun.
+    for x, z, wide in [(x, z, side / 2 + 1.5) for x, z, side in SHADE] + [(*LEMON, 3.65), (*FOUNTAIN, 4.9)]:
+        for _ in range(11):
+            a = rng.normal(-0.6, 0.55)
+            px, pz = x + np.cos(a) * (wide + rng.uniform(0, 0.25)), z + np.sin(a) * (wide + rng.uniform(0, 0.25))
+            a = rng.uniform(0, 6.28)
+            flat("petals", px, pz, rng.uniform(0.6, 1.0))
     # At the foot of the beds, where nobody treads on it.
     w, _, d = FLOWER_BOX
     for x, z, degrees, _ in FLOWERS:
@@ -533,28 +570,18 @@ def _is_way(x, z):
 
 
 def _fountain():
+    """Its stone and its still water. What runs is in src/levels/plaza_life.gd."""
     x, z = FOUNTAIN
-    parts = ring_planter((0, 0), 1.75, 0.48, 20, 0.26)
-    # Water instead of earth.
-    parts = [part for part in parts if part.material != "soil"]
-    angles = np.arange(21) / 20 * 2 * np.pi
-    ring = np.c_[np.cos(angles), np.zeros(21), np.sin(angles)]
-    parts.append(faces("water", [(ring[:-1] * 1.5 + [0, 0.36, 0])[::-1]], METRES))
-    stand = [lathe("stone_edge", [(0.24, 0.0), (0.16, 0.2), (0.13, 0.75), (0.2, 0.92), (0.72, 1.08), (0.76, 1.15), (0.68, 1.15), (0.6, 1.09), (0.0, 1.07)], 20, METRES),
-             lathe("water", [(0.67, 1.12), (0.0, 1.121)], 20, METRES), lathe("metal_brass", [(0.05, 1.05), (0.04, 1.38), (0.07, 1.42), (0.0, 1.46)], 10, METRES)]
-    parts += placed(stand, _standing())
-    # Tiles all around its edge.
-    wall = ring * 1.672
-    parts.append(faces("glaze", [[wall[i + 1] + [0, 0.14, 0], wall[i] + [0, 0.14, 0], wall[i] + [0, 0.3, 0], wall[i + 1] + [0, 0.3, 0]] for i in range(20)], METRES))
-    return placed(parts, translation(x, 0, z))
+    angles = np.arange(24) / 24 * 2 * np.pi
+    ring = np.c_[np.cos(angles), np.zeros(24), np.sin(angles)]
+    still = [(ring * r + [0, y, 0])[::-1] for r, y in ((1.5, 0.36), (0.80, 1.155), (0.36, 1.765))]
+    return placed(houses.piece("basin") + houses.piece("bowl") + [faces("water", still, METRES)], translation(x, 0, z))
 
 
 def _lamps():
     parts = []
     for x, z in LAMPS:
-        post = [lathe(DARK, [(0.13, 0.0), (0.12, 0.1), (0.05, 0.16), (0.035, 0.3), (0.03, 1.78), (0.08, 1.83), (0.0, 1.84)], 8, METRES),
-                lathe("metal_brass", [(0.12, 2.17), (0.05, 2.25), (0.0, 2.28)], 8, METRES)]
-        parts += placed(post, translation(x, 0, z) @ _standing()) + [faces("bulb", sphere((x, 2.0, z), 0.165, 6), METRES)]
+        parts += houses.piece("post", translation(x, 0, z)) + [faces("bulb", sphere((x, 2.0, z), 0.165, 4), METRES)]
     return parts
 
 
@@ -594,14 +621,23 @@ def _bicycle(color, basket=True):
 
 
 def _crate(x, y, z, fruit=None):
-    parts = []
-    for i in range(3):
-        for side in (-1, 1):
-            parts += _box("planks", x, y + 0.02 + i * 0.1, z + side * 0.19, 0.56, 0.08, 0.02, TIMBER_METRES) + _box("planks", x + side * 0.27, y + 0.02 + i * 0.1, z, 0.02, 0.08, 0.36, TIMBER_METRES)
+    # A board is what is seen of it: its two faces and its upper edge.
+    quads = []
+    for low in (0.02, 0.12, 0.22):
+        for along, across, half, off in (((1, 0, 0), (0, 0, 1), 0.28, 0.19), ((0, 0, 1), (1, 0, 0), 0.19, 0.27)):
+            along, across, up = np.array(along, float) * half, np.array(across, float), np.array([0, 0.08, 0])
+            for side in (-1, 1):
+                inner, outer = (np.array([x, y + low, z]) + across * side * (off + d) for d in (-0.01, 0.01))
+                a = along * side * np.sign(np.cross(along, up) @ across)
+                quads += [[outer - a, outer + a, outer + a + up, outer - a + up], [inner + a, inner - a, inner - a + up, inner + a + up],
+                          [outer - a + up, outer + a + up, inner + a + up, inner - a + up]]
+    parts = [faces("planks", quads, TIMBER_METRES)]
     parts += _box("planks", x, y, z, 0.54, 0.02, 0.36, TIMBER_METRES)
     if fruit:
         for i in range(12):
-            parts.append(faces(fruit, sphere((x - 0.2 + (i % 4) * 0.13, y + 0.25 + (i % 3) * 0.02, z - 0.11 + (i // 4) * 0.11), 0.068, 4), METRES))
+            ball = sphere((x - 0.2 + (i % 4) * 0.13, y + 0.25 + (i % 3) * 0.02, z - 0.11 + (i // 4) * 0.11), 0.068, 4)
+            # Its lower half is between the others.
+            parts.append(faces(fruit, ball[ball[:, :, 1].mean(1) > y + 0.25 + (i % 3) * 0.02], METRES))
     return parts
 
 
@@ -629,7 +665,7 @@ def _clutter():
     fruit = ("lemon_skin", "clay", None)
     for i, at in enumerate((w(9.2), e(-4.6), e(21.6), n(-19.6), s(-11.4), s(12.0))):
         parts += placed(_crate(0, 0, 0, None) + _crate(0.05, 0.32, 0.02, fruit[i % 3]) + _crate(0.62, 0, 0.04, fruit[(i + 1) % 3]), at)
-    for i, (x, z, degrees) in enumerate(((-24.9, 14.4, 40), (24.9, -10.0, 220), (9.84, 13.9, 90))):
+    for i, (x, z, degrees) in enumerate(((-25.6, 14.4, 40), (25.7, -10.0, 220), (9.84, 13.9, 90))):
         parts += placed(_watering_can(("door_yellow", "cloth_rose", "glaze")[i]), _at(x, z, degrees))
     # Against the beds, or one would walk through them.
     for (x, z, degrees, _), color, u in zip(FLOWERS[::2], ("glaze", "cloth_rose", "glaze"), (-1.2, -1.1, 0.9)):
@@ -645,7 +681,7 @@ DOORS = ((-FRONT_X, -2 * SLOT), (-FRONT_X, -1.4), (-FRONT_X, SLOT), (-FRONT_X, 2
 
 
 class Paving(Ground):
-    """The floor of the plaza."""
+    """The floor of the plaza, and the grass that goes on behind its walls: the camera looks over them from the corners."""
 
     def __init__(self):
         low, high = (-FRONT_X - 2.0, -FRONT_Z - 2.0), (FRONT_X + 2.0, FRONT_Z + 2.0)
@@ -653,6 +689,10 @@ class Paving(Ground):
 
     def parts(self):
         pieces = super().parts()
+        # A little lower, for the floor of what has a room behind.
+        (x0, z0), (x1, z1), (x, z) = (-FRONT_X - 2.0, -FRONT_Z - 2.0), (FRONT_X + 2.0, FRONT_Z + 2.0), FOOT
+        for a, b, c, d in ((-x, -z, x, z0), (-x, z1, x, z), (-x, z0, x0, z1), (x1, z0, x, z1)):
+            pieces.append(sheet("turf" + FLOOR, (a, BEHIND, b), (0, 0, d - b), (c - a, 0, 0), TURF_METRES))
         for part in pieces:
             part.uv[:] = part.p[:, [0, 2]] / (TURF_METRES if part.material.startswith("turf") else PAVING_METRES)
         return pieces
@@ -744,7 +784,8 @@ def worn(points):
     # Some in the open too, where nobody goes.
     moss = np.maximum(moss, np.clip((_noise(x, z, 6.0, 5) + rough * 0.7 - 0.55) * 1.6, 0, 0.75) * (1 - trodden))
     grey = (1.0 + 0.09 * _noise(x, z, 5.0, 6) + 0.07 * rough) * (0.92 + 0.14 * trodden)
-    return grey[:, None] * (1 + moss[:, None] * (np.array([0.62, 0.78, 0.50]) - 1))
+    # Never less light than a plain floor would have: what is trodden is lighter, and that is all.
+    return 1.05 * grey[:, None] * (1 + moss[:, None] * (np.array([0.62, 0.78, 0.50]) - 1))
 
 
 def _around():
@@ -765,8 +806,25 @@ def _around():
     return parts
 
 
+def _shades():
+    """Cloth against the sun, before some of the houses."""
+    parts = []
+    for x, z, color in ((FRONT_X - 1.15, 3.4, "cloth_blue"), (-FRONT_X + 1.15, 8.6, "cloth_yellow"), (-20.3, -FRONT_Z + 1.2, "cloth_teal"), (21.6, FRONT_Z - 1.2, "cloth_rose")):
+        parts += houses.piece("parasol", translation(x, 0, z), color)
+    return parts
+
+
+def _one_stucco(part):
+    """All the walls share a material: their color goes with their light."""
+    name, mark, thing = part.material.partition(THING)
+    if not name.startswith("stucco_"):
+        return part
+    part.material = "stucco_white" + mark + thing
+    return tinted([part], (np.array(MATERIALS[name][1]["tint"]) / MATERIALS["stucco_white"][1]["tint"]) ** 2.2)[0]
+
+
 def compose():
-    parts = _floor() + _around() + _ribs() + _houses() + _strings() + _speakers() + _table() + _garden() + _hive() + _fountain() + _lamps() + _clutter()
+    parts = _shades() + _floor() + _around() + _ribs() + _houses() + _strings() + _speakers() + _table() + _garden() + _hive() + _fountain() + _lamps() + _clutter()
     parts += placed(_goal(), _at(-FRONT_X, -SLOT, 90)) + placed(_greenhouse(), _at(FRONT_X, SLOT, 270))
     parts += placed(_airlock(), _at(0, -FRONT_Z, 0)) + placed(_gate(), _at(0, FRONT_Z, 180))
     for x, z, degrees in BENCHES:
@@ -776,7 +834,7 @@ def compose():
         for i in range(3):
             parts += placed([houses.quad(("chalk", "cloth_yellow", "chalk")[i] + THING + "notes", 0, 0, 0.2, 0.26, 0.0)],
                             translation(*at) @ turn(degrees) @ translation(i * 0.25, (i % 2) * 0.07, 0.01))
-    return [part for part in parts if len(part.tris)]
+    return [_one_stucco(part) for part in parts if len(part.tris)]
 
 
 def solids():
@@ -844,10 +902,18 @@ def eyes():
     return np.array(result)
 
 
+#: A material with less triangles is one draw call, wherever one looks.
+FEW = 6000
+#: With more than these, a corner has its own: half of the floor is behind whoever looks at the other half.
+CORNER = 500
+#: See import_assets.py.
+EYES = 3000
+
+
 def edge_limit(points):
-    ground = np.abs(points[:, 1]) < 0.001
+    ground = (points[:, 1] > BEHIND - 0.001) & (points[:, 1] < 0.001)
     near = (points[:, 1] < 5.0) & (np.abs(points[:, 0]) < FRONT_X + 1.5) & (np.abs(points[:, 2]) < FRONT_Z + 1.5)
-    return np.where(ground, 6.0, np.where(near, 1.5, np.where(points[:, 1] < 9.0, 2.2, 3.5)))
+    return np.where(ground, 6.0, np.where(near, 1.6, np.where(points[:, 1] < 9.0, 3.0, 4.0)))
 
 
 def left_out(part):
