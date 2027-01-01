@@ -83,7 +83,7 @@ const CORE_AT: Vector3 = Vector3(0.0, 0.05, -0.86)
 const CORE_RADIUS: float = 0.26
 ## From this quality on it keeps its detail from further away: there is only one of it.
 const LOD_BIASES: Dictionary[SettingsData.Quality, float] = {
-	SettingsData.Quality.LOW: 0.06, SettingsData.Quality.MEDIUM: 0.12, SettingsData.Quality.HIGH: 0.5,
+	SettingsData.Quality.LOW: 0.06, SettingsData.Quality.MEDIUM: 0.1, SettingsData.Quality.HIGH: 0.5,
 }
 
 static var _core_mesh: SphereMesh

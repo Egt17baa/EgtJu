@@ -41,6 +41,10 @@ const FALL: float = 2.0
 const FILL: float = 0.75
 ## How near the hit a part has to be to get all of its push.
 const HIT_REACH: float = 1.7
+## It bursts from here: this high over the feet of what stands, and for what flies, whose origin is in its middle, this much under
+## the middle of its pieces, so that they go up.
+const HEART: float = 0.7
+const HEART_UNDER: float = 0.1
 ## Of its speed when it breaks up, what each part keeps; all of it if it is not here.
 const WEIGHTS: Dictionary[StringName, float] = {
 	&"drone_body": 0.5, &"miniboss_body": 0.4, &"miniboss_arm_l": 0.75, &"miniboss_arm_r": 0.75,
@@ -69,6 +73,8 @@ static var _shapes: Dictionary[StringName, Shape] = {}
 class Shape:
 	var mesh: Mesh
 	var origin: Vector3
+	## Of its whole machine: where it bursts from.
+	var heart: Vector3
 	var size: Vector3
 	var material: ShaderMaterial
 
@@ -165,7 +171,7 @@ func throw(kind: StringName, at: Transform3D, push: Vector3, touch: Vector3 = Ve
 	_embody(piece, kind, Transform3D(at.basis.orthonormalized(), place), at.basis.get_scale().x)
 	piece.visual.set_instance_shader_parameter(&"heat", HEAT)
 	var near: float = clampf(1.0 - place.distance_to(touch) / HIT_REACH, 0.0, 1.0) if touch.is_finite() else 0.4
-	var out: Vector3 = (place - at * Vector3(0, 0.7, 0)).normalized()
+	var out: Vector3 = (place - at * shape.heart).normalized()
 	piece.speed = (out * randf_range(0.5, 1.0) + push.limit_length(1.0) * (0.5 + 1.1 * near)
 			+ Vector3.UP * randf_range(0.35, 0.9)) * SPEED * power * WEIGHTS.get(kind, 1.0)
 	piece.body.linear_velocity = piece.speed
@@ -201,6 +207,12 @@ func lay(kind: StringName, at: Transform3D) -> void:
 	_add_to_pile(kind, at, randf())
 
 
+## Leaves one of each kind there, to have them all drawn once: the first one that falls in the game must not wait for anything.
+func lay_all(at: Transform3D) -> void:
+	for kind: StringName in _piles:
+		lay(kind, at)
+
+
 func clear() -> void:
 	_full_tick = -1
 	for piece: Piece in _pieces:
@@ -211,7 +223,7 @@ func clear() -> void:
 		pile.next = 0
 		pile.used = 0
 		pile.is_sinking = false
-		pile.node.multimesh.visible_instance_count = 0
+		_show(pile)
 
 
 static func has_piece(kind: StringName) -> bool:
@@ -334,6 +346,7 @@ func _wake(kind: StringName, pile: Pile, i: int) -> void:
 	var grain: float = pile.node.multimesh.get_instance_custom_data(i).r
 	pile.sunk[i] = SINK_SECONDS
 	pile.node.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), at.origin))
+	_show(pile)
 	# Now that its place is free: it may be the next one to be taken.
 	if piece.age != INF:
 		_leave(piece)
@@ -370,7 +383,7 @@ func _add_to_pile(kind: StringName, at: Transform3D, seed_value: float, sinks: b
 	pile.node.multimesh.set_instance_custom_data(i, Color(seed_value, 0.0, 0.0, 0.0))
 	pile.next = (i + 1) % most
 	pile.used = maxi(pile.used, i + 1)
-	pile.node.multimesh.visible_instance_count = pile.used
+	_show(pile)
 	# Room for the next ones.
 	for ahead: int in 2:
 		var old: int = (pile.next + ahead) % most
@@ -391,11 +404,15 @@ func _sink(pile: Pile, delta: float) -> void:
 		if pile.sunk[i] >= SINK_SECONDS:
 			at = Transform3D(Basis.from_scale(Vector3.ZERO), at.origin)
 		pile.node.multimesh.set_instance_transform(i, at)
-	# With fewer allowed, the last places are never used again.
-	var most: int = RESTING_LOW if few_pieces else RESTING
-	while pile.used > most and pile.sunk[pile.used - 1] >= SINK_SECONDS:
+	_show(pile)
+
+
+## As far as the last one that lies there. With none it is not drawn at all: that would cost as much as one that is full.
+func _show(pile: Pile) -> void:
+	while pile.used > 0 and pile.sunk[pile.used - 1] >= SINK_SECONDS:
 		pile.used -= 1
 	pile.node.multimesh.visible_instance_count = pile.used
+	pile.node.visible = pile.used > 0
 
 
 func _add_piece() -> Piece:
@@ -429,6 +446,7 @@ func _add_pile(kind: StringName) -> Pile:
 	pile.node.multimesh.mesh = _shapes[kind].mesh
 	pile.node.multimesh.instance_count = RESTING
 	pile.node.multimesh.visible_instance_count = 0
+	pile.node.hide()
 	pile.node.material_override = _shapes[kind].material
 	pile.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pile.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -440,10 +458,15 @@ func _add_pile(kind: StringName) -> Pile:
 
 static func _prepare() -> void:
 	for library: MeshLibrary in PIECES:
-		for id: int in library.get_item_list():
+		var items: PackedInt32Array = library.get_item_list()
+		var middle: float = 0.0
+		for id: int in items:
+			middle += library.get_item_mesh_transform(id).origin.y / items.size()
+		for id: int in items:
 			var shape: Shape = Shape.new()
 			shape.mesh = library.get_item_mesh(id)
 			shape.origin = library.get_item_mesh_transform(id).origin
+			shape.heart = Vector3(0.0, minf(HEART, middle - HEART_UNDER), 0.0)
 			shape.size = shape.mesh.get_aabb().size
 			shape.material = shape.mesh.surface_get_material(0)
 			_shapes[StringName(library.get_item_name(id))] = shape

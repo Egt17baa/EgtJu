@@ -41,7 +41,7 @@ def _trunk(m):
     at = (0.0, 0.53, 0.36)
     m.add(lathe([(0, -0.44), (0.15, -0.44), (0.18, -0.4), (0.18, 0.4), (0.15, 0.44), (0, 0.44)], "x", 72, at), "gun")
     m.fine(lambda: [ring(0.182, 0.010, "x", (x, at[1], at[2])) for x in np.linspace(-0.26, 0.26, 9)], "steel")
-    m.add([lathe([(0, s * 0.3), (0.21, s * 0.3), (0.21, s * 0.36), (0, s * 0.36)], "x", 72, at) for s in (1, -1)], "scarlet")
+    m.add([lathe([(0, s * 0.3), (0.21, s * 0.3), (0.21, s * 0.36), (0, s * 0.36)], "x", 72, at) for s in (1, -1)], "garnet")
 
     m.part("ribs", "Body", True, piece="body", share=0.7)
     for k in range(4):
@@ -68,10 +68,10 @@ def _trunk(m):
     paint = pad(shell, chest, "x", 0.15, 1.5, 0.05, 0.018, 0.02)
     if is_fine():
         paint = paint - (line(chest, "x", 0.1, 1.6, 0.045) - shell(0.04))
-    m.add(paint, "scarlet")
+    m.add(paint, "garnet")
     m.fine(lambda: bolts(paint, [(3.0, 0.835, 0.40), (3.0, 1.105, 0.42), (3.0, 0.835, 0.6)], (-1, 0, 0), 0.013), "steel")
     frame = [(0.755, -0.7), (1.145, -0.68), (1.145, -0.315), (0.755, -0.315)]
-    m.add(pad(shell, frame, "x", 0.3, 1.5, 0.045, 0.016, 0.02, holes=[prism(vent, 0.2, 1.6, "x", 0.02, 0.008)]), "scarlet")
+    m.add(pad(shell, frame, "x", 0.3, 1.5, 0.045, 0.016, 0.02, holes=[prism(vent, 0.2, 1.6, "x", 0.02, 0.008)]), "garnet")
     # Over its neck, what lets the heat out.
     grate = [(0.04, 1.2), (0.52, 1.2), (0.43, 1.45), (0.04, 1.45)]
     lid = pad(shell, grate, "z", 0.4, 1.2, 0.04, 0.014, 0.015)
@@ -120,7 +120,7 @@ def _head(m):
     m.add(pad(skull, [(-0.045, 1.09), (0.045, 1.09), (0.045, 1.6), (-0.045, 1.6)], "z", 0.84, 1.6, 0.07, 0.014, 0.012) & box(1, 3, 3, at=(0.5, 1, 1)), "ivory")
     cheek = [(0.075, 0.935), (0.33, 1.030), (0.5, 1.06), (0.5, 0.83), (0.26, 0.81), (0.12, 0.86)]
     guard = pad(skull, cheek, "z", 0.88, 1.6, 0.045, 0.015, 0.012)
-    m.add(guard, "scarlet")
+    m.add(guard, "garnet")
     m.fine(lambda: bolts(cowl, [(0.12, 1.16, 3), (0.32, 1.225, 3)], (0, 0, -1), 0.011) + bolts(guard, [(0.15, 0.90, 3), (0.32, 0.98, 3)], (0, 0, -1), 0.010), "steel")
     m.part("jaw", "Body", piece="body", share=1.5)
     chin = [((0, 1, 0), (0, 0.835, 1)), ((0, -1, 0.2), (0, 0.655, 1.1)), ((0, 0.1, 1), (0, 0.75, 1.28)), ((0, 0, -1), (0, 1, 0.88)), ((0, -0.8, 1), (0, 0.69, 1.26)),
@@ -150,7 +150,7 @@ def _rear(m):
     m.add(hips(), "graphite")
     m.part("hip", "Bone.001", True, piece="body", share=0.9)
     cover = pad(hips, [(0.27, 0.63), (0.6, 0.63), (0.6, 1.07), (0.27, 1.07)], "z", -1.4, -0.63, 0.04, 0.014, 0.03)
-    m.add(cover, "scarlet")
+    m.add(cover, "garnet")
     m.fine(lambda: bolts(cover, [(0.32, 0.68, -3), (0.32, 1.02, -3), (0.44, 0.68, -3), (0.42, 1.02, -3)], (0, 0, 1), 0.013), "steel")
     m.add(drum(0.14, 0.3, 0.57, "x", 60, (0, KNEE[1], KNEE[2]), 0.02), "gun")
     # Two exhausts, up and back.
@@ -169,7 +169,7 @@ def _rear(m):
         m.add(upright(cap), "gun")
     m.add(upright(lathe([(0.17, 1.02), (0.235, 1.02), (0.235, 1.10), (0.17, 1.10)], "y", 96)), "steel")
     for angle in (45.0, 135.0, 225.0, 315.0):
-        m.add(upright(plate([(-0.03, 0.73), (0.03, 0.73), (0.03, 1.39), (-0.03, 1.39)], 0.20, 0.25, "z", 0.0, 0.012).turn("y", angle)), "scarlet")
+        m.add(upright(plate([(-0.03, 0.73), (0.03, 0.73), (0.03, 1.39), (-0.03, 1.39)], 0.20, 0.25, "z", 0.0, 0.012).turn("y", angle)), "garnet")
         m.add(upright(box(0.11, 0.09, 0.05, at=(0, 1.06, 0.245), corner=0.01).turn("y", angle)), "gun")
     m.lamp(upright(drum(0.198, 0.72, 1.4, "y", 40)), 1.7, FUEL)
     # Clamps that hold it to the hips, and the hoses that it feeds.
@@ -223,7 +223,7 @@ def _cannon(m):
         m.fine(lambda: [ring(0.05, 0.006, "z", (0.245, y, z)) for z in (0.3, 0.42, 0.58)], "copper")
     m.part("recoil", "CannonAnimRecoil", True, piece="cannon")
     m.add([rod((0.245, y, 0.62), (0.245, y, 1.0), 0.026) for y in (1.87, 2.03)], "steel")
-    m.add(plate([(0.16, 1.81), (0.29, 1.81), (0.29, 2.09), (0.16, 2.09)], 0.965, 1.035, "z", 0.02, 0.012, 0.012), "scarlet")
+    m.add(plate([(0.16, 1.81), (0.29, 1.81), (0.29, 2.09), (0.16, 2.09)], 0.965, 1.035, "z", 0.02, 0.012, 0.012), "garnet")
     rail = [(1.82, 0.2), (1.82, 1.3), (1.88, 1.46), (2.03, 1.46), (2.08, 1.34), (2.08, 0.2)]
     m.add(plate(rail, 0.105, 0.185, "x", 0.012, 0.014, 0.01), "ivory")
     m.fine(lambda: [one for z in (0.7, 0.82, 1.12, 1.24) for one in bolts(plate(rail, 0.105, 0.185, "x", 0.012, 0.014), [(2, 1.85, z), (2, 2.05, z)], (-1, 0, 0), 0.010)], "steel")
@@ -244,7 +244,7 @@ def _cannon(m):
     m.lamp(ring(0.095, 0.024, "z", (0, 1.95, 1.42), 32, 10), LINE, 0.98)
 
 
-def arms(m, paint="saffron", second="scarlet", third="ivory"):
+def arms(m, paint="saffron", second="garnet", third="ivory"):
     """And the escort's too: its paint is another one."""
     x, y, z = SHOULDER
     planes = [((0, 1, 0), (0, 1.31, 0)), ((0, 0, 1), (0, 1, 0.29)), ((0, 0, -1), (0, 1, -0.37)), ((1, 0.3, 0), (1.5, 1.1, 0)), ((-1, 0, 0), (1.0, 1, 0)),
@@ -378,7 +378,7 @@ def _shields(m):
     boss = plate(outline, 1.0, 1.125, "z", 0.035, 0.036)
     if is_fine():
         boss = boss - line(outline, "z", 1.115, 1.3, 0.06)
-    m.add(bent(boss), "scarlet")
+    m.add(bent(boss), "garnet")
     m.fine(lambda: [bent(one) for one in bolts(collar, [(1.12, 1.035, 3), (1.026, 1.45, 3), (1.2, 1.665, 3), (1.54, 1.38, 3), (1.40, 1.125, 3)], (0, 0, -1), 0.013)
                     + bolts(boss, [(1.2, 1.24, 3), (1.2, 1.52, 3), (1.4, 1.34, 3), (1.4, 1.6, 3)], (0, 0, -1), 0.018)], "steel")
     # Clamps over its frame.
@@ -389,7 +389,7 @@ def _shields(m):
     # What carries it, seen from behind.
     m.part("strut", "L-Shield", True, piece="shield_l", share=0.7, error=0.0035)
     for region in (raised, low):
-        m.add(bent(plate(smaller(0.66), 0.885, 0.95, "z", 0.03, 0.0, 0.014) & region.move(0, 0.02 if region is raised else -0.02, 0)), "scarlet")
+        m.add(bent(plate(smaller(0.66), 0.885, 0.95, "z", 0.03, 0.0, 0.014) & region.move(0, 0.02 if region is raised else -0.02, 0)), "garnet")
     m.add([box(0.07, 1.25, 0.12, at=(x, 1.35, 0.87), corner=0.014) for x in (1.12, 1.48)], "gun")
     m.add([box(0.46, 0.08, 0.09, at=(1.3, y, 0.85), corner=0.014) for y in (0.95, 1.4, 1.85)], "graphite")
     m.add(box(0.36, 0.3, 0.24, at=(1.28, 0.68, 0.8), corner=0.03).round(0.02), "saffron")
@@ -400,7 +400,7 @@ def _shields(m):
         m.add(bar, "steel")
 
 
-def legs(m, paint="saffron", second="scarlet"):
+def legs(m, paint="saffron", second="garnet"):
     x, y, z = KNEE
     planes = [((0, 0.6, 1), (0, 1.0, -0.68)), ((0, 1, -0.75), (0, 0.98, -0.95)), ((0, -1, -0.1), (0, 0.56, -1.0)), ((0, 0, -1), (0, 0, -1.42)),
               ((1, 0, 0), (0.82, 0, 0)), ((-1, 0, 0), (0.56, 0, 0)), ((0, -0.6, 1), (0, 0.62, -0.66))]

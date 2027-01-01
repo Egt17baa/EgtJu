@@ -4,8 +4,8 @@
     python3 -m pip install numpy pillow scipy embreex fast-simplification meshoptimizer
     git clone https://github.com/godotengine/tps-demo       (at the commit in TPS_COMMIT)
     # and https://quaternius.com/packs/modularscifimegakit.html, unzipped
-    python3 tools/import_assets.py --tps PATH --megakit PATH [--only props|characters|audio|LEVEL] [--draft]
-    python3 tools/import_assets.py --only debris|wear --downloads PATH
+    python3 tools/import_assets.py --tps PATH --megakit PATH [--only characters|finish|audio|wear|LEVEL] [--draft]
+    python3 tools/import_assets.py --only wear --downloads PATH
     python3 tools/import_assets.py --only finish --tps PATH       (only the finish of the character's textures)
     python3 tools/import_assets.py --only beach --tps PATH --megakit PATH --downloads PATH
 

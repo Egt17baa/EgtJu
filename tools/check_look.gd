@@ -11,6 +11,9 @@ const ORBIT_AWAY: float = 1.7
 const FAR_AWAY: float = 16.0
 ## One of so many pixels is measured. Not an even number: what thins out does it in squares of four.
 const STEP: int = 3
+## The pieces of a machine, so many in each row, and how they are turned to see all around them.
+const WRECK_ROW: int = 5
+const WRECK_SIDES: Array[Vector3] = [Vector3(0.5, 0.6, 0.0), Vector3(-0.9, 2.2, 0.0), Vector3(1.4, 3.6, 0.0), Vector3(-0.3, -1.2, 0.0)]
 ## Until the light is still.
 const SETTLE_FRAMES: int = 30
 
@@ -38,6 +41,8 @@ func _ready() -> void:
 	await _check_large("demoledor", Miniboss.BOSS_MESH, 1.15, {&"shoots": [0.0, 1.0]})
 	await _check_large("guardian", Guardian.MESH, 2.9, {&"weapon": [0.0, 1.0, 2.0]})
 	await _check_debris()
+	for library: MeshLibrary in Wreckage.PIECES:
+		await _check_wreck(library)
 	Settings.set_process(false)
 	print("LOOK: OK" if _failed == 0 else "LOOK: %d FAILED" % _failed)
 	AppExit.quit(get_tree(), 0 if _failed == 0 else 1)
@@ -189,6 +194,38 @@ func _spread(image: Image) -> float:
 	return sqrt(maxf(squares / maxi(count, 1) - pow(sum / maxi(count, 1), 2.0), 0.0))
 
 
+## What was inside a machine shows once it is broken, and no light had got there when it was baked: nothing of it is a black hole.
+func _check_wreck(library: MeshLibrary) -> void:
+	var pieces: Array[MeshInstance3D] = []
+	# Only its color, whatever light falls on it.
+	var plain: ShaderMaterial = library.get_item_mesh(library.get_item_list()[0]).surface_get_material(0).duplicate()
+	var shader: Shader = Shader.new()
+	shader.code = plain.shader.code.replace("render_mode ", "render_mode unshaded, ")
+	plain.shader = shader
+	var items: PackedInt32Array = library.get_item_list()
+	for i: int in items.size():
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.mesh = library.get_item_mesh(items[i])
+		piece.material_override = plain
+		var size: float = 1.5 / piece.mesh.get_aabb().size.length()
+		@warning_ignore("integer_division")
+		var place: Vector3 = Vector3((i % WRECK_ROW - (WRECK_ROW - 1) / 2.0) * 1.3, 0.65 - i / WRECK_ROW * 1.3, 0.0)
+		add_child(piece)
+		piece.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), place)
+		pieces.append(piece)
+	_camera.look_at_from_position(Vector3(0.0, 0.0, AWAY * 1.2), Vector3.ZERO)
+	var title: String = library.get_item_name(items[0]).get_slice("_", 0)
+	var most: float = 0.0
+	for side: int in WRECK_SIDES.size():
+		for piece: MeshInstance3D in pieces:
+			piece.basis = Basis.from_euler(WRECK_SIDES[side]).scaled(piece.basis.get_scale())
+		var seen: Image = await _draw("%s_wreck_%d" % [title, side])
+		most = maxf(most, _part(seen, _is_black) / _part(seen, _is_solid))
+	_check(most < 0.01, "nothing of what the %s breaks into is a black hole: %.4f of it" % [title, most])
+	for piece: MeshInstance3D in pieces:
+		piece.free()
+
+
 func _check_debris() -> void:
 	var piece: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	piece.multimesh = MultiMesh.new()
@@ -294,6 +331,11 @@ func _is_pink(c: Color) -> bool:
 ## Red, but as dark as nothing that warns is.
 func _is_crimson(c: Color) -> bool:
 	return c.s > 0.45 and c.v > 0.1 and c.v < 0.6 and (c.h < 14.0 / 360.0 or c.h > 0.94)
+
+
+## Darker than dark metal is.
+func _is_black(c: Color) -> bool:
+	return c.srgb_to_linear().get_luminance() < 0.03
 
 
 func _is_red(c: Color) -> bool:
