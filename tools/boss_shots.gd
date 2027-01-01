@@ -78,6 +78,7 @@ func _ready() -> void:
 	Settings.path = "user://boss_shots_%d.cfg" % OS.get_process_id()
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	Settings.data.reduce_flashes = _args.has("--reduced")
 	Settings.data.quality = SettingsData.Quality[(_args.get("--quality", "high") as String).to_upper()]
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()

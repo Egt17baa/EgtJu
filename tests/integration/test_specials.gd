@@ -482,6 +482,7 @@ func _setup(level: int = Difficulty.Level.MEDIUM, hands: int = SettingsData.Hand
 	Settings.data = SettingsData.new()
 	Settings.data.difficulty = level
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	Settings.data.hands = hands
 	DirAccess.remove_absolute(RECORD_PATH)
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()

@@ -15,14 +15,22 @@ const ABSORB_LEAST: float = 0.35
 ## After launching, it lets go this long before it absorbs again.
 const ABSORB_REST: float = 0.35
 
-## How fast the camera turns, in radians per second: half a turn takes a second and a half.
-const MOST_TURN: float = 2.3
+## How fast the camera turns, in radians per second: half a turn takes under two seconds.
+const MOST_TURN: float = 1.9
 ## With nobody around there is no hurry.
-const MOST_WALK_TURN: float = 1.5
-const TURN_ACCELERATION: float = 13.0
+const MOST_WALK_TURN: float = 1.3
+const TURN_ACCELERATION: float = 8.0
 ## Part of the error corrected in a second, and the error that it does not mind.
-const TURN_GAIN: float = 5.0
+const TURN_GAIN: float = 4.5
 const TURN_SLACK: float = deg_to_rad(1.2)
+## Standing still, the view does not set off for less than this.
+const START_SLACK: float = deg_to_rad(3.0)
+## In the comfort mode: the same, slower and softer, and it sets off sooner.
+const CALM_TURN: float = 1.4
+const CALM_WALK_TURN: float = 0.8
+const CALM_ACCELERATION: float = 4.5
+const CALM_GAIN: float = 3.0
+const CALM_TURN_AHEAD: float = 3.2
 ## How soon it learns how fast a target goes around the player.
 const LEAD_RATE: float = 6.0
 ## Of the player to the target, over the floor. Closer than this, the camera is beside it and
@@ -46,7 +54,7 @@ const SWITCH_WORTH: float = 1.5
 const SWITCH_SECONDS: float = 1.2
 const LEFT_SECONDS: float = 5.0
 ## Whoever came from out of sight will be able to attack in less than this: it is time to turn.
-const TURN_AHEAD: float = 2.0
+const TURN_AHEAD: float = 2.4
 ## Whoever charges this close to the crosshair is already seen.
 const SEEN_ANGLE: float = deg_to_rad(40.0)
 
@@ -72,6 +80,7 @@ var session: GameSession
 var station: Station
 var is_one_handed: bool = false
 var auto_launch: bool = false
+var is_calm: bool = false
 ## The training has not got to the glove yet.
 var keeps_glove_closed: bool = false
 
@@ -88,6 +97,7 @@ var _lead: Vector2 = Vector2.ZERO
 var _last_wanted: Vector2 = Vector2.ZERO
 var _is_followed: bool = false
 var _is_swinging: bool = false
+var _is_turning: bool = false
 
 ## From the camera to what "ahead" means for the thumb. See _steer().
 var _drift: float = 0.0
@@ -132,6 +142,7 @@ func reset() -> void:
 	_rate = Vector2.ZERO
 	_is_followed = false
 	_is_swinging = false
+	_is_turning = false
 	_drift = 0.0
 	_is_walking = false
 	_walk_time = 0.0
@@ -213,7 +224,7 @@ func _worth(enemy: Enemy) -> float:
 		worth += COVERED_WORTH
 	if not enemy.is_hostile:
 		worth += FRIENDLY_WORTH
-	elif enemy.grace > 0.0 and enemy.grace < TURN_AHEAD and angle > SEEN_ANGLE:
+	elif enemy.grace > 0.0 and enemy.grace < (CALM_TURN_AHEAD if is_calm else TURN_AHEAD) and angle > SEEN_ANGLE:
 		worth += CHARGING_WORTH
 	elif enemy.is_charging() and (_target == null or enemy == _target or angle > SEEN_ANGLE):
 		worth += CHARGING_WORTH
@@ -228,7 +239,7 @@ func _plan_turn(intent: PlayerIntent, delta: float) -> void:
 	# What this tick will do with the turn so far.
 	var now: Vector2 = Vector2(player.look_yaw - intent.look.x, player.look_pitch + intent.look.y)
 	var wanted: Vector2 = now
-	var most: float = MOST_TURN if _target != null else MOST_WALK_TURN
+	var most: float = (CALM_TURN if is_calm else MOST_TURN) if _target != null else (CALM_WALK_TURN if is_calm else MOST_WALK_TURN)
 	var is_close: bool = false
 	if _target != null or session.point_of_interest.is_finite():
 		var at: Vector3 = _aim_node(_target).global_position if _target != null else session.point_of_interest
@@ -249,10 +260,13 @@ func _plan_turn(intent: PlayerIntent, delta: float) -> void:
 		_lead = _lead.lerp(speed.limit_length(most), 1.0 - exp(-LEAD_RATE * delta))
 	_is_followed = _target != null and not is_close
 	_last_wanted = wanted
+	_is_turning = error.length() > (TURN_SLACK if _is_turning else START_SLACK)
 	var goal: Vector2 = Vector2.ZERO
 	for axis: int in 2:
-		goal[axis] = signf(error[axis]) * maxf(absf(error[axis]) - TURN_SLACK, 0.0) * TURN_GAIN + _lead[axis]
-	_rate = _rate.move_toward(goal.limit_length(most), TURN_ACCELERATION * delta)
+		goal[axis] = signf(error[axis]) * maxf(absf(error[axis]) - TURN_SLACK, 0.0) * (CALM_GAIN if is_calm else TURN_GAIN) + _lead[axis]
+	if not _is_turning:
+		goal = Vector2.ZERO
+	_rate = _rate.move_toward(goal.limit_length(most), (CALM_ACCELERATION if is_calm else TURN_ACCELERATION) * delta)
 
 
 ## Walking is relative to the camera, but here the camera turns by itself: if nothing else

@@ -1,7 +1,8 @@
 class_name Synth
 extends RefCounted
 ## Makes from formulas every sound that is not in assets/: the effects are here, those of the
-## steps that are walked in SynthStory, those of the station and of the robot in SynthStation, those of the vortex in SynthCharge, the voices in
+## steps that are walked in SynthStory, those of the station and of the robot in SynthStation, those of the vortex in SynthCharge,
+## those of Nexo in SynthNexo, the voices in
 ## SynthVoices and the music in SynthMusic. tools/bake_audio.gd writes them to assets/vortice/audio, and none of this goes into the game.
 ## The speaker of a phone plays almost nothing below 200 Hz, so even the deepest
 ## sounds carry something above that.
@@ -103,6 +104,31 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"bed_air": 4.0,
 	&"swell_air": 4.0,
 	&"warn_air": 0.45,
+	&"nexo_hello_1": 0.52,
+	&"nexo_hello_2": 0.62,
+	&"nexo_hello_3": 0.55,
+	&"nexo_ask_1": 0.38,
+	&"nexo_ask_2": 0.47,
+	&"nexo_ask_3": 0.5,
+	&"nexo_near_1": 0.46,
+	&"nexo_near_2": 0.54,
+	&"nexo_near_3": 0.38,
+	&"nexo_far_1": 0.47,
+	&"nexo_far_2": 0.49,
+	&"nexo_proud_1": 0.66,
+	&"nexo_proud_2": 0.63,
+	&"nexo_proud_3": 0.68,
+	&"nexo_happy_1": 0.56,
+	&"nexo_happy_2": 0.5,
+	&"nexo_happy_3": 0.53,
+	&"nexo_scared_1": 0.36,
+	&"nexo_scared_2": 0.43,
+	&"nexo_scared_3": 0.4,
+	&"nexo_sleepy_1": 0.84,
+	&"nexo_sleepy_2": 0.84,
+	&"nexo_sad_1": 0.88,
+	&"nexo_sad_2": 0.86,
+	&"nexo_fins": 2.0,
 	&"march": SynthMusic.MENU_BAR,
 	&"rush": SynthMusic.LEVEL_BAR,
 	&"heart": SynthMusic.LEVEL_BAR,
@@ -111,7 +137,7 @@ const SECONDS: Dictionary[StringName, float] = {
 ## These start again when they end, with no seam.
 const LOOPS: Array[StringName] = [&"ambient", &"alert", &"hover", &"core", &"pad_echo", &"pad_home",
 		&"bells", &"pulse_level", &"pulse_menu", &"strain", &"drag", &"bees", &"fountain", &"mach_hum", &"mach_fan", &"mach_pipe", &"mach_field",
-		&"gen_loop", &"bed_air", &"swell_air", &"march", &"rush", &"heart", &"glass"]
+		&"gen_loop", &"bed_air", &"swell_air", &"nexo_fins", &"march", &"rush", &"heart", &"glass"]
 ## The ones with nothing high in them need fewer samples.
 const RATES: Dictionary[StringName, int] = {&"pad_echo": 8000, &"pad_home": 8000, &"core": 8000,
 		&"bells": 11025, &"motif": 11025, &"motif_home": 11025, &"cleared": 11025, &"choice": 11025, &"goal": 11025,
@@ -188,6 +214,8 @@ static func render(kind: StringName) -> AudioStreamWAV:
 				SynthStation.fill(kind, samples)
 			elif kind in SynthCharge.KINDS:
 				SynthCharge.fill(kind, samples)
+			elif String(kind).begins_with("nexo_"):
+				SynthNexo.fill(kind, samples)
 			else:
 				SynthMusic.fill(kind, samples, rate)
 	if kind not in LOOPS:

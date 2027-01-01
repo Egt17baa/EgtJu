@@ -228,6 +228,47 @@ func test_the_walks_say_what_to_do() -> void:
 		check(step.has("text") == (step.get("order", "") == "any"), "%s: one text or one for each" % step["id"])
 
 
+## Nexo is not in the way of what is said, and it is not where they have to be alone.
+func test_every_step_has_a_sensible_manner_for_nexo() -> void:
+	const TALK: Array[String] = ["dialogue", "choice", "upgrade", "credits"]
+	const ALONE: Array[String] = ["roof_chairs", "roof_plate", "name", "roof_salute", "roof_1", "leap_back_1", "roof_2", "leap_back_2", "roof_3",
+			"truth", "last_talk", "final_choice"]
+	var stage: CompanionStage = CompanionStage.new()
+	var scenes: Dictionary = stage.get("_shots")
+	var played: Dictionary[String, bool] = {}
+	var count: int = 0
+	for step: Dictionary in _steps(""):
+		var manner: String = step.get("nexo", "")
+		count += int(not manner.is_empty())
+		check(manner in ["", "present", "still", "away"], "%s: %s" % [step["id"], manner])
+		if step["type"] in TALK or step["id"] in ALONE:
+			check(manner in ["", "away"], "%s is theirs" % step["id"])
+		if step["id"] in ALONE and step["type"] not in TALK and not step.has("shots") and not step.has("shot"):
+			check_eq(manner, "away", step["id"])
+		var shots: Array = step.get("shots", [{"id": step["shot"]}] if step.has("shot") else [])
+		if shots.is_empty():
+			continue
+		var seen: Array = shots.map(func(shot: Dictionary) -> String: return "%s/%s" % [step["id"], shot["id"]] if scenes.has("%s/%s" % [step["id"], shot["id"]]) else shot["id"]) \
+				.filter(func(shot: String) -> bool: return scenes.has(shot))
+		if manner == "still":
+			check(not seen.is_empty(), "%s: in none of its shots" % step["id"])
+			for shot: String in seen:
+				played[shot] = true
+	check_eq(played.size(), scenes.size(), "a scene without its shot: %s" % [scenes.keys().filter(func(shot: String) -> bool: return not played.has(shot))])
+	for id: StringName in CompanionStage.SCENES + CompanionStage.TRUST.keys():
+		check(_steps("").any(func(step: Dictionary) -> bool: return step["id"] == id), id)
+	check(count > 20, "%d" % count)
+	stage.free()
+
+
+## It can be taken out in the settings.
+func test_nothing_that_is_said_counts_on_nexo() -> void:
+	var texts: Dictionary[String, String] = {}
+	_collect_texts(_raw(), "", texts)
+	for path: String in texts:
+		check(not texts[path].to_lower().contains("nexo"), path)
+
+
 func test_every_upgrade_has_its_texts() -> void:
 	var texts: Dictionary = _raw()["upgrades"]
 	check_eq(texts.size(), UpgradeModel.IDS.size())

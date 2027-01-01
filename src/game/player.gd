@@ -18,6 +18,10 @@ const LIFT: float = 0.45
 ## it is less than what they walk in that time.
 const SHOVE_METRES: float = 0.45
 const SHOVE_SECONDS: float = 0.14
+## How soon the view follows them up and down, in seconds, also in the comfort mode; and the most that it stays behind.
+const EYE_SECONDS: float = 0.06
+const CALM_EYE_SECONDS: float = 0.1
+const EYE_MOST: float = 2.0
 const CONTACT_SIZE: Vector2 = Vector2(1.2, 1.2)
 
 var intent: PlayerIntent = PlayerIntent.new()
@@ -60,6 +64,10 @@ var has_glove: bool = true:
 		has_glove = value
 		_body.has_glove = value
 
+## The height that the view goes by, and the aim with it: that of their feet, but it neither starts nor stops at once.
+var eye_y: float = 0.0
+var _eye_speed: float = 0.0
+
 ## Only what they walk, without the pull.
 var _walk: Vector3 = Vector3.ZERO
 ## Nothing pulled at them in the last tick.
@@ -88,6 +96,25 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_move(delta)
+	_follow_height(delta)
+
+
+## A spring that does not bounce.
+func _follow_height(delta: float) -> void:
+	var gap: float = global_position.y - eye_y
+	if absf(gap) > EYE_MOST:
+		eye_y = global_position.y - signf(gap) * EYE_MOST
+		gap = signf(gap) * EYE_MOST
+	var rate: float = 1.0 / (CALM_EYE_SECONDS if Settings.data.comfort else EYE_SECONDS)
+	# Solved, and not added up: it does not depend on the ticks.
+	var fade: float = exp(-rate * delta)
+	var push: float = (_eye_speed - rate * gap) * delta
+	eye_y = global_position.y + (push - gap) * fade
+	_eye_speed = (_eye_speed - rate * push) * fade
+
+
+func _move(delta: float) -> void:
 	look_yaw = wrapf(look_yaw - intent.look.x, -PI, PI)
 	look_pitch = clampf(look_pitch + intent.look.y, MIN_PITCH, MAX_PITCH)
 
@@ -131,6 +158,8 @@ func _show_contact() -> void:
 ## Moves the player at once, without sweeping across the space in between.
 func teleport(to: Vector3) -> void:
 	global_position = to
+	eye_y = to.y
+	_eye_speed = 0.0
 	velocity = Vector3.ZERO
 	_walk = Vector3.ZERO
 	_shove_time = 0.0

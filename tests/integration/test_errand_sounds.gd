@@ -290,6 +290,7 @@ func _setup() -> void:
 	Settings.path = "user://test_errand_sounds_settings_%d.cfg" % OS.get_process_id()
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", _path)
 	_campaign = _main.get("campaign")

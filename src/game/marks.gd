@@ -7,6 +7,8 @@ extends Node
 
 ## The last one is done.
 signal ended
+## They have to go to another of the circles of that step.
+signal mark_started(step: StringName, index: int)
 
 ## IDLE between two stretches; LISTENING to what a circle leaves behind, before the next one.
 enum Phase { IDLE, GOING, LISTENING, ENDING }
@@ -216,6 +218,7 @@ func _start_mark() -> void:
 	if not _is_calm() and _index == WINDOW_MARK:
 		_open_window()
 	_say(&"go")
+	mark_started.emit(_step["id"], _index)
 
 
 func _fill(delta: float) -> void:

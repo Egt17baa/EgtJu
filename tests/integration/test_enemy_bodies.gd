@@ -290,6 +290,7 @@ func _setup() -> void:
 	_settings = Settings.data
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	DirAccess.remove_absolute(RECORD_PATH)
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", "user://test_enemy_bodies_campaign.cfg")

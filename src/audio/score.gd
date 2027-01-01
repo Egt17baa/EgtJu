@@ -84,6 +84,7 @@ const STEPS: Dictionary[StringName, StringName] = {
 	&"wake": &"silence",
 	&"hello": &"eco",
 	&"training": &"practice",
+	&"meet": &"practice",
 	&"contact": &"alone",
 	&"dock_first": &"first_fight",
 	&"farewell": &"hush",

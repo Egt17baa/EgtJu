@@ -11,7 +11,8 @@ extends InputSource
 
 enum Role {MOVE, LOOK, ABSORB, LAUNCH}
 
-const LOOK_RADIANS_PER_PIXEL: float = 0.005
+## Of the canvas. With the usual view, what is in the middle goes by at three times the pace of the finger.
+const LOOK_RADIANS_PER_PIXEL: float = 0.004
 const JOYSTICK_RADIUS: float = 95.0
 const JOYSTICK_DEAD_ZONE: float = 0.12
 const ABSORB_RADIUS: float = 82.0

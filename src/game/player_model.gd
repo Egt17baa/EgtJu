@@ -21,8 +21,9 @@ const HURT_SHINE: float = 0.8
 const HURT_PUSH: float = 0.4
 ## It takes a few frames to bend all the way, also from one side to the other.
 const FLINCH_RATE: float = 14.0
-## Half the triangles at the distance of the camera of the game, where nobody can tell.
-const LOD_BIAS: float = 0.5
+## Half the triangles at the distance of the camera of the game: compared with the whole one in pictures from 2.5, 6 and 9 m,
+## where nobody can tell.
+const LOD_BIAS: float = 0.08
 
 ## The light of the glove only reaches the robot: each object takes eight lights at most
 ## on Mobile, and the debris needs them for the blasts.

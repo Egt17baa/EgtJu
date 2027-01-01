@@ -43,6 +43,9 @@ class Robot:
 	var fear: float = 0.0
 
 
+## How fast all of them go in the comfort mode.
+const CALM_PACE: float = 0.5
+
 ## There is a fight.
 var is_alarmed: bool = false
 
@@ -82,6 +85,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if Settings.data.comfort:
+		delta *= CALM_PACE
 	_time += delta
 	_calm = 0.0 if is_alarmed else _calm + delta
 	var is_scared: bool = _calm < CALM_SECONDS

@@ -392,7 +392,20 @@ static func _closed(outline: PackedVector2Array) -> Curve2D:
 ## How far the edge is from a point that is within. Negative outside.
 static func _distance_in(outline: Curve2D, ground: Vector2) -> float:
 	var far: float = outline.get_closest_point(ground).distance_to(ground)
-	return far if Geometry2D.is_point_in_polygon(ground, outline.get_baked_points()) else -far
+	var corners: PackedVector2Array = outline.get_baked_points()
+	return far if Geometry2D.is_point_in_polygon(ground, corners) or _is_within(corners, ground) else -far
+
+
+## Slower than Geometry2D.is_point_in_polygon(), which can say that a point is out when its ray goes right through a corner.
+static func _is_within(outline: PackedVector2Array, ground: Vector2) -> bool:
+	var is_in: bool = false
+	var before: Vector2 = outline[outline.size() - 1]
+	for corner: Vector2 in outline:
+		if (corner.y > ground.y) != (before.y > ground.y) \
+				and ground.x < (before.x - corner.x) * (ground.y - corner.y) / (before.y - corner.y) + corner.x:
+			is_in = not is_in
+		before = corner
+	return is_in
 
 
 ## Invisible walls around an outline, out of it.
