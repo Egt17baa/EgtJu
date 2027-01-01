@@ -6,7 +6,7 @@ Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 
 > **Aviso de fotosensibilidad.** El juego tiene destellos, explosiones y luces intensas que pueden molestar o provocar crisis a personas con epilepsia fotosensible. En **Ajustes** puedes activar **Reducir destellos**: los baja, pero **no los elimina**, y no es una garantía médica. Si has tenido alguna crisis o tienes dudas, consulta a un médico antes de jugar. Si notas mareo, visión alterada o espasmos, deja de jugar.
 
-**Estado:** versión 0.7.0, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
+**Estado:** versión 0.8.0, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
 
 - **Historia:** una campaña en siete capítulos, con mejoras a elegir, jefes y dos finales. Dura unos 40 minutos y se guarda sola.
 - **Idioma y voces:** textos y voces en español o en inglés. Se cambia en el menú principal o en **Ajustes**, sin reiniciar. Las voces están hechas con IA de ElevenLabs.
