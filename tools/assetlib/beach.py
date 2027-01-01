@@ -10,12 +10,12 @@ from .bake import Emitters
 from .gltf import scaling, translation, turn
 from .outlines import faces, lathe, loft, prism, slab, tube
 from .pieces import DISC_LIGHT, FLOOR, THING, add_glowing, box_around, panel, placed
-from .ships import DARK, NEON, STEEL, WHITE, tipped
+from .ships import DARK, LAMP, NEON, STEEL, WHITE, tipped
 
 FLOOR_HALF = 64.0
 PANORAMA_EYE = (0.0, 3.0, 0.0)
 SAND, CRAG, AMBER = "regolith", "crag", "hull_amber"
-AMBER_PAINT, STEEL_PAINT = "paint_amber", "chair_tube"
+AMBER_PAINT, STEEL_PAINT, YELLOW, BLUE = "paint_amber", "chair_tube", "paint_yellow", "hull_blue"
 METRES = 7.0
 #: Where the black hole is seen from here. src/levels/beach.gd paints it there.
 HOLE = np.array([0.03, 0.25, -0.97]) / np.linalg.norm([0.03, 0.25, -0.97])
@@ -233,11 +233,49 @@ def _halo():
     return placed(parts, translation(DRUM[0], 0, DRUM[1]))
 
 
+def _gate():
+    """The one of the airlock, for machines, seen from +Z."""
+    half, high, front = 3.5, 4.5, hangar.DEPTH
+    arch = [(-half, 0), (-half, high - 1.0), (-half + 1.0, high), (half - 1.0, high), (half, high - 1.0), (half, 0)]
+    wide, top = 4.55, hangar.GALLERY - 0.25
+    parts = []
+    # The wall around the arch.
+    for a, b, c, d in (((-wide, 0), (-half, 0), (-half, high - 1.0), (-wide, high - 1.0)), ((half, 0), (wide, 0), (wide, high - 1.0), (half, high - 1.0)),
+                       ((-wide, high - 1.0), (-half, high - 1.0), (-half + 1.0, high), (-wide, high)),
+                       ((half, high - 1.0), (wide, high - 1.0), (wide, high), (half - 1.0, high)), ((-wide, high), (wide, high), (wide, top), (-wide, top))):
+        parts.append(faces(WHITE, [[(x, y, front) for x, y in (a, b, c, d)]], METRES))
+    for (x0, y0), (x1, y1) in zip(arch, arch[1:]):
+        parts.append(faces(DARK, [[(x0, y0, front), (x0, y0, 0.6), (x1, y1, 0.6), (x1, y1, front)]], METRES))
+        # The line of light around it, set into the edge.
+        way = np.array([x1 - x0, y1 - y0]) / np.hypot(x1 - x0, y1 - y0)
+        out = np.array([-way[1], way[0]])
+        for near, far, material in ((0.0, 0.10, DARK), (0.10, 0.20, NEON), (0.20, 0.30, DARK)):
+            quad = [(x0, y0) + out * near, (x1, y1) + out * near, (x1, y1) + out * far, (x0, y0) + out * far]
+            parts.append(faces(material, [[(x, y, front + 0.012) for x, y in quad]], METRES))
+    # Its two leaves, with marks of yellow and black at the joint.
+    for side in (-1, 1):
+        leaf = [(0.06, 0), (half, 0), (half, high - 1.0), (half - 1.0, high), (0.06, high)]
+        parts += prism(BLUE, [(side * x, y) for x, y in leaf], (0, 0, 0.55), (1, 0, 0), (0, 1, 0), (0, 0, 0.25), METRES)
+        parts += prism(DARK, [(side * x, y) for x, y in ((0.75, 0.5), (2.9, 0.5), (2.9, 1.9), (0.75, 1.9))], (0, 0, 0.8), (1, 0, 0), (0, 1, 0), (0, 0, 0.1), METRES)
+        parts += prism(DARK, [(side * x, y) for x, y in ((0.75, 2.3), (2.9, 2.3), (2.9, 3.0), (2.2, 3.7), (0.75, 3.7))], (0, 0, 0.8), (1, 0, 0), (0, 1, 0), (0, 0, 0.1), METRES)
+        for i in range(8):
+            y = 0.1 + i * 0.56
+            quad = [(side * 0.08, y, 0.815), (side * 0.55, y + 0.3, 0.815), (side * 0.55, y + 0.58, 0.815), (side * 0.08, y + 0.28, 0.815)]
+            if y + 0.58 < high:
+                parts.append(faces(YELLOW, [quad if side > 0 else quad[::-1]], METRES))
+    parts.append(faces(LAMP, [[(-1.6, high + 0.42, front + 0.02), (1.6, high + 0.42, front + 0.02), (1.6, high + 0.6, front + 0.02), (-1.6, high + 0.6, front + 0.02)]], 1.0))
+    for side in (-1, 1):
+        # Back to the wall.
+        quad = [(side * wide, 0, front), (side * wide, 0, 0), (side * wide, top, 0), (side * wide, top, front)]
+        parts.append(faces(WHITE, [quad if side > 0 else quad[::-1]], METRES))
+    return parts
+
+
 def _lock():
     """The airlock."""
     top, front = hangar.GALLERY - 0.25, hangar.DEPTH
     parts = []
-    for part in hangar._door():
+    for part in _gate():
         # The two leaves are there to be moved.
         x, _y, z = part.centers().T
         leaves = (z > 0.5) & (z < 0.95) & (np.abs(x) < 3.51) & (part.material != NEON)
