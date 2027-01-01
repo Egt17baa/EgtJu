@@ -9,6 +9,19 @@ enum Wish { FOLLOW, WARN, FETCH, SHOW, INVESTIGATE, HIDE, REST }
 const MOST_BACK: float = 0.6
 ## Over how high it goes under the crosshair, from where on it may cross.
 const LOW_ENOUGH: float = 0.5
+## Where the crosshair passes next to the player, how high it turns, and how near the camera it may be.
+const LINE: float = CameraRig.SHOULDER
+const PIVOT: Vector3 = Vector3(CameraRig.SHOULDER, CameraRig.HEIGHT, 0.0)
+const FROM_EYE: float = 2.6
+## Half of it, with its fins.
+const BODY: Vector2 = Vector2(0.283, 0.15) * NexoModel.SIZE
+## Where it can be in the picture, from its middle to its edges, of 1. At the top there is the health. The buttons of a phone
+## take so much of each side, of half its height, and are all under that height.
+const SIDES: float = 0.94
+const TOP: float = 0.68
+const BOTTOM: float = -0.94
+const BUTTONS: float = 0.86
+const OVER_BUTTONS: float = -0.12
 ## Where it lets a piece fall.
 const DROP: Vector3 = Vector3(-1.4, 1.6, -0.9)
 ## Of a kind that is not in the file.
@@ -36,6 +49,10 @@ class View:
 var rules: CompanionRules
 var memory: CompanionMemory
 var wish: Wish = Wish.FOLLOW
+## See see(): as on a phone, looking ahead.
+var eye: float = CameraRig.DISTANCE
+var pitch: float = 0.0
+var half: Vector2 = Vector2(1.09, 0.49)
 
 
 func _init(all_rules: CompanionRules, its_memory: CompanionMemory) -> void:
@@ -172,40 +189,68 @@ func hide_spot(way: Vector3) -> Vector3:
 	return clear_of_aim(Vector3(-way.x * hide["behind"], hide["up"], -way.z * hide["behind"]))
 
 
+## How the player sees: how far the camera is from where the line of the crosshair passes next to them, how much they look up,
+## and half of what is seen to a side and up, for each metre away.
+func see(distance: float, look_pitch: float, half_view: Vector2) -> void:
+	eye = distance
+	pitch = look_pitch
+	half = half_view
+
+
 ## The nearest one that leaves the crosshair, and what is under it, free: whatever the camera looks up or down, it turns
 ## around a line that passes so far to the right of the player.
 func clear_of_aim(spot: Vector3) -> Vector3:
-	var aim: Dictionary = rules.of(&"aim")
-	spot.z = minf(spot.z, MOST_BACK)
-	var gap: float = aim["gap"] + aim["slope"] * maxf(-spot.z, 0.0)
-	var line: float = aim["line"]
-	spot.x = maxf(spot.x, line + gap) if spot.x > line else minf(spot.x, line - gap)
+	spot.z = _not_in_the_eye(spot.z)
+	var gap: float = _gap(spot.z)
+	spot.x = maxf(spot.x, LINE + gap) if spot.x > LINE else minf(spot.x, LINE - gap)
 	return spot
 
 
 ## The nearest one that does not cover the place where they have to go, seen from the camera.
 func clear_of_goal(spot: Vector3, goal: Vector3) -> Vector3:
-	var aim: Dictionary = rules.of(&"aim")
-	var eye: float = aim["eye"]
 	if not goal.is_finite() or goal.z >= spot.z or spot.z >= eye:
 		return spot
-	var line: float = aim["line"]
-	var over: float = line + (goal.x - line) * (eye - spot.z) / (eye - goal.z)
-	if absf(spot.x - over) < aim["goal"]:
-		spot.x = over + aim["goal"] * (1.0 if spot.x > line else -1.0)
+	var free: float = rules.of(&"aim")["goal"]
+	var over: float = LINE + (goal.x - LINE) * (eye - spot.z) / (eye - goal.z)
+	if absf(spot.x - over) < free:
+		spot.x = over + free * (1.0 if spot.x > LINE else -1.0)
 	return spot
 
 
 ## If it has to go to the other side of the crosshair from where it is now, it does it low and behind the player.
 func clear_of_the_way(spot: Vector3, now: Vector3) -> Vector3:
-	var aim: Dictionary = rules.of(&"aim")
-	if (spot.x > aim["line"]) != (now.x > aim["line"]):
-		if now.y > aim["under"] + LOW_ENOUGH:
+	if (spot.x > LINE) != (now.x > LINE):
+		var under: Vector3 = in_view(Vector3(LINE, rules.of(&"aim")["under"], _not_in_the_eye(MOST_BACK)))
+		if now.y > under.y + LOW_ENOUGH:
 			# First down, on its own side.
-			spot.x = aim["line"] + aim["gap"] * (1.0 if now.x > aim["line"] else -1.0)
-		spot.y = aim["under"]
-		spot.z = MOST_BACK
+			spot.x = LINE + _gap(under.z) * (1.0 if now.x > LINE else -1.0)
+		spot.y = under.y
+		spot.z = under.z
 	return spot
+
+
+## The nearest one that is seen whole, under the health and over the buttons of a phone.
+func in_view(spot: Vector3) -> Vector3:
+	var turned: Basis = Basis(Vector3.RIGHT, pitch)
+	var seen: Vector3 = (spot - PIVOT) * turned - Vector3(0.0, 0.0, eye)
+	var away: float = maxf(-seen.z, 0.1)
+	var side: float = maxf(half.x * away * SIDES - BODY.x, 0.0)
+	seen.x = clampf(seen.x, -side, side)
+	var is_by_the_buttons: bool = absf(seen.x) + BODY.x > (half.x - half.y * BUTTONS) * away
+	var low: float = half.y * away * (OVER_BUTTONS if is_by_the_buttons else BOTTOM) + BODY.y
+	seen.y = clampf(seen.y, low, maxf(half.y * away * TOP - BODY.y, low))
+	return turned * (seen + Vector3(0.0, 0.0, eye)) + PIVOT
+
+
+## How far from the line of the crosshair it has to be, so far back.
+func _gap(back: float) -> float:
+	var aim: Dictionary = rules.of(&"aim")
+	return maxf(aim["gap"] * (eye - back), aim["least"])
+
+
+## With a wall behind, the camera comes closer, and then it goes ahead.
+func _not_in_the_eye(back: float) -> float:
+	return minf(back, minf(eye - FROM_EYE, MOST_BACK))
 
 
 func _by_bond(field: String) -> float:

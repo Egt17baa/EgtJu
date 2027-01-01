@@ -130,6 +130,28 @@ func test_each_joy_has_its_gesture() -> void:
 	_nexo.free()
 
 
+## The same gestures, without what would bother who is easily dizzy.
+func test_in_the_comfort_mode_it_is_calmer() -> void:
+	_show()
+	var head: Node3D = _nexo.get(&"_head")
+	for comfort: bool in [true, false] as Array[bool]:
+		Settings.data.comfort = comfort
+		var moved: Dictionary[StringName, float] = {}
+		for mood: StringName in [&"eager", &"proud", &"happy"] as Array[StringName]:
+			_nexo.show_mood(&"calm")
+			_nexo.look_at_point(Vector3(0.0, 0.0, -9.0))
+			_pass(3.0)
+			_nexo.show_mood(mood)
+			for i: int in 90:
+				_pass(EVERY)
+				moved[mood] = maxf(moved.get(mood, 0.0), head.position.length() if mood != &"eager" else absf(_nexo.facing().x))
+				check(not comfort or absf(head.rotation.z) < 0.3, "it does not roll")
+		check(moved[&"proud"] > 0.07 and moved[&"happy"] > 0.07 and moved[&"eager"] > 0.12, "each one is seen: %s" % moved)
+		for mood: StringName in moved:
+			check_eq(moved[mood] < 0.24 and (mood != &"proud" or moved[mood] < 0.15), comfort, "%s moves %.2f" % [mood, moved[mood]])
+	_nexo.free()
+
+
 func test_it_points_and_carries_only_if_told() -> void:
 	_show()
 	_nexo.point_at(Vector3(4.0, 0.0, 0.0))

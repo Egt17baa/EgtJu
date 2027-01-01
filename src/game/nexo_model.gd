@@ -60,6 +60,9 @@ const HOP_SECONDS: float = 0.36
 const HOP_HEIGHT: float = 0.21
 const HOPS: int = 2
 const HOP_EVERY: float = 1.5
+## In the comfort mode: how much of its gestures is left, and how fast they go; and it does not loop, it only rises and comes down.
+const CALM_PART: float = 0.45
+const CALM_PACE: float = 0.6
 ## Three arrows that go out of it.
 const ARROWS: int = 3
 const ARROW: Vector3 = Vector3(0.065, 0.014, 0.048) * SIZE
@@ -90,6 +93,9 @@ var _blink_in: float = BLINK_EVERY.x
 ## What is left of its loop, from 1, and how long it has been in its mood.
 var _joy: float = 0.0
 var _mood_time: float = 0.0
+## Of its gestures, how fast and how large: see CALM_PART.
+var _pace: float = 1.0
+var _part: float = 1.0
 var _chance: RandomNumberGenerator = RandomNumberGenerator.new()
 var _head: Node3D = Node3D.new()
 var _skin: ShaderMaterial = BASE.duplicate()
@@ -167,12 +173,15 @@ func _physics_process(delta: float) -> void:
 	for i: int in COUNT:
 		_now[i] = lerpf(_now[i], _wanted[i], part)
 	_color = _color.lerp(_wanted_color, part)
+	var is_calm: bool = Settings.data.comfort
+	_pace = CALM_PACE if is_calm else 1.0
+	_part = CALM_PART if is_calm else 1.0
 	_time += delta
-	_mood_time += delta
+	_mood_time += delta * _pace
 	_bob = fmod(_bob + delta * _now[BOB_RATE], TAU)
 	_beat = fmod(_beat + delta * _now[BEAT_RATE], TAU)
-	_wag = fmod(_wag + delta * _now[WAG_RATE], TAU)
-	_joy = maxf(_joy - delta / LOOP_SECONDS, 0.0)
+	_wag = fmod(_wag + delta * _now[WAG_RATE] * _pace, TAU)
+	_joy = maxf(_joy - delta * _pace / LOOP_SECONDS, 0.0)
 	_blink_in -= delta
 	if _blink_in < -BLINK_SECONDS:
 		_blink_in = _chance.randf_range(BLINK_EVERY.x, BLINK_EVERY.y)
@@ -192,15 +201,16 @@ func _turn(delta: float) -> void:
 		left = Vector2(pitch - _heading.x, angle_difference(_heading.y, yaw))
 		wanted_gaze = Vector2(sin(clampf(left.y, -PI / 2.0, PI / 2.0)), sin(left.x)).limit_length(1.0)
 	_turning += ((left * TURN_RATE - _turning * 2.0) * TURN_RATE).limit_length(SHARPEST_TURN) * delta
-	_turning = _turning.limit_length(FASTEST_TURN)
+	_turning = _turning.limit_length(FASTEST_TURN * _pace)
 	_heading = Vector2(_heading.x + _turning.x * delta, wrapf(_heading.y + _turning.y * delta, -PI, PI))
 	_gaze = _gaze.lerp(wanted_gaze, 1.0 - exp(-GAZE_RATE * delta))
 	var loop: float = smoothstep(0.0, 1.0, _joy) * TAU
-	_head.rotation = Vector3(_heading.x - _now[LEAN], _heading.y - sin(_wag) * _now[SWAY], _now[ROLL] + loop)
+	_head.rotation = Vector3(_heading.x - _now[LEAN], _heading.y - sin(_wag) * _now[SWAY] * _part, _now[ROLL] + (loop if _part == 1.0 else 0.0))
 	# It trembles too fast to be told from chance, and never twice the same.
 	var shiver: Vector2 = Vector2(sin(_time * 71.0), sin(_time * 57.0)) * _now[SHIVER]
-	_head.position = Vector3(shiver.x, sin(_bob) * _now[BOB] + shiver.y + (1.0 - cos(loop)) * LOOP_RADIUS + _hop(), 0.0)
-	_head.position += Basis(Vector3.UP, _heading.y) * Vector3.LEFT * sin(loop) * LOOP_RADIUS
+	_head.position = Vector3(shiver.x, sin(_bob) * _now[BOB] + shiver.y + (1.0 - cos(loop)) * LOOP_RADIUS * _part + _hop() * _part, 0.0)
+	if _part == 1.0:
+		_head.position += Basis(Vector3.UP, _heading.y) * Vector3.LEFT * sin(loop) * LOOP_RADIUS
 
 
 ## How high it is, of its hops.

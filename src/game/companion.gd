@@ -58,6 +58,8 @@ const GOAL_ROOM: float = 3.0
 const MOOD_SECONDS: float = 1.2
 const ALERT_SECONDS: float = 1.5
 const URGENT: Array[StringName] = [&"alert", &"scared"]
+const CLOSE_EYE: float = 4.0
+const OVER_HEAD: float = 2.1
 ## How much of their turns it makes with them, of 1: with none it would fall behind, over the crosshair.
 const ALONG: float = 0.5
 const TEXT_HEIGHT: float = 0.365 * NexoModel.SIZE
@@ -507,6 +509,7 @@ func _act(delta: float) -> void:
 	var player: Player = session.player
 	var look: Vector3 = player.vortex_center() + player.aim_direction() * LOOK_AHEAD
 	var point: Vector3 = Vector3.INF
+	_note_the_view()
 	match mind.wish:
 		Wish.FOLLOW:
 			# It stays a moment on the side of the danger: there may be more.
@@ -660,13 +663,26 @@ func _is_beside() -> bool:
 ## spot: in the space of the player. As far that way as there is room.
 func _beside(spot: Vector3) -> Vector3:
 	var player: Player = session.player
-	var from: Vector3 = player.vortex_center()
+	# Over their head: with a wall at its side it stays there, and not in front of their back.
+	var from: Vector3 = player.global_position + Vector3.UP * OVER_HEAD
 	var turn: Basis = Basis(Vector3.UP, player.look_yaw)
 	if hud.goal.is_finite():
 		spot = mind.clear_of_goal(spot, (hud.goal - player.global_position) * turn)
-	spot = mind.clear_of_the_way(spot, (global_position - player.global_position) * turn)
+	spot = mind.clear_of_the_way(mind.in_view(spot), (global_position - player.global_position) * turn)
 	var to: Vector3 = player.global_position + turn * spot
 	return from.lerp(to, _free_part(from, to))
+
+
+## As the camera of the game is now, also while a scene has its own.
+func _note_the_view() -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var player: Player = session.player
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	var up: float = tan(deg_to_rad(CameraRig.vertical_fov(size, Settings.data.view_degrees)) / 2.0)
+	mind.see(minf(CameraRig.aim_origin(player).distance_to(camera.global_position), CameraRig.farthest(player.look_pitch)),
+			player.look_pitch, Vector2(up * size.x / maxf(size.y, 1.0), up))
 
 
 ## To a point, over the floor and in the space of the player.
@@ -687,7 +703,9 @@ func _free_part(from: Vector3, to: Vector3) -> float:
 ## A critically damped spring that goes along with the player.
 func _move(delta: float) -> void:
 	var move: Dictionary = rules.of(&"move")
-	var stiffness: float = move["hurry"] if mind.wish == Wish.WARN or mind.wish == Wish.HIDE else move["calm"]
+	# With a wall behind, the camera comes closer all at once.
+	var is_hurried: bool = mind.wish == Wish.WARN or mind.wish == Wish.HIDE or (_is_beside() and mind.eye < CLOSE_EYE)
+	var stiffness: float = move["hurry"] if is_hurried else move["calm"]
 	var turned: float = angle_difference(_yaw, session.player.look_yaw) / delta
 	_yaw = session.player.look_yaw
 	var carried: Vector3 = Vector3.ZERO
@@ -722,6 +740,7 @@ func _jump_back() -> void:
 	_lost = 0.0
 	_velocity = Vector3.ZERO
 	_yaw = session.player.look_yaw
+	_note_the_view()
 	global_position = session.player.global_position
 	_goal = _beside(mind.follow_spot())
 	global_position = _goal

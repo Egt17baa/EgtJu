@@ -2,7 +2,7 @@
 	"think": {"every": 0.5, "margin": 0.1},
 	"wish": {"follow": 0.3, "rest": 0.42, "investigate": 0.45, "fetch": 0.58, "show": 0.6, "warn": 0.7, "danger": 0.3, "hide": 0.8},
 	"move": {"calm": 5.5, "hurry": 10, "fastest": 11, "sharpest": 140, "far": 20, "lost": 1.2},
-	"aim": {"line": 1.1, "gap": 1.77, "slope": 0.2, "eye": 5.4, "goal": 0.77, "under": 1.0},
+	"aim": {"gap": 0.27, "least": 0.9, "goal": 0.77, "under": 1.0},
 	"shy": {"side": 1.85, "up": 2.4, "back": 0.6, "glance": 14},
 	"close": {"side": 1.25, "up": 1.95, "back": 0, "glance": 6},
 	"warn": {"lead": 0.9, "fear_lead": 1.1, "fear_at": 3, "kind": 0.4, "soon": 0.2, "now": 0.2, "fear": 0.2, "hold": 2.5, "rest": 4, "better": 0.15, "gap": 4, "again": 12, "side": 1.9, "up": 2.0},
