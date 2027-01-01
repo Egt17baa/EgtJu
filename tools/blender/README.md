@@ -54,8 +54,9 @@ are in each shader: see `plated.gdshaderinc`.
 
 ## The pieces of a room
 
-The reactor and the dock are not one model: they are pieces, modelled in metres, that the layout of the room places as many times as it
-needs (`kits.piece()`, in `tools/assetlib/reactor.py`), and its light is baked in their corners by `tools/import_assets.py`.
+The reactor, the dock, the hangar and the cargo deck are not one model: they are pieces, modelled in metres, that the layout of the room
+places as many times as it needs (`kits.piece()`, in `tools/assetlib/reactor.py`), and its light is baked in their corners by
+`tools/import_assets.py`.
 
 1. `things/SET.py` has `PIECES`, and a function for each one that returns a `Piece` of `room_model.py`. All of a set share their
    textures. Their triangles are those of the rough model: no melting, no levels of detail. `SEEN` says from where they are seen, if they
