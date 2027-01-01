@@ -28,6 +28,15 @@ var atascado := 0.0
 var _meta := 0.0
 var _mira := randf() * .15      ## Cada coche mira la calle por turnos.
 var claxon := AudioStreamPlayer3D.new()
+var deambula := false           ## Tráfico corriente: elige calle en cada cruce y respeta los semáforos.
+var nodo := Vector2i.ZERO
+var rumbo := Vector2i.ZERO
+var parada := Vector3.INF       ## Línea de detención del próximo cruce.
+var parada_nodo := Vector2i.ZERO
+var parada_eje := false
+var en_rojo := false            ## Espera un semáforo, o va en la cola de uno.
+var bloqueo := 0.0              ## Segundos sin poder avanzar por otra causa.
+var adelanta := 0.0
 
 
 static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) -> Coche:
@@ -103,6 +112,9 @@ func sirena(si: bool) -> void:
 
 func ocupar(j: Jugador) -> void:
 	conductor = j
+	collision_mask = 1 | 2 | 8
+	deambula = false
+	adelanta = 0.0
 	ruta.clear()
 	rapidez = 0.0
 	motor.play()
@@ -119,6 +131,7 @@ func ocupar(j: Jugador) -> void:
 
 func soltar() -> void:
 	conductor = null
+	collision_mask = 1 | 2
 	rapidez = 0.0
 	motor.stop()
 
@@ -173,16 +186,32 @@ func _hacia(p: Vector3) -> float:
 
 func _trafico(dt: float) -> float:
 	var p := ruta[i_ruta]
-	if global_position.distance_to(p) < 5.5:
+	if deambula:
+		var llega := (p - global_position).dot(-global_basis.z) < .6 if p == parada else global_position.distance_to(p) < 5.5
+		if llega:
+			if p == parada:
+				parada = Vector3.INF
+			ruta.pop_front()
+			if ruta.is_empty():
+				(nivel as Ciudad).tramo(self)
+			p = ruta[0]
+	elif global_position.distance_to(p) < 5.5:
 		i_ruta = (i_ruta + 1) % ruta.size()
 		p = ruta[i_ruta]
+	adelanta = maxf(adelanta - dt, 0.0)
+	if adelanta > 0.0 and deambula:      # rodea lo que le corta el paso por el carril contrario
+		p = global_position + Vector3(rumbo.x, 0, rumbo.y) * 7.0 if parada == Vector3.INF else p
+		p -= global_basis.x * 3.4
 	var g := _hacia(p)
 	_mira -= dt
 	if _mira <= 0.0:
 		_mira = .15
 		_meta = _velocidad_libre(g)
 	var meta := _meta
-	atascado = atascado + dt if meta == 0.0 else 0.0
+	atascado = atascado + dt if meta == 0.0 and not en_rojo else 0.0
+	bloqueo = bloqueo + dt if meta == 0.0 and not en_rojo else maxf(bloqueo - dt * 2.0, 0.0)
+	if bloqueo > 7.0 and adelanta <= 0.0 and deambula:
+		adelanta = 3.0
 	if atascado > 3.5:
 		atascado = randf_range(-6.0, 0.0)
 		claxon.pitch_scale = randf_range(.85, 1.15)
@@ -195,8 +224,18 @@ func _trafico(dt: float) -> float:
 ## A cuánto puede ir: despacio en las curvas y 0 si tiene algo delante.
 func _velocidad_libre(g: float) -> float:
 	var inv := global_transform.affine_inverse()
+	en_rojo = false
+	var tope := crucero
+	if deambula and parada != Vector3.INF:
+		var f := (nivel as Ciudad).fase(parada_nodo, parada_eje)
+		var falta := (parada - global_position).dot(-global_basis.z)
+		if f >= 10.0 and falta < 26.0 and (f >= 12.5 or falta > 6.0):
+			tope = 0.0 if falta < 1.0 else minf(crucero, sqrt(8.0 * falta))
+			en_rojo = tope == 0.0
+	var cerca := adelanta > 0.0
 	for o: Node3D in get_tree().get_nodes_in_group("coches"):
-		if o != self and global_position.distance_squared_to(o.global_position) < 76.0 and _delante(inv * o.global_position):
+		if o != self and global_position.distance_squared_to(o.global_position) < 76.0 and _delante(inv * o.global_position, cerca):
+			en_rojo = en_rojo or (o as Coche).en_rojo
 			return 0.0
 	if _delante(inv * nivel.jugador.global_position):
 		return 0.0
@@ -205,11 +244,13 @@ func _velocidad_libre(g: float) -> float:
 		for n: Node3D in get_tree().get_nodes_in_group("npcs"):
 			if global_position.distance_squared_to(n.global_position) < 60.0 and _delante(inv * n.global_position):
 				return 0.0
-	return minf(crucero, 8.5) * .6 if absf(g) > 0.6 else crucero
+	if cerca:
+		return 4.0
+	return minf(tope, 5.1) if absf(g) > 0.6 else tope
 
 
-func _delante(l: Vector3) -> bool:
-	return l.z < 0.0 and l.z > -8.5 and absf(l.x) < 1.6
+func _delante(l: Vector3, estrecho := false) -> bool:
+	return l.z < 0.0 and l.z > (-5.2 if estrecho else -8.5) and absf(l.x) < (1.1 if estrecho else 1.6)
 
 
 func _perseguir(dt: float) -> float:

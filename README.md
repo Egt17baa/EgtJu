@@ -3,7 +3,7 @@
 De día eres policía. De noche, asesino en serie. Que nadie una los dos turnos.
 
 Juego 3D en tercera persona para **Android 16 y 17** y **Windows**, hecho con Godot 4.8 y Blender 5.3.1.
-Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.4**.
+Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.5**.
 
 ## Controles
 
@@ -37,7 +37,7 @@ python herramientas/crear_texturas.py juego/texturas   # rehacer rótulos y nube
 
 Los recursos escaneados se rehacen con `importar_personas.py`, `hornear_escaneos.py`, `importar_escaneos.py`, `crear_coche.py` y `ajustar_importacion.py`; cada uno explica su uso en la cabecera y necesita las descargas originales.
 
-La calidad gráfica se cambia en Pausa → Gráficos. En Android la resolución 3D baja sola si no se llega a 60 FPS.
+La calidad gráfica se cambia en Ajustes, desde el menú o la pausa (bajos, medios, altos o ultra). En Android se eligen 60 o 120 FPS y la resolución 3D baja sola si no se llega.
 
 En Windows el juego usa el renderizador Forward+ (oclusión ambiental y reflejos); en Android, el móvil.
 
@@ -51,6 +51,6 @@ El diseño y las reglas están en [docs/diseno.md](docs/diseno.md).
 
 ## Voces
 
-Todos los diálogos están locutados con ElevenLabs; se apagan en Pausa → Voces. Para rehacerlas:
+Todos los diálogos están locutados con ElevenLabs; se apagan en Ajustes. Para rehacerlas:
 `python herramientas/guion_voces.py --lotes` saca el guion por personaje y `herramientas/procesar_voces.py` prepara los audios.
 Si cambias una frase, la prueba `reglas` avisa de que le falta la locución.

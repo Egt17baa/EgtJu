@@ -20,6 +20,7 @@ void fragment(){
 	c *= mix(0.80, 1.13, r1.r);
 	c = mix(c, c * vec3(0.55, 0.52, 0.48), smoothstep(0.62, 0.98, chorro) * (0.35 + 0.4 * r1.b));
 	c = mix(c, c * vec3(0.50, 0.47, 0.43), (1.0 - smoothstep(0.1, 2.3, w.y - r1.g * 1.6)) * 0.7);
+	c *= mix(0.60, 1.0, smoothstep(0.0, 0.8, w.y));        // luz que se pierde junto al suelo
 	float agua = mojado * smoothstep(0.25, 0.75, chorro * 0.6 + r1.b * 0.4 + 0.15);
 	ALBEDO = c * mix(1.0, 0.60, agua);
 	ROUGHNESS = mix(d.g, 0.38, agua * 0.8);

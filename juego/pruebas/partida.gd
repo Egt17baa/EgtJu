@@ -48,12 +48,12 @@ func _ready() -> void:
 		Juego.nueva()
 
 
-## servicios1 a servicios4 repasan entre todos los servicios de día y los expedientes de noche.
+## servicios1 a servicios5 repasan entre todos los servicios de día y los expedientes de noche.
 var hechos: Array[String] = []
 var modos_noche: Array[String] = []
 func _siguiente_servicio(f: String) -> void:
 	var todos := ["patrulla", "ladron", "testigos", "persecucion", "herido", "vigilancia", "atraco", "multas",
-			"escena", "negociacion", "accidente", "extraviado", "paquete", "proteccion"]
+			"escena", "negociacion", "accidente", "extraviado", "paquete", "proteccion", "alarma", "control", "convoy", "pelea", "paseo", "incendio"]
 	var k := hechos.size() + 4 * (int(modo.right(1)) - 1)
 	if (hechos.size() == 4 or k >= todos.size()) and f == "dia":
 		_fin(true, " ".join(hechos) + " | noches: " + " ".join(modos_noche))

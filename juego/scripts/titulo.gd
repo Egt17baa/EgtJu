@@ -1,60 +1,86 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 extends Ciudad
-## Menú principal sobre la ciudad de noche.
+## Portada: el protagonista bajo la lluvia. Cada relámpago enseña su otra cara.
 
 var cam := Camera3D.new()
 var t := 0.0
+var menu: Control
+var caras: Array[Figura] = []
+var _cara := 0
+var _antes := 0.0
+const SITIO := Vector3(-36.4, .07, 9.0)
 
 
 func _ready() -> void:
-	construir(true, "lluvia")
+	construir(true, "tormenta")
+	clima.fijo = true
+	for ropa in ["heroe", "asesino"]:
+		var f := Figura.new()
+		add_child(f)
+		f.vestir(ropa)
+		f.position = SITIO
+		f.rotation.y = PI + .25
+		f.visible = caras.is_empty()
+		caras.append(f)
+	for q: Array in [[Vector3(-1.6, 2.6, 1.6), Color(1, .72, .42), 3.2], [Vector3(1.5, 2.2, -1.6), Color(.45, .6, 1), 5.0]]:
+		var l := OmniLight3D.new()
+		l.position = SITIO + q[0]
+		l.light_color = q[1]
+		l.light_energy = q[2]
+		l.omni_range = 5.0
+		add_child(l)
 	add_child(cam)
-	cam.far = 400
-	cam.fov = 60
+	cam.far = 330
+	cam.fov = 42
 	cam.make_current()
+	if Clima.calidad() > 1:
+		var a := CameraAttributesPractical.new()
+		a.dof_blur_far_enabled = true
+		a.dof_blur_far_distance = 9.0
+		a.dof_blur_far_transition = 30.0
+		a.dof_blur_amount = .05
+		cam.attributes = a
+	var f2 := farolas.duplicate()
+	f2.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(SITIO) < b.distance_squared_to(SITIO))
 	for k in luces.size():
-		luces[k].global_position = farolas[(4 * 9 + 5) * 4 + k]
+		luces[k].global_position = f2[k]
 	_menu.call_deferred()
 
 
 func _process(dt: float) -> void:
 	super(dt)
-	t += dt * 0.03
-	cam.position = Vector3(28, 9.0 + sin(t * 2.0) * 2.0, 100 - fmod(t * 20.0, 90.0))
-	cam.look_at(Vector3(28 + sin(t) * 9.0, 13, cam.position.z - 40))
+	t += dt
+	cam.position = SITIO + Vector3(-.5 + sin(t * .13) * .12, 1.5 + sin(t * .19) * .04, 3.7)
+	cam.look_at(SITIO + Vector3(-1.15, 1.28, 0))
+	# el cambio ocurre en el fogonazo, cuando no se ve
+	if clima.destello > .45 and _antes <= .45:
+		_cara = 1 - _cara
+		for k in 2:
+			caras[k].visible = k == _cara
+	_antes = clima.destello
+	for f in caras:
+		if f.visible:
+			f.animar(dt, 0.0)
 
 
 func _menu() -> void:
 	if UI.automatico:
 		return
+	menu = preload("res://scripts/menu.gd").new()
+	UI.poner_portada(menu)
 	while true:
-		var hay := Juego.hay_partida()
-		var ops := ["Continuar", "Nueva partida", "Cómo se juega", "Créditos", "Salir"] if hay else ["Nueva partida", "Cómo se juega", "Créditos", "Salir"]
-		var r: String = ops[await UI.elegir("DOBLE TURNO", ops, "De día persigues criminales. De noche, eres uno.\nFicción para adultos. Contiene violencia.")]
-		match r:
-			"Continuar":
+		match await menu.hecho:
+			"continuar":
 				if Juego.continuar():
-					return
-			"Nueva partida":
-				if hay and await UI.elegir("Se borrará la partida guardada", ["Volver", "Empezar de cero"]) == 0:
-					continue
+					break
+				menu._botones()
+			"nueva":
 				Juego.nueva()
-				return
-			"Cómo se juega":
-				await UI.conversar([
-					["De día", "Elige un servicio: persecuciones, atracos, seguimientos, urgencias... Después, borra las pistas que dejaste anoche antes de que las encuentren tus compañeros. Que nadie te vea hacerlo."],
-					["De noche", "Elige objetivo, y lee su ficha: cada uno tiene rutina, escoltas o manías distintas. Acércate por la espalda. Luego deshazte del cuerpo en el puerto, la obra o el pinar, y vuelve a casa."],
-					["Vigilancia", "Los conos del suelo muestran lo que ven policías y cámaras. Agachado te ven desde menos lejos. Correr hace ruido."],
-					["Trucos", "Desde una cabina puedes dar un aviso falso y alejar a los policías. Y si la investigación aprieta, de vuelta a casa puedes colarte por detrás de la comisaría y hacer desaparecer pruebas."],
-					["Tres vidas", "Si te atrapan pierdes una, sea de día o de noche. Lo que descuides se acumula en la investigación policial."]])
-			"Créditos":
-				await UI.conversar([
-					["Doble Turno", "Software libre bajo licencia AGPL-3.0. Hecho con Godot y Blender.", []],
-					["Microsoft Rocketbox", "Personajes y movimientos adaptados. Copyright (c) 2020 Microsoft, licencia MIT.", []],
-					["Overcast y Godot-Experiments", "Charcos, salpicaduras y gotas en la cámara. Copyright (c) 2026 Alan Fischer y (c) 2026 PelvisBass, licencia MIT.", []],
-					["MIT", "Se permite usar, copiar, modificar, publicar, distribuir, sublicenciar y vender copias, siempre que se incluya este aviso. El software se entrega «tal cual», sin garantía de ningún tipo. Texto íntegro en creditos.txt.", []],
-					["Poly Haven", "Texturas, cielos, árboles, ventanas y mobiliario escaneados. Dominio público (CC0).", []],
-					["ElevenLabs", "Voces sintéticas y sonidos del tiempo generados con ElevenLabs. Ningún personaje imita a una persona real.", []]])
-			"Salir":
+				break
+			"salir":
 				get_tree().quit()
 				return
+	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu.process_mode = Node.PROCESS_MODE_DISABLED
+	for b: Button in menu.find_children("*", "Button", true, false):
+		b.disabled = true

@@ -34,6 +34,7 @@ uniform sampler2D marcos : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D relieve : hint_normal, filter_linear_mipmap;
 varying flat vec2 dato;
 varying flat float base;
+varying vec3 pw;
 float h(float x){ return fract(sin(x * 91.7) * 4375.85); }
 vec2 tam(int c){
 	if (c == 1) return vec2(1.12, 2.3);
@@ -45,6 +46,7 @@ vec2 tam(int c){
 }
 void vertex(){
 	dato = UV2;
+	pw = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	base = floor(dot(MODEL_MATRIX[3].xyz, vec3(1.37, 0.0, 2.91)));
 }
 void fragment(){
@@ -121,12 +123,26 @@ void fragment(){
 		dentro = mix(dentro, vec3(0.62, 0.56, 0.47) * calor * plie * (0.35 + 0.65 * (1.0 - UV.y)), tela * 0.92);
 		dentro = mix(dentro, vec3(0.5) * calor * (0.6 + 0.4 * step(0.25, fract(UV.y * 34.0))), pers * 0.9);
 	}
-	float lum = mix(0.10, enc * (tienda ? 1.7 : 0.55 + 0.75 * r2) + 0.012, noche);
+	float lum = mix(tienda ? 0.16 + 0.34 * enc : 0.10, enc * (tienda ? 1.7 : 0.55 + 0.75 * r2) + 0.012, noche);
 	ALBEDO = m.rgb * tinte * m.a;
+	float lejos = smoothstep(35.0, 130.0, -VERTEX.z);      // de lejos el relieve solo centellea
 	NORMAL_MAP = texture(relieve, a).rgb;
-	ROUGHNESS = mix(0.6, 0.04, vidrio);
-	SPECULAR = mix(0.4, 0.9, vidrio);
-	EMISSION = dentro * lum * vidrio;
+	NORMAL_MAP_DEPTH = 1.0 - lejos;
+	// la fachada de enfrente tapa el cielo en el reflejo
+	vec3 Q = reflect(R, N);
+	float qn = max(dot(Q, N), 0.04);
+	float alto = pw.y + Q.y / qn * 21.0;
+	float largo = dot(pw, der) + dot(Q, der) / qn * 21.0;
+	float casa = floor(largo / 15.0) + floor(dot(pw, N) / 28.0) * 7.0;
+	float cima = 13.0 + 24.0 * h(casa);
+	float tapa = smoothstep(cima + 0.8, cima - 0.8, alto);
+	vec3 pared2 = mix(vec3(0.34, 0.25, 0.19), vec3(0.40, 0.38, 0.35), h(casa + 4.0)) * mix(0.55, 1.0, clamp(alto / cima, 0.0, 1.0));
+	vec2 hv = abs(fract(vec2(largo / 3.0, alto / 3.4)) - 0.5);
+	pared2 *= mix(1.0, 0.28, step(hv.x, 0.24) * step(hv.y, 0.30) * (1.0 - lejos));
+	float fres = 0.11 + 0.89 * pow(1.0 - clamp(dot(-R, N), 0.0, 1.0), 5.0);
+	ROUGHNESS = mix(0.6, 0.04 + 0.12 * lejos, vidrio);
+	SPECULAR = mix(0.4, mix(0.9, 0.12, tapa), vidrio);
+	EMISSION = (dentro * lum * (1.0 - fres * 0.8) + pared2 * tapa * fres * 0.62 * (1.0 - noche)) * vidrio;
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = s
@@ -398,7 +414,7 @@ static func brillo(c: Color, fuerza := 1.0, alfa := 1.0) -> StandardMaterial3D:
 
 
 ## Reparte las copias en trozos grandes para que la GPU descarte lo que no se ve.
-static func repetir_trozos(padre: Node3D, nombre: String, sitios: Array[Transform3D], lado := 168.0) -> void:
+static func repetir_trozos(padre: Node3D, nombre: String, sitios: Array[Transform3D], lado := 168.0, alcance := 0.0) -> void:
 	var g := {}
 	for s in sitios:
 		var k := Vector2i(floori((s.origin.x + 252.0) / lado), floori((s.origin.z + 252.0) / lado))
@@ -406,7 +422,7 @@ static func repetir_trozos(padre: Node3D, nombre: String, sitios: Array[Transfor
 			g[k] = [] as Array[Transform3D]
 		g[k].append(s)
 	for k in g:
-		repetir(padre, nombre, g[k])
+		repetir(padre, nombre, g[k], [] as Array[Color], "", alcance)
 
 
 static func modelo(nombre: String, colores := {}) -> Node3D:
@@ -460,6 +476,27 @@ static func multiplicar(padre: Node3D, malla: Mesh, sitios: Array[Transform3D], 
 	mi.multimesh = mm
 	padre.add_child(mi)
 	return mi
+
+
+## Planta de jardinera: ramilletes cruzados con el mismo follaje que los árboles.
+static func mata() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for k in 9:
+		var g := r.randf() * PI
+		var o := Vector3(r.randf_range(-.46, .46), .62, r.randf_range(-.07, .07))
+		var u := Vector3(cos(g), 0, sin(g)) * r.randf_range(.26, .36)
+		var h := r.randf_range(.5, .72)
+		for v: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_uv(Vector2(.5 + v.x * .5, v.y * .5))
+			st.set_normal(Vector3(u.x * (v.x - .5), .7, u.z * (v.x - .5)).normalized())
+			var s := lerpf(.95, .5, v.y)
+			st.set_color(Color(s, s, s))
+			st.add_vertex(o + u * (v.x * 2.0 - 1.0) + Vector3(0, (.5 - v.y) * h, 0))
+	st.set_material(material("follaje", null))
+	return st.commit()
 
 
 ## Enciende o apaga ventanas, farolas y faros.

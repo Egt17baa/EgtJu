@@ -84,6 +84,7 @@ Origen: <https://polyhaven.com>. Dominio público; el crédito no es obligatorio
 - **Texturas:** asphalt_04, concrete_pavement, red_brick_03, factory_brick, painted_plaster_wall, concrete_wall_008, leafy_grass, brown_mud_02, bark_brown_02, clay_roof_tiles_02, wood_planks, box_profile_metal_sheet, concrete_floor_worn_001, road_damaged_clean (Dimitrios Savva).
 - **Cielos:** kloofendal_48d_partly_cloudy_puresky, qwantani_night_puresky, qwantani_sunset_puresky, overcast_soil (Sergej Majboroda).
 - **Modelos reducidos u horneados:** modular_urban_apartments_facade, tree_small_02 (Rico Cilliers), covered_car (ruedas incluidas), fire_hydrant, metal_trash_can, utility_box_02, trashbag, water_manhole_cover.
+- **Mobiliario de la calle:** banco de madera, terraza de bar, jardinera, barrera, pizarra, cajas de cartón y de fruta (Kirill Sannikov, James Ray Cock, Amal Kumar, ParzivalCG, Rahul Chaudhary y Fabi_G).
 
 ## Voces y sonidos
 

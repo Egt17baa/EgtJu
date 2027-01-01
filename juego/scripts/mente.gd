@@ -21,6 +21,9 @@ var saludo := 0.0
 var colgar: Punto
 var callado := false           ## Le obligaron a colgar: ya no llamará a nadie.
 var _vistos := {}              ## Cuerpos de los que ya sabe.
+var replica := 0.0             ## Cuándo le toca contestar en una charla.
+var recuerdo := {}             ## Lo que ha vivido contigo: si habéis hablado, de qué, si le has empujado.
+var charla: Punto
 
 
 func _init(npc: Npc, semilla: int) -> void:
@@ -28,6 +31,11 @@ func _init(npc: Npc, semilla: int) -> void:
 	caracter = CARACTERES[semilla % CARACTERES.size()]
 	con_paraguas = semilla % 5 < 2
 	prox = 4.0 + fposmod(semilla * 3.7, 16.0)
+	charla = Punto.crear("Hablar", 2.0, 0.0, Color.TRANSPARENT)
+	charla.prioridad = -1
+	charla.condicion = func() -> bool: return Vecinos.disponible(n)
+	charla.usado.connect(func() -> void: Vecinos.hablar(n))
+	n.add_child(charla)
 
 
 ## Está en algo que no debe interrumpirse (ni recolocarlo lejos de la vista).
@@ -40,6 +48,7 @@ func renovar() -> void:
 	olvidar()
 	callado = false
 	_vistos.clear()
+	recuerdo.clear()
 	n.fuera_de_ruta = false
 
 
@@ -99,6 +108,10 @@ func paso(dt: float, jug: Jugador, d: float) -> bool:
 				olvidar()
 			else:
 				n.mirar_a(otro.global_position, dt)
+				if replica > 0.0:
+					replica -= dt
+					if replica <= 0.0:
+						n.gritar("replica", true)
 				if n.global_position.distance_to(otro.global_position) > 1.15:
 					n._hacia(otro.global_position, 1.2, dt)
 		"refugio":
@@ -108,6 +121,29 @@ func paso(dt: float, jug: Jugador, d: float) -> bool:
 				n.mirar_a(sitio + foco, dt)
 			if c == null or not c.lloviendo():
 				que = ""
+		"esperar":
+			if n.global_position.distance_to(sitio) > .4:
+				n._hacia(sitio, n.vel, dt)
+			else:
+				n.mirar_a(foco, dt)
+				var f := (n.nivel as Ciudad).fase(_cruce, _eje_x)
+				if f > 13.0 and f < 17.5:
+					que = "cruzar"
+					t = 20.0
+			if t <= 0.0:
+				que = ""
+		"cruzar":
+			if n._hacia(foco, maxf(n.vel, 1.6), dt) or t <= 0.0:
+				que = ""
+				var r := (n.nivel as Ciudad).acera(Ciudad.manzana(foco), randf_range(18.4, 20.0))
+				if randf() < .5:
+					r.reverse()
+				var mejor := 0
+				for k in 4:
+					if r[k].distance_squared_to(foco) < r[mejor].distance_squared_to(foco):
+						mejor = k
+				n.ruta = r
+				n.i_ruta = mejor
 		"mirar", "movil":
 			n.mirar_a(foco, dt)
 			n.figura.telefono = que == "movil"
@@ -147,6 +183,7 @@ func _costumbre(c: Clima) -> void:
 				o.mente.otro = n
 				o.mente.t = t
 				n.gritar("charla")
+				o.mente.replica = 3.8
 				return
 	if r < .7:
 		que = "movil"
@@ -156,6 +193,41 @@ func _costumbre(c: Clima) -> void:
 		que = "mirar"          # un escaparate
 		t = randf_range(3.0, 7.0)
 		foco = Ciudad.centro(Ciudad.manzana(p))
+
+
+var _cruce := Vector2i.ZERO
+var _eje_x := false
+
+
+## Al llegar a una esquina a veces cruza a la manzana de enfrente, con su semáforo.
+func esquina() -> void:
+	if randf() > .4 or not n.nivel is Ciudad:
+		return
+	var b := Ciudad.manzana(n.global_position)
+	var c := Ciudad.centro(b)
+	var s := Vector2i(1 if n.global_position.x > c.x else -1, 1 if n.global_position.z > c.z else -1)
+	_eje_x = randf() < .5         # ¿la calle que cruza va de este a oeste?
+	var v := Vector2i(0, s.y) if _eje_x else Vector2i(s.x, 0)
+	var a := b + v
+	if a.x < 0 or a.y < 0 or a.x >= Ciudad.N or a.y >= Ciudad.N:
+		return
+	_cruce = Vector2i(b.x + (1 if s.x > 0 else 0), b.y + (1 if s.y > 0 else 0))
+	sitio = c + (Vector3(s.x * 19.9, 0, s.y * 21.5) if _eje_x else Vector3(s.x * 21.5, 0, s.y * 19.9))
+	foco = c + (Vector3(s.x * 19.9, 0, s.y * 34.6) if _eje_x else Vector3(s.x * 34.6, 0, s.y * 19.9))
+	que = "esperar"
+	t = 32.0
+
+
+func empujado(jug: Jugador) -> void:
+	if ocupado() or recuerdo.get("empujado") or n.muerto:
+		return
+	if que == "charla":
+		olvidar()
+	recuerdo["empujado"] = true
+	que = "mirar"
+	t = 2.0
+	foco = jug.global_position
+	n.gritar("empujon", true)
 
 
 func _percibir(jug: Jugador, d: float) -> void:
@@ -222,7 +294,8 @@ func percibe(tipo: String, pos: Vector3) -> void:
 
 func _llamar() -> void:
 	que = "llamar"
-	t = LLAMADA[caracter]
+	# en los barrios donde se fían de ti dudan más antes de llamar
+	t = LLAMADA[caracter] * (1.0 + .15 * int(Juego.confianza.get(Ciudad.barrio(n.global_position), 0)))
 	n.figura.telefono = true
 	n.gritar("telefono", true)
 	colgar = Punto.crear("Obligarle a colgar", 2.4, .8, Color.TRANSPARENT)

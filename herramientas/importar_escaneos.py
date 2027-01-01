@@ -6,9 +6,10 @@ Uso: python importar_escaneos.py <descargas> <horneado> juego [texturas|atlas|ob
 import sys, os, glob, json, math, shutil
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-PH, HOR, J = sys.argv[1:4]; QUE = sys.argv[4:] or ["texturas", "atlas", "follaje", "clima", "objetos", "cielos"]
+PH, HOR, J = sys.argv[1:4]; QUE = [q for q in sys.argv[4:] if "=" not in q] or ["texturas", "atlas", "follaje", "clima", "objetos", "cielos"]
 T = J + "/texturas"
 # nombre en el juego: (Poly Haven, metros que cubre)
+DOS_K = ("asfalto", "losa", "ladrillo", "ladrillo2", "revoco", "hormigon", "asfalto2")     # lo que se ve de cerca, a 2048
 FOTOS = {"asfalto": ("asphalt_04", 4.04), "losa": ("concrete_pavement", 1.8), "ladrillo": ("red_brick_03", 1.0), "ladrillo2": ("factory_brick", 1.5), "revoco": ("painted_plaster_wall", 2.0), "hormigon": ("concrete_wall_008", 2.71),
          "hierba": ("leafy_grass", 2.0), "tierra": ("brown_mud_02", 1.3), "corteza": ("bark_brown_02", 1.0), "teja": ("clay_roof_tiles_02", 2.5), "madera": ("wood_planks", 1.5), "chapa": ("box_profile_metal_sheet", 2.0), "azotea": ("concrete_floor_worn_001", 3.0)}
 
@@ -16,8 +17,9 @@ FOTOS = {"asfalto": ("asphalt_04", 4.04), "losa": ("concrete_pavement", 1.8), "l
 def texturas():
     medias = {}
     for n, (p, m) in FOTOS.items():
-        a = Image.open(f"{PH}/{p}/Diffuse.jpg").convert("RGB"); a.save(f"{T}/{n}_c.jpg", quality=90)
-        Image.open(f"{PH}/{p}/nor_gl.jpg").convert("RGB").save(f"{T}/{n}_n.jpg", quality=92)
+        fuente = f"{PH}/../2k/{p}" if n in DOS_K else f"{PH}/{p}"
+        a = Image.open(f"{fuente}/Diffuse.jpg").convert("RGB"); a.save(f"{T}/{n}_c.jpg", quality=90)
+        Image.open(f"{fuente}/nor_gl.jpg").convert("RGB").save(f"{T}/{n}_n.jpg", quality=92)
         r = Image.open(f"{PH}/{p}/Rough.jpg").convert("L").resize((512, 512)); f = f"{PH}/{p}/AO.jpg"
         ao = Image.open(f).convert("L").resize((512, 512)) if os.path.exists(f) else Image.new("L", (512, 512), 255)
         Image.merge("RGB", (ao, r, Image.new("L", (512, 512), 0))).save(f"{T}/{n}_r.jpg", quality=90)
@@ -66,15 +68,19 @@ def follaje():
 def clima():
     """Cielo cubierto, calzada agrietada y corteza del árbol, tal como vienen."""
     shutil.copy(f"{PH}/overcast_soil/overcast_soil.hdr", f"{T}/cielo_nublado.hdr")
-    for a, b in (("Diffuse", "c"), ("nor_gl", "n")): shutil.copy(f"{PH}/road_damaged_clean/{a}.jpg", f"{T}/asfalto2_{b}.jpg")
+    for a, b in (("Diffuse", "c"), ("nor_gl", "n")): shutil.copy(f"{PH}/../2k/road_damaged_clean/{a}.jpg", f"{T}/asfalto2_{b}.jpg")
     for a, b in (("diff", "c"), ("nor_gl", "n")): shutil.copy(f"{PH}/tree_small_02/textures/tree_small_02_{a}_1k.jpg", f"{T}/tronco_{b}.jpg")
 
 
-OBJ = {"hidrante": ("fire_hydrant", 1400), "papelera": ("metal_trash_can", 900), "armario": ("utility_box_02", 700), "basura": ("trashbag", 500), "alcantarilla": ("water_manhole_cover", 300)}
+OBJ = {"hidrante": ("fire_hydrant", 1400), "papelera": ("metal_trash_can", 900), "armario": ("utility_box_02", 700), "basura": ("trashbag", 500), "alcantarilla": ("water_manhole_cover", 300),
+       "banco": ("painted_wooden_bench", 630), "terraza": ("outdoor_table_chair_set_01", 3600), "jardinera": ("planter_box_02", 1400), "barrera": ("concrete_road_barrier_02", 900), "pizarra": ("standing_chalkboard_01", 1200),
+       "carton": ("cardboard_box_01", 700), "fruta": ("plastic_crate_02", 1200)}
+SOLO = sys.argv[5].split("=")[1].split(",") if len(sys.argv) > 5 and sys.argv[5].startswith("solo=") else None
 def objetos():
     import bpy
     from mathutils import Matrix
     for n, (p, caras) in OBJ.items():
+        if SOLO and n not in SOLO: continue
         bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f"{PH}/{p}/{p}.gltf")
         o = [x for x in bpy.data.objects if x.type == "MESH"]; print(p, [(x.name, len(x.data.polygons), [round(v, 2) for v in x.dimensions]) for x in o], [m.name for m in bpy.data.materials])
         if n in ("papelera", "hidrante"): o = o[:1] if n == "hidrante" else [max(o, key=lambda x: x.dimensions.z)]

@@ -85,8 +85,8 @@ func _nivel(f: String, c: String) -> void:
 			await _foto(c + "/%s%s_%s_2.png" % [f, caso, tiempo])
 		return
 	if n is Ciudad:
-		j.global_position = Ciudad.centro(Vector2i(3, 4)) + Vector3(28, 0, 10) if f != "noche" else n.objetivo_npc.global_position - n.objetivo_npc.frente() * 5.0
-		j.guinada = -0.5 if f != "noche" else n.objetivo_npc.rotation.y
+		j.global_position = Ciudad.centro(Vector2i(3, 4)) + Vector3(19.3, 0, 15) if f != "noche" else n.objetivo_npc.global_position - n.objetivo_npc.frente() * 5.0
+		j.guinada = .22 if f != "noche" else n.objetivo_npc.rotation.y
 		await _espera(20)
 		await _foto(c + "/%s_%s_2.png" % [f, tiempo])
 		if OS.has_environment("SOLO2"):

@@ -15,6 +15,10 @@ const EXPEDIENTES := [
 	["Víctor Aranda", "IMPUNE", "Dueño de una empresa de seguridad. Sus hombres apalean a quien no paga.", "disfraz"],
 	["Rubén Cano", "PERSONAL", "Testigo falso. Juró ante el juez que tu hermana cruzó en rojo.", "chofer"],
 	["Julio Rey", "IMPUNE", "Estafó a cuatrocientos jubilados. Su socio le cubre siempre las espaldas.", "pareja"],
+	["Simón Vera", "IMPUNE", "Mata copiando tus métodos. Los periódicos ya no distinguen sus víctimas de las tuyas.", "imitador"],
+	["Gonzalo Paz", "IMPUNE", "Cirujano. Vendía los puestos de la lista de espera. Once personas murieron esperando.", "senuelo"],
+	["Laura Cifuentes", "PERSONAL", "Perito. Cambió la tasa de alcohol de Lobo en el informe. Esta noche se va del país.", "huida"],
+	["Consejero Ibarra", "PERSONAL", "Ordenó perder la prueba que condenaba a Lobo. Guarda copia de todo, por si acaso.", "papeles"],
 ]
 const PISTAS_MODO := {
 	"calle": "Rutina: pasea solo por su manzana.", "escolta": "Protección: lleva dos escoltas.", "trato": "Cita: cierra tratos en el parque, a oscuras.",
@@ -22,12 +26,15 @@ const PISTAS_MODO := {
 	"puerto": "Fortaleza: el puerto, con guardias y cámaras.", "paranoico": "Paranoico: se gira a menudo y ve más que nadie.",
 	"apagon": "Obra iluminada: focos, cámaras y guardias. Todo cuelga de un solo cuadro eléctrico.", "disfraz": "Escoltas de uniforme: no se conocen todos entre sí. Quítale el suyo al que va solo.",
 	"chofer": "Al volante: no se baja nunca. Un golpe por detrás le hará bajar a mirar.", "pareja": "Dos socios: se vigilan la espalda, pero uno sale a fumar cada poco.",
+	"imitador": "De caza: sigue a una mujer. Llega a él antes de que él llegue a ella.", "senuelo": "Trampa: un agente se hace pasar por él. El falso se lleva la mano al oído.",
+	"huida": "Contrarreloj: va a pie hacia un coche. Si llega, tendrás que sacarla de la carretera.", "papeles": "Sin rostro: nadie sabe qué aspecto tiene. Su agenda está en un coche vigilado.",
 }
 const EQUIPO := [["Ropa oscura (50 €): te ven desde menos lejos", 50, "ropa"], ["Inhibidor (60 €): las cámaras alcanzan menos", 60, "inhibidor"], ["Material de limpieza (40 €): sin restos", 40, "limpieza"]]
 
 var objetivo_npc: Npc
 var nombre := ""
 var modo := "calle"
+var i_exp := 0
 var muerto := false
 var resuelto := false
 var encerrado := false
@@ -85,11 +92,12 @@ func _caza() -> void:
 
 
 func _ficha(i: int) -> String:
-	return "%s · %s\n%s\n%s" % [EXPEDIENTES[i][0], EXPEDIENTES[i][1], EXPEDIENTES[i][2], PISTAS_MODO[EXPEDIENTES[i][3]]]
+	return "%s · %s\n%s\n%s" % [EXPEDIENTES[i][0], EXPEDIENTES[i][1], EXPEDIENTES[i][2], PISTAS_MODO[EXPEDIENTES[i][3]] + ("\nSOPLO: sabes por dónde se mueve. Menos vigilancia." if i in Juego.soplos else "")]
 
 
 func _desplegar(i: int) -> void:
 	modo = EXPEDIENTES[i][3]
+	i_exp = i
 	var m := manzana_a(frente_casa(), 2, 4)
 	var r := acera(m)
 	if modo == "trato":
@@ -118,7 +126,8 @@ func _desplegar(i: int) -> void:
 	objetivo_npc.add_child(q)
 	q.usado.connect(_matar.bind(q))
 	# policía: más agentes, con mejor vista, cada noche
-	var total := 4 + Juego.dia * 2
+	var total := 4 + Juego.dia * 2 - (2 if i in Juego.soplos else 0)
+	_repetido()
 	for k in total:
 		var b := m if k < 1 + Juego.dia / 3 else Vector2i(clampi(m.x + azar.randi_range(-2, 2), 0, 8), clampi(m.y + azar.randi_range(-2, 2), 0, 8))
 		var n := patrulla(b, k * 3 + 2)
@@ -132,6 +141,20 @@ func _desplegar(i: int) -> void:
 	if objetivo == null:
 		fijar_objetivo("Sigue a %s sin que te vean" % nombre, objetivo_npc)
 	UI.aviso("Lo encontrarás en " + barrio(objetivo_npc.global_position))
+
+
+## La policía aprende: si repites sitio para los cuerpos, allí te espera gente.
+func _repetido() -> void:
+	var k := Juego.costumbre()
+	if k == "":
+		return
+	var c := centro({"puerto": PUERTO, "pinar": BOSQUE, "obra": OBRA}[k])
+	for i in 2:
+		var g := Npc.crear(self, "policia", c + Vector3(-9 + i * 18, 0, -19.5), 640 + i * 2)
+		g.ruta = [g.position, c + Vector3(9 - i * 18, 0, 19.5)] as Array[Vector3]
+		g.pausa_ruta = 4.0
+		g.vigilar(12.0 + Juego.dia * .5, .6, 1.0)
+	UI.aviso("Han visto el patrón: esta noche vigilan %s. Cambia de sitio." % {"puerto": "el puerto", "pinar": "el pinar", "obra": "la obra"}[k])
 
 
 func _escolta(pos: Vector3, ruta: Array[Vector3], sem: int) -> Npc:
@@ -192,6 +215,14 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 			_al_volante(m)
 		"pareja":
 			_socios(r)
+		"imitador":
+			_tras_ella(r)
+		"senuelo":
+			_doble(m, r, i_exp)
+		"huida":
+			_se_escapa(m)
+		"papeles":
+			_agenda(c)
 		"sabotaje":
 			for o: Coche in get_tree().get_nodes_in_group("coches"):
 				if o.ruta.is_empty() and not o.is_in_group("mio") and o.global_position.distance_to(c + Vector3(23, 0, 3)) < 6.0:
@@ -312,7 +343,7 @@ func _al_volante(m: Vector2i) -> void:
 	var r := calzada(m)
 	for o: Coche in trafico:
 		if o.global_position.distance_to(r[0]) < 12.0:
-			_recolocar_coche(o)
+			_recolocar_coche(o, 30.0)
 	var car := Coche.crear(self, r[0], 0, 0)
 	car.ruta = r
 	car.i_ruta = 1
@@ -349,6 +380,113 @@ func _al_volante(m: Vector2i) -> void:
 	suceso("choque", p, 30.0)
 	UI.aviso("Se ha bajado a mirar el golpe. Sal del coche y acércate por detrás.")
 	fijar_objetivo("Ahora: %s está fuera del coche" % nombre, objetivo_npc)
+
+
+## El imitador acecha a una mujer: hay que alcanzarlo antes de que la alcance.
+func _tras_ella(r: Array[Vector3]) -> void:
+	var ella := Npc.crear(self, "civil", r[1], 1)
+	ella.ruta = r
+	ella.i_ruta = 2
+	ella.vel = 1.25
+	objetivo_npc.ruta.clear()
+	objetivo_npc.seguir_a = ella
+	objetivo_npc.seguir_vel = 1.5
+	objetivo_npc.seguir_dist = .9
+	objetivo_npc.alcance = 6.0
+	fijar_objetivo("Detén a %s antes de que la alcance" % nombre, objetivo_npc)
+	var sigue := true
+	while sigue and not terminado:
+		await tick
+		if not is_instance_valid(ella) or not is_instance_valid(objetivo_npc):
+			return
+		if muerto:
+			Juego.fiarse(barrio(ella.global_position), 2)
+			ella.huye = true
+			UI.aviso("Ella corre sin mirar atrás. No te ha visto la cara. Está viva.")
+			return
+		sigue = not objetivo_npc.huye and ella.global_position.distance_to(objetivo_npc.global_position) > 1.7
+	if terminado:
+		return
+	ella.gritar("susto", true)
+	ella.huye = true
+	objetivo_npc.seguir_a = null
+	objetivo_npc.ruta = r
+	objetivo_npc.vel = 1.9
+	dar_alarma(ella.global_position, 80.0, 5)
+	UI.aviso("Ella ha gritado y se ha soltado. La policía viene hacia aquí.", true)
+
+
+## Dos hombres iguales. Uno es policía.
+func _doble(m: Vector2i, r: Array[Vector3], i: int) -> void:
+	var d := Npc.crear(self, "traje", r[2], 300 + i)
+	d.ruta = r
+	d.i_ruta = 3
+	d.vel = objetivo_npc.vel
+	d.pausa_ruta = objetivo_npc.pausa_ruta
+	d.policial = true
+	d.vigilar(8.0, .75, .75)
+	var q := Punto.crear("Atacar por la espalda", 1.9, 0.0, Color.TRANSPARENT)
+	q.ilegal = true
+	d.add_child(q)
+	q.condicion = func() -> bool: return not muerto and d.frente().dot((jugador.global_position - d.global_position).normalized()) < .25
+	q.usado.connect(func() -> void:
+		q.queue_free()
+		UI.aviso("¡Era el señuelo! Toda la calle era una trampa.", true)
+		dar_alarma(d.global_position, 120.0, 8)
+		alertado(d))
+	fijar_objetivo("Hay dos iguales: descubre cuál es %s" % nombre, objetivo_npc if UI.automatico else centro(m))
+	var t := 6.0
+	while is_instance_valid(d) and not muerto and not terminado:
+		await tick
+		if Juego.bloqueado or not is_instance_valid(d):
+			continue
+		t -= get_process_delta_time()
+		if t <= 0.0:
+			d.figura.telefono = not d.figura.telefono
+			t = 2.6 if d.figura.telefono else azar.randf_range(5.0, 9.0)
+
+
+## Camina deprisa hacia un coche lejano. Si llega, la caza sigue sobre ruedas.
+func _se_escapa(m: Vector2i) -> void:
+	var b := manzana_a(centro(m), 2, 3)
+	var meta := acera(b)[azar.randi() % 4]
+	objetivo_npc.ruta = [meta] as Array[Vector3]
+	objetivo_npc.i_ruta = 0
+	objetivo_npc.vel = 1.9
+	objetivo_npc.pausa_ruta = 99.0
+	fijar_objetivo("Alcanza a %s antes de que llegue a su coche" % nombre, objetivo_npc)
+	while is_instance_valid(objetivo_npc) and not muerto and not terminado and not objetivo_npc.huye:
+		await tick
+		if not is_instance_valid(objetivo_npc) or muerto:
+			return
+		var falta := objetivo_npc.global_position.distance_to(meta)
+		if objetivo == objetivo_npc:
+			UI.objetivo("Alcanza a %s: le quedan %d m hasta su coche" % [nombre, int(falta)])
+		if falta < 2.5:
+			UI.aviso("Ha llegado al coche. Busca otro y sácala de la carretera.", true)
+			_al_volante(b)
+			return
+
+
+## Sin la agenda no se sabe quién es: no hay marca ni se le puede atacar.
+func _agenda(c: Vector3) -> void:
+	encerrado = true
+	for o: Coche in get_tree().get_nodes_in_group("coches"):
+		if o.ruta.is_empty() and not o.is_in_group("mio") and o.global_position.distance_to(c + Vector3(-23, 0, 4)) < 7.0:
+			o.queue_free()
+	var car := Coche.crear(self, c + Vector3(-23, 0, 4), PI, 0)
+	_escolta(c + Vector3(-19.6, 0, -6), [c + Vector3(-19.6, 0, -6), c + Vector3(-19.6, 0, 14)] as Array[Vector3], 560).pausa_ruta = 4.5
+	var q := Punto.crear("Forzar la guantera", 3.2, 3.0, Color(1, .3, .2))
+	q.ilegal = true
+	car.add_child(q)
+	fijar_objetivo("Roba la agenda del coche vigilado", car)
+	q.usado.connect(func() -> void:
+		q.queue_free()
+		encerrado = false
+		if muerto:
+			return
+		UI.decir("Tú", "(Aquí está todo. Mi hermana ocupa media línea: «Asunto resuelto». Y su foto. Ya sé qué cara tienes.)")
+		fijar_objetivo("Ya sabes quién es: ve a por %s" % nombre, objetivo_npc))
 
 
 ## El socio camina a su lado mirando atrás; cada poco se aparta a fumar.
@@ -504,12 +642,12 @@ func _matar(q: Punto) -> void:
 
 
 func _ir_a_verter() -> void:
-	for s in ([] if not vertederos.is_empty() else [[PUERTO, Vector3(0, 0, 0), "Hundirlo en el puerto"], [BOSQUE, Vector3(0, 0, 0), "Enterrarlo en el pinar"], [OBRA, Vector3(0, 0, 0), "Ocultarlo en la obra"]]):
+	for s in ([] if not vertederos.is_empty() else [[PUERTO, Vector3(0, 0, 0), "Hundirlo en el puerto", "puerto"], [BOSQUE, Vector3(0, 0, 0), "Enterrarlo en el pinar", "pinar"], [OBRA, Vector3(0, 0, 0), "Ocultarlo en la obra", "obra"]]):
 		var q := poner_punto(Punto.crear(s[2], 6.0, 2.5), centro(s[0]) + s[1])
 		q.ilegal = true
 		q.en_coche = true
 		q.condicion = _tiene_cuerpo.bind(q)
-		q.usado.connect(_verter)
+		q.usado.connect(_verter.bind(s[3]))
 		vertederos.append(q)
 	var cerca := vertederos[0]
 	for q in vertederos:
@@ -533,8 +671,9 @@ func _tiene_cuerpo(q: Punto) -> bool:
 	return false
 
 
-func _verter() -> void:
+func _verter(donde: String) -> void:
 	resuelto = true
+	Juego.habitos[donde] = int(Juego.habitos.get(donde, 0)) + 1
 	jugador.quitar_carga()
 	for c: Coche in get_tree().get_nodes_in_group("coches"):
 		c.cuerpo = null

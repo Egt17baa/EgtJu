@@ -38,6 +38,12 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Desorientado | Encontrar a un anciano preguntando y llevarlo a casa a su paso |
 | Mochila | Desalojar a los curiosos a contrarreloj |
 | Protección | Escoltar a pie a un testigo y reducir a quien vaya a por él |
+| Alarma | Leer el rastro y registrar el callejón correcto; si fallas, echa a correr |
+| Control | Escuchar a tres conductores y decidir a quién registrar |
+| Convoy | Escoltar un furgón en coche y cortar el paso a quien lo ataca |
+| Riña | Separar a dos hombres preguntando lo que nadie ha preguntado |
+| Ronda a pie | Hablar con tres vecinos de verdad |
+| Humo | Avisar puerta por puerta antes de que se llene de humo |
 
 **De noche** la ficha del objetivo avisa de cómo se protege:
 
@@ -54,6 +60,10 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Escolta de uniforme | Quitarle el uniforme al guardia aislado y pasar por uno de ellos, caminando |
 | Al volante | Embestir su coche para que se baje |
 | Dos socios | Esperar a que el que le cubre la espalda se aparte a fumar |
+| Imitador | Alcanzarlo antes de que él alcance a una mujer |
+| Señuelo | Distinguir al objetivo del policía que se hace pasar por él |
+| Huida | Alcanzarla antes de que llegue a su coche; si llega, seguirla por carretera |
+| Sin rostro | Robar su agenda de un coche vigilado para saber quién es |
 
 Dos recursos para todas: el **aviso falso** desde una cabina, que aleja a los policías cercanos, y la **sala de pruebas** de la comisaría, un robo opcional que quita 15 puntos a la investigación.
 
@@ -69,10 +79,14 @@ La lluvia moja el suelo y forma charcos, la niebla y el agua acortan la vista de
 ## Inteligencia de los personajes
 
 - **Peatones** (`mente.gd`): cada uno es miedoso, curioso, valiente o despistado. Charlan, miran escaparates o el móvil, abren el paraguas o se refugian.
+- **Vecinos** (`vecinos.gd`): de día se puede hablar con cualquiera. Opinan sobre la justicia, recuerdan si les has empujado y se fían más o menos de ti según el barrio.
+  Un barrio que se fía da soplos (menos vigilancia esa noche), entrega grabaciones y tarda más en llamar a la policía. Defender al asesino levanta sospechas.
+- **Calle:** cruzan por los pasos de cebra con su semáforo, se esquivan entre ellos, te siguen con la mirada y se quejan si los atropellas corriendo.
 - **Testigos:** quien ve un ataque, un cuerpo o algo ilegal huye y llama a la policía. Hasta que termina la llamada se le puede obligar a colgar.
 - **Policía de noche** (`nivel.gd`): se reparten el trabajo. Uno persigue y los demás cortan el paso; si te pierden, registran la zona; si encuentran un cuerpo, dan la alarma.
+- **Patrón:** si repites sitio para los cuerpos, la policía lo nota y lo vigila la noche siguiente.
 - **Objetivos:** si oyen pasos detrás demasiado rato, se dan la vuelta.
-- **Tráfico:** frena ante la gente y pita si se atasca.
+- **Tráfico:** circula al azar, respeta los semáforos, frena ante la gente y adelanta a los coches parados.
 
 Son reglas escritas en GDScript, no un modelo de lenguaje: funcionan sin conexión y no envían datos.
 

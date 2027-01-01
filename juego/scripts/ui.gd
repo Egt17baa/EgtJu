@@ -30,6 +30,7 @@ var menu_marco := CenterContainer.new()
 var menu := PanelContainer.new()
 var menu_caja := VBoxContainer.new()
 var pausa: Control
+var portada: Control           ## Menú principal.
 var es_tactil := false
 var en_dialogo := false
 var en_menu := false
@@ -44,8 +45,9 @@ func _ready() -> void:
 	layer = 10
 	es_tactil = OS.has_feature("mobile")
 	if es_tactil:
-		Engine.max_fps = 60
+		Engine.max_fps = clampi(int(Juego.ajuste("fps", 60)), 60, 120)
 	poner_calidad(Clima.calidad())
+	Ajustes.poner_volumen(clampf(Juego.ajuste("volumen", 1.0), 0.0, 1.0))
 	raiz.set_anchors_preset(Control.PRESET_FULL_RECT)
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	raiz.theme = _tema()
@@ -172,6 +174,7 @@ func _tema() -> Theme:
 	t.set_stylebox("normal", "Button", est.call(Color(.1, .11, .14), Color(1, 1, 1, .1), 13))
 	t.set_stylebox("hover", "Button", est.call(Color(.17, .18, .22), AMBAR, 13))
 	t.set_stylebox("pressed", "Button", est.call(Color(.3, .23, .08), AMBAR, 13))
+	t.set_color("font_pressed_color", "Button", AMBAR)
 	t.set_stylebox("focus", "Button", est.call(Color(0, 0, 0, 0), AMBAR, 13))
 	return t
 
@@ -215,7 +218,16 @@ func _barra(b: ProgressBar, c: Color) -> void:
 	b.add_theme_stylebox_override("fill", l)
 
 
+func poner_portada(m: Control) -> void:
+	portada = m
+	raiz.add_child(m)
+	raiz.move_child(m, negro.get_index())
+
+
 func limpiar() -> void:
+	if is_instance_valid(portada):
+		portada.queue_free()
+	portada = null
 	if pausa:
 		alternar_pausa()
 	hud.visible = false
@@ -343,7 +355,7 @@ func _notification(que: int) -> void:
 		alternar_pausa()
 
 
-const ESCALAS := [[.75, .85, 1.0], [.55, .72, .9]]      ## Resolución 3D por calidad: ordenador y móvil.
+const ESCALAS := [[.75, .85, 1.0, 1.0], [.55, .72, .9, 1.0]]      ## Resolución 3D por calidad: ordenador y móvil.
 var escala_tope := 1.0
 var _medida := 0.0
 var _fotogramas := 0
@@ -353,10 +365,10 @@ var _espera_subir := 4.0
 func poner_calidad(q: int) -> void:
 	escala_tope = ESCALAS[1 if es_tactil else 0][q]
 	get_window().scaling_3d_scale = escala_tope
-	get_window().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X if es_tactil else Viewport.MSAA_4X][q]
+	get_window().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X if es_tactil else Viewport.MSAA_4X, Viewport.MSAA_4X][q]
 
 
-## En el móvil baja la resolución 3D si no llega a los 60 FPS y la recupera poco a poco.
+## En el móvil baja la resolución 3D si no llega a los FPS elegidos y la recupera poco a poco.
 func _ajustar_escala(dt: float) -> void:
 	_medida += dt
 	_fotogramas += 1
@@ -365,11 +377,13 @@ func _ajustar_escala(dt: float) -> void:
 	var fps := _fotogramas / _medida
 	_medida = 0.0
 	_fotogramas = 0
+	var hz := DisplayServer.screen_get_refresh_rate()
+	var meta := minf(Engine.max_fps, hz if hz > 30.0 else 60.0)
 	var e := get_window().scaling_3d_scale
-	if fps < 51.0 and e > .5:
-		get_window().scaling_3d_scale = maxf(.5, e - (.12 if fps < 40.0 else .06))
+	if fps < meta * .85 and e > .5:
+		get_window().scaling_3d_scale = maxf(.5, e - (.12 if fps < meta * .67 else .06))
 		_espera_subir = 20.0
-	elif fps > 57.0 and e < escala_tope:
+	elif fps > meta * .95 and e < escala_tope:
 		_espera_subir -= 1.5
 		if _espera_subir <= 0.0:
 			_espera_subir = 12.0
@@ -388,7 +402,7 @@ func alternar_pausa() -> void:
 	pausa.set_anchors_preset(Control.PRESET_FULL_RECT)
 	raiz.add_child(pausa)
 	var p := PanelContainer.new()
-	p.custom_minimum_size.x = 440
+	p.custom_minimum_size.x = 560
 	pausa.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
@@ -397,36 +411,7 @@ func alternar_pausa() -> void:
 	l.text = "Pausa"
 	l.add_theme_font_size_override("font_size", 28)
 	v.add_child(l)
-	var st := Label.new()
-	st.text = "Sensibilidad de la cámara"
-	v.add_child(st)
-	var d := HSlider.new()
-	d.min_value = .3
-	d.max_value = 2.5
-	d.step = .1
-	d.value = Juego.sensibilidad
-	d.custom_minimum_size.y = 36
-	d.value_changed.connect(func(x: float) -> void: Juego.sensibilidad = x)
-	v.add_child(d)
-	var gr := Button.new()
-	gr.custom_minimum_size.y = 44
-	gr.text = "Gráficos: " + ["bajos", "medios", "altos"][Clima.calidad()]
-	gr.pressed.connect(func() -> void:
-		var q := (Clima.calidad() + 2) % 3
-		Juego.guardar_ajuste("calidad", q)
-		poner_calidad(q)
-		gr.text = "Gráficos: %s (completo en el próximo nivel)" % ["bajos", "medios", "altos"][q])
-	v.add_child(gr)
-	var vz := CheckButton.new()
-	vz.text = "Voces"
-	vz.button_pressed = Sonido.voces_activas
-	vz.custom_minimum_size.y = 44
-	vz.toggled.connect(func(si: bool) -> void:
-		Sonido.voces_activas = si
-		Juego.guardar_ajuste("voces", si)
-		if not si:
-			Sonido.callar())
-	v.add_child(vz)
+	Ajustes.poner(v, true)
 	if not es_tactil:
 		var c := Label.new()
 		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo · X caminar o trotar · Mayús correr · Esc pausa"

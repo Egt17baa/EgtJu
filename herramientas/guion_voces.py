@@ -28,7 +28,6 @@ VOCES = {  # personaje -> (identificador, voz de ElevenLabs, voice_id)
     "Anciano": ("anciano", "Alejandro", "BsKnJiNFINLoFHTDzR0f"),
 }
 ALIAS = {"Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias", "Patrullera": "Médica", "Testigo": "Agente"}
-AYUDA = ("De día", "De noche", "Vigilancia", "Trucos", "Tres vidas")
 TONO = [  # comienzo de la frase -> indicación
     ("Buenos días, comp", "warmly"), ("Otro caso anoche", "tired"), ("Ya. Perdona", "sighs"), ("...Vale", "cautiously"),
     ("Te ha visto", "suspicious"), ("Los he llamado yo", "sad"), ("Marcos...", "whispers"), ("Encontré la capucha", "sad"),
@@ -41,6 +40,10 @@ TONO = [  # comienzo de la frase -> indicación
     ("Sabía que serías", "tired"), ("No te llamé ases", "sad"), ("Que ellos nunca", "coldly"), ("Y usted sí", "coldly"),
     ("Anoche pasé", "curious"), ("Te llamé tres", "suspicious"), ("Traes barro", "curious"), ("El asesino conoce", "serious"),
     ("Salcedo pide", "cautiously"), ("Atraco en curso", "urgent"), ("Tirón en", "urgent"), ("Hombre herido", "urgent"), ("A todas las un", "urgent"),
+    ("Antes me ha emp", "annoyed"), ("Usted casi me", "annoyed"), ("¿Ahora pregunta", "annoyed"), ("Primero me emp", "annoyed"), ("Hay un hombre que pasa", "whispers"), ("Uno viene a comprar", "whispers"), ("Apunto matr", "whispers"), ("Anoche llev", "whispers"),
+    ("Mi madre dec", "thoughtful"), ("El último le", "sighs"), ("Si acierta", "thoughtful"), ("Lo llaman just", "scoffs"), ("No me gusta o", "suspicious"), ("Oiga, eso suena", "suspicious"), ("Eso es justo lo", "suspicious"), ("¿Hola", "curious"),
+    ("No digas esas", "whispers"), ("Calla, calla", "whispers"), ("¡Oiga! ¿Es", "annoyed"), ("¡Cuidado, h", "annoyed"), ("¡Eh! Que", "annoyed"), ("¿Qué prisa", "annoyed"), ("¿Cómo ha sab", "breathless"), ("Salta la al", "urgent"), ("Dos hombres a p", "urgent"), ("Humo en un", "urgent"),
+    ("¡Me ha ray", "shouting"), ("¡Que ya est", "shouting"), ("Abajo. A la", "embarrassed"), ("Mi hija est", "annoyed"), ("Todo en regla", "nervous"), ("Han abierto", "annoyed"), ("Llamó usted", "relieved"), ("Han tragado", "serious"), ("Una nariz", "annoyed"), ("Dos cuerpos en", "coldly"), ("Dos tumbas", "coldly"),
     ("Un cadáver en", "urgent"), ("Hombre armado con", "urgent"), ("Choque entre", "urgent"), ("Buscamos a un", "urgent"), ("Mochila aband", "urgent"),
     ("Explosión contr", "relieved"), ("Treinta y ocho", "coldly"), ("En las fotos", "suspicious"), ("Un robo, ent", "tired"), ("¡Ni un paso", "shouting"),
     ("Solo quería que", "crying"), ("Iba a cincuenta", "breathless"), ("¿Es usted mi", "confused"), ("Tiene usted buena", "warmly"), ("Ese hombre decl", "serious"),
@@ -69,10 +72,10 @@ def pon(q, t):
 
 
 personajes = set(VOCES) | set(ALIAS)
-for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "titulo", "npc"):
+for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "vecinos", "npc"):
     for m in re.finditer(r"\[\s*" + CARA + r",\s*" + CARA + r"\s*\]|UI\.decir\(" + CARA + r",\s*" + CARA, leer(n)):
         q, t = (m[1], m[2]) if m[2] is not None else (m[3], m[4])
-        if (q in personajes or q in AYUDA) and "%" not in t and t != "(...)":
+        if (q in personajes) and "%" not in t and t != "(...)":
             pon(q, t)
 barrios = re.findall(CARA, re.search(r"const BARRIOS := (.*)", leer("ciudad"))[1])
 for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia")):
@@ -105,7 +108,7 @@ for q, t in zip(("Sargento Rivas", "Inspectora Duarte", "Comisario Salcedo"), f)
 
 guion, lotes = [], {}
 for q, t in frases:
-    v = VOCES.get(ALIAS.get(q, "" if q in AYUDA else q))
+    v = VOCES.get(ALIAS.get(q, q))
     dicho = t.replace("\n\n", " ").replace("FINAL MALO: LA LISTA INFINITA", "[long pause] Final malo: la lista infinita.").replace("FINAL BUENO: TIERRA", "[softly] Final bueno: tierra.")
     dicho = dicho.replace("Vidas restantes: 1.", "Vidas restantes: una.").replace("Vidas restantes: 2.", "Vidas restantes: dos.")
     if dicho.startswith("(") and dicho.endswith(")"):

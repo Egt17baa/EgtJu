@@ -33,6 +33,8 @@ var paraguas := false:
 		if v != paraguas:
 			paraguas = v
 			_abrir_paraguas()
+var mirada := 0.0                ## Giro de la cabeza hacia algo (radianes, positivo a su izquierda).
+var _mirada := 0.0
 var _tela: Node3D
 var _movil: Node3D
 var _brazo := 0.0
@@ -171,6 +173,10 @@ func animar(dt: float, vel: float) -> void:
 			_girar(l + " Foot", X, b)
 		_girar("Spine", X, -agachado * .45)
 		_girar("Neck", X, agachado * .35)
+	_mirada = move_toward(_mirada, clampf(mirada, -1.15, 1.15), dt * 3.0)
+	if absf(_mirada) > .02:
+		_girar("Neck", Vector3.UP, _mirada * .4)
+		_girar("Head", Vector3.UP, _mirada * .6)
 	_brazos = move_toward(_brazos, 1.0 if cargando or trabajando else 0.0, dt * 5.0)
 	if _brazos > 0.01:
 		for l: String in ["L", "R"]:

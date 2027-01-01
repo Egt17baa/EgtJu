@@ -18,6 +18,7 @@ uniform float via = 0.0;        // 1: calzadas de la ciudad (rodadas, parches, c
 uniform float charcos = 1.0;
 uniform float brillo_mojado = 1.0;    // la hierba casi no brilla al mojarse
 uniform float contraste = 1.0;
+uniform float zocalo = 0.0;     // aceras: sombra de contacto junto a las fachadas y en los callejones
 varying vec3 w;
 varying vec3 nw;
 void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; nw = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; }
@@ -66,6 +67,11 @@ void fragment(){
 			c *= mix(1.0, 0.62 + 0.2 * azar12(k), smoothstep(0.02, -0.02, x));
 			c *= 1.0 - 0.5 * smoothstep(0.05, 0.0, abs(x));
 		}
+	}
+	if (zocalo > 0.0) {
+		vec2 e = abs(mod(w.xz + 28.0, 56.0) - 28.0);
+		float m = max(e.x, e.y) - 17.0;
+		c *= 1.0 - zocalo * (m < 0.0 ? 0.62 : 0.85 * exp(-m / 0.42) + 0.16 * exp(-m / 2.2));
 	}
 	// agua: el poro se oscurece y pierde relieve; en lo hondo se forma charco
 	float lejos = smoothstep(14.0, 40.0, -VERTEX.z);

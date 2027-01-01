@@ -104,6 +104,27 @@
    "locucion": "[tired] Otro caso anoche. Salcedo ha creado un grupo especial y estamos dentro. Vamos a por el asesino."
   },
   {
+   "id": "000d34f011",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "Dos cuerpos en el puerto. Repite sitio. Esta noche pondré gente allí.",
+   "locucion": "[coldly] Dos cuerpos en el puerto. Repite sitio. Esta noche pondré gente allí."
+  },
+  {
+   "id": "d3308b0668",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "Dos tumbas en el pinar. Repite sitio. Esta noche pondré gente allí.",
+   "locucion": "[coldly] Dos tumbas en el pinar. Repite sitio. Esta noche pondré gente allí."
+  },
+  {
+   "id": "b7bbd05711",
+   "personaje": "Inspectora Duarte",
+   "voz": "duarte",
+   "texto": "Dos cuerpos en la obra. Repite sitio. Esta noche pondré gente allí.",
+   "locucion": "[coldly] Dos cuerpos en la obra. Repite sitio. Esta noche pondré gente allí."
+  },
+  {
    "id": "c9f6f7c5f0",
    "personaje": "Marcos",
    "voz": "marcos",
@@ -384,6 +405,181 @@
    "locucion": "[quietly, thinking to himself] No sé qué parte de la frase me da más miedo."
   },
   {
+   "id": "470c4037af",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "¿Cómo ha sabido que estaba aquí? Ni que pensara usted como nosotros.",
+   "locucion": "[breathless] ¿Cómo ha sabido que estaba aquí? Ni que pensara usted como nosotros."
+  },
+  {
+   "id": "b93dcd865a",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Exactamente igual.)",
+   "locucion": "[quietly, thinking to himself] Exactamente igual."
+  },
+  {
+   "id": "77872b3f9d",
+   "personaje": "Comisario Salcedo",
+   "voz": "salcedo",
+   "texto": "Control en la avenida. Mire a los ojos, no a los papeles. Los papeles los falsifica cualquiera.",
+   "locucion": "Control en la avenida. Mire a los ojos, no a los papeles. Los papeles los falsifica cualquiera."
+  },
+  {
+   "id": "bf26568626",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Vengo de la panadería, turno de noche. Mire mis manos: harina hasta los codos.",
+   "locucion": "Vengo de la panadería, turno de noche. Mire mis manos: harina hasta los codos."
+  },
+  {
+   "id": "2abfe7f179",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "Todo en regla, jefe. El coche es de mi cuñado. ¿El maletero? Se ha perdido la llave.",
+   "locucion": "[nervous] Todo en regla, jefe. El coche es de mi cuñado. ¿El maletero? Se ha perdido la llave."
+  },
+  {
+   "id": "97f2f4c6af",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Mi hija está de parto y me paran a mí. ¿No tienen un asesino que buscar?",
+   "locucion": "[annoyed] Mi hija está de parto y me paran a mí. ¿No tienen un asesino que buscar?"
+  },
+  {
+   "id": "ec1947a497",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Tres televisores y una palanca. Hoy el maletero raro no es el mío.)",
+   "locucion": "[quietly, thinking to himself] Tres televisores y una palanca. Hoy el maletero raro no es el mío."
+  },
+  {
+   "id": "2e16d22a56",
+   "personaje": "Comisario Salcedo",
+   "voz": "salcedo",
+   "texto": "Tiene buen ojo para los mentirosos. Me pregunto de dónde lo ha sacado.",
+   "locucion": "Tiene buen ojo para los mentirosos. Me pregunto de dónde lo ha sacado."
+  },
+  {
+   "id": "053c0960c9",
+   "personaje": "Comisario Salcedo",
+   "voz": "salcedo",
+   "texto": "Mirar y ver no son lo mismo. Aprenda la diferencia.",
+   "locucion": "Mirar y ver no son lo mismo. Aprenda la diferencia."
+  },
+  {
+   "id": "5b3e0e6aef",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Un furgón con las nóminas de media ciudad necesita escolta. No te despegues de él.",
+   "locucion": "Un furgón con las nóminas de media ciudad necesita escolta. No te despegues de él."
+  },
+  {
+   "id": "9d77f8bfa4",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Han abierto el furgón en marcha. Se han llevado cuatro sacas. Vuelve a la base.",
+   "locucion": "[annoyed] Han abierto el furgón en marcha. Se han llevado cuatro sacas. Vuelve a la base."
+  },
+  {
+   "id": "ca3654ea7a",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Furgón en destino. Ni un rasguño. Cobrarán todos, tú incluido.",
+   "locucion": "Furgón en destino. Ni un rasguño. Cobrarán todos, tú incluido."
+  },
+  {
+   "id": "432ee3dcb9",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Protejo el dinero de día. De noche, las cuentas las cobro yo.)",
+   "locucion": "[quietly, thinking to himself] Protejo el dinero de día. De noche, las cuentas las cobro yo."
+  },
+  {
+   "id": "b82a23722b",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¡Me ha rayado el coche y encima se ríe!",
+   "locucion": "[shouting] ¡Me ha rayado el coche y encima se ríe!"
+  },
+  {
+   "id": "36be59c8f4",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "¡Que ya estaba así! ¡Dilo otra vez y verás!",
+   "locucion": "[shouting] ¡Que ya estaba así! ¡Dilo otra vez y verás!"
+  },
+  {
+   "id": "fc716883ea",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Abajo. A la altura de una bicicleta. Ay, madre. Mi hijo.",
+   "locucion": "[embarrassed] Abajo. A la altura de una bicicleta. Ay, madre. Mi hijo."
+  },
+  {
+   "id": "6bfdd30818",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Casi se matan por una bicicleta. Uno de los dos estaba segurísimo.)",
+   "locucion": "[quietly, thinking to himself] Casi se matan por una bicicleta. Uno de los dos estaba segurísimo."
+  },
+  {
+   "id": "8c20c3411c",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "Vale, vale. Pero yo no he sido. Y usted ni siquiera ha preguntado.",
+   "locucion": "[terrified] Vale, vale. Pero yo no he sido. Y usted ni siquiera ha preguntado."
+  },
+  {
+   "id": "5807e74050",
+   "personaje": "Médica",
+   "voz": "medica",
+   "texto": "Una nariz rota y dos costillas. ¿Dónde estaba la policía? Ah, ya. Delante.",
+   "locucion": "[annoyed] Una nariz rota y dos costillas. ¿Dónde estaba la policía? Ah, ya. Delante."
+  },
+  {
+   "id": "6025901574",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Hoy a pie y sin prisa. Pregunta, escucha. La gente sabe cosas que no sabe que sabe.",
+   "locucion": "Hoy a pie y sin prisa. Pregunta, escucha. La gente sabe cosas que no sabe que sabe."
+  },
+  {
+   "id": "c04a5fd54a",
+   "personaje": "Marcos",
+   "voz": "marcos",
+   "texto": "Tres conversaciones y ni una multa. Así se hace barrio.",
+   "locucion": "Tres conversaciones y ni una multa. Así se hace barrio."
+  },
+  {
+   "id": "93704f7853",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Me cuentan a quién temen. Ninguno sabe que lo tiene delante.)",
+   "locucion": "[quietly, thinking to himself] Me cuentan a quién temen. Ninguno sabe que lo tiene delante."
+  },
+  {
+   "id": "cf0410e8f4",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Llamó usted a mi puerta. Nadie más lo hizo. No se me va a olvidar.",
+   "locucion": "[relieved] Llamó usted a mi puerta. Nadie más lo hizo. No se me va a olvidar."
+  },
+  {
+   "id": "39892f6495",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Darío Montes quemó uno igual para cobrar el seguro. Allí no llamó nadie.)",
+   "locucion": "[quietly, thinking to himself] Darío Montes quemó uno igual para cobrar el seguro. Allí no llamó nadie."
+  },
+  {
+   "id": "719533747b",
+   "personaje": "Médica",
+   "voz": "medica",
+   "texto": "Han tragado mucho humo. Saldrán de esta, pero por minutos.",
+   "locucion": "[serious] Han tragado mucho humo. Saldrán de esta, pero por minutos."
+  },
+  {
    "id": "b4b9308634",
    "personaje": "Tú",
    "voz": "tu",
@@ -424,6 +620,13 @@
    "voz": "tu",
    "texto": "(«Señoría, soy del juzgado. Hay un problema con la transferencia. Baje al callejón. Sola.»)",
    "locucion": "[quietly, thinking to himself] «Señoría, soy del juzgado. Hay un problema con la transferencia. Baje al callejón. Sola.»"
+  },
+  {
+   "id": "b5aca8e6d3",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Aquí está todo. Mi hermana ocupa media línea: «Asunto resuelto». Y su foto. Ya sé qué cara tienes.)",
+   "locucion": "[quietly, thinking to himself] Aquí está todo. Mi hermana ocupa media línea: «Asunto resuelto». Y su foto. Ya sé qué cara tienes."
   },
   {
    "id": "c1bc27d2b2",
@@ -720,39 +923,340 @@
    "locucion": "[softly] Final bueno: tierra."
   },
   {
-   "id": "63f501e41e",
-   "personaje": "De día",
-   "voz": "narrador",
-   "texto": "Elige un servicio: persecuciones, atracos, seguimientos, urgencias... Después, borra las pistas que dejaste anoche antes de que las encuentren tus compañeros. Que nadie te vea hacerlo.",
-   "locucion": "Elige un servicio: persecuciones, atracos, seguimientos, urgencias... Después, borra las pistas que dejaste anoche antes de que las encuentren tus compañeros. Que nadie te vea hacerlo."
+   "id": "6855f6465a",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Dígame, agente. Yo desde la ventana lo veo todo.",
+   "locucion": "Dígame, agente. Yo desde la ventana lo veo todo."
   },
   {
-   "id": "54eb0924c7",
-   "personaje": "De noche",
-   "voz": "narrador",
-   "texto": "Elige objetivo, y lee su ficha: cada uno tiene rutina, escoltas o manías distintas. Acércate por la espalda. Luego deshazte del cuerpo en el puerto, la obra o el pinar, y vuelve a casa.",
-   "locucion": "Elige objetivo, y lee su ficha: cada uno tiene rutina, escoltas o manías distintas. Acércate por la espalda. Luego deshazte del cuerpo en el puerto, la obra o el pinar, y vuelve a casa."
+   "id": "29a74bdef3",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Pase, pase. Hoy no entra ni el frío.",
+   "locucion": "Pase, pase. Hoy no entra ni el frío."
   },
   {
-   "id": "ab0752122a",
-   "personaje": "Vigilancia",
-   "voz": "narrador",
-   "texto": "Los conos del suelo muestran lo que ven policías y cámaras. Agachado te ven desde menos lejos. Correr hace ruido.",
-   "locucion": "Los conos del suelo muestran lo que ven policías y cámaras. Agachado te ven desde menos lejos. Correr hace ruido."
+   "id": "87b4172fc3",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "¿He hecho algo? Es broma. Bueno, casi.",
+   "locucion": "¿He hecho algo? Es broma. Bueno, casi."
   },
   {
-   "id": "0ea5177c37",
-   "personaje": "Trucos",
-   "voz": "narrador",
-   "texto": "Desde una cabina puedes dar un aviso falso y alejar a los policías. Y si la investigación aprieta, de vuelta a casa puedes colarte por detrás de la comisaría y hacer desaparecer pruebas.",
-   "locucion": "Desde una cabina puedes dar un aviso falso y alejar a los policías. Y si la investigación aprieta, de vuelta a casa puedes colarte por detrás de la comisaría y hacer desaparecer pruebas."
+   "id": "3f7814a122",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Rápido, que tengo el coche en doble fila.",
+   "locucion": "Rápido, que tengo el coche en doble fila."
   },
   {
-   "id": "f357df0d8b",
-   "personaje": "Tres vidas",
-   "voz": "narrador",
-   "texto": "Si te atrapan pierdes una, sea de día o de noche. Lo que descuides se acumula en la investigación policial.",
-   "locucion": "Si te atrapan pierdes una, sea de día o de noche. Lo que descuides se acumula en la investigación policial."
+   "id": "a6e02c567d",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Usted otra vez. Empiezo a pensar que le caigo bien.",
+   "locucion": "Usted otra vez. Empiezo a pensar que le caigo bien."
+  },
+  {
+   "id": "ded0fd3b30",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "¿Se le ha olvidado algo, agente?",
+   "locucion": "¿Se le ha olvidado algo, agente?"
+  },
+  {
+   "id": "e5b13f10c2",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Hola de nuevo. He seguido dándole vueltas a lo que hablamos.",
+   "locucion": "Hola de nuevo. He seguido dándole vueltas a lo que hablamos."
+  },
+  {
+   "id": "0c7d4c1e7a",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¿Otra vez? Al final me va a tocar invitarle a comer.",
+   "locucion": "¿Otra vez? Al final me va a tocar invitarle a comer."
+  },
+  {
+   "id": "b6ab69a50b",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Antes me ha empujado. Con el uniforme puesto, además.",
+   "locucion": "[annoyed] Antes me ha empujado. Con el uniforme puesto, además."
+  },
+  {
+   "id": "2b5e960f1b",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Usted casi me tira al suelo. No tengo nada que decirle.",
+   "locucion": "[annoyed] Usted casi me tira al suelo. No tengo nada que decirle."
+  },
+  {
+   "id": "60c5cff24a",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "¿Ahora pregunta? Hace un minuto me ha arrollado.",
+   "locucion": "[annoyed] ¿Ahora pregunta? Hace un minuto me ha arrollado."
+  },
+  {
+   "id": "821e152b18",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Primero me empuja y luego quiere charlar. Adiós.",
+   "locucion": "[annoyed] Primero me empuja y luego quiere charlar. Adiós."
+  },
+  {
+   "id": "706057011f",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Hay un hombre que pasa cada noche a la misma hora. Saluda a todos y nadie le devuelve el saludo.",
+   "locucion": "[whispers] Hay un hombre que pasa cada noche a la misma hora. Saluda a todos y nadie le devuelve el saludo."
+  },
+  {
+   "id": "895bf8cec9",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Uno viene a comprar con dos tipos que no pagan. Me sé sus horarios mejor que los míos.",
+   "locucion": "[whispers] Uno viene a comprar con dos tipos que no pagan. Me sé sus horarios mejor que los míos."
+  },
+  {
+   "id": "ec0271883a",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Apunto matrículas, es una manía. Hay una que se repite donde no debería.",
+   "locucion": "[whispers] Apunto matrículas, es una manía. Hay una que se repite donde no debería."
+  },
+  {
+   "id": "2d131cc44b",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Anoche llevé a un pez gordo. Iba hablando por teléfono y yo no soy sordo.",
+   "locucion": "[whispers] Anoche llevé a un pez gordo. Iba hablando por teléfono y yo no soy sordo."
+  },
+  {
+   "id": "f84056e357",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Raro, lo de siempre: que nadie pregunta hasta que hay un muerto.",
+   "locucion": "Raro, lo de siempre: que nadie pregunta hasta que hay un muerto."
+  },
+  {
+   "id": "3a8ba5a640",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Lo raro sería una semana tranquila.",
+   "locucion": "Lo raro sería una semana tranquila."
+  },
+  {
+   "id": "c419a34aed",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Nada concreto. Pero el silencio también es un dato, ¿no?",
+   "locucion": "Nada concreto. Pero el silencio también es un dato, ¿no?"
+  },
+  {
+   "id": "95ee5faa35",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Yo miro la carretera. Lo demás no lo veo.",
+   "locucion": "Yo miro la carretera. Lo demás no lo veo."
+  },
+  {
+   "id": "784a17ce25",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Mi madre decía que la venganza es una deuda que siempre paga otro. Yo no le aplaudo.",
+   "locucion": "[thoughtful] Mi madre decía que la venganza es una deuda que siempre paga otro. Yo no le aplaudo."
+  },
+  {
+   "id": "2691fa1f42",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "El último le rompió los dientes a una clienta mía. No voy a llorar. Pero tampoco duermo.",
+   "locucion": "[sighs] El último le rompió los dientes a una clienta mía. No voy a llorar. Pero tampoco duermo."
+  },
+  {
+   "id": "60c2df6a58",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Si acierta siempre, asusta. Y si un día se equivoca, ¿quién lo juzga a él?",
+   "locucion": "[thoughtful] Si acierta siempre, asusta. Y si un día se equivoca, ¿quién lo juzga a él?"
+  },
+  {
+   "id": "03baf394f3",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Lo llaman justiciero porque mata a gente que no cae bien. Espere a que le toque a uno que sí.",
+   "locucion": "[scoffs] Lo llaman justiciero porque mata a gente que no cae bien. Espere a que le toque a uno que sí."
+  },
+  {
+   "id": "c4457519cb",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Eso es. Y dígalo más alto, que parece que da vergüenza.",
+   "locucion": "Eso es. Y dígalo más alto, que parece que da vergüenza."
+  },
+  {
+   "id": "2571dd35d1",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Ya. Eso lo dice quien llega después, con la cinta amarilla.",
+   "locucion": "Ya. Eso lo dice quien llega después, con la cinta amarilla."
+  },
+  {
+   "id": "d790b5db20",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "De acuerdo. Pero entonces alguien tiene que hacer que la ley funcione.",
+   "locucion": "De acuerdo. Pero entonces alguien tiene que hacer que la ley funcione."
+  },
+  {
+   "id": "5fe92a0cce",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Por fin uno que no se hace el duro.",
+   "locucion": "Por fin uno que no se hace el duro."
+  },
+  {
+   "id": "41650e979e",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "No me gusta oír eso de alguien que lleva pistola.",
+   "locucion": "[suspicious] No me gusta oír eso de alguien que lleva pistola."
+  },
+  {
+   "id": "3b01d5e7b8",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Llega tarde o no llega. Me alegra que alguien de dentro lo reconozca.",
+   "locucion": "Llega tarde o no llega. Me alegra que alguien de dentro lo reconozca."
+  },
+  {
+   "id": "b595a895ff",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Eso es justo lo que pensaría él. Interesante que lo diga usted.",
+   "locucion": "[suspicious] Eso es justo lo que pensaría él. Interesante que lo diga usted."
+  },
+  {
+   "id": "ba04a73ffb",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Oiga, eso suena raro viniendo de un policía. Muy raro.",
+   "locucion": "[suspicious] Oiga, eso suena raro viniendo de un policía. Muy raro."
+  },
+  {
+   "id": "9ddf7b4f09",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Claro que sí. Y luego rezaría por él.",
+   "locucion": "Claro que sí. Y luego rezaría por él."
+  },
+  {
+   "id": "2900d11841",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Depende de a quién hubiera matado esa noche. Qué cosa más fea acabo de decir.",
+   "locucion": "Depende de a quién hubiera matado esa noche. Qué cosa más fea acabo de decir."
+  },
+  {
+   "id": "6d61d90ae7",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Sí. Porque si no lo hago, la siguiente muerte es un poco mía.",
+   "locucion": "Sí. Porque si no lo hago, la siguiente muerte es un poco mía."
+  },
+  {
+   "id": "c150a7682c",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¿Y que mañana venga a por mí? Yo no sé nada de nadie.",
+   "locucion": "¿Y que mañana venga a por mí? Yo no sé nada de nadie."
+  },
+  {
+   "id": "e7a2a2d9ce",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Antes las puertas estaban abiertas. Ahora hay tres cerrojos y cada uno cree que el peligro es el vecino.",
+   "locucion": "Antes las puertas estaban abiertas. Ahora hay tres cerrojos y cada uno cree que el peligro es el vecino."
+  },
+  {
+   "id": "b75c4f41fa",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Vendo menos pan y más linternas. Con eso se lo digo todo.",
+   "locucion": "Vendo menos pan y más linternas. Con eso se lo digo todo."
+  },
+  {
+   "id": "f255a83ddf",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "El alquiler ha matado más vida en esta calle que cualquier asesino. Pero eso no sale en las noticias.",
+   "locucion": "El alquiler ha matado más vida en esta calle que cualquier asesino. Pero eso no sale en las noticias."
+  },
+  {
+   "id": "9341461ee0",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "La ciudad se entiende de noche. De día todos fingen que van a algún sitio.",
+   "locucion": "La ciudad se entiende de noche. De día todos fingen que van a algún sitio."
+  },
+  {
+   "id": "17acadaa9f",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Mi nieto me puso una cámara en la ventana. Tenga, lléveselo. Confío en usted.",
+   "locucion": "Mi nieto me puso una cámara en la ventana. Tenga, lléveselo. Confío en usted."
+  },
+  {
+   "id": "714706a91f",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Algo grabé con el móvil. Se lo paso y lo borro, que no quiero líos.",
+   "locucion": "Algo grabé con el móvil. Se lo paso y lo borro, que no quiero líos."
+  },
+  {
+   "id": "01a7416cd6",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Tengo un vídeo, sí. Se lo doy a usted antes que a la prensa.",
+   "locucion": "Tengo un vídeo, sí. Se lo doy a usted antes que a la prensa."
+  },
+  {
+   "id": "15d7117d96",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "La cámara del coche lo pilló. Quédese la tarjeta y yo no he estado aquí.",
+   "locucion": "La cámara del coche lo pilló. Quédese la tarjeta y yo no he estado aquí."
+  },
+  {
+   "id": "fe0c86b380",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Eso ya se lo daré a la inspectora. A usted no lo conozco tanto.",
+   "locucion": "Eso ya se lo daré a la inspectora. A usted no lo conozco tanto."
+  },
+  {
+   "id": "f1f105238d",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Prefiero hablarlo en comisaría, con un abogado delante.",
+   "locucion": "Prefiero hablarlo en comisaría, con un abogado delante."
+  },
+  {
+   "id": "4b218ea4e3",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "¿Por qué lo pide usted y no el grupo especial? Mejor se lo llevo a ellos.",
+   "locucion": "¿Por qué lo pide usted y no el grupo especial? Mejor se lo llevo a ellos."
+  },
+  {
+   "id": "8643f70ab3",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¿Y qué gano yo? No, no. Esto lo entrego donde toca.",
+   "locucion": "¿Y qué gano yo? No, no. Esto lo entrego donde toca."
   },
   {
    "id": "8daca17402",
@@ -837,6 +1341,146 @@
    "voz": "conductor",
    "texto": "La policía no tiene ni idea.",
    "locucion": "La policía no tiene ni idea."
+  },
+  {
+   "id": "ab5c5cda23",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "¿Y si un día se equivoca de hombre?",
+   "locucion": "¿Y si un día se equivoca de hombre?"
+  },
+  {
+   "id": "9c09143877",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "A mí me da que lo conocemos todos.",
+   "locucion": "A mí me da que lo conocemos todos."
+  },
+  {
+   "id": "0a1cf2ba7c",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Si sabemos que son culpables, ¿por qué estaban libres?",
+   "locucion": "Si sabemos que son culpables, ¿por qué estaban libres?"
+  },
+  {
+   "id": "202ae86bc8",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Siempre actúa cuando cambian el turno. Piénsalo.",
+   "locucion": "Siempre actúa cuando cambian el turno. Piénsalo."
+  },
+  {
+   "id": "17363e74b3",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "He vuelto a dejar la luz del portal encendida.",
+   "locucion": "He vuelto a dejar la luz del portal encendida."
+  },
+  {
+   "id": "47265cce30",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Ayer conté siete coches patrulla. Antes no pasaba ni uno.",
+   "locucion": "Ayer conté siete coches patrulla. Antes no pasaba ni uno."
+  },
+  {
+   "id": "f029de010b",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "El miedo vende más periódicos que la verdad.",
+   "locucion": "El miedo vende más periódicos que la verdad."
+  },
+  {
+   "id": "96d9ce1080",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Ahora todos miran hacia atrás al caminar. ¿Te has fijado?",
+   "locucion": "Ahora todos miran hacia atrás al caminar. ¿Te has fijado?"
+  },
+  {
+   "id": "33e892c69e",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "No digas esas cosas en la calle.",
+   "locucion": "[whispers] No digas esas cosas en la calle."
+  },
+  {
+   "id": "5b0ce66127",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Calla, calla. Que las paredes oyen.",
+   "locucion": "[whispers] Calla, calla. Que las paredes oyen."
+  },
+  {
+   "id": "7abe39bea0",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Puede. Pero eso no lo hace justo.",
+   "locucion": "Puede. Pero eso no lo hace justo."
+  },
+  {
+   "id": "79261ea5d9",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Yo solo quiero llegar vivo a casa.",
+   "locucion": "Yo solo quiero llegar vivo a casa."
+  },
+  {
+   "id": "d753143192",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Alguien tendrá que hacer algo, digo yo.",
+   "locucion": "Alguien tendrá que hacer algo, digo yo."
+  },
+  {
+   "id": "8d87dc3309",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Pues a mí esa idea no me deja dormir.",
+   "locucion": "Pues a mí esa idea no me deja dormir."
+  },
+  {
+   "id": "e2bfea8d56",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "¿Y qué harías tú en su lugar?",
+   "locucion": "¿Y qué harías tú en su lugar?"
+  },
+  {
+   "id": "a86d39ec16",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Eso mismo le dije yo a mi mujer.",
+   "locucion": "Eso mismo le dije yo a mi mujer."
+  },
+  {
+   "id": "ab8dd95c71",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "¡Oiga! ¿Es que no mira?",
+   "locucion": "[annoyed] ¡Oiga! ¿Es que no mira?"
+  },
+  {
+   "id": "2eeb151d51",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "¡Cuidado, hombre!",
+   "locucion": "[annoyed] ¡Cuidado, hombre!"
+  },
+  {
+   "id": "0890cc561b",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "¡Eh! Que estoy aquí.",
+   "locucion": "[annoyed] ¡Eh! Que estoy aquí."
+  },
+  {
+   "id": "d303ac2177",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¿Qué prisa llevas?",
+   "locucion": "[annoyed] ¿Qué prisa llevas?"
   },
   {
    "id": "f0eeef4591",
@@ -1152,6 +1796,27 @@
    "voz": "emisora",
    "texto": "Mochila abandonada. Los artificieros tardan. Saca a la gente de ahí.",
    "locucion": "[urgent] Mochila abandonada. Los artificieros tardan. Saca a la gente de ahí."
+  },
+  {
+   "id": "57224c4dd5",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Salta la alarma de una joyería. El ladrón sigue cerca. Mira el suelo antes de correr.",
+   "locucion": "[urgent] Salta la alarma de una joyería. El ladrón sigue cerca. Mira el suelo antes de correr."
+  },
+  {
+   "id": "50da8205d9",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Dos hombres a punto de pegarse por un coche. Hay gente grabando.",
+   "locucion": "[urgent] Dos hombres a punto de pegarse por un coche. Hay gente grabando."
+  },
+  {
+   "id": "9981d5c1dc",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Humo en un edificio. Los bomberos están a ocho minutos. Avisa puerta por puerta.",
+   "locucion": "[urgent] Humo en un edificio. Los bomberos están a ocho minutos. Avisa puerta por puerta."
   },
   {
    "id": "89cac0db3f",

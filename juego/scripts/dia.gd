@@ -15,6 +15,8 @@ const SERVICIOS := {
 	"atraco": ["Atraco: reduce a dos ladrones por sorpresa", 95], "multas": ["Tráfico: cuatro coches mal aparcados", 45],
 	"escena": ["Escena del crimen: busca pruebas... de lo tuyo", 70], "negociacion": ["Rehén: acércate despacio y convéncelo", 100], "accidente": ["Accidente: corta el tráfico y auxilia", 65],
 	"extraviado": ["Anciano desorientado: encuéntralo y llévalo a casa", 75], "paquete": ["Paquete sospechoso: desaloja la calle", 90], "proteccion": ["Protección: acompaña a un testigo", 105],
+	"alarma": ["Alarma: sigue el rastro del ladrón", 80], "control": ["Control de carretera: ¿quién miente?", 70], "convoy": ["Convoy: escolta un furgón blindado", 100],
+	"pelea": ["Riña: que no lleguen a las manos", 55], "paseo": ["Ronda a pie: habla con los vecinos", 60], "incendio": ["Humo en un portal: saca a la gente", 95],
 }
 var extra := 0
 var necesita_coche := false
@@ -50,6 +52,10 @@ func _turno() -> void:
 			["Tú", "(Marcos es mi mejor amigo. Es también quien mejor me conoce. Eso es un problema.)"]])
 	else:
 		await UI.decir("Marcos", "Otro caso anoche. Salcedo ha creado un grupo especial y estamos dentro. Vamos a por el asesino.")
+		var k := Juego.costumbre()
+		if k:
+			await UI.conversar([{"puerto": ["Inspectora Duarte", "Dos cuerpos en el puerto. Repite sitio. Esta noche pondré gente allí."], "pinar": ["Inspectora Duarte", "Dos tumbas en el pinar. Repite sitio. Esta noche pondré gente allí."],
+				"obra": ["Inspectora Duarte", "Dos cuerpos en la obra. Repite sitio. Esta noche pondré gente allí."]}[k]])
 		var q: Array = COARTADAS[(Juego.dia - 2) % COARTADAS.size()]
 		Sonido.hablar("Marcos", [q[0]])
 		var elegida := await UI.elegir("Marcos: «" + q[0] + "»", q[1])
@@ -695,6 +701,251 @@ func _proteccion() -> void:
 	else:
 		extra = 20
 		await UI.conversar([["Testigo", "Gracias. Si todos los policías fueran como usted, ese asesino no haría falta."], ["Tú", "(No sé qué parte de la frase me da más miedo.)"]])
+
+
+## El escaparate roto dice hacia dónde ha ido. Si registras el callejón equivocado, echa a correr.
+func _alarma() -> void:
+	var c := centro(manzana_a(jugador.global_position, 1, 2))
+	var ver := poner_punto(Punto.crear("Examinar el escaparate", 2.4, 1.2), c + Vector3(6, 0, -18.4))
+	fijar_objetivo("Acude a la alarma", ver)
+	await _radio(c, "Salta la alarma de una joyería. El ladrón sigue cerca. Mira el suelo antes de correr.")
+	await ver.usado
+	ver.queue_free()
+	var lados := {"norte": Vector3(-.8, 0, -14.5), "sur": Vector3(-.8, 0, 14.5), "este": Vector3(14.5, 0, .8)}
+	var bueno: String = lados.keys()[azar.randi() % 3]
+	UI.aviso("Cristales pisados y una gota de sangre: van hacia el callejón %s." % bueno)
+	var n := Npc.crear(self, "civil", c + lados[bueno], 105)
+	n.quieto = true
+	n.agachar()
+	var puntos: Array[Punto] = []
+	var visto := [""]
+	for k: String in lados:
+		var q := poner_punto(Punto.crear("Registrar el callejón " + k, 3.0, .6), c + lados[k])
+		puntos.append(q)
+		q.usado.connect(func() -> void: visto[0] = k)
+	fijar_objetivo("Registra el callejón al que llevan las huellas", puntos[lados.keys().find(bueno)] if UI.automatico else null)
+	while visto[0] == "":
+		await tick
+	for q in puntos:
+		q.queue_free()
+	if visto[0] == bueno:
+		extra = 30
+		UI.aviso("Agazapado detrás de los cubos. Ni lo intenta.")
+		n.agachar(false)
+	else:
+		UI.aviso("¡Aquí no era! Sale corriendo por el otro lado.", true)
+		n.agachar(false)
+		n.quieto = false
+		n.huye = true
+		n.vel_carrera = 5.4
+		var q := Punto.crear("Detener", 2.6, 0.0, Color.TRANSPARENT)
+		n.add_child(q)
+		fijar_objetivo("Atrapa al ladrón", n)
+		_cansar(n)
+		await q.usado
+		q.queue_free()
+		n.huye = false
+		n.quieto = true
+		n.ruta.clear()
+	await UI.conversar([["Ladrón", "¿Cómo ha sabido que estaba aquí? Ni que pensara usted como nosotros."], ["Tú", "(Exactamente igual.)"]])
+
+
+## Tres conductores, tres historias. Solo una no encaja.
+func _control() -> void:
+	var b := manzana_a(jugador.global_position, 1, 2)
+	var c := centro(b)
+	for o: Coche in trafico:
+		if o.global_position.distance_to(c + Vector3(0, 0, -25)) < 26.0:
+			_recolocar_coche(o)
+	var coches: Array[Coche] = []
+	for k in 3:
+		coches.append(Coche.crear(self, c + Vector3(8 - k * 7.5, 0, -25), -PI / 2, k + 2))
+	for x: float in [13.0, 14.2]:
+		_cono_en(c + Vector3(x, 0, -25))
+	fijar_objetivo("Acude al control", coches[0])
+	await UI.decir("Comisario Salcedo", "Control en la avenida. Mire a los ojos, no a los papeles. Los papeles los falsifica cualquiera.")
+	var casos := [
+		[["Conductor", "Vengo de la panadería, turno de noche. Mire mis manos: harina hasta los codos."], 0],
+		[["Ladrón", "Todo en regla, jefe. El coche es de mi cuñado. ¿El maletero? Se ha perdido la llave."], 1],
+		[["Vecina", "Mi hija está de parto y me paran a mí. ¿No tienen un asesino que buscar?"], 0]]
+	casos.shuffle()
+	var aciertos := 0
+	for k in 3:
+		var q := Punto.crear("Hablar con quien conduce", 3.6)
+		coches[k].add_child(q)
+		fijar_objetivo("Habla con los conductores (%d/3)" % (k + 1), coches[k])
+		await q.usado
+		q.queue_free()
+		await UI.conversar([casos[k][0]])
+		var r := await UI.elegir("¿Qué haces?", ["Dejarle pasar", "Registrar el coche"])
+		aciertos += int(r == casos[k][1])
+		if r == 1 and casos[k][1] == 1:
+			await UI.decir("Tú", "(Tres televisores y una palanca. Hoy el maletero raro no es el mío.)")
+		elif r == 1:
+			UI.aviso("Nada. Diez minutos perdidos y una queja por escrito.", true)
+		elif casos[k][1] == 1:
+			UI.aviso("Se va demasiado deprisa. Algo llevaba ahí detrás.", true)
+		coches[k].deambula = true
+		coches[k].nodo = b + Vector2i(1, 0)
+		coches[k].rumbo = Vector2i(1, 0)
+		tramo(coches[k])
+		trafico.append(coches[k])
+	extra = aciertos * 20 - 30
+	if aciertos == 3:
+		await UI.decir("Comisario Salcedo", "Tiene buen ojo para los mentirosos. Me pregunto de dónde lo ha sacado.")
+	else:
+		await UI.decir("Comisario Salcedo", "Mirar y ver no son lo mismo. Aprenda la diferencia.")
+
+
+func _convoy() -> void:
+	necesita_coche = true
+	var mio: Coche = get_tree().get_first_node_in_group("mio")
+	fijar_objetivo("Sube al patrulla", mio)
+	await UI.decir("Emisora", "Un furgón con las nóminas de media ciudad necesita escolta. No te despegues de él.")
+	while jugador.coche == null or not jugador.coche.policial:
+		await tick
+	var r := _ruta_de_fuga(jugador.global_position + Vector3(60, 0, 0), 80)
+	var v := Coche.crear(self, r[0], -PI / 2, 4)
+	v.crucero = 8.0
+	v.ruta = r
+	v.i_ruta = 1
+	var hecho := 0.0
+	var peligro := 0.0
+	var malo: Coche
+	var atacado := false
+	while hecho < 42.0 and peligro < 7.0:
+		await tick
+		if Juego.bloqueado:
+			continue
+		var dt := get_process_delta_time()
+		var cerca := jugador.coche != null and v.global_position.distance_to(jugador.global_position) < 28.0
+		if not atacado and hecho > 18.0:
+			atacado = true
+			var p := v.global_position + v.global_basis.z * 26.0
+			malo = Coche.crear(self, Vector3(p.x, 0, p.z), v.rotation.y, 2)
+			malo.maxima = 15.0
+			malo.crucero = 11.5
+			malo.ruta = v.ruta
+			malo.i_ruta = v.i_ruta
+			UI.aviso("¡Un coche negro se acerca por detrás! Interponte.", true)
+		if is_instance_valid(malo) and not malo.ruta.is_empty():
+			objetivo = malo
+			UI.objetivo("Córtale el paso al coche negro")
+			if malo.global_position.distance_to(v.global_position) < 10.0:
+				peligro += dt
+			if jugador.coche and jugador.coche.global_position.distance_to(malo.global_position) < 7.5:
+				malo.ruta.clear()
+				malo.rapidez = 0.0
+				Sonido.tocar("golpe", -4.0)
+				UI.aviso("Se queda atrás. Vuelve con el furgón.")
+		elif jugador.coche == null:
+			objetivo = mio
+			UI.objetivo("Vuelve al patrulla")
+		else:
+			objetivo = v
+			hecho += dt if cerca else 0.0
+			UI.objetivo("Escolta el furgón: %d %%%s" % [int(hecho / .42), "" if cerca else "  (te alejas)"])
+	v.ruta.clear()
+	v.rapidez = 0.0
+	if peligro >= 7.0:
+		extra = -60
+		await UI.decir("Emisora", "Han abierto el furgón en marcha. Se han llevado cuatro sacas. Vuelve a la base.")
+	else:
+		extra = 20
+		await UI.conversar([["Emisora", "Furgón en destino. Ni un rasguño. Cobrarán todos, tú incluido."], ["Tú", "(Protejo el dinero de día. De noche, las cuentas las cobro yo.)"]])
+
+
+func _pelea() -> void:
+	var c := centro(manzana_a(jugador.global_position, 1, 2)) + Vector3(-9, 0, -19.3)
+	var a := Npc.crear(self, "civil", c, 72)
+	var d := Npc.crear(self, "civil", c + Vector3(1.1, 0, 0), 76)
+	a.quieto = true
+	d.quieto = true
+	a.mirar_a(d.global_position, 1.0)
+	d.mirar_a(a.global_position, 1.0)
+	a.rotation.y = -PI / 2
+	d.rotation.y = PI / 2
+	suceso("alboroto", c, 24.0)
+	var q := Punto.crear("Separarlos", 3.0)
+	a.add_child(q)
+	fijar_objetivo("Acude a la riña", a)
+	await _radio(c, "Dos hombres a punto de pegarse por un coche. Hay gente grabando.")
+	await q.usado
+	q.queue_free()
+	await UI.conversar([["Conductor", "¡Me ha rayado el coche y encima se ríe!"], ["Ladrón", "¡Que ya estaba así! ¡Dilo otra vez y verás!"]])
+	match await UI.elegir("Están a un paso de pegarse", ["¿A qué altura está el arañazo?", "Los dos contra la pared. Ya.", "Arregladlo entre vosotros."]):
+		0:
+			extra = 30
+			await UI.conversar([["Conductor", "Abajo. A la altura de una bicicleta. Ay, madre. Mi hijo."], ["Tú", "(Casi se matan por una bicicleta. Uno de los dos estaba segurísimo.)"]])
+		1:
+			await UI.decir("Ladrón", "Vale, vale. Pero yo no he sido. Y usted ni siquiera ha preguntado.")
+		_:
+			extra = -35
+			Sonido.tocar("golpe", -4.0)
+			await UI.decir("Médica", "Una nariz rota y dos costillas. ¿Dónde estaba la policía? Ah, ya. Delante.")
+	for n: Npc in [a, d]:
+		_dispersar(n)
+
+
+## Hablar con tres vecinos de verdad: lo que digas cambia lo que piensan de ti.
+func _paseo() -> void:
+	if UI.automatico:
+		Vecinos.en_pruebas = true
+	Vecinos.cuenta = 0
+	fijar_objetivo("Habla con los vecinos (0/3)")
+	await UI.decir("Marcos", "Hoy a pie y sin prisa. Pregunta, escucha. La gente sabe cosas que no sabe que sabe.")
+	while Vecinos.cuenta < 3 or Juego.bloqueado:
+		await tick
+		UI.objetivo("Habla con los vecinos (%d/3)" % mini(Vecinos.cuenta, 3))
+		var mejor: Npc = null
+		for n in peatones:
+			if not n.mente.recuerdo.get("hablado") and Vecinos.disponible(n) and (mejor == null or n.global_position.distance_squared_to(jugador.global_position) < mejor.global_position.distance_squared_to(jugador.global_position)):
+				mejor = n
+		objetivo = mejor
+	Vecinos.en_pruebas = false
+	await UI.conversar([["Marcos", "Tres conversaciones y ni una multa. Así se hace barrio."], ["Tú", "(Me cuentan a quién temen. Ninguno sabe que lo tiene delante.)"]])
+
+
+func _incendio() -> void:
+	var c := centro(manzana_a(jugador.global_position, 1, 2))
+	var foco := Node3D.new()
+	foco.position = c + Vector3(-6, 3.0, -16.6)
+	add_child(foco)
+	var h := _humo(foco)
+	h.amount = 60
+	h.lifetime = 5.0
+	h.scale_amount_max = 4.0
+	suceso("alboroto", foco.position, 40.0)
+	fijar_objetivo("Acude al incendio", c + Vector3(-6, 0, -19))
+	await _radio(c, "Humo en un edificio. Los bomberos están a ocho minutos. Avisa puerta por puerta.")
+	var t := 42.0 + jugador.global_position.distance_to(c) / 5.0
+	var puertas: Array[Punto] = []
+	for p: Vector3 in [Vector3(-10.5, 0, -18.2), Vector3(-3.2, 0, -18.2), Vector3(-18.2, 0, -4.5), Vector3(-18.2, 0, -12)]:
+		var q := poner_punto(Punto.crear("Aporrear la puerta", 2.4, 1.1), c + p)
+		puertas.append(q)
+		q.usado.connect(func() -> void:
+			puertas.erase(q)
+			Sonido.tocar("golpe", -8.0, 1.3)
+			var n := Npc.crear(self, "civil", q.global_position, 110 + puertas.size())
+			n.gritar("susto", true)
+			_dispersar(n)
+			q.queue_free())
+	while not puertas.is_empty() and t > 0.0:
+		objetivo = puertas[0]
+		UI.objetivo("Avisa a los vecinos (%d) · %d s" % [puertas.size(), int(t)])
+		await tick
+		if not Juego.bloqueado:
+			t -= get_process_delta_time()
+	for q in puertas:
+		q.queue_free()
+	h.emitting = false
+	if t > 0.0:
+		extra = 25
+		await UI.conversar([["Tendera", "Llamó usted a mi puerta. Nadie más lo hizo. No se me va a olvidar."], ["Tú", "(Darío Montes quemó uno igual para cobrar el seguro. Allí no llamó nadie.)"]])
+		Juego.fiarse(barrio(c), 2)
+	else:
+		extra = -40
+		await UI.decir("Médica", "Han tragado mucho humo. Saldrán de esta, pero por minutos.")
 
 
 func _limpieza() -> void:

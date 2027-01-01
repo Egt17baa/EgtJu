@@ -29,7 +29,7 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, giro := 0.0) -> Jugador:
 	j.position = pos
 	j.guinada = giro
 	j.collision_layer = 4
-	j.collision_mask = 1 | 2
+	j.collision_mask = 1 | 2 | 8
 	j.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var c := CapsuleShape3D.new()
 	c.radius = 0.32
@@ -157,10 +157,12 @@ func _andar(dt: float) -> void:
 func _interactuar(dt: float) -> void:
 	var mejor: Punto = null
 	var dist := INF
+	var rango := -99
 	for q: Punto in get_tree().get_nodes_in_group("puntos"):
 		var d := Vector2(q.global_position.x - global_position.x, q.global_position.z - global_position.z).length()
-		if d < q.radio * (1.6 if coche else 1.0) and d < dist and q.disponible(self):
+		if d < q.radio * (1.6 if coche else 1.0) and (q.prioridad > rango or (q.prioridad == rango and d < dist)) and q.disponible(self):
 			mejor = q
+			rango = q.prioridad
 			dist = d
 	if mejor != objetivo_accion:
 		progreso = 0.0

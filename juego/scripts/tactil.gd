@@ -14,9 +14,9 @@ func _process(_dt: float) -> void:
 	var s := size
 	botones = {
 		"accion": [Vector2(s.x - 105, s.y - 120), 62.0, "ACCIÓN"], "correr": [Vector2(s.x - 240, s.y - 80), 46.0, "CORRER"],
-		"ritmo": [Vector2(s.x - 350, s.y - 62), 38.0, "TROTAR" if ritmo_lento() else "CAMINAR"],
+		"ritmo": [Vector2(s.x - 352, s.y - 66), 42.0, "TROTAR" if ritmo_lento() else "CAMINAR"],
 		"agachar": [Vector2(s.x - 95, s.y - 255), 44.0, "SIGILO"], "coche": [Vector2(s.x - 225, s.y - 205), 44.0, "COCHE"],
-		"pausa": [Vector2(s.x / 2 + 230, 42), 28.0, "II"],
+		"pausa": [Vector2(s.x - 232, 46), 28.0, "II"],
 	}
 	queue_redraw()
 
@@ -106,4 +106,7 @@ func _draw() -> void:
 		draw_arc(q[0], q[1], 0, TAU, 40, Color(1, 1, 1, .45), 2, true)
 		var t := 15 if q[1] > 30 else 18
 		var w := f.get_string_size(q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, t)
+		if w.x > q[1] * 1.7:        # que el rótulo no se salga del círculo
+			t = int(t * q[1] * 1.7 / w.x)
+			w = f.get_string_size(q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, t)
 		draw_string(f, q[0] + Vector2(-w.x / 2, t * .36), q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, t)

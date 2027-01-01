@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+class_name Vecinos
+## Conversaciones con la gente de la calle: opinan, recuerdan, sueltan pistas y se forman una idea de ti.
+## Todo son reglas y frases escritas: funciona sin conexión y no envía nada a ningún sitio.
+
+const TEMAS := ["¿Ha visto algo raro estos días?", "¿Qué piensa del Justiciero?", "¿Cómo va la vida por aquí?", "Nada más. Buen día."]
+const RESPUESTAS := ["Nadie tiene derecho a decidir quién muere.", "A veces la ley llega tarde.", "Si supiera quién es, ¿lo denunciaría?"]
+## Frases que se locutan. Cada personaje piensa a su manera.
+const HOLA := [["Vecina", "Dígame, agente. Yo desde la ventana lo veo todo."], ["Tendera", "Pase, pase. Hoy no entra ni el frío."], ["Estudiante", "¿He hecho algo? Es broma. Bueno, casi."], ["Conductor", "Rápido, que tengo el coche en doble fila."]]
+const OTRA_VEZ := [["Vecina", "Usted otra vez. Empiezo a pensar que le caigo bien."], ["Tendera", "¿Se le ha olvidado algo, agente?"], ["Estudiante", "Hola de nuevo. He seguido dándole vueltas a lo que hablamos."], ["Conductor", "¿Otra vez? Al final me va a tocar invitarle a comer."]]
+const MOLESTO := [["Vecina", "Antes me ha empujado. Con el uniforme puesto, además."], ["Tendera", "Usted casi me tira al suelo. No tengo nada que decirle."], ["Estudiante", "¿Ahora pregunta? Hace un minuto me ha arrollado."], ["Conductor", "Primero me empuja y luego quiere charlar. Adiós."]]
+const SOPLO := [["Vecina", "Hay un hombre que pasa cada noche a la misma hora. Saluda a todos y nadie le devuelve el saludo."], ["Tendera", "Uno viene a comprar con dos tipos que no pagan. Me sé sus horarios mejor que los míos."],
+	["Estudiante", "Apunto matrículas, es una manía. Hay una que se repite donde no debería."], ["Conductor", "Anoche llevé a un pez gordo. Iba hablando por teléfono y yo no soy sordo."]]
+const NADA := [["Vecina", "Raro, lo de siempre: que nadie pregunta hasta que hay un muerto."], ["Tendera", "Lo raro sería una semana tranquila."], ["Estudiante", "Nada concreto. Pero el silencio también es un dato, ¿no?"], ["Conductor", "Yo miro la carretera. Lo demás no lo veo."]]
+const JUSTICIA := [["Vecina", "Mi madre decía que la venganza es una deuda que siempre paga otro. Yo no le aplaudo."], ["Tendera", "El último le rompió los dientes a una clienta mía. No voy a llorar. Pero tampoco duermo."],
+	["Estudiante", "Si acierta siempre, asusta. Y si un día se equivoca, ¿quién lo juzga a él?"], ["Conductor", "Lo llaman justiciero porque mata a gente que no cae bien. Espere a que le toque a uno que sí."]]
+const CONTRA := [["Vecina", "Eso es. Y dígalo más alto, que parece que da vergüenza."], ["Tendera", "Ya. Eso lo dice quien llega después, con la cinta amarilla."], ["Estudiante", "De acuerdo. Pero entonces alguien tiene que hacer que la ley funcione."], ["Conductor", "Por fin uno que no se hace el duro."]]
+const FAVOR := [["Vecina", "No me gusta oír eso de alguien que lleva pistola."], ["Tendera", "Llega tarde o no llega. Me alegra que alguien de dentro lo reconozca."], ["Estudiante", "Eso es justo lo que pensaría él. Interesante que lo diga usted."], ["Conductor", "Oiga, eso suena raro viniendo de un policía. Muy raro."]]
+const DENUNCIA := [["Vecina", "Claro que sí. Y luego rezaría por él."], ["Tendera", "Depende de a quién hubiera matado esa noche. Qué cosa más fea acabo de decir."], ["Estudiante", "Sí. Porque si no lo hago, la siguiente muerte es un poco mía."], ["Conductor", "¿Y que mañana venga a por mí? Yo no sé nada de nadie."]]
+const BARRIO := [["Vecina", "Antes las puertas estaban abiertas. Ahora hay tres cerrojos y cada uno cree que el peligro es el vecino."], ["Tendera", "Vendo menos pan y más linternas. Con eso se lo digo todo."],
+	["Estudiante", "El alquiler ha matado más vida en esta calle que cualquier asesino. Pero eso no sale en las noticias."], ["Conductor", "La ciudad se entiende de noche. De día todos fingen que van a algún sitio."]]
+const GRABO_SI := [["Vecina", "Mi nieto me puso una cámara en la ventana. Tenga, lléveselo. Confío en usted."], ["Tendera", "Algo grabé con el móvil. Se lo paso y lo borro, que no quiero líos."], ["Estudiante", "Tengo un vídeo, sí. Se lo doy a usted antes que a la prensa."], ["Conductor", "La cámara del coche lo pilló. Quédese la tarjeta y yo no he estado aquí."]]
+const GRABO_NO := [["Vecina", "Eso ya se lo daré a la inspectora. A usted no lo conozco tanto."], ["Tendera", "Prefiero hablarlo en comisaría, con un abogado delante."], ["Estudiante", "¿Por qué lo pide usted y no el grupo especial? Mejor se lo llevo a ellos."], ["Conductor", "¿Y qué gano yo? No, no. Esto lo entrego donde toca."]]
+
+static var en_pruebas := false
+static var cuenta := 0           ## Conversaciones terminadas.
+
+
+## La frase que le corresponde a esta persona.
+static func suya(k: int, frases: Array) -> Array:
+	return frases[k]
+
+
+static func disponible(n: Npc) -> bool:
+	return not n.nivel.noche and not n.muerto and not n.huye and n.mente != null and n.mente.que not in ["escapar", "llamar", "cruzar"] and (en_pruebas or not UI.automatico)
+
+
+static func hablar(n: Npc) -> void:
+	var m := n.mente
+	var k := (0 if n.figura.mujer else 2) + n.voz   # se guarda: quien habla puede irse a mitad de frase
+	var aqui := Ciudad.barrio(n.global_position)
+	m.olvidar()
+	m.que = "mirar"
+	m.t = 3.0
+	m.foco = n.nivel.jugador.global_position
+	n.mirar_a(m.foco, 1.0)
+	n.nivel.jugador.figura.rotation.y = n.rotation.y + PI
+	if m.recuerdo.get("empujado"):
+		m.recuerdo.erase("empujado")
+		Juego.fiarse(aqui, -1)
+		await UI.conversar([suya(k, MOLESTO)])
+		return
+	await UI.conversar([suya(k, OTRA_VEZ if m.recuerdo.get("hablado") else HOLA)])
+	if not m.recuerdo.get("hablado"):
+		m.recuerdo["hablado"] = true
+		cuenta += 1
+		Juego.fiarse(aqui, 1)
+	while is_instance_valid(n):
+		var ops: Array = TEMAS.filter(func(x: String) -> bool: return not m.recuerdo.has(x))
+		var graba := aqui == Juego.ultimo_barrio and not m.recuerdo.has("graba") and ("testigos" in Juego.pistas or "camaras" in Juego.pistas)
+		if graba:
+			ops.push_front("¿Grabó algo la otra noche?")
+		var q: String = ops[await UI.elegir("Hablar", ops, "Confianza en %s: %s" % [aqui, Juego.animo(aqui)])]
+		if not is_instance_valid(n) or q == TEMAS[3]:
+			return
+		m.recuerdo[q] = true
+		match q:
+			"¿Grabó algo la otra noche?":
+				m.recuerdo["graba"] = true
+				if Juego.confianza.get(aqui, 0) >= 2:
+					await UI.conversar([suya(k, GRABO_SI)])
+					var p := "testigos" if "testigos" in Juego.pistas else "camaras"
+					Juego.pistas.erase(p)
+					UI.aviso("Pista eliminada: " + Juego.CATEGORIAS[p])
+				else:
+					await UI.conversar([suya(k, GRABO_NO)])
+					UI.aviso("Aún no se fía de ti. Habla con más gente del barrio.")
+			"¿Ha visto algo raro estos días?":
+				var libres: Array = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return i not in Juego.victimas and i not in Juego.soplos)
+				if not libres.is_empty() and Juego.soplos.size() < 3 and (randf() < .45 + .15 * Juego.confianza.get(aqui, 0) or en_pruebas):
+					await UI.conversar([suya(k, SOPLO)])
+					var i: int = libres.pick_random()
+					Juego.soplos.append(i)
+					UI.aviso("Soplo: ya sabes cómo se mueve %s. De noche tendrá menos vigilancia." % Noche.EXPEDIENTES[i][0])
+				else:
+					await UI.conversar([suya(k, NADA)])
+			"¿Qué piensa del Justiciero?":
+				await UI.conversar([suya(k, JUSTICIA)])
+				var r := await UI.elegir("¿Qué le dices?", RESPUESTAS)
+				await UI.conversar([suya(k, [CONTRA, FAVOR, DENUNCIA][r])])
+				var quien: String = suya(k, HOLA)[0]
+				if r == 0:
+					Juego.fiarse(aqui, 1)
+				elif r == 1:
+					if quien == "Tendera":
+						Juego.fiarse(aqui, 1)
+					elif Juego.confianza.get(aqui, 0) < 3:
+						Juego.fiarse(aqui, -1)
+						Juego.sumar_prueba("testigos", 2)
+						UI.aviso("Ese comentario le ha extrañado. Puede que lo cuente.", true)
+			_:
+				await UI.conversar([suya(k, BARRIO)])

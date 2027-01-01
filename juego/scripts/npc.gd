@@ -27,6 +27,9 @@ var quieto := false
 
 var mente: Mente               ## Solo los peatones.
 var policial := false
+var voz := 0                   ## Cuál de las dos voces de su sexo tiene.
+var _rodeo := 0.0              ## Hacia qué lado esquiva a quien tiene delante.
+var _reloj_rodeo := randf() * .3
 var puntos_busca: Array[Vector3] = []   ## Sitios que aún quiere registrar.
 var _reloj_cuerpos := 0.0
 var fuera_de_ruta := false     ## Salió corriendo: vuelve por la calle, no a través de las casas.
@@ -48,7 +51,12 @@ static var _ultimo_grito := -99.0
 const FRASES := {
 	"saluda": [["Vecina", "Buenos días, agente."], ["Tendera", "Con usted aquí me quedo más tranquila."], ["Estudiante", "Eh, agente. ¿Todo bien por el barrio?"], ["Conductor", "Buenas. Mucho trabajo, ¿no?"]],
 	"lluvia": [["Vecina", "¡Vaya manera de llover!"], ["Tendera", "Ay, la colada."], ["Estudiante", "Genial. Me voy a empapar."], ["Conductor", "Esto no para en toda la noche."]],
-	"charla": [["Vecina", "Dicen que es uno solo. Que lo hace por justicia."], ["Tendera", "Mi hijo ya no sale de noche."], ["Estudiante", "Pues a mí me dan más miedo los otros."], ["Conductor", "La policía no tiene ni idea."]],
+	"charla": [["Vecina", "Dicen que es uno solo. Que lo hace por justicia."], ["Tendera", "Mi hijo ya no sale de noche."], ["Estudiante", "Pues a mí me dan más miedo los otros."], ["Conductor", "La policía no tiene ni idea."],
+		["Vecina", "¿Y si un día se equivoca de hombre?"], ["Tendera", "A mí me da que lo conocemos todos."], ["Estudiante", "Si sabemos que son culpables, ¿por qué estaban libres?"], ["Conductor", "Siempre actúa cuando cambian el turno. Piénsalo."],
+		["Vecina", "He vuelto a dejar la luz del portal encendida."], ["Tendera", "Ayer conté siete coches patrulla. Antes no pasaba ni uno."], ["Estudiante", "El miedo vende más periódicos que la verdad."], ["Conductor", "Ahora todos miran hacia atrás al caminar. ¿Te has fijado?"]],
+	"replica": [["Vecina", "No digas esas cosas en la calle."], ["Tendera", "Calla, calla. Que las paredes oyen."], ["Estudiante", "Puede. Pero eso no lo hace justo."], ["Conductor", "Yo solo quiero llegar vivo a casa."],
+		["Vecina", "Alguien tendrá que hacer algo, digo yo."], ["Tendera", "Pues a mí esa idea no me deja dormir."], ["Estudiante", "¿Y qué harías tú en su lugar?"], ["Conductor", "Eso mismo le dije yo a mi mujer."]],
+	"empujon": [["Vecina", "¡Oiga! ¿Es que no mira?"], ["Tendera", "¡Cuidado, hombre!"], ["Estudiante", "¡Eh! Que estoy aquí."], ["Conductor", "¿Qué prisa llevas?"]],
 	"susto": [["Vecina", "¡Ay, Dios mío!"], ["Tendera", "¡Policía!"], ["Estudiante", "¡Corre, corre!"], ["Conductor", "¡Socorro!"]],
 	"telefono": [["Vecina", "¿Policía? Acabo de ver algo horrible. Vengan, rápido."], ["Tendera", "Hay un hombre en el suelo. No se mueve."], ["Estudiante", "Oiga, manden a alguien ya. Han atacado a una persona."], ["Conductor", "¿Emergencias? Aquí pasa algo muy raro."]],
 	"calla": [["Vecina", "No diré nada. Se lo juro."], ["Tendera", "Tengo nietos. Por favor."], ["Estudiante", "Vale, vale. Yo no he visto nada."], ["Conductor", "Tranquilo. Ya cuelgo."]],
@@ -66,6 +74,7 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, semilla: int) -> Npc:
 	x.nivel = n
 	x.add_child(x.figura)
 	x.figura.vestir(ropa, semilla)
+	x.voz = semilla / 2 % 2
 	x.policial = ropa in ["policia", "guardia"]
 	x.position = pos
 	x.aviso.position.y = 2.25
@@ -122,6 +131,10 @@ func morir() -> void:
 		mente.olvidar()
 
 
+func agachar(si := true) -> void:
+	figura.agachado = 1.0 if si else 0.0
+
+
 func mirar_a(p: Vector3, dt: float) -> void:
 	var dif := p - global_position
 	if absf(dif.x) + absf(dif.z) > .05:
@@ -144,8 +157,7 @@ func gritar(tipo: String, urgente := false) -> void:
 	if j == null or global_position.distance_to(j.global_position) > (34.0 if urgente else 18.0) or ahora - _ultimo_grito < (.8 if urgente else 5.0):
 		return
 	var ops: Array = FRASES[tipo]
-	var k := get_index()
-	var f: Array = ops[2 if figura.mujer else k % 2] if ops.size() == 3 else ops[(0 if figura.mujer else 2) + k % 2]
+	var f: Array = ops[2 if figura.mujer else voz] if ops.size() == 3 else ops[randi() % (ops.size() / 4) * 4 + (0 if figura.mujer else 2) + voz]
 	_ultimo_grito = ahora
 	if globo == null:
 		globo = Label3D.new()
@@ -253,9 +265,20 @@ func _physics_process(dt: float) -> void:
 			i_ruta = (i_ruta + 1) % ruta.size()
 			espera = pausa_ruta
 			fuera_de_ruta = false
+			if mente:
+				mente.esquina()
+	_separarse(jug, d)
 	_apartarse(jug, dt)
 	velocidad_real = lerpf(velocidad_real, antes.distance_to(global_position) / maxf(dt, 0.001), 0.3)
 	figura.visible = d < 110.0
+	if d < 6.0:
+		# quien se pone entre la cámara y el protagonista deja de dibujarse
+		if jug.camara.global_position.distance_to(global_position + Vector3(0, 1.45, 0)) < 1.05:
+			figura.visible = false
+		var l := to_local(jug.global_position)
+		figura.mirada = atan2(-l.x, -l.z) if l.z < .6 and jug.coche == null and (mente or persigue) and not huye else 0.0
+	else:
+		figura.mirada = 0.0
 	if figura.visible:
 		figura.position.y = move_toward(figura.position.y, nivel.altura(global_position), dt * .6)
 		figura.animar(dt, velocidad_real)
@@ -341,9 +364,56 @@ func _hacia(p: Vector3, v: float, dt: float) -> bool:
 	if l < 0.25:
 		return true
 	var dir := dif / l
+	if not persigue and l > 1.2:
+		_reloj_rodeo -= dt
+		if _reloj_rodeo <= 0.0:
+			_reloj_rodeo = .25
+			_rodeo = _estorbo(dir)
+		if _rodeo != 0.0:
+			dir = (dir + dir.cross(Vector3.UP) * _rodeo).normalized()
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(dt * 8.0, 1.0))
 	global_position += dir * minf(v * dt, l)
 	return false
+
+
+## ¿Hay alguien justo delante? Devuelve el lado por el que rodearlo.
+func _estorbo(dir: Vector3) -> float:
+	var j := nivel.jugador
+	if j.global_position.distance_squared_to(global_position) > 2500.0:
+		return 0.0
+	var gente: Array = get_tree().get_nodes_in_group("npcs")
+	if j.coche == null:
+		gente.append(j)
+	for o: Node3D in gente:
+		if o == self or (o is Npc and (o as Npc).muerto) or o == seguir_a:
+			continue
+		var q := o.global_position - global_position
+		var a := q.dot(dir)
+		if a > 0.0 and a < 1.7:
+			var b := q.dot(dir.cross(Vector3.UP))
+			if absf(b) < .6:
+				var s := -1.0 if b > 0.0 else 1.0
+				if not nivel.libre(global_position + dir + dir.cross(Vector3.UP) * s):
+					s = -s
+				return s * .7
+	return 0.0
+
+
+## Dos cuerpos no caben en el mismo sitio: cede el que puede moverse.
+func _separarse(jug: Jugador, d: float) -> void:
+	if d > .62 or d < .01 or jug.coche:
+		return
+	var dir := global_position - jug.global_position
+	dir.y = 0.0
+	dir = dir.normalized()
+	var p := global_position + dir * (.62 - d)
+	if quieto or not nivel.libre(p):
+		jug.move_and_collide(-dir * (.62 - d))
+		jug.position.y = 0.0
+	else:
+		global_position = p
+	if mente and jug.velocity.length() > 3.0:
+		mente.empujado(jug)
 
 
 ## Los peatones saltan fuera de la trayectoria de los coches.

@@ -51,13 +51,15 @@ var _nubes_sonda := 0.0
 
 
 static func calidad() -> int:
-	return calidad_forzada if calidad_forzada >= 0 else int(Juego.ajuste("calidad", _calidad_inicial()))
+	return calidad_forzada if calidad_forzada >= 0 else clampi(int(Juego.ajuste("calidad", _calidad_inicial())), 0, 3)
 
 
-## En un móvil con poca memoria se empieza en «medios»; se cambia en Pausa.
+## Según la memoria del móvil; se cambia en Ajustes.
 static func _calidad_inicial() -> int:
+	if not OS.has_feature("mobile"):
+		return 2
 	var ram: int = OS.get_memory_info().get("physical", -1)
-	return 1 if OS.has_feature("mobile") and ram > 0 and ram < 9_000_000_000 else 2
+	return 2 if ram <= 0 else (1 if ram < 9_000_000_000 else (2 if ram < 10_500_000_000 else 3))
 
 
 static func sombreador(n: String) -> Shader:
@@ -91,9 +93,9 @@ func _ready() -> void:
 	luz_ambiente = e.ambient_light_energy
 	color_niebla = e.fog_light_color
 	var q := calidad()
-	gotas = _nube("gotas", Vector2(.009, .8), [220, 450, 900][q], Vector3(26, 15, 26))
-	salpica = _nube("salpicadura", Vector2(.24, .13), [0, 160, 380][q], Vector3(16, 1, 16))
-	hojas = _nube("hojas", Vector2(.09, .13), [0, 30, 60][q], Vector3(30, 1, 30))
+	gotas = _nube("gotas", Vector2(.009, .8), [220, 450, 900, 1300][q], Vector3(26, 15, 26))
+	salpica = _nube("salpicadura", Vector2(.24, .13), [0, 160, 380, 600][q], Vector3(16, 1, 16))
+	hojas = _nube("hojas", Vector2(.09, .13), [0, 30, 60, 90][q], Vector3(30, 1, 30))
 	if q > 0 and nivel is Ciudad:
 		_sonda()
 	capa.layer = 0
@@ -174,7 +176,7 @@ func sembrar(verdes: Array, suelo := .07, calvas: Array = []) -> void:
 		b.append(calvas[i] if i < calvas.size() else Vector4(9999, 9999, 0, 0))
 	m.set_shader_parameter("calvas", b)
 	st.set_material(m)
-	hierba = _repartir(st.commit(), [0, 4200, 11000][q], Vector3(36, 1, 36))
+	hierba = _repartir(st.commit(), [0, 4200, 11000, 18000][q], Vector3(36, 1, 36))
 	m.set_shader_parameter("lado", 36.0)
 
 

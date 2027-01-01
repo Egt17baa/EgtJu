@@ -20,6 +20,8 @@ var farolas: Array[Vector3] = []
 var luces: Array[OmniLight3D] = []
 var azar := RandomNumberGenerator.new()
 var reloj := 0.0
+var reloj_trafico := 0.0       ## Mueve todos los semáforos.
+var _semaforos: ShaderMaterial
 var hay_objetivos_libres: Array[Vector2i] = []
 
 
@@ -59,7 +61,9 @@ func construir(de_noche: bool, tiempo := "") -> void:
 	preparar(MEDIO, MEDIO)
 	azar.seed = 2025
 	var asfalto := Recursos.suelo("asfalto", Color(.125, .128, .135), {"via": 1.0, "girar": 1.0, "roto": .2}, "asfalto2")
-	var losa := Recursos.suelo("losa", Color(.38, .365, .34), {"charcos": .85})
+	var contacto := .55 if RenderingServer.get_current_rendering_method() == "mobile" else .35
+	var losa := Recursos.suelo("losa", Color(.38, .365, .34), {"charcos": .85, "zocalo": contacto})
+	var losa_lisa := Recursos.suelo("losa", Color(.38, .365, .34), {"charcos": .85})
 	var cesped := Recursos.suelo("hierba", Color(.095, .15, .042), {"girar": 1.0, "roto": .25, "charcos": .6, "contraste": 1.7, "brillo_mojado": 0.0}, "tierra")
 	caja(Vector3(0, -.25, 0), Vector3(MEDIO * 2 + 500, .5, MEDIO * 2 + 500), asfalto).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ed := {}
@@ -73,23 +77,29 @@ func construir(de_noche: bool, tiempo := "") -> void:
 	var tintes_fino := {}
 	var rotulos := {}
 	var calle := {"semaforo": [] as Array[Transform3D], "parada": [] as Array[Transform3D], "hidrante": [] as Array[Transform3D], "papelera": [] as Array[Transform3D],
-		"armario": [] as Array[Transform3D], "basura": [] as Array[Transform3D], "alcantarilla": [] as Array[Transform3D]}
-	var losas := {false: [] as Array[Transform3D], true: [] as Array[Transform3D]}
+		"armario": [] as Array[Transform3D], "basura": [] as Array[Transform3D], "alcantarilla": [] as Array[Transform3D], "jardinera": [] as Array[Transform3D], "terraza": [] as Array[Transform3D], "pizarra": [] as Array[Transform3D],
+		"fruta": [] as Array[Transform3D], "carton": [] as Array[Transform3D], "barrera": [] as Array[Transform3D]}
+	var matas: Array[Transform3D] = []
+	var losas := {"losa": [] as Array[Transform3D], "lisa": [] as Array[Transform3D], "cesped": [] as Array[Transform3D]}
 	for i in N:
 		for j in N:
 			var b := Vector2i(i, j)
 			var c := centro(b)
 			var verde: bool = b in PARQUE or b == CASA or b == BOSQUE
-			losas[verde].append(Transform3D(Basis(), c + Vector3(0, .02, 0)))
+			losas["cesped" if verde else ("lisa" if b in [COMISARIA, PUERTO, OBRA] else "losa")].append(Transform3D(Basis(), c + Vector3(0, .02, 0)))
 			for k in 4:
 				var g := k * PI / 2
 				var q := c + Vector3(0, 0, -21.2).rotated(Vector3.UP, g) + Vector3(11, 0, 0).rotated(Vector3.UP, g)
 				postes.append(Transform3D(Basis(Vector3.UP, g), q))
 				farolas.append(q + Vector3(0, 5.6, -1.5).rotated(Vector3.UP, g))
-				calle["semaforo"].append(Transform3D(Basis(Vector3.UP, g + PI), c + Vector3(20.9, 0, -20.9).rotated(Vector3.UP, g)))
+				calle["semaforo"].append(Transform3D(Basis(Vector3.UP, g + PI / 2), c + Vector3(20.9, 0, -20.9).rotated(Vector3.UP, g)))
+				mueble(q, Vector3(.36, 5, .36))
+				mueble(c + Vector3(20.9, 0, -20.9).rotated(Vector3.UP, g), Vector3(.3, 4, .3))
 				if azar.randf() < .3:
+					mueble(c + Vector3(15, 0, -21.3).rotated(Vector3.UP, g), Vector3(.4, .8, .4))
 					calle["hidrante"].append(Transform3D(Basis(), c + Vector3(15, 0, -21.3).rotated(Vector3.UP, g)))
 				if azar.randf() < .5:
+					mueble(c + Vector3(7.5, 0, -21).rotated(Vector3.UP, g), Vector3(.55, .95, .55))
 					calle["papelera"].append(Transform3D(Basis(), c + Vector3(7.5, 0, -21).rotated(Vector3.UP, g)))
 				# decorado con sorteo propio: no altera el reparto de lo que sí afecta al juego
 				var d := RandomNumberGenerator.new()
@@ -98,13 +108,23 @@ func construir(de_noche: bool, tiempo := "") -> void:
 				calle["alcantarilla"].append(Transform3D(gb, c + Vector3(d.randf_range(-12, 12), -.045, -25.0).rotated(Vector3.UP, g)))
 				if not verde and b != COMISARIA:
 					if d.randf() < .35:
+						mueble(c + Vector3(-3.1, .07, -17.35).rotated(Vector3.UP, g), Vector3(.9, 1.3, .5), g)
 						calle["armario"].append(Transform3D(gb, c + Vector3(-3.1, .07, -17.35).rotated(Vector3.UP, g)))
 					if d.randf() < .6:
 						for m in d.randi_range(2, 5):
 							calle["basura"].append(Transform3D(Basis(Vector3.UP, d.randf() * TAU).scaled(Vector3.ONE * d.randf_range(.9, 1.3)), c + Vector3(6.2 + m * .5, .07, -20.9 + d.randf_range(-.25, .25)).rotated(Vector3.UP, g)))
+				if not verde and b not in [COMISARIA, PUERTO, OBRA]:
+					_vestir_acera(calle, matas, c, g, d)
+				elif b == OBRA:
+					for x: float in [-15, -12.5, -8, -5.5, 5.5, 8, 12.5, 15]:
+						var v := c + Vector3(x, .07, -18.2).rotated(Vector3.UP, g)
+						calle["barrera"].append(Transform3D(gb * Basis(Vector3.UP, d.randf_range(-.06, .06)), v))
+						mueble(v, Vector3(1.6, 1.1, .5), g)
 				if not verde and azar.randf() < .7:
+					mueble(c + Vector3(-6, 0, -20.9).rotated(Vector3.UP, g), Vector3(.45, 3, .45))
 					arboles.append(Transform3D(Basis(Vector3.UP, azar.randf() * TAU).scaled(Vector3.ONE * azar.randf_range(.8, 1.1)), c + Vector3(-6, 0, -20.9).rotated(Vector3.UP, g)))
 				if azar.randf() < .4:
+					mueble(c + Vector3(3, 0, -20.6).rotated(Vector3.UP, g), Vector3(1.2, .9, .5), g)
 					bancos.append(Transform3D(Basis(Vector3.UP, g + PI), c + Vector3(3, 0, -20.6).rotated(Vector3.UP, g)))
 			if (i * 3 + j * 5) % 4 == 0 and not verde:
 				var pp := c + Vector3(-14, 0, 20.2)
@@ -167,7 +187,7 @@ func construir(de_noche: bool, tiempo := "") -> void:
 	for k: String in fino:
 		Recursos.repetir(self, k.get_slice("/", 0), fino[k], tintes_fino[k], "Fino", 75.0 if OS.has_feature("mobile") else 130.0)
 	for k in losas:
-		var b := Recursos.malla_caja(Vector3(44, .1, 44), cesped if k else losa)
+		var b := Recursos.malla_caja(Vector3(44, .1, 44), {"losa": losa, "lisa": losa_lisa, "cesped": cesped}[k])
 		Recursos.multiplicar(self, b, losas[k]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Recursos.repetir_trozos(self, "arbol", arboles)
 	Recursos.repetir_trozos(self, "farola", postes)
@@ -181,13 +201,19 @@ func construir(de_noche: bool, tiempo := "") -> void:
 				bordillo.append(Transform3D(Basis(Vector3.UP, k * PI / 2), centro(Vector2i(i, j)) + Vector3(0, .02, -22.0).rotated(Vector3.UP, k * PI / 2)))
 	Recursos.multiplicar(self, Recursos.malla_caja(Vector3(44.2, .13, .28), Recursos.tex(Color(.42, .41, .39), "revoco", 2.0)), bordillo).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for k: String in calle:
-		Recursos.repetir_trozos(self, k, calle[k])
+		if k in ["terraza", "pizarra", "fruta", "carton", "jardinera", "barrera"]:
+			Recursos.repetir_trozos(self, k, calle[k], 56.0, 75.0)
+		else:
+			Recursos.repetir_trozos(self, k, calle[k])
+	_plantar(matas)
+	_luces_semaforo(calle["semaforo"])
 	_colgar_rotulos(rotulos)
 	Clima.crear(self, tiempo)
 	var verdes: Array[Vector3] = [centro(CASA), centro(BOSQUE)]
 	for b: Vector2i in PARQUE:
 		verdes.append(centro(b))
 	clima.sembrar(verdes)
+	_paseos(losa_lisa)
 	_marcas()
 	_aparcados()
 	if noche:
@@ -202,6 +228,119 @@ func construir(de_noche: bool, tiempo := "") -> void:
 			luces.append(l)
 	azar.randomize()
 	Sonido.poner_ambiente("ambiente_noche" if noche else "ambiente_dia")
+
+
+## Caminos del parque, con bancos y jardineras a los lados.
+func _paseos(mat: Material) -> void:
+	var tramos: Array[Transform3D] = []
+	var bancos: Array[Transform3D] = []
+	var plantas: Array[Transform3D] = []
+	for b: Vector2i in PARQUE:
+		var c := centro(b)
+		for k in 2:
+			tramos.append(Transform3D(Basis(Vector3.UP, k * PI / 2), c + Vector3(0, .026 + k * .002, 0)))
+		for k in 4:
+			var g := k * PI / 2
+			var p := c + Vector3(2.5, .07, 8.0).rotated(Vector3.UP, g)
+			bancos.append(Transform3D(Basis(Vector3.UP, g + PI / 2), p))
+			mueble(p, Vector3(.5, .9, 1.2), g)
+			p = c + Vector3(-2.3, .07, 6.0).rotated(Vector3.UP, g)
+			plantas.append(Transform3D(Basis(Vector3.UP, g + PI / 2), p))
+			mueble(p, Vector3(.5, .5, 1.3), g)
+	Recursos.multiplicar(self, Recursos.malla_caja(Vector3(3.4, .1, 44), mat), tramos).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Recursos.repetir_trozos(self, "banco", bancos)
+	Recursos.repetir_trozos(self, "jardinera", plantas)
+	_plantar(plantas)
+
+
+## Terrazas, carteles, fruta, cajas y jardineras delante de los comercios. Dejan libre el paso central de la acera.
+func _vestir_acera(calle: Dictionary, matas: Array[Transform3D], c: Vector3, g: float, d: RandomNumberGenerator) -> void:
+	var gb := Basis(Vector3.UP, g)
+	var lado := 1.0 if d.randf() < .5 else -1.0
+	var que := d.randf()
+	if que < .38:
+		for m in d.randi_range(2, 3):
+			var p := c + Vector3(lado * (5.4 + m * 2.5), .07, -17.55).rotated(Vector3.UP, g)
+			calle["terraza"].append(Transform3D(gb * Basis(Vector3.UP, PI / 2 + d.randf_range(-.08, .08)), p))
+			mueble(p, Vector3(1.7, .8, .72), g)
+		var v := c + Vector3(lado * 3.6, .07, -17.7).rotated(Vector3.UP, g)
+		calle["pizarra"].append(Transform3D(gb * Basis(Vector3.UP, d.randf_range(-.4, .4)), v))
+		mueble(v, Vector3(.8, 1.4, .6), g)
+	elif que < .6:
+		for m in 4:
+			for h in (2 if m % 2 else 1):
+				calle["fruta"].append(Transform3D(gb * Basis(Vector3.UP, d.randf_range(-.05, .05)), c + Vector3(lado * (6.0 + m * .55), .07 + h * .26, -17.35).rotated(Vector3.UP, g)))
+		mueble(c + Vector3(lado * 6.8, .07, -17.35).rotated(Vector3.UP, g), Vector3(2.2, .6, .45), g)
+	elif que < .78:
+		for m in d.randi_range(2, 4):
+			calle["carton"].append(Transform3D(Basis(Vector3.UP, d.randf() * TAU).scaled(Vector3.ONE * d.randf_range(.85, 1.2)), c + Vector3(lado * 9.0 + m * .55, .07, -17.45 + d.randf_range(-.1, .1)).rotated(Vector3.UP, g)))
+	if d.randf() < .5:
+		for m in 2:
+			var p := c + Vector3(-10.2 - m * 2.1, .07, -21.1).rotated(Vector3.UP, g)
+			calle["jardinera"].append(Transform3D(gb, p))
+			matas.append(Transform3D(gb * Basis(Vector3.UP, PI * m), p))
+			mueble(p, Vector3(1.3, .5, .5), g)
+
+
+func _plantar(matas: Array[Transform3D]) -> void:
+	var malla := Recursos.mata()
+	var g := {}
+	for t in matas:
+		var k := manzana(t.origin)
+		if not g.has(k):
+			g[k] = [] as Array[Transform3D]
+		g[k].append(t)
+	for k: Vector2i in g:
+		Recursos.multiplicar(self, malla, g[k]).visibility_range_end = 80.0
+
+
+func _luces_semaforo(sitios: Array[Transform3D]) -> void:
+	_semaforos = ShaderMaterial.new()
+	_semaforos.shader = Clima.sombreador("semaforo")
+	var q := QuadMesh.new()
+	q.size = Vector2(.28, .9)
+	q.material = _semaforos
+	var t: Array[Transform3D] = []
+	for s in sitios:
+		t.append(s * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 3.9, -.345)))
+	Recursos.multiplicar(self, q, t).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Segundo del ciclo (0 a 26) de un cruce: hasta 10 verde, hasta 12,5 ámbar y luego rojo. Igual que semaforo.gdshader.
+func fase(nodo: Vector2i, eje_x: bool) -> float:
+	return fposmod(reloj_trafico + posmod(nodo.x + nodo.y, 2) * 13.0 + (13.0 if eje_x else 0.0), 26.0)
+
+
+static func cruce(nodo: Vector2i) -> Vector3:
+	return Vector3((nodo.x - 4.5) * PASO, 0, (nodo.y - 4.5) * PASO)
+
+
+## Siguiente cruce de un coche que deambula: línea de detención, giro y salida por su carril.
+func tramo(c: Coche) -> void:
+	var d := c.rumbo
+	var ops: Array[Vector2i] = []
+	var pesos := PackedFloat32Array()
+	for o: Array in [[d, 3.0], [Vector2i(-d.y, d.x), 2.0], [Vector2i(d.y, -d.x), 1.0]]:
+		var s: Vector2i = c.nodo + o[0]
+		if s.x >= 0 and s.x <= N and s.y >= 0 and s.y <= N:
+			ops.append(o[0])
+			pesos.append(o[1])
+	var e := ops[azar.rand_weighted(pesos)]
+	var o := cruce(c.nodo)
+	var v := Vector3(d.x, 0, d.y)
+	var w := Vector3(e.x, 0, e.y)
+	var der := Vector3(-v.z, 0, v.x)
+	c.parada = o - v * 12.6 + der * 3.0
+	c.parada_nodo = c.nodo
+	c.parada_eje = d.x != 0
+	c.ruta.append(c.parada)
+	if e == -Vector2i(-d.y, d.x):
+		c.ruta.append(o + der * 2.4 - v * 1.0)      # a la izquierda: primero entra en el cruce
+	elif e != d:
+		c.ruta.append(o - v * 8.2 + der * 3.1)
+	c.ruta.append(o + w * 9.5 + Vector3(-w.z, 0, w.x) * 3.0)
+	c.nodo += e
+	c.rumbo = e
 
 
 ## Elige sitio para neones en la fachada que da a la calle y vallas en las azoteas bajas.
@@ -345,18 +484,26 @@ func _recolocar(n: Npc, minimo := 45.0) -> void:
 
 func _recolocar_coche(c: Coche, minimo := 55.0) -> void:
 	for intento in 8:
-		var r := calzada(_manzana_cercana())
-		var k := (azar.randi() % 4) * 2
-		var p := r[k].lerp(r[k + 1], .3)
+		var nodo := _manzana_cercana() + Vector2i(azar.randi() % 2, azar.randi() % 2)
+		var v: Vector2i = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)][azar.randi() % 4]
+		var de := nodo - v
+		if de.x < 0 or de.x > N or de.y < 0 or de.y > N:
+			continue
+		var d := Vector3(v.x, 0, v.y)
+		var p := cruce(nodo) - d * azar.randf_range(18.0, 40.0) + Vector3(-d.z, 0, d.x) * 3.0
 		var ok := p.distance_to(jugador.global_position) > minimo
 		for o: Node3D in get_tree().get_nodes_in_group("coches"):
 			if o != c and o.global_position.distance_to(p) < 9.0:
 				ok = false
 		if ok:
-			c.ruta = r
-			c.i_ruta = k + 1
+			c.ruta.clear()
+			c.i_ruta = 0
+			c.deambula = true
+			c.nodo = nodo
+			c.rumbo = v
+			c.bloqueo = 0.0
+			tramo(c)
 			c.global_position = p
-			var d := (r[k + 1] - r[k]).normalized()
 			c.rotation = Vector3(0, atan2(-d.x, -d.z), 0)
 			c.reset_physics_interpolation()
 			return
@@ -364,6 +511,10 @@ func _recolocar_coche(c: Coche, minimo := 55.0) -> void:
 
 func _process(dt: float) -> void:
 	super(dt)
+	if not Juego.bloqueado:
+		reloj_trafico = fposmod(reloj_trafico + dt, 26.0)
+		if _semaforos:
+			_semaforos.set_shader_parameter("reloj", reloj_trafico)
 	reloj -= dt
 	if jugador == null or reloj > 0.0:
 		return
@@ -373,7 +524,8 @@ func _process(dt: float) -> void:
 		if is_instance_valid(n) and not n.muerto and not n.huye and not n.mente.ocupado() and n.global_position.distance_to(pj) > LEJOS:
 			_recolocar(n)
 	for c in trafico:
-		if not c.ruta.is_empty() and c.global_position.distance_to(pj) > LEJOS + 15.0:
+		var lejos := c.global_position.distance_to(pj)
+		if not c.ruta.is_empty() and (lejos > LEJOS + 15.0 or (c.bloqueo > 18.0 and lejos > 40.0)):
 			_recolocar_coche(c)
 	if not luces.is_empty():
 		var f := farolas.duplicate()

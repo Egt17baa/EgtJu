@@ -27,6 +27,9 @@ var ruta := ""                 ## "malo" (3 vidas perdidas) o "bueno" (error ine
 var zona_prision := 0
 var traidores_muertos := 0
 var ultimo_barrio := ""
+var confianza := {}            ## Barrio -> de -3 a 5: lo que se fían de ti los vecinos.
+var soplos: Array = []         ## Expedientes de los que un vecino te ha contado algo.
+var habitos := {}              ## Dónde te deshaces de los cuerpos: la policía lo estudia.
 var servicios: Array = []      ## Servicios de día ya hechos, para no repetir.
 var servicio_forzado := ""      ## Solo pruebas.
 
@@ -40,6 +43,7 @@ var persistir := true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	sensibilidad = clampf(ajuste("sensibilidad", 1.0), .3, 2.5)
 	var t := {
 		"adelante": [KEY_W, KEY_UP], "atras": [KEY_S, KEY_DOWN], "izquierda": [KEY_A, KEY_LEFT], "derecha": [KEY_D, KEY_RIGHT],
 		"accion": [KEY_E], "coche": [KEY_F], "agachar": [KEY_C, KEY_CTRL], "correr": [KEY_SHIFT], "ritmo": [KEY_X, KEY_CAPSLOCK], "pausa": [KEY_ESCAPE],
@@ -74,6 +78,9 @@ func nueva() -> void:
 	zona_prision = 0
 	traidores_muertos = 0
 	servicios = []
+	confianza = {}
+	soplos = []
+	habitos = {}
 	ir("dia")
 
 
@@ -118,6 +125,24 @@ func prueba_principal() -> String:
 		if k != "patron" and int(pruebas[k]) > (0 if mejor == "patron" else int(pruebas[mejor])):
 			mejor = k
 	return mejor
+
+
+func fiarse(barrio: String, cuanto: int) -> void:
+	confianza[barrio] = clampi(int(confianza.get(barrio, 0)) + cuanto, -3, 5)
+
+
+func animo(barrio: String) -> String:
+	var c: int = confianza.get(barrio, 0)
+	return "te evitan" if c < 0 else ("no te conocen" if c == 0 else ("te saludan" if c < 3 else "se fían de ti"))
+
+
+## Sitio que repites al deshacerte de los cuerpos, o vacío.
+func costumbre() -> String:
+	var k := ""
+	for s: String in habitos:
+		if int(habitos[s]) >= 2 and int(habitos[s]) > int(habitos.get(k, 1)):
+			k = s
+	return k
 
 
 func agregar_pista(cat: String) -> void:
@@ -179,6 +204,7 @@ func guardar() -> void:
 	f.store_string(JSON.stringify({
 		"version": 1, "fase": fase_guardada, "dia": dia, "vidas": vidas, "dinero": dinero, "victimas": victimas, "pruebas": pruebas,
 		"pistas": pistas, "ruta": ruta, "zona_prision": zona_prision, "traidores_muertos": traidores_muertos, "ultimo_barrio": ultimo_barrio, "servicios": servicios,
+		"confianza": confianza, "soplos": soplos, "habitos": habitos,
 	}))
 	f.close()
 	DirAccess.rename_absolute(ARCHIVO + ".tmp", ARCHIVO)
@@ -194,6 +220,18 @@ func terminar() -> void:
 
 func hay_partida() -> bool:
 	return not _leer().is_empty()
+
+
+## Lo que enseña el menú de la partida guardada. Vacío si no hay.
+func resumen() -> Dictionary:
+	var d := _leer()
+	if d.is_empty():
+		return {}
+	var s := 0
+	if d.get("pruebas") is Dictionary:
+		for k in d.pruebas:
+			s += int(d.pruebas[k]) if CATEGORIAS.has(k) else 0
+	return {"fase": d.fase, "dia": clampi(int(d.get("dia", 1)), 1, NOCHES_MAX + 1), "vidas": clampi(int(d.get("vidas", 3)), 0, 3), "pruebas": mini(s, LIMITE_PRUEBAS), "dinero": maxi(int(d.get("dinero", 0)), 0)}
 
 
 func _leer() -> Dictionary:
@@ -234,6 +272,19 @@ func continuar() -> bool:
 		for x in d.servicios:
 			servicios.append(str(x))
 	ultimo_barrio = str(d.get("ultimo_barrio", ""))
+	soplos = []
+	if d.get("soplos") is Array:
+		for x in d.soplos:
+			soplos.append(int(x))
+	confianza = {}
+	if d.get("confianza") is Dictionary:
+		for k in d.confianza:
+			confianza[str(k)] = clampi(int(d.confianza[k]), -3, 5)
+	habitos = {}
+	if d.get("habitos") is Dictionary:
+		for k in d.habitos:
+			if str(k) in ["puerto", "pinar", "obra"]:
+				habitos[str(k)] = clampi(int(d.habitos[k]), 0, 99)
 	ir(d.fase)
 	return true
 

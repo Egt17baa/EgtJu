@@ -15,6 +15,7 @@ var ocaso := false
 var rejilla := AStarGrid2D.new()
 var bloques: Array[Rect2] = []   ## Huellas de paredes y edificios (minimapa).
 var estatico := StaticBody3D.new()
+var mobiliario := StaticBody3D.new()   ## Farolas, bancos, papeleras...: se choca con ellos, pero no tapan la vista.
 var objetivo: Variant = null     ## Node3D, Vector3 o null.
 var objetivo_texto := ""
 var segundos_despiste := 7.0
@@ -93,6 +94,8 @@ func suceso(tipo: String, pos: Vector3, radio: float, con_vista := false) -> int
 func preparar(medio_x: float, medio_z: float) -> void:
 	estatico.collision_layer = 1
 	add_child(estatico)
+	mobiliario.collision_layer = 8
+	add_child(mobiliario)
 	rejilla.region = Rect2i(int(-medio_x / CELDA), int(-medio_z / CELDA), int(medio_x * 2 / CELDA), int(medio_z * 2 / CELDA))
 	rejilla.cell_size = Vector2(CELDA, CELDA)
 	rejilla.offset = Vector2(CELDA / 2, CELDA / 2)
@@ -111,6 +114,18 @@ func colision(centro: Vector3, tam: Vector3) -> CollisionShape3D:
 	f.position = centro
 	estatico.add_child(f)
 	return f
+
+
+## Objeto de la calle con el que se choca. Solo ocupa la casilla en la que está.
+func mueble(pos: Vector3, tam: Vector3, giro := 0.0) -> void:
+	var f := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = tam
+	f.shape = b
+	f.position = pos + Vector3(0, tam.y / 2, 0)
+	f.rotation.y = giro
+	mobiliario.add_child(f)
+	marcar(pos, .1, .1, true, 0.0)
 
 
 ## Marca una huella como intransitable y añade su colisión.
@@ -337,7 +352,7 @@ func ambientar(de_noche: bool, niebla := 0.0035) -> void:
 	cielo.set_shader_parameter("foto2", load("res://texturas/cielo_nublado.hdr"))
 	var c := Sky.new()
 	c.sky_material = cielo
-	c.radiance_size = Sky.RADIANCE_SIZE_256
+	c.radiance_size = Sky.RADIANCE_SIZE_256   # obligatorio con el proceso en tiempo real
 	c.process_mode = Sky.PROCESS_MODE_REALTIME
 	entorno.background_mode = Environment.BG_SKY
 	entorno.sky = c
@@ -350,10 +365,10 @@ func ambientar(de_noche: bool, niebla := 0.0035) -> void:
 		entorno.ssao_enabled = true
 		entorno.ssao_radius = 1.6
 		entorno.ssao_intensity = 2.4
-		entorno.ssil_enabled = q == 2
+		entorno.ssil_enabled = q >= 2
 		entorno.ssr_enabled = q > 0
 		entorno.ssr_max_steps = 48
-		entorno.volumetric_fog_enabled = q == 2
+		entorno.volumetric_fog_enabled = q >= 2
 		entorno.volumetric_fog_length = 90.0
 		entorno.volumetric_fog_albedo = Color(.82, .85, .9)
 		entorno.volumetric_fog_sky_affect = .0
@@ -383,5 +398,10 @@ func ambientar(de_noche: bool, niebla := 0.0035) -> void:
 	sol.light_angular_distance = 0.0 if movil else .6
 	sol.shadow_enabled = q > 0 and not (movil and de_noche)
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if movil and q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sol.directional_shadow_max_distance = 45.0 if movil and q < 2 else (70.0 if movil else 110.0)
+	sol.directional_shadow_max_distance = 45.0 if movil and q < 2 else (70.0 if movil and q < 3 else 110.0)
+	if q == 3:
+		sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sol.directional_shadow_blend_splits = true
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 3072, 4096][q], movil)
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
 	add_child(sol)

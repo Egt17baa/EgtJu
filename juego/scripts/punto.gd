@@ -9,6 +9,7 @@ var radio := 2.2
 var duracion := 0.0
 var ilegal := false            ## Hacerlo a la vista de un policía levanta sospechas.
 var en_coche := false
+var prioridad := 0             ## Con varios al alcance gana el mayor; luego, el más cercano.
 var condicion := Callable()
 var haz: MeshInstance3D
 static var _sh: Shader
