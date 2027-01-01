@@ -116,6 +116,7 @@ var _shake_wanted: float = 0.0
 var _door_part: float = 0.0
 ## How long ago the tug entered. Who arrives sees it already there.
 var _tug_time: float = 14.0
+var _has_warned: bool = false
 
 
 ## model: that of the room.
@@ -152,6 +153,10 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 
 
 func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
+	if not at.is_finite() or not is_finite(strength):
+		# The swing would keep it for ever.
+		_warn("a feeling %d at %s, %s strong" % [what, at, strength])
+		return
 	match what:
 		Level.Feeling.BLOW when not Settings.data.comfort:
 			var away: Vector3 = trolley - at
@@ -292,10 +297,28 @@ func _light() -> void:
 		var at: Vector3 = DOOR_LAMPS * Vector3(side, 1.0, 1.0) if i < 2 else Vector3(CRANE_LAMPS.x * side, RAIL_TOP + CRANE_LAMPS.y, trolley.z + CRANE_LAMPS.z)
 		_glows.set_instance_transform(i + 1, Transform3D(Basis.from_scale(Vector3.ONE * LAMP_SIZE), at))
 		_glows.set_instance_color(i + 1, LAMP_COLOR * (_alarm * (0.55 - 0.45 * cos(_time * LAMP_PACE * TAU))))
-	_sparks.position = _arms[_welder].tool
+	var tool: Vector3 = _arms[_welder].tool
+	if tool.is_finite():
+		_sparks.position = tool
+	else:
+		_warn(_tell(_welder))
 	var has_sparks: bool = is_lit and not is_calm
 	if _sparks.emitting != has_sparks:
 		_sparks.emitting = has_sparks
+
+
+## It was seen in a few plays that an arm had no place for some seconds, and not why: what it says is to find out. Once.
+func _warn(what: String) -> void:
+	if not _has_warned:
+		_has_warned = true
+		push_warning("Hangar, not a number: ", what)
+
+
+## All that the place of a tool comes from.
+func _tell(index: int) -> String:
+	var arm: Arm = _arms[index]
+	return "arm %d, tool %s, from %s, spot %d of %s, ship %s, way %s, work %s, fold %s, shoulder %s, shake %s of %s, time %s" % [index, arm.tool, arm.from,
+			arm.spot, SPOTS[index], _ship(), arm.way, arm.work, arm.fold, arm.shoulder, _shake, _shake_wanted, _time]
 
 
 static func _ship() -> Transform3D:

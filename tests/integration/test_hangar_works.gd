@@ -126,6 +126,29 @@ func test_a_blow_does_not_make_the_arms_jump() -> void:
 	_end()
 
 
+## Whatever a blow brings, what hangs, the arms and the sparks are somewhere.
+func test_nothing_goes_nowhere() -> void:
+	_begin()
+	_pass(1.0)
+	for at: Vector3 in [Vector3(NAN, 0.0, 1.0), Vector3(1.0, NAN, 1.0), Vector3.ONE * NAN, Vector3.INF, -Vector3.INF] as Array[Vector3]:
+		_works.feel(Level.Feeling.BLOW, at, 1.0)
+		_pass(0.1)
+	_works.feel(Level.Feeling.BLOW, _works.trolley, 1.0)
+	_works.feel(Level.Feeling.BLOW, HangarWorks.SHIP, NAN)
+	_works._process(0.0)
+	_pass(0.5)
+	check(_works.swing.is_finite() and _part("crane_load").transform.is_finite(), "the load: %s" % _works.swing)
+	# An arm that has lost its place, as it was seen in a play: the sparks wait where they were.
+	var sparks: Node3D = _works.get_node(^"Sparks")
+	var before: Vector3 = sparks.position
+	_works.get("_arms")[_works.welder()].from = Vector3.ONE * NAN
+	_works._process(STEP)
+	check(before.is_finite() and sparks.position == before, "the sparks: %s" % sparks.position)
+	_pass(40.0)
+	check(sparks.position.is_finite() and sparks.position != before, "and they go on when it is back")
+	_end()
+
+
 func test_a_ship_goes_by_when_it_is_over() -> void:
 	_begin()
 	# Until the first one is gone.
