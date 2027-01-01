@@ -4,12 +4,14 @@ Juego de acción 3D en tercera persona para Android y Windows. Eres un robot en 
 
 Gratis, sin anuncios, sin compras y sin ánimo de lucro.
 
-> **Aviso de fotosensibilidad.** El juego tiene destellos, explosiones y luces intensas que pueden molestar o provocar crisis a personas con epilepsia fotosensible. En **Ajustes** puedes activar **Reducir destellos**: los baja, pero **no los elimina**, y no es una garantía médica. Si has tenido alguna crisis o tienes dudas, consulta a un médico antes de jugar. Si notas mareo, visión alterada o espasmos, deja de jugar.
+> **Aviso de fotosensibilidad.** El juego tiene destellos, explosiones y luces intensas que pueden molestar o provocar crisis a personas con epilepsia fotosensible. La primera vez, el juego lo avisa y te deja elegir el **modo cómodo**, que suaviza la cámara y baja los destellos. También puedes activar solo **Reducir destellos** en **Ajustes**. Los bajan, pero **no los eliminan**, y no son una garantía médica. Si has tenido alguna crisis o tienes dudas, consulta a un médico antes de jugar. Si notas mareo, dolor de cabeza, visión alterada o espasmos, deja de jugar.
 
 **Estado:** versión 0.8.0, para un jugador. Todavía sin multijugador: el cooperativo vendrá después.
 
 - **Historia:** una campaña en siete capítulos, con mejoras a elegir, jefes y dos finales. Dura unos 40 minutos y se guarda sola.
 - **Idioma y voces:** textos y voces en español o en inglés. Se cambia en el menú principal o en **Ajustes**, sin reiniciar. Las voces están hechas con IA de ElevenLabs.
+- **Nexo:** un robot pequeño que vuela a tu lado, en la historia y en el modo infinito. Señala los peligros que no ves, te trae alguna pieza cuando vas sin nada, te enseña el camino y te va cogiendo confianza de una partida a otra. Nada le hace daño. Se puede quitar en **Ajustes**.
+- **Gravedad y antigravedad:** columnas que te suben por el aire, a ti, a los robots y a la chatarra; zonas donde todo pesa más; y carga suspendida que puedes soltar de un disparo sobre quien esté debajo. Están en el hangar y, en el modo infinito, también en la cubierta de carga y en un patio donde a ratos todo pierde su peso.
 - **Modo infinito:** oleadas sin fin de sala en sala: cada partida empieza en una distinta y en todas hay una puerta de luz siempre abierta, para pasar a la siguiente cuando quieras. También lleva a los lugares de la historia que ya hayas visitado. Hay un récord que batir en cada nivel de dificultad. Cada dos oleadas eliges una mejora, que dura hasta que acaba la partida. Se abre al terminar la historia, también si vienes de la 0.1.0: tu récord sigue guardado.
   - **Enemigos nuevos:** el Cazador (violeta) embiste en línea recta, el Escolta (verde) cubre a los demás con una cúpula y el Tirador (magenta) apunta desde lejos con una línea.
   - **Generadores:** cada sala tiene uno. Acércate con chatarra, o lánzasela, y la estación pelea contigo durante 45 segundos de combate. Lo que hace depende de la sala, y mientras funciona se abre una segunda puerta.
@@ -78,6 +80,12 @@ En **Ajustes** cambias la [dificultad](#dificultad), la calidad y los volúmenes
 - **Cambiar lados**: los botones a la izquierda y el movimiento a la derecha.
 - **Vibración** del móvil. Está apagada hasta que digas que sí.
 - **Sensibilidad** al mirar.
+
+En **Ajustes > Comodidad**:
+
+- **Modo cómodo**: suaviza la cámara, quita los temblores y la cámara lenta, y baja brillos y destellos. La dificultad y los récords son los mismos.
+- **Campo de visión**: 85, 95 o 105 grados. Si te marea, prueba otro.
+- **Recordar descansos**: cada 15, 30 o 60 minutos, o nunca. Viene en 30, y en 15 con el modo cómodo.
 
 En Windows, en **Ajustes > Pantalla**:
 
@@ -196,9 +204,9 @@ tools/build.sh android
 
 Vórtice es software libre bajo la [GNU AGPL-3.0](LICENSE). Puedes usarlo, estudiarlo, modificarlo y compartirlo. Si distribuyes una versión modificada, o la ofreces a través de una red, tienes que dar también su código con la misma licencia.
 
-Los shaders y muchos de los sonidos se generan con código de este repositorio. El resto es de otros autores:
+Los shaders, muchos de los sonidos y la mayoría de los modelos nuevos se generan con código de este repositorio; los modelos, con [Blender](https://www.blender.org). El resto es de otros autores:
 
-- **Personaje, robots, objetos, la textura del núcleo del reactor, animaciones y otros sonidos:** «[Third Person Shooter Demo](https://github.com/godotengine/tps-demo)» de Godot Engine, de Juan Linietsky y Fernando Miguel Calabró, con licencia [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). Muchos de sus materiales los cedió [GameTextures.com](https://gametextures.com).
+- **Parte del personaje, los robots y los objetos, la textura del núcleo del reactor, animaciones y otros sonidos:** «[Third Person Shooter Demo](https://github.com/godotengine/tps-demo)» de Godot Engine, de Juan Linietsky y Fernando Miguel Calabró, con licencia [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). Muchos de sus materiales los cedió [GameTextures.com](https://gametextures.com).
 - **Música:** Christian Fernando Perucchi, de la misma demostración y con la misma licencia.
 - **Paredes, suelos y puertas:** [Modular SciFi MegaKit](https://quaternius.com/packs/modularscifimegakit.html), de Quaternius, con licencia CC0 1.0.
 - **Rocas y su suelo:** modelos de [Poly Haven](https://polyhaven.com), con licencia CC0 1.0.

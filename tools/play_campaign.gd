@@ -11,7 +11,7 @@ const FPS: float = 60.0
 ## Longest that each type of step can take, in seconds of play, before it counts as stuck.
 const LIMITS: Dictionary[StringName, float] = {&"combat": 420.0, &"tutorial": 240.0}
 const OTHER_LIMIT: float = 300.0
-const TITLE_LIMIT: float = 30.0
+const TITLE_LIMIT: float = 45.0
 ## How long a person takes to press something, by what is on the screen.
 const READ_SECONDS: float = 0.9
 const PICK_SECONDS: float = 3.0
