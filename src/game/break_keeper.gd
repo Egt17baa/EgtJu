@@ -54,6 +54,10 @@ func is_calm() -> bool:
 		return false
 	if not session.enemies.is_empty() or not session.projectiles.is_empty() or session.reserves > 0:
 		return false
+	if session.player.is_carried:
+		return false
 	if session.is_endless:
 		return endless.crossing == EndlessDirector.Crossing.NONE
-	return campaign.has_control() and not campaign.combat.is_physics_processing() and not campaign.truce.is_active()
+	# Of the errands, only a walk leaves time to read.
+	return campaign.has_control() and not campaign.combat.is_physics_processing() and not campaign.truce.is_active() \
+			and not campaign.marks.is_striking() and campaign.errand() in [null, campaign.stroll]

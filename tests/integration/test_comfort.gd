@@ -249,6 +249,7 @@ func test_the_reminder_waits_for_a_calm_moment() -> void:
 	var keeper: BreakKeeper = _main.get("breaks")
 	keeper.clock = func() -> float: return _now
 	_session.set_physics_process(false)
+	_session.director.cleared = _session.director.wave
 	Settings.data.break_minutes = 15
 	keeper.timer.played = 15.0 * 60.0
 	var enemy: Enemy = _session.spawn_enemy(&"drone", Vector3(0, 3, 0))
@@ -267,9 +268,39 @@ func test_the_reminder_waits_for_a_calm_moment() -> void:
 	_teardown()
 
 
+## In the story: on a walk, and not while they carry something, run, fly or are struck.
+func test_the_reminder_never_comes_in_the_middle_of_something() -> void:
+	await _setup()
+	_main.set_physics_process(false)
+	_session.set_physics_process(false)
+	_session.clear_enemies()
+	var keeper: BreakKeeper = _main.get("breaks")
+	var campaign: CampaignDirector = _main.get("campaign")
+	_session.director.cleared = _session.director.wave
+	_hud.announce("")
+	check(keeper.is_calm(), "nothing happens")
+	_player.is_carried = true
+	check(not keeper.is_calm(), "nobody reads in the air")
+	_player.is_carried = false
+	_session.is_endless = false
+	campaign.set("_is_active", true)
+	for type: StringName in campaign.errands:
+		campaign.errands[type].set_physics_process(true)
+		check_eq(keeper.is_calm(), type == &"walk", type)
+		campaign.errands[type].set_physics_process(false)
+	for strikes: float in [0.0, 1.6] as Array[float]:
+		campaign.marks.set("_step", {"strikes": strikes})
+		campaign.marks.set_physics_process(true)
+		check_eq(keeper.is_calm(), strikes == 0.0, "a strike every %.1f s" % strikes)
+		campaign.marks.set_physics_process(false)
+	campaign.set("_is_active", false)
+	_session.is_endless = true
+	_teardown()
+
+
 ## In the next moments, without anything else to read.
 func _is_reminded() -> bool:
-	for i: int in 200:
+	for i: int in 400:
 		if (_hud.get("_banner") as Label).text != BreakKeeper.TEXT:
 			_hud.announce("")
 		await tree.process_frame
