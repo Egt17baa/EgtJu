@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 extends Control
-## Mapa con el norte arriba. Un toque o la rueda no hacen nada: solo informa.
+## Mapa con el norte arriba. Tocarlo abre el grande.
 
 const ALCANCE := 85.0
 var nivel: Nivel
@@ -35,6 +35,20 @@ func _draw() -> void:
 				var q := Rect2(m + (r.position - Vector2(o.x, o.z)) * esc, r.size * esc).intersection(marco)
 				if q.has_area():
 					draw_rect(q, Color(.13, .27, .4))
+		if o.z > 170.0:
+			for r: Array in [[Rect2(-256, 258, 514, 246), Color(.16, .22, .15)], [Rect2(-180, 322, 436, 82), Color(.3, .31, .33)], [Rect2(100, 284, 156, 40), Color(.3, .31, .33)], [Rect2(-244, 404, 490, 16), Color(.42, .43, .46)],
+					[Rect2(-236, 444, 476, 28), Color(.5, .51, .55)], [Rect2(-44, 300, 88, 17), Color(.5, .52, .56)], [Rect2(-256, 504, 1256, 200), Color(.13, .27, .4)]]:
+				var q := Rect2(m + (r[0].position - Vector2(o.x, o.z)) * esc, r[0].size * esc).intersection(marco)
+				if q.has_area():
+					draw_rect(q, r[1])
+		if c.ruta and c.ruta.activa():
+			var v := c.ruta.puntos
+			for i in v.size() - 1:
+				var t := _recorte(m + (v[i] - Vector2(o.x, o.z)) * esc, m + (v[i + 1] - Vector2(o.x, o.z)) * esc, marco.grow(-2))
+				if not t.is_empty():
+					draw_line(t[0], t[1], Color(.3, .62, 1), 4.0)
+			var fin := (m + Vector2(c.ruta.destino.x - o.x, c.ruta.destino.z - o.z) * esc).clamp(Vector2(7, 7), size - Vector2(7, 7))
+			draw_circle(fin, 5.5, Color(.95, .25, .2))
 		if alcance < 100.0:
 			for d in c.puertas:
 				var p := m + Vector2(d.tienda.x - o.x, d.tienda.z - o.z) * esc
@@ -55,6 +69,24 @@ func _draw() -> void:
 	var g := -nivel.jugador.guinada
 	draw_colored_polygon(PackedVector2Array([m + Vector2(0, -8).rotated(g), m + Vector2(5.5, 6).rotated(g), m + Vector2(-5.5, 6).rotated(g)]), Color.WHITE)
 	draw_rect(marco, Color(1, 1, 1, .25), false, 2)
+
+
+## Trozo del segmento que cae dentro del marco (Liang-Barsky), o vacío.
+static func _recorte(a: Vector2, b: Vector2, r: Rect2) -> PackedVector2Array:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	for q: Array in [[-d.x, a.x - r.position.x], [d.x, r.end.x - a.x], [-d.y, a.y - r.position.y], [d.y, r.end.y - a.y]]:
+		if is_zero_approx(q[0]):
+			if q[1] < 0.0:
+				return PackedVector2Array()
+			continue
+		var k: float = q[1] / q[0]
+		if q[0] < 0.0:
+			t0 = maxf(t0, k)
+		else:
+			t1 = minf(t1, k)
+	return PackedVector2Array([a + d * t0, a + d * t1] if t0 < t1 else [])
 
 
 func _trazo(l: Array, m: Vector2, o: Vector3, esc: float, c: Color, ancho: float) -> void:

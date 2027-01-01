@@ -51,11 +51,11 @@ func _rodar() -> void:
 	Juego.nueva()
 	Juego.dia = 2
 	Juego.dinero = 2000
-	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche"]
-	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista"}.get(parte, "paseo")
+	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub"]
+	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "fugitivo": "fugitivo"}.get(parte, "paseo")
 	if de_noche:
 		for i in Noche.EXPEDIENTES.size():
-			if Noche.EXPEDIENTES[i][3] != {"yate": "yate", "laguna": "laguna"}.get(parte, "calle"):
+			if Noche.EXPEDIENTES[i][3] != {"yate": "yate", "laguna": "laguna", "aeroclub": "aeroclub"}.get(parte, "calle"):
 				Juego.victimas.append(i)
 	n = load("res://scripts/noche.gd" if de_noche else "res://scripts/dia.gd").new()
 	add_child(n)
@@ -901,3 +901,243 @@ func _linea() -> void:
 	l.t = .1
 	await esperar(6.0)
 	comprobar(l.fase == AvionLinea.ESPERA, "no entra en pista si hay alguien")
+
+
+# --- mapa y objetos (0.7) ---
+
+func tecla(k: Key) -> void:
+	for baja in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.keycode = k
+		e.pressed = baja
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func dedo(i: int, p: Vector2, baja: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = get_tree().root.get_final_transform() * p      # de la pantalla lógica a la ventana
+	e.pressed = baja
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func mover_dedo(i: int, de: Vector2, a: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	var tr := get_tree().root.get_final_transform()
+	e.position = tr * a
+	e.relative = tr.basis_xform(a - de)
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func _mapa() -> void:
+	var j := n.jugador
+	j.trasladar(Vector3(28, 0, -140))
+	await tecla(KEY_ENTER)
+	comprobar(UI.pausa is Libreta and get_tree().paused, "Enter abre el mapa y para el mundo")
+	if not UI.pausa is Libreta:
+		return
+	var m: Mapa = (UI.pausa as Libreta).mapa
+	await get_tree().create_timer(.3).timeout
+	comprobar(m.visible and m.size.x > 600.0, "el mapa ocupa la pantalla (%s)" % m.size)
+	var fuera := 0
+	for s in m.sitios:
+		if n.suelo(s.p) < -1.0 or not m.limites.has_point(Vector2(s.p.x, s.p.z)):
+			fuera += 1
+			print("    fuera: ", s.nombre, s.p)
+	comprobar(m.sitios.size() > 60 and fuera == 0, "los %d sitios están en tierra" % m.sitios.size())
+	# arrastrar con un dedo y pellizcar con dos
+	var c := m.centro
+	var o := m.global_position + m.size / 2
+	dedo(0, o, true)
+	for k in 5:
+		mover_dedo(0, o + Vector2(20 * k, 0), o + Vector2(20 * k + 20, 0))
+	dedo(0, o + Vector2(100, 0), false)
+	await get_tree().process_frame
+	comprobar(absf(m.centro.x - (c.x - 100.0 / m.esc)) < 1.0, "un dedo lo arrastra (%.1f m)" % (m.centro.x - c.x))
+	comprobar(m.elegido.is_empty(), "arrastrar no marca nada")
+	var e := m.esc
+	dedo(0, o - Vector2(50, 0), true)
+	dedo(1, o + Vector2(50, 0), true)
+	for k in 5:
+		mover_dedo(1, o + Vector2(50 + 20 * k, 0), o + Vector2(70 + 20 * k, 0))
+	dedo(0, o - Vector2(50, 0), false)
+	dedo(1, o + Vector2(150, 0), false)
+	await get_tree().process_frame
+	comprobar(absf(m.esc / e - 2.0) < .05, "dos dedos lo amplían (×%.2f)" % (m.esc / e))
+	comprobar(m.elegido.is_empty(), "pellizcar no marca nada")
+	m._zoom(.0001, m.size / 2)
+	comprobar(is_equal_approx(m.esc, Mapa.MIN), "no se aleja más del tope")
+	m.centro = Vector2(99999, 0)
+	m._sujetar()
+	comprobar(m.limites.grow(1).has_point(m.centro), "no se sale del mundo")
+	# un toque marca un punto
+	m.esc = 3.0
+	m.centro = Vector2(28, 28)
+	dedo(0, o, true)
+	dedo(0, o, false)
+	await get_tree().process_frame
+	comprobar(not m.elegido.is_empty(), "un toque elige algo (%s)" % m.elegido.get("nombre", ""))
+	# buscador
+	m.buscador.text = "cafe"
+	m._listar()
+	comprobar(m._encontrados().size() > 3 and m._encontrados()[0].clase == "cafeteria", "buscar «cafe» encuentra cafeterías (%d)" % m._encontrados().size())
+	m.buscador.text = ""
+	# rutas
+	for q: Array in [["El Salto", 800.0], ["Aeroclub", 400.0], ["Playa de Puerto Claro", 700.0], ["Comisaría", 50.0]]:
+		for s in m.sitios:
+			if s.nombre == q[0]:
+				n.ruta.marcar(s.p, s.nombre)
+				var v := n.ruta.puntos
+				var malos := 0
+				for i in v.size() - 1:
+					for f in 10:
+						var w := v[i].lerp(v[i + 1], f / 10.0)
+						if n.suelo(Vector3(w.x, 99, w.y)) < -1.0:
+							malos += 1
+				comprobar(v.size() > 1 and v[v.size() - 1].distance_to(Vector2(s.p.x, s.p.z)) < 5.0 and malos == 0 and n.ruta.metros() > q[1] * .8, "ruta a %s: %d m en %d puntos, %d en el agua" % [s.nombre, n.ruta.metros(), v.size(), malos])
+	await tecla(KEY_ESCAPE)
+	comprobar(UI.pausa == null and not get_tree().paused, "Esc lo cierra")
+	# la ruta se acorta al andar y avisa al llegar
+	n.ruta.marcar(Vector3(28, 0, -90), "Prueba")
+	var antes := n.ruta.metros()
+	await andar(Vector3(28, 0, -115), 10.0)
+	await esperar(.6)
+	comprobar(n.ruta.metros() < antes - 15.0, "la ruta se acorta (%.0f a %.0f m)" % [antes, n.ruta.metros()])
+	await andar(Vector3(28, 0, -92), 10.0)
+	await esperar(.6)
+	comprobar(not n.ruta.activa(), "al llegar se quita sola")
+
+
+func _objetos() -> void:
+	var j := n.jugador
+	j.trasladar(Vector3(28, 0, -140))
+	comprobar(Juego.objetos.size() == 3, "empieza con tres objetos")
+	await tecla(KEY_I)
+	comprobar(UI.pausa is Libreta and (UI.pausa as Libreta).bolsa.visible, "I abre los objetos")
+	var nombres := {}
+	var iconos := {}
+	for id: String in Objetos.QUE:
+		nombres[Objetos.QUE[id][0]] = true
+		iconos[Objetos.icono(id).get_image().get_data().hex_encode().md5_text()] = true
+	comprobar(nombres.size() == Objetos.QUE.size() and iconos.size() == Objetos.QUE.size(), "cada objeto tiene su nombre y su dibujo (%d)" % iconos.size())
+	(UI.pausa as Libreta).ver(0)
+	await tecla(KEY_I)
+	comprobar(UI.pausa == null, "la misma tecla cierra")
+	Objetos.usar("prismaticos", j)
+	await esperar(.3)
+	comprobar(j.mira and j.camara.fov < 20.0 and not j.figura.visible, "los prismáticos acercan la vista")
+	await andar(j.global_position + Vector3(0, 0, 6), 1.0)
+	comprobar(not j.mira and j.figura.visible and j.camara.fov > 60.0, "andar los guarda")
+	Juego.a_mano = "linterna"
+	await tecla_accion("usar")
+	comprobar(j.linterna and j._foco.visible, "el acceso rápido enciende la linterna")
+	await tecla_accion("usar")
+	comprobar(not j.linterna and not j._foco.visible, "y la apaga")
+	var v := Npc.crear(n, "civil", j.global_position + Vector3(0, 0, -3), 72)      # con niebla el filo se ve a menos de 5 m
+	v.mente = Mente.new(v, 0)
+	v.rotation.y = PI
+	await esperar(.2)
+	Objetos.usar("cuchillo", j)
+	await esperar(1.5)
+	comprobar(j.cuchillo and v.mente.ocupado(), "quien ve el cuchillo reacciona (%s; %.1f m, directo %s, bloqueado %s, piso %s, trabajo %s, filo %.1f)" % [v.mente.que, v.global_position.distance_to(j.global_position), n.paso_directo(v.global_position, j.global_position), Juego.bloqueado, j.piso, j.trabajo, j._t_filo])
+	Objetos.usar("cuchillo", j)
+	j.salud = .3
+	Objetos.dar("botiquin")
+	comprobar(Objetos.usar("botiquin", j) and j.salud == 1.0 and not Juego.objetos.has("botiquin"), "el botiquín cura y se gasta")
+	comprobar(not Objetos.usar("botiquin", j), "sin botiquín no hay cura")
+	for k in 9:
+		Objetos.dar("cafe")
+	comprobar(Juego.objetos.cafe == Objetos.TOPE, "no se llevan más de %d" % Objetos.TOPE)
+	Objetos.usar("linterna", j)
+	var c: Coche = null
+	for x: Coche in get_tree().get_nodes_in_group("coches"):
+		if not x is Barco and not x is Aeronave and x.cerrado == "" and not x.con_gente():
+			c = x
+			break
+	j.trasladar(c.global_position + c.global_basis.x * 1.9)
+	await esperar(.1)
+	j._subir_cercano()
+	await esperar(.2)
+	comprobar(j.coche != null and not j.linterna, "al subir al coche la linterna se guarda")
+
+
+func tecla_accion(a: String) -> void:
+	Input.action_press(a)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release(a)
+	await get_tree().physics_frame
+
+
+func _aereo() -> void:
+	var j := n.jugador
+	await esperar(1.0)
+	var a := n.objetivo as Aeronave
+	comprobar(a != null and a.policial, "el objetivo es el helicóptero de la policía")
+	await montar(a)
+	comprobar(j.coche == a, "se sube")
+	mando(1)
+	await esperar(3.0)
+	mando(0)
+	await esperar(.2)
+	comprobar(n.objetivo is Npc, "señala al escalador")
+	await pilotar(a, Vector3(-658, 0, -38), 70.0, 120.0, 4.0)
+	await esperar(2.0)
+	await bajar_del_todo(a)
+	await esperar(.5)
+	comprobar(a.en_tierra and a.dano < .2 and absf(a.global_position.y - 24.7) < 2.0, "se posa en la cumbre (%s, daño %.2f)" % [a.global_position, a.dano])
+	comprobar(n.objetivo is Vector3, "el escalador sube a bordo")
+	mando(1)
+	await esperar(5.0)
+	mando(0)
+	await pilotar(a, Vector3(205, 0, 320), 80.0, 120.0, 6.0)
+	await bajar_del_todo(a)
+	await esperar(1.0)
+	comprobar(Juego.dinero > 2000, "servicio cobrado (%d €)" % Juego.dinero)
+
+
+func _fugitivo() -> void:
+	var j := n.jugador
+	UI.responder = func(t: String, _ops: Array) -> int: return 1 if t.begins_with("¿Qué haces") else 0
+	await esperar(.5)
+	j.trasladar(Aeropuerto.TERMINAL + Vector3(0, 0, -16))
+	for k in 60:
+		await esperar(.5)
+		if Juego.dinero > 2000:
+			break
+		for p: Punto in get_tree().get_nodes_in_group("puntos"):
+			if p.texto in ["Hablar con el viajero", "Detener"] and not p.is_queued_for_deletion():
+				j.trasladar(p.global_position + Vector3(0, 0, -1.2))
+				await esperar(.1)
+				if is_instance_valid(p):
+					p.usar()
+				break
+	comprobar(Juego.dinero > 2000, "fugitivo detenido y servicio cobrado (%d €)" % Juego.dinero)
+
+
+func _aeroclub() -> void:
+	var noche := n as Noche
+	var j := n.jugador
+	await esperar(.5)
+	comprobar(noche.modo == "aeroclub" and Aeropuerto.dentro(noche.objetivo_npc.global_position), "el objetivo está en el aeroclub")
+	comprobar(n.camino(n.frente_casa(), noche.objetivo_npc.global_position).size() > 20, "se llega andando desde casa")
+	var p0 := noche.objetivo_npc.global_position
+	await esperar(14.0)
+	comprobar(noche.objetivo_npc.global_position.distance_to(p0) > 3.0, "se mueve entre la avioneta y el hangar")
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = .1
+	j.trasladar(noche.objetivo_npc.global_position + noche.objetivo_npc.global_basis.z * 1.1)
+	await esperar(.1)
+	var a := punto("Atacar por la espalda")
+	comprobar(a != null, "puede atacar")
+	if a:
+		a.usar()
+		await esperar(1.5)
+		comprobar(noche.muerto and punto("Cargar el cuerpo") != null, "y cargar el cuerpo")

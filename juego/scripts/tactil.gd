@@ -19,10 +19,11 @@ func _process(_dt: float) -> void:
 		"ritmo": [Vector2(s.x - 352, s.y - 66), 42.0, "TROTAR" if ritmo_lento() else "CAMINAR"],
 		"agachar": [Vector2(s.x - 95, s.y - 255), 44.0, "CUBRIR" if _jugador() and _jugador().rival() else "SIGILO"], "coche": [Vector2(s.x - 225, s.y - 205), 44.0, "BARCO" if en_barco else "COCHE"],
 		"golpear": [Vector2(s.x - 355, s.y - 178), 42.0, "GOLPE"],
-		"pausa": [Vector2(s.x - 232, 46), 28.0, "II"],
+		"pausa": [Vector2(s.x - 232, 46), 28.0, "II"], "objetos": [Vector2(s.x - 300, 46), 28.0, "BOLSA"],
+		"usar": [Vector2(s.x - 455, s.y - 62), 40.0, "USAR"],
 	}
 	if en_aire and al_volante():
-		for b in ["correr", "agachar", "accion", "ritmo", "golpear"]:
+		for b in ["correr", "agachar", "accion", "ritmo", "golpear", "usar"]:
 			botones.erase(b)
 		botones.subir = [Vector2(s.x - 105, s.y - 250), 60.0, "SUBIR"]
 		botones.descender = [Vector2(s.x - 105, s.y - 105), 60.0, "BAJAR"]
@@ -62,12 +63,18 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		var p: Vector2 = make_input_local(e).position
 		if e.pressed:
+			if p.x > size.x - 200 and p.y < 194:
+				UI.abrir_libreta.call_deferred(0)
+				return
 			for b in botones:
-				if (b == "coche" and not con_coche) or (b in ["ritmo", "golpear"] and al_volante()):
+				if (b == "coche" and not con_coche) or (b in ["ritmo", "golpear", "usar"] and al_volante()):
 					continue
 				if p.distance_to(botones[b][0]) < botones[b][1] * 1.15:
 					if b == "pausa":
 						UI.alternar_pausa.call_deferred()
+						return
+					if b == "objetos":
+						UI.abrir_libreta.call_deferred(1)
 						return
 					dedos[e.index] = b
 					if b == "correr" and not al_volante():
@@ -109,12 +116,15 @@ func _draw() -> void:
 	draw_arc(c, 78, 0, TAU, 48, Color(1, 1, 1, .3), 2, true)
 	draw_circle(c + (Juego.mover * 60 if dedo_mover >= 0 else Vector2.ZERO), 32, Color(1, 1, 1, .32))
 	for b in botones:
-		if (b == "coche" and not con_coche) or (b in ["ritmo", "golpear"] and al_volante()):
+		if (b == "coche" and not con_coche) or (b in ["ritmo", "golpear", "usar"] and al_volante()):
 			continue
 		var q: Array = botones[b]
 		var on: bool = b in dedos.values() or (b == "correr" and Juego.correr_fijo)
 		draw_circle(q[0], q[1], Color(1, .75, .2, .45) if on else Color(.05, .06, .08, .5))
 		draw_arc(q[0], q[1], 0, TAU, 40, Color(1, 1, 1, .45), 2, true)
+		if b == "usar" and Objetos.QUE.has(Juego.a_mano):      # se ve qué objeto es, no una palabra
+			draw_texture_rect(Objetos.icono(Juego.a_mano), Rect2(q[0] - Vector2(25, 25), Vector2(50, 50)), false)
+			continue
 		var t := 15 if q[1] > 30 else 18
 		var w := f.get_string_size(q[2], HORIZONTAL_ALIGNMENT_LEFT, -1, t)
 		if w.x > q[1] * 1.7:        # que el rótulo no se salga del círculo

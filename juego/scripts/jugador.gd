@@ -40,6 +40,12 @@ var _t_herido := 9.0
 var _combo := 0
 var _pega_a: Npc
 var cae := false                ## Se precipita desde una azotea.
+var mira := false               ## Mirando por los prismáticos.
+var linterna := false
+var cuchillo := false
+var _foco: SpotLight3D
+var _en_mano := {}
+var _t_filo := 0.0
 var _caida_de := 0.0
 var _caida_a := Vector3.ZERO
 
@@ -117,6 +123,71 @@ func _asentar(dt: float) -> void:
 	position.y = lerpf(position.y, -1.3 + sin(Time.get_ticks_msec() * .0016) * .05, minf(dt * 5.0, 1.0))
 
 
+## Prismáticos: la cámara pasa a los ojos y se acerca lo que hay en el centro.
+func mirar_lejos(si: bool) -> void:
+	mira = si
+	figura.visible = not si
+	camara.fov = 10.0 if si else 68.0
+	camara.far = 700.0 if si else 330.0
+	cabeceo = -.03 if si else -.28
+	if not si:
+		brazo.spring_length = 1.0
+	UI.ver_prismaticos(si)
+	Sonido.tocar("clic", -8.0)
+
+
+func alumbrar(si: bool) -> void:
+	linterna = si
+	if _foco == null:
+		_foco = SpotLight3D.new()
+		_foco.spot_range = 30.0
+		_foco.spot_angle = 27.0
+		_foco.spot_attenuation = .7
+		_foco.light_color = Color(1, .95, .82)
+		_foco.light_energy = 26.0
+		_foco.position = Vector3(-.24, 1.3, -.55)
+		_foco.rotation.x = -.13
+		figura.add_child(_foco)
+	_foco.visible = si
+	_llevar_en_mano("linterna", si)
+	Sonido.tocar("clic")
+
+
+func empunar(si: bool) -> void:
+	cuchillo = si
+	_t_filo = .5
+	_llevar_en_mano("cuchillo", si)
+	Sonido.tocar("clic", -4.0, .7)
+
+
+func _llevar_en_mano(que: String, si: bool) -> void:
+	if si and not _en_mano.has(que):
+		_en_mano[que] = figura.sostener(Recursos.modelo(que, {"metal": Color(.82, .85, .88)} if que == "cuchillo" else {}), "L" if que == "linterna" else "R")
+	if _en_mano.has(que):
+		_en_mano[que].visible = si
+
+
+## Guarda lo que lleve en las manos cuando estorba y hace que el filo asuste a quien lo vea.
+func _utiles(dt: float) -> void:
+	if mira and (coche or cae or nada or carga or Juego.bloqueado):
+		mirar_lejos(false)
+	if (linterna or cuchillo) and (coche or nada or cae):
+		if linterna:
+			alumbrar(false)
+		if cuchillo:
+			empunar(false)
+	var libres := trabajo == null and carga == null
+	figura.alza_l = linterna and libres
+	figura.alza_r = cuchillo and libres
+	for q: String in _en_mano:
+		_en_mano[q].visible = libres and (linterna if q == "linterna" else cuchillo)
+	if cuchillo and libres and not Juego.bloqueado and is_nan(piso):
+		_t_filo -= dt
+		if _t_filo <= 0.0:
+			_t_filo = 2.5
+			nivel.suceso("raro", global_position, 8.0 * nivel.vision_clima(), true)
+
+
 ## Por un cortado no se sube ni se baja andando: resbala de lado.
 func _frenar_cuesta() -> void:
 	if global_position.x > -256.0 or not is_nan(piso) or velocity.length() < .05:
@@ -140,8 +211,9 @@ func _process(dt: float) -> void:
 		Juego.girar += pad * dt * 2.6
 	_mirado = 1.5 if Juego.girar.length() > .002 else maxf(_mirado - dt, 0.0)
 	if not Juego.bloqueado:
-		guinada -= Juego.girar.x * Juego.sensibilidad
-		cabeceo = clampf(cabeceo - Juego.girar.y * Juego.sensibilidad, -1.25, 0.35)
+		var fino := .2 if mira else 1.0
+		guinada -= Juego.girar.x * Juego.sensibilidad * fino
+		cabeceo = clampf(cabeceo - Juego.girar.y * Juego.sensibilidad * fino, -1.25, 0.6 if mira else 0.35)
 	Juego.girar = Vector2.ZERO
 	var foco: Vector3 = (coche if coche else self).get_global_transform_interpolated().origin
 	foco.y += 1.9 if coche else (1.05 if agachado else 1.55)
@@ -152,6 +224,11 @@ func _process(dt: float) -> void:
 		guinada = lerp_angle(guinada, detras, dt * 1.6)
 	brazo.global_position = brazo.global_position.lerp(foco, minf(dt * 18.0, 1.0)) if brazo.global_position.distance_to(foco) < 12.0 else foco
 	brazo.rotation = Vector3(cabeceo, guinada, 0)
+	_utiles(dt)
+	if mira:
+		brazo.global_position = get_global_transform_interpolated().origin + Vector3(0, 1.05 if agachado else 1.66, 0)
+		brazo.spring_length = 0.0
+		return
 	_repasar_trabajo()
 	# la cámara se acerca y se ladea para que se vea lo que hacen las manos
 	var cerca := gesto != null and trabajo != null and trabajo.duracion >= 2.0
@@ -190,6 +267,8 @@ func _physics_process(dt: float) -> void:
 		elif carga == null:
 			dejar_trabajo()
 			_subir_cercano()
+	if Input.is_action_just_pressed("usar") and nivel is Ciudad:
+		Objetos.usar(Juego.a_mano, self)
 	if coche:
 		global_position = coche.global_position
 		coche.sentar(figura)
@@ -235,6 +314,8 @@ func _caer(dt: float) -> void:
 
 
 func _andar(dt: float) -> void:
+	if mira and (entrada().length() > .3 or trabajo or Input.is_action_just_pressed("golpear") or Input.is_action_just_pressed("accion")):
+		mirar_lejos(false)
 	_pelear(dt)
 	if Input.is_action_just_pressed("agachar") and not cubierto:
 		if carga:
@@ -344,7 +425,7 @@ func _impactar(n: Npc, fuerte: bool) -> void:
 	if not is_instance_valid(n) or n.muerto or coche or n.global_position.distance_to(global_position) > 2.1:
 		Sonido.tocar("paso", -14.0, 1.7)
 		return
-	n.encajar(.34 if fuerte else .2, self)
+	n.encajar((.34 if fuerte else .2) * (2.0 if cuchillo else 1.0), self)
 
 
 ## Le dan un golpe.

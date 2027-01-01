@@ -327,12 +327,14 @@ func _vender() -> void:
 			"cafeteria":
 				_oferta(ops, que, "Café (3 €): recuperas el aliento y corres más un rato", "cafe", 3)
 				_oferta(ops, que, "Menú del día (12 €): te recupera de los golpes", "comida", 12)
+				_llevar(ops, que)
 			"bar":
 				_oferta(ops, que, "Invitar a una ronda (15 €): a ver qué se cuenta", "ronda", 15)
 				_oferta(ops, que, "Bocadillo (6 €): te recupera un poco", "bocata", 6)
 			"super":
 				_oferta(ops, que, "Algo de comer (5 €): te recupera un poco", "bocata", 5)
 				_oferta(ops, que, "Lejía y guantes (20 €): esta noche, sin restos", "limpieza", 20)
+				_llevar(ops, que)
 			"ropa":
 				_oferta(ops, que, "Abrigo oscuro (30 €): esta noche te ven desde menos lejos", "ropa", 30)
 				_oferta(ops, que, "Tirar la chaqueta de anoche y estrenar otra (45 €): menos testigos seguros", "cambio", 45)
@@ -346,6 +348,10 @@ func _vender() -> void:
 		var i := await UI.elegir("%s · tienes %d €" % [dato.nombre, Juego.dinero], ops)
 		if i <= 0 or not _pagar(que[i][1]):
 			return
+		if (que[i][0] as String).begins_with("+"):
+			Objetos.dar((que[i][0] as String).substr(1))
+			UI.aviso("Guardado en tus objetos.")
+			continue
 		match que[i][0]:
 			"cafe":
 				j.aguante = 1.0
@@ -370,6 +376,14 @@ func _vender() -> void:
 				Juego.mochila.append(que[i][0])
 				Juego.sumar_prueba("compras", 2)
 				UI.aviso("Lo tendrás esta noche." if not nivel.noche else "Lo tendrás para la próxima noche.")
+
+
+## Lo que se compra para guardar y usar cuando haga falta.
+func _llevar(ops: Array, que: Array) -> void:
+	for o: Array in Objetos.TIENDAS[dato.clase]:
+		var k := int(Juego.objetos.get(o[0], 0))
+		if k < Objetos.TOPE:
+			_oferta(ops, que, "%s (%d €): te lo guardas. Llevas %d" % [Objetos.QUE[o[0]][0], o[1], k], "+" + o[0], o[1])
 
 
 func _oferta(ops: Array, que: Array, texto: String, id: String, precio: int) -> void:

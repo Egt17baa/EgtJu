@@ -556,6 +556,69 @@
    "locucion": "Hipotermia leve. Otro cuarto de hora ahí fuera y estaríamos hablando de otra cosa."
   },
   {
+   "id": "3af0bb6caf",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Llevo seis horas oyendo esa cascada. Creía que iba a ser lo último que oyera.",
+   "locucion": "[breathless] Llevo seis horas oyendo esa cascada. Creía que iba a ser lo último que oyera."
+  },
+  {
+   "id": "9d15d3a08e",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "El escalador está a salvo. El helicóptero, no. Alguien tendrá que rellenar muchos papeles.",
+   "locucion": "[annoyed] El escalador está a salvo. El helicóptero, no. Alguien tendrá que rellenar muchos papeles."
+  },
+  {
+   "id": "9b339ac685",
+   "personaje": "Médica",
+   "voz": "medica",
+   "texto": "Una pierna rota y mucho frío. Lo ha traído a tiempo.",
+   "locucion": "Una pierna rota y mucho frío. Lo ha traído a tiempo."
+  },
+  {
+   "id": "805c639d8b",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Voy a ver a mi madre, a Oporto. Hace tres años que no piso su casa.",
+   "locucion": "Voy a ver a mi madre, a Oporto. Hace tres años que no piso su casa."
+  },
+  {
+   "id": "0ce126d2dd",
+   "personaje": "Agente",
+   "voz": "agente",
+   "texto": "Soy piloto, voy de pasajero. Mañana saco el vuelo de las seis.",
+   "locucion": "Soy piloto, voy de pasajero. Mañana saco el vuelo de las seis."
+  },
+  {
+   "id": "d54b73d5bc",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Un curso fuera. Mi hermano se ha quedado llorando en la puerta.",
+   "locucion": "Un curso fuera. Mi hermano se ha quedado llorando en la puerta."
+  },
+  {
+   "id": "7fc7cd8ecb",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "Negocios. Solo ida. ¿Maleta? No, viajo sin nada, así es más cómodo.",
+   "locucion": "[nervous] Negocios. Solo ida. ¿Maleta? No, viajo sin nada, así es más cómodo."
+  },
+  {
+   "id": "7ab6833af7",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "Cuatro minutos. Me faltaban cuatro minutos para no volver a veros.",
+   "locucion": "[breathless] Cuatro minutos. Me faltaban cuatro minutos para no volver a veros."
+  },
+  {
+   "id": "7c885f17aa",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Él también pensaba que bastaba con irse lejos.)",
+   "locucion": "[quietly, thinking to himself] Él también pensaba que bastaba con irse lejos."
+  },
+  {
    "id": "5246d9b76c",
    "personaje": "Ladrón",
    "voz": "ladron",
@@ -2166,6 +2229,20 @@
    "locucion": "[softly] Nadie había hecho eso por mí. Si preguntan, esta noche has estado conmigo tomando café."
   },
   {
+   "id": "fe5f425558",
+   "personaje": "Instructora",
+   "voz": "sole",
+   "texto": "Aquí se vuela de día, de noche y sin preguntar mucho. ¿Qué te pongo?",
+   "locucion": "Aquí se vuela de día, de noche y sin preguntar mucho. ¿Qué te pongo?"
+  },
+  {
+   "id": "ee5ba04ed4",
+   "personaje": "Instructora",
+   "voz": "sole",
+   "texto": "La avioneta: acelera por la pista y, cuando corra, sube. El helicóptero: espera a que el rotor coja vueltas y sube sin más. Y para bajar, despacio.",
+   "locucion": "La avioneta: acelera por la pista y, cuando corra, sube. El helicóptero: espera a que el rotor coja vueltas y sube sin más. Y para bajar, despacio."
+  },
+  {
    "id": "47211cf273",
    "personaje": "Emisora",
    "voz": "emisora",
@@ -2285,6 +2362,20 @@
    "locucion": "Un bañista a la deriva en el estrecho. No le quedan fuerzas. Coge la lancha."
   },
   {
+   "id": "b885bd1ce5",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Un escalador herido en lo alto de la cascada. Por tierra no se llega. Coge el helicóptero.",
+   "locucion": "[urgent] Un escalador herido en lo alto de la cascada. Por tierra no se llega. Coge el helicóptero."
+  },
+  {
+   "id": "0a6d702239",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Un hombre buscado por estafa va a coger un avión. Sin equipaje y con billete de ida. Encuéntralo antes de que embarque.",
+   "locucion": "[urgent] Un hombre buscado por estafa va a coger un avión. Sin equipaje y con billete de ida. Encuéntralo antes de que embarque."
+  },
+  {
    "id": "2a892398b9",
    "personaje": "Emisora",
    "voz": "emisora",
@@ -2353,6 +2444,13 @@
    "voz": "emisora",
    "texto": "Parque de la Ribera.",
    "locucion": "Parque de la Ribera."
+  },
+  {
+   "id": "f38dc42039",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Aeropuerto de Almudena.",
+   "locucion": "Aeropuerto de Almudena."
   },
   {
    "id": "6b458d3200",
@@ -2696,6 +2794,13 @@
    "voz": "marcos",
    "texto": "Salcedo pide las localizaciones de todos los móviles de la unidad. ¿Problema?",
    "locucion": "[cautiously] Salcedo pide las localizaciones de todos los móviles de la unidad. ¿Problema?"
+  },
+  {
+   "id": "7f8a0ec84c",
+   "personaje": "Instructora",
+   "voz": "sole",
+   "texto": "Despegar es fácil. Lo difícil es querer bajar. ¿Qué necesitas?",
+   "locucion": "[warmly] Despegar es fácil. Lo difícil es querer bajar. ¿Qué necesitas?"
   },
   {
    "id": "895206f747",

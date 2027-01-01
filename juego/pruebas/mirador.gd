@@ -69,6 +69,48 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 		j._golpear()
 		for f in 7:
 			await get_tree().physics_frame
+	elif que in ["mapa", "maparuta", "mapalejos", "bolsa", "linterna", "cuchillo", "prismaticos", "vuelo", "volar"]:
+		j.trasladar(Vector3(28, 0, -60))
+		for f in 20:
+			await get_tree().physics_frame
+		Juego.mochila = ["ropa", "inhibidor"]
+		Juego.barcos = ["velero"]
+		Juego.aeronaves = ["helicoptero"]
+		Juego.objetos = {"prismaticos": 1, "linterna": 1, "cuchillo": 1, "botiquin": 1, "bocadillo": 2, "cafe": 3}
+		if que in ["linterna", "cuchillo", "prismaticos"]:
+			Objetos.usar(que, j)
+			j.guinada = .6 if que != "prismaticos" else .0
+			j.figura.rotation.y = j.guinada + (-2.4 if que != "linterna" else 0.5)
+			for f in 60:
+				await get_tree().physics_frame
+			j.brazo.spring_length = 2.2
+			j.set_process(false)
+		elif que == "volar":
+			for a: Aeronave in get_tree().get_nodes_in_group("aeronaves"):
+				if a.tipo == "helicoptero":
+					j.trasladar(a.global_position + a.global_basis.x * 2.6)
+					await get_tree().physics_frame
+					j._subir_cercano()
+					Input.action_press("subir")
+					for f in 480:
+						await get_tree().physics_frame
+					Input.action_release("subir")
+					for f in 120:
+						await get_tree().physics_frame
+					break
+		elif que != "vuelo":
+			UI.abrir_libreta(1 if que == "bolsa" else 0)
+			var m: Mapa = (UI.pausa as Libreta).mapa
+			if que == "maparuta":
+				await get_tree().process_frame
+				for s in m.sitios:
+					if s.nombre == "Playa de Puerto Claro":
+						n.ruta.marcar(s.p, s.nombre)
+						m.elegir_sitio(s)
+						m.encajar_ruta()
+			if que == "mapalejos":
+				m.esc = .68
+				m.centro = Vector2(60, 40)
 	elif que == "mujeres":
 		for f in 30:
 			await get_tree().physics_frame
@@ -121,6 +163,13 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 	get_viewport().get_texture().get_image().save_png(carpeta + "/" + nombre + ".png")
 	print("FOTO ", nombre, " t=", Time.get_ticks_msec())
 	UI.automatico = true
+	j.set_process(true)
+	if UI.pausa:
+		UI.alternar_pausa()
+	for q: Array in [[j.mira, j.mirar_lejos], [j.linterna, j.alumbrar], [j.cuchillo, j.empunar]]:
+		if q[0]:
+			q[1].call(false)
+	n.ruta.quitar()
 	if n.dentro:
 		n.dentro.salir()
 		for f in 30:

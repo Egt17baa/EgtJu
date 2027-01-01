@@ -464,5 +464,13 @@ def aire():
 
 os.makedirs(SALIDA, exist_ok=True)
 random.seed(8)
-QUE = dict(edificios=edificios, objetos=objetos, calle=calle, mar=mar, aire=aire)
+def utiles():
+    limpiar()   # cuchillo de cocina: mango en el origen, hoja hacia arriba
+    hoja = suelta("metal", [(-.0012, -.014, .045), (.0012, -.014, .045), (0, .022, .045), (-.0012, -.014, .15), (.0012, -.014, .15), (0, .020, .15), (0, -.004, .215)],
+                  [(0, 2, 5, 3), (1, 4, 5, 2), (0, 3, 4, 1), (0, 1, 2), (3, 5, 6), (4, 6, 5), (3, 6, 4)])
+    unir("cuchillo", [hoja, caja("madera", (0, .002, -.005), (.017, .027, .1), .005), caja("metal", (0, .002, .043), (.016, .026, .008), .002)])
+    exportar("cuchillo")
+
+
+QUE = dict(utiles=utiles, edificios=edificios, objetos=objetos, calle=calle, mar=mar, aire=aire)
 for k in ([x for x in sys.argv[1:-1] if x in QUE] or QUE): QUE[k]()

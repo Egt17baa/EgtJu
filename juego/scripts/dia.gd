@@ -18,6 +18,7 @@ const SERVICIOS := {
 	"alarma": ["Alarma: sigue el rastro del ladrón", 80], "control": ["Control de carretera: ¿quién miente?", 70], "convoy": ["Convoy: escolta un furgón blindado", 100],
 	"pelea": ["Riña: que no lleguen a las manos", 55], "paseo": ["Ronda a pie: habla con los vecinos", 60], "incendio": ["Humo en un portal: saca a la gente", 95],
 	"rescate": ["Mar: un bañista arrastrado por la corriente", 110], "bronca": ["Bronca en un bar: alguien ha bebido de más", 75], "senderista": ["Valle: un senderista no ha vuelto del Salto", 105],
+	"aereo": ["Aire: un escalador atrapado en lo alto de la cascada", 150], "fugitivo": ["Aeropuerto: un fugitivo quiere coger un avión", 95],
 }
 var extra := 0
 var necesita_coche := false
@@ -987,6 +988,140 @@ func _rescate() -> void:
 
 
 const PANTALAN := Vector3(262, 0, 57)
+const CUMBRE := Vector3(-658, 24.7, -38)       ## Llano sobre la cascada donde cabe un helicóptero.
+
+
+func _helicoptero_policial() -> Aeronave:
+	for a: Aeronave in get_tree().get_nodes_in_group("aeronaves"):
+		if a.policial and a.tipo == "helicoptero" and not a.is_queued_for_deletion() and a.dano < 1.0:
+			return a
+	return Aeronave.aparcar(self, "helicoptero", Aeropuerto.HELIPUERTOS[1], PI, Color(.06, .1, .22), true)
+
+
+## Sin camino a pie: hay que ir y volver volando. Si el aparato se pierde, hay otro en el helipuerto.
+func _aereo() -> void:
+	var n := Npc.crear(self, "civil", CUMBRE + Vector3(7, 0, 5), 74)
+	n.fijo = true
+	n.quieto = true
+	n.global_position.y = suelo(n.global_position)
+	n.agachar()
+	fijar_objetivo("Ve al aeropuerto y sube al helicóptero de la policía", _helicoptero_policial())
+	await _radio(CUMBRE, "Un escalador herido en lo alto de la cascada. Por tierra no se llega. Coge el helicóptero.")
+	UI.aviso("El aeropuerto está al sur: baja por la calle que lleva a la terminal.")
+	var t := 0.0
+	while true:
+		await tick
+		var a := jugador.coche as Aeronave
+		if a == null or a.tipo != "helicoptero":
+			if not objetivo is Aeronave or not is_instance_valid(objetivo):
+				fijar_objetivo("Sube a un helicóptero en el helipuerto", _helicoptero_policial())
+			continue
+		if objetivo != n:
+			fijar_objetivo("Pósate en lo alto, junto al escalador", n)
+		if not Juego.bloqueado:
+			t += get_process_delta_time()
+		if a.en_tierra and a.global_position.distance_to(n.global_position) < 18.0:
+			break
+	n.agachar(false)
+	n.visible = false      # va en la cabina, detrás del piloto
+	n.global_position.y = -900.0
+	await UI.decir("Estudiante", "Llevo seis horas oyendo esa cascada. Creía que iba a ser lo último que oyera.")
+	fijar_objetivo("Llévalo al helipuerto del aeropuerto", Aeropuerto.HELIPUERTOS[0])
+	extra = 0
+	var caido := false
+	while true:
+		await tick
+		var a := jugador.coche as Aeronave
+		if a == null and not caido and jugador.global_position.distance_to(CUMBRE) > 60.0 and not Aeropuerto.dentro(jugador.global_position):
+			caido = true
+			extra = -90
+			UI.aviso("El servicio de montaña se ocupa del escalador. Vuelve al aeropuerto.", true)
+			fijar_objetivo("Vuelve al helipuerto", Aeropuerto.HELIPUERTOS[0])
+		var cerca := Vector2(jugador.global_position.x - Aeropuerto.HELIPUERTOS[0].x, jugador.global_position.z - Aeropuerto.HELIPUERTOS[0].z).length() < 40.0
+		if cerca and (a == null or a.en_tierra) and not Juego.bloqueado:
+			break
+	if caido:
+		n.queue_free()
+		await UI.decir("Emisora", "El escalador está a salvo. El helicóptero, no. Alguien tendrá que rellenar muchos papeles.")
+		return
+	n.visible = true
+	n.global_position = Aeropuerto.HELIPUERTOS[0] + Vector3(-9, 0, 4)
+	n.fijo = false
+	n.solo_cerca = true
+	extra = 30 if t < 150.0 else 0
+	await UI.decir("Médica", "Una pierna rota y mucho frío. Lo ha traído a tiempo.")
+
+
+## Una descripción por la emisora y cuatro viajeros que se parecen: hay que escuchar.
+func _fugitivo() -> void:
+	var sitio := Aeropuerto.TERMINAL + Vector3(0, 0, -12)
+	var dichos := [
+		["Conductor", "Voy a ver a mi madre, a Oporto. Hace tres años que no piso su casa.", false],
+		["Agente", "Soy piloto, voy de pasajero. Mañana saco el vuelo de las seis.", false],
+		["Estudiante", "Un curso fuera. Mi hermano se ha quedado llorando en la puerta.", false],
+		["Ladrón", "Negocios. Solo ida. ¿Maleta? No, viajo sin nada, así es más cómodo.", true]]
+	dichos.shuffle()
+	var gente: Array[Npc] = []
+	for k in 4:
+		var n := Npc.crear(self, "civil", sitio + Vector3(-24 + k * 15, 0, 1.5), 210 + k * 7)
+		n.fijo = true
+		n.quieto = true
+		n.rotation.y = 0.0
+		gente.append(n)
+	fijar_objetivo("Ve a la terminal del aeropuerto", sitio)
+	await _radio(sitio, "Un hombre buscado por estafa va a coger un avión. Sin equipaje y con billete de ida. Encuéntralo antes de que embarque.")
+	while jugador.global_position.distance_to(sitio) > 34.0 or Juego.bloqueado:
+		await tick
+	var oidos := {}
+	var fallos := 0
+	while true:
+		fijar_objetivo("Habla con los viajeros (%d/4)" % oidos.size(), sitio)
+		var quien := [-1]
+		var puntos: Array[Punto] = []
+		for k in 4:
+			if not gente[k].quieto:
+				continue
+			var q := Punto.crear("Hablar con el viajero", 2.2, 0.0, Color.TRANSPARENT)
+			gente[k].add_child(q)
+			q.usado.connect(func() -> void: quien[0] = k)
+			puntos.append(q)
+		while quien[0] < 0:
+			await tick
+		for q in puntos:
+			q.queue_free()
+		var k: int = quien[0]
+		oidos[k] = true
+		gente[k].mirar_a(jugador.global_position, 1.0)
+		await UI.decir(dichos[k][0], dichos[k][1])
+		if await UI.elegir("¿Qué haces?", ["Dejarle seguir", "Pedirle que te acompañe"]) == 0:
+			continue
+		if not dichos[k][2]:
+			fallos += 1
+			gente[k].quieto = false
+			gente[k].fijo = false
+			gente[k].solo_cerca = true
+			UI.aviso("Sus papeles están en regla. Ha perdido el avión por tu culpa.", true)
+			continue
+		var n := gente[k]
+		n.fijo = false
+		n.quieto = false
+		n.huye = true
+		n.vel_carrera = 5.4
+		_cansar(n)
+		UI.aviso("¡Echa a correr!")
+		fijar_objetivo("¡Atrápalo!", n)
+		var q := Punto.crear("Detener", 2.6, 0.0, Color.TRANSPARENT)
+		n.add_child(q)
+		await q.usado
+		n.huye = false
+		n.quieto = true
+		n.ruta.clear()
+		q.queue_free()
+		break
+	extra = 20 - fallos * 30
+	await UI.conversar([["Ladrón", "Cuatro minutos. Me faltaban cuatro minutos para no volver a veros."], ["Tú", "(Él también pensaba que bastaba con irse lejos.)"]])
+	for g in gente:
+		g.solo_cerca = true
 
 
 ## Dentro de un local de verdad: se puede hablar o acabar a golpes.

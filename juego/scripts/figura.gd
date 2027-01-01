@@ -29,6 +29,10 @@ var timon := Vector3.ZERO        ## Centro de la rueda que sujeta, si lleva un b
 var agachado := 0.0
 var cargando := false              ## Lleva un cuerpo al hombro.
 var gesto: Gesto                   ## Trabajo manual en curso: manda sobre brazos, espalda y piernas.
+var alza_l := false            ## Alumbra con la linterna.
+var alza_r := false            ## Empuña algo.
+var _alza_l := 0.0
+var _alza_r := 0.0
 var telefono := false
 var paraguas := false:
 	set(v):
@@ -134,6 +138,17 @@ func pegar(lado: String, fuerte := false) -> void:
 	_punch = 0.0
 	_punch_l = lado
 	_punch_f = fuerte
+
+
+## Cuelga un objeto de la mano, con el mango en la palma.
+func sostener(cosa: Node3D, lado: String) -> Node3D:
+	var g := BoneAttachment3D.new()
+	g.bone_name = esq.get_bone_name(h[lado + " Hand"])
+	esq.add_child(g)
+	g.add_child(cosa)
+	cosa.position = Vector3(.09, .03, 0)
+	cosa.rotation = Vector3(PI / 2 if lado == "R" else -PI / 2, 0, 0)      # el pulgar mira a +Z en la derecha y a -Z en la izquierda
+	return g
 
 
 ## Guardia, puñetazos y retroceso al encajarlos. Se suma a lo que hagan las piernas.
@@ -340,6 +355,16 @@ func animar(dt: float, vel: float) -> void:
 		_girar("Spine1", Vector3.BACK, .07)
 		mano("R", Vector3(.16, 1.14, -.33), Vector3.ZERO, Vector3(.1, 0, 1), .25, Vector3(.7, -1, -.1))
 		mezclar(antes, _brazos)
+	_alza_l = move_toward(_alza_l, 1.0 if alza_l and not cargando else 0.0, dt * 5.0)
+	_alza_r = move_toward(_alza_r, 1.0 if alza_r and not cargando and _punch >= 1.0 else 0.0, dt * 6.0)
+	if gesto == null and _alza_l > .01:
+		var antes := postura()
+		mano("L", Vector3(-.24, 1.24, -.40), Vector3(.05, -.12, -1), Vector3.ZERO, 1.0, Vector3(-.6, -1, .25))
+		mezclar(antes, _alza_l)
+	if gesto == null and _alza_r > .01:
+		var antes := postura()
+		mano("R", Vector3(.30, .98, -.26), Vector3(-.15, .35, -1), Vector3.ZERO, 1.0, Vector3(.6, -.6, .6))
+		mezclar(antes, _alza_r)
 	_brazo = move_toward(_brazo, 1.0 if telefono or paraguas else 0.0, dt * 4.0)
 	if _brazo > 0.01:
 		_girar("R UpperArm", X, _brazo * (.55 if paraguas else .75))

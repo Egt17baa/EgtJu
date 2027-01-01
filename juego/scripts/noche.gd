@@ -21,6 +21,7 @@ const EXPEDIENTES := [
 	["Consejero Ibarra", "PERSONAL", "Ordenó perder la prueba que condenaba a Lobo. Guarda copia de todo, por si acaso.", "papeles"],
 	["Esteban Lara", "IMPUNE", "Naviero. Dejó hundirse una patera para no pagar el rescate. Duerme en su yate, fondeado, donde cree que nadie llega.", "yate"],
 	["Matías Roldán", "IMPUNE", "Cazador furtivo, y algo peor. Dos excursionistas no volvieron del valle. Acampa junto a la laguna.", "laguna"],
+	["Tomás Iriarte", "IMPUNE", "Piloto. Lanza al mar lo que le estorba, y una vez le estorbó gente. Esta noche prepara su avioneta.", "aeroclub"],
 ]
 const PISTAS_MODO := {
 	"calle": "Rutina: pasea solo por su manzana.", "escolta": "Protección: lleva dos escoltas.", "trato": "Cita: cierra tratos en el parque, a oscuras.",
@@ -30,6 +31,7 @@ const PISTAS_MODO := {
 	"chofer": "Al volante: no se baja nunca. Un golpe por detrás le hará bajar a mirar.", "pareja": "Dos socios: se vigilan la espalda, pero uno sale a fumar cada poco.",
 	"imitador": "De caza: sigue a una mujer. Llega a él antes de que él llegue a ella.", "senuelo": "Trampa: un agente se hace pasar por él. El falso se lleva la mano al oído.",
 	"yate": "En el mar: su yate está fondeado al norte del puente. Hace falta un barco, o nadar mucho.", "laguna": "En el valle: acampa a oscuras junto al agua con un vigilante. Lejos de la ciudad, sin cámaras.",
+	"aeroclub": "En la pista: prepara su avioneta en el aeroclub, con un vigilante y cámaras en los hangares. Al sur de la ciudad.",
 	"huida": "Contrarreloj: va a pie hacia un coche. Si llega, tendrás que sacarla de la carretera.", "papeles": "Sin rostro: nadie sabe qué aspecto tiene. Su agenda está en un coche vigilado.",
 }
 const VISTA := PI / 2 + .03        ## Los policías ven algo más de 180° por delante.
@@ -142,6 +144,8 @@ func _desplegar(i: int) -> void:
 		return
 	elif modo == "laguna":
 		r = _vuelta_laguna()
+	elif modo == "aeroclub":
+		r = _vuelta_hangares()
 	elif modo == "apagon":
 		m = OBRA
 		r = acera(m, 9.0)
@@ -166,6 +170,12 @@ func _desplegar(i: int) -> void:
 		_acampada()
 		fijar_objetivo("Ve al valle y busca a %s junto a la laguna" % nombre, objetivo_npc)
 		UI.aviso("Toma la carretera del oeste y cruza el puente de madera.")
+		_rondas_ciudad()
+		return
+	if modo == "aeroclub":
+		_guardar_hangares()
+		fijar_objetivo("Ve al aeroclub y busca a %s" % nombre, objetivo_npc)
+		UI.aviso("El aeropuerto está al sur. Entra por la calle de la terminal y rodea la torre.")
 		_rondas_ciudad()
 		return
 	var total := 4 + Juego.dia * 2 - (2 if i in Juego.soplos else 0)
@@ -201,6 +211,23 @@ func _vuelta_laguna() -> Array[Vector3]:
 		q.y = suelo(q)
 		r.append(q)
 	return r
+
+
+## De su avioneta al hangar y vuelta, con una pausa larga en cada sitio.
+func _vuelta_hangares() -> Array[Vector3]:
+	var r: Array[Vector3] = []
+	for p: Vector3 in [Aeropuerto.PLAZAS[2] + Vector3(6, 0, 2), Aeropuerto.HANGARES[2] + Vector3(-6, 0, 13), Aeropuerto.HANGARES[1] + Vector3(6, 0, 2), Aeropuerto.HANGARES[2] + Vector3(-6, 0, 13)]:
+		var c := celda_libre(p)
+		r.append(Vector3(c.x + .5, 0, c.y + .5) * CELDA)
+	return r
+
+
+func _guardar_hangares() -> void:
+	var a := Aeropuerto.HANGARES[0] + Vector3(0, 0, 14)
+	var b := Aeropuerto.HANGARES[2] + Vector3(12, 0, 14)
+	_escolta(a, [a, b] as Array[Vector3], 553).pausa_ruta = 6.0
+	for k in 2:
+		CamaraSeg.crear(self, Aeropuerto.HANGARES[k * 2] + Vector3(-9 if k == 0 else 9, 0, 11.5), PI * (.75 if k else 1.25), (11.0 + Juego.dia * .5) * (.55 if "inhibidor" in extra else 1.0))
 
 
 func _acampada() -> void:

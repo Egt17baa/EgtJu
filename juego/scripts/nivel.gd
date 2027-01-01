@@ -204,7 +204,7 @@ func visibilidad(ojo: Vector3, frente: Vector3, alcance: float, angulo: float) -
 		return 0.0
 	dif.y = 0.0
 	var d := dif.length()
-	var a := alcance * (0.68 if jugador.agachado and jugador.carga == null else 1.0) * (clima.vision() if clima else 1.0)
+	var a := alcance * (1.35 if jugador.linterna and noche else 1.0) * (0.68 if jugador.agachado and jugador.carga == null else 1.0) * (clima.vision() if clima else 1.0)
 	var desvio := frente.angle_to(dif / d) if d > 0.8 else 0.0
 	if d > a or desvio > angulo:
 		return 0.0

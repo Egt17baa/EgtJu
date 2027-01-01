@@ -443,6 +443,79 @@ func _input(e: InputEvent) -> void:
 				seguir.emit()
 	elif e.is_action_pressed("pausa") and hud.visible and not en_menu and not en_dialogo:
 		alternar_pausa()
+	elif pausa is Libreta and (e.is_action_pressed("mapa") or e.is_action_pressed("objetos")) and not (pausa as Libreta).mapa.buscador.has_focus():
+		alternar_pausa()
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("mapa") or e.is_action_pressed("objetos"):
+		if abrir_libreta(0 if e.is_action_pressed("mapa") else 1):
+			get_viewport().set_input_as_handled()
+
+
+## Mapa (0) u objetos (1). Solo se abre mientras se juega.
+func abrir_libreta(cual: int) -> bool:
+	var n: Nivel = minimapa.nivel if is_instance_valid(minimapa.nivel) else null
+	if n == null or n.jugador == null or not hud.visible or pausa or en_menu or en_dialogo or Juego.bloqueado or n.jugador.cae:
+		return false
+	get_tree().paused = true
+	tactil.soltar_todo()
+	pausa = Libreta.abrir(n, cual)
+	raiz.add_child(pausa)
+	Sonido.tocar("clic")
+	return true
+
+
+var _lentes: ColorRect
+var _lb_lentes := Label.new()
+
+
+func ver_prismaticos(si: bool) -> void:
+	if _lentes == null:
+		_lentes = ColorRect.new()
+		_lentes.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_lentes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var s := Shader.new()
+		s.code = "shader_type canvas_item; uniform float aspecto = 1.78; void fragment(){ vec2 p = (UV - .5) * vec2(aspecto, 1.0); p.x = abs(p.x); float d = length(p - vec2(.3, 0.0)) - .46; float c = length(p) ; float cruz = step(abs(p.y), .0012) * step(p.x, .035) + step(p.x, .0012) * step(abs(p.y), .035); COLOR = vec4(vec3(.9, .5, .2) * cruz * step(d, 0.0), max(smoothstep(-.02, .015, d), cruz * .8)); }"
+		var m := ShaderMaterial.new()
+		m.shader = s
+		_lentes.material = m
+		hud.add_child(_lentes)
+		hud.move_child(_lentes, 0)
+		_lb_lentes.set_anchors_preset(Control.PRESET_CENTER)
+		_centrar(_lb_lentes, 70, 19)
+	_lentes.visible = si
+	_lb_lentes.visible = si
+
+
+## Qué hay en el centro de los prismáticos y a cuántos metros.
+func _leer_lentes(j: Jugador) -> void:
+	var s := _lentes.size
+	(_lentes.material as ShaderMaterial).set_shader_parameter("aspecto", s.x / maxf(s.y, 1.0))
+	var o := j.camara.global_position
+	var f := -j.camara.global_basis.z
+	var mejor: Node3D = null
+	var ang := .022
+	for g: String in ["npcs", "camaras", "coches"]:
+		for n: Node3D in get_tree().get_nodes_in_group(g):
+			var d := n.global_position + Vector3(0, 0.0 if g == "camaras" else 1.0, 0) - o
+			if n.visible and d.length() < 420.0 and f.angle_to(d) < ang:
+				ang = f.angle_to(d)
+				mejor = n
+	_lb_lentes.text = ""
+	if mejor:
+		var que := "Coche"
+		if mejor.is_in_group("camaras"):
+			que = "Cámara"
+		elif mejor.is_in_group("vigilantes"):
+			que = "Policía"
+		elif mejor is Npc:
+			que = "Persona"
+		elif mejor is Aeronave:
+			que = {"avioneta": "Avioneta", "helicoptero": "Helicóptero", "avion": "Avión"}[mejor.tipo]
+		elif mejor is Barco:
+			que = "Barco"
+		elif mejor.policial:
+			que = "Coche de policía"
+		_lb_lentes.text = "%s · %d m" % [que, roundi(mejor.global_position.distance_to(o))]
 
 
 func _notification(que: int) -> void:
@@ -526,7 +599,7 @@ func alternar_pausa() -> void:
 	Ajustes.poner(v, true)
 	if not es_tactil:
 		var c := Label.new()
-		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo o cubrirse · Q o clic golpear · X caminar o trotar · Mayús correr · Esc pausa"
+		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo o cubrirse · Q o clic golpear · X caminar o trotar · Mayús correr\nEnter mapa y objetos · I objetos · R usar lo que tienes a mano · Esc pausa\nVolando: W y S potencia · A y D girar · Espacio subir · C bajar"
 		c.modulate = Color(1, 1, 1, .65)
 		v.add_child(c)
 	for q in [["Seguir", alternar_pausa], ["Salir al título", func() -> void:
@@ -586,6 +659,8 @@ func _process(dt: float) -> void:
 	var c := j.coche_cercano() if j.coche == null and j.carga == null else null
 	tactil.con_coche = c != null or j.coche != null
 	tactil.en_barco = (c if c else j.coche) is Barco
+	if j.mira:
+		_leer_lentes(j)
 	tactil.en_aire = (c if c else j.coche) is Aeronave
 	if j.coche is Aeronave and hint == "":
 		hint = "Altura %d m   ·   %d km/h" % [maxi(0, roundi(j.coche.altura_libre())), roundi(absf(j.coche.rapidez) * 3.6)]

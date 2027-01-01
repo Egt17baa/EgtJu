@@ -48,8 +48,9 @@ func _ready() -> void:
 		Juego.nueva()
 		# el robot no navega: el rescate, el yate y la laguna los prueba mundo.gd
 		Juego.servicios.append("rescate")
+		Juego.servicios.append("aereo")
 		for i in Noche.EXPEDIENTES.size():
-			if Noche.EXPEDIENTES[i][3] in ["yate", "laguna"]:
+			if Noche.EXPEDIENTES[i][3] in ["yate", "laguna", "aeroclub"]:
 				Juego.victimas.append(i)
 
 

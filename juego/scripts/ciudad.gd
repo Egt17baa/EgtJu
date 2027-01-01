@@ -30,6 +30,7 @@ var puertas: Array[Dictionary] = []       ## Comercios y portales: dónde están
 var costa: Costa
 var campo: Campo
 var aeropuerto: Aeropuerto
+var ruta: Ruta
 var p_tienda: Punto
 var p_portal: Punto
 var rotulo_tienda: Label3D
@@ -187,6 +188,7 @@ func construir(de_noche: bool, tiempo := "") -> void:
 	suelos = [asfalto, cesped]
 	costa = Costa.levantar(self, asfalto, losa)
 	campo = Campo.levantar(self)
+	ruta = Ruta.new(self)
 	aeropuerto = Aeropuerto.levantar(self, asfalto)
 	_darsena()
 	var ed := {}
@@ -907,6 +909,8 @@ func _recolocar_coche(c: Coche, minimo := 55.0) -> void:
 
 
 func _process(dt: float) -> void:
+	if jugador and ruta:
+		ruta.seguir(dt)
 	super(dt)
 	if not Juego.bloqueado:
 		reloj_trafico = fposmod(reloj_trafico + dt, 26.0)
