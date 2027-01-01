@@ -262,7 +262,7 @@ def picture(path, values, texture):
     path = Path(path)
     # Steps that no phone keeps only make the files larger.
     steps = np.round(np.clip(values, 0.0, 1.0) * 255.0 / STEP[texture]) * STEP[texture]
-    Image.fromarray(np.minimum(steps, 255.0).astype(np.uint8)).save(path, optimize=True)
+    Image.fromarray(np.minimum(steps, 255.0).astype(np.uint8)).save(path, compress_level=9)
     kind, quality = {"albedo": (2, "true"), "orm": (2, "false"), "normal": (1, "false")}[texture]
     _import_file(path, ["compress/mode=2", "compress/normal_map=%d" % kind, "compress/high_quality=" + quality, "mipmaps/generate=true",
                         "process/size_limit=2048", "process/fix_alpha_border=false", "detect_3d/compress_to=0"])
@@ -302,7 +302,7 @@ def make_meshes(work, chosen):
         torn = [part for part in parts if part["thing"] == thing and part["torn"]]
         # What casts a shadow goes first: see shadow_of().
         mine.sort(key=lambda part: not part["casts"])
-        names = sorted({bone for part in mine + torn for place in places_of(part) for bone in place[3]})
+        names = sorted({bone for part in mine for place in places_of(part) for bone in place[3]})
         lamps = []
         columns, triangles, pieces, count, casting = [], [], [], 0, 0
         for part in mine + torn:
@@ -322,7 +322,8 @@ def make_meshes(work, chosen):
                 if part["glow"] == 0.0 and near is not None:
                     # The light that falls on it goes out with the lamp that is nearest.
                     order = orders[near.query(at)[1]]
-                held, strength = _strongest(data["weights"], [names.index(bone) for bone in bones])
+                # What is only seen once it is broken hangs from nothing.
+                held, strength = _strongest(data["weights"], [names.index(bone) if bone in names else 0 for bone in bones])
                 columns.append((at, normals @ turn.T, np.column_stack([tangents[:, :3] @ turn.T, tangents[:, 3] * flip]), data["uv"] * [1.0, -1.0] + [0.0, 1.0],
                                 np.column_stack([np.full(len(at), part["glow"]), order]), np.column_stack([at, np.full(len(at), limb)]), held, strength))
                 triangles.append(tris[:, ::flip] + count)

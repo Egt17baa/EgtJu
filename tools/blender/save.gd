@@ -166,7 +166,8 @@ func _save_pieces(made: Dictionary) -> void:
 		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
 		arrays[Mesh.ARRAY_TEX_UV2] = file.get_buffer(count * 8).to_vector2_array()
 		arrays[Mesh.ARRAY_INDEX] = file.get_buffer((piece["triangles"] as int) * 12).to_int32_array()
-		var mesh: ArrayMesh = _with_details(arrays, material, 0, {}, true).get_mesh()
+		# They have no bones, so they can take half as much.
+		var mesh: ArrayMesh = _with_details(arrays, material, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES, {}, true).get_mesh()
 		var middle: Array = piece["middle"]
 		var id: int = library.get_item_count()
 		library.create_item(id)
