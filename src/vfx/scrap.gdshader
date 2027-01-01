@@ -121,7 +121,7 @@ void fragment() {
 #else
 #ifdef PLATE
 	// Bare metal inside. Outside, white enamel, graphite, or the amber of its marks.
-	vec3 coat = tone < 0.5 ? vec3(0.50, 0.52, 0.55) : (tone < 0.86 ? vec3(0.045, 0.048, 0.056) : vec3(0.62, 0.29, 0.03));
+	vec3 coat = tone < 0.3 ? vec3(0.27, 0.28, 0.30) : (tone < 0.84 ? vec3(0.045, 0.048, 0.056) : vec3(0.62, 0.29, 0.03));
 	ALBEDO = mix(vec3(0.27, 0.275, 0.29), coat, painted);
 	METALLIC = mix(0.8, 0.1, painted);
 	ROUGHNESS = mix(0.38, 0.45, painted);
