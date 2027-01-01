@@ -32,7 +32,7 @@ func _init(npc: Npc, semilla: int) -> void:
 	con_paraguas = semilla % 5 < 2
 	prox = 4.0 + fposmod(semilla * 3.7, 16.0)
 	charla = Punto.crear("Hablar", 2.0, 0.0, Color.TRANSPARENT)
-	charla.prioridad = -1
+	charla.prioridad = -2
 	charla.condicion = func() -> bool: return Vecinos.disponible(n)
 	charla.usado.connect(func() -> void: Vecinos.hablar(n))
 	n.add_child(charla)
