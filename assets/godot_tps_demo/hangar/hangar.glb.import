@@ -42,20 +42,10 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "materials": {
-"container2": {
+"craft": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/container2.tres",
-"use_external/path": "res://assets/godot_tps_demo/hangar/materials/container2.tres"
-},
-"container3": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/container3.tres",
-"use_external/path": "res://assets/godot_tps_demo/hangar/materials/container3.tres"
-},
-"container4": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/container4.tres",
-"use_external/path": "res://assets/godot_tps_demo/hangar/materials/container4.tres"
+"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/craft.tres",
+"use_external/path": "res://assets/godot_tps_demo/hangar/materials/craft.tres"
 },
 "deck_grate_floor": {
 "use_external/enabled": true,
@@ -82,45 +72,35 @@ _subresources={
 "use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/flat_floor.tres",
 "use_external/path": "res://assets/godot_tps_demo/hangar/materials/flat_floor.tres"
 },
-"hull_amber": {
+"freight": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/hull_amber.tres",
-"use_external/path": "res://assets/godot_tps_demo/hangar/materials/hull_amber.tres"
+"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/freight.tres",
+"use_external/path": "res://assets/godot_tps_demo/hangar/materials/freight.tres"
 },
-"hull_blue": {
+"hall": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/hull_blue.tres",
-"use_external/path": "res://assets/godot_tps_demo/hangar/materials/hull_blue.tres"
+"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/hall.tres",
+"use_external/path": "res://assets/godot_tps_demo/hangar/materials/hall.tres"
 },
 "hull_dark": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/hull_dark.tres",
 "use_external/path": "res://assets/godot_tps_demo/hangar/materials/hull_dark.tres"
 },
-"hull_steel": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/hull_steel.tres",
-"use_external/path": "res://assets/godot_tps_demo/hangar/materials/hull_steel.tres"
-},
 "hull_white": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/hull_white.tres",
 "use_external/path": "res://assets/godot_tps_demo/hangar/materials/hull_white.tres"
 },
-"mid_cargo_box": {
+"port": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/mid_cargo_box.tres",
-"use_external/path": "res://assets/godot_tps_demo/hangar/materials/mid_cargo_box.tres"
+"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/port.tres",
+"use_external/path": "res://assets/godot_tps_demo/hangar/materials/port.tres"
 },
-"reactor_cylinder": {
+"stock": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/reactor_cylinder.tres",
-"use_external/path": "res://assets/godot_tps_demo/hangar/materials/reactor_cylinder.tres"
-},
-"tile_painted_gun_metal": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/tile_painted_gun_metal.tres",
-"use_external/path": "res://assets/godot_tps_demo/hangar/materials/tile_painted_gun_metal.tres"
+"use_external/fallback_path": "res://assets/godot_tps_demo/hangar/materials/stock.tres",
+"use_external/path": "res://assets/godot_tps_demo/hangar/materials/stock.tres"
 }
 }
 }

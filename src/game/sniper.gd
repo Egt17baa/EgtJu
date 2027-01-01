@@ -2,8 +2,8 @@ class_name Sniper
 extends Enemy
 ## It keeps far and high. A thin line of aim follows the player for a long time, stops, and
 ## then comes one strong shot, that a piece in orbit stops as any other. It does not guess
-## where they will be: whoever does not stand still is missed. After it, it changes place. Its body is made by
-## tools/build_characters.py.
+## where they will be: whoever does not stand still is missed. After it, it changes place. Its body is made
+## with Blender: see tools/blender/things/sniper.py.
 
 enum State { MOVING, WATCHING, AIMING }
 
@@ -93,7 +93,7 @@ func wreck_parts() -> Array[StringName]:
 
 
 func wreck_transform() -> Transform3D:
-	return Drone.wreck_of(_model.global_transform)
+	return _model.global_transform
 
 
 ## Where it is going to, or where it shoots from.

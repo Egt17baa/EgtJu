@@ -1,5 +1,5 @@
-"""What lives on the rock that the station is bolted to, and around the station: the plants that shine, the medusas that cross the void, and the
-pods that look after the hull.
+"""What is alive on the rock that the station is bolted to, and around the station: the lamps that people left there, and the pods that look
+after the hull.
 
 Run with Blender's Python (pip install bpy==5.3.1), from the root of the repository:
 
@@ -16,82 +16,50 @@ import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plaza_life import Alive  # noqa: E402
 
-STALK = (0.10, 0.24, 0.25, 1.0)
-LEAF = (0.07, 0.34, 0.33, 1.0)
-LEAF_TIP = (0.42, 0.28, 0.62, 1.0)
-PETAL = (0.72, 0.30, 0.62, 1.0)
-HEART = (1.0, 0.70, 0.34, 0.0)
-SKIN = (0.50, 0.42, 0.80, 1.0)
-SKIN_LOW = (0.86, 0.46, 0.66, 1.0)
-VEIN = (0.45, 0.85, 1.0, 0.0)
 WHITE = (0.74, 0.76, 0.78, 1.0)
 NAVY = (0.03, 0.08, 0.20, 1.0)
 AMBER = (0.90, 0.42, 0.05, 1.0)
 LAMP = (1.0, 0.86, 0.62, 0.0)
+EYE = (0.30, 0.85, 1.0, 0.0)
 DARK = (0.04, 0.05, 0.07, 1.0)
+STONE = (0.62, 0.58, 0.52, 1.0)
 #: u of each part. The same in src/levels/beach_life.gdshader.
-LEAVES, PETALS, BELL, RIBBON = 0.0, 0.25, 0.5, 0.75
+STAKE, STRING, HULL = 0.0, 0.25, 0.5
+#: How long a string is, and how high it is tied.
+SPAN, HOOK = 3.0, 1.03
 
 
-def plant():
-    """A tuft of thick leaves with five stalks, each one with its flower around a light: 1.10 high. v: how far it is from the ground; the
-    petals have there, over 1, how far from their flower they are."""
-    p = Alive("plant")
-    p.part = LEAVES
-    for k in range(9):
-        a = k * 2.4
-        tall, out = 0.34 + 0.16 * math.sin(k * 1.9), 0.20 + 0.10 * math.cos(k * 2.7)
-        ca, sa = math.cos(a), math.sin(a)
-        rows, far = [], [0.0, 0.18, 0.34, 0.5]
-        for t, wide in ((0.0, 0.05), (0.4, 0.075), (0.75, 0.05), (1.0, 0.004)):
-            r, y = 0.03 + out * t * t, tall * (t - 0.18 * t * t)
-            rows.append([(ca * r + sa * wide, y + 0.018, sa * r - ca * wide), (ca * (r - 0.022), y, sa * (r - 0.022)), (ca * r - sa * wide, y + 0.018, sa * r + ca * wide)])
-        p.skin(rows, [LEAF, LEAF, LEAF_TIP], False, far)
-        p.skin([row[::-1] for row in rows], [LEAF, LEAF, LEAF_TIP], False, far)
-    for k, (a, out, tall) in enumerate(((0.4, 0.10, 1.05), (1.9, 0.22, 0.78), (3.1, 0.17, 0.92), (4.4, 0.25, 0.62), (5.4, 0.15, 0.84))):
-        p.part = LEAVES
-        top = (math.cos(a) * out, tall, math.sin(a) * out)
-        bends = [tuple(c * t * (t if i != 1 else 1) for i, c in enumerate(top)) for t in (0.0, 0.5, 1.0)]
-        rows = [[(x + math.cos(-b) * r, y, z + math.sin(-b) * r) for b in (0, 2.09, 4.19)] for (x, y, z), r in zip(bends, (0.018, 0.013, 0.010))]
-        p.skin(rows, STALK, True, [0.0, tall * 0.5, tall])
-        p.turned([(0.0, tall - 0.01), (0.034, tall + 0.025), (0.026, tall + 0.075), (0.0, tall + 0.095)], HEART, 6, (top[0], 0, top[2]), v=[tall] * 4)
-        p.part = PETALS
-        for i in range(6):
-            b = i * math.pi / 3 + k
-            p.leaf(PETAL, (top[0] + math.cos(b) * 0.02, tall + 0.005, top[2] + math.sin(b) * 0.02), (math.cos(b), 0.75, math.sin(b)), (-math.sin(b), 0, math.cos(b)), 0.15, 0.075, tall)
+def lamp():
+    """What people left where they came up on Sundays: a lamp on a stake, 1.34 high here and larger there, and the string of lights that goes from it to the next one,
+    SPAN away towards +x. v: of the string, how far along it."""
+    p = Alive("lamp")
+    p.part = STAKE
+    p.turned([(0.17, -0.02), (0.17, 0.05), (0.10, 0.10), (0.0, 0.10)], STONE, 8)
+    p.turned([(0.024, 0.08), (0.020, 1.06)], NAVY, 6)
+    p.turned([(0.0, 1.05), (0.075, 1.06), (0.075, 1.085), (0.0, 1.09)], NAVY, 8)
+    p.turned([(0.045, 1.085), (0.085, 1.13), (0.088, 1.19), (0.055, 1.25)], LAMP, 8)
+    p.turned([(0.125, 1.235), (0.110, 1.262), (0.030, 1.315), (0.0, 1.335)], NAVY, 8)
+    p.turned([(0.0, 1.232), (0.125, 1.235)], NAVY, 8)
+    p.part = STRING
+    steps = 14
+    hangs = lambda t: HOOK - 0.30 * 4.0 * t * (1.0 - t)
+    rows = [[(SPAN * t, hangs(t) + math.cos(b) * 0.013, math.sin(b) * 0.013) for b in (0.0, 2.09, 4.19)] for t in (k / steps for k in range(steps + 1))]
+    p.skin(rows, DARK, True, [k / steps for k in range(steps + 1)])
+    for k in range(8):
+        t = (k + 0.5) / 8
+        y = hangs(t)
+        p.turned([(0.0, y - 0.150), (0.056, y - 0.090), (0.020, y - 0.035)], LAMP, 6, (SPAN * t, 0, 0), v=[t] * 3)
+        p.turned([(0.022, y - 0.040), (0.016, y + 0.005)], DARK, 5, (SPAN * t, 0, 0), v=[t] * 2)
     return p
 
 
-def medusa():
-    """A bell 2.00 wide, with eight veins of light, and six ribbons 3.40 long. v: of the bell, how near its hem; of a ribbon, how far along."""
-    m = Alive("medusa")
-    m.part = BELL
-    rows = [(0.01, 0.62), (0.34, 0.57), (0.66, 0.40), (0.90, 0.12), (1.0, -0.18), (0.93, -0.25)]
-    m.turned(rows[::-1], [SKIN_LOW, SKIN_LOW, SKIN, SKIN, SKIN], 24, v=[1.0, 0.94, 0.7, 0.42, 0.18, 0.0])
-    m.turned([(0.93, -0.25), (0.80, 0.05), (0.45, 0.28), (0.01, 0.36)][::-1], SKIN_LOW, 24, v=[1.0, 0.7, 0.35, 0.0][::-1])
-    for k in range(8):
-        a = k * math.pi / 4
-        ca, sa = math.cos(a), math.sin(a)
-        line = [((r + 0.012) * ca, y + 0.012, (r + 0.012) * sa) for r, y in rows[1:5]]
-        m.skin([[(x + sa * w, y, z - ca * w), (x - sa * w, y, z + ca * w)] for (x, y, z), w in zip(line, (0.006, 0.016, 0.018, 0.010))], VEIN, False, [0.18, 0.42, 0.7, 0.94])
-    m.part = RIBBON
-    for k in range(6):
-        a = k * math.pi / 3 + 0.2
-        ca, sa, long = math.cos(a), math.sin(a), 3.4 if k % 2 else 2.5
-        rows = [[(ca * r + sa * w, 0.05 - long * t, sa * r - ca * w), (ca * r - sa * w, 0.05 - long * t, sa * r + ca * w)]
-                for t, r, w in ((0.0, 0.42, 0.10), (0.2, 0.46, 0.13), (0.4, 0.44, 0.10), (0.6, 0.38, 0.08), (0.8, 0.34, 0.05), (1.0, 0.30, 0.01))]
-        far = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
-        m.skin(rows, [SKIN_LOW, SKIN_LOW, SKIN, SKIN, VEIN], False, far)
-        m.skin([row[::-1] for row in rows], [SKIN_LOW, SKIN_LOW, SKIN, SKIN, VEIN], False, far)
-    return m
-
-
 def pod():
-    """Who mends the hull: a round cabin with its window, two arms, its jets and its lamps. 2.40 long."""
+    """What mends the hull: a round body with one eye, two arms, its jets and its lamps. 2.40 long. Nobody fits in it, so it has no window."""
     p = Alive("pod")
-    p.part = LEAVES
+    p.part = HULL
     p.turned([(0.0, -0.85), (0.45, -0.80), (0.72, -0.35), (0.76, 0.15), (0.60, 0.62), (0.42, 0.80)], [NAVY, WHITE, WHITE, AMBER, WHITE], 16, axis="z")
-    p.turned([(0.42, 0.80), (0.30, 0.92), (0.0, 0.98)], (0.06, 0.24, 0.40, 1.0), 16, axis="z")
+    p.turned([(0.42, 0.80), (0.30, 0.92), (0.0, 0.98)], DARK, 16, axis="z")
+    p.turned([(0.13, 0.955), (0.10, 1.0), (0.0, 1.01)], EYE, 10, (0, 0.06, 0), axis="z")
     for side in (-1, 1):
         p.box(NAVY, (min(side * 0.72, side * 1.02), -0.20, -0.75), (max(side * 0.72, side * 1.02), 0.20, 0.15), 0.06)
         p.box(LAMP, (side * 0.50 - 0.09, 0.46, 0.50), (side * 0.50 + 0.09, 0.60, 0.68), 0.02)
@@ -103,7 +71,7 @@ def pod():
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for make in (plant, medusa, pod):
+    for make in (lamp, pod):
         made = make().save()
         print(made.name, sum(len(p.vertices) - 2 for p in made.data.polygons), "triangles")
     bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB", export_yup=True, export_vertex_color="ACTIVE",

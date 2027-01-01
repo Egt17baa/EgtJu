@@ -1,7 +1,8 @@
 class_name Drone
 extends Enemy
 ## An enemy that flies: comes down from above, circles the player at a distance and
-## shoots. Before each shot it stops circling and turns red. Its body is made by tools/build_characters.py.
+## shoots. Before each shot it stops circling and turns red. Its body is made with
+## Blender: see tools/blender/things/drone.py.
 
 const MESH: Mesh = preload("res://assets/vortice/characters/drone.res")
 const SHADOW: Mesh = preload("res://assets/vortice/characters/drone_shadow.res")
@@ -39,7 +40,6 @@ const GNAT_SIZE: float = 0.72
 const GNAT_DAMAGE: float = 0.6
 ## Many shooting at once would be too much.
 const GNAT_REST: float = 1.5
-const WRECK_SCALE: float = 0.5
 const RECOIL: float = 0.55
 const RECOIL_RATE: float = 7.0
 ## Angle at which its wing hangs once it is about to break, and how much it swings.
@@ -106,12 +106,7 @@ func model_transform() -> Transform3D:
 
 
 func wreck_transform() -> Transform3D:
-	return wreck_of(_model.global_transform)
-
-
-## Where a robot would stand, for its parts to be where a drone has them.
-static func wreck_of(model: Transform3D) -> Transform3D:
-	return model * Transform3D(Basis(Vector3.UP, PI) * WRECK_SCALE, Vector3(0, -0.5, 0))
+	return _model.global_transform
 
 
 func _act(delta: float) -> void:

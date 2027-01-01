@@ -77,8 +77,31 @@ func test_it_warns_before_the_enemy_begins() -> void:
 	behind.set("_reload", 100.0)
 	await _ticks(40)
 	check_eq(_told, ["warned drone", "mood alert"] as Array[String], "and it is not aiming yet")
-	await _ticks(180)
+	await _ticks(280)
 	check(_friend.mood != &"alert", "but it does not go on for ever")
+	await _stop()
+
+
+## What a column holds up cannot attack, until it lets it go.
+func test_it_does_not_warn_of_who_is_held_up() -> void:
+	await _start()
+	var behind: Enemy = _put_enemy(&"drone", Vector3(4.0, 3.0, 7.0))
+	behind.hold_up(3.0)
+	check(behind.is_held(), "it is up there")
+	behind.sees_player = true
+	behind.set("_reload", 100.0)
+	check_eq(behind.warns_in(), INF)
+	await _ticks(60)
+	check_eq(_told, [] as Array[String])
+	behind.set("_lifted", 0.0)
+	await _ticks(40)
+	check_eq(_told, ["warned drone", "mood alert"] as Array[String], "let go")
+	behind.hold_up(3.0)
+	await _ticks(130)
+	check(_friend.mood != &"alert", "held again")
+	behind.set("_lifted", 0.0)
+	await _ticks(40)
+	check_eq(_friend.mood, &"alert", "and let go again")
 	await _stop()
 
 
@@ -95,6 +118,54 @@ func test_it_does_not_go_on_warning_of_many() -> void:
 	var warned: int = _told.count("warned drone")
 	check(warned >= 2 and warned <= 5, "%d times in ten seconds" % warned)
 	check_eq(_friend.mood, &"alert", "but it points at them")
+	await _stop()
+
+
+## Somebody that is seen and not seen, and that aims and does not: it is one scare, and not ten.
+func test_its_moods_do_not_flicker() -> void:
+	await _start()
+	_friend.set("_sights_left", 0)
+	var drone: Enemy = _put_enemy(&"drone", Vector3(4.0, 3.0, 7.0))
+	var changes: Array[int] = []
+	await _ticks(100)
+	_friend.mood_changed.connect(func(_mood: StringName) -> void:
+		changes.append(Engine.get_physics_frames()))
+	for i: int in 12:
+		drone.set("_is_charging", i % 2 == 0)
+		drone.charging_started.emit(drone, 1.0)
+		await _ticks(35)
+	check_eq(_told.count("mood alert"), 1, "%s" % [_told])
+	drone.set("_is_charging", false)
+	await _ticks(330)
+	check(_friend.mood != &"alert", "and then it is over")
+	for i: int in range(1, changes.size()):
+		check(changes[i] - changes[i - 1] >= 60, "one for %d ticks" % (changes[i] - changes[i - 1]))
+	await _stop()
+
+
+## Who plays turns and runs as they like; it goes along without a jolt, and does not fall behind.
+func test_it_flies_without_jolts() -> void:
+	await _start()
+	_friend.set("_sights_left", 0)
+	var sharpest: float = 0.0
+	var fastest: float = 0.0
+	var velocity: Vector3 = Vector3.ZERO
+	await _ticks(60)
+	var at: Vector3 = _friend.global_position
+	for i: int in 420:
+		_player.look_yaw += 0.06 if i % 140 < 70 else -0.06
+		if i % 100 == 50:
+			_session.blasted.emit(_player.global_position + _turned(Vector3(-3.0, 1.0, -3.0)), 3.0)
+		await _ticks(1)
+		var now: Vector3 = (_friend.global_position - at) * 60.0
+		at = _friend.global_position
+		if i > 1:
+			sharpest = maxf(sharpest, (now - velocity).length())
+		fastest = maxf(fastest, now.length())
+		velocity = now
+	check(sharpest < 2.6, "%.2f m/s in a tick" % sharpest)
+	check(fastest < 10.0, "%.1f m/s" % fastest)
+	check(_friend.global_position.distance_to(_player.vortex_center()) < 4.0, "and it is there")
 	await _stop()
 
 
@@ -152,6 +223,22 @@ func test_it_shows_the_way_out_in_the_break() -> void:
 	check_eq(_friend.memory.count(&"heeded", &"door"), 1)
 	check_eq(_friend.place, &"cargo_deck")
 	check(_friend.is_here() and _friend.global_position.distance_to(_player.vortex_center()) < 4.0, "there too")
+	await _stop()
+
+
+## Who comes in by a door has not gone out by the next one yet.
+func test_it_knows_who_heeds_it_from_who_does_not() -> void:
+	await _start()
+	for i: int in 4:
+		await _ticks(60)
+		_friend.set("_show_in", 1000.0)
+		_friend.get("_times").clear()
+		if i < 3:
+			_friend.get("_times")[&"door"] = 1
+		check_eq([_friend.memory.count(&"heeded", &"door"), _friend.memory.count(&"alone", &"door")], [i, 0], "in place %d" % i)
+		await _cross()
+	check_eq([_friend.memory.count(&"heeded", &"door"), _friend.memory.count(&"alone", &"door")], [3, 1], "only the last one")
+	check(not _friend.mind.do_they_know(&"door"), "it goes on showing it")
 	await _stop()
 
 

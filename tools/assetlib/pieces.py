@@ -81,26 +81,6 @@ def kit(root, name):
     return [part for part in parts if "Decal" not in part.material]
 
 
-def unbent(parts, width):
-    """A stretch of the ring-shaped hall of the demo made straight, along X and centered.
-    Z is how far it was from the center of the ring."""
-    angles = np.concatenate([np.arctan2(part.p[:, 0], part.p[:, 2]) for part in parts])
-    # Away from the jump between -pi and pi.
-    middle = np.arctan2(np.sin(angles).mean(), np.cos(angles).mean())
-    angles = np.angle(np.exp(1j * (angles - middle)))
-    middle += (angles.min() + angles.max()) / 2
-    scale = width / (angles.max() - angles.min())
-    result = []
-    for part in parts:
-        angle = np.angle(np.exp(1j * (np.arctan2(part.p[:, 0], part.p[:, 2]) - middle)))
-        turned = middle + angle
-        p = np.stack([angle * scale, part.p[:, 1], np.hypot(part.p[:, 0], part.p[:, 2])], 1)
-        n = np.stack([part.n[:, 0] * np.cos(turned) - part.n[:, 2] * np.sin(turned), part.n[:, 1],
-                      part.n[:, 2] * np.cos(turned) + part.n[:, 0] * np.sin(turned)], 1)
-        result.append(Part(part.material, p, n, part.uv, part.tris))
-    return result
-
-
 def sheet(material, corner, along, across, metres, box=None):
     """A rectangle seen from the side where along x across points. The texture repeats every
     metres or, with box, its part (u0, v0, u1, v1) does it only along."""
@@ -234,8 +214,8 @@ def sky_light(directions, hole=DISC):
     return sky + disc[:, None] * DISC_LIGHT * 14.0
 
 
-def add_glowing(lamps, parts, surfaces, samples=96):
-    """Everything that glows in the level lights it."""
+def add_glowing(lamps, parts, surfaces, samples=96, gain=1.0):
+    """Everything that glows in the level lights it, gain times as much as it says."""
     corners, radiance = [], []
     for part in parts:
         surface = surfaces[part.material.split("@")[0]]
@@ -249,5 +229,5 @@ def add_glowing(lamps, parts, surfaces, samples=96):
             continue
         lit = light.sum(1) > 0.05
         corners.append(part.p[part.tris[lit]] + part.n[part.tris[lit]] * 0.03)
-        radiance.append(light[lit] * surface.power)
+        radiance.append(light[lit] * surface.power * gain)
     lamps.add(np.concatenate(corners), np.concatenate(radiance), samples)

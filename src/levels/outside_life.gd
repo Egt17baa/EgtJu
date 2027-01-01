@@ -1,7 +1,8 @@
 class_name OutsideLife
 extends Node3D
-## What moves around the station when it is seen from space: its three large antennas, that look for someone, and the pods that go along its hull
-## with their lamps on. Everything is as small as the station is there: see Outside.STATION_SCALE. Low goes without the pods.
+## What moves around the station when it is seen from space: its three large antennas, and the pods that go along its hull
+## with their lamps on, with nobody in them. Everything is as small as the station is there: see Outside.STATION_SCALE. Low goes without the pods.
+## The antennas follow the sky on their own: their cable was cut (docs/historia-biblia.md), so nothing goes out through them.
 
 const SCENE: PackedScene = preload("res://assets/vortice/places/beach_life.glb")
 const SHADER: Shader = preload("res://src/levels/beach_life.gdshader")
@@ -62,7 +63,7 @@ func set_quality(quality: SettingsData.Quality) -> void:
 
 
 func _process(delta: float) -> void:
-	_time += delta
+	_time += delta * (HangarCrew.CALM_PACE if Settings.data.comfort else 1.0)
 	for i: int in ANTENNAS.size():
 		_look(i)
 	for i: int in PODS:

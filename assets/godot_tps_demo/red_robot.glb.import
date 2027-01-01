@@ -40,20 +40,7 @@ import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
-_subresources={
-"materials": {
-"EvilRobo": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/materials/evilrobo.tres",
-"use_external/path": "res://assets/godot_tps_demo/materials/evilrobo.tres"
-},
-"ShadelessBlack": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/godot_tps_demo/materials/shadelessblack.tres",
-"use_external/path": "res://assets/godot_tps_demo/materials/shadelessblack.tres"
-}
-}
-}
+_subresources={}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
 gltf/texture_map_mode=0

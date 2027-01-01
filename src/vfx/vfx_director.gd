@@ -62,7 +62,7 @@ const CRUMBS_A_FRAME: int = 2
 const CRUMB_FRAMES: int = 4
 ## Seconds from the end of a machine to the wave of light: its matter comes first. Then the
 ## same for the last one, which is seen in slow motion.
-const LATE_LIGHT: float = 0.3
+const LATE_LIGHT: float = 0.36
 const LATE_LIGHT_LAST: float = 0.12
 ## A hit of this damage throws all the chips that a hit can.
 const HEAVY_HIT: float = 40.0
@@ -95,6 +95,14 @@ const OVERLOAD_WAVE: float = 0.3
 ## After a big burst, the next one is dimmer for this many real seconds.
 const BURST_REST: float = 1.0
 const REPEATED_LIGHT: float = 0.15
+## Whatever shines within SHINE_SPAN of a light is part of the same flash. What comes later than that, but before SHINE_REST
+## real seconds, is dim: however many end one after another, there are never more than three flashes in a second. It is a
+## bit less than LATE_LIGHT, so that a kill shines after the hit that made it.
+const SHINE_REST: float = 0.34
+const SHINE_SPAN: float = 0.07
+## Of them. The great moments do not wait for SHINE_REST, but they are some of these too.
+const MOST_SHINES: int = 3
+const DIM: float = 0.2
 ## The red of the edges when the player is hurt: its opacity at the very edge, how far it
 ## comes in, and the same with reduced flashes. Even over white, the part of the screen
 ## that it changes stays under a fifth, and under a tenth. Then the seconds that it takes to
@@ -138,6 +146,10 @@ var _hull: Node3D
 ## Until the next big burst can shine as much.
 var _burst_rest: float = 0.0
 var _hold_rest: float = 0.0
+## Until something else can shine, after what has shone.
+var _shine_rest: float = 0.0
+## Of each one of the last second, how much of it is left.
+var _shines: Array[float] = []
 ## What is still to come of what has begun, and in how many seconds.
 var _late: Array[Callable] = []
 var _late_times: PackedFloat32Array = []
@@ -224,6 +236,11 @@ func _process(delta: float) -> void:
 		_flash.visible = _flash.color.a > 0.0
 	_burst_rest = maxf(_burst_rest - real, 0.0)
 	_hold_rest = maxf(_hold_rest - real, 0.0)
+	_shine_rest = maxf(_shine_rest - real, 0.0)
+	for i: int in range(_shines.size() - 1, -1, -1):
+		_shines[i] -= real
+		if _shines[i] <= 0.0:
+			_shines.remove_at(i)
 	_do_what_is_late(delta)
 	_throw_crumbs()
 	_follow_ember(delta)
@@ -246,18 +263,21 @@ func _apply_settings() -> void:
 	var quality: SettingsData.Quality = Settings.data.quality as SettingsData.Quality
 	var is_low: bool = quality == SettingsData.Quality.LOW
 	var reduced: bool = Settings.data.reduce_flashes
+	var is_calm: bool = Settings.data.comfort
 	black_hole.apply_quality(quality)
 	black_hole.is_soft = reduced
 	Shockwave.distorts = not is_low
 	Shockwave.soft = reduced
-	Explosion.few_particles = is_low
+	Explosion.few_particles = is_low or is_calm
 	Explosion.soft_flash = reduced
 	BlastLight.soft = reduced
-	Wreckage.few_pieces = is_low
+	Wreckage.few_pieces = is_low or is_calm
 	Remains.is_low = is_low
 	remains.apply_quality()
 	wreckage.apply_quality()
-	shake.strength = 0.0 if reduced else 1.0
+	shake.strength = 0.0 if reduced or is_calm else 1.0
+	warp.is_allowed = not is_calm
+	GravityField.bob = 0.0 if is_calm else GravityField.BOB
 	if reduced:
 		# Also what was already shining when it was turned on, in the pause.
 		for pool: EffectPool in [bolts, lights, shockwaves] as Array[EffectPool]:
@@ -509,7 +529,7 @@ func _break_drone(drone: Drone, touch: Vector3, push: Vector3) -> void:
 func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 	var way: Vector3 = Vector3(speed.x, 0.0, speed.z).limit_length(4.0) / 4.0
 	var place: Vector3 = at.origin
-	wreckage.break_up([&"drone_body", &"drone_nose", &"drone_wing_l", &"drone_engine_l"] as Array[StringName], Drone.wreck_of(at), way, place, 0.7)
+	wreckage.break_up([&"drone_body", &"drone_nose", &"drone_wing_l", &"drone_engine_l"] as Array[StringName], at, way, place, 0.7)
 	_grind(place, way + Vector3.UP * 0.8, 1.7)
 	wreckage.touched.emit(place, 1.0)
 	shake.add(0.3 * _nearness(place))
@@ -709,9 +729,11 @@ func _on_enemy_killed(at: Vector3, _gained: int, last_of_wave: bool) -> void:
 	else:
 		shake.add(0.3 * _nearness(at) + 0.1)
 		_shine(LATE_LIGHT, func() -> void:
-			(shockwaves.next() as Shockwave).play_blast(at, 3.4, CYAN * 0.6, 0.45, false)
+			var may_shine: bool = _may_shine()
+			(shockwaves.next() as Shockwave).play_blast(at, 3.4, CYAN * (0.6 if may_shine else DIM), 0.45, false)
 			_light(at, CYAN, 3.0, 8.0, 0.35)
-			_strike_around(at, 1, 3.5))
+			if may_shine:
+				_strike_around(at, 1, 3.5))
 
 
 ## The upgrade that hurts whoever is near a hit, or a walker that takes others with it.
@@ -747,6 +769,7 @@ func _on_restarted() -> void:
 	player.show_swallowed(0.0, Vector3.ZERO)
 	_flash.hide()
 	_burst_rest = 0.0
+	_shine_rest = 0.0
 	_hurt_time = PlayerModel.BURN_SECONDS
 	_hurt_edge.hide()
 	# The first game starts during the warm-up, which has to be seen whole.
@@ -790,11 +813,11 @@ func _blast(at: Vector3, size: float, wave: float, color: Color, late_color: Col
 
 
 ## One of the great moments: it lights the whole room up and whitens the view, both at
-## most once a second. Its ball and its wave are always whole.
+## most once a second, if there have not been too many lights. Its ball and its wave are always whole.
 func _burst(at: Vector3, size: float, wave: float, color: Color, late_color: Color, veil: float,
 		wave_light: float = 1.0) -> void:
 	_blast(at, size, wave, color, late_color, true, wave_light)
-	var is_first: bool = _burst_rest <= 0.0
+	var is_first: bool = _burst_rest <= 0.0 and _may_shine(true, true)
 	_light(at, color, 9.0 * (1.0 if is_first else REPEATED_LIGHT), 8.0 + size * 5.0, 0.5)
 	if is_first:
 		_burst_rest = BURST_REST
@@ -869,7 +892,7 @@ func _grind(at: Vector3, aim: Vector3, size: float) -> void:
 
 
 func _sparks(at: Vector3, aim: Vector3, size: float, color: Color) -> void:
-	(explosions.next() as Explosion).play_sparks(at, aim, size, color)
+	(explosions.next() as Explosion).play_sparks(at, aim, size, color, 1.0 if _may_shine(false) else DIM)
 
 
 func _ring(at: Vector3, facing: Vector3, radius: float, color: Color, duration: float) -> void:
@@ -878,7 +901,19 @@ func _ring(at: Vector3, facing: Vector3, radius: float, color: Color, duration: 
 
 
 func _light(at: Vector3, color: Color, energy: float, reach: float, duration: float) -> void:
-	(lights.next() as BlastLight).play(at, color, energy, reach, duration)
+	(lights.next() as BlastLight).play(at, color, energy * (1.0 if _may_shine() else DIM), reach, duration)
+
+
+## The sparks do not count as a flash for what comes after them: they are small.
+func _may_shine(counts: bool = true, is_great: bool = false) -> bool:
+	if _shine_rest > SHINE_REST - SHINE_SPAN:
+		return true
+	if (_shine_rest > 0.0 and not is_great) or _shines.size() >= MOST_SHINES:
+		return false
+	if counts:
+		_shine_rest = SHINE_REST
+		_shines.append(1.0)
+	return true
 
 
 ## Bolts from a point to the floor around it.

@@ -3,7 +3,8 @@ extends Enemy
 ## The robot that walks: it lands, goes around the obstacles to somewhere with a view,
 ## stops, turns red and shoots a burst, or lobs a shot that bursts on the floor: what
 ## turns around the player stops the first, and only moving saves from the second. A hard
-## hit while it aims stops it. Its body is made by tools/build_characters.py. The skeleton and
+## hit while it aims stops it. Its body is made with Blender: see
+## tools/blender/things/sentinel.py. The skeleton and
 ## its animations are those of the red robot of the Godot TPS demo; the code is not.
 
 ## A shield came off: which one, and where the robot was.

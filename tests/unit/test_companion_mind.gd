@@ -147,10 +147,44 @@ func test_it_does_not_cover_where_they_have_to_go() -> void:
 		_mind.memory.grow(1.0)
 
 
+## On a phone and on a wide screen, with each width of the view, looking up and down, and with the camera close to a wall.
+func test_it_is_always_seen_and_off_the_crosshair() -> void:
+	for size: Vector2 in [Vector2(1600, 720), Vector2(1280, 720)] as Array[Vector2]:
+		for degrees: int in [85, 95, 105] as Array[int]:
+			var up: float = tan(deg_to_rad(CameraRig.vertical_fov(size, degrees)) / 2.0)
+			for pitch: float in [Player.MIN_PITCH, deg_to_rad(-20.0), Player.START_PITCH, 0.0, Player.MAX_PITCH] as Array[float]:
+				for distance: float in [CameraRig.farthest(pitch), 3.5, 2.5] as Array[float]:
+					_mind.see(distance, pitch, Vector2(up * size.x / size.y, up))
+					for turn: int in 12:
+						var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / 12.0)
+						for spot: Vector3 in [_mind.follow_spot(), _mind.rest_spot(), _mind.warn_spot(way), _mind.hide_spot(way), _mind.show_spot(way)] as Array[Vector3]:
+							_check_seen(_mind.in_view(spot), pitch, distance, up, size, "%d degrees, %s" % [degrees, size])
+
+
+## As a real camera would: in units of the canvas.
+func _check_seen(spot: Vector3, pitch: float, distance: float, up: float, size: Vector2, about: String) -> void:
+	var camera: Transform3D = Transform3D(Basis(Vector3.RIGHT, pitch), Vector3(CameraRig.SHOULDER, CameraRig.HEIGHT, 0.0))
+	camera.origin += camera.basis.z * distance
+	var seen: Vector3 = camera.affine_inverse() * spot
+	var scale: float = size.y / 2.0 / up / -seen.z
+	var at: Vector2 = size / 2.0 + Vector2(seen.x, -seen.y) * scale
+	var body: Rect2 = Rect2(at, Vector2.ZERO).grow_individual(0.39 * scale, 0.2 * scale, 0.39 * scale, 0.2 * scale)
+	about += ", %.1f m, pitch %.0f: %s" % [distance, rad_to_deg(pitch), body]
+	check(seen.z < -1.0, "ahead of the camera, %s" % about)
+	check(Rect2(Vector2.ZERO, size).encloses(body), "whole, %s" % about)
+	check(not body.intersects(Rect2(size / 2.0, Vector2.ZERO).grow(size.y * 0.08)), "off the crosshair, %s" % about)
+	check(not body.intersects(Rect2(0.0, 0.0, 340.0, 100.0)), "not behind the health, %s" % about)
+	# Its two buttons, and where they are larger than usual.
+	check(not body.intersects(Rect2(size.x - 303.0, size.y - 303.0, 303.0, 303.0)), "nor behind the buttons, %s" % about)
+
+
 func test_it_goes_to_the_other_side_under_the_crosshair() -> void:
 	var right: Vector3 = _mind.warn_spot(Vector3.RIGHT)
 	var left: Vector3 = _mind.follow_spot()
 	for ends: Array in [[left, right], [right, left]] as Array[Array]:
 		var way: Vector3 = _mind.clear_of_the_way(ends[1], ends[0])
-		check(way.x == ends[1].x and way.y < 1.3 and way.z >= 0.0, "low and behind: %s" % way)
+		check(way.y < 1.3 and way.z >= 0.0, "low and behind: %s" % way)
+		check_eq(way.x > CameraRig.SHOULDER, ends[0].x > CameraRig.SHOULDER, "first down, on its side")
+		way = _mind.clear_of_the_way(ends[1], Vector3(ends[0].x, way.y + 0.1, way.z))
+		check(way.x == ends[1].x and way.y < 1.3 and way.z >= 0.0, "and then across: %s" % way)
 	check_eq(_mind.clear_of_the_way(left, left + Vector3(-1.0, 0.0, 2.0)), left, "on its side, straight there")

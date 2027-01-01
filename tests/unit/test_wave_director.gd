@@ -179,3 +179,19 @@ func test_a_place_only_lets_in_who_can_be_there() -> void:
 	check(came.has(&"miniboss") and came.has(&"drone"), "who comes: %s" % came)
 	for kind: StringName in came:
 		check(kind in [&"drone", &"gnat", &"miniboss"], "%s cannot be there" % kind)
+
+
+## Somebody is reading: it gives them that long, and then it goes on as always.
+func test_a_break_can_last_longer() -> void:
+	var director: WaveDirector = WaveDirector.new()
+	_spawn_ticks(director, 300, 1)
+	_spawn_ticks(director, 60, 0)
+	director.give_time(6.0)
+	check_near(director.break_left(), 6.0, 0.001)
+	check_eq(_spawn_ticks(director, 359, 0), [] as Array[int])
+	check_eq(director.tick(STEP, 0), 1, "and then it comes")
+	check_eq(director.wave, 2)
+	_spawn_ticks(director, 600, 1)
+	check_eq(_spawn_ticks(director, 179, 0), [] as Array[int])
+	director.give_time(0.001)
+	check_eq(director.tick(STEP, 0), 1, "never shorter nor longer than it was")

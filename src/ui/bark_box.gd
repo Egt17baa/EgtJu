@@ -98,6 +98,13 @@ func drop_oldest(speaker_id: StringName) -> void:
 		_queue.remove_at(index)
 
 
+## That line, as in the story, is not said, and if it is being said it stops there.
+func drop(text: String) -> void:
+	_queue = _queue.filter(func(line: Dictionary) -> bool: return line["text"] != text)
+	if is_showing(text):
+		_time_left = 0.0
+
+
 ## In a fight the waves can come faster than anybody talks: of what still waits, only the recordings are
 ## said, as the story needs them. The rest came too late.
 func drop_chatter() -> void:

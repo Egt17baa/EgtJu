@@ -143,6 +143,9 @@ class Model:
 
     def add(self, solid, coat):
         """solid: one, or several."""
+        written, shapes.written = shapes.written, False
+        if written and self._part.twin:
+            raise ValueError("%s has letters, and its twin would have them mirrored: use again() to turn it" % self._part.name)
         for one in solid if isinstance(solid, (list, tuple)) else [solid]:
             if one.is_empty:
                 raise ValueError("nothing left of something of %s, %s" % (self._part.name, coat))

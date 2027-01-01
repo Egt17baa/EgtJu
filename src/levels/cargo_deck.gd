@@ -43,6 +43,9 @@ const GRAVITY_ZONES: Array[Dictionary] = [
 	{"kind": GravityField.Kind.HEAVY, "at": Vector3(6.2, 0.0, -0.4), "radius": 2.6, "height": 7.0},
 ]
 
+## The line of containers, the machine of the shelves, the belt and the straps.
+var works: CargoWorks
+
 
 func _ready() -> void:
 	bounds = AABB(Vector3(WEST, -1.0, -HALF_LENGTH), Vector3(EAST - WEST, 15.0, HALF_LENGTH * 2.0))
@@ -59,11 +62,26 @@ func _ready() -> void:
 	_add_lights()
 	_add_outside()
 	_add_life()
+	works = CargoWorks.new(_model)
+	add_child(works)
 	_add_floor_and_limits()
 	_add_solids_of_model()
 	_add_markers()
 	_add_shots()
 	apply_quality(SettingsData.Quality.MEDIUM)
+
+
+func apply_quality(quality: SettingsData.Quality) -> void:
+	super(quality)
+	works.apply_quality(quality)
+
+
+func be_alarmed(is_on: bool) -> void:
+	works.is_alarmed = is_on
+
+
+func feel(what: Feeling, at: Vector3, strength: float) -> void:
+	works.feel(what, at, strength)
 
 
 func _add_lights() -> void:
@@ -78,8 +96,8 @@ func _add_lights() -> void:
 func _add_life() -> void:
 	look.life.add_screens([
 		Transform3D(Basis.IDENTITY, Vector3(9.6, 5.6, -27.7)),
-		Transform3D(Basis(Vector3.UP, PI), Vector3(-7.4, 6.2, 27.6)),
-		Transform3D(Basis(Vector3.UP, PI), Vector3(7.4, 6.2, 27.6)),
+		Transform3D(Basis(Vector3.UP, PI), Vector3(-7.4, 6.0, 27.6)),
+		Transform3D(Basis(Vector3.UP, PI), Vector3(7.4, 6.0, 27.6)),
 	], Vector2(3.6, 2.0))
 	look.life.add_vapor(GRATINGS, 6.0, 2.6, Color(0.36, 0.31, 0.26), Color(0.3, 0.3, 0.3))
 	look.life.add_dust(bounds, 130, Color(1.0, 0.86, 0.66))

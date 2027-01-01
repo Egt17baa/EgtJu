@@ -44,7 +44,7 @@ def pieces_of(name):
 
 
 def seen_from(name):
-    """What its SEEN says: see things/works.py."""
+    """What its SEEN says, and the places with a name of their own that it uses."""
     text = (HERE / "things" / (name + ".py")).read_text()
     scope = {}
     for line in re.findall(r"^(?:_[A-Z]+|SEEN) = .*(?:\n .*)*", text, re.M):

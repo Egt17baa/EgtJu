@@ -11,6 +11,8 @@ from .surfaces import Surface
 MADE = Path(__file__).resolve().parent.parent / "blender/made"
 #: The sets that have been made. Each one has its own textures, and its material is called as it is.
 SETS = tuple(sorted(path.stem for path in MADE.glob("*.npz")))
+#: Those of the places where the sun, the dust or nine years of people show more.
+WORN = ("street", "cabin", "hull", "vessels")
 #: The lights of the pieces, in the order of their numbers: color, energy and how much they light the bake.
 LAMPS = (("lamp_cyan", (0.16, 0.80, 1.0), 2.1, 2.0), ("lamp_white", (0.88, 0.95, 1.0), 2.4, 3.0),
          ("lamp_warm", (1.0, 0.92, 0.80), 1.7, 4.0), ("lamp_amber", (1.0, 0.55, 0.16), 1.8, 1.5),
@@ -24,7 +26,7 @@ def surfaces(textures):
         surface = Surface(name)
         for kind in ("albedo", "orm", "normal"):
             setattr(surface, kind, Path(textures) / ("%s_%s.png" % (name, kind)))
-        surface.metallic, surface.faded, surface.used, surface.mirror = 1.0, 0.0, 0.25, 0.7
+        surface.metallic, surface.faded, surface.used, surface.mirror = 1.0, 0.0, 0.25 if name in WORN else 0.1, 0.7
         result[name] = surface
     for name, glow, energy, power in LAMPS:
         lamp = Surface(name)

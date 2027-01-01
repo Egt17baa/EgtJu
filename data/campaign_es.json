@@ -31,6 +31,7 @@
 				{
 					"id": "training",
 					"type": "tutorial",
+					"nexo": "still",
 					"goals": [
 						{
 							"id": "move",
@@ -91,6 +92,15 @@
 					]
 				},
 				{
+					"id": "meet",
+					"type": "cutscene",
+					"nexo": "still",
+					"shots": [
+						{"id": "dock_meet", "seconds": 5.5, "nexo": true},
+						{"id": "dock_meet", "seconds": 5.0, "speaker": "eco", "text": "Ese cacharro de ahí no es mío. Le hablo y no me contesta.", "nexo": true}
+					]
+				},
+				{
 					"id": "contact",
 					"type": "dialogue",
 					"lines": [
@@ -104,6 +114,7 @@
 				{
 					"id": "dock_first",
 					"type": "combat",
+					"nexo": "still",
 					"warning": 2.5,
 					"waves": [
 						{"walkers": 1, "drones": 0}
@@ -116,6 +127,7 @@
 				{
 					"id": "farewell",
 					"type": "ask",
+					"nexo": "still",
 					"shot": "sentinel_down",
 					"seconds": 2.0,
 					"prompt": "Al centinela le queda una luz encendida",
@@ -127,6 +139,7 @@
 				{
 					"id": "farewell_after",
 					"type": "cutscene",
+					"nexo": "still",
 					"shots": [
 						{"id": "sentinel_down", "seconds": 3.5, "if": "farewell/stay", "act": "light_out"},
 						{"id": "dock_door", "seconds": 2, "if": "farewell/go"}
@@ -161,6 +174,7 @@
 				{
 					"id": "leave_dock",
 					"type": "cutscene",
+					"nexo": "still",
 					"shots": [
 						{"id": "dock_door", "seconds": 6, "speaker": "eco", "text": "Las cápsulas de escape no se abren. El bloqueo se quita desde el reactor."},
 						{"id": "dock_exit", "seconds": 5, "speaker": "eco", "text": "Tú llevas el guante hasta allí y yo te saco de aquí. Prometido."},
@@ -352,6 +366,7 @@
 				{
 					"id": "hangar_lane",
 					"type": "marks",
+					"nexo": "still",
 					"level": "hangar",
 					"start": "ship",
 					"hint": "Sin prisa: no viene nadie",
@@ -377,6 +392,7 @@
 				{
 					"id": "hangar_line",
 					"type": "tether",
+					"nexo": "still",
 					"line": "line",
 					"goal": "lever",
 					"limit": "limit",
@@ -600,6 +616,7 @@
 				{
 					"id": "deck_door",
 					"type": "marks",
+					"nexo": "still",
 					"level": "cargo_deck",
 					"hint": "Está al fondo, detrás de las cajas",
 					"marks": [
@@ -716,6 +733,7 @@
 				{
 					"id": "plaza_house",
 					"type": "marks",
+					"nexo": "still",
 					"level": "plaza",
 					"hint": "Es la de la luz encendida",
 					"marks": [
@@ -738,6 +756,7 @@
 				{
 					"id": "bees",
 					"type": "swarm",
+					"nexo": "still",
 					"flowers": ["flowers_1", "flowers_2", "flowers_3", "flowers_4", "flowers_5", "flowers_6"],
 					"home": "hive",
 					"radius": 3.0,
@@ -765,6 +784,7 @@
 				{
 					"id": "plaza_dawn",
 					"type": "marks",
+					"nexo": "still",
 					"level": "plaza",
 					"hint": "O quédate donde estás un rato",
 					"acts": [
@@ -861,6 +881,7 @@
 				{
 					"id": "house_41",
 					"type": "cutscene",
+					"nexo": "still",
 					"shots": [
 						{"id": "house_41", "seconds": 5, "speaker": "eco", "text": "Una cama con el plástico puesto. ¿Quién no estrena la cama?", "point": "bed"},
 						{"id": "house_41", "seconds": 4.5, "speaker": "eco", "text": "Y un enchufe al lado de la almohada.", "point": "socket"},
@@ -873,6 +894,7 @@
 				{
 					"id": "plaza_out",
 					"type": "marks",
+					"nexo": "still",
 					"level": "plaza",
 					"start": "door_41",
 					"hint": "Está detrás de la casa 41",
@@ -903,6 +925,7 @@
 				{
 					"id": "roof_lock",
 					"type": "cutscene",
+					"nexo": "still",
 					"shots": [
 						{"id": "beach_airlock", "seconds": 5, "speaker": "eco", "text": "Ahí fuera no hay altavoces. No vas a oírme, ni yo a ti."},
 						{"id": "beach_airlock", "seconds": 5.5, "speaker": "eco", "text": "El suelo tira porque estoy yo debajo. Si saltas, te suelto. Y te cojo."},
@@ -913,6 +936,7 @@
 				{
 					"id": "leap_out",
 					"type": "leap",
+					"nexo": "still",
 					"text": "Sigue la cuerda",
 					"hint": "Quédate en el círculo hasta que el suelo te suelte",
 					"acts": [
@@ -927,6 +951,7 @@
 				{
 					"id": "roof_chairs",
 					"type": "marks",
+					"nexo": "away",
 					"level": "beach",
 					"hint": "La cuerda también es el cable: se oye por el guante",
 					"marks": [
@@ -994,6 +1019,7 @@
 				{
 					"id": "roof_1",
 					"type": "combat",
+					"nexo": "away",
 					"warning": 1.25,
 					"area": "field",
 					"from": ["guard_1", "guard_2", "guard_3"],
@@ -1010,6 +1036,7 @@
 				{
 					"id": "leap_back_1",
 					"type": "leap",
+					"nexo": "away",
 					"text": "Vuelve por el otro lado",
 					"hint": "Quédate en el círculo hasta que el suelo te suelte",
 					"jumps": [
@@ -1019,6 +1046,7 @@
 				{
 					"id": "roof_2",
 					"type": "combat",
+					"nexo": "away",
 					"warning": 1.25,
 					"area": "ledge_1",
 					"waves": [
@@ -1030,6 +1058,7 @@
 				{
 					"id": "leap_back_2",
 					"type": "leap",
+					"nexo": "away",
 					"text": "Vuelve a la esclusa",
 					"hint": "Quédate en el círculo hasta que el suelo te suelte",
 					"jumps": [
@@ -1039,6 +1068,7 @@
 				{
 					"id": "roof_3",
 					"type": "combat",
+					"nexo": "away",
 					"warning": 1.25,
 					"area": "ledge_2",
 					"waves": [
@@ -1049,6 +1079,7 @@
 				{
 					"id": "leap_home",
 					"type": "leap",
+					"nexo": "still",
 					"text": "Vuelve a la esclusa",
 					"hint": "Quédate en el círculo hasta que el suelo te suelte",
 					"jumps": [
@@ -1059,6 +1090,7 @@
 				{
 					"id": "roof_voice",
 					"type": "cutscene",
+					"nexo": "still",
 					"shots": [
 						{"id": "beach_airlock", "seconds": 5, "speaker": "eco", "text": "...¿estás? ¿Estás? ¿Estás?", "act": "lock_air"},
 						{"id": "beach_airlock", "seconds": 4, "speaker": "eco", "text": "Estás."}
@@ -1073,6 +1105,7 @@
 				{
 					"id": "door_walk",
 					"type": "marks",
+					"nexo": "still",
 					"level": "cargo_deck",
 					"start": [3.4, 19.5],
 					"hint": "Te pilla de camino a la puerta",
@@ -1124,6 +1157,7 @@
 				{
 					"id": "door_tag",
 					"type": "marks",
+					"nexo": "still",
 					"level": "cargo_deck",
 					"hint": "Está al fondo, detrás de las cajas",
 					"marks": [
@@ -1157,6 +1191,7 @@
 				{
 					"id": "door_silence",
 					"type": "marks",
+					"nexo": "still",
 					"level": "cargo_deck",
 					"start": [9.8, 7.0],
 					"hint": "Cuando quieras",
@@ -1205,6 +1240,7 @@
 				{
 					"id": "round",
 					"type": "marks",
+					"nexo": "still",
 					"level": "reactor",
 					"hint": "Es la ronda de siempre. No hay prisa",
 					"marks": [
@@ -1279,6 +1315,7 @@
 				{
 					"id": "guardian_falls",
 					"type": "cutscene",
+					"nexo": "still",
 					"shots": [
 						{"id": "guardian_down", "seconds": 5, "speaker": "guardian", "text": "YO SUJETABA LA JAULA. TU GUANTE LA ABRE. Y LA CIERRA."},
 						{"id": "reactor_heart", "seconds": 4, "speaker": "guardian", "text": "NO ME QUEDAN ÓRDENES. EL RELEVO ERES TÚ."},
@@ -1313,6 +1350,7 @@
 				{
 					"id": "open_locks",
 					"type": "marks",
+					"nexo": "still",
 					"ending": "release",
 					"level": "reactor",
 					"start": [0.0, 3.9],
@@ -1348,6 +1386,7 @@
 				{
 					"id": "close_shift",
 					"type": "marks",
+					"nexo": "still",
 					"ending": "close",
 					"level": "reactor",
 					"start": [0.0, 22.0],
@@ -1414,6 +1453,7 @@
 							"barks": [
 								{"at": "go", "speaker": "eco", "text": "Con aquel centinela te quedaste hasta el final. ¿Conmigo también?", "if": "farewell/stay"},
 								{"at": "go", "speaker": "eco", "text": "Con aquel centinela no te quedaste. Conmigo quédate, anda.", "if": "farewell/go"},
+								{"at": "go", "speaker": "eco", "text": "¿Se queda conmigo, el pequeño? Dile que luego se vaya contigo.", "nexo": true},
 								{"at": "stay", "speaker": "eco", "text": "Es ese hueco. Cuando quieras."}
 							]
 						}
@@ -1422,6 +1462,7 @@
 				{
 					"id": "ending_close",
 					"type": "cutscene",
+					"nexo": "still",
 					"ending": "close",
 					"shots": [
 						{"id": "glove_in_cage", "seconds": 4, "speaker": "eco", "text": "¿Dolerá?"},
@@ -1435,6 +1476,7 @@
 				{
 					"id": "close_walk",
 					"type": "marks",
+					"nexo": "still",
 					"ending": "close",
 					"level": "cargo_deck",
 					"start": [1.1, -20.5],
@@ -1452,6 +1494,7 @@
 				{
 					"id": "close_ship",
 					"type": "cutscene",
+					"nexo": "still",
 					"ending": "close",
 					"shots": [
 						{"id": "station_lights", "seconds": 6, "speaker": "ibarra", "text": "Aquí la nave Paciencia. Compuerta abierta, reactor apagado. Eres tú, VEGA-7."},
@@ -1476,6 +1519,7 @@
 				{
 					"id": "release_run",
 					"type": "marks",
+					"nexo": "still",
 					"ending": "release",
 					"level": "cargo_deck",
 					"start": [1.1, -21.5],
@@ -1538,7 +1582,8 @@
 							"barks": [
 								{"at": "go", "speaker": "sentinel", "text": "SUBA USTED. NOSOTROS NOS QUEDAMOS. ES EL PROTOCOLO."},
 								{"at": "stay", "speaker": "sentinel", "text": "SU ALTAVOZ VA EN EL OTRO ASIENTO. SE LO HEMOS TRAÍDO.", "if": "seat/together"},
-								{"at": "stay", "speaker": "sentinel", "text": "EL OTRO ASIENTO VA VACÍO. PENSAMOS QUE LO PREFERÍA ASÍ.", "if": "seat/alone"}
+								{"at": "stay", "speaker": "sentinel", "text": "EL OTRO ASIENTO VA VACÍO. PENSAMOS QUE LO PREFERÍA ASÍ.", "if": "seat/alone"},
+								{"at": "stay", "speaker": "eco", "text": "Llévate al pequeño. Ese sí que no pesa nada.", "nexo": true}
 							]
 						},
 						{
@@ -1561,6 +1606,7 @@
 				{
 					"id": "ending_release",
 					"type": "cutscene",
+					"nexo": "still",
 					"ending": "release",
 					"shots": [
 						{"id": "capsule_leaves", "seconds": 3},
@@ -1588,6 +1634,7 @@
 				{
 					"id": "epilogue",
 					"type": "cutscene",
+					"nexo": "still",
 					"shots": [
 						{"id": "vega_window", "seconds": 4.9, "speaker": "log", "text": "Voz desconocida, desde el agujero negro. Dice: «¿Adónde lleva?»", "ending": "close"},
 						{"id": "reactor_dark", "seconds": 4, "speaker": "log", "text": "Estación Horizonte. Sala del reactor. En calma.", "ending": "close"},

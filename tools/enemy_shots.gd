@@ -1,9 +1,9 @@
 extends Node3D
-## Development aid: the drone, the hunter, the sniper and the escort as the game shows them, in the real room of the endless
+## Development aid: the enemies that are not bosses as the game shows them, in the real room of the endless
 ## mode and always from the same cameras, to compare how they look before and after a change.
 ## godot --path . --rendering-method mobile --resolution 1600x900 res://tools/enemy_shots.tscn --
 ##   --out=DIR  --only=drone,fight  --quality=low|medium|high
-##   --bench=FRAMES  times each picture instead of saving it
+##   --bench=FRAMES  times each picture instead of saving it, and counts what it draws
 ##   --bare  without debris, that is never twice the same, to compare what two of them cost
 
 const READY_TICKS: int = 60
@@ -14,6 +14,12 @@ const HEIGHTS: Dictionary[StringName, float] = {&"drone": 1.9, &"hunter": Hunter
 const EIGHT: Array[Array] = [
 	[&"walker", Vector3(5.6, 0.0, 4.5)], [&"walker", Vector3(-6.2, 0.0, 3.0)], [&"escort", Vector3(0.6, 0.0, 2.5)], [&"hunter", Vector3(2.6, 0.0, 9.0)],
 	[&"hunter", Vector3(-3.4, 0.0, 8.0)], [&"drone", Vector3(-2.6, 1.6, 6.5)], [&"drone", Vector3(3.6, 1.9, 5.5)], [&"sniper", Vector3(-8.6, 1.4, 5.0)],
+]
+## More than there can be, for what they cost.
+const TEN: Array[Array] = [
+	[&"walker", Vector3(5.6, 0.0, 4.5)], [&"walker", Vector3(-6.2, 0.0, 3.0)], [&"escort", Vector3(0.6, 0.0, 2.5)], [&"hunter", Vector3(2.6, 0.0, 9.0)],
+	[&"hunter", Vector3(-3.4, 0.0, 8.0)], [&"drone", Vector3(-2.6, 1.6, 6.5)], [&"drone", Vector3(3.6, 1.9, 5.5)], [&"sniper", Vector3(-8.6, 1.4, 5.0)],
+	[&"walker", Vector3(-2.8, 0.0, 0.5)], [&"drone", Vector3(0.4, 2.6, 7.0)],
 ]
 ## In a row, 15 m from the camera.
 const ROW: Array[Array] = [
@@ -42,10 +48,17 @@ const PICTURES: Dictionary[StringName, Dictionary] = {
 	&"escort_walks": {"who": [[&"escort", Vector3(3.6, 0.0, 6.5)]], "pose": &"Walk-cycle", "ticks": 113, "turn": 80.0, "at": Vector3(1.4, 1.9, -4.0), "to": Vector3(3.6, 1.55, -10.5), "fov": 50.0},
 	&"walker_walks": {"who": [[&"walker", Vector3(3.6, 0.0, 6.5)]], "pose": &"Walk-cycle", "ticks": 113, "turn": 80.0, "at": Vector3(1.4, 1.9, -4.0), "to": Vector3(3.6, 1.55, -10.5), "fov": 50.0},
 	&"walker": {"who": [[&"walker", Vector3(3.6, 0.0, 6.5)]], "at": Vector3(1.4, 1.9, -4.0), "to": Vector3(3.6, 1.55, -10.5), "fov": 42.0},
+	&"walker_back": {"who": [[&"walker", Vector3(3.6, 0.0, 6.5)]], "turn": 145.0, "at": Vector3(1.4, 2.5, -4.0), "to": Vector3(3.6, 1.55, -10.5), "fov": 42.0},
+	&"walker_charging": {"who": [[&"walker", Vector3(3.6, 0.0, 6.5)]], "alert": 0.8, "at": Vector3(1.4, 1.9, -4.0), "to": Vector3(3.6, 1.55, -10.5), "fov": 42.0},
+	&"walker_broken": {"who": [[&"walker", Vector3(3.6, 0.0, 6.5)]], "breaks": true, "ticks": 420, "at": Vector3(1.6, 1.8, -4.6), "to": Vector3(3.6, 0.8, -11.0), "fov": 50.0},
+	&"at_6": {"who": [[&"walker", Vector3(-1.9, 0.0, 11.0)], [&"drone", Vector3(2.0, 0.0, 11.0)]], "turn": 25.0, "at": Vector3(0.0, 2.0, 0.0), "to": Vector3(0.0, 1.6, -6.0), "fov": 70.0},
+	&"at_9": {"who": [[&"walker", Vector3(-1.9, 0.0, 8.0)], [&"drone", Vector3(2.0, 0.0, 8.0)]], "turn": 25.0, "at": Vector3(0.0, 2.0, 0.0), "to": Vector3(0.0, 1.6, -9.0), "fov": 70.0},
+	&"at_14": {"who": [[&"walker", Vector3(-1.9, 0.0, 3.0)], [&"drone", Vector3(2.0, 0.0, 3.0)]], "turn": 25.0, "at": Vector3(0.0, 2.0, 0.0), "to": Vector3(0.0, 1.6, -14.0), "fov": 70.0},
 	&"row": {"who": ROW, "at": Vector3(0.0, 2.2, 0.0), "to": Vector3(0.0, 1.9, -15.0), "fov": 65.0},
 	&"row_black": {"who": ROW, "black": true, "at": Vector3(0.0, 2.2, 0.0), "to": Vector3(0.0, 1.9, -15.0), "fov": 65.0},
 	&"fight": {"who": EIGHT, "warn": [3, 5], "load": 0.7, "absorb": true},
 	&"eight": {"who": EIGHT, "at": Vector3(-1.0, 3.0, 1.5), "to": Vector3(-0.5, 1.5, -11.0), "fov": 62.0},
+	&"ten": {"who": TEN, "at": Vector3(-1.0, 3.0, 1.5), "to": Vector3(-0.5, 1.5, -11.0), "fov": 62.0},
 }
 
 var _args: Dictionary[String, String] = {}
@@ -68,6 +81,7 @@ func _ready() -> void:
 	Settings.path = "user://enemy_shots_%d.cfg" % OS.get_process_id()
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	Settings.data.reduce_flashes = _args.has("--reduced")
 	Settings.data.quality = SettingsData.Quality[(_args.get("--quality", "high") as String).to_upper()]
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -222,7 +236,9 @@ func _time(title: String) -> void:
 		times.append((Time.get_ticks_usec() - from) / 1000.0)
 	times.sort()
 	@warning_ignore("integer_division")
-	print("%s: median frame %.1f ms, least %.1f ms" % [title, times[times.size() / 2], times[0]])
+	print("%s: median frame %.1f ms, least %.1f ms, %d draws, %d triangles" % [title, times[times.size() / 2], times[0],
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 
 
 func _draw_frames(draws: bool) -> void:

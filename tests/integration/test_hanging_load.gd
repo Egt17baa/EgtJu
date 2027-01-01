@@ -99,6 +99,25 @@ func test_the_player_slides_out_unhurt() -> void:
 	_teardown()
 
 
+## With the comfort mode it is level and still.
+func test_it_does_not_swing_in_the_comfort_mode() -> void:
+	var one: HangingLoad = await _begin()
+	for is_calm: bool in [false, true] as Array[bool]:
+		Settings.data.comfort = is_calm
+		await _ticks(30)
+		var turned: float = 0.0
+		var heights: Array[float] = []
+		for i: int in 120:
+			await _ticks(1)
+			turned = maxf(turned, one.aim_node().global_basis.y.angle_to(Vector3.UP))
+			heights.append(one.aim_node().global_position.y)
+		check((turned < 0.001) == is_calm, "comfort %s: %.3f" % [is_calm, turned])
+		check((heights.max() - heights.min() < 0.001) == is_calm, "comfort %s: up and down" % is_calm)
+	Settings.data.comfort = false
+	one.free()
+	_teardown()
+
+
 func test_the_hall_has_them_in_its_steps() -> void:
 	await _setup(&"tow_container", Tow.new())
 	check_eq(_level().hanging(&"hangar_1").size(), 3)

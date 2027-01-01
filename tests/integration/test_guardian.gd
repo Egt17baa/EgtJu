@@ -29,7 +29,7 @@ func test_it_is_a_machine_of_its_own() -> void:
 	for i: int in names.size():
 		check_eq(skeleton.get_bone_name(i), String(names[i]))
 	# The tool that models it cannot ask the game for them.
-	var told: String = FileAccess.get_file_as_string("res://tools/assetlib/guardian.py").get_slice("BONES = [", 1).get_slice("]\n", 0)
+	var told: String = FileAccess.get_file_as_string("res://tools/blender/sets.py").get_slice("BONES = [", 1).get_slice("]\n", 0)
 	var last: int = -1
 	for title: StringName in names.filter(func(one: StringName) -> bool: return not one.begins_with("petal_")):
 		var at: int = told.find('"%s"' % title)

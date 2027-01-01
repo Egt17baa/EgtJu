@@ -156,7 +156,8 @@ static func _perches() -> PackedVector3Array:
 
 
 func _process(delta: float) -> void:
-	_time += delta
+	var pace: float = HangarCrew.CALM_PACE if Settings.data.comfort else 1.0
+	_time += delta * pace
 	_calm = 0.0 if is_alarmed else _calm + delta
 	_gladness = move_toward(_gladness, 0.0, delta / 6.0)
 	_gust = move_toward(_gust, 0.0, delta * 0.8)
@@ -164,13 +165,13 @@ func _process(delta: float) -> void:
 	flow = move_toward(flow, (LOW_FLOW if is_scared() else 1.0) + (GLAD_FLOW - 1.0) * minf(_gladness * 3.0, 1.0), delta * 0.5)
 	_water.set_shader_parameter(&"flow", flow)
 	for i: int in gardeners.size():
-		_tend(gardeners[i], delta)
+		_tend(gardeners[i], delta * pace)
 		_pose_gardener(i)
 	var near: Vector3 = _who_comes()
 	for i: int in doves.size():
 		_fly(doves[i], near, delta)
 		_pose_dove(i)
-	_float(delta)
+	_float(delta * pace)
 
 
 func set_quality(quality: SettingsData.Quality) -> void:
@@ -193,7 +194,8 @@ func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
 		Level.Feeling.CALM:
 			_gladness = 1.0
 		Level.Feeling.BLOW:
-			_gust = maxf(_gust, strength)
+			if not Settings.data.comfort:
+				_gust = maxf(_gust, strength)
 			for one: Dove in doves:
 				if one.at.distance_to(at) < BLOW_FAR:
 					_scare(one)

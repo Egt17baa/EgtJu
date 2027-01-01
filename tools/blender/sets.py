@@ -83,9 +83,9 @@ SETS = {
     **{name: enemy(name, size, triangles, **more) for name, size, triangles, more in (
         ("sentinel", 1024, 10400, {"skeleton": RED_ROBOT}),
         ("drone", 768, 3600, {}),
-        ("hunter", 768, 3800, {}),
-        ("sniper", 768, 2800, {}),
-        ("escort", 832, 8000, {"skeleton": RED_ROBOT}),
+        ("hunter", 736, 3800, {}),
+        ("sniper", 768, 2700, {"levels": (0.6, 0.45)}),
+        ("escort", 768, 6500, {"skeleton": RED_ROBOT}),
         ("miniboss", 1024, 11000, {"skeleton": RED_ROBOT}),
         ("guardian", 1024, 5000, {"binds": BONES}),
     )},

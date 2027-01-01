@@ -28,26 +28,25 @@ const ORBIT_SCALES: Array[float] = [0.62, 0.62, 0.55, 0.48, 0.7]
 const COLORS: Array[Color] = [Color(0.05, 0.75, 1.0), Color(0.3, 1.0, 0.25),
 		Color(0.5, 0.22, 1.0), Color(0.85, 0.2, 1.0), Color(0.75, 0.9, 1.0)]
 
-## What each piece can be: the name in one of the models and how much it is reduced.
+## What each piece can be: its name in one of the libraries, and its body in metres, that its model fills. See
+## tools/blender/things/scrap.py.
 const VARIANTS: Array[Dictionary] = [
-	{"kind": Kind.CRATE, "model": "toolbox", "scale": 1.0, "round": false},
-	{"kind": Kind.CRATE, "model": "instrument", "scale": 1.0, "round": false},
-	{"kind": Kind.CRATE, "model": "tote", "scale": 1.0, "round": false},
-	{"kind": Kind.BARREL, "model": "drum_white", "scale": 1.0, "round": true},
-	{"kind": Kind.BARREL, "model": "drum_blue", "scale": 1.0, "round": true},
-	{"kind": Kind.BARREL, "model": "drum_steel", "scale": 1.0, "round": true},
-	{"kind": Kind.BARREL, "model": "gas_bottle", "scale": 1.0, "round": true},
-	{"kind": Kind.CARGO, "model": "duct", "scale": 1.0, "round": false},
-	{"kind": Kind.CARGO, "model": "switchgear", "scale": 1.0, "round": false},
-	{"kind": Kind.CARGO, "model": "generator", "scale": 1.0, "round": false},
-	{"kind": Kind.CAR, "model": "cabinet", "scale": 1.0, "round": false},
-	{"kind": Kind.CAR, "model": "pipework", "scale": 1.0, "round": false},
-	{"kind": Kind.SCRAP, "model": "robot_plate", "scale": 0.4, "round": false},
-	{"kind": Kind.SCRAP, "model": "pipe", "scale": 1.0, "round": false},
+	{"kind": Kind.CRATE, "model": "toolbox", "size": Vector3(0.976, 0.548, 0.506), "round": false},
+	{"kind": Kind.CRATE, "model": "instrument", "size": Vector3(0.934, 0.619, 0.452), "round": false},
+	{"kind": Kind.CRATE, "model": "tote", "size": Vector3(0.524, 0.622, 0.939), "round": false},
+	{"kind": Kind.BARREL, "model": "drum_white", "size": Vector3(0.568, 0.888, 0.568), "round": true},
+	{"kind": Kind.BARREL, "model": "drum_blue", "size": Vector3(0.537, 0.968, 0.537), "round": true},
+	{"kind": Kind.BARREL, "model": "drum_steel", "size": Vector3(0.566, 0.826, 0.566), "round": true},
+	{"kind": Kind.BARREL, "model": "gas_bottle", "size": Vector3(0.502, 0.796, 0.502), "round": true},
+	{"kind": Kind.CARGO, "model": "duct", "size": Vector3(0.822, 0.556, 1.493), "round": false},
+	{"kind": Kind.CARGO, "model": "switchgear", "size": Vector3(0.833, 0.549, 1.4), "round": false},
+	{"kind": Kind.CARGO, "model": "motor", "size": Vector3(0.649, 0.557, 0.967), "round": false},
+	{"kind": Kind.CAR, "model": "cabinet", "size": Vector3(0.978, 0.812, 2.106), "round": false},
+	{"kind": Kind.CAR, "model": "pipework", "size": Vector3(0.928, 0.392, 2.22), "round": false},
+	{"kind": Kind.SCRAP, "model": "robot_plate", "size": Vector3(0.471, 0.327, 0.826), "round": false},
+	{"kind": Kind.SCRAP, "model": "piston", "size": Vector3(0.253, 0.252, 1.048), "round": false},
 ]
-const MODELS: Array[PackedScene] = [preload("res://assets/polyhaven/debris.glb"), preload("res://assets/godot_tps_demo/props.glb")]
-## The physics needs some body.
-const THINNEST: float = 0.25
+const MODELS: Array[MeshLibrary] = [preload("res://assets/vortice/props/scrap_small.res"), preload("res://assets/vortice/props/scrap_large.res")]
 
 ## Not the player, who would crush pieces through a wall. The vortex shoves them.
 const LOOSE_MASK: int = Level.LAYER_WORLD | Level.LAYER_BARRIER | LAYER_DEBRIS | MovingLoad.LAYER
@@ -59,6 +58,8 @@ const GRAZE: float = 0.12
 
 ## Every piece in the tree.
 static var active: Array[Debris] = []
+## Apart from the luck of the game, that what is only seen must not change.
+static var _looks: RandomNumberGenerator = RandomNumberGenerator.new()
 ## By variant.
 static var _meshes: Array[Mesh] = []
 static var _far_meshes: Array[Mesh] = []
@@ -84,6 +85,8 @@ var orbit_spin: Vector3 = Vector3.ZERO
 
 ## Only what is seen, for DebrisView.
 var visual_scale: float = 1.0
+## From 0 to 1: its color among those of its kind, if it still has its lid, and its dents. 0 is as it was made.
+var look: float = 0.0
 ## If it is drawn with its simpler mesh.
 var is_far: bool = false
 ## Seconds that it has been where nobody can take it, for DebrisSpawner.
@@ -107,6 +110,7 @@ static func create(new_kind: Kind, new_variant: int = -1) -> Debris:
 	piece.kind = new_kind
 	piece.variant = new_variant if new_variant >= 0 else _rarest_variant(new_kind)
 	piece.size = _sizes[piece.variant]
+	piece.look = _looks.randf()
 	piece.mass_value = MASSES[new_kind]
 	piece.mass = piece.mass_value
 	piece.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -114,6 +118,7 @@ static func create(new_kind: Kind, new_variant: int = -1) -> Debris:
 	piece.collision_layer = LAYER_DEBRIS
 	piece.collision_mask = LOOSE_MASK
 	piece.angular_damp = 0.6
+	piece.continuous_cd = true
 	var collider: CollisionShape3D = CollisionShape3D.new()
 	collider.shape = _shapes[piece.variant]
 	piece.add_child(collider)
@@ -242,7 +247,7 @@ func _leave_orbit(from: Transform3D) -> void:
 func _become_loose() -> void:
 	state = State.LOOSE
 	collision_mask = LOOSE_MASK
-	continuous_cd = false
+	continuous_cd = true
 	contact_monitor = false
 	gravity_scale = 1.0
 	_hit = null
@@ -260,25 +265,21 @@ static func _build_shape(for_variant: Dictionary, box_size: Vector3) -> Shape3D:
 	return box
 
 
-## Takes the models from their file, once.
+## Takes the models from their files, once.
 static func _load_variants() -> void:
 	var found: Dictionary[StringName, Mesh] = {}
-	for models: PackedScene in MODELS:
-		var library: Node = models.instantiate()
-		for model: Node in library.get_children():
-			found[model.name] = (model as MeshInstance3D).mesh
-		library.free()
-	for index: int in VARIANTS.size():
-		var variant: Dictionary = VARIANTS[index]
-		var mesh: Mesh = found[StringName(variant["model"] as String)]
-		var bounds: AABB = mesh.get_aabb()
-		var model_scale: float = variant["scale"]
+	for models: MeshLibrary in MODELS:
+		for item: int in models.get_item_list():
+			found[StringName(models.get_item_name(item))] = models.get_item_mesh(item)
+	for variant: Dictionary in VARIANTS:
+		var title: String = variant["model"]
+		var mesh: Mesh = found[StringName(title)]
 		_meshes.append(mesh)
-		_far_meshes.append(found[StringName("%s_far" % variant["model"])])
+		_far_meshes.append(found[StringName("%s_far" % title)])
 		# Its middle goes to the middle of the body.
-		_placements.append(Transform3D(Basis.from_scale(Vector3.ONE * model_scale), bounds.get_center() * -model_scale))
-		_sizes.append((bounds.size * model_scale).max(Vector3.ONE * THINNEST))
-		_shapes.append(_build_shape(variant, _sizes[index]))
+		_placements.append(Transform3D(Basis.IDENTITY, -mesh.get_aabb().get_center()))
+		_sizes.append(variant["size"] as Vector3)
+		_shapes.append(_build_shape(variant, variant["size"] as Vector3))
 
 
 ## The one with fewest copies around, so that there is always some of each.

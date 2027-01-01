@@ -49,6 +49,28 @@ func test_what_goes_on_in_a_walk_leaves_room_for_the_voices() -> void:
 		check(part < 0.16, "%s: %.0f %% of it is there" % [kind, part * 100.0])
 
 
+## It is heard for hours: short, with nothing sharp, and it goes up to ask and down to rest.
+func test_the_voice_of_nexo_is_round() -> void:
+	var size: int = 0
+	for kind: StringName in Synth.SECONDS:
+		if not String(kind).begins_with("nexo_"):
+			continue
+		var samples: PackedFloat32Array = _samples(Synth.render(kind))
+		size += samples.size() * 2
+		var part: float = _energy(SynthStory.filtered(samples, SynthStory.Filter.HIGH, 2000.0, 0.707, 2)) / _energy(samples)
+		check(part < 0.05, "%s: %.1f %% of it is sharp" % [kind, part * 100.0])
+		if kind == &"nexo_fins":
+			continue
+		check(Synth.SECONDS[kind] <= 0.9, "%s is short" % kind)
+		var third: int = roundi(Synth.SECONDS[kind] * Synth.RATE / 3.0)
+		var rise: float = _pitch(samples.slice(third * 2)) / _pitch(samples.slice(0, third))
+		if kind.begins_with("nexo_ask"):
+			check(rise > 1.15, "%s goes up: %.2f" % [kind, rise])
+		elif kind.begins_with("nexo_sad") or kind.begins_with("nexo_sleepy"):
+			check(rise < 0.9, "%s goes down: %.2f" % [kind, rise])
+	check(size > 0 and size < 1000000, "%d bytes" % size)
+
+
 func test_the_game_has_every_file_that_it_expects() -> void:
 	var files: Array[StringName] = []
 	for file: String in DirAccess.get_files_at(BAKED):
@@ -94,6 +116,17 @@ func test_the_files_sound_like_the_formulas() -> void:
 		# What is mostly noise loses more.
 		check(error < energy * 0.06, "%s: %.1f dB of difference; run tools/bake_audio.gd" % [kind,
 				10.0 * log(error / energy) / log(10.0)])
+
+
+## From how many times it crosses the middle, where it is loud enough.
+func _pitch(samples: PackedFloat32Array) -> float:
+	var crossed: int = 0
+	var loud: int = 0
+	for i: int in range(1, samples.size()):
+		if absf(samples[i]) + absf(samples[i - 1]) > 0.02:
+			loud += 1
+			crossed += int(signf(samples[i]) != signf(samples[i - 1]))
+	return Synth.RATE * 0.5 * crossed / maxi(loud, 1)
 
 
 func _energy(samples: PackedFloat32Array) -> float:

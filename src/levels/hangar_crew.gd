@@ -1,8 +1,8 @@
 class_name HangarCrew
 extends Node3D
-## Who works in the hangar, whoever comes in: service robots that carry boxes along the galleries, and a crane that takes a
-## load from one end to the other. In a fight the robots drop everything, run to the nearest gate and wait there, crouched;
-## the crane stops and its lamps blink. Nobody can reach any of it, so nothing of it has a body. Low goes without it.
+## Who works in the hangar, whoever comes in: service robots that carry boxes along the galleries. In a fight they drop
+## everything, run to the nearest gate and wait there, crouched. Nobody can reach them, so they have no body. Low goes without
+## them. Its machines are in hangar_works.gd.
 ## tools/blender/hangar_crew.py makes what is seen.
 
 const SCENE: PackedScene = preload("res://assets/vortice/places/hangar_crew.glb")
@@ -21,12 +21,6 @@ const CALM_SECONDS: float = 3.0
 const TURN_RATE: float = 6.0
 ## At the end of the gallery they leave the box, or take another one, for so long.
 const STOP_SECONDS: float = 1.4
-const CRANE_Y: float = 13.4
-const CRANE_Z: Vector2 = Vector2(1.5, 12.0)
-const TROLLEY_X: Vector2 = Vector2(-15.0, 13.0)
-## Of a whole way of each, there and back, in seconds.
-const CRANE_SECONDS: float = 46.0
-const TROLLEY_SECONDS: float = 31.0
 
 
 class Robot:
@@ -43,21 +37,18 @@ class Robot:
 	var fear: float = 0.0
 
 
+## How fast all of them go in the comfort mode.
+const CALM_PACE: float = 0.5
+
 ## There is a fight.
 var is_alarmed: bool = false
 
 var _robots: Array[Robot] = []
 var _bodies: MultiMesh
-var _crane: MultiMesh
-## Where the trolley of the crane is.
-var _trolley: Vector3 = Vector3.ZERO
 var _material: ShaderMaterial = ShaderMaterial.new()
 var _alarm: float = 0.0
 var _calm: float = CALM_SECONDS
 var _time: float = 0.0
-## Of the crane, which stops little by little.
-var _work_time: float = 6.0
-var _work_speed: float = 1.0
 
 
 func _ready() -> void:
@@ -67,8 +58,6 @@ func _ready() -> void:
 	var made: Node = SCENE.instantiate()
 	_bodies = _add(made.get_node(^"robot") as MeshInstance3D, ROBOTS.size(),
 			AABB(Vector3(-GALLERY_X - 1.5, GALLERY_Y, GALLERY_Z.x - 2.0), Vector3(GALLERY_X * 2.0 + 3.0, 3.0, GALLERY_Z.y - GALLERY_Z.x + 4.0)))
-	_crane = _add(made.get_node(^"crane") as MeshInstance3D, 1,
-			AABB(Vector3(-25.0, CRANE_Y - 5.5, CRANE_Z.x - 2.5), Vector3(50.0, 7.0, CRANE_Z.y - CRANE_Z.x + 5.0)))
 	made.free()
 	for about: Vector3 in ROBOTS:
 		var one: Robot = Robot.new()
@@ -82,14 +71,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if Settings.data.comfort:
+		delta *= CALM_PACE
 	_time += delta
 	_calm = 0.0 if is_alarmed else _calm + delta
 	var is_scared: bool = _calm < CALM_SECONDS
 	_alarm = move_toward(_alarm, 1.0 if is_scared else 0.0, delta * 2.0)
 	_material.set_shader_parameter(&"alarm", _alarm)
 	_material.set_shader_parameter(&"beat", 0.5 + 0.5 * sin(_time * 5.0))
-	_work_speed = move_toward(_work_speed, 0.0 if is_scared else 1.0, delta * 0.7)
-	_work_time += delta * _work_speed
 	for one: Robot in _robots:
 		if is_scared:
 			_hide(one, delta)
@@ -151,12 +140,6 @@ func _pose() -> void:
 		var at: Transform3D = Transform3D(turned, Vector3(one.side * GALLERY_X + shiver, GALLERY_Y + step, one.z))
 		_bodies.set_instance_transform(i, at)
 		_bodies.set_instance_custom_data(i, Color(1.0 if one.has_box else 0.0, 0.0, 0.0))
-	var there: float = 0.5 - 0.5 * cos(_work_time / CRANE_SECONDS * TAU)
-	var across: float = 0.5 - 0.5 * cos(_work_time / TROLLEY_SECONDS * TAU)
-	_trolley = Vector3(lerpf(TROLLEY_X.x, TROLLEY_X.y, across), CRANE_Y, lerpf(CRANE_Z.x, CRANE_Z.y, there))
-	_crane.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(0.0, CRANE_Y, _trolley.z)))
-	# What hangs stays behind a little.
-	_crane.set_instance_custom_data(0, Color(_trolley.x, cos(_work_time / TROLLEY_SECONDS * TAU + 0.6) * 0.03, cos(_work_time / CRANE_SECONDS * TAU) * 0.012))
 
 
 func _add(model: MeshInstance3D, count: int, room: AABB) -> MultiMesh:

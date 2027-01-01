@@ -1,71 +1,42 @@
 shader_type spatial;
 render_mode specular_schlick_ggx;
-/// What lives on the rock of the station and around it: see tools/blender/beach_life.py. Its paint is in its corners, and an alpha of 0 there
-/// is a light. u says which part it is, and v how far along it a point is. Its own data: x, what makes each one different.
+/// The lamps that people left on the rock of the station, and the pods around it: see tools/blender/beach_life.py. Its paint is in its
+/// corners, and an alpha of 0 there is a light. u says which part it is, and v, of a string, how far along it a point is. Its own data: x, what
+/// makes each one different; y, how long its string is, 1 as it was made and 0 for none; z, 1 if it does not work any more.
+/// There is no air there, so nothing sways: only what hits the ground shakes them.
 
-/// What moves them: where it blows to, and how strong, 1 as always.
-uniform vec2 wind = vec2(0.8, 0.6);
-uniform float gust = 1.0;
-/// How closed the flowers are: 0, open.
-uniform float closed = 0.0;
+/// How many of the lamps are off: 0, none.
+uniform float dark = 0.0;
 /// Something heavy that has hit the ground: where, and how much of it is left.
 uniform vec3 blow = vec3(0.0);
 uniform float shock = 0.0;
-/// Whoever comes near.
-uniform vec3 visitor = vec3(0.0, -100.0, 0.0);
 uniform float glow = 2.0;
-/// How strong the veins of the medusas shine.
+/// How strong the lights of the pods are.
 uniform float pulse = 1.0;
 
 varying float shine;
 
 void vertex() {
-	float own = INSTANCE_CUSTOM.x * 6.28318;
-	vec3 root = MODEL_MATRIX[3].xyz;
-	shine = glow;
-	if (UV.x < 0.4) {
-		float from_flower = 0.0;
-		if (UV.x > 0.1) {
-			// The petals go up around their light.
-			vec2 out_way = normalize(VERTEX.xz + vec2(0.0001));
-			from_flower = max(VERTEX.y - UV.y, 0.0);
-			VERTEX.xz -= out_way * from_flower * 0.55 * closed;
-			VERTEX.y += from_flower * 0.25 * closed;
-		}
-		float high = UV.y * UV.y;
-		float air = 0.45 + 0.35 * sin(TIME * 1.1 + root.x * 0.5 + root.z * 0.35 + own * 0.15) + 0.14 * sin(TIME * 2.7 + own);
-		vec2 lean = wind * air * 0.20 * gust;
-		vec2 from_blow = root.xz - blow.xz;
-		lean += normalize(from_blow + vec2(0.001)) * shock * 0.7 * smoothstep(13.0, 2.0, length(from_blow));
-		vec2 from_visitor = root.xz - visitor.xz;
-		lean += normalize(from_visitor + vec2(0.001)) * 0.35 * smoothstep(3.2, 0.8, length(from_visitor));
-		vec3 pushed = transpose(mat3(MODEL_MATRIX)) * vec3(lean.x, 0.0, lean.y);
-		float scale = dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz);
-		VERTEX += pushed / scale * high;
-		VERTEX.y -= dot(lean, lean) * high * 0.45;
-		shine = glow * mix(1.0, 0.30, closed);
+	if (UV.x > 0.4) {
+		shine = glow * pulse;
 	} else {
-		// A medusa: its hem opens and closes, and its ribbons go after it.
-		float beat = sin(TIME * 0.9 + own);
-		if (UV.x < 0.6) {
-			VERTEX.xz *= 1.0 + 0.13 * beat * UV.y * UV.y;
-			VERTEX.y += 0.10 * beat * UV.y * UV.y;
-		} else {
-			float along = UV.y;
-			VERTEX.x += sin(TIME * 0.8 - along * 3.2 + own) * 0.30 * along;
-			VERTEX.z += cos(TIME * 0.65 - along * 2.7 + own * 1.7) * 0.24 * along - 0.7 * along * along;
-			VERTEX.y += 0.10 * sin(TIME * 0.9 + own - along * 1.5);
-		}
-		shine = glow * pulse * (0.75 + 0.25 * beat);
+		float is_string = step(0.1, UV.x);
+		VERTEX = mix(VERTEX, INSTANCE_CUSTOM.y > 0.01 ? VERTEX * vec3(INSTANCE_CUSTOM.y, 1.0, 1.0) : vec3(0.0), is_string);
+		vec2 from_blow = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - blow.xz;
+		// It goes to and fro as it dies out. What hangs goes further than the stakes that hold it.
+		vec2 lean = normalize(from_blow + vec2(0.001)) * shock * cos(shock * 17.0) * smoothstep(14.0, 2.0, length(from_blow));
+		lean *= 0.11 * VERTEX.y * VERTEX.y * (1.0 + 1.6 * is_string * sin(UV.y * 3.14159));
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * vec3(lean.x, 0.0, lean.y);
+		// One after another.
+		float own = INSTANCE_CUSTOM.x * 0.6;
+		shine = glow * smoothstep(own, own + 0.4, 1.0 - dark) * (1.0 - INSTANCE_CUSTOM.z);
 	}
 }
 
 void fragment() {
 	float lamp = 1.0 - step(0.5, COLOR.a);
-	float medusa = step(0.4, UV.x);
-	ALBEDO = COLOR.rgb * (1.0 - lamp) * mix(1.0, 0.45, medusa);
+	// The glass of what is off can still be seen.
+	ALBEDO = COLOR.rgb * mix(1.0, 0.35, lamp);
 	ROUGHNESS = 0.55;
-	// Their edges let some light through.
-	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION = COLOR.rgb * mix(mix(0.10, 0.16 + 0.95 * rim * rim, medusa), shine, lamp);
+	EMISSION = COLOR.rgb * mix(0.10, shine, lamp);
 }

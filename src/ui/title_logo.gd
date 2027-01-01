@@ -31,7 +31,7 @@ func _init(width: float = DRAWING.x) -> void:
 
 func _process(delta: float) -> void:
 	if is_visible_in_tree():
-		_spin += delta * (REDUCED_SPIN_SPEED if Settings.data.reduce_flashes else SPIN_SPEED)
+		_spin += delta * (REDUCED_SPIN_SPEED if Settings.data.reduce_flashes or Settings.data.comfort else SPIN_SPEED)
 		_material.set_shader_parameter(&"spin", _spin)
 
 

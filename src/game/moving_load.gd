@@ -17,6 +17,8 @@ static var active: Array[MovingLoad] = []
 ## Of the box that covers it, in its own space.
 var half: Vector3 = Vector3.ONE
 var middle: Vector3 = Vector3.ZERO
+## It is up where nothing lies, and stays there: what is on the floor does not have to look at it.
+var is_out_of_reach: bool = false
 ## How long each piece has been too deep in it, by its id.
 var _deep: Dictionary[int, int] = {}
 

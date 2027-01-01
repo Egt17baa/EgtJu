@@ -12,6 +12,10 @@ const STATION_SCALE: float = 0.3
 ## Far from everything, for the ship alone.
 const ROUTE: Vector3 = Vector3(0.0, 60.0, -200.0)
 const STARLIGHT: Color = Color(0.75, 0.86, 1.0)
+## The other seat, as in tools/assetlib/outside.py, and what goes in it, from there.
+const SEAT: Vector3 = Vector3(0.95, 0.0, -0.90)
+const SEAT_TURN: float = -112.0
+const SPEAKER_AT: Vector3 = Vector3(0.0, 0.70, 0.10)
 const DOME: float = 900.0
 ## Angle that the black hole takes from here, in radians, and in the shots that go near it.
 const HOLE_SIZE: float = 0.036
@@ -21,7 +25,7 @@ const HOLE_CLOSE_BRIGHTNESS: float = 0.85
 
 var _sky: ShaderMaterial = SpaceSky.create_material()
 ## Who goes in the other seat, if someone was given it.
-var _speaker: Node3D
+var _speaker: MeshInstance3D = MeshInstance3D.new()
 var _life: OutsideLife
 
 
@@ -36,7 +40,11 @@ func _ready() -> void:
 	look.environment.fog_enabled = false
 	look.environment.volumetric_fog_density = 0.0
 	add_child(SpaceSky.create_dome(DOME, _sky))
-	_speaker = _model.get_node(^"speaker_seat") as Node3D
+	_speaker.name = "speaker_seat"
+	_speaker.mesh = preload("res://assets/vortice/props/speaker.res")
+	_speaker.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(SEAT_TURN)), SEAT) * Transform3D(Basis.IDENTITY, SPEAKER_AT)
+	_speaker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_speaker)
 	_speaker.hide()
 	_life = OutsideLife.new(_model)
 	add_child(_life)
