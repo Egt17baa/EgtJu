@@ -347,6 +347,8 @@ def build_level(name, layout, library, sources, draft):
         lamps = layout.emitters([p for p in parts if thing_of(p) in (*stays, "")], {plain_name(p.material): plain(p.material) for p in parts}, *state)
         light, flow, tracer, look_up = bake.bake(shades, points[first], normals[first], where[tris], albedo, lamps,
                                                  bounces=2 if draft else 4, samples=48 if draft else 144, log=log, absent=absent(stays), thin=thin)
+        if getattr(layout, "EVEN_LIGHT", False):
+            light, flow = (bake.even_out(values, points[first], normals[first], where[tris]) for values in (light, flow))
         save_floor(folder, layout, tracer, look_up, lamps, draft, suffix=suffix)
         if comes:
             # The same floor as the story has it, and what is only there with the shadows of its own.
@@ -429,6 +431,9 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
         if len(whole.tris) < 2500:
             quarter[:] = 0
         quarter[small if small.sum() > 300 else small & False] = 9
+        # Nor are those of a corner with hardly anything: they go with the quarter that has the most.
+        many = np.bincount(quarter, minlength=10)[:4]
+        quarter[(quarter < 4) & (many[quarter % 4] < 600)] = many.argmax()
         for index in np.unique(quarter):
             used, tris = np.unique(whole.tris[quarter == index], return_inverse=True)
             piece = gltf.Part(clean, whole.p[used], whole.n[used], whole.uv[used], tris.reshape(-1, 3))
