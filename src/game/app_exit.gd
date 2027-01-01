@@ -19,8 +19,7 @@ static func quit(tree: SceneTree, code: int = 0) -> void:
 	if is_leaving:
 		return
 	is_leaving = true
-	# Everyone saves now, whatever happens later.
-	tree.root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	settle(tree)
 	# Nothing new to compile.
 	tree.root.disable_3d = true
 	if not await drain(tree, _patience()):
@@ -29,6 +28,13 @@ static func quit(tree: SceneTree, code: int = 0) -> void:
 		return
 	await tree.create_timer(SOUND_SECONDS, true, false, true).timeout
 	tree.quit(code)
+
+
+## Everyone saves now, whatever happens later, and the game stands still: a fight that went on would start sounds
+## that the engine has no time to let go of.
+static func settle(tree: SceneTree) -> void:
+	tree.paused = true
+	tree.root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 
 
 ## Without a limit elsewhere: the tools render in software, where compiling is slow.
