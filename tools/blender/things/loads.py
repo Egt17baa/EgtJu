@@ -15,7 +15,8 @@ def container(only=()):
     """A frame with its castings, ribbed sides, a door at each end and its light."""
     m = Model()
     x, y, z = CONTAINER[0] / 2, CONTAINER[1], CONTAINER[2] / 2
-    m.part("sides", "", twin=True, error=0.006, voxel=0.008)
+    # Turned for the other side, and not mirrored: it has its number.
+    m.part("sides", "", error=0.006, voxel=0.008, copies=(again(turn=("y", 180.0)),))
     side = soft_box(0.07, y - 0.30, z * 2 - 0.30, at=(x - 0.060, y / 2, 0), radius=0.012, steps=2)
     if is_fine():
         side = side - [_groove(x, k, y) for k in np.arange(-1.65, 1.66, 0.275) if abs(k) > 0.60]
@@ -39,14 +40,15 @@ def container(only=()):
             m.add(cast, "orange")
         m.fine(lambda s=s: [bolt((x - 0.006, k, s * (z - 0.080)), (1, 0, 0), 0.018) for k in (0.42, 0.78, 1.27, 1.63)], "steel")
     # Both ends are the same door.
-    m.part("doors", "", error=0.006, voxel=0.008, copies=(again(turn=("y", 180.0)),))
+    m.part("doors", "", error=0.0045, voxel=0.005, copies=(again(turn=("y", 180.0)),))
     door = soft_box(x * 2 - 0.28, y - 0.28, 0.07, at=(0, y / 2, z - 0.065), radius=0.012, steps=2)
     if is_fine():
-        door = door - box(0.016, 3, 0.05, at=(0, y / 2, z - 0.03)) - [soft_box(0.60, 0.50, 0.03, at=(s * 0.42, h, z - 0.028), radius=0.012) for s in (-1, 1) for h in (0.62, 1.42)]
+        door = door - box(0.016, 3, 0.05, at=(0, y / 2, z - 0.03))
     m.add(door, "white")
+    m.fine(lambda: [soft_box(0.40, 0.52, 0.03, at=(s * 0.40, h, z - 0.039), radius=0.006) for s in (-1, 1) for h in (0.62, 1.42)], "white")
     for s in (-1, 1):
         for k in (0.14, 0.66):
-            m.add(rod((s * k, 0.17, z - 0.022), (s * k, y - 0.17, z - 0.022), 0.020, 12), "steel")
+            m.add(rod((s * k, 0.17, z - 0.026), (s * k, y - 0.17, z - 0.026), 0.016, 12), "steel")
             m.fine(lambda s=s, k=k: [soft_box(0.075, 0.06, 0.05, at=(s * k, h, z - 0.024), radius=0.010) for h in (0.30, 0.86, 1.20, 1.74)], "graphite")
         m.add(soft_box(0.30, 0.050, 0.032, at=(s * 0.28, 1.02, z - 0.017), radius=0.010), "orange")
     m.add([soft_box(x * 2 - 0.3, 0.150, 0.150, at=(0, h, z - 0.080), radius=0.020) for h in (0.085, y - 0.085)], "graphite")
@@ -85,9 +87,10 @@ def engine(only=()):
         shell = shell - [_lathe([(r - 0.012, k - 0.006), (r + 0.1, k - 0.006), (r + 0.1, k + 0.006), (r - 0.012, k + 0.006)], 160) for k in (1.10, 3.20)] \
             - [box(0.012, 0.05, l * 0.32, at=(0, r, 0)).turn("z", a).move(0, 0, d) for a in (35, 90, 145, 215, 270, 325) for d in (-1.75, 0.55)]
     m.add(shell, "white")
-    m.add(_lathe([(r - 0.02, l * 0.34), (r * 1.026, l * 0.34), (r * 1.03, l * 0.345), (r * 1.03, l * 0.455), (r * 1.026, l * 0.46), (r - 0.02, l * 0.46)], 160), "orange")
-    m.fine(lambda: [_lathe([(r - 0.02, l * k - 0.028), (r * 1.036, l * k - 0.028), (r * 1.036, l * k + 0.028), (r - 0.02, l * k + 0.028)], 160) for k in (0.352, 0.448)], "graphite")
-    m.fine(lambda: [bolt((p, q, d), (p, q, 0), 0.018) for p, q in around(24, r + 0.004) for d in (-2.30, -1.80, 0.32)], "gun")
+    # Hardly over the shell: what is more than 9 mm over the triangles of the game is not always baked.
+    m.add(_lathe([(r - 0.02, l * 0.34), (r + 0.007, l * 0.34), (r + 0.008, l * 0.341), (r + 0.008, l * 0.459), (r + 0.007, l * 0.46), (r - 0.02, l * 0.46)], 160), "orange")
+    m.fine(lambda: [_lathe([(r - 0.02, l * k - 0.028), (r + 0.011, l * k - 0.028), (r + 0.011, l * k + 0.028), (r - 0.02, l * k + 0.028)], 160) for k in (0.352, 0.448)], "graphite")
+    m.fine(lambda: [bolt((p, q, d), (p, q, 0), 0.022, 0.007) for p, q in around(24, r) for d in (-2.30, -1.80, 0.32)], "steel")
     # What is opened to mend it, and its number.
     for s in (-1, 1):
         m.add(soft_box(0.05, 0.42, 0.80, at=(s * (r - 0.008), 0.02, -1.36), radius=0.018), "blue")
@@ -95,9 +98,10 @@ def engine(only=()):
                else _turned(strokes("07", 0.24, 0.042, at=(1.36, 0.02), low=0.0, up=r + 0.020)).turn("y", 180).move(0, 0, -2.72), "white")
         m.fine(lambda s=s: [soft_box(0.04, 0.032, 0.62, at=(s * (r - 0.010), -0.13 + k * 0.066, 0.62), radius=0.010) for k in range(5)], "ink")
     m.part("nozzle", "", error=0.012, voxel=0.007)
-    m.add(_lathe([(0.50, l * 0.70), (r * 0.935, l * 0.70), (r * 0.925, l * 0.745), (r * 0.90, l * 0.75), (r * 0.86, l * 0.92), (r * 0.72, l), (r * 0.65, l), (r * 0.61, l * 0.90), (0.50, l * 0.88)], 144), "graphite")
+    nozzle = _lathe([(0.50, l * 0.70), (r * 0.935, l * 0.70), (r * 0.925, l * 0.745), (r * 0.90, l * 0.75), (r * 0.86, l * 0.92), (r * 0.72, l), (r * 0.65, l), (r * 0.61, l * 0.90), (0.50, l * 0.88)], 144)
     if is_fine():
-        m.add([soft_box(0.10, 0.030, 0.86, at=(0, 0.0, 0), radius=0.012).turn("y", -6).move(r * 0.86, 0, 0).turn("z", k * 20.0).move(0, 0, l * 0.835 - l / 2) for k in range(18)], "gun")
+        nozzle = nozzle - [soft_box(0.030, 0.050, 0.74, at=(0, 0, 0), radius=0.012).turn("y", -1.9).move(r * 0.88, 0, 0).turn("z", k * 20.0).move(0, 0, l * 0.835 - l / 2) for k in range(18)]
+    m.add(nozzle, "graphite")
     m.add(drum(0.52, l * 0.865, l * 0.885, "z", 64, at=(0, 0, -l / 2)), "copper")
     m.part("fan", "", error=0.012, voxel=0.005, share=0.8)
     m.add(_lathe([(r * 0.86, 0.02), (r * 0.80, 0.36), (r * 0.80, 0.56), (r * 0.9, 0.56), (r * 0.9, 0.02)]), "graphite")

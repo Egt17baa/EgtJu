@@ -3,7 +3,7 @@ extends Node3D
 ## before and after a change.
 ## godot --path . --rendering-method mobile --resolution 1280x576 res://tools/scrap_shots.tscn --
 ##   --out=DIR  --level=reactor|cargo_deck|hangar  --only=play,far,near0,near1,near2,near3  --quality=low|medium|high
-## And other things: door and remains, and in the hangar container, engine, hanging and speaker.
+## And other things: door and remains, and in the hangar container, engine, container_back, engine_back, hanging and speaker.
 
 ## Where the player would be, and which way they look.
 const SPOTS: Dictionary[StringName, Vector3] = {
@@ -56,8 +56,9 @@ func _take(view: String, from: Vector3, level: Level) -> void:
 		for i: int in NEAR:
 			_lay((first + i) % Debris.VARIANTS.size(), from + Vector3((i - (NEAR - 1) / 2.0) * NEAR_APART, 0.0, 0.0), 0.6)
 		_camera.look_at_from_position(from + Vector3(0.0, 1.9, 3.0), from + Vector3(0.0, 0.35, 0.0))
-	elif view in ["container", "engine"]:
-		_look((level as Hangar).tow_load(StringName(view)).global_position, Vector3(-4.2, 2.6, 4.2), 1.0)
+	elif view.trim_suffix("_back") in ["container", "engine"]:
+		_look((level as Hangar).tow_load(StringName(view.trim_suffix("_back"))).global_position,
+				Vector3(-4.2, 2.6, -4.2 if view.ends_with("_back") else 4.2), 1.0)
 	elif view == "speaker":
 		_look(Vector3(-27.0, 2.95, 11.0), Vector3(1.9, 0.1, 1.0), 0.0)
 	elif view == "hanging":

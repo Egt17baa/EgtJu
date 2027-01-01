@@ -237,3 +237,28 @@ func _setup(is_story: bool) -> void:
 	_hangar.set_story(is_story)
 	await tree.physics_frame
 	await tree.physics_frame
+
+
+## What is modelled once for both sides can be turned, but not mirrored, if it has something written: the same place of the
+## textures would go around one way on a side and the other way on the other one.
+func test_the_numbers_of_the_loads_can_be_read_on_both_sides() -> void:
+	for written: Array in [[&"container", Vector3(0.95, 1.05, 0.0)], [&"engine", Vector3(0.75, 0.02, -1.36)]] as Array[Array]:
+		var arrays: Array = (Hangar.LOAD_MODELS[written[0]] as Mesh).surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var ways: Dictionary[Vector2i, bool] = {}
+		var seen: int = 0
+		var mirrored: int = 0
+		for i: int in range(0, order.size(), 3):
+			var middle: Vector3 = (points[order[i]] + points[order[i + 1]] + points[order[i + 2]]) / 3.0
+			var away: Vector3 = (Vector3(absf(middle.x), middle.y, middle.z) - (written[1] as Vector3)).abs()
+			if away.x > 0.12 or away.y > 0.5 or away.z > 0.45:
+				continue
+			seen += 1
+			var area: float = (uv[order[i + 1]] - uv[order[i]]).cross(uv[order[i + 2]] - uv[order[i]])
+			var place: Vector2i = Vector2i(((uv[order[i]] + uv[order[i + 1]] + uv[order[i + 2]]) / 3.0 * 8192.0).round())
+			if ways.get_or_add(place, area > 0.0) != (area > 0.0):
+				mirrored += 1
+		check(seen > 3, "%s: nothing is seen where its number is" % written[0])
+		check(mirrored == 0, "%s: %d of the %d triangles of its numbers are mirrored" % [written[0], mirrored, seen])
