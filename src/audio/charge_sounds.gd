@@ -2,20 +2,15 @@ class_name ChargeSounds
 extends Node3D
 ## The vortex while it takes scrap and holds it. It is heard for hours, so it only breathes: a bed that grows
 ## with the load, a single swell for all that comes in, however many pieces they are, and a warm pulse that
-## hurries when it is about to burst, along with what is seen and felt in the hand. There are three characters.
+## hurries when it is about to burst, along with what is seen and felt in the hand. All of it is air.
 
-enum Character { AIR, GLASS, MAGNET }
-
-## The one of the game: change it here to have another.
-const CHARACTER: Character = Character.GLASS
-## Of each character: the end of the name of its sounds, the volume of its bed, of its swell and of its warning
-## in dB, how much its pitch rises until it is full, and how much louder its warning gets in a fight, in dB. What has
-## notes hardly moves, to stay with the music.
-const ABOUT: Dictionary[Character, Array] = {
-	Character.AIR: ["air", -26.5, -23.5, -28.7, 1.25, 19.5],
-	Character.GLASS: ["glass", -30.0, -26.5, -35.5, 1.0, 15.0],
-	Character.MAGNET: ["magnet", -29.0, -26.0, -33.3, 1.03, 15.5],
-}
+## The volume of its bed, of its swell and of its warning, in dB, and how much louder the warning gets in a fight.
+const BED_DB: float = -28.0
+const SWELL_DB: float = -23.5
+const WARNING_DB: float = -28.7
+const FIGHT_DB: float = 19.5
+## How much its pitch rises until it is full.
+const FULL_PITCH: float = 1.25
 ## How fast the bed comes and goes, per second, and the swell.
 const BED_RATE: Vector2 = Vector2(2.4, 1.7)
 const SWELL_RATE: Vector2 = Vector2(7.0, 2.2)
@@ -39,7 +34,6 @@ const AROUND_RATE: Vector2 = Vector2(8.0, 0.8)
 const SPREAD: Vector2 = Vector2(0.012, 1.0)
 const LEAST_DB: float = -60.0
 
-var character: Character = CHARACTER
 var session: GameSession
 var player: Player
 var vortex: Vortex
@@ -67,18 +61,17 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var about: Array = ABOUT[character]
 	var load_ratio: float = minf(vortex.model.load_ratio(), 1.2)
 	var is_taking: bool = player.intent.absorb and vortex.can_take and not session.is_over
 	_lately *= exp(-FORGET * delta)
 	var room: float = ASIDE if load_ratio > 1.0 else 1.0
 	_bed_level = _go(_bed_level, room * (0.45 + 0.55 * load_ratio if is_taking else load_ratio * HELD), BED_RATE, delta)
 	_swell_level = _go(_swell_level, swell_of(_lately), SWELL_RATE, delta)
-	var pitch: float = lerpf(1.0, about[4], load_ratio / 1.2) * AudioDirector.tempo()
-	_sound(_bed, StringName("bed_" + (about[0] as String)), (about[1] as float) + _db(_bed_level), pitch)
-	_sound(_swell, StringName("swell_" + (about[0] as String)), (about[2] as float) + _db(_swell_level), pitch)
+	var pitch: float = lerpf(1.0, FULL_PITCH, load_ratio / 1.2) * AudioDirector.tempo()
+	_sound(_bed, &"bed_air", BED_DB + _db(_bed_level), pitch)
+	_sound(_swell, &"swell_air", SWELL_DB + _db(_swell_level), pitch)
 	_around = _go(_around, AudioMix.loudness([AudioMix.EFFECTS, AudioMix.BLOWS, AudioMix.SHOTS]), AROUND_RATE, RealTime.of(delta))
-	_warn(about, delta)
+	_warn(delta)
 
 
 func stop_all() -> void:
@@ -123,7 +116,7 @@ func _sound(loop: AudioStreamPlayer, kind: StringName, volume_db: float, pitch: 
 	loop.pitch_scale = pitch
 
 
-func _warn(about: Array, delta: float) -> void:
+func _warn(delta: float) -> void:
 	if vortex.model.load_ratio() <= 1.0 or session.is_over:
 		_wait = 0.0
 		return
@@ -132,10 +125,10 @@ func _warn(about: Array, delta: float) -> void:
 		return
 	var progress: float = vortex.model.overload_progress()
 	_wait = lerpf(WARNING_SECONDS.x, WARNING_SECONDS.y, progress)
-	_pulse.stream = SoundBank.sound(StringName("warn_" + (about[0] as String)))
+	_pulse.stream = SoundBank.sound(&"warn_air")
 	if _pulse.stream == null:
 		return
 	_pulse.global_position = vortex.global_position
-	_pulse.volume_db = (about[3] as float) + (about[5] as float) * over(_around) - randf() * SPREAD.y
+	_pulse.volume_db = WARNING_DB + FIGHT_DB * over(_around) - randf() * SPREAD.y
 	_pulse.pitch_scale = lerpf(1.0, WARNING_PITCH, progress) * randf_range(1.0 - SPREAD.x, 1.0 + SPREAD.x) * AudioDirector.tempo()
 	_pulse.play()

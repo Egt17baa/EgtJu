@@ -45,6 +45,9 @@ func poll(delta: float) -> PlayerIntent:
 
 ## How much it turns away from its way.
 func _round(delta: float) -> float:
+	if player.is_carried:
+		# They stand on what takes them.
+		return 0.0
 	var is_still: bool = Vector2(player.velocity.x, player.velocity.z).length() < 0.5
 	if _still < STILL_SECONDS and not is_still:
 		_still = 0.0

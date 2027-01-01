@@ -17,14 +17,17 @@ class RecordedMenu extends MeterMenu:
 
 class RecordedMeter extends Meter:
 	var watched: Array[bool] = []
+	var _asked: int = 0
 
 
 	func _watch_gpu(is_on: bool) -> void:
 		watched.append(is_on)
 
 
+	## One is slow and the next one is not.
 	func _gpu() -> float:
-		return 9.34
+		_asked += 1
+		return 10.0 if _asked % 2 == 0 else 8.0
 
 
 var _main: Node
@@ -61,7 +64,7 @@ func test_it_measures_the_graphics_from_the_start() -> void:
 	meter.set_process(false)
 	for i: int in 60:
 		meter.add(0.02)
-	check(meter.text().ends_with(" · GPU 9,3"), meter.text())
+	check(meter.text().ends_with(" · GPU 9 con esperas"), "the mean, and not the last one: %s" % meter.text())
 	Settings.data.meter = false
 	Settings.apply()
 	Settings.apply()
@@ -77,7 +80,7 @@ func test_what_it_shows_and_writes() -> void:
 	_meter.set_process(false)
 	_spend(0.55, 0.02)
 	_spend(1.0, 0.02)
-	check(_meter.text().begins_with("50 fps · 1 %: 50 · 20 ms · física "), _meter.text())
+	check(_meter.text().begins_with("50 fps · 1 %: 50 · 20 ms · física máx. "), _meter.text())
 	check(not _meter.text().contains("GPU"), "without a screen nobody knows")
 	var now: String = _meter.text()
 	_spend(0.3, 0.1)
@@ -92,6 +95,8 @@ func test_what_it_shows_and_writes() -> void:
 	check_eq(cells.slice(1, 5), PackedStringArray(["endless", "reactor", str(_session.director.wave), str(Settings.data.quality)]))
 	check_eq(cells[10].to_int(), _session.enemies.size(), "enemies")
 	check_eq(cells[11].to_int(), Debris.active.size(), "debris")
+	check_eq(cells[5].to_int(), Settings.data.frame_limit, "what they asked for")
+	check_eq(cells[14], ProjectSettings.get_setting("application/config/version"))
 	_spend(5.0, 0.02)
 	check_eq(Measures.read().count("\n"), 3, "one every 5 s")
 	_session.set_paused(true)
@@ -205,9 +210,10 @@ func test_the_menus_fit() -> void:
 			var safe: Rect2 = Rect2(90, 20, 1100, 670)
 			var settings: SettingsMenu = (_main.get("menu") as MainMenu).settings_menu
 			settings.show()
-			for screen: Menu in [settings, settings.meter_menu] as Array[Menu]:
-				if screen == settings.meter_menu:
+			for screen: Menu in [settings, settings.meter_menu, settings.screen_menu] as Array[Menu]:
+				if screen != settings:
 					settings.panel.hide()
+					settings.meter_menu.hide()
 				screen.show()
 				(screen as OptionsMenu).call("_show_values")
 				screen.area.apply(safe)

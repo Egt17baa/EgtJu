@@ -7,7 +7,7 @@ func _ready() -> void:
 	_add_floor(Rect2(-26.0, -32.0, 52.0, 62.0))
 	_add_floor_and_limits()
 	_add_points({&"hangar_start": Vector2(0, 22), &"empty_pad": Vector2(-15, 14), &"board": Vector2(17, 21), &"gate_02": Vector2(-17, -4),
-		&"container_to": Vector2(-17, 24), &"engine_half": Vector2(1, 8), &"engine_to": Vector2(12, -3), &"line": Vector2(0, -14),
+		&"container_to": Vector2(-17, 24), &"engine_half": Vector2(1, 8), &"hover_1": Vector2(15, 6), &"hover_2": Vector2(4, -2), &"ride_1": Vector2(-6, 0), &"ride_2": Vector2(4, -10), &"engine_to": Vector2(12, -3), &"line": Vector2(0, -14),
 		&"lane": Vector2(0, -11), &"lever": Vector2(0, -28.5), &"limit": Vector2(0, -24.5), &"line_home": Vector2(0, -6),
 		&"gate_00": Vector2(3, 25), &"still_star": Vector2(0, -90), &"ship": Vector2(9, -7)})
 	_areas[&"hangar_south"] = _outline(Rect2(-24.0, -14.0, 48.0, 42.0))

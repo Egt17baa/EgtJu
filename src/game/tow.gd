@@ -41,9 +41,12 @@ enum Phase { GOING, TOWING, SETTLING, ENDING }
 
 var _phase: Phase = Phase.GOING
 var _load: Node3D
+## What it is for everything else, from the moment it is tied.
+var _body: MovingLoad
 ## Half of its longest and of its shortest side, and its height.
 var _half: Vector2 = Vector2.ONE
 var _height: float = 1.0
+var _box: AABB = AABB()
 var _is_long_in_z: bool = true
 var _to: Vector3 = Vector3.ZERO
 var _whole_way: float = 1.0
@@ -123,11 +126,16 @@ func _act(delta: float) -> void:
 			_push_out(delta)
 			if _phase_time >= REST_SECONDS and not hud.barks.is_busy():
 				_end()
+	if _body != null and _load != null:
+		_body.go(_load.global_transform)
 
 
 func _leave() -> void:
 	set_process(false)
 	_thread.hide()
+	if _body != null:
+		_body.queue_free()
+		_body = null
 	_load = null
 
 
@@ -171,6 +179,7 @@ func _measure() -> void:
 	_is_long_in_z = box.size.z >= box.size.x
 	_half = Vector2(maxf(box.size.x, box.size.z), minf(box.size.x, box.size.z)) / 2.0
 	_height = box.end.y
+	_box = box
 
 
 func _hook() -> void:
@@ -183,6 +192,9 @@ func _hook() -> void:
 	_whole_way = maxf(_apart(_load.global_position, _to), 1.0)
 	_show_goal(_to, _step["radius"])
 	set_process(true)
+	_body = MovingLoad.new(_box)
+	_body.transform = _load.global_transform.orthonormalized()
+	session.arena.add_child(_body)
 	session.sounded.emit(&"absorb", -8.0, 0.6)
 	session.thudded.emit(_load.global_position, 0.25)
 	_tell(&"hook")
@@ -200,7 +212,7 @@ func _pull(delta: float) -> void:
 	_advance(_speed * delta)
 	_turn(_load.global_position - before, delta)
 	session.rumble = RUMBLE * clampf(_speed / pace, 0.0, 1.0)
-	_sweep(delta)
+	_scrape(delta)
 	hud.objective.set_progress(1.0 - clampf(_apart(player.global_position, _to) / _whole_way, 0.0, 1.0))
 	if not _has_told_half and _apart(player.global_position, _to) <= _whole_way / 2.0:
 		_tell_half()
@@ -262,20 +274,11 @@ func _turn(way: Vector3, delta: float) -> void:
 	_load.global_rotation.y += off * (1.0 - exp(-TURN_RATE * minf(_speed / 2.0, 1.0) * delta))
 
 
-## Whatever lies loose ahead of it goes away, and it scrapes the floor.
-func _sweep(delta: float) -> void:
-	var at: Vector3 = _load.global_position
-	for piece: Debris in Debris.active:
-		if piece.state != Debris.State.LOOSE or piece.global_position.y > _height + 1.0:
-			continue
-		var reach: float = _half.x + Debris.footprint_radius(piece.kind)
-		var away: Vector3 = _flat(piece.global_position - at)
-		if away.length() < reach and away.length() > 0.01:
-			piece.sleeping = false
-			var out: Vector3 = away.normalized() * maxf(_speed, 1.0) * 1.6
-			piece.linear_velocity = Vector3(out.x, minf(piece.linear_velocity.y, 1.0), out.z)
+## It scrapes the floor.
+func _scrape(delta: float) -> void:
 	if _speed < 0.3:
 		return
+	var at: Vector3 = _load.global_position
 	_scrape_time -= delta
 	if _scrape_time <= 0.0:
 		_scrape_time = SCRAPE_SECONDS
@@ -288,7 +291,7 @@ func _sweep(delta: float) -> void:
 		session.sounded.emit(&"creak", -23.0, randf_range(0.6, 0.75))
 
 
-## It cannot catch them: it has no body, and would go through them. Nor is it a wall for them.
+## Its body does not know them: it would push them through the floor. Nor is it a wall for them.
 func _push_out(delta: float) -> void:
 	var turned: Basis = _load.global_basis.orthonormalized()
 	var local: Vector3 = turned.inverse() * _flat(player.global_position - _load.global_position)

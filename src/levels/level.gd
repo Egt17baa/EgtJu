@@ -25,6 +25,9 @@ const HIGHEST_TAKEN: float = 9.0
 ## The camera of the game goes over the shoulder of the player, at 2.85 m. Obstacles that
 ## are taller than this keep the player this far, so that the shoulder is never inside.
 const SHOULDER_HEIGHT: float = 2.5
+## Of what is worth a look, and how wide it can be.
+const SIGHT_HEIGHT: float = 1.5
+const LARGEST_SIGHT: float = 3.0
 const SHOULDER_ROOM: float = 1.2
 ## What is left of its lamps in a partial blackout: a median of 60 of 255 at least, also in LOW.
 const BLACKOUT_LIGHT: float = 0.58
@@ -154,6 +157,16 @@ static func _take(path: String) -> Resource:
 	return taken
 
 
+## There is a fight in it, or it is over: for whoever works there.
+func be_alarmed(_is_on: bool) -> void:
+	pass
+
+
+## The zones of gravity that it has in a step of the story or, without one, in the endless mode: see GravityKeeper.
+func gravity(_step: StringName) -> Array[Dictionary]:
+	return []
+
+
 func player_start() -> Transform3D:
 	return start.transform
 
@@ -163,6 +176,19 @@ func doors() -> Array[Vector3]:
 	for marker: Marker3D in enemy_spawns:
 		places.append(marker.position)
 	return places
+
+
+## Its doors and what stands on its floor, if it is no wall.
+func sights() -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	for way: Vector3 in doors():
+		found.append(way + Vector3.UP * SIGHT_HEIGHT)
+	for i: int in _boxes.size():
+		var size: Vector3 = _box_sizes[i]
+		var at: Vector3 = _boxes[i].origin
+		if maxf(size.x, size.z) <= LARGEST_SIGHT and at.y - size.y / 2.0 < SIGHT_HEIGHT:
+			found.append(Vector3(at.x, minf(at.y + size.y / 2.0, SIGHT_HEIGHT), at.z))
+	return found
 
 
 func random_point(rng: RandomNumberGenerator, margin: float, clearance: float = OBSTACLE_CLEARANCE) -> Vector3:
@@ -261,6 +287,22 @@ func tow_load(_id: StringName) -> Node3D:
 ## How something that is towed stays once it is at one of the points: its yaw, in radians. NAN if it does not matter.
 func tow_turn(_load: StringName, _to: StringName) -> float:
 	return NAN
+
+
+## Where the place itself keeps something at one of the points, for whoever leaves it there. Transform3D.IDENTITY if on its floor.
+func load_rest(_load: StringName, _to: StringName) -> Transform3D:
+	return Transform3D.IDENTITY
+
+
+## The cargo that hangs in the air in a step of the story or, without one, in the endless mode: where, on the floor, and how
+## it is turned. See HangingLoad.
+func hanging(_step: StringName) -> Array[Transform3D]:
+	return []
+
+
+## What is seen of one of those: its origin is on its floor, under its middle.
+func hanging_view() -> Node3D:
+	return Node3D.new()
 
 
 ## From a point of the floor to the nearest limit. Negative outside.

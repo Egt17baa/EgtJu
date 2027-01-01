@@ -58,16 +58,20 @@ var vibration: bool = false
 var difficulty: int = Difficulty.Level.MEDIUM:
 	set(value):
 		difficulty = clampi(value, Difficulty.Level.EASY, Difficulty.Level.HARD)
-## The whole screen, one of FramePace.LIMITS, which is also for a phone, and if the game may draw itself smaller when it
-## is late: these two, only on a computer.
+## One of FramePace.LIMITS, for any device. The whole screen, and if the game may draw itself smaller when it is late:
+## these two, only on a computer.
 var full_screen: bool = true
 var frame_limit: int = FramePace.DEFAULT:
 	set(value):
 		if value in FramePace.LIMITS:
 			frame_limit = value
 var auto_resolution: bool = default_auto_resolution()
+## The same for a phone, apart: the other one is saved as off in the phones that had a version without it.
+var phone_resolution: bool = true
 ## How the game runs, on the screen and in a file of theirs: see Meter.
 var meter: bool = false
+## Nexo, the small robot, goes with them: see Companion.
+var companion: bool = true
 
 
 static func default_quality() -> Quality:
@@ -120,7 +124,9 @@ func to_dict() -> Dictionary:
 		"full_screen": full_screen,
 		"frame_limit": frame_limit,
 		"auto_resolution": auto_resolution,
+		"phone_resolution": phone_resolution,
 		"meter": meter,
+		"companion": companion,
 	}
 
 
@@ -142,7 +148,7 @@ static func from_dict(d: Dictionary) -> SettingsData:
 	if saved_limit is int:
 		data.frame_limit = saved_limit
 	for key: String in ["reduce_flashes", "hands_asked", "auto_launch", "swap_sides", "vibration",
-			"full_screen", "auto_resolution", "meter"]:
+			"full_screen", "auto_resolution", "phone_resolution", "meter", "companion"]:
 		if d.get(key) is bool:
 			data.set(key, d[key])
 	data.sensitivity = _number(d.get("sensitivity"), MIN_SENSITIVITY, MAX_SENSITIVITY, data.sensitivity)

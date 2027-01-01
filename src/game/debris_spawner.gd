@@ -13,8 +13,9 @@ const DROP_HEIGHT: float = 9.0
 const PLACE_ATTEMPTS: int = 12
 ## A piece may go through a wall. After this long where nobody can take it, it comes back.
 const LOST_SECONDS: float = 2.0
+## All of them are looked at in this time, a few in each tick: where a piece is takes a while to tell.
 const LOST_CHECK_SECONDS: float = 0.5
-## Each time that it is looked at, how many come back at most: making them all at once is noticed.
+## Each time that they are looked at, how many come back at most: making them all at once is noticed.
 const MOST_BACK: int = 3
 ## Most pieces alive at the same time, in any state. The same with any graphics quality:
 ## they are ammunition, and how hard the game is cannot depend on that.
@@ -31,6 +32,12 @@ var weights: PackedFloat32Array = WEIGHTS
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _refill_time: float = 0.0
 var _check_time: float = 0.0
+## The next one to look at, how many have come back since the first one, and the kinds that found no place.
+var _next: int = 0
+var _back: int = 0
+var _without_room: Array[Debris.Kind] = []
+## How many are still to come. One in each tick.
+var _missing: int = 0
 
 
 func _ready() -> void:
@@ -43,16 +50,23 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_check_time += delta
 	if _check_time >= LOST_CHECK_SECONDS:
-		_bring_back_the_lost(_check_time)
-		_check_time = 0.0
+		_check_time -= LOST_CHECK_SECONDS
+		_next = 0
+		_back = 0
+		_without_room.clear()
+	_look_at_some(ceili(get_child_count() * delta / LOST_CHECK_SECONDS))
 	_refill_time += delta
-	if _refill_time < REFILL_SECONDS:
-		return
-	_refill_time = 0.0
-	# Scrap comes even if there is nothing loose to take away.
-	for i: int in _count() - max_count:
-		_remove_farthest_loose()
-	_refill(DROP_HEIGHT)
+	if _refill_time >= REFILL_SECONDS:
+		_refill_time = 0.0
+		var count: int = _count()
+		# Scrap comes even if there is nothing loose to take away.
+		for i: int in count - max_count:
+			_remove_farthest_loose()
+		_missing = max_count - count
+	if _missing > 0:
+		_missing -= 1
+		if _count() < max_count:
+			_drop_any(DROP_HEIGHT)
 
 
 ## A small piece that jumps out of something destroyed. When the place is full it
@@ -81,6 +95,7 @@ func drop_at(kind: Debris.Kind, at: Vector3, variant: int = -1, height: float = 
 
 ## All new, for a new place. The vortex must have let go of its pieces.
 func restock() -> void:
+	_missing = 0
 	for piece: Node in get_children():
 		# Out at once: a piece takes up its place for as long as it is in the tree.
 		remove_child(piece)
@@ -88,31 +103,39 @@ func restock() -> void:
 	_refill(0.0)
 
 
-## Another one like it falls on a free place. If there is none now, it is tried again. Looking for a
+func _look_at_some(count: int) -> void:
+	for i: int in count:
+		if _next >= get_child_count():
+			return
+		_bring_back(get_child(_next) as Debris)
+		_next += 1
+
+
+## If it is lost, another one like it falls on a free place. If there is none now, it is tried again. Looking for a
 ## place costs as well: a kind that finds none waits until the next time.
-func _bring_back_the_lost(delta: float) -> void:
-	var back: int = 0
-	var without_room: Array[Debris.Kind] = []
-	for child: Node in get_children():
-		var piece: Debris = child as Debris
-		if piece.is_queued_for_deletion():
-			continue
-		if piece.state != Debris.State.LOOSE or arena.is_inside(piece.global_position):
-			piece.lost_time = 0.0
-			continue
-		piece.lost_time += delta
-		if piece.lost_time < LOST_SECONDS or back >= MOST_BACK or piece.kind in without_room:
-			continue
-		if _drop(piece.kind, DROP_HEIGHT):
-			piece.queue_free()
-			back += 1
-		else:
-			without_room.append(piece.kind)
+func _bring_back(piece: Debris) -> void:
+	if piece.is_queued_for_deletion():
+		return
+	if piece.state != Debris.State.LOOSE or arena.is_inside(piece.global_position):
+		piece.lost_time = 0.0
+		return
+	piece.lost_time += LOST_CHECK_SECONDS
+	if piece.lost_time < LOST_SECONDS or _back >= MOST_BACK or piece.kind in _without_room:
+		return
+	if _drop(piece.kind, DROP_HEIGHT):
+		piece.queue_free()
+		_back += 1
+	else:
+		_without_room.append(piece.kind)
 
 
 func _refill(height: float) -> void:
 	for i: int in max_count - _count():
-		_drop(_rng.rand_weighted(weights) as Debris.Kind, height)
+		_drop_any(height)
+
+
+func _drop_any(height: float) -> void:
+	_drop(_rng.rand_weighted(weights) as Debris.Kind, height)
 
 
 ## Returns false if it found no place.

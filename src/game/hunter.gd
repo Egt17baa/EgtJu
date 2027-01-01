@@ -165,6 +165,18 @@ func _look_out(delta: float) -> void:
 	super(delta)
 
 
+func is_light() -> bool:
+	return true
+
+
+func _be_held(is_up: bool) -> void:
+	if is_up:
+		_end_charge()
+		_shadow.hide()
+	else:
+		_enter(State.FALLING)
+
+
 func _appear(at: Vector3) -> void:
 	velocity = Vector3.ZERO
 	global_position = Place.below_ceiling(self, at, Drone.APPEAR_HEIGHT)
@@ -241,6 +253,10 @@ func _stalk(delta: float) -> void:
 	if _step_time > 2.0:
 		_step_time = 0.0
 		stepped.emit(global_position + Vector3.DOWN * CENTER, 0.1)
+
+
+func _ready_in() -> float:
+	return _cool if state == State.STALKING else INF
 
 
 func _choose_way() -> void:

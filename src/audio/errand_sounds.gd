@@ -53,7 +53,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var tether: Tether = campaign.errands[&"tether"]
-	var pull: float = tether.strain()
+	var pull: float = maxf(tether.strain(), 0.6 * maxf((campaign.errands[&"hover"] as Hover).hum(), (campaign.errands[&"ride"] as Ride).hum()))
 	_sound(_strain, sqrt(pull), lerpf(STRAIN_PITCH.x, STRAIN_PITCH.y, pull), delta)
 	var tow: Tow = campaign.errands[&"tow"]
 	var pace: float = tow.scraping()

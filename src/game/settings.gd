@@ -4,16 +4,21 @@ extends Node
 ## listen to changed.
 
 signal changed
+## A phone that was asked for 120 frames a second does not reach them: from now on, 60.
+signal slowed_down
 
 const PATH: String = "user://settings.cfg"
 const SECTION: String = "settings"
 ## Dragging a slider changes them many times: they are saved once it settles.
 const SAVE_SECONDS: float = 0.5
-## By quality, from low to high.
-const RENDER_SCALES: Array[float] = [0.7, 0.85, 1.0]
+## By quality, from low to high. On the small screen of a phone, high looks the same without all of its pixels, and with
+## a shadow map and a filter like those of medium: it only got hotter.
+const RENDER_SCALES: Array[float] = [0.7, 0.85, 0.85]
 ## How near the wear of what moves is seen, in metres: see wear.gdshaderinc.
 const WEAR_DEPTHS: Array[float] = [0.0, 7.0, 14.0]
-const SHADOW_SIZES: Array[int] = [1024, 2048, 4096]
+const SHADOW_SIZES: Array[int] = [1024, 2048, 2048]
+## Of what is seen edgeways, like the floor.
+const ANISOTROPY: Viewport.AnisotropicFiltering = Viewport.ANISOTROPY_2X
 ## Not in medium, the one for phones: along with the effects that read the screen, it
 ## is the worst case for their GPUs. FXAA smooths the edges there.
 const MULTISAMPLING: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X]
@@ -22,10 +27,10 @@ const SCREEN_SPACE_AA: Array[Viewport.ScreenSpaceAA] = [Viewport.SCREEN_SPACE_AA
 ## What follows is what a computer does in another way. Its renderer draws in more passes than the one of a phone, and
 ## many have no graphics of their own: medium and low leave out what is not seen while playing. High is as it always was.
 const PC_RENDER_SCALES: Array[float] = [0.65, 0.72, 1.0]
+const PC_SHADOW_SIZES: Array[int] = [1024, 2048, 4096]
 ## The edge of a shadow is read once, as on a phone, or four times. With SOFT_VERY_LOW it is all grain.
 const PC_SHADOW_FILTERS: Array[RenderingServer.ShadowQuality] = [RenderingServer.SHADOW_QUALITY_HARD,
 		RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW]
-## Of what is seen edgeways, like the floor.
 const PC_ANISOTROPY: Array[Viewport.AnisotropicFiltering] = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_2X,
 		Viewport.ANISOTROPY_4X]
 const FULL_MODES: Array[Window.Mode] = [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
@@ -41,7 +46,7 @@ var view_share: float = 1.0:
 		view_share = value
 		_scale_view()
 
-## What follows is only for a computer, but for the limit of frames, which is also for a phone.
+## What follows is only for a computer, but for the limit of frames and the automatic resolution, also for a phone.
 var is_pc: bool = not OS.has_feature("mobile")
 ## Someone is playing, and not a bot nor a tool, which must go as fast as they can. Main says it.
 var is_paced: bool = false:
@@ -58,13 +63,16 @@ var is_still: bool = false:
 			_pace()
 
 var _unsaved_time: float = -1.0
+var _audio_guard: AudioGuard = AudioGuard.new()
 var _in_background: bool = false
 var _resolution: AutoResolution = AutoResolution.new()
-## Only on a phone.
+## These three, only on a phone. The last one is what they asked it for: the quality and the frames.
 var phone: PhoneScreen = PhoneScreen.new()
+var _steady: SteadyRate = SteadyRate.new()
+var _asked: Array = []
 ## When the last frame began, in microseconds. Negative if it does not count.
 var _last_frame: int = -1
-## The frames a second that the automatic resolution wants.
+## The frames a second that the automatic resolution of a computer wants.
 var _goal: float = FramePace.DEFAULT
 
 
@@ -77,7 +85,8 @@ func _ready() -> void:
 		var limiter: AudioEffectHardLimiter = AudioEffectHardLimiter.new()
 		limiter.ceiling_db = CEILING_DB
 		AudioServer.add_bus_effect(0, limiter)
-	get_tree().process_frame.connect(_let_audio_finish)
+	get_tree().process_frame.connect(_guard_audio)
+	RenderingServer.frame_post_draw.connect(_audio_guard.finish)
 	if is_pc:
 		# The engine has a shortcut of its own, which nobody would remember the next time: see _input().
 		get_tree().root.fullscreen_shortcut_enabled = false
@@ -110,6 +119,8 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE] \
 			and is_processing():
 		save_file()
+	if what == NOTIFICATION_EXIT_TREE:
+		_audio_guard.stop()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		_in_background = true
 		_apply_volume()
@@ -128,6 +139,19 @@ func apply() -> void:
 	changed.emit()
 	_unsaved_time = SAVE_SECONDS
 	set_process(true)
+
+
+## They want 120 frames a second, and it has gone down to 60 by itself.
+func is_slowed_down() -> bool:
+	return _steady.has_given_up
+
+
+## The limit that there is while they play, as they chose it: 0 is none.
+func wanted_frames() -> int:
+	if is_pc:
+		return data.frame_limit
+	var wanted: int = data.frame_limit if data.frame_limit in FramePace.PHONE_LIMITS else FramePace.DEFAULT
+	return mini(wanted, FramePace.DEFAULT) if _steady.has_given_up else wanted
 
 
 ## A missing or broken file counts as empty.
@@ -151,29 +175,30 @@ func save_file() -> void:
 		push_warning("Could not save the settings: %s" % error_string(error))
 
 
-## Godot 4.8 frees the old volumes of a sound two frames after they change, even if the
-## audio thread is still reading them, and then it crashes. The lock is held for the whole
-## mix, so having it once per frame means that nobody reads what is about to be freed.
-func _let_audio_finish() -> void:
-	AudioServer.lock()
-	AudioServer.unlock()
+func _guard_audio() -> void:
+	_audio_guard.begin(DisplayServer.window_can_draw())
 
 
 func _apply_engine() -> void:
 	Texts.speak(data.language)
 	var root: Window = get_tree().root
 	var largest: float = (PC_RENDER_SCALES if is_pc else RENDER_SCALES)[data.quality]
-	if _resolution.most != largest or not data.auto_resolution:
+	var is_other: bool = _asked != [data.quality, data.frame_limit]
+	if _resolution.most != largest or not (data.auto_resolution if is_pc else data.phone_resolution) or is_other and not is_pc:
 		_resolution.start(largest)
+	_resolution.goes_to_the_end = not is_pc
+	if is_other:
+		_asked = [data.quality, data.frame_limit]
+		_steady.start()
 	_scale_view()
 	_pace()
 	_fill_screen()
 	root.msaa_3d = MULTISAMPLING[data.quality]
 	root.screen_space_aa = SCREEN_SPACE_AA[data.quality]
-	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[data.quality], true)
+	_size_shadows((PC_SHADOW_SIZES if is_pc else SHADOW_SIZES)[data.quality])
 	_show_wear(WEAR_DEPTHS[data.quality])
+	root.anisotropic_filtering_level = PC_ANISOTROPY[data.quality] if is_pc else ANISOTROPY
 	if is_pc:
-		root.anisotropic_filtering_level = PC_ANISOTROPY[data.quality]
 		_smooth(PC_SHADOW_FILTERS[data.quality], data.quality == SettingsData.Quality.HIGH)
 	_apply_volume()
 
@@ -186,17 +211,22 @@ func _scale_view() -> void:
 func _pace() -> void:
 	if not is_inside_tree():
 		return
-	if not is_pc:
+	_last_frame = -1
+	_resolution.forget()
+	_steady.forget()
+	if is_pc:
+		_pace_computer()
+	else:
 		_pace_phone()
-		return
-	var measures: bool = is_paced and data.auto_resolution and not _in_background and not is_still
+	var measures: bool = is_paced and (data.auto_resolution or not is_pc) and not _in_background and not is_still
 	if measures != get_tree().process_frame.is_connected(_measure_frame):
 		if measures:
 			get_tree().process_frame.connect(_measure_frame)
 		else:
 			get_tree().process_frame.disconnect(_measure_frame)
-	_last_frame = -1
-	_resolution.forget()
+
+
+func _pace_computer() -> void:
 	if not is_paced:
 		Engine.max_fps = 0
 		return
@@ -210,7 +240,7 @@ func _pace() -> void:
 	_goal = FramePace.goal(data.frame_limit, refresh)
 
 
-## No more than 60 where almost nothing moves. The resolution stays as it is.
+## No more than 60 where almost nothing moves, or if it does not reach more.
 func _pace_phone() -> void:
 	if is_paced != get_tree().process_frame.is_connected(_follow_phone):
 		if is_paced:
@@ -220,8 +250,7 @@ func _pace_phone() -> void:
 	if not is_paced:
 		Engine.max_fps = 0
 		return
-	var wanted: int = data.frame_limit if data.frame_limit in FramePace.PHONE_LIMITS else FramePace.DEFAULT
-	phone.want(mini(wanted, FramePace.DEFAULT) if is_still else wanted)
+	phone.want(mini(wanted_frames(), FramePace.DEFAULT) if is_still else wanted_frames())
 	Engine.max_fps = phone.limit
 
 
@@ -245,15 +274,34 @@ func _set_mode(mode: Window.Mode) -> void:
 
 func _measure_frame() -> void:
 	var now: int = Time.get_ticks_usec()
-	if _last_frame >= 0 and _resolution.add((now - _last_frame) / 1e6, 1.0 / _goal):
-		_scale_view()
+	var seconds: float = (now - _last_frame) / 1e6
+	var is_first: bool = _last_frame < 0
 	_last_frame = now
+	var goal: float = _goal if is_pc else phone.goal()
+	if is_first or goal <= 0.0:
+		return
+	if not is_pc and goal > FramePace.DEFAULT and _steady.add(seconds):
+		_slow_down()
+	elif (is_pc or data.phone_resolution) and _resolution.add(seconds, 1.0 / goal):
+		_scale_view()
 
 
-## Alone, as the next one, so that the tests can see it: without a screen the engine keeps none of it.
+## With half of the frames, there is time for a whole picture again.
+func _slow_down() -> void:
+	_resolution.start(_resolution.most)
+	_scale_view()
+	_pace()
+	slowed_down.emit()
+
+
+## Alone, as the next two, so that the tests can see it: without a screen the engine keeps none of it.
 func _smooth(shadows: RenderingServer.ShadowQuality, glow: bool) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality(shadows)
 	RenderingServer.environment_glow_set_use_bicubic_upscale(glow)
+
+
+func _size_shadows(pixels: int) -> void:
+	RenderingServer.directional_shadow_atlas_set_size(pixels, true)
 
 
 func _show_wear(depth: float) -> void:

@@ -11,7 +11,7 @@ const NAMES: Dictionary[String, Dictionary] = {
 	"reactor": {"acts": ["light_out"]},
 	"outside": {"acts": ["speaker_on_seat", "bees_aboard"]},
 	"hangar": {
-		"points": ["hangar_start", "empty_pad", "board", "gate_02", "container_to", "engine_half", "engine_to", "line", "lane",
+		"points": ["hangar_start", "empty_pad", "board", "gate_02", "container_to", "engine_half", "engine_to", "hover_1", "hover_2", "ride_1", "ride_2", "line", "lane",
 			"lever", "limit", "line_home", "gate_00", "still_star", "ship"],
 		"loads": ["container", "engine"],
 		"areas": ["hangar_south"],
@@ -54,14 +54,19 @@ const STEPS: Dictionary[String, Dictionary] = {
 		"watchers?": "watchers", "barks?": "barks", "acts?": "acts"},
 	"tow": {"load": "load", "to": "place", "radius": "positive", "speed?": "positive", "text": "text", "hint": "text",
 		"barks?": "barks", "acts?": "acts"},
+	# Something heavy that floats: carried through the air ahead of them, or with them on it.
+	"hover": {"load": "load", "via?": "places", "to": "place", "radius": "positive", "text": "text", "hint": "text",
+		"barks?": "barks", "acts?": "acts"},
+	"ride": {"load": "load", "via?": "places", "to": "place", "radius": "positive", "area?": "area", "text": "text", "hint": "text",
+		"barks?": "barks", "acts?": "acts"},
 	"tether": {"line": "place", "goal": "place", "limit": "place", "home": "place", "radius": "positive", "text": "text",
 		"back_text": "text", "hint": "text", "back_hint": "text", "barks?": "barks", "acts?": "acts"},
 	"swarm": {"flowers": "places", "home": "place", "radius": "positive", "speed?": "positive", "guards?": "guards",
 		"text": "text", "home_text": "text", "hint": "text", "home_hint": "text", "barks?": "barks", "acts?": "acts"},
 	"leap": {"jumps": "jumps", "text": "text", "hint": "text", "acts?": "acts"},
 }
-## Every step can have these: where it is, and in which ending.
-const COMMON: Dictionary[String, String] = {"id": "id", "type": "id", "level?": "level", "ending?": "ending"}
+## Every step can have these: where it is, in which ending, and how Nexo is there (see CompanionRules.MANNERS).
+const COMMON: Dictionary[String, String] = {"id": "id", "type": "id", "level?": "level", "ending?": "ending", "nexo?": "manner"}
 const MARK: Dictionary[String, String] = {"text": "text", "place": "place", "look": "place", "radius": "positive",
 	"seconds": "number", "pull": "number", "dims": "number", "barks": "barks", "ends?": "id", "touch?": "text",
 	"desktop?": "text", "one_finger?": "text", "keys_left?": "text", "keys_right?": "text"}
@@ -177,7 +182,7 @@ static func _moments_of(type: String, step: Dictionary) -> Array[String]:
 			moments.append("cleared")
 		"truce":
 			moments.append_array(["hit", "listen", "fire"] as Array[String])
-		"tow":
+		"tow", "hover", "ride":
 			moments.append_array(["hook", "half", "done"] as Array[String])
 		"tether":
 			moments.append_array(["line", "limit", "done"] as Array[String])
@@ -256,6 +261,9 @@ func _check_value(value: Variant, kind: String, field: String, where: String) ->
 		"level":
 			if value is not String or not NAMES.has(value as String):
 				_found.append("%s: there is no level '%s'" % [where, value])
+		"manner":
+			if value is not String or StringName(value as String) not in CompanionRules.MANNERS:
+				_found.append("%s: '%s' cannot be '%s'" % [where, field, value])
 		"ending":
 			if value is not String or value not in _endings:
 				_found.append("%s: there is no ending '%s'" % [where, value])

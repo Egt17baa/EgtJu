@@ -19,6 +19,32 @@ func test_no_frame_goes_by_during_a_mix() -> void:
 	thread.wait_to_finish()
 
 
+## With a screen, the wait is left for the end of the frame: by then the mix is nearly always over.
+func test_a_frame_that_is_drawn_goes_on_during_a_mix() -> void:
+	var guard: AudioGuard = AudioGuard.new()
+	for i: int in 3:
+		var has_started: Semaphore = Semaphore.new()
+		var thread: Thread = Thread.new()
+		_is_mixing = true
+		thread.start(_mix.bind(has_started))
+		has_started.wait()
+		var from: int = Time.get_ticks_msec()
+		guard.begin(true)
+		check(_is_mixing and Time.get_ticks_msec() - from < MIX_MSEC / 2, "it goes on: %d ms" % (Time.get_ticks_msec() - from))
+		if i == 1:
+			# Nothing was drawn after all: the next frame does not get ahead of the mix.
+			guard.begin(true)
+		else:
+			guard.finish()
+		check(not _is_mixing, "but it does not end before the mix")
+		thread.wait_to_finish()
+	guard.finish()
+	guard.finish()
+	guard.stop()
+	guard.stop()
+	check(true, "nor does it get stuck")
+
+
 ## Has the lock for as long as a very slow mix.
 func _mix(has_started: Semaphore) -> void:
 	AudioServer.lock()
