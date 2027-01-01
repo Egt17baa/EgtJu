@@ -116,6 +116,8 @@ var door: GoalMark = GoalMark.new()
 var side_door: GoalMark = GoalMark.new()
 var side_place: StringName = &""
 var station: Station = Station.new()
+## Set it before it enters the tree, as the session and the hud.
+var companion: Companion
 ## Of the story. Without it, only what is no secret is open.
 var data: CampaignData
 ## PLACES, but for the tests.
@@ -400,6 +402,7 @@ func _choose_door(is_good: Callable) -> Vector3:
 ## Neither its doors nor its station: the game goes somewhere else, or nowhere.
 func _leave_the_place() -> void:
 	_is_door_due = false
+	companion.leave()
 	station.leave()
 	_close(door)
 	_close(side_door)
@@ -418,6 +421,8 @@ func _watch_the_door(delta: float) -> void:
 		_open_the_door()
 		if not session.is_waiting:
 			_settle_the_station()
+			companion.settle(place_at(stop)["id"])
+			companion.behave(CompanionRules.PRESENT, true)
 	if not door.visible or session.is_over or crossing != Crossing.NONE:
 		return
 	hud.goal = door.position + Vector3.UP * 1.5
@@ -572,6 +577,7 @@ func _on_restarted() -> void:
 	_visits.clear()
 	_visits[place_at(0)["id"]] = 0
 	station.begin_run()
+	companion.begin_run()
 	menu.close()
 	upgrades = UpgradeModel.new()
 	if session.is_endless:

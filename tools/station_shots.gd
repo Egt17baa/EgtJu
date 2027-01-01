@@ -36,7 +36,7 @@ func _ready() -> void:
 	Settings.apply()
 	EndlessDirector.starts_anywhere = false
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	for path: String in ["campaign_path", "station_path"]:
+	for path: String in ["campaign_path", "station_path", "companion_path"]:
 		_main.set(path, "user://station_shots_%d_%s.cfg" % [OS.get_process_id(), path])
 	_session = _main.get_node("World/GameSession")
 	_session.record_path = "user://station_shots_%d_record.cfg" % OS.get_process_id()

@@ -113,6 +113,11 @@ func generator_spots() -> Array[Vector3]:
 	return []
 
 
+## Things of the place that are worth a look, at the height of who looks.
+func sights() -> Array[Vector3]:
+	return []
+
+
 ## Something so bright that whoever is in front of it is not seen. Vector3.INF if there is none.
 func glare() -> Vector3:
 	return Vector3.INF

@@ -260,6 +260,10 @@ func _stalk(delta: float) -> void:
 		stepped.emit(global_position + Vector3.DOWN * CENTER, 0.1)
 
 
+func _ready_in() -> float:
+	return _cool if state == State.STALKING else INF
+
+
 func _choose_way() -> void:
 	_way.clear()
 	_next = 0

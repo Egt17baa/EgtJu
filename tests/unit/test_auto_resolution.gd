@@ -10,6 +10,8 @@ var _pixels: float = 0.008
 var _sizes: Array[float] = []
 var _times: Array[float] = []
 var _clock: float = 0.0
+## Of a screen that shows each frame a whole number of times, or 0.
+var _steps: float = 0.0
 
 
 func test_it_stays_whole_when_there_is_time() -> void:
@@ -78,6 +80,40 @@ func test_it_gives_up_when_the_size_is_not_to_blame() -> void:
 		check_eq(_sizes.size(), changes, "and it stays there")
 
 
+## Each time that it was not for the size, it waits twice as long before it tries again.
+func test_it_insists_less_and_less() -> void:
+	_auto.start(1.0)
+	_fixed = 0.025
+	_pixels = 0.0005
+	_play(1200.0)
+	check_eq(_auto.scale, 1.0, "whole")
+	var tries: Array[float] = []
+	for i: int in _sizes.size():
+		if _sizes[i] == 1.0:
+			tries.append(_times[i])
+	check(tries.size() >= 3 and tries.size() <= 5, "%d tries in twenty minutes" % tries.size())
+	check(tries[2] - tries[1] > (tries[1] - tries[0]) * 1.7, "%s" % [tries])
+
+
+## The pacing of a phone shows each frame one, two or three times. A smaller size is not noticed until it is enough, so
+## it is judged at the smallest one, and not before.
+func test_a_phone_that_goes_by_steps() -> void:
+	_auto.goes_to_the_end = true
+	_steps = 1.0 / 120.0
+	_auto.start(0.85)
+	# Two steps of the screen from 0.67 on: before, three.
+	_fixed = 0.003
+	_pixels = 0.0301
+	_play(60.0)
+	check(_auto.scale >= 0.6 and _auto.scale <= 0.7, "%.2f" % _auto.scale)
+	check_near(_frame(), GOAL, 0.0001, "even")
+	_auto.start(0.85)
+	_fixed = 0.017
+	_pixels = 0.001
+	_play(25.0)
+	check_eq(_auto.scale, 0.85, "it was not for the size")
+
+
 func test_a_new_quality_begins_again() -> void:
 	_auto.start(1.0)
 	_pixels = 0.09
@@ -88,7 +124,8 @@ func test_a_new_quality_begins_again() -> void:
 
 
 func _frame() -> float:
-	return maxf(GOAL, _fixed + _pixels * _auto.scale * _auto.scale)
+	var frame: float = maxf(GOAL, _fixed + _pixels * _auto.scale * _auto.scale)
+	return ceilf(frame / _steps - 0.001) * _steps if _steps > 0.0 else frame
 
 
 func _play(seconds: float) -> void:

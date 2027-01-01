@@ -45,18 +45,19 @@ With 4 cores that are also doing other things; the robot has 390 solids, 60 part
 | `look.py` of a part | 10 to 30 s | |
 | model (both at the same time) | 75 s | the same |
 | low | 10 to 20 s | the same |
-| bake | 100 s | some minutes |
-| save | 15 s | 25 s |
+| bake | 100 s | 8 min |
+| save | 12 s | 30 s |
 
-Changing a coat or how it is worn: `--from bake --pictures color,made_of`. Changing only how many triangles or how large a part is in the textures needs
-`--from low`.
+Changing a coat or how it is worn: `--from bake --pictures color,made_of`. Changing only how many triangles a part has, or how
+large it is in the textures: `--from low`.
 
 ## Budgets
 
 - Triangles are set by `error`, how far the game's surface can be from the model: 0.9 mm for what the camera sees large, 1.5 mm
   usually, 2 or 3 mm for joints and what is half hidden. `build.py` prints what each part costs: look at it before baking.
 - One mesh, one surface, one material: one draw. The shadow is another mesh, `SHADOW_DETAIL` of the triangles.
-- One set of textures for each set: 2K at most for what is always near, 1K for enemies and rooms, 512 for scrap. `share` gives a part
+- One set of textures for each set: 1K for the robot, enemies and rooms, 512 for scrap. `test_reactor.gd` sets the most: 1536 a side
+  (`MAX_TEXTURE`) and 260 MB for all of `assets/` (`MAX_ASSETS`). From the player's camera 2K looks the same. `share` gives a part
   more or less of them. `half` keeps a texture at half its size: shade, roughness and metal rarely need more.
 
 ## Mistakes to avoid
@@ -65,8 +66,9 @@ Changing a coat or how it is worn: `--from bake --pictures color,made_of`. Chang
   joined in six: `join_fine()` in `bake.py`.
 - **A gap that is also cut in the rough model is a ditch full of triangles.** What is under a gap goes through `under()`, so that the
   rough model is nearly flat there and the ditch is baked.
-- **A lamp has to be at least 3 mm over what is around it.** The rough model has its corners rounded, and a lamp that is lower
+- **A lamp has to be 3 or 4 mm over what is around it.** The rough model has its corners rounded, and a lamp that is lower
   is buried in it: the eyes of the robot were.
+- **What is on one side only leaves its shade on the other one too**, if it is over something with `twin`: the textures are the same.
 - **Two solids of the same part must not have a face in the same place.** Make one of them end inside the other one.
 - **A mirror turns triangles inside out.** `Solid.mirror()` and `twin` take care of it; a matrix by hand does not.
 - **Ribs, springs and bellows** are a plain cylinder in the rough model, and ribs in the fine one.
