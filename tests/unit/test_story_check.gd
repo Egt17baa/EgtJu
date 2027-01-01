@@ -56,6 +56,13 @@ func test_each_mistake_is_told() -> void:
 		["walk", func(step: Dictionary) -> void: step["marks"][0]["barks"][0]["if"] = "asked/yes", "walk: nobody answers 'asked/yes' before"],
 		["walk", func(step: Dictionary) -> void: step["level"] = "attic", "walk: there is no level 'attic'"],
 		["walk", func(step: Dictionary) -> void: step["nexo"] = "dance", "walk: 'nexo' cannot be 'dance'"],
+		["walk", func(step: Dictionary) -> void:
+			step["nexo"] = "still"
+			step["marks"][0]["barks"][0]["nexo"] = 1, "walk: mark 1: 'nexo' is neither true nor false"],
+		["walk", func(step: Dictionary) -> void:
+			step["nexo"] = "away"
+			step["marks"][0]["barks"][0]["nexo"] = true, "walk: mark 1: something is for Nexo, which is away"],
+		["scene", func(step: Dictionary) -> void: step["shots"][0]["nexo"] = true, "scene: shot 1: something is for Nexo, which is away"],
 		["walk", func(step: Dictionary) -> void: step["ending"] = "sleep", "walk: there is no ending 'sleep'"],
 	]
 	for about: Array in cases:
@@ -63,6 +70,15 @@ func test_each_mistake_is_told() -> void:
 		(about[1] as Callable).call(TestStory.step(data, about[0]))
 		var found: PackedStringArray = StoryCheck.problems(data)
 		check(found.has(about[2] as String), "expected «%s», got:\n%s" % [about[2], "\n".join(found)])
+
+
+## Only said with it.
+func test_a_line_can_be_for_nexo() -> void:
+	var data: Dictionary = TestStory.data()
+	var step: Dictionary = TestStory.step(data, "walk")
+	step["nexo"] = "still"
+	step["marks"][0]["barks"][0]["nexo"] = true
+	check_eq("\n".join(StoryCheck.problems(data)), "")
 
 
 func test_a_file_that_is_not_a_story() -> void:
