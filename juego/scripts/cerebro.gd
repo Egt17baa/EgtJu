@@ -8,22 +8,25 @@ signal progreso(hecho: int, total: int, texto: String)
 
 const REGISTRO := "https://registry-1.docker.io/v2/%s/blobs/sha256:%s"
 const PERMISO := "https://auth.docker.io/token?service=registry.docker.io&scope=repository:%s:pull"
-## Nombre, tamaño, huella, origen y licencia. Son los archivos oficiales que Docker publica en su catálogo de modelos.
+## Nombre, tamaño, huella, origen y licencia. Es el archivo que Docker publica en su catálogo de modelos.
 const MODELOS := {
 	"completa": {"nombre": "Gemma 4 E2B (Google)", "bytes": 2620370976, "sha": "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889", "repo": "ai/gemma4", "licencia": "Apache-2.0"},
-	"ligera": {"nombre": "Qwen3 1.7B (Alibaba)", "bytes": 1107409472, "sha": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897", "repo": "ai/qwen3", "licencia": "Apache-2.0"},
 }
-const TROZO := 67108864
+const TROZO := 8388608          ## 8 MiB: con mala cobertura también avanza.
 const CARPETA := "user://ia"
 
 var descargando := ""
 var parar := false
 var ultimo := ""                ## Cómo acabó la última descarga.
 var ruta_forzada := ""          ## Solo pruebas.
+var intermediario := ""         ## Solo pruebas: «máquina:puerto» del proxy.
 var _modelo: Object
 var _charla: Object
 var _usado := ""
 var _reloj := 0.0
+var charla := 0                 ## Cambia al abrir o dejar una conversación: lo que llegue de la anterior se ignora.
+var _peticion: HTTPRequest
+var _cargando := false
 
 
 func hay_motor() -> bool:
@@ -59,9 +62,13 @@ func _pedir(url: String, cabeceras: PackedStringArray, destino := "", sin_seguir
 	if destino != "":
 		h.download_file = destino
 	add_child(h)
+	_peticion = h
+	if intermediario != "":
+		h.set_https_proxy(intermediario.get_slice(":", 0), int(intermediario.get_slice(":", 1)))
 	var r: Array = [HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray()]
 	if h.request(url, cabeceras) == OK:
 		r = await h.request_completed
+	_peticion = null
 	h.queue_free()
 	return r
 
@@ -80,6 +87,14 @@ func _direccion(m: Dictionary) -> String:
 			var u := c.substr(9).strip_edges()
 			return u if u.begins_with("https://") else ""
 	return ""
+
+
+## Corta ya la petición en curso; lo bajado se conserva.
+func pausar() -> void:
+	parar = true
+	if _peticion:
+		_peticion.cancel_request()
+		_peticion.request_completed.emit(HTTPRequest.RESULT_REQUEST_FAILED, 0, PackedStringArray(), PackedByteArray())
 
 
 ## Baja el modelo por trozos, reanuda donde se quedó y comprueba su huella antes de darlo por bueno.
@@ -101,12 +116,16 @@ func _descargar(clave: String) -> String:
 	var trozo := archivo(clave) + ".trozo"
 	var total: int = m.bytes
 	if not FileAccess.file_exists(parcial):
-		FileAccess.open(parcial, FileAccess.WRITE).close()
+		var nuevo := FileAccess.open(parcial, FileAccess.WRITE)
+		if nuevo == null:
+			return "No se puede escribir en el almacenamiento."
+		nuevo.close()
 	var hecho := _medida(parcial)
 	if hecho > total:
 		DirAccess.remove_absolute(parcial)
 		return "La descarga estaba dañada. Vuelve a empezarla."
-	var libre := DirAccess.open(CARPETA).get_space_left()
+	var carpeta := DirAccess.open(CARPETA)
+	var libre: int = carpeta.get_space_left() if carpeta else 0
 	if libre > 0 and libre < total - hecho + 300000000:
 		return "No hay espacio: hacen falta %.1f GB libres." % ((total - hecho) / 1e9 + .3)
 	var url := ""
@@ -122,6 +141,8 @@ func _descargar(clave: String) -> String:
 			var r := await _pedir(url, PackedStringArray(["Range: bytes=%d-%d" % [hecho, hasta]]), trozo)
 			bien = r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 206 and _medida(trozo) == hasta - hecho + 1
 		if not bien:
+			if parar:
+				continue
 			fallos += 1
 			url = ""
 			if fallos > 5:
@@ -130,36 +151,53 @@ func _descargar(clave: String) -> String:
 			continue
 		fallos = 0
 		var f := FileAccess.open(parcial, FileAccess.READ_WRITE)
-		f.seek_end()
 		var t := FileAccess.open(trozo, FileAccess.READ)
+		if f == null or t == null:
+			return "No se puede escribir en el almacenamiento."
+		f.seek_end()
 		while t.get_position() < t.get_length():
 			f.store_buffer(t.get_buffer(4194304))
+			await get_tree().process_frame
 		t.close()
-		var mal := f.get_error() != OK
 		f.close()
-		if mal:
-			return "No se pudo escribir en el almacenamiento."
+		if _medida(parcial) != hasta + 1:
+			# a medio escribir: se recorta a lo que era para no estropear lo demás
+			var g0 := FileAccess.open(parcial, FileAccess.READ_WRITE)
+			if g0:
+				g0.resize(hecho)
+			return "No se pudo escribir: ¿queda espacio?"
 		hecho = hasta + 1
 		progreso.emit(hecho, total, "Descargando")
 	if FileAccess.file_exists(trozo):
 		DirAccess.remove_absolute(trozo)
-	var h := HashingContext.new()
-	h.start(HashingContext.HASH_SHA256)
-	var g := FileAccess.open(parcial, FileAccess.READ)
-	var n := 0
-	while g.get_position() < g.get_length():
-		h.update(g.get_buffer(8388608))
-		n += 1
-		if n % 6 == 0:
-			progreso.emit(g.get_position(), total, "Comprobando")
-			await get_tree().process_frame
-	g.close()
-	if h.finish().hex_encode() != m.sha:
+	# la huella de 2,6 GB se calcula en otro hilo: la partida sigue sin tirones
+	var estado := [0, ""]
+	var tarea := WorkerThreadPool.add_task(_huella.bind(parcial, estado))
+	while not WorkerThreadPool.is_task_completed(tarea):
+		progreso.emit(estado[0], total, "Comprobando")
+		await get_tree().create_timer(.2).timeout
+	WorkerThreadPool.wait_for_task_completion(tarea)
+	if estado[1] == "":
+		return "No se ha podido leer el archivo descargado."
+	if estado[1] != m.sha:
 		DirAccess.remove_absolute(parcial)
 		return "El archivo no coincide con el original y se ha borrado."
-	DirAccess.rename_absolute(parcial, archivo(clave))
+	if DirAccess.rename_absolute(parcial, archivo(clave)) != OK:
+		return "No se pudo guardar el archivo."
 	Juego.guardar_ajuste("ia", clave)
 	return ""
+
+
+static func _huella(ruta: String, estado: Array) -> void:
+	var g := FileAccess.open(ruta, FileAccess.READ)
+	if g == null:
+		return
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	while g.get_position() < g.get_length():
+		h.update(g.get_buffer(4194304))
+		estado[0] = g.get_position()
+	estado[1] = h.finish().hex_encode()
 
 
 func _medida(r: String) -> int:
@@ -197,7 +235,19 @@ func _notification(que: int) -> void:
 			descansar()
 
 
+## Empieza una conversación y devuelve su número.
+func abrir() -> int:
+	charla += 1
+	return charla
+
+
+func cancelar() -> void:
+	charla += 1
+
+
 func preparar() -> bool:
+	while _cargando:
+		await get_tree().process_frame
 	_reloj = 0.0
 	var cual := elegido()
 	if not lista():
@@ -207,7 +257,9 @@ func preparar() -> bool:
 	descansar()
 	var r := ruta_forzada if ruta_forzada != "" else ProjectSettings.globalize_path(archivo(cual))
 	# en la CPU: la gráfica ya está ocupada dibujando la ciudad
+	_cargando = true
 	_modelo = await ClassDB.class_call_static("NobodyWhoModel", "create", r, {"use_gpu": false})
+	_cargando = false
 	_usado = cual
 	return _modelo != null
 
@@ -276,7 +328,9 @@ func preguntar(texto: String, al_vuelo := Callable()) -> Array:
 	_reloj = 0.0
 	if _charla == null:
 		return ["", "neutral"]
-	var s: Object = await _charla.call("ask", texto.left(300))
+	var mia := charla
+	var con := _charla
+	var s: Object = await con.call("ask", texto.left(300))
 	if s == null:
 		return ["", "neutral"]
 	var todo := ""
@@ -285,12 +339,15 @@ func preguntar(texto: String, al_vuelo := Callable()) -> Array:
 		var k: Variant = await s.call("next_token")
 		if k == null:
 			break
+		if charla != mia:
+			con.call("stop_generation")
+			break
 		todo += str(k)
 		n += 1
 		if al_vuelo.is_valid():
 			al_vuelo.call(limpiar(todo)[0])
 		if n > 110:
-			_charla.call("stop_generation")
+			con.call("stop_generation")
 			break
 	return limpiar(todo)
 

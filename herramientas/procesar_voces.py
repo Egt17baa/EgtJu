@@ -4,6 +4,10 @@ y pasa a OGG mono. Emisora, radio y noticias llevan filtro de altavoz.
 Uso: python -I procesar_voces.py <estado.json>... <carpeta_mp3> <repositorio>"""
 import json, pathlib, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
+# --sesiones sesiones.json: {sesión: voz}, para cuando dos voces dicen la misma frase
+sesiones = json.load(open(sys.argv.pop(sys.argv.index("--sesiones") + 1))) if "--sesiones" in sys.argv else {}
+if sesiones:
+    sys.argv.remove("--sesiones")
 *estados, mp3, R = sys.argv[1:]
 mp3, R = pathlib.Path(mp3), pathlib.Path(R)
 estado = {"generation_links": [], "generations": []}
@@ -14,12 +18,15 @@ for e in estados:
 mp3.mkdir(parents=True, exist_ok=True)
 frases = json.load(open(R / "juego/voces/guion.json"))["frases"]
 enlaces = {g["generation_id"]: g.get("fallback_download_url") or g["download_url"] for g in estado["generation_links"]}
-hechas = {g["prompt"]: g for g in sorted(estado["generations"], key=lambda g: g["created_at_unix_ms"]) if g["status"] == "completed" and g.get("prompt")}
+voz_de = lambda g: sesiones.get((g.get("thumbnail_url") or "").split("/content_generation/")[-1].split("/")[0])
+hechas = {(voz_de(g), g["prompt"]): g for g in sorted(estado["generations"], key=lambda g: g["created_at_unix_ms"]) if g["status"] == "completed" and g.get("prompt")}
 RADIO = "highpass=f=420,lowpass=f=3000,acompressor=threshold=-20dB:ratio=6,volume=3dB,"
 
 
 def una(f):
-    g = hechas.get(f["locucion"])
+    g = hechas.get((f["voz"], f["locucion"])) or hechas.get((None, f["locucion"]))
+    if g is None and (R / f"juego/voces/{f['id']}.ogg").exists():
+        return None
     if g is None or not (g["id"] in enlaces or (mp3 / (g["id"] + ".mp3")).exists()):
         return f"FALTA {f['voz']}: {f['texto'][:60]}"
     o = mp3 / (g["id"] + ".mp3")

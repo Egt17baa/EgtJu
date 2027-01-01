@@ -39,6 +39,9 @@ var _t_golpe := 0.0
 var _t_herido := 9.0
 var _combo := 0
 var _pega_a: Npc
+var cae := false                ## Se precipita desde una azotea.
+var _caida_de := 0.0
+var _caida_a := Vector3.ZERO
 
 
 static func crear(n: Nivel, ropa: String, pos: Vector3, giro := 0.0) -> Jugador:
@@ -166,6 +169,9 @@ func _repasar_trabajo() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if cae:
+		_caer(dt)
+		return
 	_repasar_trabajo()
 	if Juego.bloqueado:
 		figura.animar(dt, 0.0)
@@ -190,6 +196,40 @@ func _physics_process(dt: float) -> void:
 	else:
 		_andar(dt)
 	_interactuar(dt)
+
+
+## Se va por encima del pretil hacia [param dir]. El callejón mide 4 m: no llega a la fachada de enfrente.
+func precipitarse(dir: Vector3) -> void:
+	if cae or coche:
+		return
+	dejar_trabajo()
+	cae = true
+	objetivo_accion = null
+	piso = NAN
+	agachado = false
+	_caida_de = global_position.y
+	_caida_a = global_position + dir * 2.5
+	velocity = dir * 3.2 + Vector3.UP * 3.4
+	figura.vertigo = 1.0
+	figura.rotation.y = atan2(-dir.x, -dir.z)
+	Juego.correr_fijo = false
+	Sonido.tocar("latido", 2.0)
+
+
+func _caer(dt: float) -> void:
+	velocity.y = maxf(velocity.y - 9.8 * dt, -45.0)
+	var q := Vector3(global_position.x, 0, global_position.z).move_toward(Vector3(_caida_a.x, 0, _caida_a.z), 3.2 * dt)
+	global_position = Vector3(q.x, global_position.y + velocity.y * dt, q.z)
+	cabeceo = lerpf(cabeceo, -1.1, minf(dt * 2.5, 1.0))
+	figura.vertigo = minf(figura.vertigo + dt * 1.6, 2.0)
+	figura.animar(dt, 0.0)
+	if velocity.y < 0.0 and global_position.y <= nivel.suelo(global_position):
+		global_position.y = nivel.suelo(global_position)
+		velocity = Vector3.ZERO
+		cae = false
+		figura.vertigo = 0.0
+		Sonido.tocar("choque", -4.0, .7)
+		nivel.estrellado(_caida_de - global_position.y)
 
 
 func _andar(dt: float) -> void:

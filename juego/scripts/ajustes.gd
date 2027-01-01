@@ -56,7 +56,7 @@ static func _ia_botones(caja: VBoxContainer, mensaje := "") -> void:
 	if Cerebro.descargando != "":
 		if mensaje == "":
 			estado.text = "Descargando… sigue aunque cierres este menú."
-		_boton(caja, "Pausar la descarga", func() -> void: Cerebro.parar = true)
+		_boton(caja, "Pausar la descarga", func() -> void: Cerebro.pausar())
 		return
 	for k: String in Cerebro.MODELOS:
 		var m: Dictionary = Cerebro.MODELOS[k]
@@ -76,7 +76,10 @@ static func _ia_botones(caja: VBoxContainer, mensaje := "") -> void:
 				Cerebro.borrar(k)
 				_ia_botones(caja))
 		else:
-			_boton(caja, "Descargar %s: %s, %.1f GB" % [m.nombre, "la que mejor habla" if k == "completa" else "más ligera y más torpe", m.bytes / 1e9], func() -> void:
+			var ram: int = OS.get_memory_info().physical
+			if mensaje == "" and ram > 0 and ram < 7000000000:
+				estado.text = "Este aparato tiene %.0f GB de memoria. La IA necesita unos 3 libres: puede cerrarse el juego." % (ram / 1e9)
+			_boton(caja, "Descargar %s, %.1f GB" % [m.nombre, m.bytes / 1e9], func() -> void:
 				Cerebro.descargar(k)
 				_ia_botones(caja)
 				_ia_espera(caja, k))

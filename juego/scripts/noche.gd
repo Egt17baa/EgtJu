@@ -232,6 +232,13 @@ func _en_el_yate() -> void:
 	var b := Barco.botar(self, "yate", Vector3(362, 0, -118), PI / 2, Color(.1, .1, .12))
 	b.set_meta("cerrado", true)
 	b.set_physics_process(false)
+	for r: Array in [[Vector3(-2.15, 1.8, 5.4), Vector3(.2, 1.6, 3.8)], [Vector3(2.15, 1.8, 5.4), Vector3(.2, 1.6, 3.8)], [Vector3(0, 1.8, 3.65), Vector3(4.4, 1.6, .2)], [Vector3(0, 1.8, 7.2), Vector3(4.4, 1.6, .2)], [Vector3(0, 1.3, 5.9), Vector3(1.2, .6, .5)]]:
+		var f := CollisionShape3D.new()      # borda, camarote, asiento y mesa
+		var s := BoxShape3D.new()
+		s.size = r[1]
+		f.shape = s
+		f.transform = b.global_transform * Transform3D(Basis(), r[0])
+		mobiliario.add_child(f)
 	objetivo_npc = Npc.crear(self, "traje", b.global_transform * Vector3(.9, 1.0, 4.6), 318)
 	objetivo_npc.fijo = true
 	objetivo_npc.quieto = true
@@ -252,14 +259,17 @@ func _en_el_yate() -> void:
 		if jugador.coche:
 			jugador.coche.rapidez = 0.0
 			jugador.abandonar()
-		jugador.trasladar(b.global_transform * Vector3(0, 0, 7.1), 1.0, b.rotation.y)
+		jugador.add_collision_exception_with(b)      # el casco es una caja maciza: se anda sobre él, no dentro
+		jugador.trasladar(b.global_transform * Vector3(1.3, 0, 6.5), 1.0, b.rotation.y)
 		UI.aviso("A bordo. El vigilante mira al mar por turnos: pasa por detrás."))
 	var baja := Punto.crear("Saltar al agua", 1.5, 0.0, Color.TRANSPARENT)
 	baja.position = b.global_transform * Vector3(0, 1.0, 7.5)
 	baja.prioridad = -1
 	baja.condicion = func() -> bool: return not is_nan(jugador.piso) and jugador.carga == null
 	add_child(baja)
-	baja.usado.connect(func() -> void: jugador.trasladar(b.global_transform * Vector3(0, -2, 10.6)))
+	baja.usado.connect(func() -> void:
+		jugador.remove_collision_exception_with(b)
+		jugador.trasladar(b.global_transform * Vector3(0, -2, 10.6)))
 	var borda := Punto.crear("Echarlo por la borda, con lastre", 1.9, 4.0, Color.TRANSPARENT)
 	borda.position = b.global_transform * Vector3(0, 1.0, 7.3)
 	borda.prioridad = 4
@@ -1004,6 +1014,27 @@ func grabado_por(c: CamaraSeg) -> void:
 	c.grabado = true
 	Juego.agregar_pista("camaras")
 	UI.aviso("Una cámara te ha grabado. Mañana tendrás que borrar la cinta.", true)
+
+
+## Lo recogen de la acera con la capucha puesta: es como si lo hubieran pillado.
+func estrellado(_metros: float) -> void:
+	if terminado:
+		return
+	terminado = true
+	Juego.bloqueado = true
+	if muerto and not resuelto:
+		Juego.agregar_pista("cuerpo")
+	var ultima := Juego.perder_vida()
+	var sigue := "traicion" if ultima else Juego.cerrar_noche(muerto)
+	await UI.fundir(1.0, .05)
+	var que := "Alguien llama a una ambulancia. Un sanitario te quita la capucha antes de que puedas impedirlo."
+	if ultima:
+		await UI.decir("", que)
+	else:
+		var quedan := "Vidas restantes: %d." % Juego.vidas
+		await UI.decir("", que + " " + quedan, [que, quedan])
+	Juego.bloqueado = false
+	Juego.ir(sigue)
 
 
 func pillado(_por: Node3D) -> void:

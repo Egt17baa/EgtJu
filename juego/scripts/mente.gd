@@ -173,9 +173,9 @@ func _costumbre(c: Clima) -> void:
 				n.gritar("lluvia")
 		return
 	var r := randf()
-	if r < .38 and caracter != "despistado":
+	if r < .38 and caracter != "despistado" and not n.fijo:
 		for o: Npc in n.nivel.get_tree().get_nodes_in_group("npcs"):
-			if o != n and o.mente and o.mente.que == "" and not o.muerto and not o.huye and o.global_position.distance_to(p) < 7.0 and n.nivel.paso_directo(p, o.global_position):
+			if o != n and o.mente and not o.fijo and o.mente.que == "" and not o.muerto and not o.huye and o.global_position.distance_to(p) < 7.0 and n.nivel.paso_directo(p, o.global_position):
 				que = "charla"
 				otro = o
 				t = randf_range(8.0, 15.0)
@@ -261,6 +261,12 @@ func percibe(tipo: String, pos: Vector3) -> void:
 		olvidar()
 	n.figura.telefono = false
 	foco = pos
+	if n.fijo:      # en un local o a bordo no hay calle por la que huir
+		que = "mirar"
+		t = 4.0
+		if tipo != "trueno" and not otro_golpe():
+			n.gritar("mirones" if tipo == "rina" else "susto", true)
+		return
 	match tipo:
 		"ataque", "cuerpo", "raro", "carga", "robo":
 			if tipo == "raro" and caracter == "despistado":

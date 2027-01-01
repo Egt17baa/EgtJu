@@ -237,6 +237,7 @@ func _cascada() -> void:
 		var m := StandardMaterial3D.new()
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true      # sin esto, las que aún no han salido se ven como un disco negro
 		m.vertex_color_use_as_albedo = true
 		var bruma := GradientTexture2D.new()
 		bruma.fill = GradientTexture2D.FILL_RADIAL

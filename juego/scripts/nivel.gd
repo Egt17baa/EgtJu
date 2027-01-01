@@ -280,6 +280,11 @@ func noqueado() -> void:
 	jugador.salud = .5
 
 
+## El jugador se ha caído de una azotea de [param _metros].
+func estrellado(_metros: float) -> void:
+	noqueado()
+
+
 func cuerpo_soltado() -> void:
 	pass
 

@@ -289,7 +289,7 @@ func _cualquier_coche() -> void:
 			_comprobar("pocas patrullas de día (%d, %d circulando)" % [polis.size(), ruedan], polis.size() <= 8 and ruedan >= 1 and ruedan <= 3)
 		var casos := {"aparcado": null, "en marcha": null, "patrulla": null}
 		for o: Coche in get_tree().get_nodes_in_group("coches"):
-			if o.is_in_group("mio") or o.cerrado:
+			if o.is_in_group("mio") or o.cerrado or o is Barco:
 				continue
 			if o.con_gente():
 				casos["patrulla" if o.policial else "en marcha"] = o

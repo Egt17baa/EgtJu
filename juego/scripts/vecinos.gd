@@ -3,7 +3,7 @@ class_name Vecinos
 ## Conversaciones con la gente de la calle: opinan, recuerdan, sueltan pistas y se forman una idea de ti.
 ## Todo son reglas y frases escritas: funciona sin conexión y no envía nada a ningún sitio.
 
-const TEMAS := ["¿Ha visto algo raro estos días?", "¿Qué piensa del Justiciero?", "¿Cómo va la vida por aquí?", "Nada más. Buen día."]
+const TEMAS := ["¿Ha visto algo raro estos días?", "¿Qué piensa del Justiciero?", "¿Cómo va la vida por aquí?", "¿Adónde va cuando quiere desconectar?", "¿Y a usted qué le quita el sueño?", "Nada más. Buen día."]
 const LIBRE := "Hablar de lo que sea…"
 const RESPUESTAS := ["Nadie tiene derecho a decidir quién muere.", "A veces la ley llega tarde.", "Si supiera quién es, ¿lo denunciaría?"]
 ## Frases que se locutan. Cada personaje piensa a su manera.
@@ -20,6 +20,10 @@ const FAVOR := [["Vecina", "No me gusta oír eso de alguien que lleva pistola."]
 const DENUNCIA := [["Vecina", "Claro que sí. Y luego rezaría por él."], ["Tendera", "Depende de a quién hubiera matado esa noche. Qué cosa más fea acabo de decir."], ["Estudiante", "Sí. Porque si no lo hago, la siguiente muerte es un poco mía."], ["Conductor", "¿Y que mañana venga a por mí? Yo no sé nada de nadie."]]
 const BARRIO := [["Vecina", "Antes las puertas estaban abiertas. Ahora hay tres cerrojos y cada uno cree que el peligro es el vecino."], ["Tendera", "Vendo menos pan y más linternas. Con eso se lo digo todo."],
 	["Estudiante", "El alquiler ha matado más vida en esta calle que cualquier asesino. Pero eso no sale en las noticias."], ["Conductor", "La ciudad se entiende de noche. De día todos fingen que van a algún sitio."]]
+const LUGARES := [["Vecina", "A la playa, al otro lado del puente. A mi edad ya solo me mojo los pies, pero me los mojo."], ["Tendera", "Al parque, con el termo y sin el teléfono. Una hora. Es mi lujo."],
+	["Estudiante", "Al Salto del Ciervo. Subes el sendero, te sientas arriba y la ciudad parece de mentira."], ["Conductor", "Al pantalán. Un amigo me deja la lancha y apago el motor en mitad del estrecho. Silencio."]]
+const SUENO := [["Vecina", "Que llamen al timbre de madrugada. Desde lo de mi vecino, no abro ni a mi hijo."], ["Tendera", "Las facturas. Los asesinos matan a uno; el banco, a la calle entera."],
+	["Estudiante", "Pensar que me he cruzado con él. Que quizá me ha dado los buenos días."], ["Conductor", "Una noche llevé a un hombre que no dijo nada en todo el viaje. Dejó el asiento mojado. Agua, me dije. Era agua."]]
 const GRABO_SI := [["Vecina", "Mi nieto me puso una cámara en la ventana. Tenga, lléveselo. Confío en usted."], ["Tendera", "Algo grabé con el móvil. Se lo paso y lo borro, que no quiero líos."], ["Estudiante", "Tengo un vídeo, sí. Se lo doy a usted antes que a la prensa."], ["Conductor", "La cámara del coche lo pilló. Quédese la tarjeta y yo no he estado aquí."]]
 const GRABO_NO := [["Vecina", "Eso ya se lo daré a la inspectora. A usted no lo conozco tanto."], ["Tendera", "Prefiero hablarlo en comisaría, con un abogado delante."], ["Estudiante", "¿Por qué lo pide usted y no el grupo especial? Mejor se lo llevo a ellos."], ["Conductor", "¿Y qué gano yo? No, no. Esto lo entrego donde toca."]]
 
@@ -33,7 +37,7 @@ static func suya(k: int, frases: Array) -> Array:
 
 
 static func disponible(n: Npc) -> bool:
-	return (not n.nivel.noche or n.fijo) and n.ko <= 0.0 and not n.pelea and not n.muerto and not n.huye and n.mente != null and n.mente.que not in ["escapar", "llamar", "cruzar"] and (en_pruebas or not UI.automatico)
+	return (not n.nivel.noche or n.fijo and Cerebro.lista()) and n.ko <= 0.0 and not n.pelea and not n.muerto and not n.huye and n.mente != null and n.mente.que not in ["escapar", "llamar", "cruzar"] and (en_pruebas or not UI.automatico)
 
 
 static func hablar(n: Npc) -> void:
@@ -46,6 +50,9 @@ static func hablar(n: Npc) -> void:
 	m.foco = n.nivel.jugador.global_position
 	n.mirar_a(m.foco, 1.0)
 	n.nivel.jugador.figura.rotation.y = n.rotation.y + PI
+	if n.nivel.noche:      # de noche no hablas como policía
+		await charla_libre(n)
+		return
 	if m.recuerdo.get("empujado"):
 		m.recuerdo.erase("empujado")
 		Juego.fiarse(aqui, -1)
@@ -64,7 +71,7 @@ static func hablar(n: Npc) -> void:
 		if Cerebro.lista():
 			ops.insert(ops.size() - 1, LIBRE)
 		var q: String = ops[await UI.elegir("Hablar", ops, "Confianza en %s: %s" % [aqui, Juego.animo(aqui)])]
-		if not is_instance_valid(n) or q == TEMAS[3]:
+		if not is_instance_valid(n) or q == TEMAS[-1]:
 			return
 		if q == LIBRE:
 			await charla_libre(n)
@@ -104,6 +111,12 @@ static func hablar(n: Npc) -> void:
 						Juego.fiarse(aqui, -1)
 						Juego.sumar_prueba("testigos", 2)
 						UI.aviso("Ese comentario le ha extrañado. Puede que lo cuente.", true)
+			"¿Adónde va cuando quiere desconectar?":
+				await UI.conversar([suya(k, LUGARES)])
+			"¿Y a usted qué le quita el sueño?":
+				await UI.conversar([suya(k, SUENO)])
+				if randf() < .5:
+					Juego.fiarse(aqui, 1)
 			_:
 				await UI.conversar([suya(k, BARRIO)])
 
@@ -113,8 +126,12 @@ static func charla_libre(n: Npc, extra := "") -> void:
 	var f := Cerebro.ficha(n)
 	var quien: String = n.nombre if n.nombre != "" else f.nombre
 	var aqui := Ciudad.barrio(n.global_position)
+	var mia: int = Cerebro.abrir()
 	UI.vivo(quien, "")
-	if not await Cerebro.presentar(n, extra):
+	var lista := await Cerebro.presentar(n, extra)
+	if Cerebro.charla != mia:      # lo dejó a medias o ya está en otro sitio
+		return
+	if not lista:
 		UI.callar_vivo()
 		UI.aviso("No se ha podido cargar la IA. Seguirán con sus frases de siempre.", true)
 		return
@@ -125,10 +142,12 @@ static func charla_libre(n: Npc, extra := "") -> void:
 		if not is_instance_valid(n) or n.muerto:
 			return
 		var t := await UI.preguntar(quien, dicho if dicho != "" else "%s, %d años. Le has parado en la calle." % [(f.oficio as String).capitalize() if extra == "" else "Te mira de arriba abajo", f.edad])
-		if t == "" or not is_instance_valid(n):
+		if t == "" or not is_instance_valid(n) or Cerebro.charla != mia:
 			return
 		UI.vivo(quien, "")
 		var r: Array = await Cerebro.preguntar(t, func(x: String) -> void: UI.vivo(quien, x))
+		if Cerebro.charla != mia:
+			return
 		UI.callar_vivo()
 		if not is_instance_valid(n):
 			return

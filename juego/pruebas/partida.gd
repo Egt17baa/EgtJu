@@ -46,6 +46,11 @@ func _ready() -> void:
 		Juego.ir("prision")
 	else:
 		Juego.nueva()
+		# el robot no navega: el rescate, el yate y la laguna los prueba mundo.gd
+		Juego.servicios.append("rescate")
+		for i in Noche.EXPEDIENTES.size():
+			if Noche.EXPEDIENTES[i][3] in ["yate", "laguna"]:
+				Juego.victimas.append(i)
 
 
 ## servicios1 a servicios5 repasan entre todos los servicios de día y los expedientes de noche.
@@ -62,6 +67,8 @@ func _siguiente_servicio(f: String) -> void:
 		Juego.pruebas = {"testigos": 20}
 		Juego.servicio_forzado = todos[k]
 	elif f == "noche":
+		# el robot no navega: el yate y la laguna los cubre mundo.gd
+		k %= 16
 		# solo queda libre el expediente que toca, para que salga seguro
 		Juego.victimas = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return i != k % Noche.EXPEDIENTES.size())
 		modos_noche.append(Noche.EXPEDIENTES[k % Noche.EXPEDIENTES.size()][3])
@@ -70,7 +77,10 @@ func _siguiente_servicio(f: String) -> void:
 
 func _physics_process(dt: float) -> void:
 	t += dt
-	if t > 1800.0:
+	if t > 700.0:
+		if is_instance_valid(principal.nivel) and principal.nivel.jugador:
+			var jj: Jugador = principal.nivel.jugador
+			print("  jugador ", jj.global_position, " bloqueado ", Juego.bloqueado, " interior ", jj.piso, " cae ", jj.cae, " objetivo ", principal.nivel.posicion_objetivo(), " diálogo ", UI.lb_texto.text if "lb_texto" in UI else "")
 		_fin(false, "tiempo agotado en " + Juego.fase + " objetivo: " + UI.lb_objetivo.text)
 		return
 	if fases.size() > 2 and fases[-1] == "titulo":
@@ -213,7 +223,8 @@ func _ir_y_usar(n: Nivel) -> void:
 	if n.objetivo is Npc:
 		atras = -(n.objetivo as Npc).frente() * (12.0 if n.get("sospechoso") == n.objetivo else 1.2)
 	j.global_position = Vector3(o.x, 0, o.z) + atras
-	_pulsar(j.objetivo_accion != null)
+	# al seguir a alguien pasa ante portales y tiendas: ahí no llama
+	_pulsar(j.objetivo_accion != null and not (n.objetivo is Npc and j.objetivo_accion in [n.get("p_tienda"), n.get("p_portal")]))
 
 
 func _fin(ok: bool, txt: String) -> void:

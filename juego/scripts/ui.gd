@@ -36,6 +36,7 @@ var es_tactil := false
 var en_dialogo := false
 var en_menu := false
 var t_aviso := 0.0
+var pensando := false          ## La IA está contestando: la pausa la interrumpe.
 var automatico := false        ## Pruebas: los diálogos avanzan solos.
 var responder := func(_titulo: String, _ops: Array) -> int: return 0
 var historial: Array[String] = []
@@ -236,6 +237,8 @@ func limpiar() -> void:
 	menu.visible = false
 	en_dialogo = false
 	en_menu = false
+	pensando = false
+	Cerebro.cancelar()
 	tactil.soltar_todo()
 	vineta.material.set_shader_parameter("a", 0.0)
 	lb_aviso.text = ""
@@ -245,6 +248,7 @@ func limpiar() -> void:
 func mostrar_hud(n: Nivel) -> void:
 	hud.visible = true
 	minimapa.nivel = n
+	minimapa.alcance = minimapa.ALCANCE
 
 
 func fundir(a: float, seg := 0.45) -> void:
@@ -357,16 +361,18 @@ func vivo(quien: String, texto: String) -> void:
 	if automatico:
 		return
 	Juego.bloqueado = true
+	pensando = true
 	panel.visible = true
 	lb_nombre.text = quien
 	lb_nombre.visible = true
-	lb_texto.text = texto if texto != "" else "…"
+	lb_texto.text = texto if texto != "" else "…\n(Pausa: dejarlo)"
 	lb_texto.visible_ratio = 1.0
 
 
 func callar_vivo() -> void:
-	if automatico:
+	if automatico or not pensando:
 		return
+	pensando = false
 	panel.visible = false
 	Juego.bloqueado = false
 
@@ -493,6 +499,10 @@ func _ajustar_escala(dt: float) -> void:
 
 
 func alternar_pausa() -> void:
+	if pensando:
+		Cerebro.cancelar()
+		callar_vivo()
+		return
 	if pausa:
 		pausa.queue_free()
 		pausa = null

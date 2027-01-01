@@ -87,6 +87,16 @@ Origen: <https://polyhaven.com>. Dominio público; el crédito no es obligatorio
 - **Herramientas:** rusted_spade_01 (Blemonade), bolt_cutters_01 (Yann Kervran, Antanas Kep), crowbar_01 (Alexander Otterbeck), pliers, screwdriver y cement_bag (PierreB3D), clipboard (ProgrammerOnCoffee), trowel_01 (Satyaki Mandal), vintage_lighter (Slinc), pipe_wrench (Will Evarts), small_plastic_torch (Abiyyu Panggalih), power_box_01 (Rico Cilliers, Yann Kervran).
 - **Mobiliario de la calle:** banco de madera, terraza de bar, jardinera, barrera, pizarra, cajas de cartón y de fruta (Kirill Sannikov, James Ray Cock, Amal Kumar, ParzivalCG, Rahul Chaudhary y Fabi_G).
 
+- **Interiores, costa y campo (0.6):** CashRegister_01, CoffeeCart_01, WoodenChair_01, bar_chair_round_01, boulder_01, cliff_side, coast_rocks_01, croissant, dead_tree_trunk, dining_chair_02, dry_river_pebbles, floor_tiles_06, forrest_ground_01, hanging_industrial_lamp, hanging_picture_frame_01, life_jacket, lifebuoy, long_life_food, metal_tool_chest, modern_arm_chair_01, modern_ceiling_lamp_01, modern_coffee_table_01, ocean_buoy, plastic_crate_02, potted_plant_04, rock_face_01, rock_face_02, rock_moss_set_01, round_wooden_table_01, russian_food_cans_01, sand_01, sofa_02, steel_frame_shelves_01, television_02, vintage_binocular, wine_bottles_01, wood_floor, wooden_bookshelf_worn, wooden_display_shelves_01, wooden_picnic_table.
+
+## NobodyWho (EUPL-1.2)
+Motor que ejecuta en el propio dispositivo el modelo de lenguaje opcional. Se incluye sin modificar en el APK y en el ejecutable; el repositorio solo lleva `herramientas/traer_ia.sh`, que lo descarga.
+Origen y código fuente: <https://github.com/nobodywho-ooo/nobodywho> (versión 14.0.0). La EUPL-1.2 es compatible con la AGPL-3.0.
+
+## Modelo de lenguaje (Apache-2.0)
+No viene con el juego: se descarga solo si el jugador lo pide en Ajustes.
+- **Gemma 4 E2B**, de Google: <https://ai.google.dev/gemma>. Apache-2.0.
+
 ## Voces y sonidos
 
 Las locuciones de `juego/voces/` y los sonidos lluvia, viento, trueno, trueno_lejos, claxon, cortocircuito, pala, tierra, choque, choque_leve, cizalla, palanca, mechero, chapuzon, ganzua, maletero y bolsa de `juego/sonidos/` se han generado con [ElevenLabs](https://elevenlabs.io) (modelos Eleven v4 y Text to Sound v3); las voces,

@@ -46,6 +46,7 @@ var _postura := false
 var _brazos := 0.0
 var guardia := 0.0               ## Puños en alto; 1 = cubierto del todo.
 var impacto := 0.0               ## Acaba de recibir un golpe: se va apagando.
+var vertigo := 0.0               ## Pierde el equilibrio (hasta 1) o cae al vacío (más de 1).
 var _punch := 1.0                ## Recorrido del puñetazo, de 0 a 1.
 var _punch_l := "R"
 var _punch_f := false
@@ -367,8 +368,25 @@ func animar(dt: float, vel: float) -> void:
 		_nadar(vel)
 	elif gesto == null and not cargando:
 		_boxear(dt)
+	if vertigo > .01:
+		_bracear()
 	if gesto:
 		gesto.posar()
+
+
+## Brazos en molino y el cuerpo que se vence; en el aire, también patalea.
+func _bracear() -> void:
+	var w := minf(vertigo, 1.0)
+	var aire := clampf(vertigo - 1.0, 0.0, 1.0)
+	modelo.rotation.x = -.22 * w - 1.0 * aire + sin(t * 7.0) * .05 * w
+	for k in 2:
+		var l: String = ["L", "R"][k]
+		var lado := 1.0 if k == 0 else -1.0
+		_girar(l + " UpperArm", Vector3.BACK, lado * w * (1.45 + .35 * sin(t * 11.0 + k * 1.7)))
+		_girar(l + " UpperArm", X, w * .7 * cos(t * 11.0 + k * 1.7))
+		_girar(l + " Forearm", X, w * .5)
+		_girar(l + " Thigh", X, aire * (.45 + .5 * sin(t * 9.0 + k * PI)))
+		_girar(l + " Calf", X, -aire * (.7 + .4 * sin(t * 9.0 + k * PI + 1.0)))
 
 
 ## Crol si avanza; si no, se mantiene a flote moviendo brazos y piernas.

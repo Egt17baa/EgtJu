@@ -545,6 +545,7 @@ func _humo(padre: Node3D) -> CPUParticles3D:
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true      # sin esto, las que aún no han salido se ven como un disco negro
 	m.vertex_color_use_as_albedo = true
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = Recursos.mancha()
@@ -999,7 +1000,7 @@ func _bronca() -> void:
 			d = x
 	fijar_objetivo("Entra en " + d.nombre, d.tienda)
 	await _radio(d.tienda, "Un hombre está rompiendo vasos en un bar. El dueño se ha encerrado en el almacén.")
-	while dentro == null or not (dentro as Interior).dato.has("q") or (dentro as Interior).dato.q != d.q or Juego.bloqueado:
+	while dentro == null or not (dentro as Interior).dato.has("q") or (dentro as Interior).dato.q != d.q or (dentro as Interior).sitio != "local" or Juego.bloqueado:
 		await tick
 	var local := dentro as Interior
 	var n := Npc.crear(self, "civil", local.global_position + Vector3(1.6, 0, .6), 76)

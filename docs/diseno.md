@@ -15,7 +15,9 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 
 ## Reglas
 
-- **3 vidas** compartidas entre día y noche. Pierdes una si te atrapan.
+- **3 vidas** compartidas entre día y noche. Pierdes una si te atrapan, o si de noche te recogen del suelo con la capucha puesta.
+- **Azoteas:** andando no te caes. Trotar contra el pretil te desequilibra, con aviso; correr contra él te tira. De día cuesta la mitad del dinero.
+- **Peleas:** a quien pegas responde según su carácter: se defiende, huye o se rinde. Si te tumban, pierdes dinero.
 - **Investigación (0 a 100).** Cada crimen suma 5 + 2 x día. Cada pista sin borrar suma 10, cada compra 4 y una mala coartada 8.
 
 ## Misiones
@@ -44,6 +46,9 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Riña | Separar a dos hombres preguntando lo que nadie ha preguntado |
 | Ronda a pie | Hablar con tres vecinos de verdad |
 | Humo | Avisar puerta por puerta antes de que se llene de humo |
+| Rescate | Sacar en lancha a un bañista a la deriva |
+| Bronca | Calmar, o reducir a golpes, a un borracho en un bar |
+| Senderista | Subir a la cascada y bajar a un herido a su paso |
 
 **De noche** la ficha del objetivo avisa de cómo se protege:
 
@@ -64,6 +69,8 @@ Cada noche hay más policías, con mejor vista, y más cámaras. Desde la tercer
 | Señuelo | Distinguir al objetivo del policía que se hace pasar por él |
 | Huida | Alcanzarla antes de que llegue a su coche; si llega, seguirla por carretera |
 | Sin rostro | Robar su agenda de un coche vigilado para saber quién es |
+| Yate | Abordar su barco en mitad del estrecho |
+| Acampada | Buscarlo junto a la laguna del valle, sin calles ni farolas |
 
 Dos recursos para todas: el **aviso falso** desde una cabina, que aleja a los policías cercanos, y la **sala de pruebas** de la comisaría, un robo opcional que quita 15 puntos a la investigación.
 
@@ -116,7 +123,11 @@ La lluvia moja el suelo y forma charcos, la niebla y el agua acortan la vista de
 - **Objetivos:** si oyen pasos detrás demasiado rato, se dan la vuelta.
 - **Tráfico:** circula al azar, respeta los semáforos, frena ante la gente y adelanta a los coches parados.
 
-Son reglas escritas en GDScript, no un modelo de lenguaje: funcionan sin conexión y no envían datos.
+- **Mujeres de la noche** (`nocturnas.gd`): cuatro mujeres adultas que trabajan en la calle en Malasombra y El Faro. Son informadoras: venden lo que han visto. Si defiendes a una de un cliente violento, te da una coartada.
+
+Todo eso son reglas escritas en GDScript. Aparte, `cerebro.gd` permite hablar por escrito con los vecinos usando un modelo de lenguaje local y opcional:
+cada uno tiene nombre, edad, oficio, carácter y un secreto, y su respuesta trae un ánimo que cambia lo que hace (enfadarse, asustarse o pelear).
+Funciona sin conexión y no envía datos.
 
 ## Los dos finales
 
@@ -135,7 +146,11 @@ el bueno no tiene a quién culpar y por eso puede parar.
 
 ## Ciudad
 
-Nueva Almudena: 9 x 9 manzanas (unos 500 m de lado), con centro de rascacielos, parque, puerto, obra, pinar y comisaría.
+- **Nueva Almudena:** 9 x 9 manzanas (unos 500 m de lado), con centro de rascacielos, parque, puerto, obra, pinar y comisaría.
+- **Puerto Claro:** la ciudad de enfrente, con paseo marítimo, playa y faro. Se llega por el puente o por mar.
+- **Valle del Salto:** al oeste, con carretera, río, laguna, sendero y cascada.
+- **Edificios:** todos tienen un comercio abierto y un portal con ascensor al último piso y a la azotea.
+
 Los peatones y el tráfico se recolocan cerca del jugador, así que hay vida en cualquier calle con un coste fijo.
 
 ## Decisiones técnicas

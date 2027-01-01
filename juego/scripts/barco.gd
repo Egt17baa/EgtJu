@@ -59,7 +59,7 @@ static func botar(n: Nivel, t: String, pos: Vector3, giro: float, pintura := Col
 	b.maletero = Punto.crear("Subir el cuerpo a bordo", b.alcance + .4, 2.2, Color.TRANSPARENT)
 	b.maletero.ilegal = true
 	b.add_child(b.maletero)
-	b.maletero.condicion = func() -> bool: return n.jugador.carga != null and b.cuerpo == null and absf(b.rapidez) < 1.5
+	b.maletero.condicion = func() -> bool: return n.jugador.carga != null and b.cuerpo == null and absf(b.rapidez) < 1.5 and not b.has_meta("cerrado") and b.ruta.is_empty()
 	b.maletero.usado.connect(func() -> void:
 		n.meter_en_maletero(b)
 		UI.aviso("Está a bordo, bajo una lona. Mar adentro nadie pregunta."))

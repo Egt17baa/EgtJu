@@ -12,7 +12,7 @@ static func poner(n: Noche) -> void:
 			continue
 		sitios.append(Ciudad.centro(b) + Vector3(13.0, 0, 20.6).rotated(Vector3.UP, (b.x + b.y) % 4 * PI / 2))
 	sitios.shuffle()
-	sitios.sort_custom(func(a: Vector3, _b: Vector3) -> bool: return a.x < 250.0)
+	sitios.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < 250.0 and b.x >= 250.0)
 	for k in mini(4, sitios.size()):
 		var sem := 11 + k * 7
 		var x := Npc.crear(n, "civil", sitios[k], sem)
@@ -94,6 +94,7 @@ static func _cliente(n: Noche, x: Npc) -> void:
 	var q := Punto.crear("Apártate de ella", 2.6, 0.0, Color(1, .35, .25, .5))
 	t.add_child(q)
 	t.suelta = func() -> void:
+		t.suelta = Callable()      # el favor se cobra una vez
 		if is_instance_valid(q):
 			q.queue_free()
 		_gracias(n, x, t)

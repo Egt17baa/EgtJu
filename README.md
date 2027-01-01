@@ -3,7 +3,7 @@
 De día eres policía. De noche, asesino en serie. Que nadie una los dos turnos.
 
 Juego 3D en tercera persona para **Android 16 y 17** y **Windows**, hecho con Godot 4.8 y Blender 5.3.1.
-Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.5.1**.
+Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.6**.
 
 ## Controles
 
@@ -12,8 +12,9 @@ Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta
 | Moverse / conducir | WASD | Joystick izquierdo |
 | Cámara | Ratón | Arrastrar a la derecha |
 | Acción (un toque; moverse la interrumpe) | E | ACCIÓN |
-| Subir y bajar de cualquier coche | F | COCHE |
-| Sigilo | C | SIGILO |
+| Subir y bajar de coches y barcos | F | COCHE / BARCO |
+| Sigilo; en una pelea, cubrirse | C | SIGILO / CUBRIR |
+| Pegar | Clic izquierdo o Q | GOLPE |
 | Trotar | Ritmo normal | Joystick a fondo |
 | Caminar (nadie te oye) | X | CAMINAR, o inclinar poco el joystick |
 | Correr | Mantener Mayús | CORRER (un toque) |
@@ -24,6 +25,7 @@ También admite mando.
 ## Desarrollo
 
 ```sh
+sh herramientas/traer_ia.sh                            # opcional: motor de IA local (EUPL-1.2)
 godot --path juego                                     # jugar
 sh juego/pruebas/todas.sh                              # partidas completas automáticas
 godot --headless --path juego --export-release Windows ../construido/DobleTurno.exe
@@ -49,8 +51,14 @@ El diseño y las reglas están en [docs/diseno.md](docs/diseno.md).
 
 [AGPL-3.0](LICENSE). El código, los edificios, los coches y los sonidos son propios, bajo esa licencia. Los personajes y sus movimientos vienen de Microsoft Rocketbox (MIT), y las texturas fotográficas, los cielos, las ventanas, los árboles y parte del mobiliario, de Poly Haven (CC0). Los efectos de lluvia adaptan código de Overcast y Godot-Experiments (MIT). El detalle está en [CREDITOS.md](CREDITOS.md).
 
+## Vecinos con inteligencia artificial (opcional)
+
+En Ajustes, desde el menú principal, se puede descargar un modelo de lenguaje: Gemma 4 E2B, de Google (2,6 GB, Apache-2.0).
+Después, al hablar con un vecino se le puede escribir lo que se quiera. Todo se calcula en el dispositivo: la conexión solo se usa para esa descarga y lo que escribes no sale de él.
+Sin modelo, el juego funciona igual con sus diálogos escritos.
+
 ## Voces
 
-Todos los diálogos están locutados con ElevenLabs; se apagan en Ajustes. Para rehacerlas:
+Todos los diálogos escritos están locutados con ElevenLabs (las respuestas de la IA van solo con subtítulos); se apagan en Ajustes. Para rehacerlas:
 `python herramientas/guion_voces.py --lotes` saca el guion por personaje y `herramientas/procesar_voces.py` prepara los audios.
 Si cambias una frase, la prueba `reglas` avisa de que le falta la locución.

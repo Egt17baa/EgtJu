@@ -32,6 +32,7 @@ var campo: Campo
 var p_tienda: Punto
 var p_portal: Punto
 var rotulo_tienda: Label3D
+var rotulo_portal: Label3D
 var _tienda := {}
 var _portal := {}
 static var _manzanas: Array[Vector2i] = []
@@ -472,9 +473,9 @@ func _apuntar_puerta(b: Vector2i, k: int, q: Vector3, c: Vector3, tipo: String, 
 ## La puerta más cercana de cada tipo lleva el punto de interacción y su rótulo.
 func _atender_puertas(pj: Vector3) -> void:
 	if p_tienda == null:
-		p_tienda = poner_punto(Punto.crear("", 1.9, 0.0, Color(.5, .8, 1, .6)), Vector3(0, -900, 0))
+		p_tienda = poner_punto(Punto.crear("", 1.9, 0.0, Color.TRANSPARENT), Vector3(0, -900, 0))
 		p_tienda.usado.connect(func() -> void: Interior.entrar(self, _tienda, "local", _tienda.tienda + (_tienda.tienda - _tienda.q).normalized() * .9))
-		p_portal = poner_punto(Punto.crear("Llamar al ascensor", 1.7, 0.0, Color(.5, .8, 1, .25)), Vector3(0, -900, 0))
+		p_portal = poner_punto(Punto.crear("Llamar al ascensor", 1.7, 0.0, Color.TRANSPARENT), Vector3(0, -900, 0))
 		p_portal.usado.connect(_subir_edificio)
 		rotulo_tienda = Label3D.new()
 		rotulo_tienda.font_size = 84
@@ -482,6 +483,14 @@ func _atender_puertas(pj: Vector3) -> void:
 		rotulo_tienda.outline_size = 14
 		rotulo_tienda.shaded = false
 		p_tienda.add_child(rotulo_tienda)
+		rotulo_portal = Label3D.new()
+		rotulo_portal.text = "PORTAL"
+		rotulo_portal.font_size = 52
+		rotulo_portal.pixel_size = .005
+		rotulo_portal.outline_size = 12
+		rotulo_portal.shaded = false
+		rotulo_portal.modulate = Color(1, .95, .8)
+		p_portal.add_child(rotulo_portal)
 	var da := 26.0
 	var db := 16.0
 	var t := {}
@@ -510,6 +519,9 @@ func _atender_puertas(pj: Vector3) -> void:
 		rotulo_tienda.rotation.y = 0.0 if f > 0.0 else PI
 	if not o.is_empty():
 		_portal = o
+		var g: float = signf(o.portal.x - o.q.x)
+		rotulo_portal.position = Vector3(-g * .7, 2.9, 0)
+		rotulo_portal.rotation.y = g * PI / 2
 
 
 func _subir_edificio() -> void:
@@ -593,6 +605,27 @@ func noqueado() -> void:
 	Juego.bloqueado = false
 	await UI.fundir(0.0, .6)
 	UI.aviso("Te han tumbado. %s" % ("Has llegado a casa como has podido, con %d € menos." % pierde if noche else "Un compañero te ha traído a comisaría. Te faltan %d €." % pierde), true)
+
+
+## De día cuesta medio bolsillo y un rato de hospital; de noche, [Noche] lo paga con una vida.
+func estrellado(metros: float) -> void:
+	Juego.bloqueado = true
+	await UI.fundir(1.0, .05)
+	if not is_inside_tree():
+		return
+	if dentro:
+		dentro.queue_free()
+		dentro = null
+	var pierde := Juego.dinero / 2
+	Juego.dinero -= pierde
+	jugador.salud = .4
+	jugador.trasladar(frente_comisaria() + Vector3(2, 0, -4))
+	await UI.decir("", "Despiertas en el hospital. El médico no se explica cómo sigues vivo. Tú tampoco.")
+	if not is_inside_tree():
+		return
+	Juego.bloqueado = false
+	await UI.fundir(0.0, .8)
+	UI.aviso("Una caída de %d metros. La factura: %d €." % [roundi(metros), pierde], true)
 
 
 ## Gente fuera de las calles: el parque, el valle y la playa, solo de día.

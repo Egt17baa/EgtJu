@@ -21,6 +21,9 @@ var muros := StaticBody3D.new()
 var trastos := StaticBody3D.new()
 var dependiente: Npc
 var _lejos := 330.0
+var _apoyo := 0.0               ## Segundos empujando contra el pretil.
+var _llevaba := 0.0             ## Velocidad con la que llegaba.
+var _avisado := false
 
 
 static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3) -> void:
@@ -34,8 +37,11 @@ static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3) -> voi
 	await UI.fundir(1.0, .25)
 	if not is_instance_valid(n) or not n.is_inside_tree():
 		return
-	if n.dentro:
-		n.dentro.queue_free()
+	if n.dentro:      # fuera del árbol ya: al salir devuelve el choque al edificio y el nuevo tiene que quitárselo después
+		var viejo := n.dentro
+		n.dentro = null
+		n.remove_child(viejo)
+		viejo.queue_free()
 	var i := Interior.new()
 	i.nivel = n
 	i.dato = d
@@ -74,6 +80,7 @@ func _exit_tree() -> void:
 			nivel.jugador.camara.environment = null
 			nivel.jugador.camara.far = _lejos
 			nivel.jugador.camara.fov = 68
+			nivel.jugador.figura.vertigo = 0.0
 	UI.minimapa.alcance = UI.minimapa.ALCANCE
 
 
@@ -159,6 +166,7 @@ func _local() -> void:
 	ent.tonemap_exposure = nivel.entorno.tonemap_exposure
 	ent.ssao_enabled = nivel.entorno.ssao_enabled
 	nivel.jugador.camara.environment = ent
+	nivel.jugador.camara.far = 30.0      # la ciudad de arriba no se dibuja
 	nivel.sol.visible = false
 	var calido := clase in ["cafeteria", "bar"]
 	var suelo := Recursos.tex(Color(.30, .2, .13) if calido else Color(.55, .54, .52), "tarima" if calido or clase == "ropa" else "baldosa", 2.0)
@@ -179,6 +187,14 @@ func _local() -> void:
 	_caja(Vector3(0, 1.1, FONDO / 2 - .01), Vector3(1.24, 2.3, .04), marco)
 	_caja(Vector3(0, 1.2, FONDO / 2 - .04), Vector3(.98, 1.9, .03), cristal)
 	_caja(Vector3(.4, 1.05, FONDO / 2 - .09), Vector3(.04, .34, .04), Recursos.color(Color(.7, .6, .35), .3))
+	_caja(Vector3(0, 2.62, FONDO / 2 - .04), Vector3(.9, .26, .05), Recursos.brillo(Color(.1, .75, .35), 1.6))
+	var salida := Label3D.new()
+	salida.text = "SALIDA"
+	salida.font_size = 44
+	salida.pixel_size = .004
+	salida.position = Vector3(0, 2.62, FONDO / 2 - .075)
+	salida.rotation.y = PI
+	add_child(salida)
 	var fria := clase in ["super", "ferreteria", "nautica"]
 	for x: float in [-3.2, 3.2]:
 		for z: float in [-2.0, 2.0]:
@@ -240,6 +256,8 @@ func _local() -> void:
 						if clase == "super":
 							_mueble("latas" if (k + fila) % 2 else "conservas", q + Vector3(-.2, y, 0))
 							_mueble("conservas", q + Vector3(.25, y, 0))
+							_mueble("conservas", q + Vector3(-.28, y, .14), .3)
+							_mueble("latas", q + Vector3(.18, y, .15), .2)
 						elif y < 1.2:
 							_mueble("cofre_taller", q + Vector3(0, y, 0), 0.0, Vector3.ZERO, .55)
 						else:
@@ -263,7 +281,7 @@ func _local() -> void:
 
 
 func _puerta(texto: String, p: Vector3, que: Callable) -> Punto:
-	var q := Punto.crear(texto, 1.5, 0.0, Color(.5, .8, 1))
+	var q := Punto.crear(texto, 1.5, 0.0, Color.TRANSPARENT)
 	q.position = p
 	q.usado.connect(que)
 	add_child(q)
@@ -282,8 +300,7 @@ func _pagar(precio: int) -> bool:
 		UI.aviso("No te llega el dinero.", true)
 		return false
 	Juego.dinero -= precio
-	Sonido.tocar("caja", -6.0)
-	Juego.guardar()
+	Sonido.tocar("caja", -6.0)      # se guarda con el resto al acabar la fase: «Continuar» la repite entera
 	return true
 
 
@@ -336,13 +353,11 @@ func _vender() -> void:
 				UI.aviso("Quien te describa hablará de otro hombre.")
 			"lancha", "velero", "yate":
 				Juego.barcos.append(que[i][0])
-				Juego.guardar()
 				nivel.amarrar(que[i][0])
 				UI.aviso("Es tuyo. Está amarrado junto al puente, en el pantalán de Nueva Almudena.")
 			_:
 				Juego.mochila.append(que[i][0])
 				Juego.sumar_prueba("compras", 2)
-				Juego.guardar()
 				UI.aviso("Lo tendrás esta noche." if not nivel.noche else "Lo tendrás para la próxima noche.")
 
 
@@ -397,6 +412,39 @@ func _azotea() -> void:
 	j.trasladar(to_global(Vector3(-1.0, 0, 3.0)), h, rotation.y)
 	j.camara.far = 900.0 if Clima.calidad() > 0 else 500.0
 	Sonido.tocar("ascensor", -6.0)
+
+
+## El pretil llega a la cintura: andando o agachado no pasa nada, trotando contra él se pierde el equilibrio y corriendo se salta por encima.
+func _physics_process(dt: float) -> void:
+	if sitio != "azotea" or not is_instance_valid(nivel.jugador):
+		return
+	var j := nivel.jugador
+	if j.cae or Juego.bloqueado:
+		return
+	var p := to_local(j.global_position)
+	var fuera_l := Vector3(signf(p.x), 0, 0) if absf(p.x) > absf(p.z) else Vector3(0, 0, signf(p.z))
+	var borde := maxf(absf(p.x), absf(p.z)) > 6.55
+	var dir := (global_basis * fuera_l).normalized()
+	var e := j.entrada()
+	var empuja := Vector3(e.x, 0, e.y).rotated(Vector3.UP, j.guinada).dot(dir)
+	var va := j.velocity.dot(dir)
+	if borde and empuja > .5 and _llevaba > 5.0:
+		j.precipitarse(dir)
+		return
+	_llevaba = maxf(va, move_toward(_llevaba, 0.0, dt * 30.0))
+	if borde and empuja > .55 and not j.agachado and not j.camina:
+		_apoyo += dt
+		if _apoyo > .2 and not _avisado:
+			_avisado = true
+			UI.aviso("¡Cuidado, que te caes! Apártate del borde o camina despacio.", true)
+			Sonido.tocar("latido")
+	else:
+		_apoyo = maxf(_apoyo - dt * 2.0, 0.0)
+		if _apoyo <= 0.0:
+			_avisado = false
+	j.figura.vertigo = clampf(_apoyo / 1.3, 0.0, 1.0)
+	if _apoyo > 1.3:
+		j.precipitarse(dir)
 
 
 ## Desde arriba se ve quién vigila: el mapa se abre y marca a todo el mundo.

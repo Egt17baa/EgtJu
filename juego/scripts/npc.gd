@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 class_name Npc extends Node3D
-## Personaje no jugable: pasea, vigila, persigue o huye. Se mueve sobre la rejilla del nivel, sin física.
+## Personaje no jugable: pasea, vigila, persigue o huye. Se guía por la rejilla del nivel y, cerca del jugador, ocupa sitio:
+## ni atraviesa a otros ni a las cosas.
+
+const CUERPO := .26            ## Radio con el que choca.
+const HUECO := .56             ## Distancia mínima entre dos personas.
 
 var nivel: Nivel
 var nombre := ""
@@ -57,15 +61,24 @@ var velocidad_real := 0.0
 var globo: Label3D
 var garganta: AudioStreamPlayer3D
 static var _ultimo_grito := -99.0
+var _quiere := Vector3.ZERO    ## Hacia dónde intenta ir en este paso, en m/s.
+var _lado := 0.0               ## Por qué lado rodea el obstáculo que toca.
+var _atasco := 0.0
+static var _cuadro := -1
+static var _cerca := {}        ## Casilla de 1 m -> personajes, rehecho en cada paso de física.
+static var _tacto: PhysicsShapeQueryParameters3D
 
 const FRASES := {
-	"saluda": [["Vecina", "Buenos días, agente."], ["Tendera", "Con usted aquí me quedo más tranquila."], ["Estudiante", "Eh, agente. ¿Todo bien por el barrio?"], ["Conductor", "Buenas. Mucho trabajo, ¿no?"]],
+	"saluda": [["Vecina", "Buenos días, agente."], ["Tendera", "Con usted aquí me quedo más tranquila."], ["Estudiante", "Eh, agente. ¿Todo bien por el barrio?"], ["Conductor", "Buenas. Mucho trabajo, ¿no?"],
+		["Vecina", "¿Ya ha desayunado, agente? Tiene mala cara."], ["Tendera", "A ver si duerme más, hombre de Dios."], ["Estudiante", "Bonita placa. ¿Pesa mucho?"], ["Conductor", "Oiga, el semáforo de la esquina lleva tres días en rojo."]],
 	"lluvia": [["Vecina", "¡Vaya manera de llover!"], ["Tendera", "Ay, la colada."], ["Estudiante", "Genial. Me voy a empapar."], ["Conductor", "Esto no para en toda la noche."]],
 	"charla": [["Vecina", "Dicen que es uno solo. Que lo hace por justicia."], ["Tendera", "Mi hijo ya no sale de noche."], ["Estudiante", "Pues a mí me dan más miedo los otros."], ["Conductor", "La policía no tiene ni idea."],
 		["Vecina", "¿Y si un día se equivoca de hombre?"], ["Tendera", "A mí me da que lo conocemos todos."], ["Estudiante", "Si sabemos que son culpables, ¿por qué estaban libres?"], ["Conductor", "Siempre actúa cuando cambian el turno. Piénsalo."],
-		["Vecina", "He vuelto a dejar la luz del portal encendida."], ["Tendera", "Ayer conté siete coches patrulla. Antes no pasaba ni uno."], ["Estudiante", "El miedo vende más periódicos que la verdad."], ["Conductor", "Ahora todos miran hacia atrás al caminar. ¿Te has fijado?"]],
+		["Vecina", "He vuelto a dejar la luz del portal encendida."], ["Tendera", "Ayer conté siete coches patrulla. Antes no pasaba ni uno."], ["Estudiante", "El miedo vende más periódicos que la verdad."], ["Conductor", "Ahora todos miran hacia atrás al caminar. ¿Te has fijado?"],
+		["Vecina", "El domingo crucé el puente solo por ver el mar."], ["Tendera", "Han subido el café otra vez. Eso sí que es un crimen."], ["Estudiante", "En el Salto del Ciervo no hay cobertura. Es lo mejor que tiene."], ["Conductor", "Anoche vi luces en un barco, en mitad del estrecho."], ["Vecina", "Mi hermana vive en Puerto Claro y dice que allí se duerme."], ["Tendera", "Las chicas de Malasombra saben más que toda la comisaría."], ["Estudiante", "Dicen que el asesino es alguien a quien saludamos todos los días."], ["Conductor", "Yo ya no recojo a nadie con capucha."]],
 	"replica": [["Vecina", "No digas esas cosas en la calle."], ["Tendera", "Calla, calla. Que las paredes oyen."], ["Estudiante", "Puede. Pero eso no lo hace justo."], ["Conductor", "Yo solo quiero llegar vivo a casa."],
-		["Vecina", "Alguien tendrá que hacer algo, digo yo."], ["Tendera", "Pues a mí esa idea no me deja dormir."], ["Estudiante", "¿Y qué harías tú en su lugar?"], ["Conductor", "Eso mismo le dije yo a mi mujer."]],
+		["Vecina", "Alguien tendrá que hacer algo, digo yo."], ["Tendera", "Pues a mí esa idea no me deja dormir."], ["Estudiante", "¿Y qué harías tú en su lugar?"], ["Conductor", "Eso mismo le dije yo a mi mujer."],
+		["Vecina", "Pues a mí eso me quita el sueño."], ["Tendera", "Anda, anda. Siempre dices lo mismo."], ["Estudiante", "Alguien tendría que escribir sobre esto."], ["Conductor", "Con este tiempo, lo que apetece es un bar."]],
 	"empujon": [["Vecina", "¡Oiga! ¿Es que no mira?"], ["Tendera", "¡Cuidado, hombre!"], ["Estudiante", "¡Eh! Que estoy aquí."], ["Conductor", "¿Qué prisa llevas?"]],
 	"susto": [["Vecina", "¡Ay, Dios mío!"], ["Tendera", "¡Policía!"], ["Estudiante", "¡Corre, corre!"], ["Conductor", "¡Socorro!"]],
 	"telefono": [["Vecina", "¿Policía? Acabo de ver algo horrible. Vengan, rápido."], ["Tendera", "Hay un hombre en el suelo. No se mueve."], ["Estudiante", "Oiga, manden a alguien ya. Han atacado a una persona."], ["Conductor", "¿Emergencias? Aquí pasa algo muy raro."]],
@@ -171,7 +184,7 @@ func _rendirse(jug: Jugador) -> void:
 		mente.percibe("raro", jug.global_position)
 
 
-func _caer() -> void:
+func _caer(a_golpes := true) -> void:
 	_dejar_pelea()
 	ko = 26.0
 	figura.impacto = 0.0
@@ -179,7 +192,8 @@ func _caer() -> void:
 	figura.animar(0.0, 0.0)
 	figura.tumbar()
 	aviso.text = ""
-	nivel.vencido(self, true)
+	if a_golpes or nivel.coordinados:
+		nivel.vencido(self, true)
 	if suelta.is_valid():
 		suelta.call()
 
@@ -364,6 +378,7 @@ func _physics_process(dt: float) -> void:
 	if vigila and nivel.coordinados and not persigue:
 		_buscar_cuerpos(dt)
 	var antes := global_position
+	_quiere = Vector3.ZERO
 	if persigue:
 		# de noche, quien te pierde va a donde alguien te vio por última vez, no a donde estás
 		var a_ciegas := nivel.coordinados and sin_ver > 1.2 and nivel.visto_en != Vector3.INF
@@ -421,8 +436,15 @@ func _physics_process(dt: float) -> void:
 			fuera_de_ruta = false
 			if mente:
 				mente.esquina()
-	if not fijo:
-		_separarse(jug, d)
+	_separarse(jug, d)
+	if fijo:
+		if pelea:
+			_solidez(dt)
+	else:
+		if d < 45.0:
+			_solidez(dt)
+			if ko > 0.0:
+				return
 		_apartarse(jug, dt)
 		global_position.y = maxf(nivel.suelo(global_position), -.9)
 	velocidad_real = lerpf(velocidad_real, antes.distance_to(global_position) / maxf(dt, 0.001), 0.3)
@@ -528,6 +550,7 @@ func _hacia(p: Vector3, v: float, dt: float) -> bool:
 		if _rodeo != 0.0:
 			dir = (dir + dir.cross(Vector3.UP) * _rodeo).normalized()
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(dt * 8.0, 1.0))
+	_quiere = dir * v
 	global_position += dir * minf(v * dt, l)
 	return false
 
@@ -563,13 +586,89 @@ func _separarse(jug: Jugador, d: float) -> void:
 	dir.y = 0.0
 	dir = dir.normalized()
 	var p := global_position + dir * (.62 - d)
-	if quieto or not nivel.libre(p):
+	if quieto or fijo or not nivel.libre(p):
 		jug.move_and_collide(-dir * (.62 - d))
 		jug.position.y = nivel.suelo(jug.position) if is_nan(jug.piso) else jug.piso
 	else:
 		global_position = p
 	if mente and jug.velocity.length() > 3.0:
 		mente.empujado(jug)
+
+
+## Peso: entre dos personas ceden las dos, o la que pueda moverse; contra un objeto, resbala y lo rodea.
+func _solidez(dt: float) -> void:
+	if Engine.get_physics_frames() != _cuadro:
+		_cuadro = Engine.get_physics_frames()
+		_cerca.clear()
+		for n: Npc in get_tree().get_nodes_in_group("npcs"):
+			if not n.muerto and n.ko <= 0.0 and n.visible:
+				var k := Vector2i(floori(n.global_position.x), floori(n.global_position.z))
+				if _cerca.has(k):
+					_cerca[k].append(n)
+				else:
+					_cerca[k] = [n]
+	if not quieto:
+		var c := Vector2i(floori(global_position.x), floori(global_position.z))
+		for x in range(-1, 2):
+			for z in range(-1, 2):
+				for o: Npc in _cerca.get(c + Vector2i(x, z), []):
+					if o == self or o.muerto or o.ko > 0.0 or absf(o.global_position.y - global_position.y) > 1.2:
+						continue
+					var dif := (global_position - o.global_position).slide(Vector3.UP)
+					var l := dif.length()
+					if l < HUECO:
+						dif = dif / l if l > .01 else Vector3.RIGHT.rotated(Vector3.UP, get_index())
+						global_position += dif * (HUECO - l) * (1.0 if o.quieto or o.fijo else .5)
+	if _tacto == null:
+		_tacto = PhysicsShapeQueryParameters3D.new()
+		var f := CapsuleShape3D.new()
+		f.radius = CUERPO
+		f.height = 1.5
+		_tacto.shape = f
+		_tacto.collision_mask = 1 | 2 | 8
+	var toca := false
+	for vez in 2:
+		_tacto.transform = Transform3D(Basis(), global_position + Vector3(0, .95, 0))
+		var r := get_world_3d().direct_space_state.get_rest_info(_tacto)
+		if r.is_empty():
+			break
+		var o := instance_from_id(r.collider_id)
+		var n: Vector3 = (r.normal as Vector3).slide(Vector3.UP)
+		if o is Barco or n.length() < .3:      # va a bordo, o lo que toca es el suelo
+			break
+		n = n.normalized()
+		toca = true
+		global_position += n * clampf(CUERPO - (global_position - (r.point as Vector3)).dot(n) + .004, 0.0, .3)
+		if o is Coche and (o as Coche).velocity.length() > 4.5 and (o as Coche).velocity.dot(global_position - (o as Coche).global_position) > 0.0:
+			_atropellado(o)
+			return
+		if vez == 0 and _quiere.dot(n) < -.6 * _quiere.length() and _quiere != Vector3.ZERO:
+			var t := n.cross(Vector3.UP)
+			if _lado == 0.0:
+				_lado = 1.0 if _quiere.dot(t) >= 0.0 else -1.0
+			global_position += t * _lado * _quiere.length() * dt
+			_atasco += dt
+			if _atasco > 2.5:           # por ese lado no hay salida
+				_atasco = 0.0
+				_lado = -_lado
+	if not toca:
+		_atasco = maxf(_atasco - dt, 0.0)
+		if _atasco <= 0.0:
+			_lado = 0.0
+
+
+## Un coche le ha dado sin que le diera tiempo a apartarse.
+func _atropellado(c: Coche) -> void:
+	var v := c.velocity.length()
+	global_position += c.velocity / v * .35
+	if c.conductor:
+		c.rapidez *= .82
+		if not has_meta("rival"):
+			nivel.agresion(self)
+		nivel.suceso("rina", global_position, 16.0, true)
+	Sonido.tocar("choque_leve", -4.0, .75)
+	vida = 0.0
+	_caer(false)
 
 
 ## Los peatones saltan fuera de la trayectoria de los coches.

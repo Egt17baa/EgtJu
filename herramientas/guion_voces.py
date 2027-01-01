@@ -26,9 +26,15 @@ VOCES = {  # personaje -> (identificador, voz de ElevenLabs, voice_id)
     "Estudiante": ("estudiante", "Diego", "QsTDFJEiyr4lxTvPVk8E"),
     "Conductor": ("conductor", "Toribio", "iQXWnPwmu2KxbSS9c8R6"),
     "Anciano": ("anciano", "Alejandro", "BsKnJiNFINLoFHTDzR0f"),
+    "Sole": ("sole", "Estela", "iuYybvSfclFoJ9ab2Im6"),
 }
-ALIAS = {"Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias", "Patrullera": "Médica", "Testigo": "Agente"}
+ALIAS = {"Tendero": "Conductor", "Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias", "Patrullera": "Médica", "Testigo": "Agente"}
 TONO = [  # comienzo de la frase -> indicación
+    ("Tú no vienes", "suspicious"), ("Otra vez tú. Ya", "amused"), ("Cansada. Est", "tired"), ("La policía viene", "bitterly"), ("Nadie había", "softly"), ("A ese lo", "whispers"), ("Desde esta esq", "whispers"),
+    ("Esto no va con", "threatening"), ("¿Y tú qué mir", "drunk, angry"), ("¿Última? ¡V", "drunk, shouting"), ("Me han echado", "sad"), ("Creía que", "breathless"), ("He tragado", "breathless"), ("Me resbal", "embarrassed"),
+    ("¡Me ha pegado", "shocked"), ("¡Ay! ¡Soc", "screaming"), ("¡Pero qué haces", "shocked"), ("¡Mi cara", "in pain"), ("¿A mí? Yo", "angry"), ("Ven aquí", "angry"), ("¿Quieres bron", "angry"), ("Te has equiv", "threatening"),
+    ("Vale, vale. Ya", "breathless"), ("Déjeme en", "crying"), ("¡Para! Me", "panicked"), ("Suficiente", "breathless"), ("Ay, la cab", "groaning"), ("¿Dónde estoy", "confused"), ("Estás enf", "angry"), ("Me acordar", "threatening"),
+    ("¡Que se mat", "shouting"), ("¡Basta ya", "shouting"), ("¡Dale! No", "excited"), ("Se sienta siem", "whispers"),
     ("Buenos días, comp", "warmly"), ("Otro caso anoche", "tired"), ("Ya. Perdona", "sighs"), ("...Vale", "cautiously"),
     ("Te ha visto", "suspicious"), ("Los he llamado yo", "sad"), ("Marcos...", "whispers"), ("Encontré la capucha", "sad"),
     ("Tú sabes a qui", "angry"), ("Y sé que ya no", "sad"), ("Quitadle la placa", "coldly"), ("Díselo", "trembling voice"),
@@ -72,7 +78,7 @@ def pon(q, t):
 
 
 personajes = set(VOCES) | set(ALIAS)
-for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "vecinos", "npc"):
+for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "vecinos", "npc", "interior", "nocturnas"):
     for m in re.finditer(r"\[\s*" + CARA + r",\s*" + CARA + r"\s*\]|UI\.decir\(" + CARA + r",\s*" + CARA, leer(n)):
         q, t = (m[1], m[2]) if m[2] is not None else (m[3], m[4])
         if (q in personajes) and "%" not in t and t != "(...)":
@@ -80,11 +86,22 @@ for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "vecinos", 
 barrios = re.findall(CARA, re.search(r"const BARRIOS := (.*)", leer("ciudad"))[1])
 for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia")):
     pon("Emisora", t)
+for t in ("El Salto.", "Valle del Salto.", "Puente del Estrecho.", "La Marina.", "Paseo del Mar.", "El Faro.", "Parque de la Ribera."):
+    pon("Emisora", t)
+i = leer("interior")
+for t in re.findall(r'UI\.decir\(quien, "([^"]+)"', i) + re.findall(r'"\w+": "([^"]+)"', re.search(r"UI\.decir\(quien, \{(.*?)\}", i, re.S)[1]):
+    pon("Tendera", t)
+    pon("Tendero", t)
+for t in re.findall(CARA, re.search(r'UI\.decir\("Sole", (.*)', leer("nocturnas"))[1]):
+    if t != "hablado":
+        pon("Sole", t)
 for t in re.findall(r'"Emisora", "([^"]*%s[^"]*)"', leer("dia")):
     for b in barrios:
         pon("Emisora", t.replace("%s", b))
 for t in re.findall(r'\n\t\["([^"]+)", \[', leer("dia")):
     pon("Marcos", t)
+pon("", "Despiertas en el hospital. El médico no se explica cómo sigues vivo. Tú tampoco.")
+pon("", "Alguien llama a una ambulancia. Un sanitario te quita la capucha antes de que puedas impedirlo.")
 pon("", "Convences al agente de que era un error de protocolo. No te cree del todo.")
 for t in re.findall(CARA, re.search(r"\[\"Te revuelves.*?\]", leer("noche"))[0]):
     pon("", t)
