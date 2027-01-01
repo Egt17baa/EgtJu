@@ -1333,6 +1333,22 @@ func _tejado() -> void:
 const RESTOS := [Vector3(-420, 0, -150), Vector3(-560, 0, 190), Vector3(-470, 0, 250)]
 
 
+func _vuela(a: Aeronave) -> bool:
+	return a.tipo != "avion" and a.cerrado == "" and a.dano < 1.0 and a.is_in_group("aeronaves") and not a.is_queued_for_deletion()
+
+
+## El helicóptero de la policía; si se ha perdido, la avioneta o el helicóptero que quede más cerca; y si no queda nada, traen otro.
+func _aparato_de_busqueda() -> Aeronave:
+	var otro: Aeronave = null
+	for a: Aeronave in get_tree().get_nodes_in_group("aeronaves"):
+		if _vuela(a):
+			if a.policial:
+				return a
+			if otro == null or a.global_position.distance_squared_to(jugador.global_position) < otro.global_position.distance_squared_to(jugador.global_position):
+				otro = a
+	return otro if otro else _helicoptero_policial()
+
+
 ## Se busca desde el aire una columna de humo en el valle.
 func _busqueda() -> void:
 	var zonas: Array = RESTOS.duplicate()
@@ -1350,10 +1366,7 @@ func _busqueda() -> void:
 	n.fijo = true
 	n.quieto = true
 	n.global_position.y = suelo(n.global_position)
-	var aparato: Aeronave = null
-	for a: Aeronave in get_tree().get_nodes_in_group("aeronaves"):
-		if a.policial:
-			aparato = a
+	var aparato := _aparato_de_busqueda()
 	fijar_objetivo("Ve al aeropuerto y sube a un helicóptero o a una avioneta", aparato)
 	await _radio(Aeropuerto.HELIPUERTOS[0], "Una avioneta ha dejado de contestar sobre el valle. Necesitamos ojos en el aire. Busca humo.")
 	var i := 0
@@ -1361,9 +1374,8 @@ func _busqueda() -> void:
 		await tick
 		var a := jugador.coche as Aeronave
 		if a == null or a.tipo == "avion":
-			fijar_objetivo("Sube a un helicóptero o a una avioneta", aparato if is_instance_valid(aparato) else Aeropuerto.HELIPUERTOS[0])
-			while not jugador.coche is Aeronave or Juego.bloqueado:
-				await tick
+			if not is_instance_valid(objetivo) or not objetivo is Aeronave or not _vuela(objetivo):
+				fijar_objetivo("Sube a un helicóptero o a una avioneta", _aparato_de_busqueda())
 			continue
 		var z: Vector3 = zonas[i]
 		if not objetivo is Vector3 or objetivo.distance_to(z) > 1.0:

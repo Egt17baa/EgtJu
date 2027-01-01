@@ -40,6 +40,15 @@ static func disponible(n: Npc) -> bool:
 	return (not n.nivel.noche or n.fijo and Cerebro.lista()) and n.ko <= 0.0 and not n.pelea and not n.muerto and not n.huye and n.mente != null and n.mente.que not in ["escapar", "llamar", "cruzar"] and (en_pruebas or not UI.automatico)
 
 
+## La primera vez que hablas con alguien cuenta, y el barrio se fía más; o menos, si antes lo has empujado.
+static func _contar(m: Mente, aqui: String) -> void:
+	if not m.recuerdo.get("hablado"):
+		m.recuerdo["hablado"] = true
+		cuenta += 1
+		Juego.fiarse(aqui, -1 if m.recuerdo.get("empujado") else 1)
+	m.recuerdo.erase("empujado")
+
+
 static func hablar(n: Npc) -> void:
 	var m := n.mente
 	var k := (0 if n.figura.mujer else 2) + n.voz   # se guarda: quien habla puede irse a mitad de frase
@@ -53,13 +62,7 @@ static func hablar(n: Npc) -> void:
 	if n.nivel.noche:      # de noche no hablas como policía
 		await charla_libre(n)
 		return
-	if Cerebro.lista():
-		if not m.recuerdo.get("hablado"):
-			m.recuerdo["hablado"] = true
-			cuenta += 1
-			Juego.fiarse(aqui, -1 if m.recuerdo.get("empujado") else 1)
-		await charla_libre(n)
-		m.recuerdo.erase("empujado")
+	if Cerebro.lista() and await charla_libre(n) or not is_instance_valid(n):
 		return
 	if m.recuerdo.get("empujado"):
 		m.recuerdo.erase("empujado")
@@ -67,22 +70,19 @@ static func hablar(n: Npc) -> void:
 		await UI.conversar([suya(k, MOLESTO)])
 		return
 	await UI.conversar([suya(k, OTRA_VEZ if m.recuerdo.get("hablado") else HOLA)])
-	if not m.recuerdo.get("hablado"):
-		m.recuerdo["hablado"] = true
-		cuenta += 1
-		Juego.fiarse(aqui, 1)
+	_contar(m, aqui)
 	while is_instance_valid(n):
 		var ops: Array = TEMAS.filter(func(x: String) -> bool: return not m.recuerdo.has(x))
 		var graba := aqui == Juego.ultimo_barrio and not m.recuerdo.has("graba") and ("testigos" in Juego.pistas or "camaras" in Juego.pistas)
 		if graba:
 			ops.push_front("¿Grabó algo la otra noche?")
-		if Cerebro.hay_motor() and not Cerebro.lista() and Cerebro.descargando == "" and not UI.automatico:
+		if Cerebro.hay_motor() and not Cerebro.tiene("completa") and not Cerebro.fallo and Cerebro.descargando == "" and not UI.automatico:
 			ops.insert(ops.size() - 1, IA)
 		var q: String = ops[await UI.elegir("Hablar", ops, "Confianza en %s: %s" % [aqui, Juego.animo(aqui)])]
 		if not is_instance_valid(n) or q == TEMAS[-1]:
 			return
 		if q == IA:
-			if await UI.elegir("Vecinos con inteligencia artificial", ["Descargar ahora (2,6 GB, mejor con wifi)", "Ahora no"], "Gemma 4 E2B, de Google, con licencia Apache 2.0. Se descarga una vez y después funciona dentro del aparato, sin conexión: lo que escribas no sale de él.") == 0:
+			if await UI.elegir("Vecinos con inteligencia artificial", ["Descargar ahora (2,6 GB, mejor con wifi)", "Ahora no"], "Gemma 4 E2B, de Google, con licencia Apache 2.0. Se descarga una vez y después funciona dentro del aparato, sin conexión: lo que escribas no sale de él." + Ajustes.aviso_memoria("\n")) == 0:
 				Cerebro.descargar_jugando()
 			return
 		m.recuerdo[q] = true
@@ -172,7 +172,8 @@ static func _ideas(n: Npc, suyas: Array, aqui: String) -> Array:
 
 
 ## Conversación abierta con la IA del aparato: escribes lo que quieras y te contesta a su manera.
-static func charla_libre(n: Npc, extra := "") -> void:
+## Devuelve si la IA ha podido ponerse a ello; si no, quien llama sigue con las frases escritas.
+static func charla_libre(n: Npc, extra := "") -> bool:
 	var f := Cerebro.ficha(n)
 	var quien: String = n.nombre if n.nombre != "" else f.nombre
 	var aqui := Ciudad.barrio(n.global_position)
@@ -180,33 +181,35 @@ static func charla_libre(n: Npc, extra := "") -> void:
 	UI.vivo(quien, "")
 	var lista := await Cerebro.presentar(n, extra)
 	if Cerebro.charla != mia:      # lo dejó a medias o ya está en otro sitio
-		return
+		return true
 	if not lista:
 		UI.callar_vivo()
 		UI.aviso("No se ha podido cargar la IA. Seguirán con sus frases de siempre.", true)
-		return
+		return false
 	# saluda ella: ni la primera frase está escrita
 	var r: Array = await Cerebro.preguntar("Buenas. ¿Tiene un momento?", func(x: String) -> void: UI.vivo(quien, x))
 	if Cerebro.charla != mia:
-		return
+		return true
 	UI.callar_vivo()
+	if is_instance_valid(n) and not n.nivel.noche:
+		_contar(n.mente, aqui)
 	var dicho: String = r[0]
 	var ideas := _ideas(n, r[2], aqui) if is_instance_valid(n) else []
 	var subio := false
 	for turno in 12:
 		if not is_instance_valid(n) or n.muerto:
-			return
+			return true
 		var t := await UI.preguntar(quien, dicho if dicho != "" else "%s, %d años. Le has parado en la calle." % [(f.oficio as String).capitalize() if extra == "" else "Te mira de arriba abajo", f.edad], ideas)
 		if t == "" or not is_instance_valid(n) or Cerebro.charla != mia:
-			return
+			return true
 		UI.vivo(quien, "")
 		var nota := _saber(n, t, aqui)
 		r = await Cerebro.preguntar(t if nota == "" else "%s\n(Contéstale contando esto, que es verdad: %s)" % [t, nota], func(x: String) -> void: UI.vivo(quien, x))
 		if Cerebro.charla != mia:
-			return
+			return true
 		UI.callar_vivo()
 		if not is_instance_valid(n):
-			return
+			return true
 		ideas = _ideas(n, r[2], aqui)
 		dicho = r[0] if r[0] != "" else "(No contesta.)"
 		n.figura.mirada = 0.0
@@ -221,7 +224,7 @@ static func charla_libre(n: Npc, extra := "") -> void:
 					Juego.fiarse(aqui, -1)
 					await UI.decir(quien, dicho, [])
 					UI.aviso("Se da la vuelta y se va.", true)
-					return
+					return true
 			"miedo", "pelea":
 				await UI.decir(quien, dicho, [])
 				if is_instance_valid(n):
@@ -229,4 +232,5 @@ static func charla_libre(n: Npc, extra := "") -> void:
 						n.retar()
 					elif not n.fijo:
 						n.mente.percibe("raro" if n.nivel.noche else "alboroto", n.nivel.jugador.global_position)
-				return
+				return true
+	return true

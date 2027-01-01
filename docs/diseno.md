@@ -156,7 +156,8 @@ Funciona sin conexión y no envía datos.
 ## Los dos finales
 
 Cómo te atrapan cambia la escena de la detención, no el final: **al escapar de prisión eliges entre dos carreteras**, la ciudad (final malo) o lejos de todo (final bueno).
-Al terminar uno se ofrece el otro, y desde «Finales», en el menú principal, se vuelve a jugar cualquiera de los dos.
+Al terminar uno se ofrece el otro, y desde «Finales», en el menú principal, se juega cualquiera de los dos en cualquier momento.
+Ese repaso empieza de cero y no guarda nada salvo que el final se ha visto: la partida guardada, si la hay, queda como estaba.
 
 **La traición.** Gastas las 3 vidas. Marcos encontró tu capucha y es él quien llama a la policía.
 

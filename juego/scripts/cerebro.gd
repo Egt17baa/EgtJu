@@ -28,6 +28,7 @@ var _reloj := 0.0
 var charla := 0                 ## Cambia al abrir o dejar una conversación: lo que llegue de la anterior se ignora.
 var _peticion: HTTPRequest
 var _cargando := false
+var fallo := false              ## El modelo está en el disco pero no se ha podido cargar: no se insiste hasta reiniciar o reactivarlo en Ajustes.
 
 
 func _ready() -> void:
@@ -75,7 +76,7 @@ func elegido() -> String:
 
 ## ¿Pueden hablar libremente los vecinos?
 func lista() -> bool:
-	return hay_motor() and elegido() != ""
+	return hay_motor() and not fallo and elegido() != ""
 
 
 func _pedir(url: String, cabeceras: PackedStringArray, destino := "", sin_seguir := false) -> Array:
@@ -210,6 +211,7 @@ func _descargar(clave: String) -> String:
 	if DirAccess.rename_absolute(parcial, archivo(clave)) != OK:
 		return "No se pudo guardar el archivo."
 	Juego.guardar_ajuste("ia", clave)
+	fallo = false
 	return ""
 
 
@@ -232,6 +234,7 @@ func _medida(r: String) -> int:
 
 func borrar(clave: String) -> void:
 	descansar()
+	fallo = false
 	for x: String in [archivo(clave), archivo(clave) + ".parcial", archivo(clave) + ".trozo"]:
 		if FileAccess.file_exists(x):
 			DirAccess.remove_absolute(x)
@@ -286,7 +289,8 @@ func preparar() -> bool:
 	_modelo = await ClassDB.class_call_static("NobodyWhoModel", "create", r, {"use_gpu": false})
 	_cargando = false
 	_usado = cual
-	return _modelo != null
+	fallo = _modelo == null
+	return not fallo
 
 
 const OFICIOS := ["camarera", "pescadero", "profesora", "taxista", "enfermera", "jubilado", "estudiante de Derecho", "albañil", "librera", "repartidor", "abogada", "músico callejero"]

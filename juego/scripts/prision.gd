@@ -193,9 +193,7 @@ func _fuga() -> void:
 	await tick
 	_vigilancia()
 	if zona == 0:
-		await UI.conversar([
-			["", "Módulo de alta seguridad. Dicen que nadie ha salido de aquí andando."],
-			["Tú", "(%s)" % ("Cuatro nombres. No pienso morirme antes que ellos." if Juego.ruta == "malo" else "No quiero vengarme de nadie. Solo quiero que se callen las voces. Y aquí dentro gritan.")]])
+		await UI.decir("", "Módulo de alta seguridad. Dicen que nadie ha salido de aquí andando.")
 		var c := poner_punto(Punto.crear("Forzar la cerradura de la celda", 2.2, 4.5).en_pared("ganzua", Vector3(-32.5, 0, 24.5), Vector3(-1, 0, 0)), Vector3(-32.6, 0, 24.5))
 		c.ilegal = true
 		_verja_celda()

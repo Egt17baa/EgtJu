@@ -250,6 +250,8 @@ func _en_la_azotea() -> void:
 		r.append(base * p)
 	objetivo_npc = Npc.crear(self, "traje", r[0], 319)
 	objetivo_npc.fijo = true
+	objetivo_npc.base = base
+	objetivo_npc.recinto = Rect2(-6.6, -6.6, 13.2, 13.2)      # por dentro del pretil
 	objetivo_npc.set_meta("rival", true)
 	objetivo_npc.ruta = r
 	objetivo_npc.i_ruta = 1
@@ -287,6 +289,7 @@ func _empujar(q: Punto, e: Punto, hacia: Vector3) -> void:
 	resuelto = true
 	var n := objetivo_npc
 	n.morir()
+	n.remove_from_group("cadaveres")      # parece un accidente: nadie lo «encuentra»
 	Juego.victimas.append(i_exp)
 	Juego.ultimo_barrio = barrio(jugador.global_position)
 	Sonido.tocar("golpe")
@@ -371,6 +374,8 @@ func _en_el_yate() -> void:
 	objetivo_npc.vigilar(6.0, .7, .8)
 	var g := Npc.crear(self, "traje", b.global_transform * Vector3(-1.2, 1.0, 5.4), 552)
 	g.fijo = true
+	g.base = b.global_transform
+	g.recinto = Rect2(-1.8, 4.0, 3.6, 2.9)
 	g.vigilar(20.0, .5, .7)
 	g.rotation.y = b.rotation.y + PI
 	_barrer(g, b.rotation.y + PI)

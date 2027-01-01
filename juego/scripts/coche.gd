@@ -604,8 +604,9 @@ func _destrozarse(agua: bool) -> void:
 		_bola_de_fuego()
 	_esquirlas(global_position + Vector3.UP * .6, 20.0)
 	set_physics_process(false)
-	var w := create_tween()
+	var w: Tween = null
 	if agua:
+		w = create_tween()
 		w.tween_property(self, "position:y", -4.5, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if j:
 		Juego.bloqueado = true
@@ -613,7 +614,8 @@ func _destrozarse(agua: bool) -> void:
 	await get_tree().create_timer(2.2).timeout
 	if not is_inside_tree() or not is_instance_valid(nivel):
 		return
-	w.kill()
+	if w:
+		w.kill()
 	if j and is_instance_valid(j):
 		j.abandonar()
 		j.velocity = Vector3.ZERO

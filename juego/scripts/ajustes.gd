@@ -57,14 +57,20 @@ static func _ia_botones(caja: VBoxContainer, mensaje := "") -> void:
 		if mensaje == "":
 			estado.text = "Descargando… sigue aunque cierres este menú."
 		_boton(caja, "Pausar la descarga", func() -> void: Cerebro.pausar())
+		_ia_espera(caja)
 		return
 	for k: String in Cerebro.MODELOS:
 		var m: Dictionary = Cerebro.MODELOS[k]
 		if Cerebro.tiene(k):
 			if Cerebro.elegido() == k:
 				if mensaje == "":
-					estado.text = "Activa: %s." % m.nombre
+					estado.text = "%s está descargada, pero no se ha podido cargar: puede faltar memoria o estar dañado el archivo. Los vecinos usan sus frases de siempre." % m.nombre if Cerebro.fallo else "Activa: %s." % m.nombre
+				if Cerebro.fallo:
+					_boton(caja, "Volver a intentarlo", func() -> void:
+						Cerebro.fallo = false
+						_ia_botones(caja, "Se volverá a cargar la próxima vez que hables con alguien."))
 				_boton(caja, "Desactivar", func() -> void:
+					Cerebro.fallo = false
 					Juego.guardar_ajuste("ia", "")
 					Cerebro.descansar()
 					_ia_botones(caja))
@@ -76,17 +82,22 @@ static func _ia_botones(caja: VBoxContainer, mensaje := "") -> void:
 				Cerebro.borrar(k)
 				_ia_botones(caja))
 		else:
-			var ram: int = OS.get_memory_info().physical
-			if mensaje == "" and ram > 0 and ram < 7000000000:
-				estado.text = "Este aparato tiene %.0f GB de memoria. La IA necesita unos 3 libres: puede cerrarse el juego." % (ram / 1e9)
+			if mensaje == "":
+				estado.text = aviso_memoria()
 			_boton(caja, "Descargar %s, %.1f GB" % [m.nombre, m.bytes / 1e9], func() -> void:
 				Cerebro.descargar(k)
-				_ia_botones(caja)
-				_ia_espera(caja, k))
+				_ia_botones(caja))
 
 
-static func _ia_espera(caja: VBoxContainer, _k: String) -> void:
-	while Cerebro.descargando != "":
+## Vacío si al aparato le sobra memoria para la IA.
+static func aviso_memoria(antes := "") -> String:
+	var ram: int = OS.get_memory_info().physical
+	return antes + "Este aparato tiene %.0f GB de memoria. La IA necesita unos 3 libres: puede cerrarse el juego." % (ram / 1e9) if ram > 0 and ram < 7000000000 else ""
+
+
+## Rehace los botones cuando la descarga se pausa o termina, la haya empezado este panel u otro.
+static func _ia_espera(caja: VBoxContainer) -> void:
+	while Cerebro.descargando != "" and is_instance_valid(caja):
 		await Cerebro.get_tree().process_frame
 	if is_instance_valid(caja):
 		_ia_botones(caja, Cerebro.ultimo if Cerebro.ultimo != "" else "Lista. Habla con cualquiera por la calle: te contesta la IA.")

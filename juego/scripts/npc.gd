@@ -33,6 +33,8 @@ var mente: Mente               ## Solo los peatones.
 var policial := false
 var solo_cerca := false         ## Paseante del campo o la playa: lejos del jugador no gasta nada.
 var fijo := false               ## Está en un interior o a bordo: no se asienta en la calle.
+var recinto := Rect2()          ## Si está fijo y tiene uno (x, z vistos desde [member base]), no sale de él.
+var base := Transform3D()
 var vida := 1.0
 var ko := 0.0                  ## Segundos que le quedan en el suelo.
 var pelea := false
@@ -438,8 +440,11 @@ func _physics_process(dt: float) -> void:
 				mente.esquina()
 	_separarse(jug, d)
 	if fijo:
-		if pelea:
+		if pelea or investiga != Vector3.INF:
 			_solidez(dt)
+		if recinto.has_area():
+			var l := base.affine_inverse() * global_position
+			global_position = base * Vector3(clampf(l.x, recinto.position.x, recinto.end.x), l.y, clampf(l.z, recinto.position.y, recinto.end.y))
 	else:
 		if d < 45.0:
 			_solidez(dt)
@@ -519,6 +524,9 @@ func _mirar(dt: float, jug: Jugador, d: float) -> void:
 
 
 func _ir_a(destino: Vector3, v: float, dt: float, cada: float) -> void:
+	if fijo:      # la rejilla es la de las calles: en una azotea o a bordo no sirve
+		_hacia(destino, v, dt)
+		return
 	recalcular -= dt
 	if recalcular <= 0.0:
 		recalcular = cada

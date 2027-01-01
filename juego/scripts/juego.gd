@@ -45,6 +45,7 @@ var mover := Vector2.ZERO      ## Joystick táctil.
 var girar := Vector2.ZERO      ## Arrastre de cámara acumulado.
 var sensibilidad := 1.0
 var persistir := true
+var repaso := false            ## Se está jugando un final suelto: no se guarda nada. Se apaga en la portada, al continuar y al empezar otra.
 
 
 func _ready() -> void:
@@ -82,6 +83,7 @@ func _preparar_raton() -> void:
 
 
 func nueva() -> void:
+	repaso = false
 	_de_cero()
 	ir("dia")
 
@@ -218,7 +220,7 @@ func _preparar_error() -> void:
 
 
 func guardar() -> void:
-	if not persistir:
+	if not persistir or repaso:
 		return
 	# se escribe aparte y se renombra: si Android mata la app a medias, queda la copia anterior
 	var f := FileAccess.open(ARCHIVO + ".tmp", FileAccess.WRITE)
@@ -240,7 +242,7 @@ func terminar() -> void:
 	if persistir:
 		if not final_visto(visto):
 			guardar_ajuste("final_" + visto, true)
-		if FileAccess.file_exists(ARCHIVO):
+		if not repaso and FileAccess.file_exists(ARCHIVO):
 			DirAccess.remove_absolute(ARCHIVO)
 	var otro := "bueno" if visto == "malo" else "malo"
 	if not final_visto(otro):
@@ -255,15 +257,11 @@ func final_visto(que: String) -> bool:
 	return persistir and ajuste("final_" + que, false) == true
 
 
-## Se puede volver a la decisión tras haberla tomado, si no hay otra partida a medias.
-func puede_decidir() -> bool:
-	var d := _leer()
-	return d.fase in ["venganza", "fin_malo", "granja"] if not d.is_empty() else final_visto("malo") or final_visto("bueno")
-
-
+## Juega un final suelto: sea cual sea la partida guardada, ni la carga ni la toca.
 func ir_a_final(que: String) -> void:
-	if fase == "titulo" and not continuar_datos():
+	if fase == "titulo":
 		_de_cero()
+	repaso = true
 	ruta = que
 	traidores_muertos = 0
 	ir(FINALES[que])
@@ -372,6 +370,7 @@ func continuar_datos() -> bool:
 			if str(x) in Barco.TIPOS and str(x) not in barcos:
 				barcos.append(str(x))
 	fase_guardada = d.fase
+	repaso = false
 	return true
 
 
@@ -386,4 +385,5 @@ func guardar_ajuste(nombre: String, valor: Variant) -> void:
 	var c := ConfigFile.new()
 	c.load(AJUSTES)
 	c.set_value("juego", nombre, valor)
-	c.save(AJUSTES)
+	if c.save(AJUSTES + ".tmp") == OK:      # como la partida: se escribe aparte y se renombra
+		DirAccess.rename_absolute(AJUSTES + ".tmp", AJUSTES)

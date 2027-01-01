@@ -1025,13 +1025,6 @@
    "locucion": "Al otro lado de la valla solo hay oscuridad y once kilómetros hasta la ciudad."
   },
   {
-   "id": "a20aa84084",
-   "personaje": "Tú",
-   "voz": "tu",
-   "texto": "(Rivas. Duarte. Salcedo. Marcos.)",
-   "locucion": "[quietly, thinking to himself] Rivas. Duarte. Salcedo. Marcos."
-  },
-  {
    "id": "a35572bc9b",
    "personaje": "",
    "voz": "narrador",
@@ -1039,11 +1032,11 @@
    "locucion": "Corres hasta que dejas de oír los perros. Delante, dos carreteras: una vuelve a la ciudad."
   },
   {
-   "id": "f9e4a55fec",
+   "id": "a20aa84084",
    "personaje": "Tú",
    "voz": "tu",
-   "texto": "(La otra no lleva a ninguna parte. Perfecto.)",
-   "locucion": "[quietly, thinking to himself] La otra no lleva a ninguna parte. Perfecto."
+   "texto": "(Rivas. Duarte. Salcedo. Marcos.)",
+   "locucion": "[quietly, thinking to himself] Rivas. Duarte. Salcedo. Marcos."
   },
   {
    "id": "000323bca2",
@@ -3076,18 +3069,11 @@
    "locucion": "[mocking] Otra vez tú. ¿No te cansas?"
   },
   {
-   "id": "fa4ef9b061",
+   "id": "f9e4a55fec",
    "personaje": "Tú",
    "voz": "tu",
-   "texto": "(Cuatro nombres. No pienso morirme antes que ellos.)",
-   "locucion": "[quietly, thinking to himself] Cuatro nombres. No pienso morirme antes que ellos."
-  },
-  {
-   "id": "f26116e08e",
-   "personaje": "Tú",
-   "voz": "tu",
-   "texto": "(No quiero vengarme de nadie. Solo quiero que se callen las voces. Y aquí dentro gritan.)",
-   "locucion": "[quietly, thinking to himself] No quiero vengarme de nadie. Solo quiero que se callen las voces. Y aquí dentro gritan."
+   "texto": "(La otra no lleva a ninguna parte. Perfecto.)",
+   "locucion": "[quietly, thinking to himself] La otra no lleva a ninguna parte. Perfecto."
   },
   {
    "id": "c9918d43da",

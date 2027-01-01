@@ -289,6 +289,7 @@ func decir(quien: String, texto: String, voz: Array = [texto]) -> void:
 	lb_texto.text = texto
 	lb_texto.visible_ratio = 0.0
 	await seguir
+	_dicho_en = Time.get_ticks_msec()
 	Sonido.callar()
 	panel.visible = false
 	en_dialogo = false
@@ -296,6 +297,7 @@ func decir(quien: String, texto: String, voz: Array = [texto]) -> void:
 
 
 var _golpe := 0.0
+var _dicho_en := -9999          ## Milisegundos en que se cerró el último diálogo.
 
 
 ## Golpe recibido: la imagen da un tirón.
@@ -433,6 +435,13 @@ func elegir(titulo: String, opciones: Array, detalle := "") -> int:
 	# Se responde cuando el botón ya ha acabado con la pulsación: lo que sigue suele abrir otro menú y destruir
 	# estos botones, y destruir uno que aún está emitiendo «pressed» cierra el juego en la versión final.
 	var pulsado := [false]
+	# justo después de un diálogo, la pulsación de más que iba a pasarlo no elige: se espera medio segundo
+	if Time.get_ticks_msec() - _dicho_en < 500:
+		pulsado[0] = true
+		menu_caja.modulate.a = .45
+		get_tree().create_timer(.5).timeout.connect(func() -> void:
+			pulsado[0] = false
+			menu_caja.modulate.a = 1.0)
 	for i in opciones.size():
 		var b := Button.new()
 		b.text = opciones[i]
@@ -456,11 +465,21 @@ func elegir(titulo: String, opciones: Array, detalle := "") -> int:
 	return r
 
 
+var _subir_en := -1             ## Cuadro de física en que Espacio (o su botón del mando) pasó un diálogo.
+
+
+## Esa pulsación ya se ha gastado en el diálogo: ni salta ni hace subir al helicóptero hasta soltarla.
+func subir_gastado() -> bool:
+	return _subir_en >= 0
+
+
 func _input(e: InputEvent) -> void:
 	if en_dialogo and pausa == null:
 		var si: bool = e.is_action_pressed("accion") or e.is_action_pressed("ui_accept") or (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and e.device != InputEvent.DEVICE_ID_EMULATION)
 		if si:
 			get_viewport().set_input_as_handled()
+			if e.is_action("subir"):
+				_subir_en = Engine.get_physics_frames()
 			if lb_texto.visible_ratio < 1.0:
 				lb_texto.visible_ratio = 1.0
 			else:
@@ -647,6 +666,8 @@ func alternar_pausa() -> void:
 
 
 func _process(dt: float) -> void:
+	if _subir_en >= 0 and Engine.get_physics_frames() > _subir_en and not Input.is_action_pressed("subir"):
+		_subir_en = -1
 	if en_dialogo:
 		lb_texto.visible_ratio = minf(1.0, lb_texto.visible_ratio + dt * 55.0 / maxf(lb_texto.text.length(), 1.0))
 	var jugando := hud.visible and not en_dialogo and not en_menu and pausa == null

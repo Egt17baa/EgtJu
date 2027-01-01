@@ -802,6 +802,21 @@ func _helicoptero() -> void:
 	var y := a.global_position.y
 	await esperar(3.0)
 	comprobar(absf(a.global_position.y - y) < 6.0 and absf(a.rapidez) < .5, "se queda quieto en el aire")
+	# cerrar un diálogo con Espacio en vuelo no lo hace subir mientras no se suelte y se vuelva a pulsar
+	UI.automatico = false
+	UI.decir("", "Prueba.", [])
+	await esperar(1.0)
+	y = a.global_position.y
+	espacio(true)
+	await esperar(1.5)
+	comprobar(not UI.en_dialogo and absf(a.global_position.y - y) < 1.0, "el Espacio que cierra un diálogo no lo sube (%.1f m)" % (a.global_position.y - y))
+	espacio(false)
+	await esperar(.2)
+	espacio(true)
+	await esperar(1.5)
+	espacio(false)
+	comprobar(a.global_position.y - y > 3.0, "y al volver a pulsarlo, sí (%.1f m)" % (a.global_position.y - y))
+	UI.automatico = true
 	# azotea
 	var d: Dictionary = {}
 	for p: Dictionary in n.puertas:
@@ -1298,13 +1313,19 @@ func _despenado() -> void:
 	comprobar(j.coche == null and not Juego.bloqueado and absf(j.global_position.y) < .3 and j.figura.visible, "vuelves a empezar junto a la comisaría %s" % j.global_position)
 	comprobar(Juego.dinero < dinero, "y pagas la factura (%d €)" % (dinero - Juego.dinero))
 	comprobar(c.dano == 0.0 and not c.cae and c.global_position.distance_to(j.global_position) < 70.0 and c.ruedas[0].visible, "con un coche nuevo esperando")
+	# los aparcados delante y detrás cambian con el azar: se apartan para medir solo si este coche anda
+	for o: Coche in get_tree().get_nodes_in_group("coches"):
+		if o != c and o.global_position.distance_to(c.global_position) < 20.0:
+			o.global_position.y = -60.0
+			o.set_physics_process(false)
 	j.trasladar(c.global_position + c.global_basis.x * 2.0)
 	await esperar(.1)
 	j._subir_cercano()
+	var sale := c.global_position
 	Juego.mover = Vector2(0, -1)
 	await esperar(1.0)
 	Juego.mover = Vector2.ZERO
-	comprobar(j.coche == c and c.rapidez > 2.0, "que se conduce")
+	comprobar(j.coche == c and c.rapidez > 2.0 and c.global_position.distance_to(sale) > 2.0, "que se conduce (%.1f m/s, %.1f m)" % [c.rapidez, c.global_position.distance_to(sale)])
 	j.coche.rapidez = 0.0
 	j.bajar()
 	# a pie y corriendo, también
@@ -1379,6 +1400,32 @@ func _salto() -> void:
 		await get_tree().physics_frame
 	p = i.to_local(j.global_position) - Vector3(-1, 0, -.65)
 	comprobar(p.dot(lado) > .4, "trotando la salta solo (%.2f)" % p.dot(lado))
+	# cerrar un diálogo con Espacio no hace saltar, aunque se mantenga; al soltar y volver a pulsar, sí
+	j.trasladar(i.to_global(Vector3(-1, 0, 5.5)), i.position.y)
+	Juego.mover = Vector2.ZERO
+	await esperar(1.0)
+	UI.automatico = false
+	for k in 2:
+		UI.decir("", "Prueba.", [])
+		await esperar(1.0)
+		espacio(true)
+		if k == 0:
+			espacio(false)      # pulsación más corta que un fotograma
+		alto = 0.0
+		for q in 40:
+			await get_tree().physics_frame
+			alto = maxf(alto, j.salto)
+		comprobar(not UI.en_dialogo and alto == 0.0, "cerrar el diálogo con Espacio no salta (%s)" % ["toque", "mantenido"][k])
+	espacio(false)
+	await esperar(.2)
+	espacio(true)
+	for q in 10:
+		await get_tree().physics_frame
+		alto = maxf(alto, j.salto)
+	espacio(false)
+	comprobar(alto > 0.0, "y después Espacio vuelve a saltar")
+	UI.automatico = true
+	await esperar(1.0)
 	# la máquina de 1,8 m no se salta
 	j.trasladar(i.to_global(Vector3(5.2, 0, 2)), i.position.y)
 	Input.action_press("subir")
@@ -1389,6 +1436,15 @@ func _salto() -> void:
 	p = i.to_local(j.global_position)
 	comprobar(p.x > 4.2, "lo alto no se atraviesa (%.2f)" % p.x)
 	Juego.mover = Vector2.ZERO
+
+
+func espacio(baja: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = KEY_SPACE
+	e.physical_keycode = KEY_SPACE
+	e.pressed = baja
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
 
 
 func _hacia_local(i: Node3D, d: Vector3) -> void:
@@ -1497,15 +1553,36 @@ func _busqueda() -> void:
 	await esperar(1.0)
 	var a := n.objetivo as Aeronave
 	comprobar(a != null, "señala un aparato")
+	# sin nada que vuele en todo el aeropuerto, traen otro helicóptero
+	for x: Aeronave in get_tree().get_nodes_in_group("aeronaves"):
+		if x.tipo != "avion":
+			x._estrellarse()
+	await esperar(8.0)
+	a = n.objetivo as Aeronave if is_instance_valid(n.objetivo) else null
+	comprobar(a != null and a.tipo == "helicoptero" and a.is_in_group("aeronaves") and a.dano == 0.0, "si se pierden todos, hay otro esperando")
+	if a == null:
+		return
+	# de una zona a la siguiente se puede pasar sin querer por la tercera: se apunta cada una según la señalan
+	var zonas := {}
+	var apuntar := func() -> void:
+		if n.objetivo_texto.begins_with("Sobrevuela") and n.objetivo is Vector3:
+			var lejos := Vector2(a.global_position.x - n.objetivo.x, a.global_position.z - n.objetivo.z).length()
+			zonas[n.objetivo] = minf(zonas.get(n.objetivo, INF), lejos)
+	get_tree().physics_frame.connect(apuntar)
 	await montar(a)
 	mando(1)
 	await esperar(8.0)
 	mando(0)
 	for k in 3:
 		await esperar(.3)
+		if not n.objetivo_texto.begins_with("Sobrevuela"):
+			break
 		var z: Vector3 = n.objetivo
-		comprobar(z.x < -258.0, "zona %d en el valle" % (k + 1))
 		await pilotar(a, Vector3(z.x, 0, z.z), 70.0, 90.0, 20.0)
+	get_tree().physics_frame.disconnect(apuntar)
+	comprobar(zonas.size() == 3, "señala tres zonas distintas (%d)" % zonas.size())
+	for z: Vector3 in zonas:
+		comprobar(z.x < -258.0 and zonas[z] < 80.0, "zona %s en el valle y sobrevolada (a %.0f m)" % [z, zonas[z]])
 	comprobar(n.objetivo_texto.begins_with("Vuelve"), "encuentra la avioneta (%s)" % n.objetivo_texto)
 	await pilotar(a, Vector3(205, 0, 320), 80.0, 120.0, 6.0)
 	await bajar_del_todo(a)
@@ -1526,6 +1603,21 @@ func _empujon() -> void:
 	await esperar(10.0)
 	comprobar(o.global_position.distance_to(p0) > 2.0 and absf(o.global_position.y - p0.y) < .1, "pasea por el borde")
 	o.alcance = .1
+	# algo que mirar en la calle, a cada lado: va hacia allí, pero no atraviesa el pretil
+	var i := n.dentro as Interior
+	var peor := 0.0
+	var corre := 0.0
+	for v: Vector3 in [Vector3(20, 0, 0), Vector3(0, 0, 20), Vector3(-20, 0, 3), Vector3(3, 0, -20)]:
+		o.investigar(i.to_global(v))
+		var antes := o.global_position
+		for k in 360:
+			await get_tree().physics_frame
+			var l := i.to_local(o.global_position)
+			peor = maxf(peor, maxf(absf(l.x), absf(l.z)))
+		corre = maxf(corre, o.global_position.distance_to(antes))
+		o.investiga = Vector3.INF
+		o.espera = 0.0
+	comprobar(peor < 6.9 and corre > 2.0, "al sospechar se mueve %.1f m y no sale de la azotea (%.2f; pretil a 7)" % [corre, peor])
 	var q: Punto = null
 	for k in 120:
 		j.trasladar(o.global_position - o.frente() * 1.0, j.piso)
@@ -1539,6 +1631,15 @@ func _empujon() -> void:
 		await esperar(3.5)
 		comprobar(noche.resuelto and o.global_position.y < .5, "cae a la calle (%.1f m)" % o.global_position.y)
 		comprobar(noche.i_exp in Juego.victimas, "cuenta como objetivo")
+		Juego.pistas.erase("cuerpo")
+		for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+			if v.policial:
+				v.global_position = o.global_position + Vector3(0, -o.global_position.y, 3)
+				v.rotation = Vector3.ZERO
+				v.quieto = true
+				break
+		await esperar(1.5)
+		comprobar(not noche.hallado and "cuerpo" not in Juego.pistas, "una patrulla al lado no lo toma por un crimen")
 
 
 func _arena() -> void:

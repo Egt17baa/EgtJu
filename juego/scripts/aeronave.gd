@@ -281,7 +281,7 @@ func _volar(dt: float) -> void:
 	var e := conductor.entrada()
 	var gas := -e.y
 	var giro := -e.x
-	var sube := Input.get_action_strength("subir") - Input.get_action_strength("descender")
+	var sube := (0.0 if UI.subir_gastado() else Input.get_action_strength("subir")) - Input.get_action_strength("descender")
 	var punta := maxima * (1.0 - .35 * dano)
 	if tipo == "helicoptero":
 		_helicoptero(dt, gas, giro, sube, d, punta)

@@ -62,6 +62,9 @@ func _ready() -> void:
 	Juego.habitos = {"puerto": 2, "obra": 1}
 	_comprobar("la policía ve la costumbre", Juego.costumbre() == "puerto")
 
+	if Cerebro.hay_motor():
+		await _ia_rota(n)
+
 	print("— Cuerpos y muebles")
 	v.mente.olvidar()
 	v.mente.recuerdo.clear()
@@ -130,6 +133,63 @@ func _ready() -> void:
 	_comprobar("el tráfico no se queda atascado", parados <= n.trafico.size() / 5, "%d de %d casi quietos en 30 s" % [parados, n.trafico.size()])
 	print("RESULTADO vecinos ", "OK" if mal == 0 else "FALLO")
 	get_tree().quit(mal)
+
+
+func _botones(v: Node) -> Array:
+	return v.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return not b.is_queued_for_deletion()).map(func(b: Button) -> String: return b.text)
+
+
+## Un modelo que está en el disco pero no carga: se sigue hablando, y Ajustes deja reintentar o borrar.
+func _ia_rota(n: Ciudad) -> void:
+	print("— IA que no carga")
+	var ruta := "user://falso.gguf"
+	var g := FileAccess.open(ruta, FileAccess.WRITE)
+	g.store_string("esto no es un modelo")
+	g.close()
+	Cerebro.ruta_forzada = ProjectSettings.globalize_path(ruta)
+	var v: Npc = n.peatones.filter(func(x: Npc) -> bool: return not x.mente.recuerdo.get("hablado") and Vecinos.disponible(x))[0]
+	var aqui := Ciudad.barrio(v.global_position)
+	var c0: int = Juego.confianza.get(aqui, 0)
+	var k0 := Vecinos.cuenta
+	var h0 := UI.historial.size()
+	elige = {"Hablar": "¿Cómo va la vida por aquí?"}
+	_comprobar("la IA se da por lista", Cerebro.lista())
+	Engine.print_error_messages = false      # el motor se queja del archivo, que es lo que se busca
+	await Vecinos.hablar(v)
+	Engine.print_error_messages = true
+	var dichos := UI.historial.slice(h0).filter(func(t: String) -> bool: return Vecinos.HOLA.any(func(f: Array) -> bool: return t.ends_with(f[1])))
+	_comprobar("en la misma charla saluda con una frase escrita", dichos.size() == 1, dichos)
+	_comprobar("cuenta una sola vez", Vecinos.cuenta == k0 + 1 and Juego.confianza.get(aqui, 0) == c0 + 1, [Vecinos.cuenta - k0, Juego.confianza.get(aqui, 0) - c0])
+	_comprobar("la IA ya no se da por lista", not Cerebro.lista() and not Juego.bloqueado)
+	h0 = UI.historial.size()
+	await Vecinos.hablar(v)
+	_comprobar("y no vuelve a intentarlo", UI.historial.slice(h0).all(func(t: String) -> bool: return not t.begins_with("No se ha podido")))
+	# Ajustes, con un archivo en su sitio
+	var puesto := Cerebro.tiene("completa")
+	if not puesto:
+		DirAccess.make_dir_recursive_absolute(Cerebro.CARPETA)
+		DirAccess.copy_absolute(ruta, Cerebro.archivo("completa"))
+	var caja := VBoxContainer.new()
+	add_child(caja)
+	Ajustes._ia_botones(caja)
+	var b := _botones(caja)
+	_comprobar("Ajustes ofrece reintentar o borrar, no descargar", "Volver a intentarlo" in b and b.any(func(t: String) -> bool: return t.begins_with("Borrar")) and not b.any(func(t: String) -> bool: return t.begins_with("Descargar")), b)
+	_pulsar(caja, "Volver a intentarlo")
+	await _f(3)
+	_comprobar("reintentar la reactiva", Cerebro.lista() and "Volver a intentarlo" not in _botones(caja), _botones(caja))
+	if not puesto:
+		DirAccess.remove_absolute(Cerebro.archivo("completa"))
+	Cerebro.ruta_forzada = ""
+	DirAccess.remove_absolute(ruta)
+	# un panel abierto con la descarga ya en marcha se rehace al pausarla
+	Cerebro.descargando = "completa"
+	Cerebro.ultimo = "Pausada. Seguirá donde se quedó."
+	Ajustes._ia_botones(caja)
+	_comprobar("descargando, se puede pausar", _botones(caja) == ["Pausar la descarga"], _botones(caja))
+	Cerebro.descargando = ""
+	await _f(3)
+	_comprobar("al pausarse, vuelve el botón de descargar", "Pausar la descarga" not in _botones(caja) and _botones(caja).size() >= 1, _botones(caja))
+	caja.queue_free()
 
 
 func _pulsar(r: Node, t: String) -> bool:

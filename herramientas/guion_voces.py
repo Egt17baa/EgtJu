@@ -121,9 +121,8 @@ for t in re.findall(r'"\w+": "([^"]+)"', re.search(r"const CATEGORIAS := \{(.*?)
     pon("Fiscal", t + ".")
 for t in re.findall(CARA, re.search(r'UI\.decir\("Guardia", \[(.*?)\]\[', leer("prision"))[1]):
     pon("Guardia", t)
-p = re.search(r'\["Tú", "\(%s\)" % \("([^"]+)" if .*? else "([^"]+)"', leer("prision"))
-for t in p.groups():
-    pon("Tú", f"({t})")
+for t in re.findall(CARA, re.search(r'UI\.decir\("Tú", (.* if .*)\)', leer("prision"))[1]):
+    pon("Tú", t)
 for t in re.findall(r'\n\t"(\([^"]+\))"', leer("granja")):
     pon("Tú", t)
 f = re.findall(CARA, re.search(r"const FRASES := (.*)", leer("venganza"))[1])

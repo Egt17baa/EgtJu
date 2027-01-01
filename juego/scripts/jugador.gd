@@ -372,7 +372,7 @@ func _andar(dt: float) -> void:
 	elif position.y < -.45:      # con el agua por las rodillas o la cintura
 		v *= lerpf(.8, .4, clampf((-position.y - .45) / .6, 0.0, 1.0))
 	ruido = 0.0 if e.length() < .2 or agachado else (6.0 if corre else (0.0 if despacio else 2.4))
-	if Input.is_action_just_pressed("subir") and salto <= 0.0:
+	if Input.is_action_just_pressed("subir") and not UI.subir_gastado() and salto <= 0.0:
 		saltar(dir if e.length() > .2 else -figura.global_basis.z, false)
 	if salto > 0.0:
 		_en_el_aire(dt, dir * v)

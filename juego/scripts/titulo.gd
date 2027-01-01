@@ -12,6 +12,7 @@ const SITIO := Vector3(-36.4, .07, 9.0)
 
 
 func _ready() -> void:
+	Juego.repaso = false      # aquí, con el nivel anterior ya fuera: nada suyo puede pisar la partida
 	construir(true, "tormenta")
 	clima.fijo = true
 	for ropa in ["heroe", "asesino"]:

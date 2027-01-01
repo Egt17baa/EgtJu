@@ -133,13 +133,13 @@ func _botones() -> void:
 		lista.add_child(l)
 		lista.add_child(_boton("Nueva partida", func() -> void: abrir("Nueva partida")))
 	if Cerebro.hay_motor() and not Cerebro.lista():
-		lista.add_child(_boton("Vecinos con IA  ·  " + ("descargando…" if Cerebro.descargando != "" else "activar"), func() -> void: abrir("Vecinos con IA")))
+		lista.add_child(_boton("Vecinos con IA  ·  " + ("descargando…" if Cerebro.descargando != "" else "no ha cargado" if Cerebro.fallo else "activar"), func() -> void: abrir("Vecinos con IA")))
 	lista.add_child(_boton("Cómo se juega", func() -> void: abrir("Cómo se juega")))
 	for fila: Array in [["Finales", "Ajustes"], ["Créditos", "Salir"]]:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 9)
 		for t: String in fila:
-			var b := _boton(t, func() -> void: hecho.emit("salir") if t == "Salir" else abrir(t), false, 48)
+			var b := _boton(t, abrir.bind(t) if t != "Salir" else hecho.emit.bind("salir"), false, 48)
 			b.add_theme_font_size_override("font_size", 17)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -184,14 +184,11 @@ func abrir(que: String, pestana := "Tu doble vida") -> void:
 			v.grab_focus.call_deferred()
 			return
 		"Finales":
-			_parrafo("Tarde o temprano te atrapan y acabas en prisión. Al escapar eliges uno de los dos caminos.")
+			_parrafo("Tarde o temprano te atrapan y acabas en prisión. Al escapar eliges uno de los dos caminos. Aquí puedes jugar cualquiera cuando quieras: tu partida guardada no cambia.")
 			for q: Array in [["malo", "Final malo · La lista infinita", "Vuelves a la ciudad a vengarte de los cuatro policías que te detuvieron."], ["bueno", "Final bueno · Tierra", "Te alejas de todo y empiezas de cero en una granja."]]:
 				_titulillo(q[1] + ("   (visto)" if Juego.final_visto(q[0]) else ""))
 				_parrafo(q[2])
-				if Juego.puede_decidir():
-					caja.add_child(_boton("Jugar este final", func() -> void: hecho.emit("final_" + q[0])))
-			if not Juego.puede_decidir():
-				_parrafo("Escapa de prisión una vez para poder jugarlos desde aquí." if Juego.resumen().is_empty() or not (Juego.final_visto("malo") or Juego.final_visto("bueno")) else "Hay una partida a medias: termínala o bórrala para volver a los finales.")
+				caja.add_child(_boton("Jugar este final", func() -> void: hecho.emit("final_" + q[0])))
 		"Ajustes":
 			Ajustes.poner(caja)
 		"Vecinos con IA":
