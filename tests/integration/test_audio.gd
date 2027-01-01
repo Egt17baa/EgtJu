@@ -518,7 +518,7 @@ func test_the_overload_has_a_sound_of_its_own() -> void:
 		(_audio.get("_last_played") as Dictionary).clear()
 		_audio.play(&"burst", Vector3.ZERO)
 	await _frames(2)
-	check(beep.playing and beep.stream == SoundBank.sound(&"warn_glass"), "over everything else")
+	check(beep.playing and beep.stream == SoundBank.sound(&"warn_air"), "over everything else")
 	_teardown()
 
 

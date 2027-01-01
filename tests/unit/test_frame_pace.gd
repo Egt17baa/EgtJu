@@ -46,6 +46,17 @@ func test_the_limit_of_a_phone() -> void:
 	check_eq(FramePace.phone_limit(60, -1.0), 60, "unknown")
 
 
+func test_what_a_phone_should_hold() -> void:
+	check_near(FramePace.phone_goal(60, 120.0), 60.0)
+	check_near(FramePace.phone_goal(30, 120.0), 30.0)
+	check_near(FramePace.phone_goal(60, 60.0), 60.0)
+	check_near(FramePace.phone_goal(60, 144.0), 60.0, 0.001, "never more than its limit, or it would always be late")
+	check_near(FramePace.phone_goal(60, -1.0), 60.0)
+	check_near(FramePace.phone_goal(120, 60.0), 60.0, 0.001, "the screen has not changed yet")
+	var fast: float = FramePace.phone_goal(120, 120.0)
+	check(fast < 110.0 and fast / AutoResolution.LATE > SteadyRate.LEAST, "it tries before it gives up: %.0f" % fast)
+
+
 ## The engine does no more than 8 ticks in a frame: with fewer frames, time would be lost.
 func test_nobody_looking_loses_no_time() -> void:
 	var ticks: int = ProjectSettings.get_setting("physics/common/physics_ticks_per_second")

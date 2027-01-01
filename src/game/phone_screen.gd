@@ -49,6 +49,11 @@ func want(frames: int) -> void:
 	limit = FramePace.phone_limit(_wanted, _rate)
 
 
+## The frames a second that the game should hold now, or 0 while the screen changes.
+func goal() -> float:
+	return FramePace.phone_goal(_wanted, _rate) if _step == Step.IDLE else 0.0
+
+
 ## The game comes back: the pictures have been made again, at who knows what rate.
 func wake() -> void:
 	_go(Step.WAKING)
