@@ -49,6 +49,8 @@ var _said_at: float = -INF
 ## When it said each thing, and which of its variants.
 var _last: Dictionary[StringName, float] = {}
 var _variant: Dictionary[StringName, int] = {}
+## Its own: the enemies draw from the one of everybody.
+var _chance: RandomNumberGenerator = RandomNumberGenerator.new()
 var _level: float = 0.0
 var _speed: float = 0.0
 var _at: Vector3 = Vector3.ZERO
@@ -107,7 +109,7 @@ func say(what: StringName) -> bool:
 		return false
 	var variants: Array = call["of"]
 	# Any but the one of the last time.
-	var next: int = (_variant.get(what, randi() % variants.size()) + 1 + randi() % (variants.size() - 1)) % variants.size()
+	var next: int = (_variant.get(what, _chance.randi() % variants.size()) + 1 + _chance.randi() % (variants.size() - 1)) % variants.size()
 	var stream: AudioStreamWAV = SoundBank.sound(variants[next])
 	if stream == null:
 		return false
@@ -119,7 +121,7 @@ func say(what: StringName) -> bool:
 	_voice.stream = stream
 	_voice.volume_db = call["db"]
 	_voice.max_db = call["db"]
-	_voice.pitch_scale = randf_range(1.0 - SPREAD, 1.0 + SPREAD) * AudioDirector.tempo()
+	_voice.pitch_scale = _chance.randf_range(1.0 - SPREAD, 1.0 + SPREAD) * AudioDirector.tempo()
 	_voice.play()
 	audio.is_fuller = true
 	return true

@@ -63,6 +63,18 @@ func test_it_does_not_repeat_itself() -> void:
 	await _stop()
 
 
+## They draw from the same numbers, and what Nexo says must not change where a drone flies.
+func test_it_does_not_change_the_luck_of_the_enemies() -> void:
+	await _start()
+	_forget()
+	seed(5)
+	var next: int = randi()
+	seed(5)
+	check(_sounds.say(&"scared"), "it says something")
+	check_eq(randi(), next, "the next number is the same")
+	await _stop()
+
+
 func test_its_fins_are_heard_while_it_is_there() -> void:
 	await _start()
 	var fins: AudioStreamPlayer3D = _sounds.get("_fins")
