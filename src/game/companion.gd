@@ -62,7 +62,7 @@ var door: GoalMark
 var rules: CompanionRules = CompanionRules.load_default()
 var memory: CompanionMemory = CompanionMemory.new()
 var mind: CompanionMind = CompanionMind.new(rules, memory)
-var body: CompanionBody = CompanionStandIn.new()
+var body: CompanionBody = NexoModel.new()
 ## Where the game is now; empty if nobody plays.
 var place: StringName = &""
 ## One of CompanionRules.MANNERS, and if it may bring pieces: see behave().
