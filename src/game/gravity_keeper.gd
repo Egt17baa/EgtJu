@@ -14,6 +14,8 @@ var campaign: CampaignDirector
 var endless: EndlessDirector
 var zones: Array[GravityZone] = []
 var loads: Array[HangingLoad] = []
+## Of the place, in the endless mode, if it has one.
+var tide: Tide
 
 ## For whom the ones that are open are: a place, and a step of the story or the endless mode. Empty: for nobody.
 var _key: String = ""
@@ -56,6 +58,12 @@ func _physics_process(_delta: float) -> void:
 	if session.arena is Level:
 		hangs = (session.arena as Level).hanging(step)
 	_hang(hangs, step.is_empty())
+	var about: Dictionary = (session.arena as Level).tide() if step.is_empty() and session.arena is Level else {}
+	if not about.is_empty() and not is_instance_valid(tide):
+		tide = Tide.new(about)
+		tide.session = session
+		tide.endless = endless
+		add_child(tide)
 
 
 ## For the endless mode, only the ones that leave free what is played around.
@@ -89,6 +97,10 @@ func _hang(places: Array[Transform3D], is_endless: bool) -> void:
 
 
 func _drop_all() -> void:
+	if is_instance_valid(tide):
+		remove_child(tide)
+		tide.queue_free()
+	tide = null
 	for one: HangingLoad in loads:
 		if is_instance_valid(one):
 			remove_child(one)

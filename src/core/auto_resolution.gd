@@ -1,9 +1,9 @@
 class_name AutoResolution
 extends RefCounted
-## Finds the size in which a computer can draw the place without being late: smaller little by little while it is, and
+## Finds the size in which a device can draw the place without being late: smaller little by little while it is, and
 ## larger again, after a while, if there is room. The words are not part of it.
-## It looks at the time between frames, not at the one that the graphics say that they take: those of a laptop slow
-## down when they have little to do, and then they seem busy when they are not.
+## It looks at the time between frames, not at the one that the graphics say that they take: those of a laptop or of a
+## phone slow down when they have little to do, and then they seem busy when they are not.
 
 const LEAST: float = 0.6
 const STEP: float = 0.05
@@ -22,12 +22,16 @@ const HITCH: float = 0.1
 ## After so many steps, if each frame does not take this much less, it was not for the size: it goes back.
 const TRIAL: int = 3
 const GAIN: float = 0.95
-## And it does not try again for so long, in seconds.
+## And it does not try again for so long, in seconds. Each time that it happens, twice as long.
 const GIVE_UP: float = 120.0
+const MOST_GIVE_UP: float = 960.0
 
 ## The largest: the one of the quality.
 var most: float = 1.0
 var scale: float = 1.0
+## The frames go by steps, as with the pacing of a phone, which shows each one twice if once is too fast for it: a
+## smaller size makes no difference until it is enough. Then it goes down to the least one before it judges.
+var goes_to_the_end: bool = false
 
 var _time: float = 0.0
 var _frames: int = 0
@@ -40,6 +44,7 @@ var _trying: int = 0
 var _from: float = 1.0
 var _lateness: float = 0.0
 var _given_up: float = 0.0
+var _give_up: float = GIVE_UP
 
 
 func start(largest: float) -> void:
@@ -49,6 +54,7 @@ func start(largest: float) -> void:
 	_rest = REST
 	_trying = 0
 	_given_up = 0.0
+	_give_up = GIVE_UP
 	_lateness = 0.0
 	forget()
 
@@ -111,12 +117,17 @@ func _be_late(ratio: float) -> void:
 	if _lateness == 0.0:
 		_from = scale
 		_lateness = ratio
-	elif scale < _from and (scale <= _from - STEP * (TRIAL - 0.5) or scale <= LEAST) and ratio > _lateness * GAIN:
+	elif scale < _from and _is_judged() and ratio > _lateness * GAIN:
 		scale = _from
 		_lateness = 0.0
-		_given_up = GIVE_UP
+		_given_up = _give_up
+		_give_up = minf(_give_up * 2.0, MOST_GIVE_UP)
 		return
 	_shrink()
+
+
+func _is_judged() -> bool:
+	return scale <= LEAST or not goes_to_the_end and scale <= _from - STEP * (TRIAL - 0.5)
 
 
 func _shrink() -> void:

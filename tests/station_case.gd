@@ -61,6 +61,13 @@ func _cross(through: GoalMark = _endless.door) -> void:
 	await _ticks(2)
 
 
+## From door to door, until it is that one.
+func _cross_until(place: StringName) -> void:
+	for i: int in EndlessDirector.PLACES.size():
+		if _station.place != place:
+			await _cross()
+
+
 func _go_in(through: GoalMark) -> void:
 	_session.is_harmless = true
 	await _until(func() -> bool: return through.visible, 200)
@@ -81,6 +88,7 @@ func _open() -> void:
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", RECORD_PATH % [OS.get_process_id(), "_story"])
 	_main.set("station_path", RECORD_PATH % [OS.get_process_id(), "_memory"])
+	_main.set("companion_path", RECORD_PATH % [OS.get_process_id(), "_companion"])
 	_session = _main.get_node("World/GameSession")
 	_session.record_path = RECORD_PATH % [OS.get_process_id(), ""]
 	tree.root.add_child(_main)
@@ -117,7 +125,8 @@ func _setup(first: StringName = &"reactor") -> void:
 
 func _teardown() -> void:
 	tree.paused = false
-	var paths: Array[String] = [_session.record_path, _main.get("campaign_path"), _main.get("station_path")]
+	var paths: Array[String] = [_session.record_path, _main.get("campaign_path"), _main.get("station_path"),
+			_main.get("companion_path")]
 	_main.free()
 	Engine.time_scale = 1.0
 	Settings.data = _settings

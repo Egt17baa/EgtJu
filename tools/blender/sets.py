@@ -71,6 +71,15 @@ SETS = {
             "glove": {"mesh": "res://assets/vortice/characters/gauntlet.res", "material": "res://assets/vortice/characters/gauntlet.tres", "limbs": True},
         },
     },
+    "nexo": {
+        "textures": "assets/vortice/characters/nexo",
+        "size": 512,
+        "half": ("orm",),
+        "things": {
+            "nexo": {"mesh": "res://assets/vortice/characters/nexo.res", "material": "res://assets/vortice/characters/nexo.tres",
+                     "keeps_lamps": True, "limbs": True},
+        },
+    },
     **{name: enemy(name, size, triangles, **more) for name, size, triangles, more in (
         ("sentinel", 1024, 10400, {"skeleton": RED_ROBOT}),
         ("drone", 768, 3600, {}),

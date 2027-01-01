@@ -25,7 +25,8 @@ The other Python needs numpy, scipy, pillow, embreex, meshoptimizer and xatlas. 
 ## How to add a model
 
 1. Write `things/NAME.py` with `build(only=())`, that returns a `Model`. `things/glove.py` is a short example without a skeleton,
-   and `things/vega.py` one with it. Metres, y up, the front to +z, in the place where its bones or its origin want it.
+   `things/vega.py` one with it, and `things/nexo.py` one that is small, takes 30 s to build and moves without bones: with
+   `"limbs": True` in `sets.py` each part's `limb` gets to its shader in `CUSTOM0`, that turns it. Metres, y up, the front to +z, in the place where its bones or its origin want it.
    - `m.part(name, bone, ...)` starts a part. What is on both sides is modelled once, on +x, with `twin=True`; what repeats, with
      `copies=(again(...), ...)`. They share their textures.
    - `m.add(solid, coat)` is what both models have. `m.fine(lambda: ..., coat)`, only the baked one: screws, letters. In a shape
@@ -75,8 +76,20 @@ large it is in the textures: `--from low`. `--to low` stops there: to see what e
 - What is drawn with a MultiMesh has no levels of detail: `item` saves it in a `MeshLibrary` with its name, and `far` one more, with
   that part of its triangles, to be drawn from afar. `limbs: "box"` gives its shader the place of each point in its box, for dents.
 - One set of textures for each set: 1K for the robot, enemies and rooms, 512 for scrap. `test_reactor.gd` sets the most: 1536 a side
-  (`MAX_TEXTURE`) and 229 MB for all of `assets/` (`MAX_ASSETS`), of which 1.5 MB are left. From the player's camera 2K looks the same. `share` gives a part
+  (`MAX_TEXTURE`) and 260 MB for all of `assets/` (`MAX_ASSETS`). From the player's camera 2K looks the same. `share` gives a part
   more or less of them. `half` keeps a texture at half its size: shade, roughness and metal rarely need more.
+
+- What a pixel costs, measured with the processor drawing: nearly all of it is reading the compressed `albedo_map`, that a phone does by
+  itself. The normal map is not read in low quality (`wear_near` is 0).
+
+## What is seen on a phone
+
+The robot is 130 pixels high there. Judge from the camera of the game, at the size of the phone, and not only from near:
+
+- Large shapes and few colors: a blue shoulder with a white number a hand high is seen; screws and lines of 3 mm are not.
+- Light next to dark. White plates need dark joints or blue bands between them.
+- One warm accent, at the joints. `EDGE` in the shaders draws the upper edges over a floor of the same color.
+- Its lights over white turn all of it to their color. `SPILL` is low for that.
 
 ## Mistakes to avoid
 
@@ -107,3 +120,5 @@ large it is in the textures: `--from low`. `--to low` stops there: to see what e
 - **Wear is for a few places.** Seen from the camera of the game, chips all over look like noise. `use` is how much each part has.
 - What the rough and the fine model say has to be the same shape. If a part only exists in the fine one, and it sticks out more
   than 2 cm, it is not baked at all.
+- **What is written on one side needs a part for each side.** With `twin` it is seen as in a mirror.
+- **`RIM` is taken**: Godot's shaders have it, and a constant with that name does not compile. Look for `ERROR` in what the build prints.

@@ -13,6 +13,7 @@ class RecordedSettings extends "res://src/game/settings.gd":
 	var now: Window.Mode = Window.MODE_MAXIMIZED
 	## The filter of the shadows and the one of the glow.
 	var smoothed: Array = []
+	var shadow_pixels: int = 0
 
 
 	func _mode() -> Window.Mode:
@@ -28,6 +29,10 @@ class RecordedSettings extends "res://src/game/settings.gd":
 		smoothed = [shadows, glow]
 
 
+	func _size_shadows(pixels: int) -> void:
+		shadow_pixels = pixels
+
+
 ## Remembers what it did with the mouse.
 class RecordedInput extends DesktopInput:
 	var modes: Array[Input.MouseMode] = []
@@ -41,6 +46,7 @@ var _main: Node
 var _session: GameSession
 var _settings_path: String
 var _settings_data: SettingsData
+var _phone_before: PhoneScreen
 
 
 func test_less_when_nobody_looks() -> void:
@@ -182,7 +188,7 @@ func test_the_frames_of_a_phone_in_the_settings() -> void:
 	menu.open()
 	var seen: Array[int] = []
 	for i: int in 3:
-		menu.frames_button.pressed.emit()
+		menu.screen_menu.frames_button.pressed.emit()
 		seen.append(Settings.data.frame_limit)
 	check_eq(seen, [120, 30, 60] as Array[int])
 	Settings.data.frame_limit = 120
@@ -195,10 +201,11 @@ func test_the_frames_of_a_phone_in_the_settings() -> void:
 	check_eq(Engine.max_fps, 60, "in the pause")
 	phone.set("_peak", 60.0)
 	menu.open()
-	check_eq((menu.get("_frames_text") as Label).text, "60", "the truth, whatever was saved")
-	check_eq((menu.frames_button.get("_note_label") as Label).text, Texts.of("settings.frames_screen", {"amount": 60}))
-	menu.frames_button.pressed.emit()
-	menu.frames_button.pressed.emit()
+	menu.screen_menu.open()
+	check_eq((menu.screen_menu.get("_frames_text") as Label).text, "60", "the truth, whatever was saved")
+	check_eq((menu.screen_menu.frames_button.get("_note_label") as Label).text, Texts.of("settings.frames_screen", {"amount": 60}))
+	menu.screen_menu.frames_button.pressed.emit()
+	menu.screen_menu.frames_button.pressed.emit()
 	check_eq(Settings.data.frame_limit, 60, "120 is not offered")
 	_teardown()
 	check_eq(Engine.max_fps, 0)
@@ -206,24 +213,90 @@ func test_the_frames_of_a_phone_in_the_settings() -> void:
 	Settings.is_pc = true
 
 
-func test_a_phone_does_not_change() -> void:
-	Settings.is_pc = false
-	await _setup()
-	Settings.data.quality = SettingsData.Quality.MEDIUM
-	Settings.data.auto_resolution = true
-	Settings.is_paced = true
-	Settings.apply()
-	_main.call("start_endless")
+func test_a_phone_that_keeps_up_does_not_change() -> void:
+	await _setup_phone(60)
 	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_IN] as Array[int]:
 		Settings.notification(what)
-		check_eq(Engine.max_fps, FramePace.phone_limit(60, DisplayServer.screen_get_refresh_rate()), "60, wherever it is")
-	check(not tree.process_frame.is_connected(Settings._measure_frame), "nor is anything measured")
-	check_near(tree.root.scaling_3d_scale, 0.85, 0.001, "the size of always")
+		check_eq(Engine.max_fps, 63, "60, wherever it is")
+	tree.paused = false
+	Settings.is_still = false
+	_play_frames(16.7, 40.0)
+	check_near(tree.root.scaling_3d_scale, Settings.RENDER_SCALES[1], 0.001, "the size of always")
+	_teardown_phone()
+
+
+func test_the_picture_shrinks_on_a_phone_too() -> void:
+	await _setup_phone(60)
+	var full: float = tree.root.scaling_3d_scale
+	_play_frames(25.0, 5.0)
+	var small: float = tree.root.scaling_3d_scale
+	check(small < full - 0.04, "smaller: %.2f" % small)
+	Settings.is_still = true
+	check(not tree.process_frame.is_connected(Settings._measure_frame), "not in a menu")
+	Settings.is_still = false
+	check_near(tree.root.scaling_3d_scale, small, 0.001, "nor does a menu undo it")
+	Settings.data.phone_resolution = false
+	Settings.apply()
+	check_near(tree.root.scaling_3d_scale, full, 0.001, "turned off")
+	_play_frames(25.0, 20.0)
+	check_near(tree.root.scaling_3d_scale, full, 0.001, "and it stays")
+	_teardown_phone()
+
+
+## Half a minute flat out without getting near, and it plays at an even 60 until they say otherwise.
+func test_a_phone_that_cannot_keep_120() -> void:
+	var phone: Phone = await _setup_phone(120)
+	var told: Array[int] = [0]
+	var count: Callable = func() -> void: told[0] += 1
+	Settings.slowed_down.connect(count)
+	phone.pass_seconds(3.0)
+	Settings.apply()
+	check_eq(Engine.max_fps, 126)
+	_play_frames(9.0, 60.0)
+	check_eq([Engine.max_fps, told[0]], [126, 0], "111 are enough")
+	_play_frames(16.0, 10.0)
+	check(tree.root.scaling_3d_scale < Settings.RENDER_SCALES[1], "first it tries with a smaller picture")
+	_play_frames(16.0, 15.0)
+	check_eq([Engine.max_fps, told[0]], [126, 0], "not yet")
+	_play_frames(16.0, 10.0)
+	check_eq([Engine.max_fps, told[0]], [60, 1], "60")
+	check_near(tree.root.scaling_3d_scale, Settings.RENDER_SCALES[1], 0.001, "with a whole picture again")
+	_play_frames(16.7, 100.0)
+	check_eq([Engine.max_fps, told[0]], [60, 1], "it does not come and go, nor says it again")
+	var hud: Hud = _main.get_node("UI/Hud")
+	hud.announce("")
+	hud.barks.hide()
+	await _frames(3)
+	check(hud.is_announcing() and (hud.get("_hint") as Label).text == "screen.slowed", "they are told")
+	check(not (hud.get("_banner") as Label).visible, "in small letters")
+	_session.set_paused(true)
+	_session.set_paused(false)
+	check_eq(Engine.max_fps, 60, "nor after a pause")
+	Settings.data.volume = 0.4
+	Settings.apply()
+	check_eq(Engine.max_fps, 60, "nor with another setting")
+	var screen: ScreenMenu = (_main.get("menu") as MainMenu).settings_menu.screen_menu
+	screen.open()
+	check_eq((screen.frames_button.get("_note_label") as Label).text, "settings.frames_slowed", "the settings tell the truth")
+	for i: int in 3:
+		screen.frames_button.pressed.emit()
+	check_eq([Settings.data.frame_limit, Engine.max_fps], [120, 126], "they ask for it again")
+	Settings.slowed_down.disconnect(count)
+	_teardown_phone()
+
+
+func test_the_menu_of_a_phone() -> void:
+	await _setup_phone(60)
 	var menu: SettingsMenu = (_main.get("menu") as MainMenu).settings_menu
-	check(menu.screen_button == null and menu.screen_menu == null, "nor offered")
-	check(menu.frames_button != null, "but how many frames")
-	_teardown()
-	Settings.is_pc = true
+	menu.open()
+	menu.screen_button.pressed.emit()
+	var screen: ScreenMenu = menu.screen_menu
+	check(screen.visible and screen.full_button == null and screen.limit_button == null, "nothing of a computer")
+	check(Settings.data.phone_resolution, "on until they say so")
+	screen.resolution_button.pressed.emit()
+	check(not Settings.data.phone_resolution and not Settings.data.auto_resolution, "its own one")
+	check_eq((screen.get("_resolution_text") as Label).text, "common.no")
+	_teardown_phone()
 
 
 func test_the_picture_shrinks_when_it_is_late() -> void:
@@ -335,30 +408,34 @@ func test_the_menu_fits() -> void:
 	_teardown()
 
 
-## High asks for all that it always had, and a phone for what it had with each quality.
+## High asks for all that it always had on a computer. A phone is asked for no more pixels in high than in medium: they
+## cannot be seen there, and heat it up.
 func test_medium_is_lighter_on_a_computer() -> void:
 	var settings: RecordedSettings = RecordedSettings.new()
 	settings.path = SETTINGS_PATH
 	settings.data.auto_resolution = false
 	tree.root.add_child(settings)
 	for case: Array in [
-		[SettingsData.Quality.LOW, 0.65, RenderingServer.SHADOW_QUALITY_HARD, false, Viewport.ANISOTROPY_2X],
-		[SettingsData.Quality.MEDIUM, 0.72, RenderingServer.SHADOW_QUALITY_HARD, false, Viewport.ANISOTROPY_2X],
-		[SettingsData.Quality.HIGH, 1.0, RenderingServer.SHADOW_QUALITY_SOFT_LOW, true, Viewport.ANISOTROPY_4X],
+		[SettingsData.Quality.LOW, 0.65, RenderingServer.SHADOW_QUALITY_HARD, false, Viewport.ANISOTROPY_2X, 1024],
+		[SettingsData.Quality.MEDIUM, 0.72, RenderingServer.SHADOW_QUALITY_HARD, false, Viewport.ANISOTROPY_2X, 2048],
+		[SettingsData.Quality.HIGH, 1.0, RenderingServer.SHADOW_QUALITY_SOFT_LOW, true, Viewport.ANISOTROPY_4X, 4096],
 	]:
 		settings.data.quality = case[0]
 		settings.apply()
 		check_near(tree.root.scaling_3d_scale, case[1], 0.001)
 		check_eq(settings.smoothed, case.slice(2, 4))
 		check_eq(tree.root.anisotropic_filtering_level, case[4])
+		check_eq(settings.shadow_pixels, case[5])
 	settings.is_pc = false
 	settings.smoothed = []
-	for case: Array in [[SettingsData.Quality.LOW, 0.7], [SettingsData.Quality.MEDIUM, 0.85], [SettingsData.Quality.HIGH, 1.0]]:
+	for case: Array in [[SettingsData.Quality.LOW, 0.7, 1024], [SettingsData.Quality.MEDIUM, 0.85, 2048],
+			[SettingsData.Quality.HIGH, 0.85, 2048]]:
 		settings.data.quality = case[0]
 		settings.apply()
 		check_near(tree.root.scaling_3d_scale, case[1], 0.001)
-		check_eq(settings.smoothed, [], "a phone keeps what the project says")
-		check_eq(tree.root.anisotropic_filtering_level, Viewport.ANISOTROPY_4X)
+		check_eq(settings.shadow_pixels, case[2])
+		check_eq(settings.smoothed, [], "a phone keeps the filters of the project")
+		check_eq(tree.root.anisotropic_filtering_level, Viewport.ANISOTROPY_2X)
 	settings.free()
 	Settings.apply()
 	Settings.set_process(false)
@@ -484,6 +561,37 @@ func test_the_hud_is_drawn_when_it_changes() -> void:
 	await _frames(3)
 	check(drawn[1] >= 1, "it fills up")
 	_teardown()
+
+
+## As if so many seconds went by, with frames that take so long.
+func _play_frames(milliseconds: float, seconds: float) -> void:
+	for i: int in ceili(seconds * 1000.0 / milliseconds):
+		Settings.set("_last_frame", Time.get_ticks_usec() - roundi(milliseconds * 1000.0))
+		if tree.process_frame.is_connected(Settings._measure_frame):
+			Settings._measure_frame()
+
+
+## The game going on in a phone of 120, in medium.
+func _setup_phone(frames: int) -> Phone:
+	Settings.is_pc = false
+	_phone_before = Settings.phone
+	var phone: Phone = Phone.new()
+	Settings.phone = phone
+	await _setup()
+	Settings.data.quality = SettingsData.Quality.MEDIUM
+	Settings.data.frame_limit = frames
+	Settings.is_paced = true
+	Settings.apply()
+	_main.call("start_endless")
+	return phone
+
+
+func _teardown_phone() -> void:
+	_teardown()
+	Settings.phone = _phone_before
+	Settings.is_pc = true
+	Settings.apply()
+	Settings.set_process(false)
 
 
 func _limit(wanted: int) -> int:

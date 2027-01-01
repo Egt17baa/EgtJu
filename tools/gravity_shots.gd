@@ -1,11 +1,12 @@
 extends Node
 ## Development aid: pictures of the zones of gravity and of what hangs, in the whole game and from the camera of the player.
 ## godot --path . --rendering-method mobile --fixed-fps 60 --resolution 1280x720 res://tools/gravity_shots.tscn --
-##   --out=DIR  --level=hangar|cargo_deck  the endless mode there, or  --step=ID  that step of the story
-##   --stand=x,z,yaw,pitch  where they are and look, in degrees  --at=60,120  the ticks of the pictures
+##   --out=DIR  --level=hangar|cargo_deck|yard  the endless mode there, or  --step=ID  that step of the story
+##   --stand=x,z,yaw,pitch[,y]  where they are and look, in degrees  --at=60,120  the ticks of the pictures
 ##   --quality=low|medium|high  --touch  as on a phone  --tag=NAME  goes in the names  --bot  a hand plays meanwhile
 ##   --line  four columns in a row ahead of them, instead of the ones of the place  --time  how long the view takes to draw
 ##   --layers  how many times the columns and their floors paint each pixel, on average and at most
+##   --tide  that of the yard begins to warn with the first tick
 ##   --every=N  one each N ticks, from the first to the last of --at: for a video
 
 var _args: Dictionary[String, String] = {}
@@ -43,9 +44,14 @@ func _ready() -> void:
 		var stand: PackedStringArray = _args["--stand"].split(",")
 		_player.look_yaw = deg_to_rad(stand[2].to_float())
 		_player.look_pitch = deg_to_rad(stand[3].to_float())
-		_player.teleport(Vector3(stand[0].to_float(), 0.0, stand[1].to_float()))
+		_player.teleport(Vector3(stand[0].to_float(), stand[4].to_float() if stand.size() > 4 else 0.0, stand[1].to_float()))
 	if _args.has("--line"):
 		_put_in_line()
+	if _args.has("--tide"):
+		await _ticks(5)
+		var tide: Tide = (_main.find_children("*", "GravityKeeper", true, false)[0] as GravityKeeper).tide
+		tide.phase = Tide.Phase.LOW
+		tide.time = 1000.0
 	await _take_all()
 	AppExit.quit(get_tree(), 0)
 

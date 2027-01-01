@@ -1,7 +1,7 @@
 extends TestCase
 ## The place itself: its machines, its walls, its floor and its silences, and the robot that walks it.
 
-const PLACES: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar", &"plaza", &"beach"]
+const PLACES: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar", &"yard", &"plaza", &"beach"]
 
 var _record_path: String = "user://test_station_sounds_%d.cfg" % OS.get_process_id()
 var _main: Node

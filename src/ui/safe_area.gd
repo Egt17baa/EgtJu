@@ -13,12 +13,14 @@ var _check_time: float = 0.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	get_parent_control().resized.connect(update)
+	visibility_changed.connect(update)
 	update()
 
 
 func _process(delta: float) -> void:
 	_check_time += delta
-	if _check_time >= CHECK_SECONDS and OS.has_feature("mobile"):
+	# Each menu has its own one, and asking Android is not free.
+	if _check_time >= CHECK_SECONDS and is_visible_in_tree() and OS.has_feature("mobile"):
 		_check_time = 0.0
 		update()
 

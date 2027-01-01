@@ -34,7 +34,7 @@ func test_the_settings_of_the_previous_version() -> void:
 			"music_volume": 1.0, "voice_volume": 1.0, "hands": 0, "hands_asked": false, "auto_launch": false,
 			"button_scale": 1.0, "swap_sides": false, "vibration": false, "difficulty": Difficulty.Level.MEDIUM,
 			"full_screen": true, "frame_limit": 60, "auto_resolution": SettingsData.default_auto_resolution(),
-			"meter": false}
+			"phone_resolution": true, "meter": false, "companion": true}
 	check_eq((settings.get("data") as SettingsData).to_dict(), expected, "with the new ones at their default")
 	settings.call("save_file")
 	settings.set("data", SettingsData.new())

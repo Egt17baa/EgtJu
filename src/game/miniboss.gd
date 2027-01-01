@@ -257,6 +257,10 @@ func _try_attack(_has_view: bool, _has_arrived: bool) -> bool:
 	return true
 
 
+func _ready_in() -> float:
+	return (CORNERED_SECONDS if _plates == 0 else ATTACK_SECONDS) * difficulty.rest - _attack_time if state == State.WALKING else INF
+
+
 func _walk_speed() -> float:
 	return BOSS_SPEED
 

@@ -125,6 +125,10 @@ func _act(delta: float) -> void:
 	_pose(delta)
 
 
+func _ready_in() -> float:
+	return WAIT_SECONDS * difficulty.rest - _state_time if state == State.WATCHING else INF
+
+
 func _enter(next: State) -> void:
 	state = next
 	_state_time = 0.0
