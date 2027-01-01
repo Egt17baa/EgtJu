@@ -40,7 +40,6 @@ const GNAT_SIZE: float = 0.72
 const GNAT_DAMAGE: float = 0.6
 ## Many shooting at once would be too much.
 const GNAT_REST: float = 1.5
-const WRECK_SCALE: float = 0.5
 const RECOIL: float = 0.55
 const RECOIL_RATE: float = 7.0
 ## Angle at which its wing hangs once it is about to break, and how much it swings.
@@ -109,10 +108,6 @@ func model_transform() -> Transform3D:
 func wreck_transform() -> Transform3D:
 	return _model.global_transform
 
-
-## Where a robot would stand, for the parts of others that fly to be where they have them.
-static func wreck_of(model: Transform3D) -> Transform3D:
-	return model * Transform3D(Basis(Vector3.UP, PI) * WRECK_SCALE, Vector3(0, -0.5, 0))
 
 
 func _act(delta: float) -> void:

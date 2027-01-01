@@ -2,9 +2,9 @@
 """Models the characters that are made for the game and saves them in assets/vortice/characters.
 
     python3 -m pip install numpy embreex pillow scipy xatlas
-    python3 tools/build_characters.py [--only sniper,...] [--draft] [--work DIR]
+    python3 tools/build_characters.py [--only ...] [--draft] [--work DIR]
 
-They are solids (tools/assetlib/solid.py) that sniper.py, escort.py,
+They are solids (tools/assetlib/solid.py) that escort.py,
 miniboss.py, guardian.py and generator.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
 needed; and here again each vertex gets its normal and how much light reaches it, which is what a phone has no time to find
 out. VEGA-7, its glove, the sentinel and the drone are made with Blender: see tools/blender. Of the enemies all of that, and their small detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
@@ -22,7 +22,7 @@ from embreex import mesh_construction, rtcore_scene
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import escort, generator, guardian, machine, miniboss, skins, sniper  # noqa: E402
+from assetlib import escort, generator, guardian, machine, miniboss, skins  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Of what breaks: how far each piece can be from what it was, in metres, and the triangles of the least part that is kept.
@@ -31,18 +31,17 @@ PIECE_ERROR, PIECE_LEAST = 0.012, 8
 SKIN_SIZE = 1024
 #: The same, of those that need less, and of those that are far larger: of these, what they are made of and their relief are
 #: enough at the usual one.
-SKIN_SIZES = {"sniper": 768, "escort": 832, "miniboss": 1536, "guardian": 1536}
+SKIN_SIZES = {"escort": 832, "miniboss": 1536, "guardian": 1536}
 MATERIALS = "res://assets/vortice/characters/"
 #: What builds each one, the skeleton that moves it, its material and whether it has a mesh for its shadow.
 MACHINES = {
-    "sniper": (sniper.build, "", "sniper.tres", True),
     "escort": (escort.build, "sentinel", "escort.tres", True),
     "miniboss": (miniboss.build, "sentinel", "miniboss.tres", True),
     "guardian": (guardian.build, "guardian", "guardian.tres", True),
     "generator": (generator.build, "", "generator.tres", True),
 }
 #: Those whose pieces, once broken, are in a file of their own, NAME_pieces.res, and wear the color of their coats.
-TORN = ("sniper", "escort")
+TORN = ("escort")
 #: From the space of those that have no skeleton to that of the pieces, where all of them are parts of a robot that stands on
 #: the floor and looks to +z: the way back from Drone.wreck_of().
 LIFT, TURN = np.array([0.0, 0.5, 0.0]), np.array([-2.0, 2.0, -2.0])

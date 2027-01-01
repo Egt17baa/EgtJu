@@ -1,7 +1,7 @@
 Sounds and characters made for Vórtice, by its own code: tools/bake_audio.gd writes the sounds from the formulas in
-tools/synth; tools/blender models VEGA-7 and its glove, the sentinel, the drone and the hunter, and bakes their
-textures, and models those who work in the hangar, places/hangar_crew.glb (robots, boxes and a crane), with scripts of
-its own that Blender runs; and tools/build_characters.py models, from the formulas in tools/assetlib, the sniper, the
+tools/synth; tools/blender models VEGA-7 and its glove, the sentinel, the drone, the hunter and the sniper, and bakes
+their textures, and models those who work in the hangar, places/hangar_crew.glb (robots, boxes and a crane), with
+scripts of its own that Blender runs; and tools/build_characters.py models, from the formulas in tools/assetlib, the
 escort, the Demoledor, the Guardian and the generator.
 And in ui, the letters of the title, drawn for Vórtice.
 The textures of the hangar, hull_* and deck_*, and those of the dock and the cargo deck, shell_*, hexes_* and coat_*, are
