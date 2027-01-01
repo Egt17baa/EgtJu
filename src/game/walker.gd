@@ -436,7 +436,7 @@ func _choose_way() -> void:
 	var best: Vector3 = Vector3.INF
 	var least: float = INF
 	for attempt: int in 4:
-		var place: Vector3 = ground.sample(rng, player.vortex_center(), MIN_DISTANCE, MAX_DISTANCE, CENTER + 0.8)
+		var place: Vector3 = ground.sample(rng, player.vortex_center(), MIN_DISTANCE, MAX_DISTANCE, CENTER + 0.8, global_position)
 		if not place.is_finite():
 			continue
 		var cost: float = place.distance_to(global_position)

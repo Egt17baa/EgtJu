@@ -5,6 +5,7 @@ Everything is a Solid. A shell is a function of how much it grows, so that what 
 what is under it follow its surface: see inlay() and gap()."""
 import math
 
+import bmesh
 import bpy
 import numpy as np
 
@@ -56,18 +57,23 @@ class Solid:
         others = other if isinstance(other, (list, tuple)) else [other]
         result = self
         for one in others:
-            made = None
+            made, least = None, 1e9
             # Manifold is far faster and more robust, but it takes nothing with a hole in it.
-            for solver in ("MANIFOLD", "EXACT"):
-                modifier = result.thing.modifiers.new("cut", "BOOLEAN")
+            for solver, first in (("MANIFOLD", result), ("MANIFOLD", None), ("EXACT", result)):
+                if made and (least < 1.01 or solver == "EXACT"):
+                    break
+                # What is left of a face, with a line cut into it, may be a face that no triangles fill well: then, triangles from the start.
+                first = first or result.sliced("x", ())
+                modifier = first.thing.modifiers.new("cut", "BOOLEAN")
                 modifier.operation, modifier.object, modifier.solver = what, one.thing, solver
                 graph = bpy.context.evaluated_depsgraph_get()
-                mesh = bpy.data.meshes.new_from_object(result.thing.evaluated_get(graph))
-                result.thing.modifiers.remove(modifier)
-                if solver == "EXACT" or _is_closed(mesh) and len(mesh.polygons):
-                    made = mesh
-                    break
-                bpy.data.meshes.remove(mesh)
+                mesh = bpy.data.meshes.new_from_object(first.thing.evaluated_get(graph))
+                first.thing.modifiers.remove(modifier)
+                over = _overfilled(mesh) if solver == "EXACT" or _is_closed(mesh) and len(mesh.polygons) else 1e9
+                if over < least or solver == "EXACT":
+                    made, least = mesh, over
+                else:
+                    bpy.data.meshes.remove(mesh)
             result = Solid(_link(made))
         return result
 
@@ -101,6 +107,29 @@ class Solid:
         matrix, about = rotation(axis, degrees), np.array(about)
         return self.warp(lambda p: (p - about) @ matrix.T + about)
 
+    def round(self, by, steps=3, least=25.0):
+        """With its edges round, those that turn more than so many degrees: what is seen from afar needs edges that catch the light."""
+        modifier = self.thing.modifiers.new("round", "BEVEL")
+        modifier.width, modifier.segments, modifier.limit_method, modifier.angle_limit = by, steps, "ANGLE", math.radians(least)
+        modifier.offset_type, modifier.use_clamp_overlap = "OFFSET", True
+        mesh = bpy.data.meshes.new_from_object(self.thing.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        self.thing.modifiers.remove(modifier)
+        return Solid(_link(mesh))
+
+    def sliced(self, axis, places):
+        """The same, with its faces cut at some places along an axis: what is bent needs points where it bends."""
+        mesh = bmesh.new()
+        mesh.from_mesh(self.thing.data)
+        # A face with a hollow would not bend well.
+        bmesh.ops.triangulate(mesh, faces=mesh.faces)
+        way = [float(k == _AXES[axis]) for k in range(3)]
+        for at in places:
+            bmesh.ops.bisect_plane(mesh, geom=[*mesh.verts, *mesh.edges, *mesh.faces], dist=1e-6, plane_co=[at * w for w in way], plane_no=way)
+        result = bpy.data.meshes.new("solid")
+        mesh.to_mesh(result)
+        mesh.free()
+        return Solid(_link(result))
+
     def mirror(self):
         return self.warp(lambda p: p * [-1.0, 1.0, 1.0], True)
 
@@ -121,6 +150,12 @@ def _is_closed(mesh):
     return bool((counts == 2).all())
 
 
+def _overfilled(mesh):
+    """How much its triangles cover, by what its faces do: more than 1 if they cover something twice."""
+    mesh.calc_loop_triangles()
+    return sum(t.area for t in mesh.loop_triangles) / max(sum(p.area for p in mesh.polygons), 1e-9)
+
+
 def together(solids):
     """Several in one, as they are."""
     points, faces, count = [], [], 0
@@ -139,6 +174,43 @@ def rotation(axis, degrees):
     a, b = (k + 1) % 3, (k + 2) % 3
     matrix[a, a], matrix[a, b], matrix[b, a], matrix[b, b] = c, -s, s, c
     return matrix
+
+
+def hull(points):
+    """The smallest thing without hollows that holds some points."""
+    mesh = bmesh.new()
+    for point in points:
+        mesh.verts.new(tuple(map(float, point)))
+    made = bmesh.ops.convex_hull(mesh, input=mesh.verts)
+    bmesh.ops.delete(mesh, geom=list({v for v in made["geom_interior"] + made["geom_unused"] if isinstance(v, bmesh.types.BMVert)}), context="VERTS")
+    bmesh.ops.dissolve_limit(mesh, angle_limit=0.004, verts=mesh.verts, edges=mesh.edges)
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
+    result = bpy.data.meshes.new("solid")
+    mesh.to_mesh(result)
+    mesh.free()
+    return Solid(_link(result))
+
+
+def sides(*planes):
+    """The same planes and those of the other side of x: see facets()."""
+    return [one for (way, at) in planes for one in ((way, at), ((-way[0], way[1], way[2]), (-at[0], at[1], at[2])))]
+
+
+def facets(planes, grow=0.0):
+    """What is left between some planes, each one that much outwards. planes: (which way each one looks, a point of it)."""
+    ways = np.array([p[0] for p in planes], float)
+    ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+    far = (ways * np.array([p[1] for p in planes], float)).sum(1) + grow
+    found = []
+    for i in range(len(ways)):
+        for j in range(i + 1, len(ways)):
+            for k in range(j + 1, len(ways)):
+                three = ways[[i, j, k]]
+                if abs(np.linalg.det(three)) > 1e-4:
+                    at = np.linalg.solve(three, far[[i, j, k]])
+                    if (ways @ at < far + 1e-6).all():
+                        found.append(at)
+    return hull(np.unique(np.round(found, 6), axis=0))
 
 
 def _along(at, axis):
@@ -263,6 +335,18 @@ def prism(points, low, high, axis="z", corner=0.0, grow=0.0):
     p = rounded(p, max(corner + grow, 0.0) if corner else 0.0)
     count = len(p)
     rings = [np.column_stack([p, np.full(count, z)]) for z in (low, high)]
+    made, faces = _skin(rings)
+    return from_faces(_along(made, axis), faces)
+
+
+def plate(points, low, high, axis="z", corner=0.0, edge=0.01, under=0.0, steps=5):
+    """A prism whose edges are round at its high end, and at the low one with under, in metres."""
+    p = rounded(counterclockwise(points), corner) if corner else counterclockwise(points)
+    steps = steps if fine else 3
+    turn = np.linspace(0.0, np.pi / 2.0, steps)
+    rows = [(low + under * (1.0 - math.sin(t)), under * (1.0 - math.cos(t))) for t in turn[::-1]] if under else [(low, 0.0)]
+    rows += [(high - edge * (1.0 - math.sin(t)), edge * (1.0 - math.cos(t))) for t in turn] if edge else [(high, 0.0)]
+    rings = [np.column_stack([offset(p, -inside) if inside else p, np.full(len(p), at)]) for at, inside in rows]
     made, faces = _skin(rings)
     return from_faces(_along(made, axis), faces)
 

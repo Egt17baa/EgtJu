@@ -38,6 +38,8 @@ const NEARLY: float = 0.9
 const COMPARED: int = 6
 ## The most places that are looked at: it is done in one tick, on phones too.
 const CANDIDATES: int = 400
+## From a place that suits it, where the arena has any.
+const NEAR_SUITED: float = 1.5
 ## The least that has to be left of the floor of the miniboss, which needs much more room.
 const LEAST_FOR_BOSS: float = 0.85
 const WITNESSES: int = 14
@@ -103,7 +105,8 @@ func settle(id: StringName, way_out: Vector3) -> void:
 	if systems.of(id).is_empty():
 		return
 	var ground: WalkGrid = session.ground()
-	var spot: Vector3 = choose_spot(ground, session.boss_ground(), session.arena.player_start().origin, session.arena.doors(), way_out, _rng)
+	var spot: Vector3 = choose_spot(ground, session.boss_ground(), session.arena.player_start().origin, session.arena.doors(), way_out, _rng,
+			session.arena.generator_spots())
 	if not spot.is_finite():
 		return
 	place = id
@@ -235,6 +238,9 @@ func _wake() -> void:
 	_beat = 0.0
 	if system() == &"weight":
 		Enemy.pace = _system["pace"]
+	elif system() == &"tide":
+		Tide.powered = _system["wait"]
+		Tide.blow = _system["damage"]
 	powered.emit(place)
 
 
@@ -243,6 +249,8 @@ func _rest() -> void:
 		return
 	is_on = false
 	Enemy.pace = 1.0
+	Tide.powered = 0.0
+	Tide.blow = 0.0
 	unpowered.emit(place)
 
 
@@ -344,7 +352,7 @@ static func middle_of(ground: WalkGrid) -> Vector3:
 ## Somewhere that cuts no way, out of the fight, of the way out and of who arrives, and that is
 ## seen from most of the place. Vector3.INF if it fits nowhere.
 static func choose_spot(ground: WalkGrid, boss_ground: WalkGrid, start: Vector3, doors: Array[Vector3], way_out: Vector3,
-		rng: RandomNumberGenerator) -> Vector3:
+		rng: RandomNumberGenerator, suited: Array[Vector3] = []) -> Vector3:
 	var middle: Vector3 = middle_of(ground)
 	var ways: PackedVector3Array = []
 	var entrances: Array[Vector3] = doors.duplicate()
@@ -353,9 +361,9 @@ static func choose_spot(ground: WalkGrid, boss_ground: WalkGrid, start: Vector3,
 		ways.append(start)
 		ways.append_array(ground.path(start, way_out))
 	var spots: Array[Dictionary] = []
-	var share: float = minf(float(CANDIDATES) / ground.free_places.size(), 1.0)
+	var share: float = minf(float(CANDIDATES) / ground.free_places.size(), 1.0) if suited.is_empty() else 1.0
 	for at: Vector3 in ground.free_places:
-		if rng.randf() > share:
+		if rng.randf() > share or not (suited.is_empty() or suited.any(func(one: Vector3) -> bool: return _flat(one, at) < NEAR_SUITED)):
 			continue
 		var merit: float = minf(_flat(at, start) / FROM_START, _flat(at, middle) / FROM_MIDDLE)
 		for door: Vector3 in entrances:

@@ -12,6 +12,8 @@ from ..shapes import (around, ball, bolt, bolts, box, curve, drum, gap, inlay, i
 ALWAYS, EYE = 1.5, 2.5
 #: How bright the main lines are, and the thin ones.
 LINE, FINE = 3.0, 2.2
+#: How far behind the top of the shoulders their number is, in degrees: there the player sees it.
+NUMBER_TILT = 46.0
 
 
 def build(only=()):
@@ -46,12 +48,12 @@ def _head(m):
     ridge_out = prism(crest, 0.0, 0.4, grow=0.003) | prism(tail, -0.4, 0.02, corner=0.012, grow=0.003)
     line = [(-0.5, 1.2), (0.5, 1.2), (0.5, 1.716), (0.102, 1.716), (0.056, 1.656), (-0.056, 1.656), (-0.102, 1.716), (-0.5, 1.716)]
     behind = box(0.9, 0.9, 0.36, at=(0, 1.7, -0.20))
-    vent = [(-0.088, 1.748), (0.088, 1.748), (0.074, 1.826), (-0.074, 1.826)]
+    slots = [box(wide, 0.0230, 0.35, at=(0, y, -0.225), corner=0.007) for y, wide in ((1.764, 0.176), (1.808, 0.150))]
     body = helmet()
     windows = [prism(w, 0.02, 0.4, corner=0.02) for w in sides]
     shell = body - [w - helmet(-0.013) for w in windows]
     shell = shell - [ridge_out - helmet(-0.012), prism(jaw, 0.0, 0.4, corner=0.01, grow=0.003) - helmet(-0.012),
-                     prism(vent, -0.4, -0.05, corner=0.012) - helmet(-0.012), gap(helmet, line, "z", -0.4, -0.03, 0.019, 0.006)]
+                     *[slot - helmet(-0.012) for slot in slots], gap(helmet, line, "z", -0.4, -0.03, 0.019, 0.006)]
     lower = box(0.9, 0.4, 0.9, at=(0, 1.3965, 0))
     upper = box(0.9, 0.5, 0.9, at=(0, 1.8515, 0))
     white, pearl = shell & upper, shell & lower
@@ -77,10 +79,6 @@ def _head(m):
     # Behind: a line from ear to ear that goes down in the middle, and what lets its heat out.
     m.lamp((prism(line, -0.4, -0.03, grow=0.0055) - prism(line, -0.5, 0.1, grow=-0.0055)) & (helmet(0.0035) - helmet(-0.009)) & behind, LINE, 0.9)
     m.lamp((helmet(0.0035) - helmet(-0.008)) & box(0.9, 0.0105, 0.36, at=(0, 1.599, -0.20)), FINE, 0.92)
-    m.add(inlay(helmet, prism(vent, -0.4, -0.05, corner=0.012, grow=-0.0012), -0.02, -0.0105), "rubber")
-    for y in (1.760, 1.779, 1.798, 1.816):
-        m.add(inlay(helmet, prism(vent, -0.4, -0.05, corner=0.012, grow=-0.0012) & box(0.4, 0.0085, 0.6, at=(0, y, -0.2)).turn("x", 0), -0.013, -0.001), "gun")
-    m.fine(lambda: bolts(body, [(s * 0.128, 1.80, -1.0) for s in (1, -1)] + [(s * 0.112, 1.625, -1.0) for s in (1, -1)], (0, 0, 1), 0.0062), "steel")
     m.fine(lambda: bolts(body, [(s * 0.21, 1.625, 1.0) for s in (1, -1)], (0, 0, -1), 0.0058), "steel")
 
     # The drums at its ears.
@@ -149,7 +147,10 @@ def _chest(m):
     rest = body() - [prism(breast, -0.014, 0.5, corner=0.014, grow=0.004) - body(-0.009)] - holes - [prism(belly, 0.0, 0.5, corner=0.008, grow=0.003) - body(-0.009)]
     if is_fine():
         rest = rest - [slab(body, "y", 1.205, 0.0042) - box(0.9, 0.6, 0.5, at=(0, 1.2, 0.238))]
-    m.add(rest, "pearl")
+    # Behind, what the pack hangs from: blue, so that the white of the pack is seen apart.
+    yoke = box(0.9, 0.9, 0.4, at=(0, 1.715, -0.232))
+    m.add(rest & yoke, "blue")
+    m.add(rest - yoke, "pearl")
     m.add(inlay(body, prism(belly, 0.0, 0.5, corner=0.008), -0.02, 0.0045), "blue")
     # The light of its heart, and two lines that go from it to the shoulders.
     m.add(inlay(body, prism(heart, 0.0, 0.5, corner=0.008, grow=0.0145) - prism(heart, -0.1, 0.6, corner=0.006, grow=0.0012), -0.02, 0.0135), "graphite")
@@ -169,7 +170,7 @@ def _chest(m):
         m.add(tube([(s * 0.10, 1.345, -0.045), (s * 0.135, 1.345, -0.045)], 0.098, 64), "graphite")
         m.add(ring(0.090, 0.0095, "x", at=(s * 0.142, 1.345, -0.045)), "steel")
     collar = lathe([(0.078, 1.45), (0.114, 1.45), (0.114, 1.492), (0.106, 1.502), (0.084, 1.502), (0.078, 1.496)], "y", 128, (0, 0, -0.012))
-    m.add(collar, "graphite")
+    m.add(collar, "brass")
     m.fine(lambda: [bolt((x, 1.5015, z - 0.012), (0, 1, 0), 0.0055) for x, z in around(10, 0.0955)], "steel")
     # At its back, under the pack: the ends of its ribs.
     for s in (1, -1):
@@ -197,13 +198,14 @@ def _belly(m):
         m.add(tube(curve([(s * 0.062, 0.965, -0.074), (s * 0.078, 1.03, -0.097), (s * 0.074, 1.10, -0.098), (s * 0.058, 1.165, -0.082)]), 0.0095), "copper")
     # What protects its back where it bends: a scale over another one.
     m.part("scales", spine, share=1.0, error=0.0014)
-    for k, (y, half, coat) in enumerate(((1.112, 0.092, "white"), (1.066, 0.084, "white"), (1.020, 0.076, "white"))):
+    for y, half in ((1.112, 0.150), (1.064, 0.143), (1.016, 0.138)):
         def scale(g=0.0, y=y, half=half):
-            return loft("y", [(y - 0.030, (-0.094, 0.0), (0.026, 0.02, half * 0.72, half * 0.72), 3.0), (y - 0.004, (-0.094, 0.0), (0.036, 0.02, half, half), 3.4),
-                              (y + 0.026, (-0.088, 0.0), (0.028, 0.02, half * 0.94, half * 0.94), 3.2)], g, 120, 40, (0.006, 0.006))
-        middle = box(0.034, 0.1, 0.2, at=(0, y, -0.12))
-        m.add(scale() - [middle - scale(-0.006)], coat)
-        m.add(inlay(scale, box(0.030, 0.1, 0.2, at=(0, y, -0.12)), -0.012, 0.003), "blue")
+            """It goes round to its sides, as far as the pistons."""
+            return loft("y", [(y - 0.029, (-0.050, 0.0), (0.066, 0.048, half * 0.84, half * 0.84), 3.0), (y - 0.006, (-0.050, 0.0), (0.082, 0.050, half, half), 3.4),
+                              (y + 0.021, (-0.048, 0.0), (0.074, 0.048, half * 0.93, half * 0.93), 3.2)], g, 140, 40, (0.006, 0.006))
+        middle = box(0.052, 0.1, 0.2, at=(0, y, -0.12))
+        m.add(scale() - [middle - scale(-0.006)], "white")
+        m.add(inlay(scale, box(0.046, 0.1, 0.2, at=(0, y, -0.12)), -0.012, 0.003), "blue")
         m.fine(lambda scale=scale, y=y, half=half: bolts(scale(), [(s * half * 0.62, y, -1.0) for s in (1, -1)], (0, 0, 1), 0.0052), "steel")
 
 
@@ -217,14 +219,14 @@ def _pack(m):
                           (1.25, (-0.15, 0.0), (0.111, 0.08, 0.134, 0.134), 4.2), (1.34, (-0.15, 0.0), (0.113, 0.08, 0.139, 0.139), 4.2),
                           (1.42, (-0.15, 0.0), (0.105, 0.08, 0.128, 0.128), 3.8), (1.474, (-0.15, 0.0), (0.072, 0.06, 0.096, 0.096), 3.2)], g, 200, 100, (0.014, 0.016))
     well = drum(0.1165, -0.4, -0.246, "z", 144, (0, height, 0))
-    grille = [(-0.058, 1.146), (0.058, 1.146), (0.070, 1.182), (-0.070, 1.182)]
+    grille = [(-0.066, 1.140), (0.066, 1.140), (0.082, 1.186), (-0.082, 1.186)]
     shell = body() - [well, prism(grille, -0.4, -0.1, corner=0.006) - body(-0.011)]
     if is_fine():
-        shell = shell - [slab(body, "y", 1.4385, 0.0045), slab(body, "x", 0.0, 0.0042) - box(0.9, 0.30, 0.9, at=(0, 1.29, 0))]
+        shell = shell - [slab(body, "y", 1.4375, 0.011, 0.0085), slab(body, "x", 0.0, 0.0042) - box(0.9, 0.30, 0.9, at=(0, 1.29, 0))]
     m.add(shell & box(0.9, 0.5, 0.9, at=(0, 1.4475, -0.15)), "white")
     m.add(shell & box(0.9, 0.3, 0.9, at=(0, 1.0425, -0.15)), "white")
     m.add(under(body, 0.0075) - drum(0.10, -0.4, -0.236, "z", 96, (0, height, 0)), "rubber")
-    m.add(inlay(body, prism(grille, -0.4, -0.1, corner=0.006, grow=-0.001) & (together([box(0.2, 0.0065, 0.6, at=(0, y, -0.2)) for y in (1.1525, 1.1645, 1.1765)])), -0.016, 0.0), "gun")
+    m.add(inlay(body, prism(grille, -0.4, -0.1, corner=0.006, grow=-0.001) & (together([box(0.2, 0.0085, 0.6, at=(0, y, -0.2)) for y in (1.1510, 1.1660, 1.1800)])), -0.016, 0.0), "gun")
     m.fine(lambda: inlay(body, strokes("VEGA-7", 0.0165, 0.0034, at=(0.0, 1.4535), low=-0.4, up=-0.1, flip=True), -0.004, 0.0004), "ink")
     # The bezel of the disc, that is milled.
     bezel = lathe([(0.083, -0.240), (0.113, -0.240), (0.113, -0.277), (0.107, -0.2865), (0.092, -0.2865), (0.083, -0.272)], "z", 160, (0, height, 0))
@@ -253,15 +255,15 @@ def _pack(m):
     high = [(r * np.cos(a), 0.108 + 0.044 * np.sin(a)) for a in t]
     flask = lathe(low + high, "y", 128)
     if is_fine():
-        flask = flask - [lathe([(r - 0.0035, y - 0.0018), (r + 0.01, y - 0.0018), (r + 0.01, y + 0.0018), (r - 0.0035, y + 0.0018)], "y", 128) for y in (-0.030, 0.062)]
+        flask = flask - [lathe([(r - 0.0035, y - 0.0018), (r + 0.01, y - 0.0018), (r + 0.01, y + 0.0018), (r - 0.0035, y + 0.0018)], "y", 128) for y in (0.062,)]
     m.add(tank(flask), "white")
-    m.add(tank(lathe([(0.03, -0.090), (r + 0.0035, -0.090), (r + 0.0035, -0.052), (0.03, -0.052)], "y", 128)), "blue")
+    m.add(tank(lathe([(0.03, -0.090), (r + 0.0035, -0.090), (r + 0.0035, -0.030), (0.03, -0.030)], "y", 128)), "blue")
     m.lamp(tank(lathe([(0.03, -0.1115), (r - 0.002, -0.1115), (r + 0.0035, -0.109), (r + 0.0035, -0.0985), (0.03, -0.0985)], "y", 64)), FINE, 0.5)
     m.add(tank(lathe([(0.03, 0.074), (r + 0.0055, 0.074), (r + 0.0055, 0.098), (0.03, 0.098)], "y", 128)), "graphite")
     m.add(tank(box(0.030, 0.034, 0.022, at=(0, 0.086, -r - 0.004), corner=0.004)), "gun")
     m.fine(lambda: [tank(bolt((x, 0.086, -r - 0.015), (0, 0, -1), 0.0045)) for x in (-0.008, 0.008)], "steel")
-    m.add(tank(lathe([(0.0, 0.145), (0.024, 0.145), (0.024, 0.158), (0.012, 0.160), (0.012, 0.172), (0.0, 0.172)], "y", 64)), "steel")
-    m.add(tank(lathe([(0.022, -0.205), (0.029, -0.205), (0.047, -0.200), (0.043, -0.178), (0.030, -0.160), (0.030, -0.138), (0.022, -0.138)], "y", 96)), "gun")
+    m.add(tank(lathe([(0.0, 0.145), (0.024, 0.145), (0.024, 0.158), (0.012, 0.160), (0.012, 0.172), (0.0, 0.172)], "y", 64)), "brass")
+    m.add(tank(lathe([(0.022, -0.205), (0.029, -0.205), (0.047, -0.200), (0.043, -0.178), (0.030, -0.160), (0.030, -0.138), (0.022, -0.138)], "y", 96)), "brass")
     m.add(tank(drum(0.034, -0.176, -0.140, "y", 64)), "graphite")
     m.lamp(tank(drum(0.034, -0.190, -0.180, "y", 32)), 2.4, ALWAYS)
     top = [(0.180 - 0.025, 1.3 + 0.166, -0.192 + 0.011), (0.146, 1.480, -0.176), (0.112, 1.474, -0.160), (0.088, 1.45, -0.155)]
@@ -297,53 +299,48 @@ def _shoulder(m):
     hole = prism(arch, 0.0, 0.9, "x", 0.026)
     below = box(1.0, 0.4, 1.0, at=(0.3, 1.137, 0))
     hollow = [hole, below, dome(-0.016) & box(1.0, 1.0, 1.0, at=(0.3, 0.92, 0))]
-    stripe = box(0.070, 1.0, 1.0, at=(0.262, 1.5, 0.0))
+    stripe = box(0.140, 1.0, 1.0, at=(0.300, 1.5, 0.0))
     band = box(1.0, 0.0150, 1.0, at=(0.815, 1.4025, 0.0))
     slot = box(1.0, 0.0230, 1.0, at=(0.811, 1.4025, 0.0)) - dome(-0.0045)
-    seam = box(0.077, 1.0, 1.0, at=(0.262, 1.5, 0.0)) - dome(-0.008)
+    seam = box(0.152, 1.0, 1.0, at=(0.300, 1.5, 0.0)) - dome(-0.008)
     shell = dome() - hollow - [seam, slot]
-    if is_fine():
-        lid = [(-0.108, 0.325), (-0.108, 0.405), (0.018, 0.405), (0.018, 0.325)]
-        shell = shell - [gap(dome, lid, "y", 1.42, 1.8, 0.0042, 0.006, 0.012)]
     outer = box(1.0, 1.0, 1.0, at=(0.7975, 1.4, 0))
     m.add(shell & box(1.0, 0.5, 1.0, at=(0.3, 1.6525, 0)), "white")
     m.add(shell & box(1.0, 0.3, 1.0, at=(0.3, 1.2475, 0)), "pearl")
-    m.add((inlay(dome, stripe, -0.012, 0.0035) - hollow) - ([slab(lambda g: dome(g + 0.0035), "z", z, 0.004, 0.004) for z in (-0.125, 0.035)] if is_fine() else []), "blue")
+    m.add((inlay(dome, stripe, -0.012, 0.0035) - hollow) - ([slab(lambda g: dome(g + 0.0035), "z", z, 0.004, 0.004) for z in (0.035,)] if is_fine() else []), "blue")
     m.add(under(dome, 0.0065) - [hole, below, dome(-0.018)], "rubber")
     m.lamp(((dome(0.0038) - dome(-0.006)) & band) - hole, LINE, 0.75)
     m.add(((dome(0.0045) - dome(-0.02)) & (prism(arch, 0.0, 0.9, "x", 0.026, 0.0115) - prism(arch, -0.1, 1.0, "x", 0.026, -0.001))) - below, "graphite")
     whole = dome()
-    m.fine(lambda: bolts(whole, [(x, 2.0, z) for x, z in ((0.335, -0.095), (0.392, -0.090), (0.335, 0.006), (0.392, 0.0))], (0, -1, 0), 0.006), "steel")
-    m.fine(lambda: bolts(whole, [(0.262, 2.0, z) for z in (-0.155, 0.065)], (0, -1, 0), 0.0068), "steel")
+    m.fine(lambda: bolts(whole, [(x, 2.0, 0.065) for x in (0.250, 0.350)], (0, -1, 0), 0.0068), "steel")
     m.fine(lambda: bolts(whole, [(x, 1.372, -1.0) for x in (0.21, 0.36)], (0, 0, 1), 0.0062) + bolts(whole, [(x, 1.372, 1.0) for x in (0.21, 0.36)], (0, 0, -1), 0.0062), "steel")
-    # Its number, on both: they share what is under it, and there it is in the shade. Mirrored, it would read backwards.
-    label = prism([(-0.095, 0.336), (0.005, 0.336), (0.005, 0.394), (-0.095, 0.394)], 1.42, 1.8, "y", 0.010)
+    # Its number, on the band of each one, to be read from behind: mirrored it would read backwards, so each has its own.
     for side, bone in ((1, "shoulderpad-adjust.L"), (-1, "shoulderpad-adjust.R")):
-        def under_it(g=0.0, side=side):
+        def band_of(g=0.0, side=side):
             return dome(g) if side > 0 else dome(g).mirror()
-        m.part("number" if side > 0 else "number_r", bone, voxel=0.0024, error=0.0018, casts=False)
-        m.add(inlay(under_it, label if side > 0 else label.mirror(), -0.003, 0.003), "blue")
-        m.fine(lambda: inlay(under_it, strokes("07", 0.036, 0.008, "y", (0.0, 0.0), 1.4, 1.8).turn("y", 180).move(side * 0.365, 0, -0.045), 0.001, 0.0035), "white")
+        number = strokes("07", 0.066, 0.0135, "y", (0.0, 0.0), 0.0, 0.3).turn("y", -90).turn("x", -NUMBER_TILT).move(side * 0.300, 1.44, -0.045)
+        m.part("number" if side > 0 else "number_r", bone, voxel=0.0020, error=0.0014, casts=False)
+        m.add(inlay(band_of, number, -0.002, 0.0062), "white")
 
 
 def _arm(m):
     y, z = 1.348, -0.052
     m.part("upper_arm", "upper_arm.L", twin=True, share=0.7, error=0.0022)
     m.add(ball(0.084, at=(0.192, y, -0.044), axis="x"), "graphite")
-    m.add(lathe([(0.0, 0.235), (0.074, 0.235), (0.078, 0.243), (0.078, 0.262), (0.072, 0.270), (0.0, 0.270)], "x", 96, (0, y, z)), "steel")
+    m.add(lathe([(0.0, 0.235), (0.074, 0.235), (0.078, 0.243), (0.078, 0.262), (0.072, 0.270), (0.0, 0.270)], "x", 96, (0, y, z)), "brass")
     ribs = [(0.0, 0.262)] + ([] if is_fine() else [(0.066, 0.262), (0.066, 0.345)])
     for k in range(5 if is_fine() else 0):
         x = 0.268 + k * 0.0145
         ribs += [(0.060, x), (0.068, x + 0.004), (0.068, x + 0.0085), (0.060, x + 0.0125)]
     m.add(lathe(ribs + [(0.0, 0.345)], "x", 96, (0, y, z)), "rubber")
-    m.add(lathe([(0.0, 0.330), (0.066, 0.330), (0.073, 0.338), (0.073, 0.366), (0.066, 0.374), (0.0, 0.374)], "x", 96, (0, y, z)), "pearl")
+    m.add(lathe([(0.0, 0.330), (0.066, 0.330), (0.073, 0.338), (0.073, 0.366), (0.066, 0.374), (0.0, 0.374)], "x", 96, (0, y, z)), "brass")
     for a in (35.0, 145.0, 215.0, 325.0):
         rods = [rod((0.245, 0.079, 0), (0.300, 0.079, 0), 0.0105), rod((0.298, 0.079, 0), (0.352, 0.079, 0), 0.0065)]
         m.add([one.turn("x", a).move(0, y, z) for one in rods], "steel")
     m.part("elbow", "forearm.L", twin=True, share=0.7, error=0.002)
     at = (0.392, 0.0, -0.066)
     m.add(lathe([(0.0, 1.288), (0.056, 1.288), (0.061, 1.294), (0.061, 1.402), (0.056, 1.408), (0.0, 1.408)], "y", 96, at), "graphite")
-    m.add([lathe([(0.0, 1.400), (0.044, 1.400), (0.044, 1.414), (0.038, 1.420), (0.0, 1.420)], "y", 96, at), lathe([(0.0, 1.296), (0.044, 1.296), (0.044, 1.282), (0.038, 1.276), (0.0, 1.276)], "y", 96, at)], "steel")
+    m.add([lathe([(0.0, 1.400), (0.044, 1.400), (0.044, 1.414), (0.038, 1.420), (0.0, 1.420)], "y", 96, at), lathe([(0.0, 1.296), (0.044, 1.296), (0.044, 1.282), (0.038, 1.276), (0.0, 1.276)], "y", 96, at)], "brass")
     m.add([drum(0.022, 1.414, 1.4245, "y", 64, at), drum(0.022, 1.2715, 1.28, "y", 64, at)], "blue")
     m.fine(lambda: [bolt((at[0] + a, 1.419, at[2] + b), (0, 1, 0), 0.0045) for a, b in around(6, 0.031)], "gun")
     m.add(lathe([(0.0, 0.40), (0.052, 0.40), (0.052, 0.445), (0.064, 0.452), (0.064, 0.47), (0.052, 0.477), (0.052, 0.53), (0.0, 0.53)], "x", 96, (0, 1.347, -0.064)), "gun")
@@ -470,7 +467,7 @@ def _hips(m):
         m.add(case.turn("y", angle), "blue")
         m.add(box(0.024, 0.030, 0.052, at=(0, 0.930, 0.159), corner=0.003).turn("y", angle), "steel")
     m.add(drum(0.056, 0.10, 0.172, "x", 96, (0, 0.847, 0.018), 0.004).both(), "graphite")
-    m.add(lathe([(0.0, 0.165), (0.043, 0.165), (0.043, 0.178), (0.037, 0.184), (0.0, 0.184)], "x", 96, (0, 0.847, 0.018)).both(), "steel")
+    m.add(lathe([(0.0, 0.165), (0.043, 0.165), (0.043, 0.178), (0.037, 0.184), (0.0, 0.184)], "x", 96, (0, 0.847, 0.018)).both(), "brass")
     m.add(drum(0.020, 0.18, 0.1885, "x", 64, (0, 0.847, 0.018), 0.002).both(), "blue")
 
 
@@ -498,7 +495,7 @@ def _knee(m):
     m.part("knee", "knee.L", twin=True, share=0.75)
     at = (0.0, 0.558, 0.034)
     m.add(drum(0.054, 0.056, 0.172, "x", 96, at, 0.004), "graphite")
-    m.add([lathe([(0.0, 0.165), (0.041, 0.165), (0.041, 0.178), (0.035, 0.184), (0.0, 0.184)], "x", 96, at), lathe([(0.0, 0.062), (0.041, 0.062), (0.041, 0.050), (0.035, 0.044), (0.0, 0.044)], "x", 96, at)], "steel")
+    m.add([lathe([(0.0, 0.165), (0.041, 0.165), (0.041, 0.178), (0.035, 0.184), (0.0, 0.184)], "x", 96, at), lathe([(0.0, 0.062), (0.041, 0.062), (0.041, 0.050), (0.035, 0.044), (0.0, 0.044)], "x", 96, at)], "brass")
     m.add(drum(0.019, 0.18, 0.189, "x", 64, at, 0.002), "blue")
     m.add(drum(0.040, 0.44, 0.56, "y", 64, (0.114, 0, 0.030)), "gun")
     m.part("knee_cable", between((0.09, 0.64, -0.02), (0.09, 0.47, -0.02), "thigh.L", "shin.L"), twin=True, share=0.5, error=0.002, casts=False)

@@ -4,6 +4,10 @@ import bpy
 
 from .model import COATS
 
+#: How large what is small is: see Model.
+scale = 1.0
+#: Of the lamps, in a quick look.
+neon = (0.1, 0.78, 1.0)
 #: What the coats whose color is given by the game have in a quick look.
 preview = (1.0, 1.0, 1.0)
 
@@ -43,7 +47,7 @@ class _Graph:
                          interpolation_type="SMOOTHSTEP").outputs[0]
 
     def noise(self, fine, detail=3.0, at=None):
-        return self.node("ShaderNodeTexNoise", {"Vector": at or self.spot, "Scale": fine, "Detail": detail}).outputs["Fac"]
+        return self.node("ShaderNodeTexNoise", {"Vector": at or self.spot, "Scale": fine / scale, "Detail": detail}).outputs["Fac"]
 
     def mix(self, amount, a, b):
         node = self.node("ShaderNodeMix", data_type="RGBA")
@@ -63,27 +67,27 @@ def make(name):
     out = g.node("ShaderNodeOutputMaterial")
     if coat is None:
         # A light.
-        light = g.node("ShaderNodeEmission", {"Color": (0.1, 0.78, 1.0), "Strength": 2.5})
-        g.tree.links.new(light.outputs[0], out.inputs[0])
+        lamp = g.node("ShaderNodeEmission", {"Color": neon, "Strength": 2.5})
+        g.tree.links.new(lamp.outputs[0], out.inputs[0])
         return material
     g.spot = g.node("ShaderNodeTexCoord").outputs["Object"]
     use = g.node("ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name="use").outputs["Fac"]
-    normal = g.node("ShaderNodeBevel", {"Radius": coat.edge}, samples=8).outputs[0] if coat.edge else None
+    normal = g.node("ShaderNodeBevel", {"Radius": coat.edge * scale}, samples=8).outputs[0] if coat.edge else None
     if coat.grain:
-        grain = g.node("ShaderNodeBump", {"Height": g.noise(420.0, 2.0), "Strength": coat.grain * 0.35, "Distance": 0.0012})
+        grain = g.node("ShaderNodeBump", {"Height": g.noise(420.0, 2.0), "Strength": coat.grain * 0.35, "Distance": 0.0012 * scale})
         if normal:
             g.set(grain.inputs["Normal"], normal)
         normal = grain.outputs[0]
     # What sticks out, seen from inside, and what is sunk, from outside.
-    out_edge = g.node("ShaderNodeAmbientOcclusion", {"Distance": coat.rim[0]}, samples=8, inside=True, only_local=True).outputs["AO"]
+    out_edge = g.node("ShaderNodeAmbientOcclusion", {"Distance": coat.rim[0] * scale}, samples=8, inside=True, only_local=True).outputs["AO"]
     out_edge = g.step(out_edge, 0.92, 0.55)
-    sunk = g.step(g.node("ShaderNodeAmbientOcclusion", {"Distance": 0.018}, samples=8).outputs["AO"], 0.85, 0.25)
+    sunk = g.step(g.node("ShaderNodeAmbientOcclusion", {"Distance": 0.018 * scale}, samples=8).outputs["AO"], 0.85, 0.25)
     patches, spots = g.noise(9.0, 2.0), g.noise(95.0, 4.0)
     worn = g.sum("MULTIPLY", g.sum("MULTIPLY", use, coat.chips), g.step(patches, 0.40, 0.68))
     chip = g.step(g.sum("ADD", g.sum("MULTIPLY", out_edge, 0.40), g.sum("ADD", spots, g.sum("MULTIPLY", worn, 0.42))), 1.02, 1.09)
     chip = g.sum("MULTIPLY", chip, 1.0 if coat.chips else 0.0)
     # Long scratches of the use, that are only a shine.
-    stretched = g.node("ShaderNodeMapping", {"Vector": g.spot, "Scale": (16.0, 130.0, 16.0), "Rotation": (0.5, 0.3, 0.6)}).outputs[0]
+    stretched = g.node("ShaderNodeMapping", {"Vector": g.spot, "Scale": (16.0 / scale, 130.0 / scale, 16.0 / scale), "Rotation": (0.5, 0.3, 0.6)}).outputs[0]
     scratch = g.step(g.noise(3.0, 5.0, stretched), 0.64, 0.72)
     paint = _linear(coat.color)
     light, dark = [min(c * 1.05, 1.0) for c in paint], [c * 0.965 for c in paint]

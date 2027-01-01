@@ -10,6 +10,7 @@ func test_it_goes_by_the_shoulder_of_the_player() -> void:
 	_friend.set("_sights_left", 0)
 	check_eq([_friend.is_here(), _friend.mood], [true, &"calm"])
 	check(_friend.find_children("*", "CollisionObject3D", true, false).is_empty(), "nothing can touch it")
+	check(_friend.body is NexoModel and _friend.body.is_visible_in_tree(), "its own body is seen")
 	for turn: float in [0.0, 2.0, 4.0] as Array[float]:
 		_player.look_yaw = turn
 		await _ticks(60)
