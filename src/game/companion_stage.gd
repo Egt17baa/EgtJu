@@ -325,9 +325,9 @@ func _come_out() -> void:
 		_come_back()
 		_part.mood = &"happy"
 		return
-	var is_hidden: bool = _time > 1.4
+	var is_safe: bool = _time > 1.4
 	_part.at = Dock.BEHIND_BED + Vector3.UP * (0.45 * smoothstep(3.0, 4.5, _time))
-	_act(&"curious" if _time > 4.0 else &"scared", _face(), Vector3.INF, not is_hidden)
+	_act(&"curious" if _time > 4.0 else &"scared", _face(), Vector3.INF, not is_safe)
 
 
 ## From behind the bed to in front of their eyes: see Dock for where they are.

@@ -245,8 +245,13 @@ func test_it_stays_with_eco_until_the_last_light() -> void:
 	await _go_to(&"close_walk")
 	await _ticks(60)
 	check(_friend.part != null and _friend.part.is_hidden, "they go alone")
+	check(not _friend.body.visible, "it is not seen")
 	await _ticks(int(CompanionStage.COMES_SECONDS * 60.0) + 240)
 	check(not _friend.part.is_hidden and _friend.global_position.distance_to(_player.vortex_center()) < 3.0, "it has come: %s" % _friend.global_position)
+	await _go_to(&"close_walk")
+	_main.call("start_endless")
+	await _until(func() -> bool: return _friend.is_here(), 400)
+	check(_friend.part == null and _friend.body.visible, "and in the other mode it is as always")
 	await _teardown()
 
 

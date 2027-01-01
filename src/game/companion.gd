@@ -220,7 +220,7 @@ func greet() -> void:
 
 ## Nothing of it is left there. It does not come back until somebody says how.
 func leave() -> void:
-	part = null
+	take_part(null)
 	place = &""
 	manner = CompanionRules.AWAY
 	may_fetch = false
