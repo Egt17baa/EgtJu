@@ -23,6 +23,7 @@ var _continue: NeonButton
 var _new: NeonButton
 var _endless: NeonButton
 var _confirm: ConfirmMenu = ConfirmMenu.new()
+var _notice: NoticeMenu = NoticeMenu.new()
 var _hands: HandsMenu = HandsMenu.new()
 var _difficulty: DifficultyMenu = DifficultyMenu.new()
 ## What comes once they have said which hands they play with, and how hard it should be.
@@ -75,9 +76,11 @@ func _ready() -> void:
 	add_settings(settings_button)
 	add_submenu(credits, credits_button)
 	add_submenu(_confirm, _new)
+	add_submenu(_notice, _new)
 	add_submenu(_hands, _new)
 	add_submenu(_difficulty, _new)
 	_confirm.accepted.connect(_start.bind(new_pressed))
+	_notice.answered.connect(_ask_hands)
 	_hands.answered.connect(_ask_difficulty)
 	_difficulty.chosen.connect(func() -> void: _wanted.emit())
 
@@ -138,12 +141,19 @@ func _on_new_pressed() -> void:
 		_start(new_pressed)
 
 
-## Only the first time, also for who already played before there was a choice, it asks how
-## they play.
+## Only the first time, also for who already played before there was any of it, it tells them what the game may do to them
+## and asks how they play.
 func _start(wanted: Signal) -> void:
 	_wanted = wanted
-	for question: Menu in [_hands, _difficulty] as Array[Menu]:
+	for question: Menu in [_notice, _hands, _difficulty] as Array[Menu]:
 		question.set_meta(&"opener", _continue if wanted == continue_pressed else _endless if wanted == endless_pressed else _new)
+	if Settings.data.notice_read:
+		_ask_hands()
+	else:
+		open_submenu(_notice)
+
+
+func _ask_hands() -> void:
 	if Settings.data.hands_asked:
 		_ask_difficulty()
 	else:

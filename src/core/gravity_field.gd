@@ -24,10 +24,13 @@ const HEAVY_BLOW: float = 1.5
 ## How steep a launch has to be for it.
 const FROM_ABOVE: float = 0.12
 
+## The BOB of now: the comfort mode takes it away.
+static var bob: float = BOB
+
 
 ## The vertical speed of somebody in a LIFT or in ZERO after this tick. height: over the floor; hold: where it keeps them.
 static func held_speed(speed: float, height: float, hold: float, strength: float, time: float, delta: float) -> float:
-	var wanted: float = clampf((hold + BOB * sin(time * TAU * BOB_RATE) - height) * EASE, -SINK, RISE)
+	var wanted: float = clampf((hold + bob * sin(time * TAU * BOB_RATE) - height) * EASE, -SINK, RISE)
 	return move_toward(speed, wanted, PUSH * strength * delta)
 
 

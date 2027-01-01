@@ -108,7 +108,7 @@ func _physics_process(delta: float) -> void:
 	_offered = _offered + delta if session != null and session.enemies.any(is_ready_for) else 0.0
 	match state:
 		State.HANGING:
-			_height = move_toward(_height, HEIGHT + BOB * sin(_time * 1.4), delta)
+			_height = move_toward(_height, HEIGHT + (0.0 if Settings.data.comfort else BOB * sin(_time * 1.4)), delta)
 		State.FALLING:
 			_speed += FALL * delta
 			_height = maxf(_height - _speed * delta, 0.0)

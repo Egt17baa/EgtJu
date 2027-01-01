@@ -15,7 +15,8 @@ var difficulty_button: NeonButton
 var quality_button: NeonButton
 var screen_menu: ScreenMenu = ScreenMenu.new()
 var screen_button: NeonButton
-var flashes_button: NeonButton
+var comfort_menu: ComfortMenu = ComfortMenu.new()
+var comfort_button: NeonButton
 var controls_menu: ControlsMenu = ControlsMenu.new()
 var controls_button: NeonButton
 var meter_menu: MeterMenu = MeterMenu.new()
@@ -28,7 +29,6 @@ var voice_slider: NeonSlider
 
 var _difficulty_text: Label
 var _quality_text: Label
-var _flashes_text: Label
 var _companion_text: Label
 var _volume_text: Label
 ## Lets the volume be heard, also when the game is paused.
@@ -45,11 +45,12 @@ func _ready() -> void:
 	_add_screen()
 	_quality_text = _name_row(quality_button, "settings.quality")
 	var pair: HBoxContainer = _add_pair()
-	flashes_button = _add_half(pair, _toggle_flashes)
-	_flashes_text = _name_row(flashes_button, "settings.flashes")
+	comfort_button = _add_half(pair, func() -> void: open_submenu(comfort_menu))
+	_name_row(comfort_button, "settings.comfort").text = "»"
+	add_submenu(comfort_menu, comfort_button)
 	controls_button = _add_half(pair, func() -> void: open_submenu(controls_menu))
 	_name_row(controls_button, "settings.controls").text = "»"
-	_share_row(flashes_button, controls_button)
+	_share_row(comfort_button, controls_button)
 	_share_row(quality_button, screen_button)
 	add_submenu(controls_menu, controls_button)
 	volume_slider = NeonSlider.new()
@@ -92,21 +93,6 @@ func _add_language() -> void:
 	register(language_button, _show_values)
 
 
-## Side by side, or the screen would not be tall enough.
-func _add_pair() -> HBoxContainer:
-	var pair: HBoxContainer = HBoxContainer.new()
-	pair.add_theme_constant_override(&"separation", GAP_OF_ROWS)
-	column.add_child(pair)
-	return pair
-
-
-func _share_row(left: NeonButton, right: NeonButton) -> void:
-	left.custom_minimum_size.x = 0.0
-	right.custom_minimum_size.x = 0.0
-	left.focus_neighbor_right = left.get_path_to(right)
-	right.focus_neighbor_left = right.get_path_to(left)
-
-
 func _add_screen() -> void:
 	var pair: HBoxContainer = _add_pair()
 	quality_button = _add_half(pair, _next_quality)
@@ -132,7 +118,6 @@ func _show_values() -> void:
 	_difficulty_text.text = Difficulty.NAMES[data.difficulty]
 	_difficulty_text.modulate.a = 0.6 if is_level_fixed else 1.0
 	_quality_text.text = QUALITIES[data.quality]
-	_flashes_text.text = _yes(data.reduce_flashes)
 	_companion_text.text = _yes(data.companion)
 	_volume_text.text = _percent(data.volume)
 	volume_slider.set_value_no_signal(data.volume)
@@ -153,11 +138,6 @@ func _next_difficulty() -> void:
 
 func _next_quality() -> void:
 	Settings.data.quality = (Settings.data.quality + 1) % QUALITIES.size()
-	_apply()
-
-
-func _toggle_flashes() -> void:
-	Settings.data.reduce_flashes = not Settings.data.reduce_flashes
 	_apply()
 
 

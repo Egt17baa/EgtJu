@@ -30,6 +30,7 @@ var companion: Companion = Companion.new()
 var menu: MainMenu = MainMenu.new()
 var stage: MenuStage = MenuStage.new()
 var meter: Meter = Meter.new()
+var breaks: BreakKeeper = BreakKeeper.new()
 var gravity: GravityKeeper = GravityKeeper.new()
 var senses: PlaceSenses = PlaceSenses.new()
 ## The loading screen is gone.
@@ -74,6 +75,7 @@ func _ready() -> void:
 	_world.add_child(senses)
 	_add_companion()
 	_add_meter()
+	_add_breaks()
 	_ui.add_child(menu)
 	stage.name = "Stage"
 	stage.player = _player
@@ -347,6 +349,15 @@ func _add_meter() -> void:
 	meter.tell_mode = func() -> String: return {Mode.MENU: "menu", Mode.ENDLESS: "endless", Mode.CAMPAIGN: "story"}[mode]
 	_ui.add_child(meter)
 	_ui.move_child(meter, _hud.get_index() + 1)
+
+
+func _add_breaks() -> void:
+	breaks.session = _session
+	breaks.campaign = campaign
+	breaks.endless = endless
+	breaks.hud = _hud
+	breaks.is_in_game = func() -> bool: return mode != Mode.MENU
+	add_child(breaks)
 
 
 ## They only listen, but not all is for show: the slow motion of Vfx, through
