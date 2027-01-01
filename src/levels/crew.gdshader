@@ -10,12 +10,7 @@ uniform float beat = 0.0;
 const vec3 HELD = vec3(0.0, 0.62, 0.92);
 
 void vertex() {
-	if (UV.x > 0.75) {
-		// The trolley: how far along its bridge, and how much what hangs from it stays behind, in x and in z.
-		float below = -VERTEX.y;
-		VERTEX.x += INSTANCE_CUSTOM.x + below * INSTANCE_CUSTOM.y;
-		VERTEX.z += below * INSTANCE_CUSTOM.z;
-	} else if (UV.x > 0.25) {
+	if (UV.x > 0.25) {
 		// The box, whole or not there.
 		VERTEX = mix(HELD, VERTEX, INSTANCE_CUSTOM.x);
 	}

@@ -23,11 +23,9 @@ func _robots() -> Array:
 func test_they_work() -> void:
 	_begin()
 	var before: Array = _robots().map(func(one: HangarCrew.Robot) -> float: return one.z)
-	var crane: Vector3 = _crew.get("_trolley")
 	_pass(4.0)
 	for i: int in _robots().size():
 		check(absf(_robots()[i].z - before[i]) > 3.0, "robot %d goes on its way" % i)
-	check((_crew.get("_trolley") as Vector3).distance_to(crane) > 1.0, "so does the crane")
 	for i: int in 40:
 		_pass(5.0)
 		for one: HangarCrew.Robot in _robots():
@@ -41,14 +39,12 @@ func test_they_hide_from_a_fight() -> void:
 	_crew.is_alarmed = true
 	_pass(4.0)
 	var places: Array = _robots().map(func(one: HangarCrew.Robot) -> float: return one.z)
-	var crane: Vector3 = _crew.get("_trolley")
 	_pass(2.0)
 	for i: int in _robots().size():
 		var one: HangarCrew.Robot = _robots()[i]
 		check(one.fear >= 1.0 and one.z == places[i], "robot %d is still" % i)
 		for other: HangarCrew.Robot in _robots():
 			check(other == one or other.side != one.side or absf(other.z - one.z) > 1.2, "each in its place")
-	check((_crew.get("_trolley") as Vector3).distance_to(crane) < 0.01, "and the crane stops")
 	_crew.is_alarmed = false
 	_pass(8.0)
 	for i: int in _robots().size():

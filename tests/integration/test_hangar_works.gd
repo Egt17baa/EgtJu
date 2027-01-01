@@ -1,0 +1,123 @@
+extends TestCase
+## The machines of the hangar: the crane and its load, the arms that mend a ship, the great door and who goes by outside. What is
+## asked of them is that they work in calm, that they stop in a fight and that a blow is seen on them.
+
+const STEP: float = 1.0 / 30.0
+
+var _works: HangarWorks
+var _model: Node3D
+
+
+func _begin() -> void:
+	_model = Node3D.new()
+	for title: StringName in HangarWorks.PARTS:
+		var part: MeshInstance3D = MeshInstance3D.new()
+		part.name = title
+		part.mesh = BoxMesh.new()
+		_model.add_child(part)
+	tree.root.add_child(_model)
+	_works = HangarWorks.new(_model)
+	tree.root.add_child(_works)
+	_works.set_process(false)
+
+
+func _end() -> void:
+	_works.free()
+	_model.free()
+
+
+func _pass(seconds: float) -> void:
+	for i: int in roundi(seconds / STEP):
+		_works._process(STEP)
+
+
+func _part(title: String) -> Node3D:
+	return _model.get_node(title) as Node3D
+
+
+func test_the_crane_works_and_its_load_hangs() -> void:
+	_begin()
+	_pass(1.0)
+	var before: Vector3 = _works.trolley
+	_pass(6.0)
+	check(_works.trolley.distance_to(before) > 1.5, "it goes on its way")
+	var fastest: float = 0.0
+	var widest: float = 0.0
+	for i: int in 2400:
+		var at: Vector3 = _works.trolley
+		_works._process(STEP)
+		fastest = maxf(fastest, _works.trolley.distance_to(at) / STEP)
+		widest = maxf(widest, _works.swing.length())
+		check(_works.trolley.z >= HangarWorks.CRANE_Z.x - 0.01 and _works.trolley.z <= HangarWorks.CRANE_Z.y + 0.01, "within its way")
+	check(fastest < 3.6, "it is heavy: %.1f m/s" % fastest)
+	check(widest > 0.002 and widest < 0.08, "what hangs follows a little later: %.3f" % widest)
+	_end()
+
+
+func test_a_fight_stops_them() -> void:
+	_begin()
+	_pass(3.0)
+	_works.is_alarmed = true
+	_works.feel(Level.Feeling.WAVE, Vector3.ZERO, 1.0)
+	_pass(8.0)
+	var before: Vector3 = _works.trolley
+	_pass(1.0)
+	check(_works.trolley.distance_to(before) < 0.01, "the crane is still")
+	check(_works.door <= -HangarWorks.DOOR_DOWN + 0.01, "the great door has come down a bit: %.2f" % _works.door)
+	for i: int in HangarWorks.ARMS.size():
+		check(_works.tool_of(i).y > HangarWorks.SHIP_TOP + 1.5, "the arm %d is out of the way: %.1f" % [i, _works.tool_of(i).y])
+	check(not _works.is_welding(), "nobody welds")
+	_works.is_alarmed = false
+	_works.feel(Level.Feeling.CALM, Vector3.ZERO, 1.0)
+	_pass(12.0)
+	check(_works.door >= -0.01, "it is open again")
+	check(_works.trolley.distance_to(before) > 0.5, "and the crane works")
+	_end()
+
+
+func test_the_arms_touch_the_ship() -> void:
+	_begin()
+	var least: float = 99.0
+	var welded: float = 0.0
+	for i: int in 1800:
+		_works._process(STEP)
+		if _works.is_welding():
+			welded += STEP
+			least = minf(least, _works.tool_of(_works.welder()).distance_to(_works.spot()))
+	check(welded > 10.0 and welded < 50.0, "they weld for a while, and rest: %.0f s" % welded)
+	check(least < 0.05, "where they look at: %.2f" % least)
+	_end()
+
+
+func test_a_blow_shakes_what_hangs() -> void:
+	_begin()
+	_works.is_alarmed = true
+	_pass(25.0)
+	var before: float = _works.swing.length()
+	_works.feel(Level.Feeling.BLOW, _works.trolley + Vector3(5.0, -12.0, 0.0), 1.0)
+	_pass(0.5)
+	check(_works.swing.length() > before + 0.02, "it swings: %.3f" % _works.swing.length())
+	check(_works.swing.length() < 0.2, "not too much")
+	_pass(20.0)
+	check(_works.swing.length() < 0.02, "and it ends")
+	_end()
+
+
+func test_a_ship_goes_by_when_it_is_over() -> void:
+	_begin()
+	# Until the first one is gone.
+	_pass(HangarWorks.TUG_SECONDS + 2.0)
+	check(not _part("tug").visible, "nobody is there")
+	_works.feel(Level.Feeling.CALM, Vector3.ZERO, 1.0)
+	_pass(0.5)
+	check(_part("tug").visible, "one leaves")
+	_end()
+
+
+func test_low_does_without() -> void:
+	_begin()
+	_works.apply_quality(SettingsData.Quality.LOW)
+	check(not _works.is_processing() and not _part("tug").visible, "all is still")
+	_works.apply_quality(SettingsData.Quality.HIGH)
+	check(_works.is_processing(), "and it works again")
+	_end()
