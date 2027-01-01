@@ -107,6 +107,8 @@ def instrument(only=()):
     m.fine(lambda: [soft_box(0.50, 0.03, 0.014, at=(0, 0.59, -0.18 + k * 0.040), radius=0.005) for k in range(6)], "ink")
     m.add(soft_box(0.30, 0.016, 0.10, at=(0.20, 0.603, 0.02), radius=0.006), "zinc")
     m.add(soft_box(0.36, 0.20, 0.022, at=(-0.18, 0.32, 0.011 - z), radius=0.008), "iron")
+    # Any of its sides can be the one that is seen: this one is alive too.
+    m.lamp(together([soft_box(0.20, 0.034, 0.016, at=(0.24, 0.46 - k * 0.075, 0.021 - z), radius=0.006) for k in range(2)]), GLOW, 0.0, error=0.004)
     return m
 
 
@@ -194,13 +196,13 @@ def drum_steel(only=()):
     m, (r, _, _), y = _model("drum_steel", error=0.007)
     m.add(lathe([(0, 0.085), (0.13, 0.075), (0.21, 0.095), (r - 0.022, 0.150), (r - 0.008, 0.205), (r - 0.008, 0.62), (r - 0.022, 0.675), (0.21, 0.730), (0.13, 0.750), (0, 0.750)], "y", 96), "paint")
     m.add([_hoop(r, 0.215, 0.010, 0.030), _hoop(r, 0.610, 0.010, 0.030)], "zinc")
-    m.add(lathe([(r - 0.03, 0.300), (r - 0.0045, 0.300), (r - 0.0045, 0.525), (r - 0.03, 0.525)], "y", 96), "zinc")
+    m.add(lathe([(r - 0.03, 0.300), (r - 0.0045, 0.300), (r - 0.0045, 0.525), (r - 0.03, 0.525)], "y", 96), "paint")
     collar = lathe([(r - 0.062, 0.660), (r - 0.034, 0.660), (r - 0.026, y - 0.022), (r - 0.038, y), (r - 0.058, y), (r - 0.060, y - 0.022)], "y", 96)
     foot = lathe([(r - 0.060, 0.022), (r - 0.058, 0.0), (r - 0.038, 0.0), (r - 0.026, 0.022), (r - 0.034, 0.160), (r - 0.062, 0.160)], "y", 96)
     m.add(collar - [soft_box(0.17, 0.046, 0.8, at=(0, y - 0.060, 0), radius=0.020).turn("y", a) for a in (0, 90)], "iron")
     m.add(foot, "iron")
     m.add(lathe([(0, 0.74), (0.060, 0.74), (0.060, 0.768), (0.044, 0.780), (0.044, 0.806), (0, 0.806)], "y", 40), "brass")
-    m.fine(lambda: strokes("70", 0.13, 0.026, at=(0, 0.412), low=0.0) & lathe([(0, 0), (r - 0.002, 0), (r - 0.002, 1), (0, 1)], "y", 96), "iron")
+    m.fine(lambda: strokes("70", 0.13, 0.026, at=(0, 0.412), low=0.0) & lathe([(0, 0), (r - 0.002, 0), (r - 0.002, 1), (0, 1)], "y", 96), "shell")
     _loose(m)
     m.add(drum(0.075, 0.776, 0.818, "y", 40, edge=0.012), "sign")
     return m

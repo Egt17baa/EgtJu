@@ -16,7 +16,7 @@ def _scrap(size, *names):
     """Pieces of things/scrap.py, that share their textures and their library."""
     path = "assets/vortice/props/scrap_" + size
     return {"textures": path, "size": 1024, "half": ("orm",), "things": {
-        "scrap." + name: {"mesh": "res://%s.res" % path, "item": name, "material": "res://%s.tres" % path, "far": 0.4, "limbs": "box"} for name in names}}
+        "scrap." + name: {"mesh": "res://%s.res" % path, "item": name, "material": "res://%s.tres" % path, "far": 0.4, "keeps_lamps": True, "limbs": "box"} for name in names}}
 
 
 SETS = {
