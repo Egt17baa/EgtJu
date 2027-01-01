@@ -229,9 +229,9 @@ func test_it_crosses_the_sky_on_its_own() -> void:
 	await _go_to(&"leap_home")
 	var meeting: Vector3 = (_session.arena as Level).point(&"land_3")
 	check(_friend.is_here() and _friend.global_position.distance_to(meeting) < 2.6, "%s" % _friend.global_position)
-	_player.teleport(meeting)
-	await _ticks(90)
-	check(_friend.global_position.distance_to(_player.vortex_center()) < 3.5 and _friend.mood in [&"happy", &"calm"], "together")
+	_campaign.errands[&"leap"].set_physics_process(false)
+	await _ticks(int(CompanionStage.CROSSING_SECONDS * 60.0) + 40)
+	check(_friend.global_position.distance_to(_player.vortex_center()) < 3.5 and _friend.mood == &"happy", "together")
 	await _teardown()
 
 
@@ -241,7 +241,7 @@ func test_it_stays_with_eco_until_the_last_light() -> void:
 	_campaign.marks.mark_started.emit(&"close_shift", CompanionStage.GLOVE_MARK)
 	_campaign.marks.set_physics_process(false)
 	await _ticks(300)
-	check(_friend.global_position.distance_to(Reactor.PEDESTAL + CompanionStage.BY_CAGE) < 0.5, "%s" % _friend.global_position)
+	check(_friend.global_position.distance_to(CompanionStage.WITH_ECO) < 0.5, "%s" % _friend.global_position)
 	await _go_to(&"close_walk")
 	await _ticks(60)
 	check(_friend.part != null and _friend.part.is_hidden, "they go alone")

@@ -27,7 +27,7 @@ const BLINK: Vector2 = Vector2(1.5, 0.4)
 ## The goals of the training in which the crate has already been moved, or should have.
 const AFTER_CRATE: Array[StringName] = [&"shield", &"launch"]
 ## Of the line of the hangar: where it stops them, how long it doubts once they have crossed, and how much it goes with them.
-const AT_LINE: Vector3 = Vector3(-1.5, 1.55, -0.3)
+const AT_LINE: Vector3 = Vector3(0.9, 1.5, -0.3)
 const DOUBT_SECONDS: float = 1.7
 ## The bed of house 41: over it, and on the pillow.
 const OVER_BED: Vector3 = Vector3(14.0, 1.45, -34.5)
@@ -39,24 +39,30 @@ const SILENT_SHOT: int = 3
 const IN_LOCK: Vector3 = Vector3(-60.4, 1.5, -1.6)
 const AFRAID: Vector3 = Vector3(-1.0, 1.9, -1.0)
 const SKY_SECONDS: float = 1.5
-## Over where they land.
+## It comes over where they land, and it takes this long to be with them.
 const LIGHT_HEIGHT: float = 1.9
-const MET_DISTANCE: float = 4.5
+const CROSSING_SECONDS: float = 2.6
 ## In a leap, ahead of them.
 const AHEAD: Vector3 = Vector3(-1.5, 1.9, -1.6)
-## By the cage, before the core.
-const BY_CAGE: Vector3 = Vector3(-1.5, 2.5, -1.9)
+## On the floor where it lies.
+const BY_GUARDIAN: Vector3 = Vector3(1.6, 2.0, 2.4)
+## Between them and the core; by the cage; and before the dark, from where it is seen to turn round and leave.
+const WITH_ECO: Vector3 = Vector3(-1.2, 2.2, 2.4)
+const BY_CAGE: Vector3 = Vector3(-1.5, 2.5, -1.0)
+const IN_DARK: Vector3 = Vector3(1.5, 5.5, 18.0)
+const TURNS_SECONDS: float = 2.3
 ## The circle in which they let go of the glove, and the one in which the sentinels say that they stay.
 const GLOVE_MARK: int = 3
 const STAYING_MARK: int = 3
 ## The one that says it, and where Nexo is in front of it.
 const STAYING: Vector3 = Vector3(-6.4, 0.0, 6.0)
 const BEFORE_IT: Vector3 = Vector3(1.35, 1.75, 0.35)
-const BOW_SECONDS: Vector2 = Vector2(2.2, 1.3)
+const BOW_DISTANCE: float = 9.0
+const BOW_SECONDS: Vector2 = Vector2(0.9, 1.3)
 const BOW: float = 0.5
 const LEAVES_SECONDS: float = 2.6
 ## To their window, after the end: how near it they are when it comes, and how long it takes at most.
-const COMES_DISTANCE: float = 15.0
+const COMES_DISTANCE: float = 22.0
 const COMES_SECONDS: float = 5.0
 const DECK_DOOR: Vector3 = Vector3(1.1, 1.7, -23.5)
 ## In the other seat of the cabin, and over who is in it.
@@ -75,6 +81,10 @@ var _scene: Callable = Callable()
 var _time: float = 0.0
 var _since: float = 0.0
 var _has_happened: bool = false
+## For how long they have been near enough to see what it does.
+var _near_time: float = 0.0
+## Where it was when the scene began.
+var _from: Vector3 = Vector3.ZERO
 ## The shot that is on, as «step/shot», its place in the list, and if it is not ready yet.
 var _shot: String = ""
 var _index: int = 0
@@ -94,8 +104,7 @@ var _shots: Dictionary[String, Callable] = {
 	"roof_voice/beach_airlock": _wait_at_their_shoulder,
 	"guardian_down": _stay_by_the_guardian,
 	"ending_close/glove_in_cage": _stay_by_the_cage,
-	"ending_close/reactor_dims": _stay_by_the_cage,
-	"ending_close/reactor_dark": _stay_by_the_cage,
+	"ending_close/reactor_dark": _see_it_go_out,
 	"vega_back": _wait_at_their_shoulder,
 	"vega_window": _wait_at_their_shoulder,
 	"vega_waves": _wait_at_their_shoulder,
@@ -206,8 +215,10 @@ func _trust() -> float:
 func _begin(scene: Callable, from: Vector3 = Vector3.INF) -> void:
 	_scene = scene
 	_time = 0.0
+	_near_time = 0.0
 	_happen(false)
-	_part.at = from if from.is_finite() else companion.global_position
+	_from = from if from.is_finite() else companion.global_position
+	_part.at = _from
 	_part.is_hidden = false
 	_act(&"calm", player.vortex_center())
 	companion.take_part(_part)
@@ -334,8 +345,8 @@ func _come_out() -> void:
 func _meet() -> void:
 	var eyes: Vector3 = _beside(Vector3(-0.15, 1.5, -1.15))
 	if companion.knows_them():
-		var around: float = _time * 3.6
-		_part.at = eyes.lerp(_beside(Vector3(1.15 * sin(around), 1.75, -1.15 * cos(around))), smoothstep(0.4, 1.0, _time) - smoothstep(3.0, 4.0, _time))
+		var around: float = _time * 5.0
+		_part.at = eyes + Basis(Vector3.UP, player.look_yaw) * Vector3(0.45 * sin(around), 0.3 * cos(around), 0.0) * (1.0 - smoothstep(3.0, 4.0, _time))
 		_act(&"happy", _face())
 	else:
 		_part.at = Dock.BEHIND_BED.lerp(Dock.BEHIND_BED + Vector3.UP * 0.5, smoothstep(0.5, 1.6, _time)).lerp(eyes, smoothstep(2.0, 3.6, _time))
@@ -353,17 +364,18 @@ func _light() -> Vector3:
 
 func _stay_by_the_light() -> void:
 	_part.at = _light() + _swing() * 0.5
-	# As the act says, the light takes this long to go out.
-	_act(&"sleepy" if _has_happened and _since > Dock.LIGHT_CHANGES.back() else &"curious", _place(&"last_light"))
+	# The light takes this long to begin to fail.
+	_act(&"sleepy" if _has_happened and _since > Dock.LIGHT_CHANGES.front() else &"curious", _place(&"last_light"))
 
 
 func _stay_by_the_guardian() -> void:
 	if session.guardian == null:
 		return
-	_part.at = session.guardian.global_position + Vector3(1.5, 3.1, 2.3) + _swing() * 0.5
+	var it: Vector3 = session.guardian.global_position * Vector3(1.0, 0.0, 1.0)
+	_part.at = it + BY_GUARDIAN + _swing() * 0.5
 	if not _has_happened and campaign.cutscene.is_last_shot(_index):
 		_happen()
-	_act(&"sleepy" if _has_happened and _since > 2.0 else &"curious", session.guardian.global_position + Vector3(0.0, 1.5, 0.0))
+	_act(&"sleepy" if _has_happened and _since > 2.0 else &"curious", it + Vector3.UP * 1.5)
 
 
 func _on_acted(act: StringName) -> void:
@@ -401,7 +413,7 @@ func _stop_them_at_the_line() -> void:
 		_act(&"scared", _face())
 		return
 	_part.at = _beside(Vector3(-1.1, 1.75, -0.6))
-	_act(&"scared", _place(&"lever") + Vector3.UP * 1.5, Vector3.INF, true)
+	_act(&"scared" if is_over else &"calm", _place(&"lever") + Vector3.UP * 1.5, Vector3.INF, true)
 	_part.carried = player.velocity
 
 
@@ -437,16 +449,16 @@ func _be_afraid_of_the_sky() -> void:
 		_act(&"scared", _face(), Vector3.INF, _time < SKY_SECONDS + 1.0)
 
 
-## They took long. It has crossed all that on its own, and it goes back with them.
+## They took long. It is crossing all that on its own, and it goes back with them.
 func _come_for_them() -> void:
-	var meeting: Vector3 = _place(&"land_3")
+	_part.at = _beside(AHEAD)
 	if not _has_happened:
-		_part.at = meeting + Vector3.UP * (LIGHT_HEIGHT + 0.25 * sin(_time * 5.0))
-		_act(&"eager", _face())
-		if player.global_position.distance_to(meeting) < MET_DISTANCE and not player.is_carried:
+		var way: float = smoothstep(0.0, CROSSING_SECONDS, _time)
+		_part.at = _from.lerp(_part.at, way) + Vector3.UP * 0.6 * sin(way * PI * 3.0)
+		_act(&"eager", _face(), Vector3.INF, true)
+		if way == 1.0:
 			_happen()
 		return
-	_part.at = _beside(AHEAD)
 	if player.is_carried:
 		var home: Vector3 = _place(&"land_4") + Vector3.UP * 1.0
 		_act(&"alert", home, home)
@@ -461,7 +473,7 @@ func _on_mark_started(step: StringName, mark: int) -> void:
 	if not companion.is_here():
 		return
 	if step == &"close_shift" and mark == GLOVE_MARK:
-		_begin(_stay_by_the_cage)
+		_begin(_stay_with_eco)
 	elif step == &"release_run":
 		if mark == STAYING_MARK:
 			_begin(_say_goodbye)
@@ -470,14 +482,28 @@ func _on_mark_started(step: StringName, mark: int) -> void:
 
 
 ## Until the last light. The one that it has now is the color of the one that goes.
+func _stay_with_eco() -> void:
+	_part.at = WITH_ECO + _swing()
+	_act(&"proud", Reactor.CORE_POSITION)
+
+
 func _stay_by_the_cage() -> void:
-	_part.at = Reactor.PEDESTAL + BY_CAGE + _swing()
-	_act(&"proud" if campaign.model.current()["type"] == &"cutscene" else &"calm", Reactor.CORE_POSITION)
+	_part.at = BY_CAGE + _swing()
+	_act(&"proud", Reactor.CORE_POSITION)
+
+
+func _see_it_go_out() -> void:
+	_part.at = IN_DARK + _swing()
+	var leaves: bool = _time > TURNS_SECONDS
+	_act(&"calm" if leaves else &"sleepy", IN_DARK + Vector3(-0.6, -0.4, 6.0) if leaves else Reactor.CORE_POSITION)
 
 
 ## The ones that stay. It would stay with them too.
 func _say_goodbye() -> void:
-	var bow: float = sin(PI * clampf((_time - BOW_SECONDS.x) / BOW_SECONDS.y, 0.0, 1.0))
+	# Once they are near enough to see it.
+	if _near_time > 0.0 or player.global_position.distance_to(STAYING) < BOW_DISTANCE:
+		_near_time += get_physics_process_delta_time()
+	var bow: float = sin(PI * clampf((_near_time - BOW_SECONDS.x) / BOW_SECONDS.y, 0.0, 1.0))
 	_part.at = STAYING + BEFORE_IT + Vector3.DOWN * BOW * bow
 	var it: Vector3 = STAYING + Vector3.UP * 2.0
 	_act(&"sleepy" if bow > 0.2 else &"curious", it)

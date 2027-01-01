@@ -5,12 +5,14 @@ extends Node
 ##   --plain (the places of the tests)  --ending=close|release  --last (its last option in each question)
 ##   --hands=0|1|2 (both, left, right)  --touch  --low  --reduced
 ##   --bond=0..1 (how well Nexo knows them; without it, it has never seen them)  --no-nexo
+##   --nexo (says where it is, every so often)
 ##   --shots=DIR  --every=SECONDS  --from=SECONDS  --until=SECONDS
 
 const TICK: float = 1.0 / 60.0
 const MOST_SECONDS: float = 150.0
 const TURN_SPEED: float = 1.6
 const BURST: int = 2
+const WIDE: float = 16.0 / 9.0
 
 var _args: Dictionary[String, String] = {}
 var _bot: GoalPlayer = GoalPlayer.new()
@@ -52,6 +54,10 @@ func _ready() -> void:
 	while _campaign.title.is_blocking():
 		_campaign.title.skip()
 		await get_tree().process_frame
+	if _campaign.model.current()["id"] != StringName(_args.get("--step", "wake")):
+		# Not every step is a checkpoint.
+		_campaign.model = _model_at(StringName(_args["--step"]))
+		_campaign.call("_begin", false)
 	_add_bot(main)
 	if _args.has("--shots"):
 		DirAccess.make_dir_recursive_absolute(_args["--shots"])
@@ -99,9 +105,12 @@ func _play(id: StringName) -> bool:
 	while _seconds < until:
 		if _campaign.model.current().get("id", &"") != id:
 			return true
-		if _args.has("--shots") and _seconds >= next:
+		if _seconds >= next and (_args.has("--shots") or _args.has("--nexo")):
 			next += every
-			await _save("%s/%05.1f.png" % [_args["--shots"], _seconds])
+			if _args.has("--nexo"):
+				_tell_nexo()
+			if _args.has("--shots"):
+				await _save("%s/%05.1f.png" % [_args["--shots"], _seconds])
 		_bot.play(TICK, _campaign.has_control())
 		if Settings.data.hands == SettingsData.Hands.BOTH and _hud.goal.is_finite():
 			# As a thumb on the other half of the screen.
@@ -110,6 +119,22 @@ func _play(id: StringName) -> bool:
 		await get_tree().physics_frame
 		_seconds += TICK
 	return false
+
+
+## Where it is, and where on the screen: from 0, left and top, to 1.
+func _tell_nexo() -> void:
+	var nexo: Companion = _campaign.companion
+	if not nexo.is_here() or not nexo.body.visible:
+		print("  %5.1f  NEXO: not seen" % _seconds)
+		return
+	var at: Vector3 = nexo.global_position
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	var spot: Vector2 = camera.unproject_position(at) / size
+	# Without a window the picture is not as wide as a real one.
+	spot.x = 0.5 + (spot.x - 0.5) * size.aspect() / WIDE
+	print("  %5.1f  NEXO: %s %s, %.1f m from them, %s" % [_seconds, nexo.mood, at.snappedf(0.1), at.distance_to(_player.vortex_center()),
+			"behind the camera" if camera.is_position_behind(at) else "on the screen %s, %.1f m away" % [spot.snappedf(0.01), at.distance_to(camera.global_position)]])
 
 
 func _draw_frames(draws: bool) -> void:
