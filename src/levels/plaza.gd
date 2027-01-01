@@ -183,8 +183,7 @@ func _process(delta: float) -> void:
 
 func apply_quality(quality: SettingsData.Quality) -> void:
 	super(quality)
-	creatures.visible = quality != SettingsData.Quality.LOW
-	creatures.set_process(creatures.visible)
+	creatures.set_quality(quality)
 
 
 func be_alarmed(is_on: bool) -> void:

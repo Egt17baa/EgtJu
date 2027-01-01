@@ -895,10 +895,14 @@ def eyes():
     return np.array(result)
 
 
+#: A material with less triangles is one draw call, wherever one looks.
+FEW = 6000
+
+
 def edge_limit(points):
     ground = np.abs(points[:, 1]) < 0.001
     near = (points[:, 1] < 5.0) & (np.abs(points[:, 0]) < FRONT_X + 1.5) & (np.abs(points[:, 2]) < FRONT_Z + 1.5)
-    return np.where(ground, 6.0, np.where(near, 1.5, np.where(points[:, 1] < 9.0, 2.2, 3.5)))
+    return np.where(ground, 6.0, np.where(near, 1.6, np.where(points[:, 1] < 9.0, 2.4, 4.0)))
 
 
 def left_out(part):

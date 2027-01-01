@@ -111,6 +111,12 @@ func test_low_goes_without_them() -> void:
 	check(not _plaza.creatures.visible and not _plaza.creatures.is_processing(), "nothing of it is there")
 	_plaza.apply_quality(SettingsData.Quality.HIGH)
 	check(_plaza.creatures.visible and _plaza.creatures.is_processing(), "and it comes back")
+	var robots: MultiMesh = (_plaza.creatures.get_node(^"Gardeners") as MultiMeshInstance3D).multimesh
+	_plaza.apply_quality(SettingsData.Quality.MEDIUM)
+	check_eq(robots.visible_instance_count, PlazaLife.FEW_GARDENERS, "medium has less of them")
+	check(_plaza.creatures.gardeners[0].side != _plaza.creatures.gardeners[1].side, "one on each side")
+	_plaza.apply_quality(SettingsData.Quality.HIGH)
+	check_eq(robots.visible_instance_count, PlazaLife.GARDENERS.size(), "high has them all")
 	_plaza.free()
 
 

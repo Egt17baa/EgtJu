@@ -387,7 +387,7 @@ def build_level(name, layout, library, sources, draft):
         extras[part.material] = part, {kind: values[start:start + len(part.p)] for kind, values in baked.items()}
         start += len(part.p)
     save_room(name, folder, extras, library, solids, getattr(layout, "left_out", None), layout.marks() if hasattr(layout, "marks") else None,
-              getattr(layout, "PACKED", False), paints)
+              getattr(layout, "PACKED", False), paints, getattr(layout, "FEW", 2500))
 
 
 def thing_of(part):
@@ -400,10 +400,11 @@ def plain_name(material):
     return material.split("@")[0]
 
 
-def save_room(name, folder, extras, library, solids, left_out=None, marks=None, packed=False, paints=None):
+def save_room(name, folder, extras, library, solids, left_out=None, marks=None, packed=False, paints=None, few=2500):
     """The model, by material and by quarter of the room, so that what is behind is not drawn.
     left_out: says which triangles of a part the low quality does without, besides the small things.
-    marks: points that the game reads, by name. packed: see gltf.Writer. paints: see bake.pack()."""
+    marks: points that the game reads, by name. packed: see gltf.Writer. paints: see bake.pack().
+    few: with less triangles than these, a material is not divided."""
     names = sorted({untinted(m).split(THING)[0] for m in extras if library.all[plain_name(m)].is_flat and m != NEON})
     flat, flat_files = save_palette(names, library, folder)
     has_two = any("uv3" in light for _, light in extras.values())
@@ -443,8 +444,10 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
             small |= left_out(whole)
         quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
         # Few triangles are not worth more draw calls.
-        if len(whole.tris) < 2500:
+        if len(whole.tris) < few:
             quarter[:] = 0
+        sizes = np.bincount(quarter, minlength=4)
+        quarter[sizes[quarter] < 100] = sizes.argmax()
         quarter[small if small.sum() > 300 else small & False] = 9
         for index in np.unique(quarter):
             used, tris = np.unique(whole.tris[quarter == index], return_inverse=True)

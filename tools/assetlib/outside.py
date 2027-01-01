@@ -63,7 +63,7 @@ def _station(props):
         parts += station.spoke(22.5 + 11.25 + 90.0 * k)
     # A second drum on the first one, with half its size, and what is on its top.
     small = translation(0, station.TOP + 8.0, 0) @ scaling(0.5)
-    parts += placed([part for _side, _y, made in station.drum(rows=(0.0, 12.0, 26.4, 38.4), collars=(24.0, 50.4), pillars=False) for part in made]
+    parts += placed([part for _side, _y, made in station.drum(rows=(0.0, 12.0, 26.4, 38.4), collars=(24.0, 50.4), pillars=False, works=False) for part in made]
                     + station.caps(y=52.8), small)
     parts += station.wings(station.HALO_HEIGHT + 56.0, 20.0) + station.wings(station.HALO_HEIGHT - 42.0, 20.0)
     top = station.TOP + 8.0 + 26.4

@@ -288,9 +288,10 @@ def curb(_only=()):
     half, out = 1.3, 1.25
     m.part("side", copies=tuple(again(turn=("y", 90.0 * k)) for k in range(1, 4)))
     if sh.is_fine():
-        m.add(cube(-out, out - 0.2, 0, 0.50, out - 0.2, out - 0.02, 0), "stone")
+        # Nothing of it is where the ends of the others are, or its end would be in their shadow.
+        m.add(cube(-out + 0.03, out - 0.2, 0.01, 0.50, out - 0.19, out - 0.02, 0), "stone")
         m.add(cube(-out, out - 0.2, 0, 0.11, out - 0.2, out, 0.012), "stone")
-        m.add([cube(a + 0.008, b - 0.008, 0.125, 0.51, out - 0.1, out, 0.016) for a, b in ((-out - 0.008, -0.42), (-0.42, 0.42), (0.42, out - 0.19))], "stone")
+        m.add([cube(a + 0.008, b - 0.008, 0.125, 0.51, out - 0.2, out, 0.016) for a, b in ((-out - 0.008, -0.42), (-0.42, 0.42), (0.42, out - 0.19))], "stone")
         for z, end in ((half - 0.32, half - 0.15), (half - 0.13, half + 0.04)):
             m.add(sh.prism([(z, -z), (z, z), (end, end), (end, -end)], 0.505, 0.56, "y"), "timber")
         m.add(sh.prism([(half - 0.32, -half + 0.32), (half - 0.32, half - 0.32), (half + 0.03, half + 0.03), (half + 0.03, -half - 0.03)], 0.505, 0.545, "y"), "timber")

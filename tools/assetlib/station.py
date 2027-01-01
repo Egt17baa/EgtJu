@@ -32,11 +32,12 @@ def on_side(side, y=0.0, out=0.0):
     return turn(90.0 - side * STEP) @ translation(0, y, RADIUS + out)
 
 
-def drum(sides=range(SIDES), rows=ROWS, collars=COLLARS, pillars=True):
+def drum(sides=range(SIDES), rows=ROWS, collars=COLLARS, pillars=True, works=True):
     """Yields each piece with its side and its height, so that who wants can change it."""
     for row, y in enumerate(rows):
         for side in sides:
             kind = KINDS[ROWS.index(y) if y in ROWS else row % 8][side % 8]
+            kind = "p" if kind == "w" and not works else kind
             yield side, y, piece(NAMES[kind], on_side(side, y))
         if pillars:
             for side in sides:

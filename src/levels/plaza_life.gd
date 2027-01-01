@@ -14,7 +14,10 @@ const NOISE: Texture2D = preload("res://assets/godot_tps_demo/textures/core_inne
 
 const CALM_SECONDS: float = 3.0
 ## By robot: the side, and from where to where it goes, in z: before the houses, out of where one walks.
-const GARDENERS: Array[Vector3] = [Vector3(-1, -26.0, -19.6), Vector3(-1, -5.0, 5.4), Vector3(1, 6.4, 17.6), Vector3(1, -17.0, -6.6)]
+const GARDENERS: Array[Vector3] = [Vector3(-1, -26.0, -19.6), Vector3(1, 6.4, 17.6), Vector3(-1, -5.0, 5.4), Vector3(1, -17.0, -6.6)]
+## The first ones, which medium shows: a robot on each side and some doves.
+const FEW_GARDENERS: int = 2
+const FEW_DOVES: int = 5
 const LANE: float = 25.1
 const GARDENER_SCALE: float = 1.15
 const GARDENER_PACE: float = 0.9
@@ -168,6 +171,14 @@ func _process(delta: float) -> void:
 		_fly(doves[i], near, delta)
 		_pose_dove(i)
 	_float(delta)
+
+
+func set_quality(quality: SettingsData.Quality) -> void:
+	visible = quality != SettingsData.Quality.LOW
+	set_process(visible)
+	var has_all: bool = quality == SettingsData.Quality.HIGH
+	_gardener_items.visible_instance_count = GARDENERS.size() if has_all else FEW_GARDENERS
+	_dove_items.visible_instance_count = DOVES if has_all else FEW_DOVES
 
 
 func is_scared() -> bool:
