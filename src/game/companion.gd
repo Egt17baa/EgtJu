@@ -7,6 +7,8 @@ extends Node3D
 ## do comes from what it finds: a generator, a door, a goal, somebody to fight.
 
 signal mood_changed(mood: StringName)
+## It is there for a new run.
+signal greeted
 ## There is a danger out of sight there. Not of each one at which it points: see gap and again in its rules.
 signal warned(at: Vector3, kind: StringName)
 ## It has let a piece fall by the player.
@@ -241,6 +243,7 @@ func _appear() -> void:
 			_cheer = rules.of(&"bond")["cheer_seconds"]
 		memory.note_run()
 		_grow("run")
+		greeted.emit()
 
 
 ## It may stay at home and come back during it: it is still the same one.

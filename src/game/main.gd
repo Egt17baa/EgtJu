@@ -382,6 +382,12 @@ func _add_spectacle() -> void:
 	heard.session = _session
 	heard.audio = audio
 	_world.add_child(heard)
+	var friend: CompanionSounds = CompanionSounds.new()
+	friend.name = "CompanionSounds"
+	friend.companion = companion
+	friend.session = _session
+	friend.audio = audio
+	_world.add_child(friend)
 
 
 func _on_close_requested() -> void:
