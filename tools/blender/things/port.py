@@ -37,7 +37,7 @@ def portal(_only=()):
     m.glow(slant(_arch(3.38, 3.52), 0.36, 0.5), CYAN)
     # What is knocked: its feet.
     m.part("foot", twin=True, share=0.9)
-    m.add(hull([(25.35, 0, -3.3), (29.2, 0, -3.3), (29.2, 0, 1.7), (25.35, 0, 1.7), (25.35, 2.0, -3.3), (29.2, 2.9, -3.3), (29.2, 2.9, 1.7), (25.35, 2.0, 1.7)]), "honey")
+    m.add(hull([(25.35, 0, -3.3), (29.2, 0, -3.3), (29.2, 0, 1.7), (25.35, 0, 1.7), (25.35, 2.0, -3.3), (29.2, 2.9, -3.3), (29.2, 2.9, 1.7), (25.35, 2.0, 1.7)]), "white")
     m.fine(lambda: _stripes(25.4, 29.2, 0.08, 1.85, 1.7, 0.42, 0.9, 0.02), "ink")
     # The motors of the door, at its shoulders.
     m.part("motor", twin=True, share=0.9)
@@ -77,14 +77,14 @@ def south(_only=()):
     m.add(slant([(half, 0), (half + 1.6, 0), (half + 1.6, high + 0.6), (half + 0.4, high + 1.8), (0, high + 1.8), (0, high), (half - cut, high), (half, high - cut)], 0.0, 2.3), "wall")
     m.add(slant([(half + 0.05, 0), (half + 0.55, 0), (half + 0.55, high - cut + 0.2), (half - cut + 0.2, high + 0.55), (0, high + 0.55), (0, high + 0.05), (half - cut, high + 0.05), (half + 0.05, high - cut)], 2.2, 2.6), "slate")
     m.glow([cube(half + 0.68, half + 0.80, 1.5, high - cut + 0.3, 2.28, 2.34, 0), cube(0, half - cut + 0.3, high + 0.68, high + 0.80, 2.28, 2.34, 0)], CYAN)
-    m.add(side([(1.5, 0), (3.0, 0), (3.0, 1.1), (2.6, 1.6), (1.5, 1.6)], half - 0.02, half + 1.5), "honey")
+    m.add(side([(1.5, 0), (3.0, 0), (3.0, 1.1), (2.6, 1.6), (1.5, 1.6)], half - 0.02, half + 1.5), "white")
     m.fine(lambda: _stripes(half, half + 1.48, 0.08, 1.05, 3.0, 0.22, 0.3), "ink")
     m.part("leaf", twin=True, share=0.8)
     rows = np.linspace(0, high, 6)
     for k, (a, b) in enumerate(zip(rows, rows[1:])):
         over = max(b - (high - cut), 0.0)
         m.add(slant([(0, a + 0.04), (half, a + 0.04), (half, min(b, high - cut)), (half - over, b), (0, b)], 0.8, 1.2 + (0.12 if k % 2 else 0.0)), "azure" if k in (1, 2, 3) else "navy")
-    m.add(cube(0, half, 0.06, 0.95, 1.1, 1.42, 0.03), "honey")
+    m.add(cube(0, half, 0.06, 0.95, 1.1, 1.42, 0.03), "white")
     m.fine(lambda: _stripes(0.0, half, 0.12, 0.9, 1.42, 0.42, 0.5), "ink")
     # The control room: who is behind its window sees it all. Its lights are on.
     m.part("room", twin=True, share=0.6)

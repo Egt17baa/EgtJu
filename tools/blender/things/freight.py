@@ -85,16 +85,16 @@ def lift(_only=()):
     """What takes a box up to a ship: two arms that fold over six wheels. 1.45 x 1.69 x 4.42."""
     m = Piece()
     m.part("base", twin=True, copies=BACK)
-    m.add(cube(0, 0.56, 0.28, 0.52, 0, 2.14, 0.04), "honey")
+    m.add(cube(0, 0.56, 0.28, 0.52, 0, 2.14, 0.04), "azure")
     m.add(cube(0.34, 0.58, 0.24, 0.62, 0, 2.2, 0.03), "slate")
     m.add([sh.drum(0.28, 0.5, 0.72, axis="x", around=20, at=(0, 0.28, z)) for z in (0.72, 1.72)], "rubber")
-    m.add([sh.drum(0.15, 0.68, 0.735, axis="x", around=14, at=(0, 0.28, z)) for z in (0.72, 1.72)], "honey")
+    m.add([sh.drum(0.15, 0.68, 0.735, axis="x", around=14, at=(0, 0.28, z)) for z in (0.72, 1.72)], "azure")
     m.glow(cube(0, 0.26, 0.34, 0.46, 2.13, 2.17, 0), WARM)
     m.part("arm", twin=True, copies=BACK)
     m.add(side([(-1.8, 0.6), (-1.5, 0.6), (1.8, 1.32), (1.8, 1.48), (1.5, 1.48), (-1.8, 0.76)], 0.32, 0.46), "steel")
     m.part("plate", twin=True, copies=BACK)
     m.add(cube(0, 0.66, 1.46, 1.62, 0, 2.18, 0.03), "slate")
-    m.add(cube(0.6, 0.73, 1.42, 1.69, 0, 2.21, 0.02), "honey")
+    m.add(cube(0.6, 0.73, 1.42, 1.69, 0, 2.21, 0.02), "white")
     m.fine(lambda: [cube(0, 0.58, 1.615, 1.64, z, z + 0.05, 0) for z in np.arange(0.1, 2.1, 0.2)], "gun")
     return m
 
@@ -107,7 +107,7 @@ def cart(_only=()):
     m.add([sh.drum(0.16, 0.44, 0.58, axis="x", around=16, at=(0, 0.16, z)) for z in (-0.26, 0.2)], "rubber")
     m.add(sh.tube([(0.52, 0.3, 0.38), (0.52, 1.5, 0.42), (0, 1.5, 0.42)], 0.035, 8), "steel")
     m.add(sh.lathe([(0, 0.34), (0.2, 0.34), (0.22, 0.38), (0.22, 1.36), (0.13, 1.5), (0.05, 1.52), (0.05, 1.69), (0, 1.69)], around=20, at=(0.36, 0, 0.0)), "white")
-    m.add(sh.lathe([(0.2, 1.1), (0.23, 1.1), (0.23, 1.26), (0.2, 1.26)], around=20, at=(0.36, 0, 0.0)), "honey")
-    m.add(cube(0, 0.14, 0.34, 1.2, -0.34, 0.3, 0.03), "honey")
+    m.add(sh.lathe([(0.2, 1.1), (0.23, 1.1), (0.23, 1.26), (0.2, 1.26)], around=20, at=(0.36, 0, 0.0)), "azure")
+    m.add(cube(0, 0.14, 0.34, 1.2, -0.34, 0.3, 0.03), "azure")
     m.add(cube(0, 0.6, 0.72, 0.8, -0.27, 0.28, 0.02), "slate")
     return m

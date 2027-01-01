@@ -123,7 +123,7 @@ def belt(_only=()):
     m.part("belt", twin=True, share=1.0)
     m.add(cube(0, half - 0.1, 0.74, 0.86, -0.56, 0.56, 0.02), "ink")
     for z in (-0.66, 0.66):
-        m.add(cube(0, half - 0.1, 0.58, 0.95, z - 0.1, z + 0.1, 0.03), "honey")
+        m.add(cube(0, half - 0.1, 0.58, 0.95, z - 0.1, z + 0.1, 0.03), "azure")
     m.fine(lambda: bolts(grid((0.35, 0.95, 1.55), (0.76,), 0.76), (0, 0, 1), 0.05), "gun")
     m.add([side([(-0.62, 0), (0.62, 0), (0.5, 0.6), (-0.5, 0.6)], x - 0.1, x + 0.1) for x in (0.9,)], "slate")
     m.part("box", twin=True, share=1.0)
