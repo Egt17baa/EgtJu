@@ -203,6 +203,22 @@ func test_it_shows_the_way_out_in_the_break() -> void:
 	await _stop()
 
 
+## Who comes in by a door has not gone out by the next one yet.
+func test_it_knows_who_heeds_it_from_who_does_not() -> void:
+	await _start()
+	for i: int in 4:
+		await _ticks(60)
+		_friend.set("_show_in", 1000.0)
+		_friend.get("_times").clear()
+		if i < 3:
+			_friend.get("_times")[&"door"] = 1
+		check_eq([_friend.memory.count(&"heeded", &"door"), _friend.memory.count(&"alone", &"door")], [i, 0], "in place %d" % i)
+		await _cross()
+	check_eq([_friend.memory.count(&"heeded", &"door"), _friend.memory.count(&"alone", &"door")], [3, 1], "only the last one")
+	check(not _friend.mind.do_they_know(&"door"), "it goes on showing it")
+	await _stop()
+
+
 func test_it_looks_at_each_thing_once() -> void:
 	await _start()
 	var looked: Array[Vector3] = []

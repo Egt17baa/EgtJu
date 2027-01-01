@@ -122,7 +122,8 @@ var _dropped_ago: float = INF
 var _shown: StringName = &""
 var _show_in: float = 0.0
 var _times: Dictionary[StringName, int] = {}
-var _has_left: bool = false
+## If they were already on their way to another place in the thought before: see _note_the_way().
+var _was_crossing: bool = false
 ## Where they have to go, how near they have been and for how long they have not come any nearer.
 var _goal_of_now: Vector3 = Vector3.INF
 var _nearest: float = INF
@@ -291,7 +292,8 @@ func _appear() -> void:
 ## It may stay at home and come back during it: it is still the same one.
 func _begin_visit() -> void:
 	_is_new_visit = false
-	_has_left = false
+	# They may still be coming in.
+	_was_crossing = session.is_crossing
 	_goal_of_now = Vector3.INF
 	_astray = 0.0
 	memory.note(&"visited", place)
@@ -374,8 +376,7 @@ func _look_around(every: float) -> void:
 	_look_for_the_way_back(every)
 	_view.is_still = session.is_crossing or manner == CompanionRules.STILL
 	_look_at_the_goal(every)
-	if session.is_crossing:
-		_note_the_way()
+	_note_the_way()
 	var is_pressed: bool = _hurt_ago < rules.of(&"fetch")["calm"] or not session.projectiles.is_empty()
 	var is_seen: bool = false
 	for enemy: Enemy in session.enemies:
@@ -864,11 +865,11 @@ func _on_generator_started(id: StringName) -> void:
 		_times.erase(id)
 
 
-## They have gone in by a door.
+## If they have just gone in by a door of this place.
 func _note_the_way() -> void:
-	if not _has_left:
-		_has_left = true
+	if session.is_crossing and not _was_crossing:
 		_note_done(DOOR)
+	_was_crossing = session.is_crossing
 
 
 func _note_done(what: StringName) -> void:
