@@ -110,6 +110,7 @@ func _ready() -> void:
 	marks.shown = _shown
 	cutscene.session = session
 	cutscene.player = player
+	cutscene.shown = _shown
 	hud.barks.story = model.story
 	cutscene.rig = rig
 	cutscene.box = box
@@ -145,6 +146,7 @@ func _ready() -> void:
 	credits.closed.connect(_next)
 	title.covered.connect(_on_title_covered)
 	title.ended.connect(_enter)
+	Settings.changed.connect(_drop_lines_for_nexo)
 
 
 ## Leaves the saved game behind.
@@ -551,6 +553,19 @@ func _stop_all(keeps_camera: bool = false) -> void:
 func _shown(items: Array) -> Array:
 	var is_with_nexo: bool = companion_stage.is_coming()
 	return model.shown(items).filter(func(item: Dictionary) -> bool: return is_with_nexo or not item.get("nexo", false))
+
+
+## Turned off in the middle of a step: what was still going to be said of it is not. The shots see to themselves.
+func _drop_lines_for_nexo() -> void:
+	if not _is_active or companion_stage.is_coming():
+		return
+	var step: Dictionary = model.current()
+	var barks: Array = (step.get("barks", []) as Array).duplicate()
+	for mark: Dictionary in step.get("marks", []) as Array:
+		barks.append_array(mark.get("barks", []))
+	for bark: Dictionary in barks:
+		if bark.get("nexo", false):
+			hud.barks.drop(bark["text"])
 
 
 ## The place of the stretch that comes after this step, or the one that comes after a

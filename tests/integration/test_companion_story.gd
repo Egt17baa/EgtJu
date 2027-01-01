@@ -235,6 +235,52 @@ func test_eco_speaks_of_it_only_if_it_is_there() -> void:
 	await _teardown()
 
 
+## Turned off in the pause, in the middle of a step that had something for it.
+func test_what_is_left_for_it_is_not_told_once_it_is_off() -> void:
+	await _setup()
+	var said: Array[String] = []
+	var hear: Callable = func(_who: StringName, text: String) -> void: said.append(text)
+	_campaign.box.line_shown.connect(hear)
+	_hud.barks.line_shown.connect(hear)
+	await _go_to(&"meet")
+	await _ticks(30)
+	_turn_off_in_the_pause()
+	check_eq(_step(), &"meet", "nothing happens under the menu")
+	_session.set_paused(false)
+	await _ticks(5)
+	check_eq([_step(), said.filter(_is_about_it)], [&"contact", []], "the first shot was for it too")
+	Settings.data.companion = true
+	var shots: Array = _campaign.model.story.steps.filter(func(step: Dictionary) -> bool: return step["id"] == &"meet")[0]["shots"]
+	shots.append({"id": &"dock_meet", "seconds": 1.0})
+	await _go_to(&"meet")
+	await _until(func() -> bool: return _campaign.cutscene.get("_index") == 1, 600)
+	check_eq(said.filter(_is_about_it).size(), 1, "she speaks of it")
+	_turn_off_in_the_pause()
+	_session.set_paused(false)
+	await _ticks(5)
+	check_eq([_step(), _campaign.cutscene.get("_index"), _campaign.box.has_text()], [&"meet", 2, false], "what is for everybody is left")
+	await _until(func() -> bool: return _step() == &"contact", 120)
+	for lines: int in [1, 3] as Array[int]:
+		Settings.data.companion = true
+		await _go_to(&"close_shift")
+		_hud.barks.clear()
+		said.clear()
+		_campaign.marks.set("_index", 3)
+		_campaign.marks.call("_start_mark")
+		_campaign.marks.call("_say", &"stay")
+		await _until(func() -> bool: return said.size() == lines, 2400)
+		check_eq(said.filter(_is_about_it).size(), int(lines == 3))
+		_turn_off_in_the_pause()
+		_session.set_paused(false)
+		await _ticks(5)
+		check(lines == 1 or not _is_about_it(_hud.barks.get("_line")) or not _hud.barks.is_busy(), "she leaves it there")
+		await _until(func() -> bool: return not _hud.barks.is_busy(), 2400)
+		check_eq(said.filter(_is_about_it).size(), int(lines == 3), "%s" % [said])
+		check_eq(said.size(), lines if lines == 3 else 2, "and the rest is said")
+	shots.pop_back()
+	await _teardown()
+
+
 ## It can be taken from any of its moments, as if the game had been closed there.
 func test_each_of_its_moments_begins_on_its_own() -> void:
 	await _setup()
@@ -489,6 +535,16 @@ func _names_in(ticks: int) -> int:
 		times += int(is_seen and not was_seen)
 		was_seen = is_seen
 	return times
+
+
+func _is_about_it(text: String) -> bool:
+	return text.begins_with("Ese cacharro") or text.begins_with("¿Se queda conmigo, el pequeño?")
+
+
+func _turn_off_in_the_pause() -> void:
+	_session.set_paused(true)
+	Settings.data.companion = false
+	Settings.apply()
 
 
 ## The step and the ending of each one.
