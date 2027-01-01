@@ -369,6 +369,15 @@ func _prision() -> void:
 	await _f(120)
 	Juego.mover = Vector2.ZERO
 	_comprobar("la valla está entera", n.jugador.global_position.x < 40.0)
+	n.jugador.saltar(Vector3.RIGHT, false)
+	Juego.mover = Vector2(1, 0)
+	await _f(90)
+	Juego.mover = Vector2.ZERO
+	_comprobar("y no se salta", n.jugador.global_position.x < 40.0)
+	n.jugador.global_position = Vector3(-33.1, 0, 24)
+	n.jugador.saltar(Vector3.RIGHT, false)
+	await _f(60)
+	_comprobar("ni la reja de la celda", n.jugador.global_position.x < -32.5)
 
 
 func _voces() -> void:

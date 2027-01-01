@@ -101,9 +101,9 @@ func _verja(p: Vector3, solida: bool) -> void:
 	v.scale.x = 1.0 if absf(p.x) > 39.0 else 1.35
 	add_child(v)
 	if solida:
-		# las rejas cortan el paso pero no la vista: solo rejilla y un tope bajo
+		# las rejas cortan el paso, también de un salto, pero no la vista
 		marcar(p, .2, 4.0 if p.x > 0 else 5.4, true)
-		colision(p + Vector3(0, .3, 0), Vector3(.25, .6, 4.0 if p.x > 0 else 5.4))
+		colision(p + Vector3(0, 1.6, 0), Vector3(.25, 3.2, 4.0 if p.x > 0 else 5.4), mobiliario)
 
 
 func _mueble(p: Vector3, w: float, d: float, h: float) -> void:
@@ -259,7 +259,7 @@ func _verja_celda() -> void:
 	v.rotation.y = PI / 2
 	v.scale.x = 1.35
 	add_child(v)
-	celda_nodos = [v, colision(Vector3(-32.5, .3, 24), Vector3(.25, .6, 5.4))]
+	celda_nodos = [v, colision(Vector3(-32.5, 1.6, 24), Vector3(.25, 3.2, 5.4), mobiliario)]
 
 
 func _abrir_celda() -> void:

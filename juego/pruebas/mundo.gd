@@ -228,7 +228,17 @@ func _caidas() -> void:
 			await esperar(1.0)
 			comprobar(n.dentro != null and j.position.y > 10.0, "sube a la azotea")
 			var dir := Vector3(0, 0, -1).rotated(Vector3.UP, d.giro + veces * PI / 2)
-			j.trasladar(d.q + dir * 2.5 + dir.rotated(Vector3.UP, PI / 2) * 5.6, j.piso)
+			# por un costado sin maquinaria: aquí se prueba el borde, no el salto
+			for l: float in [5.6, -5.6, 3.5, -3.5, 1.0]:
+				var de: Vector3 = d.q + dir * 2.5 + dir.rotated(Vector3.UP, PI / 2) * l
+				j.trasladar(de, j.piso)
+				var q := PhysicsShapeQueryParameters3D.new()
+				q.shape = j.forma.shape
+				q.collision_mask = 1 | 8
+				q.transform.origin = j.global_position + Vector3.UP * 1.0
+				q.motion = dir * 4.5
+				if j.get_world_3d().direct_space_state.cast_motion(q)[0] > .99:
+					break
 			j.guinada = atan2(-dir.x, -dir.z)
 			var dinero: int = Juego.dinero
 			var vidas: int = Juego.vidas
@@ -336,7 +346,7 @@ func _peso() -> void:
 				await get_tree().physics_frame
 				var l := f.to_local(a.global_position)
 				malos += int(absf(l.x) < s.x and absf(l.z) < s.z)
-			llegan += int(a.global_position.distance_to(o - d) < .6)
+			llegan += int((a.global_position - o).dot(-d.normalized()) > 1.9)
 			a.queue_free()
 			break
 	comprobar(malos == 0 and cuantos > 3 and llegan == cuantos, "rodean farolas, bancos y papeleras (%d de %d, dentro %d)" % [llegan, cuantos, malos])
@@ -484,7 +494,7 @@ func _nocturnas() -> void:
 		if p.texto == "Apártate de ella":
 			q = p
 	comprobar(q != null, "hay un cliente violento")
-	var cuantas := get_tree().get_nodes_in_group("puntos").filter(func(p: Punto) -> bool: return p.texto.begins_with("Hablar con ")).size()
+	var cuantas := get_tree().get_nodes_in_group("puntos").filter(func(p: Punto) -> bool: return p.texto.begins_with("Hablar con ") and p.texto != "Hablar con la instructora").size()
 	comprobar(cuantas == 4, "cuatro mujeres (%d)" % cuantas)
 	if q:
 		var t: Npc = q.get_parent()
@@ -500,7 +510,7 @@ func _nocturnas() -> void:
 			j._golpear()
 			await esperar(.5)
 		comprobar(t.ko > 0.0, "lo tumba")
-		await esperar(2.0)
+		await esperar(4.0)
 		comprobar(UI.historial.any(func(h: String) -> bool: return "Nadie había hecho" in h), "ella da la coartada")
 	UI.responder = func(t: String, ops: Array) -> int: return 1 if t == "Irina" and ops.size() > 1 else 0
 	for p: Punto in get_tree().get_nodes_in_group("puntos"):

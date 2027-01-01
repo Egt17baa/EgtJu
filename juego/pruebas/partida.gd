@@ -50,6 +50,7 @@ func _ready() -> void:
 		Juego.servicios.append("rescate")
 		Juego.servicios.append("aereo")
 		Juego.servicios.append("fugitivo")
+		Juego.servicios.append_array(["playa", "contrabando", "tejado", "busqueda"])
 		for i in Noche.EXPEDIENTES.size():
 			if Noche.EXPEDIENTES[i][3] in ["yate", "laguna", "aeroclub", "azotea", "playa"]:
 				Juego.victimas.append(i)
