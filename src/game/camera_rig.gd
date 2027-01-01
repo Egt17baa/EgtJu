@@ -54,16 +54,17 @@ const SHORTEN_SPEED: float = 24.0
 const START_SPEED: float = 6.0
 const SHORTEN_ACCELERATION: float = 180.0
 ## How it goes away again. Each metre that is left asks for this much speed, so that it ends softly.
-const LENGTHEN_SPEED: float = 5.0
-const LENGTHEN_ACCELERATION: float = 10.0
+const LENGTHEN_SPEED: float = 8.0
+const LENGTHEN_ACCELERATION: float = 20.0
 const LENGTH_GAIN: float = 4.0
 ## It only goes away after this long without anything in the way, and not for less than this: beside a row of things it stays
 ## where it is, instead of coming and going at each one.
-const REST_SECONDS: float = 0.25
+const REST_SECONDS: float = 0.15
 const SLACK: float = 0.3
 ## The same in the comfort mode.
-const CALM_LENGTHEN_SPEED: float = 2.4
-const CALM_REST_SECONDS: float = 0.8
+const CALM_LENGTHEN_SPEED: float = 4.0
+const CALM_LENGTHEN_ACCELERATION: float = 10.0
+const CALM_REST_SECONDS: float = 0.3
 
 @export var target: Player
 var camera: Camera3D
@@ -146,7 +147,8 @@ func _follow_length(frees: PackedFloat64Array, delta: float) -> void:
 	_clear_time = _clear_time + delta if least > _length else 0.0
 	if _clear_time >= (CALM_REST_SECONDS if is_calm else REST_SECONDS) and (least - _length > SLACK or _length_speed > 0.0):
 		speed = minf((least - _length) * LENGTH_GAIN, CALM_LENGTHEN_SPEED if is_calm else LENGTHEN_SPEED)
-	var pace: float = LENGTHEN_ACCELERATION if speed > maxf(_length_speed, 0.0) else SHORTEN_ACCELERATION
+	var away: float = CALM_LENGTHEN_ACCELERATION if is_calm else LENGTHEN_ACCELERATION
+	var pace: float = away if speed > maxf(_length_speed, 0.0) else SHORTEN_ACCELERATION
 	_length_speed = move_toward(_length_speed, speed, pace * delta)
 	_length = clampf(_length + _length_speed * delta, 0.0, DISTANCE)
 
