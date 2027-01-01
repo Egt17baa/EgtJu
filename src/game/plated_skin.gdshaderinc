@@ -23,8 +23,8 @@ void fragment() {
 	wear_down(0.8 * (1.0 - is_lamp), -VERTEX.z, albedo, roughness);
 	float shade = orm.r;
 	albedo *= mix(0.55, 1.0, shade);
-	// Its paint burns with the warning too: nothing is left of its color.
-	albedo = mix(albedo, alert_color * (0.1 + 0.5 * dot(albedo, vec3(0.3, 0.59, 0.11))), alert * 0.85);
+	// Its paint burns with the warning too, and soon: nothing is left of its color, however bright it is.
+	albedo = mix(albedo, alert_color * (0.1 + 0.5 * dot(albedo, vec3(0.3, 0.59, 0.11))), alert * (2.0 - alert) * 0.93);
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float far = smoothstep(4.0, 14.0, -VERTEX.z);
 	vec3 light = rim_color * mix(0.05, 0.4, far) * rim * rim * rim * power * (1.0 - alert);
