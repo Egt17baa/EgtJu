@@ -104,6 +104,8 @@ func _ready() -> void:
 				_difficulty = value.to_int()
 			"--language":
 				Settings.data.language = value
+			"--no-nexo":
+				Settings.data.companion = false
 			"--budget":
 				_budget = value.to_float()
 	Settings.data.auto_launch = _auto_launch
@@ -287,6 +289,10 @@ func _play_menu() -> void:
 		return
 	if not _keys.is_empty():
 		_press(_keys.pop_front())
+		return
+	var notice: NoticeMenu = _menu.get("_notice")
+	if notice.visible:
+		_pick(notice.buttons, notice.buttons.find(notice.normal_button), KEY_DOWN)
 		return
 	var question: HandsMenu = _menu.get("_hands")
 	if question.visible:

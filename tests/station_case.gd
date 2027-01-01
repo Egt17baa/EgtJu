@@ -85,6 +85,7 @@ func _open() -> void:
 	_settings = Settings.data
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", RECORD_PATH % [OS.get_process_id(), "_story"])
 	_main.set("station_path", RECORD_PATH % [OS.get_process_id(), "_memory"])

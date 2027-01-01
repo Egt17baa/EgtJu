@@ -346,6 +346,7 @@ func _setup(mode: Mode) -> void:
 	Settings.path = "user://test_endings_settings_%d.cfg" % OS.get_process_id()
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	Settings.data.hands = {Mode.BOTH: SettingsData.Hands.BOTH, Mode.FINGER: SettingsData.Hands.LEFT,
 			Mode.KEYS: SettingsData.Hands.RIGHT}[mode]
 	await _start(mode)

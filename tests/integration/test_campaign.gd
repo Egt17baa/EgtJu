@@ -388,7 +388,7 @@ func test_the_training_knows_what_the_player_does() -> void:
 		_vortex.model.set("_launch_cooldown", 0.0)
 		_vortex.call("_launch")
 	await _until(func() -> bool: return _step() != &"training", 400)
-	check_eq(_step(), &"contact")
+	check_eq(_step(), &"meet")
 	_teardown()
 
 
@@ -1221,7 +1221,7 @@ func test_the_training_can_be_skipped_from_the_pause() -> void:
 	check((pause.get("_skip") as Control).visible, "offered")
 	pause.skip_pressed.emit()
 	check(not tree.paused, "it goes on")
-	check_eq(_step(), &"contact")
+	check_eq(_step(), &"meet")
 	_jump(&"dock_first")
 	_main.call("_pause")
 	check(not (pause.get("_skip") as Control).visible, "only there")
@@ -1692,6 +1692,7 @@ func _start_app() -> void:
 func _instantiate() -> void:
 	# What it asks the first time has tests of its own.
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", _save_path)
 	_campaign = _main.get("campaign")

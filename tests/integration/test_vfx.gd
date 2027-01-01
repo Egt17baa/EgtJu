@@ -410,6 +410,61 @@ func test_flashes_are_slow_and_thin() -> void:
 	_teardown()
 
 
+## One after another in the same place, as many as somebody very good could: the films of tools/comfort_report.py
+## say what that comes to.
+func test_what_comes_soon_after_a_light_is_dim() -> void:
+	await _setup()
+	_vfx.lights.stop()
+	var bright: int = 0
+	var seen: int = 0
+	var last: float = 0.0
+	for i: int in 60:
+		if i % 6 == 0:
+			_vfx.call("_light", Vector3(0, 1, -8), Color.WHITE, 10.0, 8.0, 0.05)
+			_vfx.call("_sparks", Vector3(0, 1, -8), Vector3.UP, 1.0, Color.WHITE)
+			seen += 1
+		var now: float = 0.0
+		for light: Node in _vfx.find_children("*", "BlastLight", true, false):
+			if (light as Effect).visible:
+				now = maxf(now, light.get("_energy"))
+		if now > 5.0 and last <= 5.0:
+			bright += 1
+		last = now
+		await tree.physics_frame
+	check_eq(seen, 10, "ten in a second")
+	check(bright >= 1 and bright <= 3, "but no more than three flashes, got %d" % bright)
+	_teardown()
+
+
+## Each swing makes the edges of all that is seen flicker.
+func test_the_shake_is_slow() -> void:
+	await _setup()
+	_vfx.shake.stop()
+	var swings: int = 0
+	var last: float = 0.0
+	var way: float = 0.0
+	for i: int in 600:
+		_vfx.shake.set("_trauma", 1.0)
+		_vfx.shake.call("_process", 1.0 / 60.0)
+		var now: float = _vfx.shake.offset().y
+		if absf(now - last) > 0.00001 and signf(now - last) != way:
+			way = signf(now - last)
+			swings += 1
+		last = now
+	check(swings / 20.0 <= 3.1, "there and back, %.1f times a second" % (swings / 20.0))
+	_teardown()
+
+
+func test_what_shines_at_once_shines_together() -> void:
+	await _setup()
+	_vfx.set("_shine_rest", 0.0)
+	check(_vfx.call("_may_shine") as bool, "the first one")
+	check(_vfx.call("_may_shine") as bool, "and all of that instant")
+	_vfx.set("_shine_rest", VfxDirector.SHINE_REST - VfxDirector.SHINE_SPAN - 0.01)
+	check(not _vfx.call("_may_shine") as bool, "the next one, not")
+	_teardown()
+
+
 ## Light that is only added cannot be seen over a white wall.
 func test_the_effects_cover_what_is_behind() -> void:
 	for path: String in DirAccess.get_files_at("res://src/vfx"):
