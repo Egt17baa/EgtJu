@@ -7,6 +7,8 @@ enum Wish { FOLLOW, WARN, FETCH, SHOW, INVESTIGATE, HIDE, REST }
 
 ## Nobody is behind the player further than this: the camera is there.
 const MOST_BACK: float = 0.6
+## Over how high it goes under the crosshair, from where on it may cross.
+const LOW_ENOUGH: float = 0.5
 ## Where it lets a piece fall.
 const DROP: Vector3 = Vector3(-1.4, 1.6, -0.9)
 ## Of a kind that is not in the file.
@@ -198,6 +200,9 @@ func clear_of_goal(spot: Vector3, goal: Vector3) -> Vector3:
 func clear_of_the_way(spot: Vector3, now: Vector3) -> Vector3:
 	var aim: Dictionary = rules.of(&"aim")
 	if (spot.x > aim["line"]) != (now.x > aim["line"]):
+		if now.y > aim["under"] + LOW_ENOUGH:
+			# First down, on its own side.
+			spot.x = aim["line"] + aim["gap"] * (1.0 if now.x > aim["line"] else -1.0)
 		spot.y = aim["under"]
 		spot.z = MOST_BACK
 	return spot

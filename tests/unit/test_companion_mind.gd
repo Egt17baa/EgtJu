@@ -152,5 +152,8 @@ func test_it_goes_to_the_other_side_under_the_crosshair() -> void:
 	var left: Vector3 = _mind.follow_spot()
 	for ends: Array in [[left, right], [right, left]] as Array[Array]:
 		var way: Vector3 = _mind.clear_of_the_way(ends[1], ends[0])
-		check(way.x == ends[1].x and way.y < 1.3 and way.z >= 0.0, "low and behind: %s" % way)
+		check(way.y < 1.3 and way.z >= 0.0, "low and behind: %s" % way)
+		check_eq(way.x > CameraRig.SHOULDER, ends[0].x > CameraRig.SHOULDER, "first down, on its side")
+		way = _mind.clear_of_the_way(ends[1], Vector3(ends[0].x, way.y + 0.1, way.z))
+		check(way.x == ends[1].x and way.y < 1.3 and way.z >= 0.0, "and then across: %s" % way)
 	check_eq(_mind.clear_of_the_way(left, left + Vector3(-1.0, 0.0, 2.0)), left, "on its side, straight there")

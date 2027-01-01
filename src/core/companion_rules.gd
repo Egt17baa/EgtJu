@@ -11,8 +11,9 @@ const FIELDS: Dictionary[String, Dictionary] = {
 	# How much it wants each thing; danger is added to warn with the greatest threat.
 	"wish": {"follow": [0.01, 1.0], "rest": [0.0, 1.0], "investigate": [0.0, 1.0], "fetch": [0.0, 1.0], "show": [0.0, 1.0],
 			"warn": [0.0, 1.0], "danger": [0.0, 1.0], "hide": [0.0, 1.0]},
-	# How stiffly it goes where it wants, calm and in a hurry; from how far, and after how long behind something, it jumps back.
-	"move": {"calm": [1.0, 15.0], "hurry": [1.0, 15.0], "fastest": [5.0, 40.0], "far": [10.0, 60.0], "lost": [0.1, 10.0]},
+	# How stiffly it goes where it wants, calm and in a hurry; the most that it flies, next to the player, and how much that
+	# changes, per second; from how far, and after how long behind something, it jumps back.
+	"move": {"calm": [1.0, 15.0], "hurry": [1.0, 15.0], "fastest": [5.0, 40.0], "sharpest": [20.0, 1000.0], "far": [10.0, 60.0], "lost": [0.1, 10.0]},
 	# Of the line of the crosshair: how far to the right it passes, what is left free at each side and how much that grows ahead.
 	# eye: how far behind the player the camera is. goal: what is left free of the way to where they have to go.
 	# under: how high it goes from one side to the other.

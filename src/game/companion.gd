@@ -21,7 +21,7 @@ const Wish: Dictionary = CompanionMind.Wish
 const DOOR: StringName = &"door"
 const GOAL: StringName = &"goal"
 ## Of what is solid for it: a bit more than its body.
-const RADIUS: float = 0.17
+const RADIUS: float = 0.148 * NexoModel.SIZE
 ## Of what it wants to do, how it feels meanwhile.
 const MOODS: Dictionary[CompanionMind.Wish, StringName] = {
 	CompanionMind.Wish.FOLLOW: &"calm", CompanionMind.Wish.WARN: &"alert", CompanionMind.Wish.FETCH: &"eager",
@@ -29,9 +29,9 @@ const MOODS: Dictionary[CompanionMind.Wish, StringName] = {
 	CompanionMind.Wish.REST: &"sleepy",
 }
 ## Where it takes a piece from, over its middle, and where the piece hangs from it.
-const GRAB_HEIGHT: float = 0.6
+const GRAB_HEIGHT: float = 0.52 * NexoModel.SIZE
 const GRAB_DISTANCE: float = 0.7
-const HANG: float = 0.5
+const HANG: float = 0.435 * NexoModel.SIZE
 ## The room that a piece needs to be let go, and how near its place that is.
 const PIECE_ROOM: float = 0.5
 const DROP_DISTANCE: float = 0.6
@@ -52,7 +52,13 @@ const SURE_SIDE: float = 0.3
 const SAME_GOAL: float = 1.0
 ## Nothing so near the goal is worth a look: it would be in the way.
 const GOAL_ROOM: float = 3.0
-const TEXT_HEIGHT: float = 0.42
+## A mood is seen for this long at least, unless there is a danger, and the one of a danger goes on for this long after it.
+const MOOD_SECONDS: float = 1.2
+const ALERT_SECONDS: float = 1.5
+const URGENT: Array[StringName] = [&"alert", &"scared"]
+## How much of their turns it makes with them, of 1: with none it would fall behind, over the crosshair.
+const ALONG: float = 0.5
+const TEXT_HEIGHT: float = 0.365 * NexoModel.SIZE
 
 var session: GameSession
 var hud: Hud
@@ -69,6 +75,8 @@ var place: StringName = &""
 var manner: StringName = CompanionRules.AWAY
 var may_fetch: bool = false
 var mood: StringName = &"calm"
+## Until when it goes on as it is.
+var _mood_until: float = 0.0
 
 var _view: CompanionMind.View = CompanionMind.View.new()
 var _is_new_run: bool = true
@@ -77,6 +85,8 @@ var _think_in: float = 0.0
 var _thought_at: float = 0.0
 var _goal: Vector3 = Vector3.ZERO
 var _velocity: Vector3 = Vector3.ZERO
+## Where the player looked in the tick before.
+var _yaw: float = 0.0
 ## How long it has been doing what it does, and behind something.
 var _time: float = 0.0
 var _lost: float = 0.0
@@ -308,7 +318,7 @@ func _think() -> void:
 	if mind.decide(_view) != before:
 		_end(before)
 		_begin(mind.wish)
-	_change_mood(&"happy" if _cheer > 0.0 and mind.wish in [Wish.FOLLOW, Wish.REST] else MOODS[mind.wish])
+	_feel(&"happy" if _cheer > 0.0 and mind.wish in [Wish.FOLLOW, Wish.REST] else MOODS[mind.wish])
 
 
 func _look_around(every: float) -> void:
@@ -496,7 +506,8 @@ func _act(delta: float) -> void:
 	var point: Vector3 = Vector3.INF
 	match mind.wish:
 		Wish.FOLLOW:
-			_goal = _beside(mind.follow_spot())
+			# It stays a moment on the side of the danger: there may be more.
+			_goal = _beside(mind.follow_spot() if mood != &"alert" else mind.warn_spot(Vector3(_side, 0.0, 0.0)))
 			if _glance_in < 0.0:
 				_glance_in = mind.glance_seconds()
 			elif _glance_in > mind.glance_seconds() - GLANCE_SECONDS or _cheer > 0.0:
@@ -674,10 +685,14 @@ func _free_part(from: Vector3, to: Vector3) -> float:
 func _move(delta: float) -> void:
 	var move: Dictionary = rules.of(&"move")
 	var stiffness: float = move["hurry"] if mind.wish == Wish.WARN or mind.wish == Wish.HIDE else move["calm"]
-	var carried: Vector3 = session.player.velocity if _is_beside() else Vector3.ZERO
-	var pull: Vector3 = (_goal - global_position) * stiffness
-	_velocity += (pull - (_velocity - carried) * 2.0) * stiffness * delta
-	_velocity = _velocity.limit_length(move["fastest"])
+	var turned: float = angle_difference(_yaw, session.player.look_yaw) / delta
+	_yaw = session.player.look_yaw
+	var carried: Vector3 = Vector3.ZERO
+	if _is_beside():
+		carried = session.player.velocity + (Vector3.UP * turned).cross(_goal - session.player.global_position) * ALONG
+	# Twice that is what the damper holds at that speed.
+	var pull: Vector3 = ((_goal - global_position) * stiffness).limit_length(move["fastest"] * 2.0)
+	_velocity += ((pull - (_velocity - carried) * 2.0) * stiffness).limit_length(move["sharpest"]) * delta
 	_advance(_velocity * delta, true)
 
 
@@ -703,6 +718,7 @@ func _jump_back() -> void:
 		mind.wish = Wish.FOLLOW
 	_lost = 0.0
 	_velocity = Vector3.ZERO
+	_yaw = session.player.look_yaw
 	global_position = session.player.global_position
 	_goal = _beside(mind.follow_spot())
 	global_position = _goal
@@ -810,9 +826,19 @@ func _grow(by: String, times: float = 1.0) -> void:
 		bond_grew.emit(mind.level())
 
 
+## What it would show now, if it has shown the one before for long enough.
+func _feel(next: StringName) -> void:
+	if next == mood:
+		if mood == &"alert":
+			_mood_until = _clock + ALERT_SECONDS
+	elif next in URGENT or _clock >= _mood_until:
+		_change_mood(next)
+
+
 func _change_mood(next: StringName) -> void:
 	if next != mood:
 		mood = next
+		_mood_until = _clock + (ALERT_SECONDS if mood == &"alert" else MOOD_SECONDS)
 		body.show_mood(mood)
 		mood_changed.emit(mood)
 
