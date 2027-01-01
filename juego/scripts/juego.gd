@@ -13,6 +13,7 @@ const CATEGORIAS := {
 	"camaras": "Cámaras de seguridad", "cuerpo": "Restos y cuerpos", "testigos": "Testigos",
 	"compras": "Compras sospechosas", "coartada": "Coartadas falsas", "patron": "Patrón de los crímenes",
 }
+const FINALES := {"malo": "venganza", "bueno": "granja"}
 const TRAIDORES := ["Sargento Rivas", "Inspectora Duarte", "Comisario Salcedo", "Marcos"]
 
 var fase := "titulo"
@@ -23,7 +24,7 @@ var dinero := 80
 var victimas: Array = []       ## Índices de expedientes ya usados.
 var pruebas := {}              ## Categoría -> puntos en el expediente policial.
 var pistas: Array = []         ## Pistas de anoche que aún se pueden borrar de día.
-var ruta := ""                 ## "malo" (3 vidas perdidas) o "bueno" (error inevitable).
+var ruta := ""                 ## "malo" o "bueno": primero según cómo te atrapan; al escapar de prisión lo decide quien juega.
 var zona_prision := 0
 var traidores_muertos := 0
 var ultimo_barrio := ""
@@ -81,6 +82,11 @@ func _preparar_raton() -> void:
 
 
 func nueva() -> void:
+	_de_cero()
+	ir("dia")
+
+
+func _de_cero() -> void:
 	dia = 1
 	vidas = 3
 	dinero = 80
@@ -100,7 +106,6 @@ func nueva() -> void:
 	a_mano = "prismaticos"
 	barcos = []
 	ultimo_barrio = ""
-	ir("dia")
 
 
 func ir(nueva_fase: String) -> void:
@@ -229,12 +234,39 @@ func guardar() -> void:
 	DirAccess.rename_absolute(ARCHIVO + ".tmp", ARCHIVO)
 
 
-## Al llegar a un final ya no hay nada que continuar.
+## Al llegar a un final ya no hay nada que continuar. Si falta el otro, se ofrece.
 func terminar() -> void:
+	var visto := ruta if FINALES.has(ruta) else ("malo" if fase == "fin_malo" else "bueno")
+	if persistir:
+		if not final_visto(visto):
+			guardar_ajuste("final_" + visto, true)
+		if FileAccess.file_exists(ARCHIVO):
+			DirAccess.remove_absolute(ARCHIVO)
+	var otro := "bueno" if visto == "malo" else "malo"
+	if not final_visto(otro):
+		if await UI.elegir("¿Y si hubieras tomado el otro camino?", ["Volver al menú", "Ver el final " + otro], "También está en el menú principal, en «Finales».") == 1:
+			ir_a_final(otro)
+			return
 	ruta = ""
-	if persistir and FileAccess.file_exists(ARCHIVO):
-		DirAccess.remove_absolute(ARCHIVO)
 	ir("titulo")
+
+
+func final_visto(que: String) -> bool:
+	return persistir and ajuste("final_" + que, false) == true
+
+
+## Se puede volver a la decisión tras haberla tomado, si no hay otra partida a medias.
+func puede_decidir() -> bool:
+	var d := _leer()
+	return d.fase in ["venganza", "fin_malo", "granja"] if not d.is_empty() else final_visto("malo") or final_visto("bueno")
+
+
+func ir_a_final(que: String) -> void:
+	if fase == "titulo" and not continuar_datos():
+		_de_cero()
+	ruta = que
+	traidores_muertos = 0
+	ir(FINALES[que])
 
 
 func hay_partida() -> bool:
@@ -265,6 +297,14 @@ func _leer() -> Dictionary:
 
 
 func continuar() -> bool:
+	if not continuar_datos():
+		return false
+	ir(fase_guardada)
+	return true
+
+
+## Carga la partida guardada sin entrar en ella.
+func continuar_datos() -> bool:
 	var d := _leer()
 	if d.is_empty():
 		return false
@@ -331,7 +371,7 @@ func continuar() -> bool:
 		for x in d.barcos:
 			if str(x) in Barco.TIPOS and str(x) not in barcos:
 				barcos.append(str(x))
-	ir(d.fase)
+	fase_guardada = d.fase
 	return true
 
 

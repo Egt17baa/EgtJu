@@ -27,6 +27,8 @@ func _ready() -> void:
 	Juego.persistir = false
 	UI.automatico = true
 	UI.responder = func(titulo: String, ops: Array) -> int:
+		if titulo.begins_with("¿Qué camino"):      # "cambio": le traicionan, pero elige la granja
+			return 0 if Juego.ruta == "malo" and modo != "cambio" else 1
 		return mini(1, ops.size() - 1) if titulo.begins_with("Equipo") and modo == "bueno" else 0
 	Juego.fase_cambiada.connect(func(f: String) -> void: fases.append(f); print("FASE ", f, " dia=", Juego.dia, " vidas=", Juego.vidas, " pruebas=", Juego.pruebas, " pistas=", Juego.pistas, " t=", int(t)))
 	if modo == "calle":
@@ -36,7 +38,8 @@ func _ready() -> void:
 	principal = load("res://main.tscn").instantiate()
 	add_child(principal)
 	await get_tree().create_timer(0.5).timeout
-	if modo == "dia":
+	if modo in ["dia", "cambio"]:
+		Juego.servicio_forzado = "patrulla"
 		Juego.pistas = ["camaras"]
 		Juego.dia = 2
 		Juego.vidas = 1
@@ -90,6 +93,7 @@ func _physics_process(dt: float) -> void:
 		var f := " ".join(fases)
 		match modo:
 			"bueno": _fin("error prision granja titulo" in f and "traicion" not in f, f)
+			"cambio": _fin("traicion prision granja titulo" in f, f)
 			"andar": _fin("prision granja titulo" in f, f)
 			"prision": _fin("prision granja titulo" in f and intentos_prision >= 1, f)
 			_: _fin("traicion prision venganza fin_malo titulo" in f, f)
@@ -111,7 +115,7 @@ func _pulsar(si: bool) -> void:
 
 func _jugar(n: Nivel) -> void:
 	var j := n.jugador
-	var dejarse: bool = (modo == "malo" and Juego.fase == "noche") or (modo == "dia" and Juego.fase == "dia" and n.get("limpiando") == true)
+	var dejarse: bool = (modo == "malo" and Juego.fase == "noche") or (modo in ["dia", "cambio"] and Juego.fase == "dia" and n.get("limpiando") == true)
 	if modo == "prision" and intentos_prision == 0 and n.get("guardias") and n.zona == 1:
 		var g: Npc = n.guardias[0]
 		if n.intentos > 0:
@@ -119,7 +123,7 @@ func _jugar(n: Nivel) -> void:
 		j.global_position = g.global_position + g.frente() * 3.0
 		return
 	if dejarse:
-		if modo == "dia":
+		if modo in ["dia", "cambio"]:
 			_ir_y_usar(n)
 			for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
 				v.quieto = true

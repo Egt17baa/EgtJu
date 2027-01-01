@@ -77,6 +77,12 @@ func _menu() -> void:
 			"nueva":
 				Juego.nueva()
 				break
+			"final_malo":
+				Juego.ir_a_final("malo")
+				break
+			"final_bueno":
+				Juego.ir_a_final("bueno")
+				break
 			"salir":
 				get_tree().quit()
 				return

@@ -242,12 +242,12 @@ func _fuga() -> void:
 	await v.usado
 	acabado = true
 	Sonido.tocar("exito")
-	if Juego.ruta == "malo":
-		await UI.conversar([["", "Al otro lado de la valla solo hay oscuridad y once kilómetros hasta la ciudad."], ["Tú", "(Rivas. Duarte. Salcedo. Marcos.)"]])
-		Juego.ir("venganza")
-	else:
-		await UI.conversar([["", "Corres hasta que dejas de oír los perros. Delante, dos carreteras: una vuelve a la ciudad."], ["Tú", "(La otra no lleva a ninguna parte. Perfecto.)"]])
-		Juego.ir("granja")
+	await UI.conversar([["", "Al otro lado de la valla solo hay oscuridad y once kilómetros hasta la ciudad."], ["", "Corres hasta que dejas de oír los perros. Delante, dos carreteras: una vuelve a la ciudad."]])
+	# el final lo decide quien juega, haya caído como haya caído
+	var r := await UI.elegir("¿Qué camino tomas?", ["Volver a la ciudad\nVengarte de los cuatro policías que te detuvieron · final malo", "Irte lejos\nDejarlo todo atrás y empezar de cero · final bueno"], "Esta decisión elige el final.")
+	Juego.ruta = "malo" if r == 0 else "bueno"
+	await UI.decir("Tú", "(Rivas. Duarte. Salcedo. Marcos.)" if r == 0 else "(La otra no lleva a ninguna parte. Perfecto.)")
+	Juego.ir(Juego.FINALES[Juego.ruta])
 
 
 var celda_nodos: Array = []

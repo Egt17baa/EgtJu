@@ -155,13 +155,18 @@ Funciona sin conexión y no envía datos.
 
 ## Los dos finales
 
-**Final malo: La lista infinita.** Gastas las 3 vidas. Marcos encontró tu capucha y es él quien llama a la policía.
-Escapas de prisión, vuelves a la ciudad como fugitivo y matas a los cuatro policías que te detuvieron, Marcos el último.
+Cómo te atrapan cambia la escena de la detención, no el final: **al escapar de prisión eliges entre dos carreteras**, la ciudad (final malo) o lejos de todo (final bueno).
+Al terminar uno se ofrece el otro, y desde «Finales», en el menú principal, se vuelve a jugar cualquiera de los dos.
+
+**La traición.** Gastas las 3 vidas. Marcos encontró tu capucha y es él quien llama a la policía.
+
+**El error.** Sobrevives seis noches o la investigación llega a 100. La doble vida agota y cometes un error.
+Sale de **lo que más descuidaste** (cámaras, cuerpos, testigos, compras o coartadas). Hay interrogatorio, juicio y prisión.
+
+**Final malo: La lista infinita.** Vuelves a la ciudad como fugitivo y matas a los cuatro policías que te detuvieron, Marcos el último.
 Al terminar no sientes nada, así que la lista crece: primero otro país, luego todos. El castigo es que nunca hay un último nombre.
 
-**Final bueno: Tierra.** Sobrevives seis noches o la investigación llega a 100. La doble vida agota y cometes un error.
-El error sale de **lo que más descuidaste** (cámaras, cuerpos, testigos, compras o coartadas). Hay interrogatorio, juicio y prisión.
-Escapas, pero no vuelves: acabas en una granja, plantando patatas y repasando lo que hiciste.
+**Final bueno: Tierra.** No vuelves: acabas en una granja, plantando patatas y repasando lo que hiciste.
 No es perdón. Es la decisión de no hacer más daño.
 
 **Por qué funcionan juntos.** Los dos pasan por la misma prisión y la misma valla. Lo que cambia es el motivo para salir:

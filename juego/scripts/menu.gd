@@ -6,7 +6,7 @@ const AMBAR := Color(1, .76, .25)
 const FASES := {"dia": "Día %d", "noche": "Noche %d", "traicion": "La traición", "error": "El error", "prision": "Prisión", "venganza": "Fugitivo", "fin_malo": "Final", "granja": "La granja"}
 const AYUDA := {
 	"Tu doble vida": ["De día eres policía: servicios sencillos, y borrar las pistas que dejaste anoche.", "De noche cazas a un objetivo concreto. Síguelo, atácalo por la espalda y haz desaparecer el cuerpo.",
-		"Tienes tres vidas, las mismas para el día y la noche. Si te atrapan, pierdes una.", "Todo lo que descuides llena la barra roja de la investigación. Hay dos finales: depende de cómo caigas."],
+		"Tienes tres vidas, las mismas para el día y la noche. Si te atrapan, pierdes una.", "Todo lo que descuides llena la barra roja de la investigación. Hay dos finales: al escapar de prisión decides tú."],
 	"Controles": [],
 	"De día": ["Habla con la gente: recuerdan cómo los tratas. Si un barrio se fía de ti, te darán soplos y hasta sus grabaciones.", "Los soplos quitan vigilancia al objetivo esa noche.", "Al borrar una pista, que no te vea ningún compañero: el cono del suelo es lo que ven.", "Marcos pregunta mucho. Contesta algo que pueda comprobar.", "Puedes requisar cualquier coche, aunque a la gente no le gusta."],
 	"De noche": ["Lee la ficha: cada objetivo tiene su punto débil.", "Caminando no haces ruido. Agachado te ven desde menos lejos. Con lluvia o niebla, aún menos.", "Si alguien te ve, huirá y llamará a la policía. Aún puedes hacer que cuelgue.", "Cambia de sitio para los cuerpos: la policía aprende y te esperará donde repitas.", "Un toque empieza cada trabajo; moverte lo interrumpe. Cavar se puede retomar.", "Si robas un coche con alguien dentro, ese alguien llamará."],
@@ -58,9 +58,9 @@ func _ready() -> void:
 		f.variation_embolden = 1.1
 		f.spacing_glyph = 5
 		l.add_theme_font_override("font", f)
-		l.add_theme_font_size_override("font_size", 78)
+		l.add_theme_font_size_override("font_size", 64)
 		l.add_theme_constant_override("line_spacing", -20)
-		l.custom_minimum_size.y = 84
+		l.custom_minimum_size.y = 66
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.modulate = p[1]
 		col.add_child(l)
@@ -134,17 +134,17 @@ func _botones() -> void:
 		lista.add_child(_boton("Nueva partida", func() -> void: abrir("Nueva partida")))
 	if Cerebro.hay_motor() and not Cerebro.lista():
 		lista.add_child(_boton("Vecinos con IA  ·  " + ("descargando…" if Cerebro.descargando != "" else "activar"), func() -> void: abrir("Vecinos con IA")))
-	for t in ["Cómo se juega", "Ajustes"]:
-		lista.add_child(_boton(t, func() -> void: abrir(t)))
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 9)
-	for q: Array in [["Créditos", func() -> void: abrir("Créditos")], ["Salir", func() -> void: hecho.emit("salir")]]:
-		var b := _boton(q[0], q[1], false, 48)
-		b.add_theme_font_size_override("font_size", 17)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		h.add_child(b)
-	lista.add_child(h)
+	lista.add_child(_boton("Cómo se juega", func() -> void: abrir("Cómo se juega")))
+	for fila: Array in [["Finales", "Ajustes"], ["Créditos", "Salir"]]:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 9)
+		for t: String in fila:
+			var b := _boton(t, func() -> void: hecho.emit("salir") if t == "Salir" else abrir(t), false, 48)
+			b.add_theme_font_size_override("font_size", 17)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			h.add_child(b)
+		lista.add_child(h)
 	_primero.grab_focus.call_deferred()
 
 
@@ -183,6 +183,15 @@ func abrir(que: String, pestana := "Tu doble vida") -> void:
 			caja.add_child(v)
 			v.grab_focus.call_deferred()
 			return
+		"Finales":
+			_parrafo("Tarde o temprano te atrapan y acabas en prisión. Al escapar eliges uno de los dos caminos.")
+			for q: Array in [["malo", "Final malo · La lista infinita", "Vuelves a la ciudad a vengarte de los cuatro policías que te detuvieron."], ["bueno", "Final bueno · Tierra", "Te alejas de todo y empiezas de cero en una granja."]]:
+				_titulillo(q[1] + ("   (visto)" if Juego.final_visto(q[0]) else ""))
+				_parrafo(q[2])
+				if Juego.puede_decidir():
+					caja.add_child(_boton("Jugar este final", func() -> void: hecho.emit("final_" + q[0])))
+			if not Juego.puede_decidir():
+				_parrafo("Escapa de prisión una vez para poder jugarlos desde aquí." if Juego.resumen().is_empty() or not (Juego.final_visto("malo") or Juego.final_visto("bueno")) else "Hay una partida a medias: termínala o bórrala para volver a los finales.")
 		"Ajustes":
 			Ajustes.poner(caja)
 		"Vecinos con IA":
@@ -221,7 +230,9 @@ func abrir(que: String, pestana := "Tu doble vida") -> void:
 				p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				f.add_child(p)
 				caja.add_child(f)
-	x.grab_focus.call_deferred()
+	await get_tree().process_frame
+	if is_instance_valid(x) and x.is_inside_tree():
+		x.grab_focus()
 
 
 func _titulillo(t: String) -> void:
