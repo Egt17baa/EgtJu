@@ -82,6 +82,29 @@ func test_it_warns_before_the_enemy_begins() -> void:
 	await _stop()
 
 
+## What a column holds up cannot attack, until it lets it go.
+func test_it_does_not_warn_of_who_is_held_up() -> void:
+	await _start()
+	var behind: Enemy = _put_enemy(&"drone", Vector3(4.0, 3.0, 7.0))
+	behind.hold_up(3.0)
+	check(behind.is_held(), "it is up there")
+	behind.sees_player = true
+	behind.set("_reload", 100.0)
+	check_eq(behind.warns_in(), INF)
+	await _ticks(60)
+	check_eq(_told, [] as Array[String])
+	behind.set("_lifted", 0.0)
+	await _ticks(40)
+	check_eq(_told, ["warned drone", "mood alert"] as Array[String], "let go")
+	behind.hold_up(3.0)
+	await _ticks(130)
+	check(_friend.mood != &"alert", "held again")
+	behind.set("_lifted", 0.0)
+	await _ticks(40)
+	check_eq(_friend.mood, &"alert", "and let go again")
+	await _stop()
+
+
 func test_it_does_not_go_on_warning_of_many() -> void:
 	await _start()
 	var many: Array[Enemy] = []
@@ -200,6 +223,22 @@ func test_it_shows_the_way_out_in_the_break() -> void:
 	check_eq(_friend.memory.count(&"heeded", &"door"), 1)
 	check_eq(_friend.place, &"cargo_deck")
 	check(_friend.is_here() and _friend.global_position.distance_to(_player.vortex_center()) < 4.0, "there too")
+	await _stop()
+
+
+## Who comes in by a door has not gone out by the next one yet.
+func test_it_knows_who_heeds_it_from_who_does_not() -> void:
+	await _start()
+	for i: int in 4:
+		await _ticks(60)
+		_friend.set("_show_in", 1000.0)
+		_friend.get("_times").clear()
+		if i < 3:
+			_friend.get("_times")[&"door"] = 1
+		check_eq([_friend.memory.count(&"heeded", &"door"), _friend.memory.count(&"alone", &"door")], [i, 0], "in place %d" % i)
+		await _cross()
+	check_eq([_friend.memory.count(&"heeded", &"door"), _friend.memory.count(&"alone", &"door")], [3, 1], "only the last one")
+	check(not _friend.mind.do_they_know(&"door"), "it goes on showing it")
 	await _stop()
 
 

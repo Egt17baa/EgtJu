@@ -546,10 +546,6 @@ def save_loose(title, models, library, wanted):
     log(f"{title}: {path.stat().st_size / 1e6:.1f} MB")
 
 
-def robot_surface(tps):
-    return character_surface("EvilRobo", tps / "enemies/red_robot/textures", "red_robot")
-
-
 def character_surface(material, textures, prefix):
     surface = surfaces.Surface(material)
     for kind in ("albedo", "orm", "normal"):
@@ -575,25 +571,21 @@ def standard(library, name):
 
 
 def build_characters(library):
+    """The player, and of the red robot only its joints and how they move: nobody sees its skin."""
     tps = library.tps
-    for name, model, textures, prefix, material, animations in (
-            ("player", "player/model/player.glb", "player/textures", "player_robot", "playerobot", PLAYER_ANIMATIONS),
-            ("red_robot", "enemies/red_robot/model/red_robot.glb", "enemies/red_robot/textures", "red_robot",
-             "EvilRobo", ROBOT_ANIMATIONS)):
-        library.all[material] = character_surface(material, tps / textures, prefix)
-        if name == "player":
-            # Its metals are all metal: see finish_player.
-            library.all[material].metallic = 1.0
-        materials = {material: standard(library, material)}
-        plain = surfaces.Surface("robotemitter" if name == "player" else "ShadelessBlack")
-        plain.color, plain.roughness = ((0.2, 0.39, 0.64), 0.1) if name == "player" else ((0.0, 0.0, 0.0), 0.6)
-        if name == "player":
-            plain.glow, plain.energy = (0.1, 0.65, 1.0), 2.5
-        library.all[plain.name] = plain
-        materials[plain.name] = standard(library, plain.name)
+    # Its metals are all metal: see finish_player.
+    library.all["playerobot"] = character_surface("playerobot", tps / "player/textures", "player_robot")
+    library.all["playerobot"].metallic = 1.0
+    plain = surfaces.Surface("robotemitter")
+    plain.color, plain.roughness = (0.2, 0.39, 0.64), 0.1
+    plain.glow, plain.energy = (0.1, 0.65, 1.0), 2.5
+    library.all[plain.name] = plain
+    for name, model, materials, animations in (
+            ("player", "player/model/player.glb", ("playerobot", plain.name), PLAYER_ANIMATIONS),
+            ("red_robot", "enemies/red_robot/model/red_robot.glb", (), ROBOT_ANIMATIONS)):
         path = TPS_OUT / f"{name}.glb"
         gltf.filter_animations(tps / model, path, animations)
-        surfaces.model_import(path, materials)
+        surfaces.model_import(path, {material: standard(library, material) for material in materials})
         log(f"{name}: {path.stat().st_size / 1e6:.1f} MB")
     finish_player(tps)
 

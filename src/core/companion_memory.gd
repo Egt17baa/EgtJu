@@ -9,8 +9,10 @@ const PATH: String = "user://companion.cfg"
 const VERSION: int = 1
 const HEADER: String = "[companion]"
 ## down: a kind of enemy, or rain or overload, ended a run. visited: a place. heeded and alone: they did what there is to
-## show in a place, after it showed it or without it.
-const COUNTED: Array[StringName] = [&"down", &"visited", &"heeded", &"alone"]
+## show in a place, after it showed it or without it. told: its name, and they had the time to read it.
+const COUNTED: Array[StringName] = [&"down", &"visited", &"heeded", &"alone", &"told"]
+## What ends a run besides the kinds that the rules of the companion know.
+const OTHER_ENDS: Array[StringName] = [&"guardian", &"rain", &"overload"]
 ## Of each thing that is counted.
 const MOST: int = 99
 ## The bond is written as a whole number, from 0 to this.
@@ -60,8 +62,14 @@ func load_file() -> void:
 	bond = float(values.get("bond", 0)) / WHOLE_BOND
 	_counts.clear()
 	for key: String in values:
-		if not _what(key).is_empty():
+		var what: StringName = _what(key)
+		if what.is_empty():
+			continue
+		if _is_known(what, StringName(key.trim_prefix("%s_" % what))):
 			_counts[StringName(key)] = values[key]
+		else:
+			# With many of them, what it would write could not be read back.
+			_is_new = true
 
 
 ## Only if there is something new.
@@ -86,6 +94,16 @@ func save_file() -> void:
 
 static func _key(what: StringName, id: StringName) -> StringName:
 	return StringName("%s_%s" % [what, id])
+
+
+## If there is such a thing in the game. Only of what is read: see Companion for what is noted.
+static func _is_known(what: StringName, id: StringName) -> bool:
+	match what:
+		&"down":
+			return CompanionRules.FIELDS["kinds"].has(String(id)) or id in OTHER_ENDS
+		&"told":
+			return id == Companion.NAME
+	return Place.resolve(id) == id or id == Companion.DOOR
 
 
 ## Which of COUNTED a key of the file is of; empty if of none.

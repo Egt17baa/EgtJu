@@ -115,6 +115,73 @@ func test_a_friend_comes_straight_to_them() -> void:
 	await _teardown()
 
 
+## Whatever it has said just before, in another game.
+func test_its_name_is_always_told_in_the_dock() -> void:
+	await _setup()
+	_main.call("start_endless")
+	await _until(func() -> bool: return _friend.is_here(), 400)
+	_friend.set("_say_in", 0.0)
+	_friend.call("_say", "companion.here")
+	await _go_to(&"training")
+	await _go_to(&"meet")
+	check(_friend.get("_say_in") > 10.0, "it has just talked")
+	await _ticks(230)
+	var text: Label3D = _friend.get("_text")
+	check_eq([text.text, text.visible], ["companion.name", true])
+	await _teardown()
+
+
+## Who was already in the middle of the story when it came to the game.
+func test_who_goes_on_learns_its_name_once() -> void:
+	await _setup()
+	await _go_to(&"hangar_lane")
+	check(_friend.is_here() and _friend.manner == CompanionRules.STILL, "it is there")
+	check_eq(await _names_in(200), 0, "it is not the moment")
+	await _go_to(_first(&"tow", 2))
+	_hud.barks.clear()
+	_hud.barks.say(&"eco", "hud.wave")
+	check_eq(await _names_in(40), 0, "somebody is talking")
+	_hud.barks.clear()
+	_friend.set("_say_in", 1.0)
+	check_eq(await _names_in(30), 0, "it has just said something else")
+	check_eq(await _names_in(60), 1, "now")
+	# Nobody has had the time to read it.
+	_hud.barks.say(&"eco", "hud.wave")
+	await _ticks(3)
+	_hud.barks.clear()
+	_friend.set("_say_in", 0.0)
+	check_eq(await _names_in(200), 1, "until it has been read")
+	_friend.set("_say_in", 0.0)
+	check_eq(await _names_in(200), 0, "and never again")
+	_friend.memory.save_file()
+	_friend.memory.load_file()
+	_main.call("start_endless")
+	await _until(func() -> bool: return _friend.is_here(), 400)
+	check_eq(await _names_in(200), 0, "nor in another game")
+	await _teardown()
+
+
+func test_who_begins_with_the_endless_mode_learns_its_name_once() -> void:
+	await _setup()
+	for i: int in 2:
+		_main.call("start_endless")
+		_friend.set("_say_in", 0.0)
+		check_eq(await _names_in(400), 1 - i, "run %d" % (i + 1))
+		check_eq(_friend.memory.runs, i + 1)
+	await _teardown()
+
+
+func test_who_has_met_it_in_the_dock_knows_its_name() -> void:
+	await _setup()
+	await _go_to(&"meet")
+	check_eq(await _names_in(330), 1, "there")
+	await _go_to(_first(&"tow", 2))
+	_hud.barks.clear()
+	_friend.set("_say_in", 0.0)
+	check_eq(await _names_in(200), 0, "and it is told once")
+	await _teardown()
+
+
 ## Whoever learns without that crate finds it all the same.
 func test_the_crate_is_not_needed() -> void:
 	await _setup()
@@ -165,6 +232,52 @@ func test_eco_speaks_of_it_only_if_it_is_there() -> void:
 	for about: Array in _lines_for_it():
 		check(about[1] in ["", "close" if about[0] == "close_shift" else "release"], "%s: in its ending" % about[0])
 	check_eq(_lines_for_it().map(func(about: Array) -> String: return about[0]), ["meet", "close_shift", "release_run"])
+	await _teardown()
+
+
+## Turned off in the pause, in the middle of a step that had something for it.
+func test_what_is_left_for_it_is_not_told_once_it_is_off() -> void:
+	await _setup()
+	var said: Array[String] = []
+	var hear: Callable = func(_who: StringName, text: String) -> void: said.append(text)
+	_campaign.box.line_shown.connect(hear)
+	_hud.barks.line_shown.connect(hear)
+	await _go_to(&"meet")
+	await _ticks(30)
+	_turn_off_in_the_pause()
+	check_eq(_step(), &"meet", "nothing happens under the menu")
+	_session.set_paused(false)
+	await _ticks(5)
+	check_eq([_step(), said.filter(_is_about_it)], [&"contact", []], "the first shot was for it too")
+	Settings.data.companion = true
+	var shots: Array = _campaign.model.story.steps.filter(func(step: Dictionary) -> bool: return step["id"] == &"meet")[0]["shots"]
+	shots.append({"id": &"dock_meet", "seconds": 1.0})
+	await _go_to(&"meet")
+	await _until(func() -> bool: return _campaign.cutscene.get("_index") == 1, 600)
+	check_eq(said.filter(_is_about_it).size(), 1, "she speaks of it")
+	_turn_off_in_the_pause()
+	_session.set_paused(false)
+	await _ticks(5)
+	check_eq([_step(), _campaign.cutscene.get("_index"), _campaign.box.has_text()], [&"meet", 2, false], "what is for everybody is left")
+	await _until(func() -> bool: return _step() == &"contact", 120)
+	for lines: int in [1, 3] as Array[int]:
+		Settings.data.companion = true
+		await _go_to(&"close_shift")
+		_hud.barks.clear()
+		said.clear()
+		_campaign.marks.set("_index", 3)
+		_campaign.marks.call("_start_mark")
+		_campaign.marks.call("_say", &"stay")
+		await _until(func() -> bool: return said.size() == lines, 2400)
+		check_eq(said.filter(_is_about_it).size(), int(lines == 3))
+		_turn_off_in_the_pause()
+		_session.set_paused(false)
+		await _ticks(5)
+		check(lines == 1 or not _is_about_it(_hud.barks.get("_line")) or not _hud.barks.is_busy(), "she leaves it there")
+		await _until(func() -> bool: return not _hud.barks.is_busy(), 2400)
+		check_eq(said.filter(_is_about_it).size(), int(lines == 3), "%s" % [said])
+		check_eq(said.size(), lines if lines == 3 else 2, "and the rest is said")
+	shots.pop_back()
 	await _teardown()
 
 
@@ -307,6 +420,54 @@ func test_it_shows_the_goal_to_who_wanders() -> void:
 	await _teardown()
 
 
+## They stand on what flies: it goes as fast as they do, and neither their start nor their stop is a jolt for it.
+func test_it_keeps_up_with_the_ride() -> void:
+	await _setup()
+	await _go_to(&"tow_engine_2")
+	_main.set_physics_process(false)
+	var ride: Ride = _campaign.errands[&"ride"]
+	_player.teleport(ride.load_place() * Vector3(1, 0, 1))
+	await _until(func() -> bool: return _player.is_carried, 400)
+	var farthest: float = 0.0
+	var fastest: float = 0.0
+	var sharpest: float = 0.0
+	var hidden: int = 0
+	var flown: int = 0
+	var since: int = 0
+	var at: Vector3 = _friend.global_position
+	var velocity: Vector3 = Vector3.ZERO
+	var theirs: Vector3 = _player.global_position
+	for i: int in 1500:
+		if ride.is_riding():
+			var way: Vector3 = (_hud.goal - _player.global_position) * Vector3(1, 0, 1)
+			_player.look_yaw = lerp_angle(_player.look_yaw, atan2(-way.x, -way.z), 0.1)
+			_player.intent.move = Vector2(0, 1 if _player.wish().dot(way) >= 0.0 else -1)
+		else:
+			_player.intent.move = Vector2.ZERO
+		await _ticks(1)
+		var now: Vector3 = (_friend.global_position - at) * 60.0
+		at = _friend.global_position
+		flown += int(ride.is_riding())
+		# On the way it may brush against something that they go over.
+		if i > 1 and (flown < 30 or not ride.is_riding()):
+			sharpest = maxf(sharpest, (now - velocity).length())
+		velocity = now
+		fastest = maxf(fastest, (_player.global_position - theirs).length() * 60.0)
+		theirs = _player.global_position
+		if ride.is_riding():
+			farthest = maxf(farthest, at.distance_to(_player.vortex_center()))
+			hidden += int(not _friend.call("_is_in_view", at))
+		since = 0 if _player.is_carried else since + 1
+		if since > 60:
+			break
+	check(since > 60 and fastest > 9.0, "they flew, at %.1f m/s" % fastest)
+	check(farthest < 3.0, "%.1f m away" % farthest)
+	check(hidden < 15, "out of the picture for %d ticks" % hidden)
+	check(sharpest < 2.6, "%.2f m/s in a tick" % sharpest)
+	check(at.distance_to(_player.vortex_center()) < 3.0, "and it is there")
+	await _teardown()
+
+
 func test_it_does_not_talk_over_the_voices() -> void:
 	await _setup()
 	await _go_to(_first(&"combat", 2))
@@ -340,6 +501,50 @@ func test_after_a_lost_fight_it_is_there_again_and_remembers() -> void:
 	check(_friend.manner == CompanionRules.PRESENT and _friend.may_fetch, "and in the other mode")
 	check_eq(_friend.memory.count(&"down", &"overload"), 1, "with the same memory")
 	await _teardown()
+
+
+## To try again is not another day.
+func test_a_retry_is_the_same_game() -> void:
+	await _setup()
+	await _go_to(_first(&"combat", 2))
+	var bond: float = _friend.memory.bond
+	check_eq(_friend.memory.runs, 1)
+	_friend.greeted.connect(func() -> void: _told.append("greeted"))
+	for i: int in 3:
+		_session.is_over = true
+		_session.game_over.emit(0, 0)
+		_main.call("retry")
+		await _ticks(40)
+		check(_friend.is_here(), "it is there")
+	check_eq([_friend.memory.runs, _told], [1, [] as Array[String]])
+	check(_friend.memory.bond < bond + _friend.rules.of(&"bond")["run"], "%.4f, and it was %.4f" % [_friend.memory.bond, bond])
+	check((_friend.get("_text") as Label3D).text != "companion.hello", "it has nobody to greet")
+	await _go_to(_first(&"combat", 2))
+	check_eq([_friend.memory.runs, _told], [2, ["greeted"] as Array[String]], "but coming back is")
+	await _teardown()
+
+
+## How many times its name comes up in so many ticks.
+func _names_in(ticks: int) -> int:
+	var text: Label3D = _friend.get("_text")
+	var times: int = 0
+	var was_seen: bool = false
+	for i: int in ticks:
+		await _ticks(1)
+		var is_seen: bool = text.visible and text.text == "companion.name"
+		times += int(is_seen and not was_seen)
+		was_seen = is_seen
+	return times
+
+
+func _is_about_it(text: String) -> bool:
+	return text.begins_with("Ese cacharro") or text.begins_with("¿Se queda conmigo, el pequeño?")
+
+
+func _turn_off_in_the_pause() -> void:
+	_session.set_paused(true)
+	Settings.data.companion = false
+	Settings.apply()
 
 
 ## The step and the ending of each one.

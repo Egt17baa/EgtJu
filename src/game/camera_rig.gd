@@ -46,7 +46,7 @@ const TURN_SECONDS: float = 0.5
 ## the player never gets there.
 const WALL_MARGIN: float = 0.25
 ## The enemies do not bring the camera closer: they move too much. What is nearer to it than
-## the player, less this, is seen through. See enemy.gdshader.
+## the player, less this, is seen through. See robot.gdshaderinc.
 const VEIL_MARGIN: float = 0.9
 ## How it comes closer: no faster than it needs to be in time, up to this, in m/s, and not until it needs START_SPEED. And how
 ## soon it gets to a speed, in m/s for each second.

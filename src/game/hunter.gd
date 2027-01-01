@@ -3,7 +3,7 @@ extends Enemy
 ## Fast and low: it runs around the player, marks a line on the floor, warns, and charges
 ## along it. Moving aside is enough, as the line does not move once it is marked. If it
 ## misses and meets something solid, it is stunned there and takes twice the damage. Its body is
-## made by tools/build_characters.py.
+## made with Blender: see tools/blender/things/hunter.py.
 
 ## It reached the player in its charge.
 signal rammed(position: Vector3, damage: float)
@@ -102,7 +102,7 @@ func wreck_parts() -> Array[StringName]:
 
 
 func wreck_transform() -> Transform3D:
-	return Drone.wreck_of(_model.global_transform)
+	return _model.global_transform
 
 
 ## How long the line on the floor is, from where the charge starts.

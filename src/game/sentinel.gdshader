@@ -2,8 +2,8 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 // The sentinel, the robot that walks. Its lines are of its own color while it looks for the player; when it is about
 // to shoot they turn red, and those of its cannon light up from the breech to the end. What it has at its back always
-// shines: it is where it breaks. See Walker, Enemy and tools/assetlib/sentinel.py. Its small detail is in textures, which
-// tools/assetlib/skins.py bakes; its lights are not in them: see UV2 in machine.gdshaderinc.
+// shines: it is where it breaks. See Walker, Enemy and tools/blender/things/sentinel.py. Its small detail is in textures, that
+// tools/blender bakes; its lights are not in them, but what falls of them around is: the alpha of albedo_map.
 #include "res://src/game/machine.gdshaderinc"
 #include "res://src/game/robot.gdshaderinc"
 
@@ -14,6 +14,8 @@ const float FUEL = 3.0;
 /// Of a light of the cannon that waits.
 const float ASLEEP = 0.12;
 const float PAINT_LIGHT = 0.1;
+/// Of what its lights light around them.
+const float SPILL = 1.2;
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap;
 uniform sampler2D orm_map : hint_default_white, filter_linear_mipmap;
@@ -44,8 +46,9 @@ void fragment() {
 	if (is_veiled(FRAGCOORD.xy, -VERTEX.z)) {
 		discard;
 	}
-	float is_lamp = step(0.01, UV2.x);
-	vec3 albedo = mix(texture(albedo_map, UV).rgb, vec3(0.01), is_lamp);
+	float is_lamp = step(0.5, UV2.x);
+	vec4 painted = texture(albedo_map, UV);
+	vec3 albedo = mix(painted.rgb, vec3(0.01), is_lamp);
 	vec3 orm = mix(texture(orm_map, UV).rgb, vec3(1.0, 0.4, 0.0), is_lamp);
 	float metallic = orm.b;
 	float roughness = orm.g;
@@ -59,7 +62,8 @@ void fragment() {
 	float outline = mix(0.05, 0.4, smoothstep(4.0, 14.0, -VERTEX.z));
 	vec3 light = rim_color * outline * rim * rim * rim * power * (1.0 - alert);
 	light += alert_color * alert * alert * (0.13 + 0.8 * rim * rim);
-	if (is_lamp > 0.5) {
+	vec3 falls = mix((albedo + 0.03) * painted.a * painted.a * SPILL, vec3(UV2.x), is_lamp);
+	if (is_lamp + painted.a > 0.05) {
 		float order = UV2.y;
 		float lit = 1.0;
 		if (order > FUEL) {
@@ -70,7 +74,7 @@ void fragment() {
 		} else if (order < CANNON) {
 			lit = mix(ASLEEP, 1.6, max(1.0 - smoothstep(charge - 0.03, charge + 0.03, order + 0.03), 0.0));
 		}
-		light += color * UV2.x * lit * power;
+		light += color * falls * lit * power;
 	}
 	// The rooms are dark: its color must be seen from afar.
 	light += albedo * PAINT_LIGHT * shade * power;

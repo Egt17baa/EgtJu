@@ -100,6 +100,8 @@ const REPEATED_LIGHT: float = 0.15
 ## bit less than LATE_LIGHT, so that a kill shines after the hit that made it.
 const SHINE_REST: float = 0.34
 const SHINE_SPAN: float = 0.07
+## Of them. The great moments do not wait for SHINE_REST, but they are some of these too.
+const MOST_SHINES: int = 3
 const DIM: float = 0.2
 ## The red of the edges when the player is hurt: its opacity at the very edge, how far it
 ## comes in, and the same with reduced flashes. Even over white, the part of the screen
@@ -146,6 +148,8 @@ var _burst_rest: float = 0.0
 var _hold_rest: float = 0.0
 ## Until something else can shine, after what has shone.
 var _shine_rest: float = 0.0
+## Of each one of the last second, how much of it is left.
+var _shines: Array[float] = []
 ## What is still to come of what has begun, and in how many seconds.
 var _late: Array[Callable] = []
 var _late_times: PackedFloat32Array = []
@@ -233,6 +237,10 @@ func _process(delta: float) -> void:
 	_burst_rest = maxf(_burst_rest - real, 0.0)
 	_hold_rest = maxf(_hold_rest - real, 0.0)
 	_shine_rest = maxf(_shine_rest - real, 0.0)
+	for i: int in range(_shines.size() - 1, -1, -1):
+		_shines[i] -= real
+		if _shines[i] <= 0.0:
+			_shines.remove_at(i)
 	_do_what_is_late(delta)
 	_throw_crumbs()
 	_follow_ember(delta)
@@ -521,7 +529,7 @@ func _break_drone(drone: Drone, touch: Vector3, push: Vector3) -> void:
 func _on_drone_crashed(at: Transform3D, speed: Vector3) -> void:
 	var way: Vector3 = Vector3(speed.x, 0.0, speed.z).limit_length(4.0) / 4.0
 	var place: Vector3 = at.origin
-	wreckage.break_up([&"drone_body", &"drone_nose", &"drone_wing_l", &"drone_engine_l"] as Array[StringName], Drone.wreck_of(at), way, place, 0.7)
+	wreckage.break_up([&"drone_body", &"drone_nose", &"drone_wing_l", &"drone_engine_l"] as Array[StringName], at, way, place, 0.7)
 	_grind(place, way + Vector3.UP * 0.8, 1.7)
 	wreckage.touched.emit(place, 1.0)
 	shake.add(0.3 * _nearness(place))
@@ -805,13 +813,11 @@ func _blast(at: Vector3, size: float, wave: float, color: Color, late_color: Col
 
 
 ## One of the great moments: it lights the whole room up and whitens the view, both at
-## most once a second. Its ball and its wave are always whole.
+## most once a second, if there have not been too many lights. Its ball and its wave are always whole.
 func _burst(at: Vector3, size: float, wave: float, color: Color, late_color: Color, veil: float,
 		wave_light: float = 1.0) -> void:
 	_blast(at, size, wave, color, late_color, true, wave_light)
-	var is_first: bool = _burst_rest <= 0.0
-	if is_first:
-		_shine_rest = 0.0
+	var is_first: bool = _burst_rest <= 0.0 and _may_shine(true, true)
 	_light(at, color, 9.0 * (1.0 if is_first else REPEATED_LIGHT), 8.0 + size * 5.0, 0.5)
 	if is_first:
 		_burst_rest = BURST_REST
@@ -899,12 +905,15 @@ func _light(at: Vector3, color: Color, energy: float, reach: float, duration: fl
 
 
 ## The sparks do not count as a flash for what comes after them: they are small.
-func _may_shine(counts: bool = true) -> bool:
-	if _shine_rest <= 0.0:
-		if counts:
-			_shine_rest = SHINE_REST
+func _may_shine(counts: bool = true, is_great: bool = false) -> bool:
+	if _shine_rest > SHINE_REST - SHINE_SPAN:
 		return true
-	return _shine_rest > SHINE_REST - SHINE_SPAN
+	if (_shine_rest > 0.0 and not is_great) or _shines.size() >= MOST_SHINES:
+		return false
+	if counts:
+		_shine_rest = SHINE_REST
+		_shines.append(1.0)
+	return true
 
 
 ## Bolts from a point to the floor around it.

@@ -151,17 +151,28 @@ func test_the_detail_of_the_sentinel_is_in_its_textures() -> void:
 	check(lods.size() >= 3, "%d simpler ones" % lods.size())
 
 
-## Iron, steel and both paints: what it is made of is still seen when it breaks.
+## The same paint and the same metal that it wore: what it is made of is still seen when it breaks. And where one was torn
+## from the rest, there is something that glows.
 func test_the_pieces_of_the_sentinel_are_of_what_it_was_made() -> void:
-	var seen: Dictionary[int, bool] = {}
+	var worn: ShaderMaterial = Walker.MESH.surface_get_material(0)
+	var total: float = 0.0
 	for part: StringName in [&"body", &"arm_l", &"arm_r", &"leg_l", &"leg_r", &"cannon", &"tank", &"shield_l", &"shield_r"] as Array[StringName]:
+		if not Wreckage.has_piece(StringName("sentinel_" + part)):
+			check(false, "there is a piece %s" % part)
+			continue
 		var mesh: Mesh = Wreckage.mesh_of(StringName("sentinel_" + part))
-		var own: Dictionary[int, bool] = {}
-		for color: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray:
-			own[roundi(color.b * 4.0)] = true
-		check(not own.has(0) and own.size() >= 3, "%s: %s" % [part, own.keys()])
-		seen.merge(own)
-	check_eq(seen.size(), 4, "all of them")
+		var material: ShaderMaterial = mesh.surface_get_material(0)
+		check(material != null, "%s: a material of its own" % part)
+		if material == null:
+			continue
+		for title: StringName in [&"albedo_map", &"orm_map", &"normal_map"] as Array[StringName]:
+			check_eq(material.get_shader_parameter(title), worn.get_shader_parameter(title), "%s: the %s that it wore" % [part, title])
+		var torn: int = 0
+		for lamp: Vector2 in mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] as PackedVector2Array:
+			torn += int(lamp.x > 0.5 and lamp.y > 9.0)
+		check(torn > 8, "%s: its torn edge, %d points" % [part, torn])
+		total += mesh.surface_get_array_index_len(0) / 3.0
+	check(total < 14500.0, "no more than it had: %d triangles" % total)
 
 
 func test_a_walker_is_weaker_from_behind_and_breaks_into_pieces() -> void:

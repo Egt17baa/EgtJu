@@ -223,3 +223,74 @@ func test_what_rests_up_there_can_be_taken() -> void:
 		check(place.is_inside(island + Vector3.UP * 0.4), "on %s" % island)
 	check(not place.is_inside(Vector3(19.5, 1.0, 19.5)), "a corner that is cut")
 	await _teardown()
+
+
+## Back in a place whose generator still runs, the second door opens before there is any gravity: it keeps away from both.
+func test_no_zone_nor_load_is_on_a_door() -> void:
+	for place: StringName in [&"yard", &"hangar"] as Array[StringName]:
+		await _setup(place)
+		_power()
+		await _until(func() -> bool: return _endless.side_door.visible and not _keeper().zones.is_empty(), 300)
+		var level: Level = _session.arena as Level
+		var spots: Array[Vector3] = []
+		for zone: Dictionary in level.gravity(&""):
+			spots.append(zone["at"])
+		for load: Transform3D in level.hanging(&""):
+			spots.append(load.origin)
+		for spot: Vector3 in spots:
+			for mark: GoalMark in [_endless.door, _endless.side_door] as Array[GoalMark]:
+				var was: Vector3 = mark.position
+				mark.position = spot
+				_keeper()._forget()
+				await _ticks(2)
+				check(_gap(mark.position) >= EndlessDirector.DOOR_RADIUS, "%s: %s, %.1f m away" % [place, spot, _gap(mark.position)])
+				mark.position = was
+		await _teardown()
+
+
+## How far the nearest zone or load is, from its edge.
+func _gap(at: Vector3) -> float:
+	var near: float = INF
+	for zone: GravityZone in _keeper().zones:
+		near = minf(near, zone.flat_distance(at) - zone.radius)
+	for load: HangingLoad in _keeper().loads:
+		near = minf(near, _flat(load.global_position, at) - HangingLoad.RADIUS)
+	return near
+
+
+## Round and round between three places that run: always two doors, and always where one can walk to.
+func test_both_doors_are_always_open() -> void:
+	await _setup(&"yard")
+	var keep: Array[StringName] = [&"yard", &"hangar", &"reactor"]
+	_endless.places = _endless.places.filter(func(one: Dictionary) -> bool: return one["id"] in keep)
+	for i: int in 9:
+		for place: StringName in keep:
+			_station.grid.feed(place, 1000.0)
+		await _ticks(5)
+		for mark: GoalMark in [_endless.door, _endless.side_door] as Array[GoalMark]:
+			var title: String = "%s, %s" % [_station.place, "first" if mark == _endless.door else "second"]
+			check(mark.visible, "%s: open" % title)
+			check(_gap(mark.position) >= EndlessDirector.DOOR_RADIUS, "%s: free" % title)
+			check((_session.arena as Level).can_reach(Vector2(mark.position.x, mark.position.z)), "%s: it can be walked to" % title)
+		await _cross()
+	await _teardown()
+
+
+## As the crew of the hangar.
+func test_its_life_is_slower_in_the_comfort_mode() -> void:
+	var was: SettingsData = Settings.data
+	var gone: Array[Array] = []
+	for is_calm: bool in [false, true] as Array[bool]:
+		Settings.data = SettingsData.new()
+		Settings.data.comfort = is_calm
+		var life: YardLife = YardLife.new()
+		tree.root.add_child(life)
+		life.set_process(false)
+		var from: float = ((life.get("_robots") as Array)[0] as YardLife.Robot).along
+		for i: int in 30:
+			life._process(1.0 / 30.0)
+		gone.append([life.get("_time"), life.get("_clock"), ((life.get("_robots") as Array)[0] as YardLife.Robot).along - from])
+		life.free()
+	Settings.data = was
+	for i: int in 3:
+		check_near(gone[1][i], gone[0][i] * HangarCrew.CALM_PACE, 0.001, ["the fish", "the water", "the gardeners"][i])

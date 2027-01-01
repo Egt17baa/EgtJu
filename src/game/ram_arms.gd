@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## Keeps the Demoledor in one piece, whatever its animation and TurretAim do: the skeleton is of a smaller robot, whose
 ## arms could come apart without it being seen. Its fists and its tracks stay over the floor, its rams do not cross, and
 ## each arm is a cylinder and a bar in the line from the shoulder to the fist, as long as needed. After TurretAim.
-## The places are those of tools/assetlib/miniboss.py, that models it, for its left side.
+## The places are those of tools/blender/things/miniboss.py, that models it, for its left side.
 
 const SIDES: Array[String] = ["L", "R"]
 const SHOULDER: Vector3 = Vector3(1.26, 1.03, 0.0)
