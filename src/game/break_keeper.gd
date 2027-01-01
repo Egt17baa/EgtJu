@@ -5,6 +5,8 @@ extends Node
 
 const TEXT: String = "break.line"
 const SECONDS: float = 6.0
+## Seen for less than this, it has not been read: it is still to be said.
+const READ_SECONDS: float = 4.0
 ## Nothing has happened for so long.
 const CALM_SECONDS: float = 0.8
 ## More than this between two frames, and the game was away: a phone stops it without a word.
@@ -22,6 +24,8 @@ var clock: Callable = Time.get_unix_time_from_system
 
 var _last: float = -1.0
 var _calm: float = 0.0
+## For how long it has been seen.
+var _read: float = 0.0
 
 
 func _ready() -> void:
@@ -42,10 +46,17 @@ func _process(delta: float) -> void:
 		_calm = 0.0
 		return
 	timer.play(real)
+	if hud.visible and hud.is_announcing(TEXT):
+		_read += real
+		if _read >= READ_SECONDS:
+			timer.told()
 	_calm = _calm + real if is_calm() else 0.0
 	if _calm >= CALM_SECONDS and timer.is_due(Settings.data.break_minutes):
-		timer.told()
+		_read = 0.0
 		hud.announce(TEXT, "", SECONDS)
+		if session.is_endless:
+			# The next wave would come over it.
+			session.director.give_time(SECONDS)
 
 
 ## Nobody attacks nor is about to, nobody talks, and nothing else has to be read.
@@ -57,7 +68,7 @@ func is_calm() -> bool:
 	if session.player.is_carried:
 		return false
 	if session.is_endless:
-		return endless.crossing == EndlessDirector.Crossing.NONE
+		return endless.crossing == EndlessDirector.Crossing.NONE and session.director.break_left() > 0.0
 	# Of the errands, only a walk leaves time to read.
 	return campaign.has_control() and not campaign.combat.is_physics_processing() and not campaign.truce.is_active() \
 			and not campaign.marks.is_striking() and campaign.errand() in [null, campaign.stroll]
