@@ -48,6 +48,19 @@ def weights_of(part, points):
     return {bone: np.broadcast_to(level, len(points)) for bone, level in part.bone(points).items()}
 
 
+def flatten(things):
+    """Large faces count for more in the normals: a plate with a round edge is flat up to it. If not, its relief would bend it all, and
+    it would look like a cushion."""
+    for thing in things:
+        modifier = thing.modifiers.new("flat", "WEIGHTED_NORMAL")
+        modifier.mode, modifier.weight, modifier.keep_sharp = "FACE_AREA_WITH_ANGLE", 100, True
+    seen = bpy.context.evaluated_depsgraph_get()
+    flat = [bpy.data.meshes.new_from_object(thing.evaluated_get(seen)) for thing in things]
+    for thing, mesh in zip(things, flat):
+        thing.modifiers.clear()
+        thing.data = mesh
+
+
 def main():
     which, work, things = sys.argv[1], Path(sys.argv[2]), sys.argv[3].split(",")
     shapes.fine = which == "fine"
@@ -55,7 +68,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     made = {thing: build(thing) for thing in things}
     if which == "fine":
-        kept = set()
+        kept, plain = set(), []
         for thing, model in made.items():
             for part in model.parts.values():
                 for k, (solid, coat) in enumerate(part.solids):
@@ -63,9 +76,12 @@ def main():
                         surface.dress(solid, coat, part.use)
                         solid.thing.name = "%s/%s/%d" % (thing, part.name, k)
                         kept.add(solid.thing)
+                        if not part.voxel:
+                            plain.append(solid.thing)
         for one in list(bpy.data.objects):
             if one not in kept:
                 bpy.data.objects.remove(one)
+        flatten(plain)
         bpy.data.orphans_purge(do_recursive=True)
         print("fine: %d solids, %d faces" % (len(kept), sum(len(one.data.polygons) for one in kept)))
         bpy.ops.wm.save_as_mainfile(filepath=str(work / "fine.blend"), check_existing=False)
