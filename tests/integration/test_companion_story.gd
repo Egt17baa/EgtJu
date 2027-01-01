@@ -94,7 +94,7 @@ func test_a_stranger_finds_it_in_the_dock() -> void:
 	await _ticks(230)
 	check(_friend.global_position.distance_to(_player.vortex_center()) < 1.8, "it has come")
 	check_eq((_friend.get("_text") as Label3D).text, "companion.name")
-	await _until(func() -> bool: return _step() == &"contact", 300)
+	await _until(func() -> bool: return _step() == &"contact", 700)
 	check(not _friend.is_here(), "while they talk")
 	await _teardown()
 
@@ -140,6 +140,31 @@ func test_without_nexo_the_story_is_whole() -> void:
 		check_eq(_step(), step["id"])
 		await _ticks(20)
 		check(not _friend.is_here(), step["id"])
+	await _teardown()
+
+
+## ECO speaks of it only if it is there, each thing where it belongs; without it, everything else is the same.
+func test_eco_speaks_of_it_only_if_it_is_there() -> void:
+	await _setup()
+	var said: Array[String] = []
+	_campaign.hud.barks.line_shown.connect(func(_who: StringName, text: String) -> void: said.append(text))
+	for is_on: bool in [true, false] as Array[bool]:
+		Settings.data.companion = is_on
+		for about: Array in [[&"close", &"close_shift", 3, "¿Se queda conmigo, el pequeño?"], [&"release", &"release_run", 3, "Llévate al pequeño."]] as Array[Array]:
+			_ending = about[0]
+			await _go_to(about[1])
+			said.clear()
+			var marks: Marks = _campaign.marks
+			_campaign.hud.barks.clear()
+			marks.set("_index", about[2])
+			marks.call("_start_mark")
+			marks.call("_say", &"stay")
+			await _until(func() -> bool: return not _campaign.hud.barks.is_busy(), 2400)
+			check_eq(said.filter(func(text: String) -> bool: return text.begins_with(about[3])).size(), int(is_on), "%s, %s: %s" % [about[1], is_on, said])
+			check_eq(said.size(), 3 if is_on else 2, "and the rest is said")
+	for about: Array in _lines_for_it():
+		check(about[1] in ["", "close" if about[0] == "close_shift" else "release"], "%s: in its ending" % about[0])
+	check_eq(_lines_for_it().map(func(about: Array) -> String: return about[0]), ["meet", "close_shift", "release_run"])
 	await _teardown()
 
 
@@ -315,6 +340,19 @@ func test_after_a_lost_fight_it_is_there_again_and_remembers() -> void:
 	check(_friend.manner == CompanionRules.PRESENT and _friend.may_fetch, "and in the other mode")
 	check_eq(_friend.memory.count(&"down", &"overload"), 1, "with the same memory")
 	await _teardown()
+
+
+## The step and the ending of each one.
+func _lines_for_it() -> Array:
+	var found: Array = []
+	for step: Dictionary in _campaign.model.story.steps:
+		var items: Array = (step.get("shots", []) as Array).duplicate()
+		for mark: Dictionary in step.get("marks", []) as Array:
+			items.append_array(mark["barks"])
+		for item: Dictionary in items:
+			if item.get("nexo", false) and item.has("text"):
+				found.append([String(step["id"]), String(step.get("ending", ""))])
+	return found
 
 
 func _hear() -> void:

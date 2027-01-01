@@ -96,7 +96,8 @@
 					"type": "cutscene",
 					"nexo": "still",
 					"shots": [
-						{"id": "dock_meet", "seconds": 5.5, "nexo": true}
+						{"id": "dock_meet", "seconds": 5.5, "nexo": true},
+						{"id": "dock_meet", "seconds": 5.0, "speaker": "eco", "text": "Ese cacharro de ahí no es mío. Le hablo y no me contesta.", "nexo": true}
 					]
 				},
 				{
@@ -1452,6 +1453,7 @@
 							"barks": [
 								{"at": "go", "speaker": "eco", "text": "Con aquel centinela te quedaste hasta el final. ¿Conmigo también?", "if": "farewell/stay"},
 								{"at": "go", "speaker": "eco", "text": "Con aquel centinela no te quedaste. Conmigo quédate, anda.", "if": "farewell/go"},
+								{"at": "go", "speaker": "eco", "text": "¿Se queda conmigo, el pequeño? Dile que luego se vaya contigo.", "nexo": true},
 								{"at": "stay", "speaker": "eco", "text": "Es ese hueco. Cuando quieras."}
 							]
 						}
@@ -1580,7 +1582,8 @@
 							"barks": [
 								{"at": "go", "speaker": "sentinel", "text": "SUBA USTED. NOSOTROS NOS QUEDAMOS. ES EL PROTOCOLO."},
 								{"at": "stay", "speaker": "sentinel", "text": "SU ALTAVOZ VA EN EL OTRO ASIENTO. SE LO HEMOS TRAÍDO.", "if": "seat/together"},
-								{"at": "stay", "speaker": "sentinel", "text": "EL OTRO ASIENTO VA VACÍO. PENSAMOS QUE LO PREFERÍA ASÍ.", "if": "seat/alone"}
+								{"at": "stay", "speaker": "sentinel", "text": "EL OTRO ASIENTO VA VACÍO. PENSAMOS QUE LO PREFERÍA ASÍ.", "if": "seat/alone"},
+								{"at": "stay", "speaker": "eco", "text": "Llévate al pequeño. Ese sí que no pesa nada.", "nexo": true}
 							]
 						},
 						{

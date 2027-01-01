@@ -357,6 +357,8 @@ assets/voices
 The voices of the story, in Spanish (es) and in English (en). They are not of real people talking: they were
 generated with artificial intelligence from the texts of the game, with ElevenLabs, model eleven_v4, on its paid plan Starter.
 From https://elevenlabs.io, in December 2026.
+Three lines of ECO in each language, the ones about the little robot, were made in January 2027, with the same model and
+voices, on its paid plan Creator.
 
 They are not code, and the GNU AGPL-3.0 of Vórtice does not cover them: see LICENSE.
 
