@@ -81,8 +81,6 @@ const VISIT_CAMERA: Vector3 = Vector3(5.5, 1.8, 7.0)
 const VISIT_AIM: Vector3 = Vector3(-1.1, 2.3, -0.5)
 ## The shots of the story look up, where it is darker, except the ones of a face.
 const SHOT_LIGHT: float = 1.6
-## While they play: its walls are so clear that with all of it the room is a little too bright.
-const PLAY_LIGHT: float = 0.97
 const FACE_LIGHT: float = 1.1
 const KEY_ENERGY: float = 1.35
 const CORE_ENERGY: float = 1.7
@@ -387,7 +385,7 @@ func _shine() -> void:
 	works.coolant.set_shader_parameter(&"lamps", mains * (1.0 - 0.45 * _seen_sleep))
 	works.coolant.set_shader_parameter(&"powered", power)
 	_core_lamp.light_energy = CORE_LAMP_ENERGY * (1.0 - _seen_sleep) * mains
-	var light: float = PLAY_LIGHT if _shot.is_empty() else FACE_LIGHT if _shot == &"vega_face" else SHOT_LIGHT
+	var light: float = 1.0 if _shot.is_empty() else FACE_LIGHT if _shot == &"vega_face" else SHOT_LIGHT
 	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep) * mains * lerpf(1.0, POWERED_LIGHT, power),
 			(1.0 - 0.35 * weak) * _lamp_part())
 	look.lose_fire(_seen_sleep)

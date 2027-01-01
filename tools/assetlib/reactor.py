@@ -223,13 +223,13 @@ def emitters(parts, surfaces):
     result = Emitters()
     result.add(sphere(np.array([0, CORE_HEIGHT, CORE_Z]), CORE_RADIUS), CORE_LIGHT, 48)
     # One work lamp over the fight, smaller and stronger: it leaves the walls out, and its pool of light has an end.
-    result.add(panel((0, 18.5, 11), 6, 5), np.array([0.80, 0.93, 1.0]) * 11.0, 32)
+    result.add(panel((0, 18.5, 11), 6, 5), np.array([0.80, 0.93, 1.0]) * 7.5, 32)
     # Each side of the room has the blue of its column, against the gold of the core.
     for side in (-1, 1):
         result.add(panel((side * 21, 16, -8), 3, 3), np.array([0.25, 0.68, 1.0]) * 12.0, 24)
         result.add(panel((side * 21, 16, 12), 3, 5), np.array([0.34, 0.60, 1.0]) * 8.0, 20)
     # The far side, which only had the light of the core.
-    result.add(panel((0, 16.5, 25), 12, 2.0), np.array([0.25, 0.58, 1.0]) * 7.0, 24)
+    result.add(panel((0, 16.5, 25), 12, 2.0), np.array([0.25, 0.58, 1.0]) * 9.0, 24)
     # The walls, from above and between their pillars: light at their top, and calm behind the fight.
     for side in (-1, 1):
         for degrees, strength in WASHED:
