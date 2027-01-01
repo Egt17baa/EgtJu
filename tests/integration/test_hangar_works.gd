@@ -103,6 +103,29 @@ func test_a_blow_shakes_what_hangs() -> void:
 	_end()
 
 
+## Folded and still, so that only the blows move them.
+func test_a_blow_does_not_make_the_arms_jump() -> void:
+	const FRAME: float = 1.0 / 60.0
+	_begin()
+	_works.is_alarmed = true
+	_pass(12.0)
+	var rest: Vector3 = _works.tool_of(0)
+	var fastest: float = 0.0
+	var widest: float = 0.0
+	for blow: int in 12:
+		_works.feel(Level.Feeling.BLOW, HangarWorks.SHIP, 1.0)
+		for i: int in 25:
+			var before: Vector3 = _works.tool_of(0)
+			_works._process(FRAME)
+			fastest = maxf(fastest, _works.tool_of(0).distance_to(before))
+			widest = maxf(widest, _works.tool_of(0).distance_to(rest))
+	check(fastest < 0.08, "no jumps: %.3f m in a frame" % fastest)
+	check(widest > 0.12, "but they shake: %.2f m" % widest)
+	_pass(6.0)
+	check(_works.tool_of(0).distance_to(rest) < 0.01, "and it ends")
+	_end()
+
+
 func test_a_ship_goes_by_when_it_is_over() -> void:
 	_begin()
 	# Until the first one is gone.

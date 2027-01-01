@@ -53,6 +53,8 @@ const WELD_PART: Vector2 = Vector2(0.18, 0.86)
 const HOP: float = 1.3
 ## How a blow shakes an arm: how far, in metres.
 const SHAKE: float = 0.22
+## And how long it takes to shake that much, in seconds: none of it jumps.
+const SHAKE_SECONDS: float = 0.2
 ## Who goes by: from where to where, and in how long; and until the next one.
 const TUG_MODEL: Vector3 = Vector3(-20.0, 4.0, -70.0)
 const TUG_TURN: float = -60.0
@@ -109,6 +111,8 @@ var _pace: Vector2 = Vector2.ZERO
 var _swing_speed: Vector2 = Vector2.ZERO
 var _fan_turn: float = 0.0
 var _shake: float = 0.0
+## What it goes to.
+var _shake_wanted: float = 0.0
 var _door_part: float = 0.0
 ## How long ago the tug entered. Who arrives sees it already there.
 var _tug_time: float = 14.0
@@ -153,7 +157,7 @@ func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
 			var away: Vector3 = trolley - at
 			var near: float = clampf(1.0 - Vector2(away.x, away.z).length() / BLOW_FAR, 0.0, 1.0) * strength
 			_swing_speed += Vector2(away.x, away.z).normalized() * near * BLOW_SWING
-			_shake = maxf(_shake, clampf(1.0 - (SHIP - at).length() / BLOW_FAR, 0.0, 1.0) * strength)
+			_shake_wanted = maxf(_shake_wanted, clampf(1.0 - (SHIP - at).length() / BLOW_FAR, 0.0, 1.0) * strength)
 		Level.Feeling.CALM:
 			if _tug_time >= TUG_SECONDS:
 				_tug_time = 0.0
@@ -191,7 +195,8 @@ func _pass_time(delta: float) -> void:
 	_fan_turn = fposmod(_fan_turn + lerpf(FAN_PACE.x, FAN_PACE.y, _alarm) * TAU * delta, TAU)
 	for i: int in FANS.size():
 		_fans.set_instance_transform(i, _fan(i) * Transform3D(Basis(Vector3.BACK, _fan_turn + i), Vector3.ZERO) * _fan(0).affine_inverse())
-	_shake *= pow(0.25, delta)
+	_shake_wanted *= pow(0.25, delta)
+	_shake = move_toward(_shake, _shake_wanted, delta / SHAKE_SECONDS)
 	for i: int in _arms.size():
 		_work(i, delta)
 		_bend(i)

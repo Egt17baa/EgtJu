@@ -28,6 +28,10 @@ const SWING_MOST: float = 0.14
 const SWING_LEFT: float = 0.66
 const SWING_RATE: float = 1.9
 const SWING_LATE: float = 0.06
+## How soon a blow makes them swing more, in radians by second; and how little is as good as hanging still: until then, another
+## blow does not change when nor from where they swing, so that none of them jumps.
+const SWING_GROWTH: float = 0.3
+const SWING_STILL: float = 0.002
 ## The machine: how low and how high its fork goes, and how far into the hatch the box goes.
 const SHELVES: Vector2 = Vector2(7.5, 9.4)
 const HATCH_DEEP: float = 4.45
@@ -76,6 +80,8 @@ var _time: float = 0.0
 var _run: float = 3.0
 var _pace: float = 1.0
 var _swing: float = 0.0
+## What it goes to.
+var _swing_wanted: float = 0.0
 var _swing_time: float = 0.0
 var _blow: Vector3 = Vector3.ZERO
 ## Of the machine: what it does now, among PICK and PLACES, and how far its fork is in the shelf, from 0 to 1.
@@ -114,9 +120,11 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 
 func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
 	if what == Level.Feeling.BLOW and not Settings.data.comfort:
-		_swing = minf(_swing + SWING_MOST * strength, SWING_MOST)
-		_swing_time = 0.0
-		_blow = at
+		if maxf(_swing, _swing_wanted) < SWING_STILL:
+			_swing = 0.0
+			_swing_time = 0.0
+			_blow = at
+		_swing_wanted = minf(_swing_wanted + SWING_MOST * strength, SWING_MOST)
 
 
 func has_box() -> bool:
@@ -153,7 +161,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	_pace = move_toward(_pace, 0.0 if is_alarmed else 1.0, delta / LINE_EASE)
 	_run = fposmod(_run + LINE_PACE * smoothstep(0.0, 1.0, _pace) * delta, LINE_END * 4.0)
-	_swing *= pow(SWING_LEFT, delta)
+	_swing_wanted *= pow(SWING_LEFT, delta)
+	_swing = move_toward(_swing, _swing_wanted, SWING_GROWTH * delta)
 	_swing_time += delta
 	for i: int in CARRIERS:
 		var at: Transform3D = carrier(i)

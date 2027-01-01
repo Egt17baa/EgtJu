@@ -75,6 +75,37 @@ func test_they_stop_and_swing() -> void:
 	_end()
 
 
+## Blow after blow, each one before the last has ended: what hangs goes on from where it is, and is moved more.
+func test_a_blow_goes_on_from_the_last_one() -> void:
+	const FRAME: float = 1.0 / 60.0
+	_begin()
+	# With the line still: none goes out by a mouth to come in by the other one.
+	_works.is_alarmed = true
+	for gap: float in [0.25, 0.8, 1.7, 3.0] as Array[float]:
+		_pass(12.0)
+		var fastest: float = 0.0
+		var widest: float = 0.0
+		for blow: int in 8:
+			_works.feel(Level.Feeling.BLOW, Vector3(3.0, 0.0, 20.0 if blow % 2 == 0 else -20.0), 1.0)
+			for i: int in roundi(gap / FRAME):
+				var before: Array[float] = _leans()
+				_works._process(FRAME)
+				var now: Array[float] = _leans()
+				for k: int in now.size():
+					fastest = maxf(fastest, absf(now[k] - before[k]))
+					widest = maxf(widest, absf(now[k]))
+		check(fastest < 0.008, "blows each %.2f s: no jumps: %.4f rad in a frame" % [gap, fastest])
+		check(widest > 0.05 and widest <= CargoWorks.SWING_MOST, "blows each %.2f s: they swing: %.3f" % [gap, widest])
+	_end()
+
+
+func _leans() -> Array[float]:
+	var all: Array[float] = []
+	for i: int in CargoWorks.CARRIERS:
+		all.append(_works.carrier(i).basis.get_euler().z)
+	return all
+
+
 func test_the_machine_takes_boxes_to_the_shelves() -> void:
 	_begin()
 	var carried: int = 0
