@@ -1,198 +1,109 @@
 """The reactor room: which pieces it has and where, and what lights it.
 
-The play floor is at y = 0 and the room is a circle around the origin. The core stands
-to the north (-Z), over a pit. Pieces of the Godot TPS demo keep the places that they had
-around the room, but its core, which was in the middle, moves to CORE_Z."""
+The play floor is at y = 0 and the room is a circle around the origin. The core stands to the north (-Z), over a pit, between two
+great magnets. Around, eighteen bays of twenty degrees with the ribs that hold the dome. All of it is modelled by
+tools/blender (things/works.py, heart.py, stock.py and deck.py): see kits.py."""
 import numpy as np
 
-from . import mesh
-from .bake import Emitters, Tracer
+from .bake import Emitters
 from .gltf import Part, scaling, translation, turn
-from .pieces import (BACKING, FLOOR, add_glowing, block, box_around, kit, loose, panel, placed, ribbon, sheet, sphere,
-                     standing, wall_light)
+from .kits import piece
+from .pieces import (BACKING, FLOOR, THING, add_glowing, panel, ribbon, sheet, sphere, wall_light)
 
 CORE_Z = -19.0
-#: The arms and their sphere are bigger than in the demo, from this height.
-CORE_SCALE = 1.4
-CORE_BASE = 4.0
-CORE_HEIGHT = CORE_BASE + (10.1 - CORE_BASE) * CORE_SCALE
-CORE_RADIUS = 3.0 * CORE_SCALE
-#: Height of the lower deck of the demo, and the turn that puts its core in front.
-ROOM = translation(0, 12.4, 0) @ turn(-13)
-CORE = translation(0, 12.4, CORE_Z) @ turn(-13)
-ARMS = (translation(0, CORE_BASE, CORE_Z) @ scaling(CORE_SCALE, CORE_SCALE, CORE_SCALE)
-        @ translation(0, 12.4 - CORE_BASE, 0) @ turn(-13))
-PIT_RADIUS = 16.7
-WALL_RADIUS = 34.0
+CORE_HEIGHT = 12.54
+CORE_RADIUS = 4.2
+CORE = translation(0, CORE_HEIGHT, CORE_Z)
+PIT_RADIUS = 17.3
+PIT_FLOOR = -3.5
+#: From the middle of the room to the walls, and to the joints between two of them, where the ribs are.
+WALL_RADIUS = 31.0
+RIB_RADIUS = WALL_RADIUS / np.cos(np.radians(10.0)) + 0.12
 #: Half of the side of the square that the texture with the light of the floor covers.
 FLOOR_HALF = 36.0
 #: Where the surroundings are seen from, for the reflections.
 PANORAMA_EYE = (0.0, 3.0, 6.0)
+#: What each bay is, in degrees from the south, on both sides. The stations take the place of those at 60 and 80.
+BAYS = {0: "radiator", 20: "control", 40: "tank", 60: "radiator", 80: "radiator", 100: "tank", 120: "radiator", 140: "control",
+        160: "tank", 180: "radiator"}
+#: The arms that hold the magnets, in degrees from the south, around the core.
+ARMS = (78.0, -78.0, 148.0, -148.0)
+#: The pumps of the pit, in two groups that take turns: in degrees from the south around the core, and how far from it.
+PUMPS = {"pumps_a": (-62.0, -14.0, 38.0), "pumps_b": (-38.0, 14.0, 62.0)}
+PUMP_FAR = 13.5
 #: Where lamps out of sight light the walls, in degrees from the south, and how much. Next to the
 #: core the machines are darker and have their back to it.
-WASHED = ((20, 1.0), (42, 1.0), (64, 1.0), (86, 1.3), (108, 2.0), (130, 2.2), (150, 2.0))
-WASH_LIGHT = np.array([0.28, 0.74, 1.0]) * 13.0
+WASHED = ((20, 1.0), (40, 1.0), (60, 1.0), (80, 1.3), (100, 1.7), (120, 2.0), (140, 2.0), (160, 1.8))
+WASH_LIGHT = np.array([0.42, 0.78, 1.0]) * 4.5
 #: And lower, on the walls that face the core: with its light alone they would be plain orange.
-CALMED = ((0, 1.0), (21, 1.0), (42, 1.0), (63, 0.4), (84, 0.3))
-CALM_LIGHT = np.array([0.30, 0.76, 1.0]) * 14.0
+CALMED = ((0, 1.0), (20, 1.0), (40, 1.0), (60, 0.5), (80, 0.4))
+CALM_LIGHT = np.array([0.42, 0.80, 1.0]) * 4.5
 CORE_LIGHT = np.array([1.0, 0.47, 0.10]) * 40.0
 
-ARM_PIECES = ("Reactor_emitter_", "reactor_smallemitter", "reactor_120_UpperEmitterCeilingHousing")
-CORE_PIECES = ("REACTOR_CENTER", "core_120_innercore", "FLOOR_core_120",
-               "FLOOR_reactor15_lowerDeckHall", "FLOOR_Reactor_LowerDeckHall", "Reactor_2_5_UpperHexagon",
-               "Reactor_greeblemachine")
-ROOM_PIECES = ("reactor_120_exteriorwall", "reactor_120_DECO", "reactor_20_largepillar", "doorreactor_imposter",
-               "FLOOR_120_ReactorEntrancePlatform", "reactor_120_entranceplatform_decopipes", "prop_reactorcylinder",
-               "reactor_120_Ceiling", "reactor_120_ObservationDeckPillar", "reactor_ReactorPillar")
-#: Pieces with more detail than anybody will see from the floor.
-LIGHTER = {"Reactor_emitter_lower": 0.45, "Reactor_emitter_upper": 0.4, "prop_reactorcylinder": 0.72,
-           "reactor_120_entranceplatform_decopipes": 0.5, "Reactor_greeblemachine": 0.3}
-#: The balcony to the north and the pillar to the south, in the way of the core and of the player.
-LEFT_OUT = ("FLOOR_120_ReactorEntrancePlatform.002", "reactor_120_entranceplatform_decopipes.003",
-            "prop_reactorcylinderextended.001", "prop_reactorcylinder.003", "reactor_ReactorPillar.001")
-
-#: What changes here from the finish of the same materials in the other levels: cleaner paint, that shines more.
-RESTYLED = {
-    "tile_painted_gun_metal": dict(tint=(0.70, 0.84, 1.0), used=0.35, roughness=0.72, mirror=0.7),
-    # What is on the walls mirrors less: they face the core, and its gold in patches looked like rust.
-    "trim_misc_1": dict(tint=(0.74, 0.86, 1.0), used=0.4, faded=0.7, mirror=0.4),
-    "trim_misc_2": dict(tint=(0.74, 0.86, 1.0), used=0.4, mirror=0.5),
-    "tile_tech_panels": dict(tint=(0.70, 0.82, 1.0), used=0.25), "tile_default_metal": dict(tint=(0.74, 0.86, 1.0), used=0.3, mirror=0.4),
-    # The great panels of the walls, painted blue: their own texture is a very dark gray.
-    "tile_tech_panels_color": dict(tint=(0.62, 1.05, 1.45), used=0.15, faded=0.1, metallic=0.0, mirror=0.35),
-    "reactor_emitter": dict(used=0.4),
-    "reactor_cylinder": dict(used=0.4, faded=0.05), "tile_rivet_panels": dict(tint=(0.74, 0.86, 1.0), used=0.2, faded=0.7, mirror=0.4),
-    "MI_Trim_02": dict(tint=(0.66, 0.86, 1.0), used=0.4),
-}
-#: Materials of this room alone: which one they come from, and what changes.
-OWN = {
-    "deck_plate": ("tile_simple_floor", dict(tint=(0.47, 0.50, 0.55), metallic=0.35, roughness=0.6, used=0.5)),
-    "deck_dark": ("tile_simple_floor", dict(tint=(0.30, 0.33, 0.38), metallic=0.3, roughness=0.5, used=0.4)),
-    "deck_trim": ("trim_misc_1", dict(tint=(0.42, 0.50, 0.62), used=0.5)),
-}
-
-#: From the pit outwards: width, material, part of the texture (u0, v0, u1, v1) and length of each panel.
-FLOOR_BANDS = (
-    (0.30, "deck_trim", (0.0, 0.885, 1.0, 0.915), 6.0),
-    (3.60, "deck_dark", (0.0, 0.0, 1.0, 1.0), 3.6),
-    (0.30, "deck_trim", (0.0, 0.885, 1.0, 0.915), 6.0),
-    (1.10, "deck_plate", (0.0, 0.0, 1.0, 0.3), 4.2),
-    (0.30, "deck_trim", (0.0, 0.885, 1.0, 0.915), 6.0),
-    (4.20, "deck_plate", (0.0, 0.0, 1.0, 1.0), 4.2),
-    (0.20, "deck_trim", (0.0, 0.885, 1.0, 0.905), 6.0),
-    (0.16, "deck_dark", (0.0, 0.0, 1.0, 0.04), 3.6),
-    (0.20, "deck_trim", (0.0, 0.885, 1.0, 0.905), 6.0),
-)
-BANDS_WIDTH = sum(band[0] for band in FLOOR_BANDS)
-
-#: Of the channel of the lines of light, on the walls and on the floor.
-WALL_CHANNEL, FLOOR_CHANNEL, COLLAR_CHANNEL = 0.30, 0.17, 0.24
-#: Where the pillars of the walls are, in degrees from the south, on both sides,
-#: and how far their lines are from their middle.
-PILLARS = (0.0, 22.0, 42.0, 78.0, 97.5, 142.0, 162.0)
-PILLAR_HALF = 3.1
-#: Where the arms that hold the core point from it, and how far from its middle they wear a collar of light.
-ARM_WAYS = ((0.74, -0.52, 0.43), (-0.74, -0.52, 0.43), (0.0, -0.52, -0.86), (0.0, 0.46, 0.89), (0.77, 0.46, -0.45),
-            (-0.77, 0.46, -0.45))
-COLLARS = (4.75, 6.8)
-#: The ones on the floor that go to the core, in degrees around it, and from where to where.
+#: Of the channel of the lines of light of the floor.
+FLOOR_CHANNEL = 0.17
+#: The ones that go to the core, in degrees around it, and from where to where.
 SPOKES = (4.6, 19.0, 36.0, 53.0)
 SPOKES_FROM, SPOKES_TO = 18.3, 48.0
+#: A plate of the floor: how far it goes along and away from the core.
+PLATE = 5.18
 
-#: Low cover: the pieces of the props file, then x, y, z and the turn in degrees.
+#: Low cover: the piece, then x, y, z, the turn in degrees and the size of the box that stops who walks into it.
 COVER = (
-    (("prop_reactorcylinder.006",), -9.5, 0.0, 6.5, 62),
-    (("prop_reactorcylinder.006",), 12.5, 0.0, 14.5, -35),
-    (("prop_cargobox5a.019",), 8.6, 0.0, 3.4, 12), (("prop_cargobox5a.019",), 8.7, 0.83, 3.5, 5),
-    (("prop_cargobox3.021",), 10.6, 0.0, 3.0, -8),
-    (("prop_cargobox5a.019",), -5.6, 0.0, 12.8, -14), (("prop_cargobox4.019", "prop_cargobox3lid.020"), 4.8, 0.0, 9.4, 80),
-    (("prop_cargobox4.019", "prop_cargobox3lid.020"), -13.6, 0.0, 16.6, 30),
-    (("prop_cargobox2.009", "prop_cargobox2door1.010", "prop_cargobox2door2.013"), -13.2, 0.0, 18.8, 38),
-    (("prop_container3.015",), 21.0, 0.0, 22.0, 48), (("prop_container2.010",), -21.5, 0.0, 21.0, -50),
-    (("Reactor_greeblemachine.003",), 19.5, 0.0, -4.5, -70), (("Reactor_greeblemachine.003",), -19.5, 0.0, -4.5, 70),
-    (("prop_barrel2.006",), 11.9, 0.0, 4.6, 0), (("prop_barrel3.013",), 12.5, 0.0, 3.6, 40),
-    (("prop_gastriple.009",), -15.4, 0.0, 17.6, 200),
-    (("prop_barrier.006",), 3.0, 0.0, 26.5, 95), (("prop_barrier.006",), -3.0, 0.0, 26.5, 85),
-    (("prop_floodlight.006",), 17.5, 0.0, 24.6, 215), (("prop_floodlight.006",), -17.5, 0.0, 24.6, 145),
+    ("vessel", -9.5, 0.0, 6.5, 62, (1.826, 1.802, 4.179)), ("vessel", 12.5, 0.0, 14.5, -35, (1.826, 1.802, 4.179)),
+    ("crate", 8.6, 0.0, 3.4, 12, (1.665, 1.068, 2.912)), ("crate", 8.7, 0.826, 3.5, 5, (1.665, 1.068, 2.912)),
+    ("box", 10.6, 0.0, 3.0, -8, (1.202, 0.917, 2.487)), ("crate", -5.6, 0.0, 12.8, -14, (1.665, 1.068, 2.912)),
+    ("case", 4.8, 0.0, 9.4, 80, (1.084, 0.717, 2.029)), ("case", -13.6, 0.0, 16.6, 30, (1.084, 0.717, 2.029)),
+    ("box", -13.2, 0.0, 18.8, 38, (1.219, 0.904, 2.509)),
+    ("container", 21.0, 0.0, 22.0, 48, (2.502, 2.486, 4.801)), ("container", -21.5, 0.0, 21.0, -50, (2.502, 2.486, 5.002)),
+    ("engine", 19.5, 0.0, -4.5, -70, (2.373, 1.86, 1.254)), ("engine", -19.5, 0.0, -4.5, 70, (2.373, 1.86, 1.254)),
+    ("drum", 11.9, 0.0, 4.6, 0, (0.56, 0.90, 0.56)), ("drum", 12.5, 0.0, 3.6, 40, (0.56, 0.90, 0.56)),
+    ("bottles", -15.4, 0.0, 17.6, 200, (0.516, 1.415, 0.551)),
+    ("barrier", 3.0, 0.0, 26.5, 95, (2.885, 1.524, 0.478)), ("barrier", -3.0, 0.0, 26.5, 85, (2.885, 1.524, 0.478)),
+    ("lamp", 17.5, 0.0, 24.6, 215, (1.469, 3.595, 1.274)), ("lamp", -17.5, 0.0, 24.6, 145, (1.469, 3.595, 1.274)),
 )
 
-
 #: Where the glove fits, at the edge of the pit (src/levels/reactor.gd knows it too).
-PEDESTAL = translation(0, 0.7, 0.9)
-#: The two entrances, with their machines: how far from the center they start, half of their
+PEDESTAL = translation(0, 0, 0.9)
+#: The two stations at the sides, with their machines: how far from the center they start, half of their
 #: width and the angle of their middle. They are taller than the camera, so they are solid.
 ENTRANCES = ((19.0, 6.6), (24.0, 9.6))
 ENTRANCE_ANGLE, ENTRANCE_END, ENTRANCE_HEIGHT = 64.5, 34.0, 6.0
 
+#: What the game moves throws no shadow that is baked.
+FROM_THE_START = ()
+#: Small normals and second coordinates: see gltf.Writer.
+PACKED = True
+
 
 def _floor():
-    parts, radius = [], PIT_RADIUS + 0.6
-    while radius < WALL_RADIUS - CORE_Z:
-        for width, material, box, length in FLOOR_BANDS:
-            count = max(int(round(2 * np.pi * (radius + width / 2) / length)), 3)
-            steps = max(int(np.ceil(length / 1.2)), 1)
-            angles = np.linspace(-np.pi, np.pi, count * steps + 1)
-            inner = np.stack([np.sin(angles) * radius, 0 * angles, np.cos(angles) * radius], 1)
-            outer = np.stack([np.sin(angles) * (radius + width), 0 * angles, np.cos(angles) * (radius + width)], 1)
+    """Rings of plates around the core."""
+    parts, radius = [], PIT_RADIUS
+    while radius < WALL_RADIUS - CORE_Z + 1.0:
+        count = int(round(2 * np.pi * (radius + PLATE / 2) / PLATE))
+        steps = 4
+        angles = np.linspace(-np.pi, np.pi, count * steps + 1)
+        rings = [np.stack([np.sin(angles) * r, 0 * angles, np.cos(angles) * r], 1) for r in np.linspace(radius, radius + PLATE, 5)]
+        for k, (inner, outer) in enumerate(zip(rings, rings[1:])):
             i = np.arange(count * steps)
             corners = np.stack([inner[i], outer[i], outer[i + 1], inner[i + 1]], 1)
-            u0, v0, u1, v1 = box or (0, 0, 1, 1)
-            a, b = (i % steps) / steps, (i % steps + 1) / steps
-            u = u0 + (u1 - u0) * np.stack([a, a, b, b], 1)
-            v = np.broadcast_to([v0, v1, v1, v0], u.shape)
+            a = (i % steps) / steps
+            u = np.stack([a, a, a + 1.0 / steps, a + 1.0 / steps], 1)
+            v = np.broadcast_to(np.array([k, k + 1, k + 1, k]) / 4.0, u.shape)
             first = i[:, None] * 4
-            part = Part(material + FLOOR, corners.reshape(-1, 3) + [0, 0, CORE_Z], np.tile([0.0, 1.0, 0.0], (4 * len(i), 1)),
-                        np.stack([u, v], 2).reshape(-1, 2),
-                        np.concatenate([first + [0, 1, 2], first + [0, 2, 3]]))
+            part = Part("deck" + FLOOR, corners.reshape(-1, 3) + [0, 0, CORE_Z], np.tile([0.0, 1.0, 0.0], (4 * len(i), 1)),
+                        np.stack([u, v], 2).reshape(-1, 2), np.concatenate([first + [0, 1, 2], first + [0, 2, 3]]))
             centers = part.centers()
-            parts.append(part.keep(np.hypot(centers[:, 0], centers[:, 2]) < WALL_RADIUS))
-            radius += width
+            parts.append(part.keep(np.hypot(centers[:, 0], centers[:, 2]) < WALL_RADIUS + 0.8))
+        radius += PLATE
     return parts
 
 
-def _neon(parts):
-    """The lines of light: they frame the walls, and on the floor they go round the core and to it."""
-    tracer = Tracer(np.concatenate([part.p[part.tris] for part in parts]))
+def _neon():
+    """The lines of light of the floor: they go round the core and to it."""
     lines = []
-
-    def wall(degrees, heights):
-        angle, heights = np.broadcast_arrays(np.radians(degrees), np.asarray(heights, float))
-        out = np.stack([np.sin(angle), 0 * angle, np.cos(angle)], 1)
-        found = tracer.hit(out * 29.5 + np.outer(heights, [0, 1, 0]), out)
-        far = np.where(found["primID"] >= 0, 29.5 + found["tfar"], 99.0)
-        return out * (far - 0.04)[:, None] + np.outer(heights, [0, 1, 0]), -out, far
-
-    # Up both edges of each pillar.
-    heights = np.linspace(6.7, 15.7, 10)
-    for middle in PILLARS:
-        for side in {1, -1} if middle else {1}:
-            for edge in (-1, 1):
-                p, n, far = wall(side * middle + edge * PILLAR_HALF, heights)
-                if np.ptp(far) < 0.8:
-                    lines.append(ribbon(p, n, WALL_CHANNEL))
-    # Along the top of the low wall, where nothing is in front of it.
-    degrees = np.arange(-180.0, 180.0, 0.5)
-    p, n, far = wall(degrees, np.full(len(degrees), 5.05))
-    good = np.abs(far - np.median(far)) < 0.25
-    for run in np.split(np.arange(len(degrees)), np.flatnonzero(np.diff(good.astype(int))) + 1):
-        if good[run[0]] and len(run) > 6:
-            lines.append(ribbon(p[run], n[run], WALL_CHANNEL * 0.8))
-
-    # Around the arms, close to what they hold.
-    turns = np.linspace(0.0, 2 * np.pi, 25)
-    for way in ARM_WAYS:
-        way = np.array(way) / np.linalg.norm(way)
-        side = np.cross(way, (0.0, 1.0, 0.0))
-        side /= np.linalg.norm(side)
-        out = np.outer(np.cos(turns), side) + np.outer(np.sin(turns), np.cross(way, side))
-        for far in COLLARS:
-            middle = np.array([0.0, CORE_HEIGHT, CORE_Z]) + way * far
-            found = tracer.hit(middle + out * 3.0, -out)
-            radius = np.percentile(3.0 - found["tfar"][found["primID"] >= 0], 80) + 0.04
-            lines.append(ribbon(middle + out * radius, out, COLLAR_CHANNEL))
-
     up, center = np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.008, CORE_Z])
-    inside = lambda points: np.hypot(points[:, 0], points[:, 2]) < 32.0
+    inside = lambda points: np.hypot(points[:, 0], points[:, 2]) < WALL_RADIUS - 1.0
     for degrees in SPOKES:
         for side in (-1, 1):
             way = np.array([np.sin(np.radians(side * degrees)), 0.0, np.cos(np.radians(degrees))])
@@ -200,7 +111,7 @@ def _neon(parts):
             points = points[inside(points)]
             lines.append(ribbon(points, np.tile(up, (len(points), 1)), FLOOR_CHANNEL))
     for ring in range(3):
-        radius = PIT_RADIUS + 0.6 + BANDS_WIDTH * (ring + 1) - 0.28
+        radius = PIT_RADIUS + PLATE * 2 * (ring + 1) - 0.34
         angles = np.radians(np.arange(-180.0, 180.5, 1.5))
         points = center + np.stack([np.sin(angles), 0 * angles, np.cos(angles)], 1) * radius
         keep = inside(points)
@@ -210,95 +121,72 @@ def _neon(parts):
     return lines
 
 
-def _backing(parts):
+def _backing():
     """A plain drum around everything: nothing is seen through the joints of the walls."""
-    points = np.concatenate([part.p for part in parts])
-    radius = np.hypot(points[:, 0], points[:, 2]).max() / np.cos(np.radians(7.5)) + 0.5
-    bottom, top = points[:, 1].min() - 0.5, points[:, 1].max() + 0.5
-    material = "tile_painted_gun_metal" + BACKING
+    radius, low, high = 36.0, PIT_FLOOR - 0.8, 26.0
     corners = [turn(15.0 * i)[:3, :3] @ (0, 0, radius) for i in range(25)]
-    return ([sheet(material, corner + (0, bottom, 0), after - corner, (0, top - bottom, 0), 5.0)
-             for corner, after in zip(corners[1:], corners)]
-            + [sheet(material, (-radius, bottom, radius), (2 * radius, 0, 0), (0, 0, -2 * radius), 5.0),
-               sheet(material, (-radius, top, -radius), (2 * radius, 0, 0), (0, 0, 2 * radius), 5.0)])
+    return ([sheet("wall_back" + BACKING, corner + (0, low, 0), after - corner, (0, high - low, 0), 5.0) for corner, after in zip(corners[1:], corners)]
+            + [sheet("wall_back" + BACKING, (-radius, low, radius), (2 * radius, 0, 0), (0, 0, -2 * radius), 5.0),
+               sheet("wall_back" + BACKING, (-radius, high, -radius), (2 * radius, 0, 0), (0, 0, 2 * radius), 5.0)])
 
 
-def _pit_edge(core):
-    """The border of the pit and, around it, the parapet that the demo had further away."""
-    parts, center = [], turn(-73)
-    raw = [p.transformed(translation(0, 12.4, 0) @ center) for p in core.parts("FLOOR_reactorcore_outerrim_A.001")]
-    for part in raw:
-        radius = np.hypot(part.p[:, 0], part.p[:, 2])[part.tris]
-        height = part.p[:, 1][part.tris]
-        border = part.keep(radius.max(1) < 17.45)
-        rail = part.keep((radius.min(1) > 26.2) & (height.max(1) > 0.02))
-        rail = mesh.bend(rail, -9.4, 27.0 / 17.6)
-        for piece, step, turns in ((border, 60, range(6)), (rail, 60 * 27.0 / 17.6, range(-1, 2))):
-            if len(piece.tris):
-                parts += [piece.transformed(translation(0, 0, CORE_Z) @ turn(step * i)) for i in turns]
+def both(degrees):
+    """On both sides of the room, or once if it is in its middle."""
+    return (degrees,) if degrees in (0, 180) else (degrees, -degrees)
+
+
+def _walls():
+    parts = []
+    for way, title in BAYS.items():
+        for degrees in both(way):
+            place = turn(degrees) @ translation(0, 0, WALL_RADIUS) @ turn(180)
+            parts += piece("works", title, place) + piece("works", "foot", place) + piece("works", "gallery", place)
+            if way >= 120:
+                # There is no floor in front of these, and they go down to that of the pit.
+                parts += piece("works", "foot", place @ translation(0, PIT_FLOOR, 0) @ scaling(1, -PIT_FLOOR / 2.55, 1))
+            parts += piece("works", "dome", turn(degrees))
+    for k in range(18):
+        degrees = 10.0 + 20.0 * k
+        low = PIT_FLOOR if 120 <= min(degrees, 360 - degrees) else 0.0
+        parts += piece("works", "rib", turn(degrees) @ translation(0, low, RIB_RADIUS) @ turn(180) @ scaling(1, (15.2 - low) / 15.2, 1))
+        parts += piece("works", "keel", turn(degrees))
     return parts
 
 
-def _pit_deck(core):
-    """The stretches of the lower deck that the demo left open for its lifts."""
-    angles = {}
-    for name in core.nodes:
-        if name.startswith("FLOOR_reactor15_lowerDeckHall"):
-            center = np.mean([p.p.mean(0) for p in core.parts(name)], 0)
-            angles[name] = np.degrees(np.arctan2(center[0], center[2]))
-    first, start = next(iter(angles.items()))
-    taken = {int(round((angle - start) / 15.0)) % 24 for angle in angles.values()}
-    return [part.transformed(CORE @ turn(15.0 * slot)) for slot in range(24) if slot not in taken
-            for part in core.parts(first)]
+def _machine():
+    """What holds the core, and what is in its pit."""
+    parts = piece("heart", "magnet", CORE) + piece("heart", "magnet", CORE @ scaling(1, -1, 1)) + piece("heart", "base", CORE)
+    for degrees in ARMS:
+        parts += piece("heart", "arm", CORE @ turn(degrees))
+    middle = translation(0, 0, CORE_Z)
+    for k in range(12):
+        parts += piece("heart", "pit", middle @ turn(30.0 * k))
+    for k in range(36):
+        place = middle @ turn(10.0 * k)
+        if np.hypot(*(place @ (0, 0, PIT_RADIUS, 1))[[0, 2]]) < WALL_RADIUS:
+            parts += piece("heart", "brink", place)
+    parts += piece("heart", "ring", CORE, THING + "ring")
+    for name, ways in PUMPS.items():
+        for degrees in ways:
+            place = middle @ turn(degrees) @ translation(0, 0, PUMP_FAR)
+            parts += piece("heart", "cylinder", place) + piece("heart", "piston", place, THING + name)
+    # The game takes it along the rail.
+    place = middle @ translation(0, 0.9, 17.56) @ turn(180)
+    return parts + piece("heart", "tender", place, THING + "tender") + piece("heart", "tender_head", place @ translation(0, 1.18, 0), THING + "tender_head")
 
 
-def _cover(props, names):
-    """The big ones are smaller than they were: the camera sees over them."""
-    parts = loose(props, names)
-    scale = {"prop_container": 0.8, "prop_reactorcy": 0.86}.get(names[0][:14], 1.0)
-    return placed(parts, scaling(scale))
+def compose():
+    parts = _walls() + _machine() + _floor() + _neon() + _backing()
+    for side in (-1, 1):
+        parts += piece("heart", "station", turn(side * ENTRANCE_ANGLE) @ translation(0, 0, ENTRANCE_END) @ turn(180))
+    for title, x, y, z, degrees, _ in COVER:
+        parts += piece("stock", title, translation(x, y, z) @ turn(degrees))
+    return parts + piece("heart", "pedestal", PEDESTAL)
 
 
-def compose(core, props, kit_root):
-    parts, lighter = [], {}
-    for name in core.nodes:
-        if name.startswith(LEFT_OUT):
-            continue
-        if name.startswith(ARM_PIECES):
-            place = ARMS
-        elif name.startswith(CORE_PIECES):
-            place = CORE
-        elif name.startswith(ROOM_PIECES):
-            place = ROOM
-        else:
-            continue
-        reduction = next((r for prefix, r in LIGHTER.items() if name.startswith(prefix)), 0.0)
-        index, world = core.nodes[name]
-        if index not in lighter:
-            # Before placing it: many places share the piece.
-            lighter[index] = [mesh.simplify(part, reduction) if reduction and len(part.tris) > 150 else part
-                              for part in core.parts(name, in_place=False)]
-        for part in (piece.transformed(world) for piece in lighter[index]):
-            if name.startswith("reactor_120_ObservationDeckPillar"):
-                # Without the beams that went to the core.
-                radius = np.hypot(part.p[:, 0], part.p[:, 2])[part.tris]
-                part = part.keep(radius.min(1) > 27.0)
-            if len(part.tris) == 0:
-                continue
-            parts.append(part.transformed(place))
-    parts += _backing(parts)
-    parts += _floor() + _pit_edge(core) + _pit_deck(core)
-    for names, x, y, z, degrees in COVER:
-        parts += [part.transformed(translation(x, y, z) @ turn(degrees)) for part in _cover(props, names)]
-    return (parts + placed(standing(kit(kit_root, "Prop_ItemHolder")), PEDESTAL)
-            + block("tile_painted_gun_metal", (-0.32, 0, 0.58), (0.32, 0.7, 1.22), 2.0) + _neon(parts))
-
-
-def solids(_core, props, _kit_root):
+def solids():
     """A box around each piece of cover: its place and its size."""
-    boxes = []
-    for names, x, y, z, degrees in COVER:
-        boxes.append(box_around(_cover(props, names), translation(x, y, z) @ turn(degrees)))
+    boxes = [(translation(x, y + size[1] / 2, z) @ turn(degrees), np.array(size)) for _, x, y, z, degrees, size in COVER]
     for side in (-1, 1):
         for start, half in ENTRANCES:
             place = turn(side * ENTRANCE_ANGLE) @ translation(0, ENTRANCE_HEIGHT / 2, (start + ENTRANCE_END) / 2)
@@ -312,21 +200,21 @@ def emitters(parts, surfaces):
     result = Emitters()
     result.add(sphere(np.array([0, CORE_HEIGHT, CORE_Z]), CORE_RADIUS), CORE_LIGHT, 48)
     # One work lamp over the fight, smaller and stronger: it leaves the walls out, and its pool of light has an end.
-    result.add(panel((0, 23, 11), 6, 5), np.array([0.80, 0.93, 1.0]) * 24.0, 32)
+    result.add(panel((0, 18.5, 11), 6, 5), np.array([0.80, 0.93, 1.0]) * 11.0, 32)
     # Each side of the room has the blue of its column, against the gold of the core.
     for side in (-1, 1):
-        result.add(panel((side * 24, 19, -9), 3, 3), np.array([0.16, 0.64, 1.0]) * 34.0, 24)
-        result.add(panel((side * 24, 20, 13), 3, 5), np.array([0.24, 0.52, 1.0]) * 24.0, 20)
+        result.add(panel((side * 21, 16, -8), 3, 3), np.array([0.25, 0.68, 1.0]) * 12.0, 24)
+        result.add(panel((side * 21, 16, 12), 3, 5), np.array([0.34, 0.60, 1.0]) * 8.0, 20)
     # The far side, which only had the light of the core.
-    result.add(panel((0, 21, 28), 12, 2.0), np.array([0.12, 0.46, 1.0]) * 26.0, 24)
+    result.add(panel((0, 16.5, 25), 12, 2.0), np.array([0.25, 0.58, 1.0]) * 7.0, 24)
     # The walls, from above and between their pillars: light at their top, and calm behind the fight.
     for side in (-1, 1):
         for degrees, strength in WASHED:
             out = np.array([side * np.sin(np.radians(degrees)), 0.0, np.cos(np.radians(degrees))])
-            result.add(wall_light(out * 25.0 + np.array([0, 13.0, 0]), out, 3.5, 4.0), WASH_LIGHT * strength, 12)
+            result.add(wall_light(out * 23.0 + np.array([0, 13.0, 0]), out, 3.5, 4.0), WASH_LIGHT * strength, 12)
         for degrees, strength in CALMED if side > 0 else CALMED[1:]:
             out = np.array([side * np.sin(np.radians(degrees)), 0.0, np.cos(np.radians(degrees))])
-            result.add(wall_light(out * 24.0 + np.array([0, 7.0, 0]), out, 5.0, 3.0), CALM_LIGHT * strength, 12)
+            result.add(wall_light(out * 22.0 + np.array([0, 7.0, 0]), out, 5.0, 3.0), CALM_LIGHT * strength, 12)
     add_glowing(result, parts, surfaces)
     return result
 
@@ -341,18 +229,18 @@ def eyes():
     rng = np.random.default_rng(3)
     result = []
     while len(result) < 50:
-        x, z = rng.uniform(-30, 30, 2)
-        if np.hypot(x, z) < 30 and np.hypot(x, z - CORE_Z) > 17.5:
+        x, z = rng.uniform(-28, 28, 2)
+        if np.hypot(x, z) < 28 and np.hypot(x, z - CORE_Z) > 18.2:
             result.append((x, rng.choice([0.6, 1.8, 3.0, 3.6]), z))
     for x, z in ((-12, 0), (12, 0), (0, 10), (-18, 14), (18, 14), (0, 24), (-10, 20), (10, 20), (0, 0)):
-        result += [(x, 9.0, z), (x, 16.0, z)]
+        result += [(x, 9.0, z), (x, 14.0, z)]
     return np.array(result)
 
 
 def edge_limit(points):
     """Shorter edges near the player, where the light is seen from up close."""
-    near = (points[:, 1] < 5.0) & (np.hypot(points[:, 0], points[:, 2]) < 31.0)
-    return np.where(near, 1.1, 2.4)
+    near = (points[:, 1] < 5.0) & (np.hypot(points[:, 0], points[:, 2]) < 29.0)
+    return np.where(near, 1.3, 2.6)
 
 
 def seen_outside(eye, directions, distances):

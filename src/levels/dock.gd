@@ -35,12 +35,16 @@ const FALLEN_LIGHT_RADIUS: float = 0.12
 ## and off for good.
 const LIGHT_CHANGES: Array[float] = [2.6, 2.7, 2.78, 2.9, 3.0]
 
+## The workshop, that wakes up with the robot: it still sleeps in these shots.
+const ASLEEP: Array[StringName] = [&"dock_window", &"dock_alarm"]
+
 ## Its scene has not come yet, or its light is on, or it is not.
 enum Fallen { ABSENT, LIT, DARK }
 
 var _fallen_state: Fallen = Fallen.ABSENT
 var _fallen: Node3D = Node3D.new()
 var _fallen_light: CalmLight = CalmLight.new(FALLEN_LIGHT_RADIUS)
+var works: DockWorks
 ## Since the light began to go out.
 var _going_time: float = INF
 
@@ -49,6 +53,8 @@ func _ready() -> void:
 	bounds = AABB(Vector3(-REACH.x, -1.0, -REACH.y), Vector3(REACH.x * 2.0, 12.0, REACH.y * 2.0))
 	_add_model("dock", 12.0, Vector3(1.0, 2.2, 0.0), Vector2(9.0, CEILING), {&"polish": POLISH, &"cold": MINT, &"brightness": 1.25})
 	look.environment.tonemap_exposure *= EXPOSURE
+	works = DockWorks.new(_model)
+	add_child(works)
 	_add_lights()
 	add_child(SpaceSky.create_panes([PackedVector3Array([Vector3(SKY_X, 0.2, -HALF_Z),
 			Vector3(0.0, 0.0, HALF_Z * 2.0), Vector3(0.0, 5.0, 0.0)])], SpaceSky.create_material(HOLE)))
@@ -66,8 +72,27 @@ func _process(delta: float) -> void:
 		_fallen_light.power = 1.0 if changes % 2 == 0 else 0.0
 
 
+func apply_quality(quality: SettingsData.Quality) -> void:
+	super(quality)
+	works.apply_quality(quality)
+
+
+func be_alarmed(is_on: bool) -> void:
+	works.is_alarmed = is_on
+
+
+func feel(what: Feeling, at: Vector3, strength: float) -> void:
+	works.feel(what, at, strength)
+
+
+func _shine() -> void:
+	super()
+	works.pulse.set_shader_parameter(&"lamps", _lamp_part())
+
+
 func begin_shot(id: StringName, ending: StringName) -> void:
 	super(id, ending)
+	works.sleep(id in ASLEEP)
 	if id == &"sentinel_down" and _fallen_state == Fallen.ABSENT:
 		_fallen_state = Fallen.LIT
 	_going_time = INF

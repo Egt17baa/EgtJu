@@ -1,6 +1,7 @@
 Sounds and characters made for Vórtice, by its own code: tools/bake_audio.gd writes the sounds from the formulas in
 tools/synth; tools/blender models VEGA-7, its glove and Nexo, and bakes their textures, and models those who work in the hangar,
-places/hangar_crew.glb (robots, boxes and a crane), with scripts of its own that Blender runs; and tools/build_characters.py
+places/hangar_crew.glb (robots, boxes and a crane), and the pieces that the reactor and the dock are built with, whose textures are
+places/works_*, heart_*, stock_*, deck_* and bench_*, with scripts of its own that Blender runs; and tools/build_characters.py
 models, from the formulas in tools/assetlib, the sentinel, the drone, the hunter, the sniper, the escort, the Demoledor, the
 Guardian and the generator.
 The fish and the rocks of the gravity yard, places/yard_life.glb, are made by tools/blender/yard_life.py, and all the shapes

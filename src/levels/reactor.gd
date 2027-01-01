@@ -17,20 +17,22 @@ const CORE_MIRRORED: Color = Color(1.0, 0.52, 0.14)
 ## From the middle of the core, where its gold ends in the lines of the floor.
 const WARM_LINES: Vector2 = Vector2(20.0, 33.0)
 ## The lamp over the fight, and what is seen of its light.
-const WORK_LAMP: Vector3 = Vector3(0.0, 22.0, 11.0)
+const WORK_LAMP: Vector3 = Vector3(0.0, 21.0, 11.0)
 const WORK_SHAFT: Color = Color(0.05, 0.085, 0.11)
 const WALL_SHAFT: Color = Color(0.03, 0.13, 0.2)
 ## The bays of the walls that have a lamp, in degrees from the south, on both sides.
-const LIT_BAYS: Array[float] = [11.0, 32.0, 87.5, 109.0, 131.0]
-## The displays of the bays, in degrees from the south, on both sides, and how far and how high they are.
-const SCREEN_BAYS: Array[float] = [10.0, 32.0, 88.0, 152.0]
-const SCREEN_FAR: float = 36.5
-const SCREEN_HEIGHT: float = 10.6
-const SCREEN_SIZE: Vector2 = Vector2(5.2, 2.7)
+const LIT_BAYS: Array[float] = [0.0, 40.0, 100.0, 140.0]
+## The displays over the rooms of control, in degrees from the south, on both sides, and how far and how high they are.
+const SCREEN_BAYS: Array[float] = [20.0, 140.0]
+const SCREEN_FAR: float = 31.15
+const SCREEN_HEIGHT: float = 11.9
+const SCREEN_SIZE: Vector2 = Vector2(7.5, 3.7)
 ## The warm air of the pit: around the core, this far from it and from its sides.
 const PIT_AIR: float = 14.0
 const PIT_PUFFS: int = 9
 const PIT_FLOOR: float = -3.5
+const PIT_VAPOR: Color = Color(0.36, 0.28, 0.17)
+const PIT_VAPOR_COLD: Color = Color(0.13, 0.19, 0.25)
 ## The light of the core that gets out between the arms of its cage: where each beam goes, its radiuses and its color. They
 ## end long before the walls, which they would veil, and they are nearly white: over the blue, an orange one looks red, and
 ## red is only for what attacks.
@@ -87,6 +89,8 @@ const HALO_STRENGTH: float = 0.55
 var _wedge: Vector2 = _between(WEDGE)
 var _wedge_way: Vector2 = _wedge.direction_to(_between(0.0))
 var core: MeshInstance3D
+## What moves of its machine.
+var works: ReactorWorks
 ## How much the core has lost while the player closes its cage, from 0 to 1. The shots of the
 ## story start from there. Unlike _sleep, it does not say that anyone sleeps.
 var dim: float = 0.0:
@@ -103,6 +107,7 @@ var _core_lamp: OmniLight3D
 ## Of the shot that is on, and what is seen of it, which gets there little by little.
 var _sleep: float = 0.0
 var _seen_sleep: float = 0.0
+var _seen_relief: float = 1.0
 var _visitor: Node3D = Node3D.new()
 var _shot: StringName = &""
 
@@ -117,6 +122,8 @@ func _ready() -> void:
 	})
 	_add_lights()
 	_add_core()
+	works = ReactorWorks.new(_model, CORE_POSITION)
+	add_child(works)
 	_add_dust()
 	_add_life()
 	_add_colliders()
@@ -130,6 +137,23 @@ func _process(delta: float) -> void:
 	if _seen_sleep != _sleep:
 		_seen_sleep = move_toward(_seen_sleep, _sleep, RealTime.of(delta) / SLEEP_SECONDS)
 		_shine()
+	if works.relief != _seen_relief:
+		_seen_relief = works.relief
+		look.life.set_vapor(PIT_VAPOR * _seen_relief, PIT_VAPOR_COLD * _seen_relief)
+
+
+func apply_quality(quality: SettingsData.Quality) -> void:
+	super(quality)
+	works.apply_quality(quality)
+	works.show_tender(_shot.is_empty())
+
+
+func be_alarmed(is_on: bool) -> void:
+	works.is_alarmed = is_on
+
+
+func feel(what: Feeling, at: Vector3, strength: float) -> void:
+	works.feel(what, at, strength)
 
 
 ## The room is round, and so is the pit.
@@ -165,10 +189,12 @@ func _add_lights() -> void:
 	var bays: Array[Transform3D] = []
 	for side: float in [-1.0, 1.0] as Array[float]:
 		for degrees: float in LIT_BAYS:
+			if degrees == 0.0 and side > 0.0:
+				continue
 			var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(side * degrees))
-			bays.append(Transform3D(Basis.from_scale(Vector3(1.0, 12.5, 1.0)), out * 34.5 + Vector3.UP * 16.6))
+			bays.append(Transform3D(Basis.from_scale(Vector3(1.0, 11.0, 1.0)), out * 29.6 + Vector3.UP * 15.2))
 		look.add_lamp(Vector3(side * 21.0, 9.0, -9.0), CYAN, 3.0, 30.0)
-	look.add_shafts(bays, Vector2(0.7, 2.3), WALL_SHAFT)
+	look.add_shafts(bays, Vector2(0.6, 1.9), WALL_SHAFT)
 	look.add_shafts([Transform3D(Basis.from_scale(Vector3(1.0, WORK_LAMP.y, 1.0)), WORK_LAMP)], Vector2(3.0, 9.0), WORK_SHAFT)
 	# Behind the player when looking at the core, to tell the characters from the dark.
 	look.add_lamp(Vector3(0.0, 14.0, 26.0), Color(0.9, 0.95, 1.0), 8.0, 50.0)
@@ -248,7 +274,7 @@ func _add_life() -> void:
 	for i: int in PIT_PUFFS:
 		var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, lerpf(-1.75, 1.75, i / (PIT_PUFFS - 1.0)))
 		gratings.append(Vector3(0.0, PIT_FLOOR, CORE_POSITION.z) + out * PIT_AIR)
-	look.life.add_vapor(gratings, 13.0, 6.0, Color(0.36, 0.28, 0.17), Color(0.13, 0.19, 0.25))
+	look.life.add_vapor(gratings, 13.0, 6.0, PIT_VAPOR, PIT_VAPOR_COLD)
 
 
 func _add_colliders() -> void:
@@ -330,6 +356,7 @@ func begin_shot(id: StringName, ending: StringName) -> void:
 		# Until then, they are still wearing it.
 		extra.visible = extra.visible and not is_awake
 	_shot = id
+	works.show_tender(id.is_empty())
 	var is_free: bool = id == &"reactor_free"
 	core.position = CORE_POSITION + (Vector3.UP * 2.0 if is_free else Vector3.ZERO)
 	core.scale = Vector3.ONE * (1.2 if is_free else 1.0)
@@ -353,6 +380,9 @@ func _shine() -> void:
 	_halo_material.set_shader_parameter(&"strength", HALO_STRENGTH * fire)
 	_ray_material.set_shader_parameter(&"color", RAY_LIGHT * fire)
 	var mains: float = _mains()
+	works.asleep = _seen_sleep
+	works.coolant.set_shader_parameter(&"lamps", mains * (1.0 - 0.45 * _seen_sleep))
+	works.coolant.set_shader_parameter(&"powered", power)
 	_core_lamp.light_energy = CORE_LAMP_ENERGY * (1.0 - _seen_sleep) * mains
 	var light: float = 1.0 if _shot.is_empty() else FACE_LIGHT if _shot == &"vega_face" else SHOT_LIGHT
 	look.dim(light * (1.0 - 0.2 * weak) * lerpf(1.0, ASLEEP_LIGHT, _seen_sleep) * mains * lerpf(1.0, POWERED_LIGHT, power),

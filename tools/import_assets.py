@@ -163,10 +163,10 @@ PLAIN = ("scifi_car", "container2", "container3", "container4", "mid_cargo_box",
          "tile_tech_panels_color", "set_asphalt", "tile_painted_gun_metal", "tile_default_metal", "trim_misc_1",
          "tile_tech_panels", "MI_Trim_02", "MI_Trim_03")
 #: Their small pieces close the big ones: without them, a hole would be seen.
-WHOLE = ("reactor_cylinder",)
+WHOLE = ("reactor_cylinder", "heart", "stock")
 #: The levels, and the models of the demo that each one is made of.
-LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ("structure", "props")),
-          "dock": (dock, ("structure", "props", "megakit")),
+LEVELS = {"reactor": (reactor, ()), "cargo_deck": (cargo_deck, ("structure", "props")),
+          "dock": (dock, ()),
           "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ("props",)),
           "plaza": (plaza, ()), "yard": (yard, ()), "beach": (beach, ("stones",))}
 
