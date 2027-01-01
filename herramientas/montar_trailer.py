@@ -165,7 +165,7 @@ def imagen(wav):
     listas = {p: sorted((PLANOS / p).glob("*.jpg")) for _, _, p, _ in MONTAJE if p[0] != "*"}
     negro = Image.new("RGB", (W, H))
     rng = np.random.default_rng(3)
-    grano = [Image.fromarray(np.clip(rng.normal(128, 5, (H, W)), 0, 255).astype(np.uint8)).convert("RGB") for _ in range(6)]
+    grano = [Image.fromarray(np.clip(rng.normal(128, 3, (H, W)), 0, 255).astype(np.uint8)).convert("RGB") for _ in range(6)]
 
     def opaca(c, a):
         if a >= 1:
@@ -213,7 +213,7 @@ def imagen(wav):
 
     n = int(TOTAL * FPS)
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", str(wav),
-        "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+        "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-maxrate", "9M", "-bufsize", "18M", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(SALIDA)], stdin=subprocess.PIPE)
     with ThreadPoolExecutor(4) as e:
         for g in range(0, n, 48):

@@ -200,7 +200,7 @@ void fragment(){
 	vec3 px = dFdx(p); vec3 py = dFdy(p);      // gradientes continuos entre proyecciones
 	vec2 gx = vec2(length(px)) * ESC; vec2 gy = vec2(length(py)) * ESC;
 	bool lado = false;
-	if (p.y > 1.7 && n.y > 0.55 && a.y > a.z * 0.8) { uv = vec2(p.x + 0.93, 1530.0 / 445.0 + 1.1 - p.z); tu = vec3(1.0, 0.0, 0.0); tv = vec3(0.0, 1.0, 0.0); }
+	if (p.y > 1.7 && n.y > 0.55 && a.y > a.z * 0.8) { uv = vec2(0.93 - p.x, 1530.0 / 445.0 + 1.1 - p.z); tu = vec3(-1.0, 0.0, 0.0); tv = vec3(0.0, 1.0, 0.0); }
 	else if (p.y < -1.95 && n.y < -0.55 && a.y > a.z) { uv = vec2(p.x + 3.13, 1530.0 / 445.0 + 1.1 - p.z); tu = vec3(1.0, 0.0, 0.0); tv = vec3(0.0, 1.0, 0.0); }
 	else if (a.z > (p.z > 1.0 ? 0.74 : 0.62) && p.z > 0.5) { uv = vec2(p.y + 2.3, 700.0 / 445.0 + 0.93 - p.x); tu = vec3(0.0, 0.0, -1.0); tv = vec3(1.0, 0.0, 0.0); }
 	else { uv = vec2(p.y + 2.3, 1.55 - p.z); tu = vec3(0.0, 0.0, -1.0); tv = vec3(0.0, 1.0, 0.0); lado = true; }
