@@ -21,8 +21,10 @@ uniform float contraste = 1.0;
 uniform float zocalo = 0.0;     // aceras: sombra de contacto junto a las fachadas y en los callejones
 varying vec3 w;
 varying vec3 nw;
+float cuad(float x) { return x * x; }
 void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; nw = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; }
 void fragment(){
+	//FOSA
 	vec2 p = nw.y > 0.5 ? w.xz : vec2(w.x + w.z, -w.y);
 	vec2 u = p / metros;
 	vec3 lento = texture(ruido, p / 61.0).rgb;
@@ -51,10 +53,10 @@ void fragment(){
 		vec2 e = abs(mod(w.xz, 56.0) - 28.0);          // distancia a los ejes de las calles
 		float eje = min(e.x, e.y);
 		float recto = smoothstep(6.0, 9.0, max(e.x, e.y));
-		float rod = exp(-pow((eje - 2.2) / 0.34, 2.0)) + exp(-pow((eje - 3.8) / 0.34, 2.0));
+		float rod = exp(-cuad((eje - 2.2) / 0.34)) + exp(-cuad((eje - 3.8) / 0.34));
 		c *= 1.0 - rod * recto * 0.17 * (0.4 + medio.r);
 		rug -= rod * recto * 0.10;
-		c *= 1.0 - exp(-pow((eje - 3.0) / 0.38, 2.0)) * recto * smoothstep(0.45, 0.9, medio.g) * 0.42;   // aceite
+		c *= 1.0 - exp(-cuad((eje - 3.0) / 0.38)) * recto * smoothstep(0.45, 0.9, medio.g) * 0.42;   // aceite
 		float cuneta = smoothstep(4.9, 5.95, eje) * recto;
 		c = mix(c, c * vec3(0.66, 0.60, 0.52), cuneta * (0.4 + 0.6 * fino.r));
 		bajo = cuneta * 0.22 + rod * recto * 0.05;

@@ -19,6 +19,12 @@ var carga: Npc
 var progreso := 0.0
 var ilegal := false            ## Está haciendo algo que no debería verse.
 var objetivo_accion: Punto
+var trabajo: Punto             ## Lo que está haciendo: se empieza con un toque y se deja al moverse.
+var gesto: Gesto
+var _colocado := false
+var _t_coloca := 0.0
+var _neutro := false
+var _mirado := 0.0
 var paso := 0.0
 var soltado := true
 
@@ -70,6 +76,7 @@ func _process(dt: float) -> void:
 	var pad := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if pad.length() > 0.2:
 		Juego.girar += pad * dt * 2.6
+	_mirado = 1.5 if Juego.girar.length() > .002 else maxf(_mirado - dt, 0.0)
 	if not Juego.bloqueado:
 		guinada -= Juego.girar.x * Juego.sensibilidad
 		cabeceo = clampf(cabeceo - Juego.girar.y * Juego.sensibilidad, -1.25, 0.35)
@@ -81,13 +88,20 @@ func _process(dt: float) -> void:
 		guinada = lerp_angle(guinada, detras, dt * 1.6)
 	brazo.global_position = brazo.global_position.lerp(foco, minf(dt * 18.0, 1.0)) if brazo.global_position.distance_to(foco) < 12.0 else foco
 	brazo.rotation = Vector3(cabeceo, guinada, 0)
-	brazo.spring_length = lerpf(brazo.spring_length, 7.5 if coche else 4.3, minf(dt * 4.0, 1.0))
+	# la cámara se acerca y se ladea para que se vea lo que hacen las manos
+	var cerca := gesto != null and trabajo != null and trabajo.duracion >= 2.0
+	if cerca and _mirado <= 0.0 and not Juego.bloqueado:
+		var base := figura.global_rotation.y
+		guinada = lerp_angle(guinada, base + (.95 if angle_difference(base, guinada) > 0.0 else -.95), minf(dt * 1.5, 1.0))
+		cabeceo = lerpf(cabeceo, -.34, minf(dt * 1.5, 1.0))
+	brazo.spring_length = lerpf(brazo.spring_length, 7.5 if coche else (3.3 if cerca else 4.3), minf(dt * (2.0 if cerca else 4.0), 1.0))
 
 
 func _physics_process(dt: float) -> void:
 	if Juego.bloqueado:
 		figura.animar(dt, 0.0)
-		progreso = 0.0
+		if trabajo == null:
+			progreso = 0.0
 		ilegal = false
 		soltado = false
 		return
@@ -97,6 +111,7 @@ func _physics_process(dt: float) -> void:
 		if coche:
 			bajar()
 		elif carga == null:
+			dejar_trabajo()
 			_subir_cercano()
 	if coche:
 		global_position = coche.global_position
@@ -111,7 +126,7 @@ func _andar(dt: float) -> void:
 			soltar_cuerpo()
 		else:
 			agachado = not agachado
-	var e := entrada()
+	var e := Vector2.ZERO if trabajo else entrada()
 	var dir := Vector3(e.x, 0, e.y).rotated(Vector3.UP, guinada)
 	if Input.is_action_just_pressed("ritmo"):
 		camina = not camina
@@ -134,27 +149,27 @@ func _andar(dt: float) -> void:
 		dir = dir.normalized()
 	if carga:
 		v = 2.3
-	if progreso > 0.0:
-		dir *= 0.0
 	ruido = 0.0 if e.length() < .2 or agachado else (6.0 if corre else (0.0 if despacio else 2.4))
-	velocity = velocity.move_toward(dir * v, dt * 34.0)
+	velocity = _colocarse(dt) if trabajo else velocity.move_toward(dir * v, dt * 34.0)
 	move_and_slide()
 	position.y = 0.0
 	var r := velocity.length()
-	if r > 0.3:
+	if r > 0.3 and trabajo == null:
 		figura.rotation.y = lerp_angle(figura.rotation.y, atan2(-velocity.x, -velocity.z), minf(dt * 11.0, 1.0))
 		paso += r * dt
 		if paso > (2.1 if corre else (.78 if despacio and not agachado else 1.4)):
 			paso = 0.0
 			Sonido.tocar("paso", -20.0 if agachado else (-6.0 if corre else (-17.0 if despacio else -12.0)), randf_range(0.85, 1.15))
 	figura.position.y = move_toward(figura.position.y, nivel.altura(global_position), dt * .6)
-	figura.agachado = move_toward(figura.agachado, 1.0 if agachado else 0.0, dt * 5.0)
+	figura.agachado = move_toward(figura.agachado, 1.0 if agachado and trabajo == null else 0.0, dt * 5.0)
 	figura.cargando = carga != null
-	figura.trabajando = progreso > 0.0
 	figura.animar(dt, r)
 
 
 func _interactuar(dt: float) -> void:
+	if trabajo:
+		_trabajar(dt)
+		return
 	var mejor: Punto = null
 	var dist := INF
 	var rango := -99
@@ -164,27 +179,134 @@ func _interactuar(dt: float) -> void:
 			mejor = q
 			rango = q.prioridad
 			dist = d
-	if mejor != objetivo_accion:
-		progreso = 0.0
-		objetivo_accion = mejor
+	objetivo_accion = mejor
 	ilegal = false
-	if mejor and soltado:
-		if mejor.duracion <= 0.0:
-			if Input.is_action_just_pressed("accion"):
-				soltado = false
-				Sonido.tocar("clic")
-				mejor.usar()
-		elif Input.is_action_pressed("accion"):
-			ilegal = mejor.ilegal
-			progreso += dt / mejor.duracion
-			if progreso >= 1.0:
-				progreso = 0.0
-				soltado = false
-				mejor.usar()
+	progreso = 0.0
+	if mejor and soltado and Input.is_action_pressed("accion"):
+		if mejor.duracion > 0.0:
+			_empezar(mejor)
+		elif Input.is_action_just_pressed("accion"):
+			soltado = false
+			Sonido.tocar("clic")
+			mejor.usar()
+
+
+func _empezar(q: Punto) -> void:
+	trabajo = q
+	objetivo_accion = q
+	_colocado = q.gesto == "" or coche != null
+	_t_coloca = 0.0
+	_neutro = false
+	if coche or q.gesto == "":
+		return
+	if q.gesto in Gesto.LARGOS and carga:
+		# vuelve a empezar con el cuerpo al hombro
+		if q.resto:
+			q.resto["mundo"].queue_free()
+			q.resto = {}
+			nivel.cerrar_fosa()
+		q.avance = 0.0
+	if q.haz:
+		q.haz.visible = false
+
+
+## Da los pasos que faltan hasta el sitio de trabajo y se encara con él. Devuelve la velocidad.
+func _colocarse(dt: float) -> Vector3:
+	if _colocado or trabajo.gesto == "":
+		return Vector3.ZERO
+	_t_coloca += dt
+	var s: Array = trabajo.sitio()
+	var en: Vector3 = s[0]
+	var cara: Vector3 = s[1]
+	var aqui := Vector3(global_position.x, 0, global_position.z)
+	en.y = 0.0
+	var meta := aqui
+	var frente := en - aqui
+	if s.size() > 2:
+		meta = en
+		frente = -cara
+	elif Gesto.DIST.has(trabajo.gesto):
+		var d: float = Gesto.DIST[trabajo.gesto]
+		if cara != Vector3.ZERO:
+			meta = en + cara * d
+			frente = -cara
 		else:
-			progreso = 0.0
-	else:
+			meta = en + (aqui - en).normalized() * d
+	var falta := meta - aqui
+	var rumbo := atan2(-frente.x, -frente.z) if frente.length() > .05 else figura.rotation.y
+	figura.rotation.y = lerp_angle(figura.rotation.y, rumbo, minf(dt * 12.0, 1.0))
+	if (falta.length() < .04 and absf(angle_difference(figura.rotation.y, rumbo)) < .06) or _t_coloca > .9:
+		_colocado = true
+		figura.rotation.y = rumbo
+		_abrir_gesto()
+		return Vector3.ZERO
+	return falta.normalized() * minf(3.0, falta.length() / dt)
+
+
+func _abrir_gesto() -> void:
+	var q := trabajo
+	if gesto and is_instance_valid(gesto) and not gesto.saliendo:
+		gesto.acabar(false)
+	gesto = Gesto.crear(q.gesto, figura, nivel, q.duracion, q.resto)
+	if q.gesto in Gesto.LARGOS:
+		if carga:
+			var n := quitar_carga()
+			n.reparent(nivel)
+			q.set_meta("cuerpo", n)
+		gesto.cuerpo = q.get_meta("cuerpo", null)
+	elif q.gesto in ["maletero", "sacar"]:
+		gesto.coche = q.get_parent()
+		gesto.cuerpo = carga if q.gesto == "maletero" else gesto.coche.cuerpo
+	elif q.gesto == "cargar":
+		gesto.cuerpo = q.get_parent()
+	progreso = q.avance
+
+
+func _trabajar(dt: float) -> void:
+	var q := trabajo
+	if not is_instance_valid(q) or q.is_queued_for_deletion():
+		trabajo = null
+		dejar_trabajo()
+		return
+	var e := entrada().length()
+	_neutro = _neutro or e < .2
+	var d := Vector2(q.global_position.x - global_position.x, q.global_position.z - global_position.z).length()
+	if (_neutro and e > .5 and coche == null) or d > maxf(q.radio * 1.7, 3.0) or not q.disponible(self):
+		dejar_trabajo()
+		return
+	ilegal = q.ilegal
+	if not _colocado:
+		return
+	progreso = minf(progreso + dt / q.duracion, 1.0)
+	if gesto:
+		gesto.avanzar(progreso)
+	if progreso >= 1.0:
+		trabajo = null
 		progreso = 0.0
+		ilegal = false
+		soltado = false
+		objetivo_accion = null
+		var g := gesto
+		gesto = null
+		if g:
+			g.acabar(true)
+		q.usar()
+
+
+func dejar_trabajo() -> void:
+	var q := trabajo
+	trabajo = null
+	ilegal = false
+	soltado = false
+	if gesto:
+		gesto.acabar(false)
+		if is_instance_valid(q) and q.gesto in Gesto.LARGOS:
+			q.avance = progreso
+			q.resto = {"mundo": gesto.mundo, "piezas": gesto.piezas}
+	gesto = null
+	progreso = 0.0
+	if is_instance_valid(q) and q.haz:
+		q.haz.visible = true
 
 
 func coche_cercano() -> Coche:
@@ -235,17 +357,16 @@ func coger(n: Npc) -> void:
 	carga = n
 	agachado = false
 	n.reparent(figura, false)
-	n.position = Vector3(0, 1.0, -0.45)
-	n.rotation = Vector3(0, PI / 2, 0)
-	n.figura.position = Vector3(0, 0, 0.9)
+	n.visible = true
+	n.figura.inerte(1.0)
+	n.transform = Gesto.AL_HOMBRO
 
 
 func soltar_cuerpo() -> void:
 	var n := quitar_carga()
 	n.reparent(nivel, false)
-	n.position = global_position
-	n.rotation = Vector3.ZERO
-	n.figura.position = Vector3(0, .16, 0)
+	n.figura.inerte(0.0)
+	n.global_transform = Transform3D(Basis(Vector3.UP, figura.global_rotation.y), global_position + Vector3(0, nivel.altura(global_position), 0)) * Gesto.tendido(Vector3(0, .17, -.55), PI / 2)
 	nivel.cuerpo_soltado()
 
 

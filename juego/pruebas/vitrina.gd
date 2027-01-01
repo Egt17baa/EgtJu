@@ -5,11 +5,25 @@ extends Nivel
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var coches := a[1] == "coches"
+	var golpes := a[1] == "golpes"
 	ambientar(a.size() > 2, .002)
-	caja(Vector3(0, -.1, 0), Vector3(90, .2, 90), Recursos.tex(Color(.15, .15, .16), "asfalto") if coches else Recursos.tex(Color(.34, .335, .32), "losa"))
+	caja(Vector3(0, -.1, 0), Vector3(90, .2, 90), Recursos.tex(Color(.15, .15, .16), "asfalto") if coches or golpes else Recursos.tex(Color(.34, .335, .32), "losa"))
 	var cam := Camera3D.new()
 	add_child(cam)
-	if coches:
+	if golpes:
+		for i in 4:
+			var c := Coche.crear(self, [Vector3(-2.6, 0, 0), Vector3(2.4, 0, -.6), Vector3(-3.6, 0, -7), Vector3(3.6, 0, -7.4)][i], [2.5, 1.2, 2.9, .5][i], [0, 1, 3, 4][i])
+			var g: Array = [[Vector3(.4, .65, -2.2), 13.0], [Vector3(.92, .7, -.2), 13.0], [Vector3(.9, .6, .2), 12.0], [Vector3(.3, .7, 2.2), 12.0]]
+			c.abollar(c.global_transform * (g[i][0] as Vector3), g[i][1])
+			if i == 0:
+				c.abollar(c.global_transform * Vector3(-.5, .65, -2.2), 9.0)
+				c.abollar(c.global_transform * Vector3(-.92, .6, .6), 8.0)
+			if i == 2:
+				c._averia(true)
+		cam.position = Vector3(-.4, 1.7, 4.6)
+		cam.fov = 62
+		cam.look_at(Vector3(-.3, .6, -1))
+	elif coches:
 		for i in 4:
 			var c := Recursos.modelo("coche", {"carroceria": [Color(.8, .82, .85, 0), Color(.5, .05, .04), Color(.08, .16, .3), Color(.75, .74, .7)][i]})
 			c.position = [Vector3(-2.6, 0, 0), Vector3(2.4, 0, -.6), Vector3(-3.6, 0, -7), Vector3(3.6, 0, -7.4)][i]

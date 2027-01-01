@@ -84,10 +84,11 @@ Origen: <https://polyhaven.com>. Dominio público; el crédito no es obligatorio
 - **Texturas:** asphalt_04, concrete_pavement, red_brick_03, factory_brick, painted_plaster_wall, concrete_wall_008, leafy_grass, brown_mud_02, bark_brown_02, clay_roof_tiles_02, wood_planks, box_profile_metal_sheet, concrete_floor_worn_001, road_damaged_clean (Dimitrios Savva).
 - **Cielos:** kloofendal_48d_partly_cloudy_puresky, qwantani_night_puresky, qwantani_sunset_puresky, overcast_soil (Sergej Majboroda).
 - **Modelos reducidos u horneados:** modular_urban_apartments_facade, tree_small_02 (Rico Cilliers), covered_car (ruedas incluidas), fire_hydrant, metal_trash_can, utility_box_02, trashbag, water_manhole_cover.
+- **Herramientas:** rusted_spade_01 (Blemonade), bolt_cutters_01 (Yann Kervran, Antanas Kep), crowbar_01 (Alexander Otterbeck), pliers, screwdriver y cement_bag (PierreB3D), clipboard (ProgrammerOnCoffee), trowel_01 (Satyaki Mandal), vintage_lighter (Slinc), pipe_wrench (Will Evarts), small_plastic_torch (Abiyyu Panggalih), power_box_01 (Rico Cilliers, Yann Kervran).
 - **Mobiliario de la calle:** banco de madera, terraza de bar, jardinera, barrera, pizarra, cajas de cartón y de fruta (Kirill Sannikov, James Ray Cock, Amal Kumar, ParzivalCG, Rahul Chaudhary y Fabi_G).
 
 ## Voces y sonidos
 
-Las locuciones de `juego/voces/` y los sonidos lluvia, viento, trueno, trueno_lejos, claxon y cortocircuito de `juego/sonidos/` se han generado con [ElevenLabs](https://elevenlabs.io) (modelos Eleven v4 y Text to Sound v3); las voces,
+Las locuciones de `juego/voces/` y los sonidos lluvia, viento, trueno, trueno_lejos, claxon, cortocircuito, pala, tierra, choque, choque_leve, cizalla, palanca, mechero, chapuzon, ganzua, maletero y bolsa de `juego/sonidos/` se han generado con [ElevenLabs](https://elevenlabs.io) (modelos Eleven v4 y Text to Sound v3); las voces,
 a partir del guion `juego/voces/guion.json`. El guion es AGPL-3.0 como el resto del juego; los audios se rigen por las
 condiciones de ElevenLabs y no forman parte de la licencia AGPL. El juego funciona igual sin ellos, con subtítulos.

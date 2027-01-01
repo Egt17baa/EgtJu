@@ -144,7 +144,9 @@ func _al_volante(n: Nivel) -> void:
 		return
 	var o := n.posicion_objetivo()
 	if o != Vector3.INF and n.objetivo != c:
-		c.global_position = Vector3(o.x, 0, o.z) + Vector3(4, 0, 0)
+		# detrás de lo que se mueve, para no cortarle el paso
+		var sigue := n.objetivo is Coche and not (n.objetivo as Coche).ruta.is_empty()
+		c.global_position = Vector3(o.x, 0, o.z) + ((n.objetivo as Coche).global_basis.z * 6.5 if sigue else Vector3(4, 0, 0))
 		j.global_position = c.global_position
 		_pulsar(j.objetivo_accion != null)
 
@@ -187,15 +189,18 @@ func _ir_y_usar(n: Nivel) -> void:
 		return
 	if j.carga:
 		for c: Coche in get_tree().get_nodes_in_group("mio"):
-			j.global_position = c.global_position + c.global_basis.z * 3.2
-			_pulsar(j.objetivo_accion == c.maletero)
-			if c.cuerpo:
+			if c.global_position.distance_to(n.posicion_objetivo()) < 12.0:     # ya lo ha llevado y sacado
 				break
-		return
+			j.global_position = c.global_position + c.global_basis.z * 3.0
+			_pulsar(j.objetivo_accion == c.maletero)
+			return
 	for c: Coche in get_tree().get_nodes_in_group("mio"):
 		if c.cuerpo:
 			var o := n.posicion_objetivo()
-			c.global_position = o + Vector3(3, 0, 0)
+			c.global_position = o + Vector3(-6, 0, 2)
+			j.global_position = c.global_position + c.global_basis.z * 3.0
+			_pulsar(j.objetivo_accion != null and j.objetivo_accion.gesto == "sacar")
+			return
 	var o := n.posicion_objetivo()
 	if o == Vector3.INF:
 		_pulsar(false)

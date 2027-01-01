@@ -298,7 +298,7 @@ func _llamar() -> void:
 	t = LLAMADA[caracter] * (1.0 + .15 * int(Juego.confianza.get(Ciudad.barrio(n.global_position), 0)))
 	n.figura.telefono = true
 	n.gritar("telefono", true)
-	colgar = Punto.crear("Obligarle a colgar", 2.4, .8, Color.TRANSPARENT)
+	colgar = Punto.crear("Obligarle a colgar", 2.4, .9, Color.TRANSPARENT).hacer("amenaza")
 	n.add_child(colgar)
 	colgar.usado.connect(func() -> void:
 		olvidar()

@@ -168,8 +168,32 @@ uniform sampler2D luces : hint_default_black, filter_linear_mipmap;
 global uniform float es_noche;
 varying vec3 p;
 varying vec3 n;
-void vertex(){ p = vec3(VERTEX.x, -VERTEX.z, VERTEX.y); n = vec3(NORMAL.x, -NORMAL.z, NORMAL.y); }
+varying float roto;
+instance uniform vec4 golpe0 = vec4(0.0);      // dónde ha recibido cada golpe y cuánto se ha hundido (metros)
+instance uniform vec4 golpe1 = vec4(0.0);
+instance uniform vec4 golpe2 = vec4(0.0);
+instance uniform vec4 golpe3 = vec4(0.0);
+vec3 hundir(vec3 v, vec4 g, inout float r){
+	if (g.w < 0.001) return vec3(0.0);
+	vec3 d = (v - g.xyz) * vec3(0.85, 0.75, 0.85);
+	float f = exp(-dot(d, d) / (0.13 + g.w * 0.55));
+	float frente = step(1.3, abs(g.z));
+	// la chapa cede hacia dentro, con pliegues anchos, y el capó se levanta por detrás del golpe
+	vec3 dentro = normalize(vec3(-g.x * mix(1.1, 0.25, frente), -0.10, -g.z * frente * 0.5 - 0.0001));
+	float pliegue = 0.72 + 0.28 * sin(v.x * 7.0 + g.x * 5.0) * cos(v.y * 8.0 + v.z * 6.0);
+	float lz = (abs(v.z) - 1.45) / 0.22; float lx = (v.x - g.x * 0.5) / 0.6;      // sin pow(): con base negativa da NaN
+	float lomo = exp(-lz * lz - lx * lx) * frente * step(0.0, v.z * g.z) * smoothstep(0.70, 0.95, v.y);
+	r += smoothstep(0.22, 0.95, f) * smoothstep(0.02, 0.16, g.w);
+	return dentro * g.w * 1.35 * f * pliegue + vec3(0.0, lomo * g.w * 0.38, 0.0);
+}
+void vertex(){
+	p = vec3(VERTEX.x, -VERTEX.z, VERTEX.y); n = vec3(NORMAL.x, -NORMAL.z, NORMAL.y);
+	roto = 0.0;
+	VERTEX += hundir(VERTEX, golpe0, roto) + hundir(VERTEX, golpe1, roto) + hundir(VERTEX, golpe2, roto) + hundir(VERTEX, golpe3, roto);
+}
+uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 void fragment(){
+	//TAPA
 	vec3 a = abs(normalize(n));
 	const float ESC = 445.0 / 2048.0;
 	vec2 uv; vec3 tu; vec3 tv;
@@ -201,6 +225,28 @@ void fragment(){
 	CLEARCOAT_ROUGHNESS = 0.03;
 	vec2 g = (d.rg - 0.5) * 1.8;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(tu * g.x + tv * g.y, 0.0)).xyz);
+	if (roto > 0.02) {
+		float r = min(roto, 1.0);
+		// arañazos hasta la imprimación y el metal, cristales astillados y faros muertos
+		vec3 z1 = texture(ruido, vec2(p.y * 0.16 + p.x * 0.10, p.z * 1.9 + p.x * 0.4)).rgb;
+		vec3 z2 = texture(ruido, vec2(p.y + p.x * 0.7, p.z) * 1.3).rgb;
+		float raya = z1.r * 0.55 + z2.g * 0.45;
+		float pela = smoothstep(0.80 - r * 0.34, 0.84 - r * 0.34, raya) * c.a;
+		vec3 chapa = mix(vec3(0.16, 0.155, 0.15), vec3(0.36, 0.35, 0.34), smoothstep(0.45, 0.6, z2.b));
+		ALBEDO = mix(ALBEDO * mix(1.0, 0.55, r * smoothstep(0.35, 0.7, z2.r)), chapa, pela * 0.9);
+		ROUGHNESS = mix(ROUGHNESS, 0.58, max(pela, r * 0.45));
+		CLEARCOAT = c.a * (1.0 - r);
+		if (c.a < 0.5 && p.z > 0.55) {
+			float g1 = 1.0 - smoothstep(0.004, 0.018, abs(texture(ruido, vec2(p.y + p.x, p.z) * 0.9).r - 0.5));
+			float g2 = 1.0 - smoothstep(0.004, 0.022, abs(texture(ruido, vec2(p.z, p.y - p.x) * 1.6 + 0.3).g - 0.5));
+			float grieta = max(g1, g2) * smoothstep(0.1, 0.4, r);
+			ALBEDO = mix(ALBEDO, vec3(0.50, 0.55, 0.57), grieta * 0.8);
+			ROUGHNESS = mix(ROUGHNESS, 0.5, grieta);
+		}
+		vec3 plana = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		NORMAL = normalize(mix(NORMAL, plana * sign(dot(plana, NORMAL) + 0.0001), min(r * 1.2, 0.7)));
+		l *= 1.0 - smoothstep(0.15, 0.5, r);
+	}
 	EMISSION = c.rgb * l * mix(0.05, c.g > 0.4 ? 5.0 : 2.2, es_noche);
 	AO = mix(0.35, 1.0, smoothstep(0.15, 0.5, p.z));
 	AO_LIGHT_AFFECT = 0.3;
@@ -212,6 +258,7 @@ void fragment(){
 	m.set_shader_parameter("policia", 1.0 if policia else 0.0)
 	m.set_shader_parameter("plano", load("res://texturas/coche_c.png"))
 	m.set_shader_parameter("detalle", load("res://texturas/coche_d.png"))
+	m.set_shader_parameter("ruido", load("res://texturas/ruido.png"))
 	m.set_shader_parameter("luces", load("res://texturas/coche_l.png"))
 	_colores[k] = m
 	return m
@@ -391,6 +438,57 @@ static func malla_caja(t: Vector3, mat: Material) -> ArrayMesh:
 	st.generate_tangents()
 	st.set_material(mat)
 	return st.commit()
+
+
+## Variante de la carrocería sin la tapa del maletero ([param tapa] falso) o solo con ella.
+static func carroceria_abierta(base: ShaderMaterial, tapa: bool) -> ShaderMaterial:
+	var k := "_coche_tapa" if tapa else "_coche_sin_tapa"
+	if not _mats.has(k):
+		var s := Shader.new()
+		s.code = (_mats["_coche"] as Shader).code.replace("//TAPA", "if (%s(p.y < -1.45 && p.z > 0.80 && abs(p.x) < 0.72)) discard;" % ("!" if tapa else ""))
+		if tapa:
+			s.code = s.code.replace("shader_type spatial;", "shader_type spatial; render_mode cull_disabled;")
+		_mats[k] = s
+	var m: ShaderMaterial = base.duplicate()
+	m.shader = _mats[k]
+	return m
+
+
+static func caja_suelta(t: Vector3, c: Color, rug := .8) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = malla_caja(t, color(c, rug))
+	return m
+
+
+static var _mancha: GradientTexture2D
+
+
+static func mancha() -> GradientTexture2D:
+	if _mancha == null:
+		_mancha = GradientTexture2D.new()
+		_mancha.fill = GradientTexture2D.FILL_RADIAL
+		_mancha.fill_from = Vector2(.5, .5)
+		_mancha.fill_to = Vector2(.5, .02)
+		_mancha.gradient = Gradient.new()
+		_mancha.gradient.set_color(0, Color(1, 1, 1, 1))
+		_mancha.gradient.set_color(1, Color(1, 1, 1, 0))
+	return _mancha
+
+
+static func cono() -> Node3D:
+	var n := Node3D.new()
+	for k: Array in [[.02, .17, .62, .34, Color(.75, .16, .02)], [.075, .11, .12, .40, Color(.8, .8, .78)], [.2, .2, .04, .02, Color(.05, .05, .05)]]:
+		var m := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = k[0]
+		c.bottom_radius = k[1]
+		c.height = k[2]
+		c.radial_segments = 14
+		c.material = color(k[4], .5)
+		m.mesh = c
+		m.position.y = k[3]
+		n.add_child(m)
+	return n
 
 
 static func color(c: Color, rug := 0.85) -> StandardMaterial3D:

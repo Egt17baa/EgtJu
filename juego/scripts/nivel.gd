@@ -283,6 +283,40 @@ func puede_subir(_c: Coche) -> bool:
 	return true
 
 
+func sacar_del_maletero(c: Coche) -> void:
+	var n := c.cuerpo
+	c.cuerpo = null
+	jugador.coger(n)
+
+
+# --- Fosa: mientras se cava, el suelo deja de dibujarse en ese hueco ---
+var suelos: Array[ShaderMaterial] = []
+var _con_fosa := false
+static var _suelo_abierto: Shader
+
+
+func abrir_fosa(pos: Vector3, giro: float, medio: Vector2) -> void:
+	RenderingServer.global_shader_parameter_set("fosa", Vector4(pos.x, pos.z, medio.x, medio.y))
+	RenderingServer.global_shader_parameter_set("fosa_giro", giro)
+	if _con_fosa:
+		return
+	_con_fosa = true
+	if _suelo_abierto == null:
+		_suelo_abierto = Shader.new()
+		_suelo_abierto.code = Clima.sombreador("suelo").code.replace("\"clima.gdshaderinc\"", "\"res://sombreadores/clima.gdshaderinc\"").replace("//FOSA", "if (en_fosa(w.xz, 1.0) < 1.0) discard;")
+	for m in suelos:
+		m.shader = _suelo_abierto
+
+
+func cerrar_fosa() -> void:
+	if not _con_fosa:
+		return
+	_con_fosa = false
+	RenderingServer.global_shader_parameter_set("fosa", Vector4(0, -9999, .01, .01))
+	for m in suelos:
+		m.shader = Clima.sombreador("suelo")
+
+
 func meter_en_maletero(c: Coche) -> void:
 	var n := jugador.quitar_carga()
 	c.cuerpo = n
@@ -290,11 +324,26 @@ func meter_en_maletero(c: Coche) -> void:
 	c.rapidez = 0.0
 	n.reparent(c, false)
 	n.visible = false
-	Sonido.tocar("golpe", -10.0)
 	UI.aviso("Está en el maletero. Conduce con calma.")
 
 
 # --- Ayudas de construcción ---
+## Cuadro eléctrico o grabador con la puerta abierta, a la altura de las manos. [param cara]: hacia dónde mira.
+func cuadro(en: Vector3, cara: Vector3, poste := false) -> Node3D:
+	var n := Node3D.new()
+	n.position = Vector3(en.x, altura(en), en.z)
+	n.rotation.y = atan2(cara.x, cara.z)
+	var m := Recursos.modelo("cuadro")
+	m.position.y = 1.32
+	n.add_child(m)
+	if poste:
+		caja(Vector3(0, .8, -.14), Vector3(.09, 1.6, .09), Recursos.color(Color(.16, .165, .17), .5), n)
+	else:
+		caja(Vector3(.1, 2.6, -.06), Vector3(.03, 2.1, .03), Recursos.color(Color(.16, .165, .17), .5), n)
+	add_child(n)
+	return n
+
+
 func caja(centro: Vector3, tam: Vector3, mat: Material, padre: Node3D = self) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = Recursos.malla_caja(tam, mat)

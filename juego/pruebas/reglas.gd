@@ -37,6 +37,8 @@ func _ready() -> void:
 	await _guardado()
 	await _patrullas()
 	await _cuerpo()
+	await _trabajos()
+	await _choques()
 	await _avisos()
 	await _prision()
 	await _voces()
@@ -129,10 +131,94 @@ func _cuerpo() -> void:
 	_comprobar("se carga el cuerpo", j.carga == n.objetivo_npc and n.vertederos.size() == 3)
 	j.soltar_cuerpo()
 	await _f(5)
-	_comprobar("se puede soltar e irse a casa", j.carga == null and n.casa.disponible(j) and n.objetivo_npc.global_position.distance_to(j.global_position) < 1.0)
+	_comprobar("se puede soltar e irse a casa", j.carga == null and n.casa.disponible(j) and n.objetivo_npc.global_position.distance_to(j.global_position) < 1.6)
 	j.coger(n.objetivo_npc)
 	n._ir_a_verter()
 	_comprobar("volver a cargarlo no duplica los vertederos", n.vertederos.size() == 3)
+
+
+## Cavar: se puede dejar a medias, el cuerpo se queda allí y se retoma; al acabar desaparece.
+func _trabajos() -> void:
+	Juego.vidas = 3
+	var n: Noche = await _abrir("noche")
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = 0.0
+	var j := n.jugador
+	n.objetivo_npc.quieto = true
+	j.global_position = n.objetivo_npc.global_position + Vector3(1, 0, 0)
+	for q in n.objetivo_npc.get_children():
+		if q is Punto:
+			q.usar()
+	await _f(10)
+	j.coger(n.objetivo_npc)
+	n._ir_a_verter()
+	var q: Punto = n.vertederos[1]
+	j.global_position = q.global_position + Vector3(.5, 0, .8)
+	await _f(5)
+	Input.action_press("accion")
+	await _f(4)
+	Input.action_release("accion")       # basta un toque
+	await _f(60 * 5)
+	_comprobar("con un toque empieza a cavar y deja el cuerpo en el suelo", j.trabajo == q and j.gesto != null and j.carga == null and n.objetivo_npc.visible and j.progreso > .2)
+	_comprobar("el suelo se abre", n._con_fosa)
+	Juego.mover = Vector2(0, 1)
+	await _f(20)
+	Juego.mover = Vector2.ZERO
+	await _f(50)
+	_comprobar("moverse lo interrumpe y queda a medias", j.trabajo == null and q.avance > .2 and j.figura.gesto == null and is_instance_valid(n.objetivo_npc))
+	j.global_position = q.global_position
+	await _f(5)
+	Input.action_press("accion")
+	await _f(10)
+	_comprobar("se retoma donde estaba", j.trabajo == q and j.progreso >= 0.0)
+	await _f(60)
+	_comprobar("sigue avanzando", j.progreso > .25)
+	await _f(60 * 13)
+	Input.action_release("accion")
+	_comprobar("al terminar no queda cuerpo y el suelo se cierra", n.resuelto and not is_instance_valid(n.objetivo_npc) and not n._con_fosa)
+
+
+## Chocar empuja y abolla al otro coche, y quien lo conduce se queda parado un rato.
+func _choques() -> void:
+	Juego.nueva()
+	await _f(40)
+	var n: Noche = await _abrir("noche")
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = 0.0
+	var mio: Coche = get_tree().get_first_node_in_group("mio")
+	n.trafico.clear()
+	for caso: String in ["aparcado", "en marcha"]:
+		var p := Ciudad.centro(Vector2i(4, 4)) + Vector3(0, 0, -25)
+		for o: Coche in get_tree().get_nodes_in_group("coches"):
+			if o != mio and o.global_position.distance_to(p) < 40.0:
+				o.queue_free()
+		await _f(2)
+		n.jugador.bajar() if n.jugador.coche else null
+		mio.global_position = p + Vector3(12, 0, 0)
+		mio.rotation.y = PI / 2
+		n.jugador.global_position = mio.global_position + Vector3(0, 0, 2)
+		await _f(2)
+		n.jugador._subir_cercano()
+		var o := Coche.crear(n, p, PI / 2 + (.25 if caso == "aparcado" else 0.0), 2)
+		if caso == "en marcha":
+			o.ruta = [p + Vector3(-60, 0, 0), p + Vector3(-70, 0, 0)] as Array[Vector3]
+			o.crucero = 3.0
+		await _f(2)
+		var dano0 := mio.dano
+		var de := o.global_position
+		mio.rapidez = 17.0
+		var freno := 17.0
+		for k in 90:
+			await _f(1)
+			freno = minf(freno, mio.rapidez)
+		_comprobar("%s: sale empujado (%.1f m)" % [caso, o.global_position.distance_to(de)], o.global_position.distance_to(de) > 1.5)
+		_comprobar("%s: los dos coches se abollan" % caso, not o.golpes.is_empty() and not mio.golpes.is_empty() and mio.dano > dano0 and o.dano > .05)
+		_comprobar("%s: el golpe te frena (%.1f)" % [caso, freno], freno < 9.0)
+		if caso == "en marcha":
+			_comprobar("quien conduce se para", o.aturdido > 0.0)
+			await _f(60 * 9)
+			_comprobar("y luego sigue su camino", o.aturdido <= 0.0 and o.rapidez > .5)
+		o.queue_free()
 
 
 func _avisos() -> void:

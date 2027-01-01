@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Prepara para el juego texturas, cielos y objetos de Poly Haven (CC0) y lo horneado por hornear_escaneos.py.
 
-Uso: python importar_escaneos.py <descargas> <horneado> juego [texturas|atlas|objetos|cielos]...
+Uso: python importar_escaneos.py <descargas> <horneado> juego [texturas|atlas|objetos|herramientas|cielos]...
 """
 import sys, os, glob, json, math, shutil
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-PH, HOR, J = sys.argv[1:4]; QUE = [q for q in sys.argv[4:] if "=" not in q] or ["texturas", "atlas", "follaje", "clima", "objetos", "cielos"]
+PH, HOR, J = sys.argv[1:4]; QUE = [q for q in sys.argv[4:] if "=" not in q] or ["texturas", "atlas", "follaje", "clima", "objetos", "herramientas", "cielos"]
 T = J + "/texturas"
 # nombre en el juego: (Poly Haven, metros que cubre)
 DOS_K = ("asfalto", "losa", "ladrillo", "ladrillo2", "revoco", "hormigon", "asfalto2")     # lo que se ve de cerca, a 2048
@@ -98,6 +98,45 @@ def objetos():
             s.material.name = nom
         bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
         bpy.ops.export_scene.gltf(filepath=f"{J}/modelos/{n}.glb", export_image_format="NONE", use_selection=True, export_animations=False); print("OK", n, len(o.data.polygons), [round(x, 2) for x in o.dimensions])
+
+
+# nombre: (Poly Haven, caras, eje de la punta, punto de agarre en metros a lo largo de ese eje). En el juego la punta queda hacia +Y y la mano en el origen.
+UTIL = {"pala": ("rusted_spade_01", 3200, "-z", -.58), "cizallas": ("bolt_cutters_01", 2200, "z", -.41), "palanca": ("crowbar_01", 1100, "-z", -.17), "alicates": ("pliers", 1700, "z", -.075),
+        "paletin": ("trowel_01", 1700, "-y", -.085), "llave": ("pipe_wrench", 2400, "z", -.13), "linterna": ("small_plastic_torch", 2400, "-y", -.02), "destornillador": ("screwdriver", 1100, "z", -.03),
+        "mechero": ("vintage_lighter", 1800, "z", -.005), "portapapeles": ("clipboard", 1500, "z", 0), "cuadro": ("power_box_01", 6000, "z", 0), "cemento": ("cement_bag", 800, "z", 0)}
+def herramientas():
+    import bpy, bmesh
+    from mathutils import Matrix
+    for n, (p, caras, eje, mano) in UTIL.items():
+        if SOLO and n not in SOLO: continue
+        bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f"{PH}/{p}/{p}.gltf")
+        o = [x for x in bpy.data.objects if x.type == "MESH"]
+        for x in o: x.data.transform(x.matrix_world); x.parent = None; x.matrix_world = Matrix()
+        if n == "cizallas":    # cada brazo es un grupo de piezas sueltas
+            bpy.context.view_layer.objects.active = o[0]; o[0].select_set(True); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.mesh.separate(type="LOOSE"); bpy.ops.object.mode_set(mode="OBJECT")
+            o = [x for x in bpy.data.objects if x.type == "MESH"]
+            lado = lambda x: "A" if sum(v.co.x * (v.co.z < 0) * abs(v.co.z) + v.co.x * 1e-3 for v in x.data.vertices) < 0 else "B"
+            grupos = {"A": [x for x in o if lado(x) == "A"], "B": [x for x in o if lado(x) == "B"]}; print({k: [(len(x.data.polygons), round(min(v.co.z for v in x.data.vertices), 2), round(max(v.co.z for v in x.data.vertices), 2)) for x in g] for k, g in grupos.items()})
+        elif n == "alicates": grupos = {"A": [x for x in o if not x.name.endswith("_b")], "B": [x for x in o if x.name.endswith("_b")]}
+        elif n == "cuadro": grupos = {"Caja": [x for x in o if "door" not in x.name], "Puerta": [x for x in o if "door" in x.name]}
+        else: grupos = {n: o}
+        giro = {"z": Matrix(), "-z": Matrix.Rotation(math.pi, 4, "X"), "-y": Matrix.Rotation(-math.pi / 2, 4, "X")}[eje]; total = sum(len(x.data.polygons) for x in o); partes = []
+        for k, g in grupos.items():
+            bpy.ops.object.select_all(action="DESELECT")
+            for x in g: x.select_set(True)
+            bpy.context.view_layer.objects.active = g[0]
+            if len(g) > 1: bpy.ops.object.join()
+            x = g[0]; x.name = k; m = x.modifiers.new("d", "DECIMATE"); m.ratio = min(1, caras / total); bpy.ops.object.modifier_apply(modifier="d"); x.data.transform(Matrix.Translation((0, 0, -mano)) @ giro); partes.append(x)
+        for s in {s.material.name: s for x in partes for s in x.material_slots}.values():
+            if "glass" in s.material.name: s.material.name = "cristal"; continue
+            im = {k: next((x.image for x in s.material.node_tree.nodes if x.type == "TEX_IMAGE" and k in x.image.name), None) for k in ("diff", "nor", "arm")}; nom = "ph_" + s.material.name.split(".")[0]; lado = 1024 if n in ("pala", "cuadro") else 512
+            for k, f in (("diff", "c"), ("nor", "n"), ("arm", "r")):
+                if im[k]: Image.open(bpy.path.abspath(im[k].filepath)).convert("RGB").resize((lado, lado), Image.LANCZOS).save(f"{T}/{nom}_{f}.jpg", quality=88)
+            s.material.name = nom
+        bpy.ops.object.select_all(action="DESELECT")
+        for x in partes: x.select_set(True)
+        v = [q.co for x in partes for q in x.data.vertices]
+        bpy.ops.export_scene.gltf(filepath=f"{J}/modelos/{n}.glb", export_image_format="NONE", use_selection=True, export_animations=False); print("OK", n, sum(len(x.data.polygons) for x in partes), [round(min(q[i] for q in v), 3) for i in range(3)], [round(max(q[i] for q in v), 3) for i in range(3)], [m.name for m in bpy.data.materials])
 
 
 def cielos():

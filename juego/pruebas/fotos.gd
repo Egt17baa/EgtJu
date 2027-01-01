@@ -41,6 +41,9 @@ func _nivel(f: String, c: String) -> void:
 		await _foto(c + "/titulo.png")
 		UI.automatico = true
 		return
+	if f == "trabajos":
+		await _trabajos(c)
+		return
 	var tiempo := f.get_slice("@", 1) if "@" in f else "despejado"      # dia@lluvia
 	f = f.get_slice("@", 0)
 	Juego.ruta = "bueno" if f in ["error", "granja"] else "malo"
@@ -102,3 +105,67 @@ func _nivel(f: String, c: String) -> void:
 		await _foto(c + "/%s_%s_3.png" % [f, tiempo])
 		Input.action_release("adelante")
 		UI.es_tactil = false
+
+
+## La noche vista por la cámara del juego: enterrar, hormigón, puerto, maletero y un choque.
+func _trabajos(c: String) -> void:
+	Clima.forzado = "despejado"
+	Juego.dia = 2
+	Juego.ir("noche")
+	await _espera(40)
+	var n: Noche = principal.nivel
+	var j := n.jugador
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = 0.0
+	n.objetivo_npc.quieto = true
+	for q in n.objetivo_npc.get_children():
+		if q is Punto:
+			q.usar()
+	await _espera(60)
+	j.coger(n.objetivo_npc)
+	n._ir_a_verter()
+	var p := Ciudad.centro(Vector2i(5, 5)) + Vector3(-10, 0, -25)
+	for o: Coche in get_tree().get_nodes_in_group("coches"):
+		if o.global_position.distance_to(p) < 30.0:
+			o.global_position.y = -40.0
+			o.set_physics_process(false)
+	var mio := Coche.crear(n, p, PI / 2, 2)
+	j.global_position = p + Vector3(3.2, 0, 0)
+	j.guinada = 2.2
+	for caso: Array in [["maletero", null, [.5]], ["enterrar", 1, [.32, .72]], ["hormigon", 2, [.8]], ["lastre", 0, [.4]]]:
+		if caso[1] != null:
+			if j.carga == null:
+				j.coger(n.objetivo_npc)
+			var q: Punto = n.vertederos[caso[1]]
+			j.global_position = q.global_position
+			j.guinada = .9
+		await _espera(20)
+		Input.action_press("accion")
+		await _espera(4)
+		Input.action_release("accion")
+		for x: float in caso[2]:
+			for k in 1200:
+				RenderingServer.render_loop_enabled = false
+				await get_tree().process_frame
+				if j.progreso >= x:
+					break
+			await _espera(4)
+			await _foto(c + "/t_%s_%d.png" % [caso[0], int(x * 100)])
+		j.dejar_trabajo()
+		await _espera(4)
+		if j.carga == null:
+			j.coger(n.objetivo_npc)
+	j.carga = null
+	n.objetivo_npc.visible = false
+	var rival := Coche.crear(n, p + Vector3(-14, 0, .4), PI / 2 + .3, 3)
+	j.global_position = mio.global_position + Vector3(0, 0, 2.4)
+	await _espera(3)
+	j._subir_cercano()
+	mio.rapidez = 17.0
+	await _espera(70)
+	await _foto(c + "/t_choque.png")
+	j.bajar()
+	j.global_position = rival.global_position + Vector3(4, 0, 2.5)
+	j.guinada = .95
+	await _espera(40)
+	await _foto(c + "/t_rival.png")

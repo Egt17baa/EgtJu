@@ -12,6 +12,10 @@ var en_coche := false
 var prioridad := 0             ## Con varios al alcance gana el mayor; luego, el más cercano.
 var condicion := Callable()
 var haz: MeshInstance3D
+var gesto := ""                ## Animación de trabajo (ver gesto.gd).
+var donde := Callable()        ## Devuelve [sitio que se trabaja, hacia dónde da su cara (o cero), ¿colocarse justo ahí?].
+var avance := 0.0              ## Trabajos largos: por dónde se quedó.
+var resto := {}                ## Y lo que dejó a medias en el sitio.
 static var _sh: Shader
 
 
@@ -41,6 +45,21 @@ static func crear(txt: String, r := 2.2, d := 0.0, c := Color(1, .75, .2)) -> Pu
 		q.haz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		q.add_child(q.haz)
 	return q
+
+
+func hacer(g: String, d := Callable()) -> Punto:
+	gesto = g
+	donde = d
+	return self
+
+
+## Trabaja sobre una pared: [param en] es el punto de la pared y [param cara] hacia dónde mira.
+func en_pared(g: String, en: Vector3, cara: Vector3) -> Punto:
+	return hacer(g, func() -> Array: return [en, cara])
+
+
+func sitio() -> Array:
+	return donde.call() if donde.is_valid() else [global_position, Vector3.ZERO]
 
 
 func disponible(jug: Jugador) -> bool:

@@ -264,7 +264,7 @@ func _multas() -> void:
 	await UI.decir("Salcedo", "Hoy, tráfico. Sí, usted también. Cuatro multas y a casa.")
 	for k in 4:
 		var c: Coche = libres[k * 2]
-		var q := Punto.crear("Poner la multa", 3.4, 1.5)
+		var q := Punto.crear("Poner la multa", 3.4, 2.6).hacer("escribir")
 		c.add_child(q)
 		fijar_objetivo("Multa los coches mal aparcados (%d/4)" % (k + 1), c)
 		await q.usado
@@ -353,7 +353,7 @@ func _escena() -> void:
 	await _radio(c, "Un cadáver en la acera. El grupo especial quiere un primer informe y eres el que está más cerca.")
 	var indicios := [["Recoger el casquillo", "Un casquillo. No es tuyo: tú no usas pistola."], ["Mirar la cartera", "La cartera, vacía. Un robo que salió mal."], ["Levantar la huella", "Una huella de bota. El dibujo te suena. Es el tuyo."]]
 	for k in 3:
-		var q := poner_punto(Punto.crear(indicios[k][0], 2.0, 1.6), c + [Vector3(-2.6, 0, .9), Vector3(1.2, 0, -.7), Vector3(3.0, 0, 1.2)][k])
+		var q := poner_punto(Punto.crear(indicios[k][0], 2.0, 2.8).hacer("examinar"), c + [Vector3(-2.6, 0, .9), Vector3(1.2, 0, -.7), Vector3(3.0, 0, 1.2)][k])
 		fijar_objetivo("Reúne los indicios (%d/3)" % (k + 1), q)
 		await q.usado
 		q.queue_free()
@@ -437,18 +437,7 @@ func _dispersar(n: Npc) -> void:
 
 
 func _cono_en(p: Vector3) -> Node3D:
-	var n := Node3D.new()
-	for k: Array in [[.02, .17, .62, .34, Color(.75, .16, .02)], [.075, .11, .12, .40, Color(.8, .8, .78)], [.2, .2, .04, .02, Color(.05, .05, .05)]]:
-		var m := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.top_radius = k[0]
-		c.bottom_radius = k[1]
-		c.height = k[2]
-		c.radial_segments = 14
-		c.material = Recursos.color(k[4], .5)
-		m.mesh = c
-		m.position.y = k[3]
-		n.add_child(m)
+	var n := Recursos.cono()
 	n.position = p + Vector3(0, altura(p), 0)
 	add_child(n)
 	return n
@@ -464,20 +453,24 @@ func _accidente() -> void:
 			else:
 				o.queue_free()
 	var a := Coche.crear(self, c, 1.1, 1)
-	Coche.crear(self, c + Vector3(3.3, 0, 1.6), -.5, 3)
+	var otro := Coche.crear(self, c + Vector3(3.3, 0, 1.6), -.5, 3)
+	for x: Coche in [a, otro]:
+		var medio := (a.global_position + otro.global_position) / 2.0 + Vector3(0, .65, 0)
+		x.abollar(medio, 11.0)
+		x.abollar(medio + Vector3(0, 0, -.9), 9.0)
 	var humo := _humo(a)
 	suceso("choque", c, 45.0)
 	fijar_objetivo("Acude al accidente", a)
 	await _radio(c, "Choque entre dos turismos. Hay un conductor atrapado y el tráfico sigue pasando.")
 	for k in 3:
 		var p: Vector3 = c + [Vector3(-10, 0, 0), Vector3(-8, 0, 3.4), Vector3(12, 0, 1)][k]
-		var q := poner_punto(Punto.crear("Colocar un cono", 2.6, 1.0), p)
+		var q := poner_punto(Punto.crear("Colocar un cono", 2.6, 1.6).hacer("cono"), p)
 		fijar_objetivo("Corta el tráfico (%d/3)" % (k + 1), q)
 		await q.usado
 		q.queue_free()
-		_cono_en(p)
-		Sonido.tocar("paso", -4.0, .7)
-	var u := Punto.crear("Sacar al conductor", 3.6, 3.5)
+	var u := Punto.crear("Sacar al conductor", 3.6, 4.5).hacer("palanca", func() -> Array:
+		var l := 1.0 if a.to_local(jugador.global_position).x >= 0.0 else -1.0
+		return [a.global_transform * Vector3(.92 * l, 0, .15), a.global_basis.x * l])
 	a.add_child(u)
 	fijar_objetivo("Saca al conductor", a)
 	await u.usado
@@ -498,14 +491,7 @@ func _humo(padre: Node3D) -> CPUParticles3D:
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var g := GradientTexture2D.new()
-	g.fill = GradientTexture2D.FILL_RADIAL
-	g.fill_from = Vector2(.5, .5)
-	g.fill_to = Vector2(.5, .02)
-	g.gradient = Gradient.new()
-	g.gradient.set_color(0, Color(1, 1, 1, 1))
-	g.gradient.set_color(1, Color(1, 1, 1, 0))
-	m.albedo_texture = g
+	m.albedo_texture = Recursos.mancha()
 	q.material = m
 	p.mesh = q
 	p.amount = 26
@@ -597,7 +583,7 @@ func _paquete() -> void:
 		n.quieto = true
 		n.mirar_a(c, 1.0)
 		gente.append(n)
-		var q := Punto.crear("Desalojar", 2.8, .6)
+		var q := Punto.crear("Desalojar", 2.8, .9).hacer("avisar")
 		n.add_child(q)
 		puntos.append(q)
 		q.usado.connect(func() -> void:
@@ -706,7 +692,7 @@ func _proteccion() -> void:
 ## El escaparate roto dice hacia dónde ha ido. Si registras el callejón equivocado, echa a correr.
 func _alarma() -> void:
 	var c := centro(manzana_a(jugador.global_position, 1, 2))
-	var ver := poner_punto(Punto.crear("Examinar el escaparate", 2.4, 1.2), c + Vector3(6, 0, -18.4))
+	var ver := poner_punto(Punto.crear("Examinar el escaparate", 2.4, 2.2).hacer("examinar"), c + Vector3(6, 0, -18.4))
 	fijar_objetivo("Acude a la alarma", ver)
 	await _radio(c, "Salta la alarma de una joyería. El ladrón sigue cerca. Mira el suelo antes de correr.")
 	await ver.usado
@@ -720,7 +706,7 @@ func _alarma() -> void:
 	var puntos: Array[Punto] = []
 	var visto := [""]
 	for k: String in lados:
-		var q := poner_punto(Punto.crear("Registrar el callejón " + k, 3.0, .6), c + lados[k])
+		var q := poner_punto(Punto.crear("Registrar el callejón " + k, 3.0, 1.6).hacer("registrar"), c + lados[k])
 		puntos.append(q)
 		q.usado.connect(func() -> void: visto[0] = k)
 	fijar_objetivo("Registra el callejón al que llevan las huellas", puntos[lados.keys().find(bueno)] if UI.automatico else null)
@@ -813,23 +799,32 @@ func _convoy() -> void:
 	var peligro := 0.0
 	var malo: Coche
 	var atacado := false
+	var sin_tocar := 0.0
 	while hecho < 42.0 and peligro < 7.0:
 		await tick
 		if Juego.bloqueado:
 			continue
 		var dt := get_process_delta_time()
 		var cerca := jugador.coche != null and v.global_position.distance_to(jugador.global_position) < 28.0
-		if not atacado and hecho > 18.0:
-			atacado = true
-			var p := v.global_position + v.global_basis.z * 26.0
-			malo = Coche.crear(self, Vector3(p.x, 0, p.z), v.rotation.y, 2)
-			malo.maxima = 15.0
-			malo.crucero = 11.5
-			malo.ruta = v.ruta
-			malo.i_ruta = v.i_ruta
-			UI.aviso("¡Un coche negro se acerca por detrás! Interponte.", true)
+		if not atacado and hecho > 18.0 and v.i_ruta > 0:
+			# sale de la esquina anterior, en la misma calle y sin nadie encima
+			var antes := v.ruta[v.i_ruta - 1]
+			var p := antes + (v.global_position - antes).limit_length(1.5)
+			if v.global_position.distance_to(antes) > 20.0 and p.distance_to(jugador.global_position) > 10.0:
+				atacado = true
+				malo = Coche.crear(self, Vector3(p.x, 0, p.z), v.rotation.y, 2)
+				malo.maxima = 15.0
+				malo.crucero = 11.5
+				malo.ruta = v.ruta.duplicate()
+				malo.i_ruta = v.i_ruta
+				UI.aviso("¡Un coche negro se acerca por detrás! Interponte.", true)
 		if is_instance_valid(malo) and not malo.ruta.is_empty():
 			objetivo = malo
+			sin_tocar += dt
+			if sin_tocar > 40.0:
+				malo.ruta.clear()
+				UI.aviso("El coche negro ha desistido.")
+				continue
 			UI.objetivo("Córtale el paso al coche negro")
 			if malo.global_position.distance_to(v.global_position) < 10.0:
 				peligro += dt
@@ -921,7 +916,7 @@ func _incendio() -> void:
 	var t := 42.0 + jugador.global_position.distance_to(c) / 5.0
 	var puertas: Array[Punto] = []
 	for p: Vector3 in [Vector3(-10.5, 0, -18.2), Vector3(-3.2, 0, -18.2), Vector3(-18.2, 0, -4.5), Vector3(-18.2, 0, -12)]:
-		var q := poner_punto(Punto.crear("Aporrear la puerta", 2.4, 1.1), c + p)
+		var q := poner_punto(Punto.crear("Aporrear la puerta", 2.4, 1.5).en_pared("aporrear", c + (Vector3(p.x, 0, -17.0) if p.z < -17.5 else Vector3(-17.0, 0, p.z)), Vector3(0, 0, -1) if p.z < -17.5 else Vector3(-1, 0, 0)), c + p)
 		puertas.append(q)
 		q.usado.connect(func() -> void:
 			puertas.erase(q)
@@ -962,7 +957,20 @@ func _limpieza() -> void:
 		var b := manzana_a(jugador.global_position, 1, 2)
 		var c := centro(b)
 		var texto: String = {"camaras": "Borrar la grabación", "cuerpo": "Retirar los restos", "testigos": "Sabotear la declaración"}.get(p, "Destruir la prueba")
-		var q := poner_punto(Punto.crear(texto, 2.4, 3.5, Color(1, .3, .2)), c + Vector3(0, 0, -14 + azar.randi_range(0, 1) * 28))
+		if p not in Juego.pistas:
+			continue
+		var g_: String = {"camaras": "grabadora", "cuerpo": "recoger"}.get(p, "quemar")
+		var sitio := c + Vector3(0, 0, -14 + azar.randi_range(0, 1) * 28)
+		var q := Punto.crear(texto, 2.4, {"camaras": 6.0, "cuerpo": 7.0}.get(p, 5.5), Color(1, .3, .2)).hacer(g_)
+		var atrezo: Node3D
+		if p == "camaras":
+			q.en_pared(g_, sitio + Vector3(-1.9, 0, 0), Vector3(1, 0, 0))
+			atrezo = cuadro(sitio + Vector3(-1.9, 0, 0), Vector3(1, 0, 0))
+		elif p == "cuerpo":
+			atrezo = Gesto.restos()
+			q.add_child(atrezo)
+			atrezo.position.y = altura(sitio)
+		poner_punto(q, sitio)
 		q.ilegal = true
 		for k in 2 + (1 if Juego.dia > 3 else 0):
 			var g := Npc.crear(self, "policia", q.position + Vector3(0, 0, 5 * signf(q.position.z - c.z)), 70 + k)
@@ -971,8 +979,15 @@ func _limpieza() -> void:
 			g.pausa_ruta = 2.0 + k
 			g.vigilar(13.0, 0.65, 0.9)
 		fijar_objetivo("Borra las pistas de anoche sin que te vean (o vete a casa)", q)
-		await q.usado
+		var hecho := [false]
+		q.usado.connect(func() -> void: hecho[0] = true)
+		while not hecho[0] and p in Juego.pistas:     # la policía puede encontrarla antes
+			if atrezo and p == "cuerpo":
+				atrezo.visible = jugador.gesto == null
+			await tick
 		q.queue_free()
+		if not hecho[0]:
+			continue
 		Juego.pistas.erase(p)
 		UI.aviso("Pista eliminada: " + Juego.CATEGORIAS[p])
 	limpiando = false

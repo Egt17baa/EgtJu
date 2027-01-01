@@ -24,6 +24,7 @@ void vertex(){
 		k *= s;
 	}
 	for (int i = 0; i < 4; i++) { vec2 d = abs(p - calvas[i].xy) - calvas[i].zw; k *= step(0.0, max(d.x, d.y)); }
+	k *= step(1.0, en_fosa(p, 1.5));
 	alto = UV.y;
 	float v = sin(TIME * (1.6 + viento * 2.5) + p.x * 0.8 + p.y * 0.5) * 0.5 + 0.5;
 	vec3 q = loc * k * (0.6 + 0.8 * r);

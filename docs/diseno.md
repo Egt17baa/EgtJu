@@ -71,6 +71,28 @@ Dos recursos para todas: el **aviso falso** desde una cabina, que aleja a los po
 
 Caminar (1,75 m/s) no hace ruido, trotar (3,6) se oye a 2,4 m y correr (6,6), a 6 m. La lluvia y el viento tapan los pasos.
 
+## Trabajos manuales
+
+`gesto.gd` anima cada trabajo con su herramienta: cinemática inversa en brazos y piernas, dedos que se cierran sobre el mango y efectos en el mundo.
+Un toque empieza, moverse interrumpe y mientras dura cualquiera puede verte.
+
+| Trabajo | Duración | Qué se ve |
+|---|---|---|
+| Enterrar en el pinar | 15 s | Cava con pala, empuja el cuerpo a la fosa, la tapa y la aplana |
+| Obra | 10 s | Lo mete en un encofrado y lo cubre de hormigón a paladas |
+| Puerto | 8 s | Lo ata a un saco de cemento y lo empuja al agua |
+| Cargar, maletero | 3 s | Se lo echa al hombro; la tapa del coche se abre y se cierra |
+| Cámaras y cuadros eléctricos | 4 a 6 s | Destornillador y disco fuera, o alicates, cables y chispas |
+| Puertas, celda, valla | 4 a 6 s | Palanca, destornillador o cizallas |
+| Pistas | 5 a 7 s | Quema la declaración con un mechero o recoge y friega los restos |
+
+Deshacerse de un cuerpo exige sacarlo del maletero. Si dejas la fosa a medias, el cuerpo se queda allí y puedes volver a terminar.
+
+## Choques
+
+Al chocar, los dos coches se reparten la velocidad: el otro sale empujado y gira, la chapa se hunde donde ha sido el golpe, saltan cristales y se apagan los faros rotos.
+Quien conduce se para con los intermitentes puestos y luego sigue. El daño resta velocidad a tu coche y, si es grave, echa humo.
+
 ## Clima
 
 Despejado, nublado, llovizna, lluvia, tormenta, niebla y ventoso, con cambios durante la partida.

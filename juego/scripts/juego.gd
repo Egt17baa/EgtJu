@@ -81,6 +81,7 @@ func nueva() -> void:
 	confianza = {}
 	soplos = []
 	habitos = {}
+	ultimo_barrio = ""
 	ir("dia")
 
 

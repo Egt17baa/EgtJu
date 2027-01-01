@@ -70,6 +70,10 @@ func _caza() -> void:
 			libres.append(i)
 	if Juego.dia > 1:
 		libres.shuffle()   # cada partida ofrece un orden distinto; la primera noche siempre es sencilla
+	var con := libres.filter(func(x: int) -> bool: return x in Juego.soplos)
+	if not con.is_empty():   # un soplo siempre llega a servir
+		libres.erase(con[0])
+		libres.push_front(con[0])
 	libres = libres.slice(0, 2)
 	var i: int = libres[await UI.elegir("¿Quién esta noche?", libres.map(_ficha))]
 	nombre = EXPEDIENTES[i][0]
@@ -113,7 +117,7 @@ func _desplegar(i: int) -> void:
 			var q := celda_libre(r[k])
 			r[k] = Vector3(q.x + .5, 0, q.y + .5) * CELDA
 	objetivo_npc = Npc.crear(self, "traje", r[0], 300 + i)
-	objetivo_npc.ruta = r
+	objetivo_npc.ruta = r.duplicate()
 	objetivo_npc.i_ruta = 1
 	objetivo_npc.vel = 1.25
 	objetivo_npc.pausa_ruta = 5.0
@@ -127,7 +131,7 @@ func _desplegar(i: int) -> void:
 	q.usado.connect(_matar.bind(q))
 	# policía: más agentes, con mejor vista, cada noche
 	var total := 4 + Juego.dia * 2 - (2 if i in Juego.soplos else 0)
-	_repetido()
+	var patron := _repetido()
 	for k in total:
 		var b := m if k < 1 + Juego.dia / 3 else Vector2i(clampi(m.x + azar.randi_range(-2, 2), 0, 8), clampi(m.y + azar.randi_range(-2, 2), 0, 8))
 		var n := patrulla(b, k * 3 + 2)
@@ -140,21 +144,21 @@ func _desplegar(i: int) -> void:
 		CamaraSeg.crear(self, centro(b) + Vector3(16.6, 0, -17.3).rotated(Vector3.UP, lado * PI / 2), lado * PI / 2 - PI / 4, (10.0 + Juego.dia * .5) * (0.55 if "inhibidor" in extra else 1.0))
 	if objetivo == null:
 		fijar_objetivo("Sigue a %s sin que te vean" % nombre, objetivo_npc)
-	UI.aviso("Lo encontrarás en " + barrio(objetivo_npc.global_position))
+	UI.aviso("Lo encontrarás en " + barrio(objetivo_npc.global_position) + "." + patron)
 
 
 ## La policía aprende: si repites sitio para los cuerpos, allí te espera gente.
-func _repetido() -> void:
+func _repetido() -> String:
 	var k := Juego.costumbre()
 	if k == "":
-		return
+		return ""
 	var c := centro({"puerto": PUERTO, "pinar": BOSQUE, "obra": OBRA}[k])
 	for i in 2:
 		var g := Npc.crear(self, "policia", c + Vector3(-9 + i * 18, 0, -19.5), 640 + i * 2)
 		g.ruta = [g.position, c + Vector3(9 - i * 18, 0, 19.5)] as Array[Vector3]
 		g.pausa_ruta = 4.0
 		g.vigilar(12.0 + Juego.dia * .5, .6, 1.0)
-	UI.aviso("Han visto el patrón: esta noche vigilan %s. Cambia de sitio." % {"puerto": "el puerto", "pinar": "el pinar", "obra": "la obra"}[k])
+	return " Han visto el patrón: esta noche vigilan %s. Cambia de sitio." % {"puerto": "el puerto", "pinar": "el pinar", "obra": "la obra"}[k]
 
 
 func _escolta(pos: Vector3, ruta: Array[Vector3], sem: int) -> Npc:
@@ -228,7 +232,7 @@ func _preparar_modo(m: Vector2i, r: Array[Vector3]) -> void:
 				if o.ruta.is_empty() and not o.is_in_group("mio") and o.global_position.distance_to(c + Vector3(23, 0, 3)) < 6.0:
 					o.queue_free()
 			var car := Coche.crear(self, c + Vector3(23, 0, 3), 0, 3)
-			var q := Punto.crear("Sabotear su coche", 3.4, 2.5, Color(1, .3, .2))
+			var q := Punto.crear("Sabotear su coche", 3.4, 5.0, Color(1, .3, .2)).hacer("llave", _costado.bind(car, -1.4))
 			q.ilegal = true
 			car.add_child(q)
 			fijar_objetivo("Sabotea su coche para que se quede solo", car)
@@ -273,10 +277,8 @@ func _obra_iluminada(c: Vector3) -> void:
 		var z := -10.0 + k * 10.0
 		_escolta(c + Vector3(-13, 0, z), [c + Vector3(-13, 0, z), c + Vector3(13, 0, z)] as Array[Vector3], 520 + k).pausa_ruta = 2.0 + k
 	var caja_luz := c + Vector3(-18.6, 0, 15)
-	var mod := Recursos.modelo("armario")
-	mod.position = caja_luz + Vector3(0, .07, 0)
-	add_child(mod)
-	var q := poner_punto(Punto.crear("Cortar la luz", 2.4, 3.0, Color(1, .8, .2)), caja_luz)
+	cuadro(caja_luz, Vector3(-1, 0, 0), true)
+	var q := poner_punto(Punto.crear("Cortar la luz", 2.4, 4.5, Color(1, .8, .2)).en_pared("cables", caja_luz, Vector3(-1, 0, 0)), caja_luz)
 	q.ilegal = true
 	fijar_objetivo("Corta la luz de la obra", q)
 	q.usado.connect(func() -> void:
@@ -340,6 +342,9 @@ func _al_volante(m: Vector2i) -> void:
 	objetivo_npc.quieto = true
 	objetivo_npc.visible = false
 	objetivo_npc.vigila = false
+	objetivo_npc.alerta = 0.0
+	objetivo_npc.investiga = Vector3.INF
+	objetivo_npc.puntos_busca.clear()
 	var r := calzada(m)
 	for o: Coche in trafico:
 		if o.global_position.distance_to(r[0]) < 12.0:
@@ -385,7 +390,7 @@ func _al_volante(m: Vector2i) -> void:
 ## El imitador acecha a una mujer: hay que alcanzarlo antes de que la alcance.
 func _tras_ella(r: Array[Vector3]) -> void:
 	var ella := Npc.crear(self, "civil", r[1], 1)
-	ella.ruta = r
+	ella.ruta = r.duplicate()
 	ella.i_ruta = 2
 	ella.vel = 1.25
 	objetivo_npc.ruta.clear()
@@ -407,11 +412,16 @@ func _tras_ella(r: Array[Vector3]) -> void:
 		sigue = not objetivo_npc.huye and ella.global_position.distance_to(objetivo_npc.global_position) > 1.7
 	if terminado:
 		return
+	if objetivo_npc.huye:      # te ha visto a ti: ella sigue su camino
+		objetivo_npc.seguir_a = null
+		fijar_objetivo("Alcanza a %s" % nombre, objetivo_npc)
+		return
 	ella.gritar("susto", true)
 	ella.huye = true
 	objetivo_npc.seguir_a = null
-	objetivo_npc.ruta = r
+	objetivo_npc.ruta = r.duplicate()
 	objetivo_npc.vel = 1.9
+	fijar_objetivo("Alcanza a %s" % nombre, objetivo_npc)
 	dar_alarma(ella.global_position, 80.0, 5)
 	UI.aviso("Ella ha gritado y se ha soltado. La policía viene hacia aquí.", true)
 
@@ -419,7 +429,7 @@ func _tras_ella(r: Array[Vector3]) -> void:
 ## Dos hombres iguales. Uno es policía.
 func _doble(m: Vector2i, r: Array[Vector3], i: int) -> void:
 	var d := Npc.crear(self, "traje", r[2], 300 + i)
-	d.ruta = r
+	d.ruta = r.duplicate()
 	d.i_ruta = 3
 	d.vel = objetivo_npc.vel
 	d.pausa_ruta = objetivo_npc.pausa_ruta
@@ -433,6 +443,7 @@ func _doble(m: Vector2i, r: Array[Vector3], i: int) -> void:
 		q.queue_free()
 		UI.aviso("¡Era el señuelo! Toda la calle era una trampa.", true)
 		dar_alarma(d.global_position, 120.0, 8)
+		fijar_objetivo("El otro era %s" % nombre, objetivo_npc)
 		alertado(d))
 	fijar_objetivo("Hay dos iguales: descubre cuál es %s" % nombre, objetivo_npc if UI.automatico else centro(m))
 	var t := 6.0
@@ -476,7 +487,7 @@ func _agenda(c: Vector3) -> void:
 			o.queue_free()
 	var car := Coche.crear(self, c + Vector3(-23, 0, 4), PI, 0)
 	_escolta(c + Vector3(-19.6, 0, -6), [c + Vector3(-19.6, 0, -6), c + Vector3(-19.6, 0, 14)] as Array[Vector3], 560).pausa_ruta = 4.5
-	var q := Punto.crear("Forzar la guantera", 3.2, 3.0, Color(1, .3, .2))
+	var q := Punto.crear("Forzar la puerta y la guantera", 3.2, 4.5, Color(1, .3, .2)).hacer("palanca", _costado.bind(car, .15))
 	q.ilegal = true
 	car.add_child(q)
 	fijar_objetivo("Roba la agenda del coche vigilado", car)
@@ -554,7 +565,7 @@ func _cabina(p: Vector3, texto: String) -> Punto:
 	mod.rotation.y = PI / 2 if absf(fposmod(p.x + PASO / 2, PASO) - PASO / 2) > 18.0 else 0.0
 	add_child(mod)
 	obstaculo(p, 1.0, 1.0, 2.4, false, 0.0)
-	var q := poner_punto(Punto.crear(texto, 2.4, 1.5, Color(.4, .8, 1)), p)
+	var q := poner_punto(Punto.crear(texto, 2.4, 3.0, Color(.4, .8, 1)).hacer("llamar"), p)
 	return q
 
 
@@ -585,7 +596,9 @@ func _sala_de_pruebas() -> void:
 	if Juego.total_pruebas() < 15:
 		return
 	var p := centro(COMISARIA) + Vector3(-6, 0, 11.2)
-	var q := poner_punto(Punto.crear("Forzar la sala de pruebas", 2.4, 5.0, Color(1, .3, .2)), p)
+	var muro_z := centro(COMISARIA).z + 9.0
+	caja(Vector3(p.x, 1.12, muro_z + .03), Vector3(1.0, 2.1, .06), Recursos.color(Color(.17, .19, .2), .45))
+	var q := poner_punto(Punto.crear("Forzar la sala de pruebas", 2.4, 6.0, Color(1, .3, .2)).en_pared("palanca", Vector3(p.x + .42, 0, muro_z + .06), Vector3(0, 0, 1)), p)
 	q.ilegal = true
 	for k in 2:
 		var g := Npc.crear(self, "policia", p + Vector3(-9 + k * 20, 0, 4), 601 + k)
@@ -627,10 +640,11 @@ func _matar(q: Punto) -> void:
 		UI.aviso("¡Te han visto! Huyen para llamar a la policía. Haz que cuelguen.", true)
 	else:
 		UI.aviso("Nadie ha visto nada.")
-	var c := Punto.crear("Cargar el cuerpo", 2.2, 1.2, Color.TRANSPARENT)
+	var c := Punto.crear("Cargar el cuerpo", 2.2, 2.8, Color.TRANSPARENT)
+	c.hacer("cargar", _junto_al_cuerpo)
 	c.ilegal = true
 	objetivo_npc.add_child(c)
-	c.condicion = func() -> bool: return jugador.carga == null
+	c.condicion = func() -> bool: return jugador.carga == null and objetivo_npc.get_parent() == self
 	c.usado.connect(func() -> void:
 		jugador.coger(objetivo_npc)
 		_ir_a_verter())
@@ -642,10 +656,10 @@ func _matar(q: Punto) -> void:
 
 
 func _ir_a_verter() -> void:
-	for s in ([] if not vertederos.is_empty() else [[PUERTO, Vector3(0, 0, 0), "Hundirlo en el puerto", "puerto"], [BOSQUE, Vector3(0, 0, 0), "Enterrarlo en el pinar", "pinar"], [OBRA, Vector3(0, 0, 0), "Ocultarlo en la obra", "obra"]]):
-		var q := poner_punto(Punto.crear(s[2], 6.0, 2.5), centro(s[0]) + s[1])
+	for s in ([] if not vertederos.is_empty() else [[Vector3(MUELLE - .72, 0, centro(PUERTO).z), Vector3(-1, 0, 0), "Hundirlo en el puerto", "puerto", "lastre", 8.0], [centro(BOSQUE) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Enterrarlo en el pinar", "pinar", "enterrar", 15.4], [centro(OBRA) + Vector3(0, 0, 1), Vector3(0, 0, 1), "Taparlo con hormigón", "obra", "hormigon", 9.8]]):
+		var q := poner_punto(Punto.crear(s[2], 3.2, s[5]).hacer(s[4], func() -> Array: return [s[0], s[1], true]), s[0])
 		q.ilegal = true
-		q.en_coche = true
+		q.prioridad = 2
 		q.condicion = _tiene_cuerpo.bind(q)
 		q.usado.connect(_verter.bind(s[3]))
 		vertederos.append(q)
@@ -653,7 +667,7 @@ func _ir_a_verter() -> void:
 	for q in vertederos:
 		if q.global_position.distance_to(jugador.global_position) < cerca.global_position.distance_to(jugador.global_position):
 			cerca = q
-	fijar_objetivo("Mételo en un maletero y deshazte de él", cerca)
+	fijar_objetivo("Mételo en un maletero y llévalo al pinar, a la obra o al puerto", cerca)
 
 
 func cuerpo_soltado() -> void:
@@ -663,12 +677,30 @@ func cuerpo_soltado() -> void:
 func _tiene_cuerpo(q: Punto) -> bool:
 	if resuelto:
 		return false
-	if jugador.carga or (jugador.coche and jugador.coche.cuerpo):
+	if jugador.carga:
 		return true
-	for c: Coche in get_tree().get_nodes_in_group("coches"):
-		if c.cuerpo and c.global_position.distance_to(q.global_position) < 24.0:
-			return true
-	return false
+	var n: Npc = q.get_meta("cuerpo", null)     # quedó a medias aquí mismo
+	return n != null and is_instance_valid(n) and n.get_parent() == self and n.global_position.distance_to(q.global_position) < 4.0
+
+
+## Lado del coche más cercano, a la altura [param z] de su largo.
+func _costado(car: Coche, z: float) -> Array:
+	var l := signf(car.to_local(jugador.global_position).x)
+	if l == 0.0:
+		l = 1.0
+	return [car.global_transform * Vector3(.92 * l, 0, z), car.global_basis.x * l]
+
+
+func _junto_al_cuerpo() -> Array:
+	var f := objetivo_npc.figura.global_transform
+	var cadera := f * Vector3(0, .93, 0)
+	var eje := f.basis.y
+	var lado := Vector3(-eje.z, 0, eje.x).normalized()
+	if lado.length() < .5:
+		return [cadera, Vector3.ZERO]
+	if lado.dot(jugador.global_position - cadera) < 0.0:
+		lado = -lado
+	return [cadera, lado]
 
 
 func _verter(donde: String) -> void:
@@ -681,7 +713,7 @@ func _verter(donde: String) -> void:
 	for q in vertederos:
 		q.queue_free()
 	vertederos.clear()
-	Sonido.tocar("golpe", -6.0, 0.7)
+	cerrar_fosa()
 	if "limpieza" not in extra and azar.randf() < 0.3 + Juego.dia * 0.05:
 		Juego.agregar_pista("cuerpo")
 		UI.aviso("Has dejado restos por el camino.", true)
@@ -754,6 +786,8 @@ func alertado(n: Npc) -> void:
 		if not n.huye:
 			n.huye = true
 			n.vel_carrera = 4.6
+			if modo == "senuelo":
+				fijar_objetivo("Alcanza a %s" % nombre, n)
 			UI.aviso("Te ha visto y huye. Alcánzalo antes de que dé la alarma.", true)
 			for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
 				if v != n and v.global_position.distance_to(n.global_position) < 45.0:

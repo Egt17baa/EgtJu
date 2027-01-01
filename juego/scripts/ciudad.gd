@@ -55,6 +55,54 @@ func altura(p: Vector3) -> float:
 	return 0.07 if maxf(x, z) < 22.0 else 0.0
 
 
+const MUELLE := MEDIO - .15         ## Línea del bordillo que da al agua, al este de la ciudad.
+
+
+## Zanja de cimentación con su encofrado, sacos y montón de áridos.
+func _encofrado(c: Vector3) -> void:
+	var tabla := Recursos.color(Color(.42, .29, .16), .9)
+	for l: float in [-1.0, 1.0]:
+		caja(c + Vector3(l * .5, .2, 0), Vector3(.04, .40, 1.90), tabla)
+		caja(c + Vector3(0, .2, l * .93), Vector3(1.0, .40, .04), tabla)
+		for k: float in [-.7, 0.0, .7]:
+			caja(c + Vector3(l * .55, .16, k), Vector3(.05, .5, .06), tabla)
+	caja(c + Vector3(0, .01, 0), Vector3(.98, .02, 1.84), Recursos.color(Color(.09, .085, .08), .95))
+	mueble(c, Vector3(1.0, .5, 1.7))
+	for k: Array in [[-1.75, .0, -.55, .4], [-1.8, .0, .15, 1.9], [-1.72, .17, -.2, .9]]:
+		var s := Recursos.modelo("cemento")
+		s.position = c + Vector3(k[0], k[1], k[2])
+		s.rotation.y = k[3]
+		add_child(s)
+
+
+func _darsena() -> void:
+	var agua := ShaderMaterial.new()
+	agua.shader = Clima.sombreador("agua")
+	agua.set_shader_parameter("ruido", load("res://texturas/ruido.png"))
+	var m := MeshInstance3D.new()
+	var p := PlaneMesh.new()
+	p.size = Vector2(260, MEDIO * 2 + 500)
+	p.material = agua
+	m.mesh = p
+	m.position = Vector3(MUELLE + 130.2, .025, 0)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	caja(Vector3(MUELLE, .085, 0), Vector3(.5, .17, MEDIO * 2), Recursos.tex(Color(.36, .355, .34), "revoco", 2.0))
+	var noray := Node3D.new()
+	add_child(noray)
+	for k in 9:
+		for d: Array in [[.13, .15, .34, .17], [.21, .21, .07, .37]]:
+			var c := MeshInstance3D.new()
+			var q := CylinderMesh.new()
+			q.top_radius = d[0]
+			q.bottom_radius = d[1]
+			q.height = d[2]
+			q.material = Recursos.color(Color(.05, .05, .055), .45)
+			c.mesh = q
+			c.position = Vector3(MUELLE, .17 + d[3] - .0, centro(PUERTO).z - 22 + k * 5.5)
+			noray.add_child(c)
+
+
 ## [param tiempo]: estado inicial del clima; vacío, al azar.
 func construir(de_noche: bool, tiempo := "") -> void:
 	ambientar(de_noche, 0.005 if de_noche else 0.0009)
@@ -66,6 +114,8 @@ func construir(de_noche: bool, tiempo := "") -> void:
 	var losa_lisa := Recursos.suelo("losa", Color(.38, .365, .34), {"charcos": .85})
 	var cesped := Recursos.suelo("hierba", Color(.095, .15, .042), {"girar": 1.0, "roto": .25, "charcos": .6, "contraste": 1.7, "brillo_mojado": 0.0}, "tierra")
 	caja(Vector3(0, -.25, 0), Vector3(MEDIO * 2 + 500, .5, MEDIO * 2 + 500), asfalto).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	suelos = [asfalto, cesped]
+	_darsena()
 	var ed := {}
 	var arboles: Array[Transform3D] = []
 	var postes: Array[Transform3D] = []
@@ -149,6 +199,7 @@ func construir(de_noche: bool, tiempo := "") -> void:
 					add_child(m)
 					obstaculo(q, 2.5, 6.2, 2.6)
 			elif b == OBRA:
+				_encofrado(c + Vector3(0, .07, -.28))
 				for k in 26:
 					var q := c + Vector3(azar.randi_range(-7, 7) * 2 + 1, 0, azar.randi_range(-7, 7) * 2 + 1)
 					if q.distance_to(c) > 6.0 and libre(q):

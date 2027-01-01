@@ -6,6 +6,18 @@ global uniform float mojado;     // 0 seco, 1 empapado
 global uniform float lluvia;     // lo que cae ahora
 global uniform float viento;     // 0 calma, 1 temporal
 
+global uniform vec4 fosa;        // hueco que se está cavando: centro x, z y medios lados
+global uniform float fosa_giro;
+
+// Menos de 1 dentro del hueco; [param margen] lo agranda.
+float en_fosa(vec2 xz, float margen){
+	vec2 d = xz - fosa.xy;
+	float c = cos(fosa_giro); float s = sin(fosa_giro);
+	d = abs(vec2(c * d.x - s * d.y, s * d.x + c * d.y)) / (fosa.zw * margen);
+	d *= d; d *= d;
+	return d.x + d.y;
+}
+
 float azar12(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
 // Pendiente que dejan las gotas en el agua quieta: anillos que se abren y mueren.

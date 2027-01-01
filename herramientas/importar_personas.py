@@ -37,6 +37,8 @@ CLIPS = {"quieto": "m_idle_neutral_01", "quieto2": "m_idle_neutral_02", "quieta"
          "correr_rapido": "m_run_fast_01", "agachado": "m_crouch_idle", "trabajar": "m_crouch_gestic", "telefono": "m_cell_phone_talk_01"}
 B = "Bip01 "
 HUESOS = [B + h for h in ["Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head"] + [f"{l} {h}" for l in "LR" for h in ("Clavicle", "UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot", "Toe0")]]
+CON_DEDOS = ("heroe", "asesino", "preso", "granjero")   # cierran la mano: los cuatro dedos van juntos en dos falanges
+DEDOS = [B + f"{l} {h}" for l in "LR" for h in ("Finger2", "Finger21")]
 GIRO = Matrix.Rotation(math.pi, 4, "Z")   # Rocketbox mira a -Y; el juego espera +Y
 
 
@@ -69,7 +71,9 @@ def persona(nombre, dedos):
     bpy.context.view_layer.objects.active = malla; malla.select_set(True)
     for m in list(malla.modifiers):
         if m.type == "ARMATURE": bpy.ops.object.modifier_apply(modifier=m.name)
-    for b in a.pose.bones: b.rotation_quaternion = (1, 0, 0, 0)
+    bpy.ops.object.select_all(action="DESELECT"); bpy.context.view_layer.objects.active = a; a.select_set(True)
+    bpy.ops.object.mode_set(mode="POSE"); bpy.ops.pose.armature_apply(); bpy.ops.object.mode_set(mode="OBJECT"); bpy.context.view_layer.objects.active = malla
+    guardar = HUESOS + (DEDOS if nombre in CON_DEDOS else [])
     if nombre == "preso":   # fuera el casco
         import bmesh
         k = [i for i, x in enumerate(malla.data.materials) if "helmet" in x.name]; b = bmesh.new(); b.from_mesh(malla.data)
@@ -78,13 +82,15 @@ def persona(nombre, dedos):
     destino = {}
     for b in a.data.bones:
         p = b
-        while p and p.name not in HUESOS: p = p.parent
+        d = b.name.rsplit("Finger", 1)
+        if nombre in CON_DEDOS and len(d) == 2 and d[1][0] in "1234": p = a.data.bones[d[0] + ("Finger2" if len(d[1]) == 1 else "Finger21")]
+        while p and p.name not in guardar: p = p.parent
         destino[b.name] = p.name if p else HUESOS[0]
     me = malla.data; nombres = [g.name for g in malla.vertex_groups]; pesos = [{} for _ in me.vertices]
     for v in me.vertices:
         for g in v.groups:
             d = destino.get(nombres[g.group], HUESOS[0]); pesos[v.index][d] = pesos[v.index].get(d, 0) + g.weight
-    malla.vertex_groups.clear(); gr = {h: malla.vertex_groups.new(name=h) for h in HUESOS}
+    malla.vertex_groups.clear(); gr = {h: malla.vertex_groups.new(name=h) for h in guardar}
     for i, w in enumerate(pesos):
         t = sum(w.values()) or 1
         for h, x in sorted(w.items(), key=lambda q: -q[1])[:4]: gr[h].add([i], x / t, "REPLACE")
@@ -97,7 +103,7 @@ def persona(nombre, dedos):
     bpy.context.view_layer.objects.active = a
     bpy.ops.object.mode_set(mode="EDIT")
     for b in list(a.data.edit_bones):
-        if b.name not in HUESOS: a.data.edit_bones.remove(b)
+        if b.name not in guardar: a.data.edit_bones.remove(b)
     bpy.ops.object.mode_set(mode="OBJECT")
     malla.parent = a; m = malla.modifiers.new("e", "ARMATURE"); m.object = a
     for o in list(bpy.data.objects):

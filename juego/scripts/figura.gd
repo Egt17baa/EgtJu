@@ -25,8 +25,8 @@ var h := {}                      ## Hueso -> índice.
 var mujer := false
 var t := 0.0
 var agachado := 0.0
-var cargando := false
-var trabajando := false
+var cargando := false              ## Lleva un cuerpo al hombro.
+var gesto: Gesto                   ## Trabajo manual en curso: manda sobre brazos, espalda y piernas.
 var telefono := false
 var paraguas := false:
 	set(v):
@@ -132,6 +132,109 @@ func tumbar() -> void:
 	_girar("R Calf", X, -.6)
 
 
+## Cuerpo sin vida: [param w] va de 0 (tendido) a 1 (doblado sobre un hombro); hasta 2, encogido con las rodillas al pecho.
+func inerte(w: float) -> void:
+	var e := maxf(w - 1.0, 0.0)
+	w = minf(w, 1.0)
+	sombra.visible = false
+	rotation = Vector3.ZERO
+	position = Vector3.ZERO
+	anim.stop()
+	anim.play("quieto", 0.0)
+	anim.seek(0.0, true)
+	_girar("Spine1", X, -.62 * w)
+	_girar("Spine2", X, -.55 * w)
+	_girar("Neck", X, -.35 * w)
+	_girar("L UpperArm", Vector3.BACK, .7 * (1.0 - w))
+	_girar("R UpperArm", Vector3.BACK, -.35 * (1.0 - w))
+	for l: String in ["L", "R"]:
+		_girar(l + " UpperArm", X, 1.75 * w)
+		_girar(l + " Forearm", X, .25 * w)
+	_girar("L Thigh", X, 1.15 * w + .5 * e)
+	_girar("R Thigh", X, .35 + .85 * w + .45 * e)
+	_girar("L Calf", X, -.30 * w - 1.7 * e)
+	_girar("R Calf", X, -.6 + .35 * w - 1.6 * e)
+
+
+func _global(hueso: String) -> Transform3D:
+	return esq.get_bone_global_pose(h[hueso])
+
+
+## Aplica un giro expresado en el espacio de la figura.
+func _llevar(i: int, q: Quaternion) -> void:
+	var padre := esq.get_bone_global_pose(esq.get_bone_parent(i)).basis.get_rotation_quaternion()
+	esq.set_bone_pose_rotation(i, (padre.inverse() * q * padre * esq.get_bone_pose_rotation(i)).normalized())
+
+
+func _entre(a: Vector3, b: Vector3) -> Quaternion:
+	a = a.normalized()
+	b = b.normalized()
+	var e := a.cross(b)
+	if e.length_squared() < 1e-9:
+		return Quaternion.IDENTITY
+	return Quaternion(e.normalized(), a.angle_to(b))
+
+
+## Cinemática inversa de dos huesos: lleva el extremo a [param meta] doblando hacia [param polo].
+func extremidad(a: String, b: String, c: String, meta: Vector3, polo: Vector3) -> void:
+	var s := _global(a).origin
+	var e := _global(b).origin
+	var w := _global(c).origin
+	var l1 := s.distance_to(e)
+	var l2 := e.distance_to(w)
+	var d := clampf(s.distance_to(meta), .08, (l1 + l2) * .998)
+	var u := (meta - s).normalized()
+	var p := (polo - u * polo.dot(u)).normalized()
+	var co := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
+	var codo := s + u * l1 * co + p * l1 * sqrt(1.0 - co * co)
+	_llevar(h[a], _entre(e - s, codo - s))
+	e = _global(b).origin
+	_llevar(h[b], _entre(_global(c).origin - e, s + u * d - e))
+
+
+## Lleva la palma a [param pos]. Si agarra una barra, [param eje] es hacia dónde apunta el pulgar; si empuja, [param palma] es hacia dónde mira la mano.
+func mano(l: String, pos: Vector3, eje: Vector3, palma: Vector3, puno: float, codo: Vector3) -> void:
+	var s := _global(l + " UpperArm").origin
+	var ant := pos - (s + codo.normalized() * .28)      # dirección aproximada del antebrazo
+	var base: Basis
+	if eje != Vector3.ZERO:
+		var z := eje.normalized() * (1.0 if l == "R" else -1.0)
+		var x := (ant - z * ant.dot(z)).normalized()
+		base = Basis(x, z.cross(x), z)
+	else:
+		var y := (palma if palma != Vector3.ZERO else Vector3.DOWN).normalized()
+		var x := (ant - y * ant.dot(y)).normalized()
+		base = Basis(x, y, x.cross(y))
+	extremidad(l + " UpperArm", l + " Forearm", l + " Hand", pos - base * Vector3(.088, .038, 0), codo)
+	var i: int = h[l + " Hand"]
+	var q := base.get_rotation_quaternion()
+	_llevar(i, q * _global(l + " Hand").basis.get_rotation_quaternion().inverse())
+	if h.has(l + " Finger2"):
+		_llevar(h[l + " Finger2"], Quaternion(base.z, puno * 1.05))
+		_llevar(h[l + " Finger21"], Quaternion(base.z, puno * 1.15))
+
+
+func pie(l: String, pos: Vector3, punta: float, giro := 0.0) -> void:
+	extremidad(l + " Thigh", l + " Calf", l + " Foot", pos, Vector3(-.12 if l == "L" else .12, .25, -1.0))
+	var i: int = h[l + " Foot"]
+	var q := Quaternion(Vector3.UP, giro) * Quaternion(X, punta) * esq.get_bone_global_rest(i).basis.get_rotation_quaternion()
+	_llevar(i, q * _global(l + " Foot").basis.get_rotation_quaternion().inverse())
+
+
+## Copia y mezcla de la postura, para entrar y salir de un gesto sin saltos.
+func postura() -> Array:
+	var r := [esq.get_bone_pose_position(h["Pelvis"])]
+	for i in esq.get_bone_count():
+		r.append(esq.get_bone_pose_rotation(i))
+	return r
+
+
+func mezclar(antes: Array, w: float) -> void:
+	esq.set_bone_pose_position(h["Pelvis"], antes[0].lerp(esq.get_bone_pose_position(h["Pelvis"]), w))
+	for i in esq.get_bone_count():
+		esq.set_bone_pose_rotation(i, (antes[i + 1] as Quaternion).slerp(esq.get_bone_pose_rotation(i), w))
+
+
 func animar(dt: float, vel: float) -> void:
 	if modelo == null:
 		return
@@ -177,12 +280,17 @@ func animar(dt: float, vel: float) -> void:
 	if absf(_mirada) > .02:
 		_girar("Neck", Vector3.UP, _mirada * .4)
 		_girar("Head", Vector3.UP, _mirada * .6)
-	_brazos = move_toward(_brazos, 1.0 if cargando or trabajando else 0.0, dt * 5.0)
-	if _brazos > 0.01:
-		for l: String in ["L", "R"]:
-			var v := sin(t * 9.0 + (PI if l == "L" else 0.0)) * .22 if trabajando else 0.0
-			_girar(l + " UpperArm", X, _brazos * ((1.15 if cargando else .75) + v))
-			_girar(l + " Forearm", X, _brazos * .55)
+	for l: String in ["L", "R"]:       # los dedos no van en las animaciones: vuelven a su sitio
+		if h.has(l + " Finger2"):
+			esq.reset_bone_pose(h[l + " Finger2"])
+			esq.reset_bone_pose(h[l + " Finger21"])
+	_brazos = move_toward(_brazos, 1.0 if cargando else 0.0, dt * 5.0)
+	if _brazos > 0.01 and gesto == null:
+		var antes := postura()
+		_girar("Spine1", X, -.10)
+		_girar("Spine1", Vector3.BACK, .07)
+		mano("R", Vector3(.16, 1.14, -.33), Vector3.ZERO, Vector3(.1, 0, 1), .25, Vector3(.7, -1, -.1))
+		mezclar(antes, _brazos)
 	_brazo = move_toward(_brazo, 1.0 if telefono or paraguas else 0.0, dt * 4.0)
 	if _brazo > 0.01:
 		_girar("R UpperArm", X, _brazo * (.55 if paraguas else .75))
@@ -201,6 +309,8 @@ func animar(dt: float, vel: float) -> void:
 		_movil = g
 	if _movil:
 		_movil.visible = telefono
+	if gesto:
+		gesto.posar()
 
 
 ## Paraguas de ocho varillas, abierto sobre la cabeza y algo inclinado.

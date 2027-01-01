@@ -14,6 +14,7 @@ const NIVELES := {
 	"granja": preload("res://scripts/granja.gd"),
 }
 var nivel: Node3D
+var _pedidos := 0
 
 
 func _ready() -> void:
@@ -22,10 +23,16 @@ func _ready() -> void:
 
 
 func _cambiar(fase: String) -> void:
+	_pedidos += 1
+	var yo := _pedidos
 	await UI.fundir(1.0)
+	if yo != _pedidos:      # han pedido otra fase mientras se fundía: solo vale la última
+		return
 	if nivel:
-		nivel.queue_free()
-		await nivel.tree_exited
+		var viejo := nivel
+		nivel = null
+		viejo.queue_free()
+		await viejo.tree_exited
 	UI.limpiar()
 	Juego.bloqueado = false
 	nivel = NIVELES[fase].new()

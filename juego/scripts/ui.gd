@@ -368,6 +368,11 @@ func poner_calidad(q: int) -> void:
 	get_window().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X if es_tactil else Viewport.MSAA_4X, Viewport.MSAA_4X][q]
 
 
+var _bajadas := 0
+var _fps_antes := 999.0
+var _tope_cpu := false
+
+
 ## En el móvil baja la resolución 3D si no llega a los FPS elegidos y la recupera poco a poco.
 func _ajustar_escala(dt: float) -> void:
 	_medida += dt
@@ -378,9 +383,17 @@ func _ajustar_escala(dt: float) -> void:
 	_medida = 0.0
 	_fotogramas = 0
 	var hz := DisplayServer.screen_get_refresh_rate()
-	var meta := minf(Engine.max_fps, hz if hz > 30.0 else 60.0)
+	var meta := minf(Engine.max_fps, hz if hz > 30.0 else 60.0) if not _tope_cpu else 60.0
 	var e := get_window().scaling_3d_scale
 	if fps < meta * .85 and e > .5:
+		# si dos bajadas no dan más fotogramas, el límite no es la resolución: se recupera y se apunta a 60
+		_bajadas = _bajadas + 1 if fps < _fps_antes * 1.05 else 0
+		_fps_antes = fps
+		if _bajadas >= 2 and meta > 60.0:
+			_tope_cpu = true
+			_bajadas = 0
+			get_window().scaling_3d_scale = escala_tope
+			return
 		get_window().scaling_3d_scale = maxf(.5, e - (.12 if fps < meta * .67 else .06))
 		_espera_subir = 20.0
 	elif fps > meta * .95 and e < escala_tope:
@@ -466,7 +479,9 @@ func _process(dt: float) -> void:
 	var q := j.objetivo_accion
 	var hint := ""
 	if q:
-		hint = q.texto if es_tactil else ("[E] " + ("Mantén: " if q.duracion > 0.0 else "") + q.texto)
+		hint = q.texto if es_tactil else "[E] " + q.texto
+		if j.trabajo:
+			hint = q.texto + ("  ·  mueve el joystick para dejarlo" if es_tactil else "  ·  muévete para dejarlo") if q.duracion >= 2.0 else ""
 	if j.carga and hint == "":
 		hint = "SIGILO: soltar el cuerpo" if es_tactil else "[C] Soltar el cuerpo"
 	var c := j.coche_cercano() if j.coche == null and j.carga == null else null

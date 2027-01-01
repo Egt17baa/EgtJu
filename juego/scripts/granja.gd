@@ -53,7 +53,7 @@ func _vida() -> void:
 	for k in 6:
 		sitios.append(Vector3(-6 + k * 2.4, 0, -5 - (k % 3) * 3.5))
 	for k in 6:
-		var q := poner_punto(Punto.crear("Plantar", 1.9, 1.5, Color(.5, 1, .4)), sitios[k])
+		var q := poner_punto(Punto.crear("Plantar", 1.9, 3.4, Color(.5, 1, .4)).hacer("plantar"), sitios[k])
 		fijar_objetivo("Planta las patatas (%d/6)" % (k + 1), q)
 		await q.usado
 		q.queue_free()
@@ -69,7 +69,7 @@ func _vida() -> void:
 		n.scale = Vector3.ONE * 1.15
 	UI.fundir(0.0, 1.2)
 	for k in 6:
-		var q := poner_punto(Punto.crear("Cosechar", 1.9, 1.2, Color(.5, 1, .4)), sitios[k])
+		var q := poner_punto(Punto.crear("Cosechar", 1.9, 2.2, Color(.5, 1, .4)).hacer("cosechar"), sitios[k])
 		fijar_objetivo("Recoge la cosecha (%d/6)" % (k + 1), q)
 		await q.usado
 		q.queue_free()

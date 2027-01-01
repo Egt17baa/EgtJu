@@ -119,6 +119,7 @@ func frente() -> Vector3:
 func morir() -> void:
 	muerto = true
 	persigue = false
+	figura.visible = true
 	aviso.text = ""
 	if cono:
 		cono.queue_free()

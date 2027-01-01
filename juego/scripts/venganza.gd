@@ -23,7 +23,8 @@ func _historia() -> void:
 		await UI.conversar([["Radio", "...fugado esta madrugada. Exagente de policía. Armado y extremadamente peligroso. No se acerquen."], ["Tú", "(Necesito un coche, dinero y ropa. En ese orden. Las tiendas de la ciudad no me van a echar de menos nada.)"]])
 	for k in 4:
 		var b := manzana_a(jugador.global_position, 1 + k, 3 + k)
-		var q := poner_punto(Punto.crear("Robar en la tienda", 2.4, 2.5, Color(.3, .8, 1)), centro(b) + Vector3(0, 0, -17.6))
+		var t := centro(b) + Vector3(5.5, 0, -17.0)
+		var q := poner_punto(Punto.crear("Robar en la tienda", 2.4, 4.0, Color(.3, .8, 1)).en_pared("palanca", t, Vector3(0, 0, -1)), t + Vector3(0, 0, -.7))
 		q.ilegal = true
 		q.usado.connect(func() -> void:
 			q.queue_free()

@@ -196,32 +196,32 @@ func _fuga() -> void:
 		await UI.conversar([
 			["", "Módulo de alta seguridad. Dicen que nadie ha salido de aquí andando."],
 			["Tú", "(%s)" % ("Cuatro nombres. No pienso morirme antes que ellos." if Juego.ruta == "malo" else "No quiero vengarme de nadie. Solo quiero que se callen las voces. Y aquí dentro gritan.")]])
-		var c := poner_punto(Punto.crear("Forzar la cerradura de la celda", 2.2, 4.0), Vector3(-32.6, 0, 24.5))
+		var c := poner_punto(Punto.crear("Forzar la cerradura de la celda", 2.2, 4.5).en_pared("ganzua", Vector3(-32.5, 0, 24.5), Vector3(-1, 0, 0)), Vector3(-32.6, 0, 24.5))
 		c.ilegal = true
 		_verja_celda()
 		fijar_objetivo("Fuerza la cerradura cuando no miren", c)
 		await c.usado
 		c.queue_free()
 		_abrir_celda()
-		var k := poner_punto(Punto.crear("Robar la tarjeta", 2.0, 1.5), Vector3(-31, 0, -29.4))
+		var k := poner_punto(Punto.crear("Robar la tarjeta", 2.0, 1.8).en_pared("coger", Vector3(-31, 0, -30.3), Vector3(0, 0, 1)), Vector3(-31, 0, -29.4))
 		k.ilegal = true
 		fijar_objetivo("Roba la tarjeta de la caseta de guardia", k)
 		await k.usado
 		k.queue_free()
 		UI.aviso("Tienes la tarjeta.")
-		var p := poner_punto(Punto.crear("Abrir con la tarjeta", 2.4, 1.0), Vector3(-22.3, 0, 0))
+		var p := poner_punto(Punto.crear("Abrir con la tarjeta", 2.4, 1.6).en_pared("tarjeta", Vector3(-21.25, 0, 0), Vector3(-1, 0, 0)), Vector3(-22.3, 0, 0))
 		fijar_objetivo("Llega a la puerta del taller", p)
 		await p.usado
 		p.queue_free()
 		_avanzar(1)
 	if zona == 1:
 		_abrir(-21)
-		var a := poner_punto(Punto.crear("Coger las cizallas", 2.0, 1.5), Vector3(1, 0, -31))
+		var a := poner_punto(Punto.crear("Coger las cizallas", 2.0, 1.8).hacer("coger"), Vector3(1, 0, -31))
 		a.ilegal = true
 		fijar_objetivo("Busca unas cizallas en el taller", a)
 		await a.usado
 		a.queue_free()
-		var p := poner_punto(Punto.crear("Forzar la puerta del patio", 2.4, 4.0), Vector3(3.7, 0, 27))
+		var p := poner_punto(Punto.crear("Forzar la puerta del patio", 2.4, 5.0).en_pared("palanca", Vector3(4.75, 0, 27), Vector3(-1, 0, 0)), Vector3(3.7, 0, 27))
 		p.ilegal = true
 		fijar_objetivo("Fuerza la puerta del patio", p)
 		await p.usado
@@ -229,13 +229,14 @@ func _fuga() -> void:
 		_avanzar(2)
 	_abrir(5)
 	jugador.global_position.x = maxf(jugador.global_position.x, 7.0)
-	var e := poner_punto(Punto.crear("Cortar la corriente de la valla", 2.4, 4.0), Vector3(12, 0, -30))
+	cuadro(Vector3(12, 0, -30.6), Vector3(0, 0, 1), true)
+	var e := poner_punto(Punto.crear("Cortar la corriente de la valla", 2.4, 5.0).en_pared("cables", Vector3(12, 0, -30.6), Vector3(0, 0, 1)), Vector3(12, 0, -30))
 	e.ilegal = true
 	fijar_objetivo("Corta la corriente de la valla", e)
 	await e.usado
 	e.queue_free()
 	UI.aviso("La valla está muerta. Corre.")
-	var v := poner_punto(Punto.crear("Cortar la valla", 2.6, 5.0), Vector3(38.2, 0, 12))
+	var v := poner_punto(Punto.crear("Cortar la valla", 2.6, 6.5).en_pared("cizallas", Vector3(39.97, 0, 12), Vector3(-1, 0, 0)), Vector3(38.2, 0, 12))
 	v.ilegal = true
 	fijar_objetivo("Corta la valla y escapa", v)
 	await v.usado

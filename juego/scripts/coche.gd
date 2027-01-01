@@ -14,6 +14,16 @@ var policial := false
 var persigue := false
 var cuerpo: Npc                ## Lo que llevas en el maletero.
 var maletero: Punto
+var chapa: MeshInstance3D
+var tapa: Node3D                ## Tapa del maletero, suelta mientras se abre.
+var golpes: Array[Vector4] = []  ## Abolladuras: punto de la chapa y metros hundidos.
+var dano := 0.0                 ## De 0 a 1: pierde fuerza y echa humo.
+var empuje := Vector3.ZERO      ## Velocidad de patinazo tras un golpe.
+var trompo := 0.0
+var aturdido := 0.0             ## Segundos que se queda parado tras un choque.
+var humo: CPUParticles3D
+var _sin_golpes := 0.0
+var _intermitentes: Node3D
 var ruedas: Array[Node3D] = []
 var motor := AudioStreamPlayer3D.new()
 var luces: Array[OmniLight3D] = []
@@ -50,6 +60,7 @@ static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) 
 	c.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	c.modelo = Recursos.modelo("coche", {"carroceria": Color(.8, .82, .85, 0) if poli else COLORES[col % COLORES.size()]})
 	c.add_child(c.modelo)
+	c.chapa = c.modelo.find_child("Carroceria", true, false)
 	for r in ["RuedaDI", "RuedaDD", "RuedaTI", "RuedaTD"]:
 		c.ruedas.append(c.modelo.find_child(r, true, false))
 	c.modelo.find_child("Sirena", true, false).visible = poli
@@ -65,12 +76,19 @@ static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) 
 	f.shape = b
 	f.position.y = 0.8
 	c.add_child(f)
-	c.maletero = Punto.crear("Meter en el maletero", 3.2, 1.0, Color.TRANSPARENT)
+	c.maletero = Punto.crear("Meter en el maletero", 3.2, 3.2, Color.TRANSPARENT).hacer("maletero", c._ante_maletero)
 	c.maletero.ilegal = true
 	c.maletero.position.z = 2.0
 	c.add_child(c.maletero)
 	c.maletero.condicion = func() -> bool: return n.jugador.carga != null and c.cuerpo == null and absf(c.rapidez) < 1.5
 	c.maletero.usado.connect(func() -> void: n.meter_en_maletero(c))
+	var saca := Punto.crear("Sacar el cuerpo", 3.2, 3.0, Color.TRANSPARENT).hacer("sacar", c._ante_maletero)
+	saca.ilegal = true
+	saca.prioridad = 1
+	saca.position.z = 2.0
+	c.add_child(saca)
+	saca.condicion = func() -> bool: return n.noche and n.jugador.carga == null and n.jugador.coche == null and c.cuerpo != null and absf(c.rapidez) < 1.5
+	saca.usado.connect(func() -> void: n.sacar_del_maletero(c))
 	c.motor.stream = Sonido.pista("motor", true)
 	c.motor.unit_size = 5.0
 	c.motor.max_distance = 45.0
@@ -83,6 +101,231 @@ static func crear(n: Nivel, pos: Vector3, giro: float, col: int, poli := false) 
 	c.add_to_group("coches")
 	n.add_child(c)
 	return c
+
+
+## Dónde se coloca quien trabaja en el maletero.
+func _ante_maletero() -> Array:
+	var z := global_basis.z
+	return [global_transform * Vector3(0, .8, 2.92), z, true]
+
+
+const BISAGRA := Vector3(0, 1.02, 1.45)
+
+
+## Levanta la tapa: 0 cerrada, 1 abierta del todo.
+func abrir_maletero(w: float) -> void:
+	if w <= 0.001:
+		if tapa:
+			chapa.set_surface_override_material(0, tapa.get_meta("pintura"))
+			tapa.queue_free()
+			tapa = null
+		return
+	if tapa == null:
+		tapa = Node3D.new()
+		tapa.position = BISAGRA
+		add_child(tapa)
+		var pintura: ShaderMaterial = chapa.get_surface_override_material(0)
+		tapa.set_meta("pintura", pintura)
+		chapa.set_surface_override_material(0, Recursos.carroceria_abierta(pintura, false))
+		var m := MeshInstance3D.new()
+		m.mesh = chapa.mesh
+		m.set_surface_override_material(0, Recursos.carroceria_abierta(pintura, true))
+		var nada := StandardMaterial3D.new()
+		nada.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		nada.albedo_color.a = 0.0
+		m.set_surface_override_material(1, nada)
+		m.position = -BISAGRA
+		tapa.add_child(m)
+		_pasar_golpes(m)
+		var hueco := Recursos.caja_suelta(Vector3(1.42, .62, .84), Color(.035, .035, .04), .95)
+		var dentro: StandardMaterial3D = Recursos.color(Color(.035, .035, .04), .95).duplicate()
+		dentro.cull_mode = BaseMaterial3D.CULL_FRONT
+		hueco.material_override = dentro
+		hueco.position = Vector3(0, .70, 1.86) - BISAGRA
+		var fijo := Node3D.new()
+		fijo.name = "Hueco"
+		tapa.add_child(fijo)
+		fijo.add_child(hueco)
+	tapa.rotation.x = -1.15 * w
+	tapa.get_node("Hueco").rotation.x = 1.15 * w
+
+
+## Borde trasero de la tapa, de donde se agarra, en el espacio del coche.
+func borde_maletero() -> Vector3:
+	return BISAGRA + Vector3(0, -.06, .74).rotated(Vector3.RIGHT, tapa.rotation.x if tapa else 0.0)
+
+
+# --- Choques ---
+func _pasar_golpes(m: MeshInstance3D) -> void:
+	for i in golpes.size():
+		m.set_instance_shader_parameter("golpe%d" % i, golpes[i])
+
+
+## Hunde la chapa en [param en] (global). Los golpes cercanos se suman; con más de cuatro sitios, crece el más próximo.
+func abollar(en: Vector3, fuerza: float) -> void:
+	var l := global_transform.affine_inverse() * en
+	l = Vector3(clampf(l.x, -.92, .92), clampf(l.y, .45, .85), clampf(l.z, -2.2, 2.2))
+	if absf(l.x) / .92 > absf(l.z) / 2.2:
+		l.x = .92 * signf(l.x)
+	else:
+		l.z = 2.2 * signf(l.z)
+	var hondo := clampf(fuerza * .034, .04, .42)
+	var i := -1
+	for k in golpes.size():
+		if i < 0 or Vector3(golpes[k].x, golpes[k].y, golpes[k].z).distance_to(l) < Vector3(golpes[i].x, golpes[i].y, golpes[i].z).distance_to(l):
+			i = k
+	if i >= 0 and (golpes.size() == 4 or Vector3(golpes[i].x, golpes[i].y, golpes[i].z).distance_to(l) < .7):
+		golpes[i].w = minf(golpes[i].w + hondo * .6, .55)
+	else:
+		golpes.append(Vector4(l.x, l.y, l.z, hondo))
+	_pasar_golpes(chapa)
+	dano = minf(dano + fuerza * .016, 1.0)
+	if dano > .55 and humo == null and not (UI.automatico and DisplayServer.get_name() == "headless"):
+		_echar_humo()
+
+
+func _echar_humo() -> void:
+	humo = CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(.9, .9)
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = Recursos.mancha()
+	q.material = m
+	humo.mesh = q
+	humo.amount = 22
+	humo.lifetime = 2.6
+	humo.direction = Vector3.UP
+	humo.spread = 16.0
+	humo.gravity = Vector3(.3, .6, 0)
+	humo.initial_velocity_min = .5
+	humo.initial_velocity_max = 1.1
+	humo.scale_amount_min = .5
+	humo.scale_amount_max = 1.5
+	humo.angle_max = 360.0
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(.5, .5, .5, 0), Color(.42, .42, .42, .38), Color(.3, .3, .3, 0)])
+	g.offsets = PackedFloat32Array([0, .2, 1])
+	humo.color_ramp = g
+	humo.position = Vector3(0, .95, -1.6)
+	add_child(humo)
+
+
+## Golpe de otro coche: se hunde, sale despedido y quien conduce se queda parado un momento.
+func recibir_golpe(en: Vector3, hacia: Vector3, dv: float) -> void:
+	hacia.y = 0.0
+	hacia = hacia.normalized()
+	empuje = (empuje + hacia * dv).limit_length(13.0)
+	var r := en - global_position
+	trompo = clampf(trompo + Vector3(r.x, 0, r.z).cross(hacia).y * dv * .16, -2.6, 2.6)
+	if conductor:
+		rapidez += hacia.dot(-global_basis.z) * dv
+		empuje -= -global_basis.z * empuje.dot(-global_basis.z)
+	else:
+		rapidez = 0.0
+	if dv > 1.2:
+		abollar(en, dv * 1.7)
+		if not conductor and not ruta.is_empty():
+			aturdido = maxf(aturdido, 2.5 + dv * .5 if dano < .6 else 25.0)
+			_averia(true)
+			if not UI.automatico:
+				claxon.pitch_scale = randf_range(.9, 1.1)
+				claxon.play()
+
+
+func _averia(si: bool) -> void:
+	if si and _intermitentes == null:
+		_intermitentes = Node3D.new()
+		for v: Vector3 in [Vector3(-.78, .68, -2.16), Vector3(.78, .68, -2.16), Vector3(-.80, .78, 2.16), Vector3(.80, .78, 2.16)]:
+			var l := MeshInstance3D.new()
+			l.mesh = Recursos.malla_caja(Vector3(.16, .07, .10), Recursos.brillo(Color(1, .45, .05), 5.0))
+			l.position = v
+			_intermitentes.add_child(l)
+		add_child(_intermitentes)
+	elif not si and _intermitentes:
+		_intermitentes.queue_free()
+		_intermitentes = null
+
+
+## Trozos de faro, cristal y chispas en el punto del golpe.
+func _esquirlas(en: Vector3, fuerza: float) -> void:
+	if UI.automatico and DisplayServer.get_name() == "headless":
+		return
+	for k in 2:
+		var c := CPUParticles3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(.05, .012, .035) if k == 0 else Vector3(.008, .008, .09)
+		b.material = Recursos.color(Color(.55, .58, .6), .12) if k == 0 else Recursos.brillo(Color(1, .7, .3), 8.0)
+		c.mesh = b
+		c.one_shot = true
+		c.explosiveness = .95
+		c.amount = int(clampf(fuerza * 3.0, 8, 40))
+		c.lifetime = 1.1 if k == 0 else .45
+		c.direction = Vector3.UP
+		c.spread = 75.0
+		c.initial_velocity_min = 1.5
+		c.initial_velocity_max = 3.0 + fuerza * .25
+		c.angle_max = 360.0
+		c.scale_amount_min = .4
+		c.emitting = true
+		nivel.add_child(c)
+		c.global_position = en
+		c.finished.connect(c.queue_free)
+
+
+## Reparte el choque según lo que ha tocado: otro coche sale empujado; una pared lo para en seco.
+func _chocar(antes_v: Vector3) -> void:
+	for i in get_slide_collision_count():
+		var k := get_slide_collision(i)
+		var n := k.get_normal()
+		n.y = 0.0
+		if n.length() < .3:
+			continue
+		n = n.normalized()
+		var en := Vector3(k.get_position().x, .65, k.get_position().z)
+		var o := k.get_collider() as Coche
+		var v := (antes_v - ((o.velocity if o.conductor == null else Vector3.ZERO) if o else Vector3.ZERO)).dot(-n)
+		if v < .25:
+			continue
+		if o:
+			# masas iguales y choque casi plástico
+			var dv := v * .58
+			if v > 2.0 and _sin_golpes <= 0.0:
+				_sin_golpes = .35
+				_ruido_choque(en, v)
+				o.recibir_golpe(en, -n, dv)
+				abollar(en, dv * 1.5)
+				nivel.suceso("choque", global_position, 26.0)
+			else:
+				o.empuje = o.empuje - n * maxf(0.0, v * .6 - o.empuje.dot(-n))
+			if conductor:
+				rapidez -= signf(rapidez) * minf(absf(rapidez), dv * absf(n.dot(global_basis.z)))
+			else:
+				empuje *= .5
+		else:
+			var frontal := absf(n.dot(global_basis.z))
+			if v > 4.0 and _sin_golpes <= 0.0:
+				_sin_golpes = .35
+				_ruido_choque(en, v)
+				abollar(en, v)
+				if conductor:
+					nivel.suceso("choque", global_position, 26.0)
+			if conductor:
+				if frontal > .5:
+					rapidez *= -.15
+				else:
+					rapidez *= .985
+			empuje = empuje.slide(n) * .8
+		return
+
+
+func _ruido_choque(en: Vector3, v: float) -> void:
+	var d := en.distance_to(nivel.jugador.global_position)
+	if d < 60.0:
+		Sonido.tocar("choque" if v > 7.0 else "choque_leve", -2.0 - d * .35 if v > 7.0 else -5.0 - d * .35, randf_range(.9, 1.1))
+	_esquirlas(en, v)
 
 
 func sirena(si: bool) -> void:
@@ -145,36 +388,41 @@ func _physics_process(dt: float) -> void:
 	if Juego.bloqueado or nivel.jugador == null:
 		return
 	var giro := 0.0
+	_sin_golpes -= dt
+	var patina := empuje.length() > .05 or absf(trompo) > .02
+	if aturdido > 0.0:
+		aturdido -= dt
+		if _intermitentes:
+			_intermitentes.visible = fmod(t, .8) < .42
+		if aturdido <= 0.0:
+			_averia(false)
 	if conductor:
 		var e := conductor.entrada()
 		var gas := -e.y
 		if gas * rapidez < 0.0:
 			rapidez = move_toward(rapidez, 0.0, (26.0 - 11.0 * (nivel.clima.mojado if nivel.clima else 0.0)) * dt)
 		else:
-			rapidez = move_toward(rapidez, gas * (maxima if gas > 0.0 else 7.0), (9.0 if gas != 0.0 else 5.0) * dt)
+			rapidez = move_toward(rapidez, gas * (maxima * (1.0 - .45 * dano) if gas > 0.0 else 7.0), (9.0 if gas != 0.0 else 5.0) * dt)
 		giro = -e.x * clampf(absf(rapidez) / 7.0, 0.0, 1.0) * lerpf(2.1, 1.1, absf(rapidez) / maxima) * signf(rapidez) * (1.0 - .22 * (nivel.clima.mojado if nivel.clima else 0.0))
 		motor.pitch_scale = 0.8 + absf(rapidez) / maxima * 1.6
+	elif aturdido > 0.0:
+		rapidez = move_toward(rapidez, 0.0, 12.0 * dt)
 	elif persigue:
 		giro = _perseguir(dt)
 	elif not ruta.is_empty():
 		giro = _trafico(dt)
-	else:
+	elif not patina:
 		return
-	rotate_y(giro * dt)
-	velocity = -global_basis.z * rapidez
-	if absf(rapidez) > 0.05:
+	rotate_y((giro + trompo) * dt)
+	velocity = -global_basis.z * rapidez + empuje
+	empuje = empuje.move_toward(Vector3.ZERO, (7.5 - 3.5 * (nivel.clima.mojado if nivel.clima else 0.0)) * dt)
+	trompo = move_toward(trompo, 0.0, 3.2 * dt)
+	var antes_v := velocity
+	if absf(rapidez) > 0.05 or patina:
 		move_and_slide()
 		position.y = 0.0
-		if get_slide_collision_count() > 0 and conductor:
-			var n := get_slide_collision(0).get_normal()
-			var frontal := absf(n.dot(global_basis.z))
-			if frontal > 0.5:
-				if absf(rapidez) > 6.0:
-					Sonido.tocar("golpe", -8.0, 1.4)
-					nivel.suceso("choque", global_position, 26.0)
-				rapidez *= -0.15
-			else:
-				rapidez *= 1.0 - dt
+		if get_slide_collision_count() > 0 and (conductor or patina or persigue):
+			_chocar(antes_v)
 	for k in ruedas.size():
 		ruedas[k].rotate_object_local(Vector3.RIGHT, -rapidez * dt / 0.34) if k > 1 else ruedas[k].set("rotation", Vector3(ruedas[k].rotation.x - rapidez * dt / 0.34, clampf(giro * 0.35, -0.38, 0.38), 0))
 
@@ -230,7 +478,7 @@ func _velocidad_libre(g: float) -> float:
 		var f := (nivel as Ciudad).fase(parada_nodo, parada_eje)
 		var falta := (parada - global_position).dot(-global_basis.z)
 		if f >= 10.0 and falta < 26.0 and (f >= 12.5 or falta > 6.0):
-			tope = 0.0 if falta < 1.0 else minf(crucero, sqrt(8.0 * falta))
+			tope = 0.0 if falta < 1.3 else minf(crucero, sqrt(8.0 * (falta - 1.0)))
 			en_rojo = tope == 0.0
 	var cerca := adelanta > 0.0
 	for o: Node3D in get_tree().get_nodes_in_group("coches"):

@@ -79,7 +79,11 @@ func _ready() -> void:
 	var topa := 0
 	for k in 12:
 		var q: Vector3 = formas[k * (formas.size() / 12)].global_position
-		topa += int(j.test_move(Transform3D(Basis.IDENTITY, Vector3(q.x, 0, q.z + 1.6)), Vector3(0, 0, -1.6)))
+		# se le acerca por un lado despejado: detrás puede haber un edificio
+		for d: Vector3 in [Vector3(0, 0, 1.6), Vector3(0, 0, -1.6), Vector3(1.6, 0, 0), Vector3(-1.6, 0, 0)]:
+			if n.libre(Vector3(q.x, 0, q.z) + d):
+				topa += int(j.test_move(Transform3D(Basis.IDENTITY, Vector3(q.x, 0, q.z) + d), -d))
+				break
 	_comprobar("el jugador choca con ellos", topa == 12, topa)
 
 	print("— Cruces")
