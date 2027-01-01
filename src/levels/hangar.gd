@@ -26,7 +26,8 @@ const HOLE_FAR: float = 90.0
 const HOLE_RADIUS: float = 9.0
 const HOLE_MIRRORED: Color = Color(1.0, 0.66, 0.34)
 ## The displays, on the walls of the sides, between the numbers of the gates.
-const SCREENS: Array[Vector3] = [Vector3(-28.2, 9.8, -28.0), Vector3(-28.2, 9.8, 4.0), Vector3(28.2, 9.8, -16.0), Vector3(28.2, 9.8, 16.0)]
+const SCREENS: Array[Vector3] = [Vector3(-28.7, 9.22, -27.5), Vector3(-28.7, 9.22, 5.5), Vector3(28.7, 9.22, -16.5), Vector3(28.7, 9.22, 16.5)]
+const SCREEN_SIZE: Vector2 = Vector2(6.4, 3.3)
 ## The lamps of the ceiling whose light is seen.
 const LAMPS: Array[Vector2] = [Vector2(-9.0, -20.0), Vector2(9.0, -20.0), Vector2(-9.0, 0.0), Vector2(9.0, 0.0), Vector2(-9.0, 20.0), Vector2(9.0, 20.0)]
 const LAMP_HEIGHT: float = 17.0
@@ -136,6 +137,8 @@ const GRAVITY_ZONES: Array[Dictionary] = [
 ]
 
 var crew: HangarCrew = HangarCrew.new()
+## Its crane, the arms that mend the ships, its door and who goes by.
+var works: HangarWorks
 var _is_story: bool = false
 var _acts: PlaceActs = PlaceActs.new()
 var _things: Dictionary[StringName, Node3D] = {}
@@ -165,6 +168,8 @@ func _ready() -> void:
 	_add_outside()
 	_add_life()
 	add_child(crew)
+	works = HangarWorks.new(_model)
+	add_child(works)
 	_add_floor_and_limits()
 	_add_solids_of_model()
 	# The one of the model is higher than the invisible walls: scrap would stay on them.
@@ -191,17 +196,23 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	look.set_value(&"polish", POLISH if quality == SettingsData.Quality.HIGH else 0.0)
 	crew.visible = quality != SettingsData.Quality.LOW
 	crew.set_process(crew.visible)
+	works.apply_quality(quality)
 
 
 func be_alarmed(is_on: bool) -> void:
 	crew.is_alarmed = is_on
+	works.is_alarmed = is_on
+
+
+func feel(what: Feeling, at: Vector3, strength: float) -> void:
+	works.feel(what, at, strength)
 
 
 func _add_life() -> void:
 	var screens: Array[Transform3D] = []
 	for at: Vector3 in SCREENS:
 		screens.append(Transform3D(Basis.looking_at(Vector3(at.x, 0.0, 0.0)), at))
-	look.life.add_screens(screens, Vector2(5.0, 2.6))
+	look.life.add_screens(screens, SCREEN_SIZE)
 	look.life.add_vapor(GRATINGS, 7.0, 3.4, Color(0.3, 0.36, 0.42), Color(0.3, 0.36, 0.42))
 	look.life.add_dust(bounds, 150, Color(0.8, 0.92, 1.0))
 	var beams: Array[Transform3D] = []
@@ -360,7 +371,7 @@ func _process(delta: float) -> void:
 	if _acts.advance(delta):
 		_show_acts()
 	for id: StringName in _loads:
-		(_loads[id].get_node(^"ContactShadow") as Node3D).visible = _is_story and _loads[id].position.y < 0.3
+		(_loads[id].get_node(^"ContactShadow") as Node3D).visible = _loads[id].position.y < 0.3
 		# While it is towed, nobody bumps into it: it goes where it is taken.
 		var body: StaticBody3D = _load_solids[id]
 		if body.collision_layer != 0 and not body.transform.is_equal_approx(_loads[id].transform):
@@ -452,12 +463,8 @@ func _show_acts() -> void:
 	_make_solid(_lever_solid, _is_story)
 	for id: StringName in _loads:
 		for part: Node in _loads[id].get_children():
-			# Out of the story, its shadow is in the light of the floor.
-			(part as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _is_story \
-					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if part.name == &"ContactShadow":
-				(part as MeshInstance3D).visible = _is_story and _loads[id].position.y < 0.5
-				(part as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				(part as MeshInstance3D).visible = _loads[id].position.y < 0.5
 	var is_torn: bool = _acts.has(&"engine_torn")
 	_things[&"engine_on"].visible = _acts.has(&"engine_on") or is_torn
 	_things[&"engine_fire"].visible = _acts.has(&"engine_on") and not is_torn

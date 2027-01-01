@@ -35,7 +35,7 @@ enum Weapon { HANDS, CANNONS, HEART }
 
 const MESH: Mesh = preload("res://assets/vortice/characters/guardian.res")
 const SHADOW: Mesh = preload("res://assets/vortice/characters/guardian_shadow.res")
-# Its skeleton, which tools/assetlib/guardian.py follows too. It looks at +Z, with the floor
+# Its skeleton, which tools/blender/things/guardian.py follows too. It looks at +Z, with the floor
 # at y = 0. Each bone: name, parent and pivot.
 const BONES: Array[Array] = [
 	["hips", -1, Vector3(0, 2.3, -0.6)],

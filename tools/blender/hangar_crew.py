@@ -1,10 +1,10 @@
-"""What works by itself in the hangar: a service robot, the box that it carries, a crane and its trolley with a load.
+"""Who works in the hangar: a service robot, with the box that it carries.
 
 Run with Blender's Python (pip install bpy==5.3.1), from the root of the repository:
 
     python tools/blender/hangar_crew.py assets/vortice/places/hangar_crew.glb
 
-Two meshes, so that they are two draws: the robot with its box, and the crane with its trolley. The colour of the paint is in
+One mesh, so that all of them are one draw. The colour of the paint is in
 the corners, and an alpha of 0 there is a light; u says which part it is, for src/levels/crew.gdshader to move it. Metres, y up, the front to
 +z in the game. Only our own geometry.
 """
@@ -24,7 +24,7 @@ LAMP = (1.0, 0.42, 0.04, 0.0)
 
 
 # u of each part.
-BODY, BOX, TROLLEY = 0.0, 0.5, 1.0
+BODY, BOX = 0.0, 0.5
 
 
 class Thing:
@@ -113,46 +113,10 @@ def cargo(b):
     b.box(AMBER, (-0.10, 0.02, -0.268), (0.10, 0.14, 0.268), 0.0)
 
 
-def crane():
-    """A bridge from a rail to the other, as the ones of the place, a bit lighter."""
-    c = Thing("crane")
-    for z in (-0.7, 0.7):
-        for y in (-0.55, 0.55):
-            c.box(AMBER, (-24.1, y - 0.09, z - 0.09), (24.1, y + 0.09, z + 0.09), 0.0)
-        steps = 24
-        for i in range(steps):
-            a, b = -24 + 48 * i / steps, -24 + 48 * (i + 1) / steps
-            c.bar(AMBER, (a, -0.5 if i % 2 else 0.5, z), (b, 0.5 if i % 2 else -0.5, z), 0.05, 4)
-    for side in (-1, 1):
-        c.box(DARK, (side * 24.3 - 0.5, -0.75, -1.35), (side * 24.3 + 0.5, 0.5, 1.35), 0.08)
-        c.box(LAMP, (side * 22.6 - 0.09, 0.62, -0.09), (side * 22.6 + 0.09, 0.86, 0.09), 0.03)
-    c.part = TROLLEY
-    trolley(c)
-    return c
-
-
-def trolley(t):
-    """It rolls along the bridge, and what it carries hangs from it."""
-    t.box(DARK, (-1.0, 0.60, -1.1), (1.0, 1.05, 1.1), 0.08)
-    t.box(AMBER, (-0.55, -0.95, -0.45), (0.55, 0.62, 0.45), 0.08)
-    low = -1.7
-    for x in (-0.8, 0.8):
-        for z in (-1.4, 1.4):
-            t.bar(DARK, (0.0, low + 1.2, 0.0), (x, low, z), 0.03, 4)
-    for x in (-0.12, 0.12):
-        t.bar(DARK, (x, -0.9, 0), (x, low + 1.2, 0), 0.035, 5)
-    t.box(AMBER, (-0.3, low + 1.05, -0.3), (0.3, low + 1.5, 0.3), 0.05)
-    t.box(TEAL, (-1.05, low - 2.05, -1.95), (1.05, low, 1.95), 0.05)
-    for z in (-1.7, -0.85, 0.0, 0.85, 1.7):
-        t.box(STEEL, (-1.10, low - 2.08, z - 0.06), (1.10, low + 0.03, z + 0.06), 0.0)
-    t.box(CYAN, (-1.115, low - 0.42, -0.55), (1.115, low - 0.34, 0.55), 0.0)
-
-
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for make in (robot, crane):
-        thing = make().save()
-        print(thing.name, sum(len(p.vertices) - 2 for p in thing.data.polygons), "triangles")
+    thing = robot().save()
+    print(thing.name, sum(len(p.vertices) - 2 for p in thing.data.polygons), "triangles")
     bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB", export_yup=True, export_vertex_color="ACTIVE",
                               export_materials="NONE", export_animations=False, export_normals=True, export_all_vertex_colors=True)
 

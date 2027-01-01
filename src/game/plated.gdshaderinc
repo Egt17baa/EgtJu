@@ -1,6 +1,7 @@
-// The skin of the enemies whose small detail is in textures that tools/assetlib/skins.py bakes: the drone, the hunter,
+// The skin of the enemies whose small detail is in textures that tools/blender bakes: the drone, the hunter,
 // the sniper and the escort. Here is what each of them can ask about; what is drawn is in plated_skin.gdshaderinc, that
-// goes after what only one of them does. Their lights are not in the textures: see UV2 in machine.gdshaderinc.
+// goes after what only one of them does. Their lights are not in the textures (see UV2 in machine.gdshaderinc), but what falls
+// of them on what is around is: the alpha of albedo_map.
 #include "res://src/game/machine.gdshaderinc"
 #include "res://src/game/robot.gdshaderinc"
 
@@ -23,6 +24,9 @@ uniform vec3 alert_color : source_color = vec3(1.0, 0.09, 0.01);
 uniform vec3 rim_color : source_color = vec3(0.75, 0.86, 1.0);
 /// And how much its own paint shines from there. A red one that shines looks like a warning.
 uniform float paint_far = 0.45;
+
+/// Of what its lights light around them: the alpha of albedo_map.
+uniform float spill = 1.2;
 
 /// From 0 to 1: it is about to attack.
 instance uniform float alert = 0.0;

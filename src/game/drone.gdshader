@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-// The drone: see Drone and tools/assetlib/drone.py.
+// The drone: see Drone and tools/blender/things/drone.py.
 #include "res://src/game/plated.gdshaderinc"
 
 /// Its right wing, all that is beyond this joint and over its engine, hangs from it.

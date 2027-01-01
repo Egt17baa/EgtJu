@@ -2,17 +2,21 @@
 
 The floor is at y = 0. The dock is at the south end (+Z) and the reactor at the north one, behind a great door that is
 closed and that has a reader for tags beside it. The windows are to the east (+X), whole from one rib to the next; the
-cargo, to the west. The hall and its containers are made by code (see rooms.py, outlines.py and paint.py)."""
+cargo, to the west: on the floor and, over it, on the shelves. The hall is made by code (see rooms.py, outlines.py and paint.py);
+the cargo and the machines that move it are modelled by tools/blender (things/freight.py, stock.py and sorter.py), and
+src/levels/cargo_works.gd moves them."""
 import numpy as np
 
-from . import dock, mesh
+from . import dock, mesh, play
 from .bake import Emitters
 from .gltf import scaling, translation, turn
+from .goods import box, goods
 from .hangar import Ground
+from .kits import piece
 from .outlines import lathe, slab, tube
 from .paint import HULL_METRES
-from .pieces import (DISC, DISC_LIGHT, NEON, add_glowing, backing, box_around, lighter, loose, panel, placed, room_boxes, sheet, size_of,
-                     sky_light, wall_light, window_light)
+from .pieces import (DISC, DISC_LIGHT, NEON, THING, add_glowing, backing, panel, placed, room_boxes, sheet, sky_light, wall_light,
+                     window_light)
 from .rooms import circle, corners, down, facing, line, lid, moulding, plate, rounded, swept, wall
 
 FLOOR_HALF = 30.0
@@ -26,18 +30,25 @@ SILL, BEND, WINDOW_TOP, LEAN_X = 0.95, 8.7, 12.7, 9.4
 RIBS = (-BAY / 2, BAY / 2)
 #: Where the pillars stand, and how high they go before they open in two.
 PILLAR_X, FORK = -2.6, 6.0
-#: The shelves over the cargo: height of their floor and of their top.
-GALLERY, GALLERY_TOP = 6.9, 11.3
+#: The shelves over the cargo: height of their foot and of their top, and of each of their two floors; their middles, and how far
+#: from there their columns are.
+GALLERY, GALLERY_TOP, FLOORS = 6.9, 11.3, (7.5, 9.4)
+SHELVES, COLUMNS = (-23.35, -14.65, -4.35, 4.35, 14.65, 23.35), (-2.45, 0.0, 2.45)
+#: Where there is a hatch in them: z and which floor. src/levels/cargo_works.gd has the same ones, and the ones that follow.
+HATCHES = ((14.65, 1), (-4.35, 0), (6.8, 1), (-23.35, 0), (-12.2, 1), (20.9, 0), (1.9, 0), (-17.1, 0))
+#: The line of the containers: x of both of its sides, and how high it is. The rail of the machine of the shelves, x and y.
+#: The belt: x, and the z of its middle.
+LINE_X, LINE_Y, MACHINE, BELT = (-8.4, 7.0), 12.5, (-11.05, 7.05), (-11.5, 10.2)
 
 IVORY, PETROL, INK, DARK, JOINT = "deck_ivory", "deck_petrol", "deck_ink", "deck_dark", "deck_joint"
-YELLOW, TEAL, SKY, CREAM, TIN = "deck_yellow", "deck_teal", "deck_sky", "deck_cream", "deck_tin"
+YELLOW, CREAM, TIN = "deck_yellow", "deck_cream", "deck_tin"
 LAMP, WARM, AZURE, GOLD = "deck_lamp", "deck_warm_lamp", "deck_azure", "deck_gold"
-FLOOR_PLATE, LANE, GRATE, MARK = "deck_plate", "deck_lane", "deck_grate", "deck_mark"
+LANE, GRATE, MARK = "deck_lane", "deck_grate", "deck_mark"
 M = HULL_METRES * 1.4
 
 RESTYLED = {
     "deck_plate": dict(tint=(0.42, 0.52, 0.66), mirror=1.0), "deck_lane": dict(tint=(0.30, 0.38, 0.51), roughness=0.95),
-    "deck_grate": dict(tint=(0.36, 0.44, 0.53)), "mid_cargo_box": dict(faded=0.1, used=0.5, tint=(0.95, 1.05, 1.1)),
+    "deck_grate": dict(tint=(0.36, 0.44, 0.53)),
     NEON: dict(glow=(0.10, 0.55, 1.0), energy=1.2),
 }
 OWN = {
@@ -48,8 +59,6 @@ OWN = {
     DARK: ("paint_white", dict(color=(0.10, 0.13, 0.17), roughness=0.55)),
     JOINT: ("rubber", dict(color=(0.055, 0.07, 0.09), roughness=0.7)),
     YELLOW: ("coat", dict(tint=(0.93, 0.69, 0.07))),
-    TEAL: ("coat", dict(tint=(0.04, 0.42, 0.44))),
-    SKY: ("coat", dict(tint=(0.10, 0.30, 0.66))),
     CREAM: ("coat", dict(tint=(0.84, 0.80, 0.72))),
     TIN: ("paint_white", dict(color=(0.58, 0.64, 0.70), roughness=0.3, metallic=1.0)),
     MARK: ("paint_white", dict(color=(0.46, 0.55, 0.64), roughness=0.5)),
@@ -60,36 +69,30 @@ OWN = {
 }
 
 #: The edges of what is painted and gets knocked: the same paint, a little lighter and chipped down to the metal.
-WORN = {paint: paint + "_worn" for paint in (YELLOW, TEAL, SKY, CREAM)}
+WORN = {paint: paint + "_worn" for paint in (YELLOW, CREAM)}
 for _paint, _worn in WORN.items():
     OWN[_worn] = ("coat", dict(tint=tuple(0.82 * v + 0.14 for v in OWN[_paint][1]["tint"]), normal_scale=1.6, used=1.7))
 
-BLUE, GRAY, OCHRE = ("prop_container2.010",), ("prop_container3.015",), ("prop_container4topbottom.004",)
-FRAME = ("prop_container4bare2.005",)
-CRATE, TALL, GREEN = ("prop_cargobox5a.019",), ("prop_cargobox3.021",), ("prop_cargobox4.019", "prop_cargobox3lid.020")
 #: Scale of the containers between the lanes: the camera sees over them.
 SMALL = 0.6
-MIDDLE = -6.0
-#: The cargo: pieces, x, y, z and the turn in degrees. What stands on another one is not solid. The containers are those of
-#: the demo only in their measures: see _container().
+#: The container with no walls that stands there: see _frame().
+FRAME = (1.553, 1.662, 3.47)
+#: The cargo: what it is (see goods.py), x, y, z, the turn in degrees and the scale. What stands on another one is not solid.
 COVER = (
     # Along the wall, stacked.
-    (BLUE, -11.3, 0, -23.6, 0), (GRAY, -11.3, 0, -16.2, 0), (OCHRE, -11.3, 3.1, -19.6, 0),
-    (OCHRE, -11.3, 0, -5.6, 0), (BLUE, -11.3, 0, 4.0, 0), (GRAY, -11.3, 3.1, 3.6, 0),
-    (GRAY, -11.3, 0, 16.4, 0), (BLUE, -11.3, 0, 23.4, 0), (OCHRE, -11.3, 3.1, 21.4, 0),
+    ("teal", -11.3, 0, -23.6, 0, 1.0), ("white", -11.3, 0, -16.2, 0, 1.0), ("honey", -11.3, 3.1, -19.6, 0, 1.0),
+    ("white", -11.3, 0, -5.6, 0, 1.0), ("teal", -11.3, 0, 4.0, 0, 1.0), ("white", -11.3, 3.1, 3.6, 0, 1.0),
+    ("white", -11.3, 0, 16.4, 0, 1.0), ("teal", -11.3, 0, 23.4, 0, 1.0), ("honey", -11.3, 3.1, 21.4, 0, 1.0),
     # Between the two lanes.
-    (OCHRE, -2.8, 0, -19.0, 0), (FRAME, -2.8, 0, 0.6, 0), (BLUE, -2.8, 0, 19.0, 0),
+    ("white", -2.8, 0, -19.0, 0, SMALL), ("frame", -2.8, 0, 0.6, 0, 1.0), ("teal", -2.8, 0, 19.0, 0, SMALL),
     # Low, in front of the windows.
-    (CRATE, 5.6, 0, 11.6, 8), (CRATE, 5.6, 0.83, 11.7, 2), (TALL, 7.6, 0, 11.9, 0),
-    (GREEN, 3.6, 0, 2.6, 80), (CRATE, 8.2, 0, -3.4, 95), (GREEN, 8.0, 0.83, -3.5, 80),
-    (CRATE, 3.2, 0, -9.0, -12), (TALL, 5.0, 0, -9.4, 10), (CRATE, 7.4, 0, -18.6, 30),
-    (("prop_cargolift.002",), 2.4, 0, -17.6, 160),
-    (("prop_barrel3.013",), 5.7, 0, 10.0, 0), (("prop_barrel2.006",), 9.6, 0, -5.4, 0),
-    (("prop_barrel3.013",), 9.0, 0, -6.0, 0),
-    (("prop_floodlight.006",), -9.6, 0, 10.4, 100), (("prop_floodlight.006",), -9.6, 0, -11.4, 80),
+    ("crate", 5.6, 0, 11.6, 8, 1.0), ("crate", 5.6, 0.83, 11.7, 2, 1.0), ("box", 7.6, 0, 11.9, 0, 1.0),
+    ("case", 3.6, 0, 2.6, 80, 1.0), ("crate", 8.2, 0, -3.4, 95, 1.0), ("case", 8.0, 0.83, -3.5, 80, 1.0),
+    ("crate", 3.2, 0, -9.0, -12, 1.0), ("box", 5.0, 0, -9.4, 10, 1.0), ("crate", 7.4, 0, -18.6, 30, 1.0),
+    ("lift", 2.4, 0, -17.6, 160, 1.0),
+    ("drum", 5.7, 0, 10.0, 0, 1.0), ("drum", 9.6, 0, -5.4, 0, 1.0), ("drum", 9.0, 0, -6.0, 0, 1.0),
+    ("lamp", -9.6, 0, 10.4, 100, 1.0), ("lamp", -9.6, 0, -11.4, 80, 1.0),
 )
-#: What each container is painted with, and its band.
-PAINTS = {BLUE: (TEAL, CREAM), GRAY: (CREAM, SKY), OCHRE: (YELLOW, DARK)}
 
 #: The door to the reactor: half of its width, its height, its cut corners and the middle of its lock.
 GATE, GATE_HIGH, GATE_CUT, LOCK_Y = 4.7, 7.9, 1.8, 3.7
@@ -183,66 +186,6 @@ def _knocked(parts):
     return result
 
 
-def _container(low, high, paint, band, doors=True, waves=7):
-    """A clean container that fills a box: a frame, walls with waves, a band around it and doors at both ends."""
-    low, high = np.asarray(low, float), np.asarray(high, float)
-    size = high - low
-    t = 0.055 * size[1]
-    # What is knocked is its frame, not its waves.
-    parts, clean = [], []
-    for x in (low[0], high[0] - 1.6 * t):
-        for z in (low[2], high[2] - 1.6 * t):
-            parts += slab(DARK, (x, low[1], z), (x + 1.6 * t, high[1], z + 1.6 * t), M)
-    for y in (low[1] + 0.3 * t, high[1] - 1.5 * t):
-        parts += slab(paint, (low[0] + 0.25 * t, y, low[2] + 0.25 * t), (high[0] - 0.25 * t, y + 1.2 * t, high[2] - 0.25 * t), M, 0.2 * t)
-    # Ribs across its roof.
-    if waves > 3:
-        for z in np.linspace(low[2] + 4 * t, high[2] - 4 * t, 9):
-            clean += slab(paint, (low[0] + 2 * t, high[1] - 0.35 * t, z - 0.8 * t), (high[0] - 2 * t, high[1], z + 0.8 * t), M, 0.2 * t)
-    y0, y1 = low[1] + 1.5 * t, high[1] - 1.5 * t
-    z0, z1 = low[2] + 1.6 * t, high[2] - 1.6 * t
-    # Its sides, by waves, and the band in the middle, that is flat.
-    middle, half = (z0 + z1) / 2, size[2] * 0.085
-    for side, x in ((-1, low[0]), (1, high[0])):
-        flat = translation(x - side * 0.5 * t, 0, 0) @ turn(90 * side)
-        for a, b in ((-z1, -middle - half), (-middle + half, -z0)):
-            a, b = (a, b) if side > 0 else (-b, -a)
-            step = (b - a) / waves
-            for k in range(waves):
-                u = a + step * k
-                clean += placed(plate(paint, rounded(u + 0.10 * step, y0 + 0.4 * t, u + 0.90 * step, y1 - 0.4 * t, 0.0), -1.4 * t, 0.0, M, 0.5 * t), flat)
-            parts += placed([lid(DARK, _deep(np.array([(a, y0), (b, y0), (b, y1), (a, y1)]), -1.2 * t), M)], flat)
-        a, b = sorted((-side * (middle - half), -side * (middle + half)))
-        parts += placed(plate(band, rounded(a, y0, b, y1, 0.0), -1.4 * t, 0.1 * t, M, 0.3 * t), flat)
-        # Which one it is: a figure for each paint, that needs no words.
-        clean += placed(_figure(paint, band, (a + b) / 2, (y0 + y1) / 2, half * 0.62, 0.1 * t), flat)
-    for side, z in ((-1, low[2]), (1, high[2])):
-        flat = translation(0, 0, z - side * 0.5 * t) @ turn(0 if side > 0 else 180)
-        x0, x1 = low[0] + 1.6 * t, high[0] - 1.6 * t
-        if side < 0:
-            x0, x1 = -x1, -x0
-        parts += placed([lid(DARK, _deep(np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]), -0.8 * t), M)], flat)
-        if doors:
-            middle_x = (x0 + x1) / 2
-            for a, b in ((x0 + 0.2 * t, middle_x - 0.12 * t), (middle_x + 0.12 * t, x1 - 0.2 * t)):
-                parts += placed(plate(paint, rounded(a, y0 + 0.2 * t, b, y1 - 0.2 * t, 0.6 * t, 2), -t, 0.0, M, 0.4 * t), flat)
-                bar = a + (b - a) * (0.72 if a == x0 + 0.2 * t else 0.28)
-                parts += placed(slab(TIN, (bar - 0.25 * t, y0, 0.0), (bar + 0.25 * t, y1, 0.45 * t), M), flat)
-                parts += placed(plate(band, rounded(bar - 1.3 * t, (y0 + y1) / 2 - 0.9 * t, bar + 1.3 * t, (y0 + y1) / 2 + 0.9 * t, 0.4 * t, 2), 0.0, 0.55 * t, M, 0.1 * t), flat)
-    return (_knocked(parts) if waves > 3 else parts) + clean
-
-
-def _figure(paint, band, x, y, size, z):
-    ink = paint if band != DARK else YELLOW
-    if paint == TEAL:
-        return moulding(ink, circle(x, y, size * 0.75, 20), [(-size * 0.28, z + 0.012), (0.0, z + 0.012)], M)
-    if paint == YELLOW:
-        points = np.array([(-0.9, -0.7), (0.9, -0.7), (0.0, 0.9)]) * size + (x, y)
-        return moulding(ink, corners(points), [(-size * 0.24, z + 0.012), (0.0, z + 0.012)], M)
-    points = [np.array([(-0.8, h - 0.15), (0.8, h - 0.15), (0.8, h + 0.15), (-0.8, h + 0.15)]) * size + (x, y) for h in (-0.6, 0.0, 0.6)]
-    return [lid(ink, _deep(p, z + 0.012), M) for p in points]
-
-
 def _frame(low, high):
     """A container with no walls: its tanks are seen."""
     low, high = np.asarray(low, float), np.asarray(high, float)
@@ -267,7 +210,7 @@ def _frame(low, high):
     return parts
 
 
-def _bay(z, kind):
+def _bay(z):
     """A stretch of the west wall. Seen from the hall, x goes to the north."""
     parts, half, deep = [], BAY / 2, 3.0
     for side in (-1, 1):
@@ -276,25 +219,9 @@ def _bay(z, kind):
         parts.append(wall(PETROL, min(0.0, side * half), 0.0, max(0.0, side * half), CEILING, hole, 0.0, M))
         parts += moulding([INK, YELLOW, YELLOW, YELLOW], hole, [(0.0, -deep), (0.0, 0.0), (0.04, 0.12), (0.22, 0.12), (0.28, 0.0)], M)
         parts.append(lid(INK, _deep(hole.moved(0.0), -deep), M))
-        # Its lamps, and what is kept there.
+        # Its lamps.
         for x in (-1.9, 1.9):
             parts += [down(LAMP, middle + x - 1.4, middle + x + 1.4, GALLERY_TOP - 0.01, -1.9, -1.4)]
-        rng = np.random.default_rng((5, kind, side + 1))
-        x = middle - 3.3
-        for k in range(3):
-            paint = (TEAL, CREAM, YELLOW, SKY)[(kind * 2 + k + (side > 0)) % 4]
-            wide, high = rng.uniform(1.7, 2.1), rng.uniform(1.5, 1.9)
-            parts += _container((x, GALLERY + 0.02, -2.6), (x + wide, GALLERY + 0.02 + high, -0.9), paint, CREAM if paint != CREAM else SKY, waves=3)
-            if (k + kind) % 3 == 1:
-                parts += _container((x + 0.2, GALLERY + 0.02 + high, -2.4), (x + wide - 0.25, GALLERY + 0.02 + high + 1.1, -1.1), (SKY, TEAL, CREAM)[(k + kind) % 3], DARK, waves=3)
-            x += wide + rng.uniform(0.25, 0.5)
-    # A way along them, with its rail.
-    parts += slab(CREAM, (-half, GALLERY - 0.42, 0.0), (half, GALLERY - 0.10, 1.15), M, 0.08)
-    parts += slab(DARK, (-half, GALLERY - 0.62, 0.0), (half, GALLERY - 0.42, 0.9), M)
-    parts.append(tube(YELLOW, [(-half, GALLERY + 0.95, 1.05), (half, GALLERY + 0.95, 1.05)], 0.05, 8))
-    parts.append(tube(TIN, [(-half, GALLERY + 0.45, 1.05), (half, GALLERY + 0.45, 1.05)], 0.03, 6))
-    for x in np.linspace(-half + 1.2, half - 1.2, 8):
-        parts += slab(TIN, (x - 0.035, GALLERY - 0.10, 1.01), (x + 0.035, GALLERY + 0.95, 1.08), M)
     # The wall behind the cargo: large plates, with a line of cream over them.
     for k in range(3):
         x = -5.7 + 5.7 * k
@@ -307,6 +234,63 @@ def _bay(z, kind):
         for x in (-6.0, 0.0, 6.0):
             parts.append(tube(DARK, [(x - 0.1, y, 0.3), (x + 0.1, y, 0.3)], r + 0.04, 10))
     return placed(parts, WEST_WALL(z))
+
+
+def _shelves():
+    """What is in the holes of that wall: two floors, with a box or a hatch in each place, and before them the rail of the machine."""
+    parts, ends = [], (-HALF_LENGTH, HALF_LENGTH)
+    front = WEST + 0.06
+    kinds = ("teal", "white", "honey", "white", "teal", "honey", "honey")
+    for k, middle in enumerate(SHELVES):
+        z0, z1 = middle - 3.75, middle + 3.75
+        parts += slab(CREAM, (WEST - 3.0, GALLERY, z0), (front, FLOORS[0], z1), M, 0.03)
+        parts += slab(CREAM, (WEST - 3.0, FLOORS[1] - 0.2, z0), (front, FLOORS[1], z1), M, 0.03)
+        for off in (-1.225, 1.225):
+            parts += slab(YELLOW, (front - 0.16, FLOORS[0], middle + off - 0.07), (front + 0.02, GALLERY_TOP, middle + off + 0.07), M, 0.02)
+        for c, off in enumerate(COLUMNS):
+            for floor, y in enumerate(FLOORS):
+                at = middle + off
+                if any(abs(at - z) < 0.3 and floor == which for z, which in HATCHES):
+                    parts += piece("sorter", "hatch", translation(WEST, y, at) @ turn(90))
+                    continue
+                which = (5 * k + 3 * c + 2 * floor) % 9
+                if which < 7:
+                    size = 0.48 + 0.02 * (which % 3)
+                    parts += placed(goods(kinds[which], size), translation(WEST - 1.0 - 0.1 * (which % 2), y, at) @ scaling(1, 1, 0.30 / size))
+    parts += slab(CREAM, (WEST, 6.25, ends[0]), (-10.55, 6.45, ends[1]), M, 0.05)
+    parts += slab(DARK, (-10.62, 6.28, ends[0]), (-10.5, 6.42, ends[1]), M)
+    for off in (-0.1, 0.16):
+        parts += slab(TIN, (MACHINE[0] + off - 0.03, 6.45, ends[0]), (MACHINE[0] + off + 0.03, 6.53, ends[1]), M)
+    return parts
+
+
+#: How much smaller than a container is the box that the machine carries.
+PARCEL = scaling(0.5, 0.45, 0.25)
+
+
+def _machines():
+    """The line goes around over the cargo and over the lanes, by the mouths of both ends. What moves is modelled apart, each thing
+    once, and src/levels/cargo_works.gd puts it where it is."""
+    parts = []
+    for x in LINE_X:
+        for k in range(6):
+            parts += piece("sorter", "line", translation(x, LINE_Y, 9.5 * (k - 2.5)))
+        for side in (-1, 1):
+            parts += piece("sorter", "mouth", translation(x, LINE_Y, side * (HALF_LENGTH - 0.3)) @ turn(90 + 90 * side))
+    x, z = BELT
+    parts += piece("sorter", "belt", translation(x, 0, z) @ turn(90))
+    line = lambda z: translation(LINE_X[0], LINE_Y, z)
+    parts += piece("sorter", "carrier", line(1.0), THING + "carrier")
+    # Each material of what moves is a draw: these go without their lamps.
+    dull = lambda what, tag: [part for part in goods(what, 1.0, THING + tag) if not part.material.startswith("lamp_")]
+    for what, at in (("teal", 1.0), ("honey", 6.0), ("white", -4.0)):
+        parts += placed(dull(what, "hung_" + what), line(at) @ translation(0, -1.55 - 3.1, 0))
+    x, y = MACHINE
+    parts += piece("sorter", "mast", translation(x, y, -2.0) @ turn(90), THING + "mast")
+    parts += piece("sorter", "fork", translation(x, FLOORS[0], -2.0) @ turn(90), THING + "fork")
+    parts += placed(dull("honey", "parcel"), translation(x - 0.9, FLOORS[0], -2.0) @ turn(90) @ PARCEL)
+    parts += placed(dull("case", "belt_case"), translation(BELT[0], 0.86, BELT[1]))
+    return parts
 
 
 def _cut(x0, y0, x1, y1, cut):
@@ -354,28 +338,6 @@ def _ceiling():
     parts = placed(flat, CEILING_DOWN)
     # From the ceiling to the top of the windows.
     parts.append(sheet(PETROL, (x1, CEILING, -HALF_LENGTH), (0, WINDOW_TOP - CEILING, 0), (0, 0, 2 * HALF_LENGTH), M))
-    # The crane: its two rails, its bridge, and a container that nobody took down.
-    for x in (-10.9, 7.3):
-        parts += slab(DARK, (x - 0.22, 12.55, -HALF_LENGTH), (x + 0.22, 12.70, HALF_LENGTH), M)
-        parts += slab(DARK, (x - 0.07, 12.70, -HALF_LENGTH), (x + 0.07, 13.3, HALF_LENGTH), M)
-    z = -2.6
-    for side in (-1, 1):
-        parts += _knocked(slab(YELLOW, (-11.3, 11.55, z + side * 1.0 - 0.28), (7.7, 12.45, z + side * 1.0 + 0.28), M, 0.08))
-        face = translation(-1.8, 0, z + side * 1.285) @ turn(0 if side > 0 else 180)
-        for start in (-8.9, 6.7):
-            for k in range(3):
-                quad = np.array([(0.0, 11.62), (0.34, 11.62), (0.80, 12.36), (0.46, 12.36)]) + (start + 0.62 * k, 0.0)
-                parts += placed([lid(DARK, _deep(quad, 0.0), M)], face)
-    hook = -7.0
-    for x in (-11.0, 7.4):
-        parts += slab(DARK, (x - 0.4, 11.4, z - 1.7), (x + 0.4, 12.55, z + 1.7), M, 0.08)
-    parts += slab(CREAM, (hook - 1.1, 12.45, z - 1.5), (hook + 1.1, 13.25, z + 1.5), M, 0.12)
-    parts += slab(DARK, (hook - 0.9, 10.55, z - 2.0), (hook + 0.9, 10.80, z + 2.0), M, 0.05)
-    for x in (-0.6, 0.6):
-        for off in (-0.55, 0.55):
-            parts.append(tube(JOINT, [(hook + x, 12.5, z + off), (hook + x, 10.75, z + off)], 0.035, 6))
-    low, high = np.array([-1.05, 0.0, -2.1]), np.array([1.05, 2.1, 2.1])
-    parts += placed(_container(low, high, SKY, CREAM), translation(hook, 8.42, z))
     return parts
 
 
@@ -390,7 +352,8 @@ def _ends():
     # A long lamp, and three windows of nothing but light behind bars.
     south += plate(DARK, _cut(-3.4, 6.5, 3.4, 7.1, 0.2), 0.0, 0.14, M, 0.04)
     south += plate(LAMP, _cut(-3.2, 6.66, 3.2, 6.94, 0.1), 0.14, 0.16, M, 0.01)
-    south += _slits(8.6, 11.2, LAMP)
+    # Without those that would be where the line comes out.
+    south += _slits(8.6, 11.2, LAMP, [-x for x in LINE_X])
     return _within(placed(south, SOUTH_WALL) + placed(_gate(), NORTH_WALL))
 
 
@@ -401,10 +364,12 @@ def _within(parts):
     return [mesh.clip(part, (-out[0], -out[1], 0.0), -out @ a) for part in parts]
 
 
-def _slits(y0, y1, lamp):
+def _slits(y0, y1, lamp, mouths):
     parts = []
     for k in range(-3, 4):
         x = k * 2.7
+        if min(abs(x - at) for at in mouths) < 3.2:
+            continue
         hole = _cut(x - 0.85, y0, x + 0.85, y1, 0.3)
         parts += moulding([CREAM, CREAM, DARK], hole, [(0.0, 0.02), (0.05, 0.16), (0.20, 0.16), (0.24, 0.0)], M, first=lamp)
         for j in range(1, 4):
@@ -461,16 +426,12 @@ def _gate():
     # Two lamps inside of the frame, that fall on it.
     parts.append(down(WARM, -2.2, 2.2, top + 0.02, -1.35, -1.0))
     parts += slab(CREAM, (x0, 9.05, 0.0), (x1, 9.35, 0.10), M)
-    parts += _slits(9.9, 11.9, WARM)
+    parts += _slits(9.9, 11.9, WARM, LINE_X)
     parts += _reader()
     for side in (-1, 1):
         if side < 0:
             parts += plate(PETROL, _cut(-9.6 - 2.4, 0.75, -9.6 + 2.4, 5.2, 0.4), 0.0, 0.14, M, 0.06, INK)
         parts += plate(PETROL, _cut(side * 9.4 - 2.6, 5.9, side * 9.4 + 2.6, 8.6, 0.4), 0.0, 0.14, M, 0.06, INK)
-        for k in range(3):
-            # What feeds it, that comes down from the ceiling.
-            x = side * (6.35 + 0.30 * k)
-            parts.append(tube((DARK, YELLOW, TIN)[k], [(x, CEILING, 0.18), (x, 7.4 + 0.3 * k, 0.18), (x - side * 0.5, 6.7 + 0.3 * k, 0.18), (side * 5.5, 6.7 + 0.3 * k - (x - side * 0.5 - side * 5.5) * side * 0.6, 0.18)], 0.10, 8))
     return parts
 
 
@@ -562,10 +523,10 @@ def _floor():
                 ground.lay(np.array([(4.4, z - 1.0 + off), (4.4 + side * 1.35, z + off), (4.4 + side * 1.35, z + 0.36 + off), (4.4, z - 0.64 + off)])[::side], MARK)
         ground.strip([(4.4, z + 3.0), (4.4, z + 5.0)], 0.16, MARK)
     # The corners of where each container stands.
-    for names, x, y, z, _turn in COVER:
-        if y > 0 or names not in (*PAINTS, FRAME):
+    for what, x, y, z, _turn, size in COVER:
+        if y > 0 or what not in ("teal", "white", "honey", "frame"):
             continue
-        scale = SMALL if x > MIDDLE else 1.0
+        scale = SMALL if what == "frame" else size
         half = np.array([1.56, 3.13]) * scale + 0.3
         for sx in (-1, 1):
             for sz in (-1, 1):
@@ -589,10 +550,10 @@ def _floor():
 OWN["deck_mark_yellow"] = ("paint_white", dict(color=(0.70, 0.54, 0.10), roughness=0.5))
 
 
-def compose(structure, props):
-    parts = _windows() + _ceiling() + _ends() + _floor()
-    for index, z in enumerate((-BAY, 0.0, BAY)):
-        parts += _bay(z, index)
+def compose():
+    parts = _windows() + _ceiling() + _ends() + _floor() + _shelves() + _machines()
+    for z in (-BAY, 0.0, BAY):
+        parts += _bay(z)
     for z in RIBS:
         parts += _arch(z) + _pillar(z)
     for z in (-HALF_LENGTH + 0.9, HALF_LENGTH - 0.9):
@@ -600,27 +561,19 @@ def compose(structure, props):
     parts += _within(backing("tile_painted_gun_metal", (WEST - 3.6, -0.5, -HALF_LENGTH - 3.2), (EAST + 1.0, CEILING + 0.9, HALF_LENGTH + 1.4),
                              ("west", "north", "south", "down")))
     parts.append(sheet("tile_painted_gun_metal@backing", (WEST - 3.6, CEILING + 0.9, -HALF_LENGTH - 3.2), (LEAN_X - WEST + 4.2, 0, 0), (0, 0, 2 * HALF_LENGTH + 4.6), 5.0))
-    cache = {}
-    for names, x, y, z, degrees in COVER:
-        if (names, x > MIDDLE) not in cache:
-            low, high = size_of(_cargo(props, names, x))
-            if names in PAINTS:
-                cache[names, x > MIDDLE] = _container(low, high, *PAINTS[names])
-            elif names == FRAME:
-                cache[names, x > MIDDLE] = _frame(low, high)
-            else:
-                cache[names, x > MIDDLE] = lighter(_cargo(props, names, x), 0.35)
-        parts += placed(cache[names, x > MIDDLE], translation(x, y, z) @ turn(degrees))
+    for what, x, y, z, degrees, size in COVER:
+        made = _frame((-FRAME[0] / 2, 0, -FRAME[2] / 2), (FRAME[0] / 2, FRAME[1], FRAME[2] / 2)) if what == "frame" else goods(what, size)
+        parts += placed(made, translation(x, y, z) @ turn(degrees))
     return [part for part in parts if len(part.tris)]
 
 
-def _cargo(props, names, x):
-    parts = loose(props, names)
-    return placed(parts, scaling(SMALL)) if x > MIDDLE and names in (BLUE, OCHRE, FRAME) else parts
+#: What moves throws no shadow of its own where it was modelled.
+FROM_THE_START = ()
 
 
-def solids(_structure, props):
-    boxes = [box_around(_cargo(props, names, x), translation(x, y, z) @ turn(degrees)) for names, x, y, z, degrees in COVER]
+def solids():
+    boxes = [(translation(x, y + FRAME[1] / 2, z) @ turn(degrees), np.array(FRAME)) if what == "frame" else box(what, x, y, z, degrees, size)
+             for what, x, y, z, degrees, size in COVER]
     for z in RIBS:
         boxes.append((translation(PILLAR_X, FORK / 2, z), np.array([2.0, FORK, 2.2])))
     return boxes + room_boxes((-10.3, 0, -27.4), (13.4, 13.8, 27.4))
@@ -634,17 +587,17 @@ def emitters(parts, surfaces):
     lamps.add(window_light(far - side * 9 - np.array([0, 3, 0]), side * 18, (0, 6, 0))[:, ::-1], DISC_LIGHT * 1250.0, 24)
     # The rest of the sky, on the glass.
     lamps.add(window_light((EAST - 0.4, SILL, -HALF_LENGTH), (0, 0, 2 * HALF_LENGTH), (0, BEND - SILL, 0))[:, ::-1],
-              np.array([0.62, 0.8, 1.0]) * 1.1, 48)
+              np.array([0.62, 0.8, 1.0]) * 0.9, 48)
     # Lamps out of sight, over the lanes.
-    lamps.add(panel((-7.0, 13.2, 0), 2, 26), np.array([0.92, 0.97, 1.0]) * 4.0, 32)
-    lamps.add(panel((3.0, 13.2, 0), 2, 26), np.array([0.92, 0.97, 1.0]) * 2.4, 32)
+    lamps.add(panel((-7.0, 13.2, 0), 2, 26), np.array([0.92, 0.97, 1.0]) * 3.2, 32)
+    lamps.add(panel((3.0, 13.2, 0), 2, 26), np.array([0.92, 0.97, 1.0]) * 1.5, 32)
     # On what the windows do not reach: the wall of the dock, and what is between the ribs and the west.
-    lamps.add(wall_light((0, 6.5, 19.0), (0, 0, 1), 22, 7), np.array([0.92, 0.97, 1.0]) * 1.6, 24)
+    lamps.add(wall_light((0, 6.5, 19.0), (0, 0, 1), 22, 7), np.array([0.92, 0.97, 1.0]) * 0.95, 24)
     lamps.add(wall_light((-5.0, 6.0, 0), (-1, 0, 0), 52, 6), np.array([0.92, 0.97, 1.0]) * 0.9, 32)
     # The gold of the reactor: on its door, and out of it over the floor.
     lamps.add(wall_light((0, 5.5, -22.5), (0, 0, -1), 12, 5), np.array([1.0, 0.80, 0.52]) * 2.2, 24)
     lamps.add(wall_light((0, 3.4, -28.0), (0, 0, 1), 7, 5), np.array([1.0, 0.66, 0.26]) * 2.4, 24)
-    add_glowing(lamps, parts, surfaces)
+    add_glowing(lamps, parts, surfaces, gain=0.83)
     return lamps
 
 
@@ -663,8 +616,17 @@ def eyes():
 
 def edge_limit(points):
     near = (points[:, 1] < 5.0) & (points[:, 0] < 13.0) & (points[:, 0] > -11.0)
-    return np.where(near, 1.1, 2.4)
+    return np.where(near, 1.25, 3.2)
 
 
 def seen_outside(_eye, directions, distances):
     return sky_light(directions) * (distances > 1e8)[:, None]
+
+
+def left_out(part):
+    """What the low quality does without, besides what it always does: the small things of the containers and, up in the shelves, the
+    posts and the rims of the boxes."""
+    if part.material not in ("freight", "sorter"):
+        return np.zeros(len(part.tris), bool)
+    rims = (part.centers()[:, 1] > FLOORS[0] - 0.05) & (play.piece_sizes(part, play.pieces_of(part))[:, 1] < 0.35)
+    return play.is_trim(part) | rims

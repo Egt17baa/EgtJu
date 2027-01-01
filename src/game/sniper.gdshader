@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-// The sniper: see Sniper and tools/assetlib/sniper.py.
+// The sniper: see Sniper and tools/blender/things/sniper.py.
 #include "res://src/game/plated.gdshaderinc"
 
 void move(vec3 from, inout vec3 at, inout vec3 normal, inout vec3 tangent) {

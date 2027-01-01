@@ -239,6 +239,40 @@ func _setup(is_story: bool) -> void:
 	await tree.physics_frame
 
 
+## They are apart from the room, which was built without them: neither twice nor missing, in the endless mode and after each act.
+func test_what_can_be_moved_is_there_once() -> void:
+	await _setup(false)
+	for id: StringName in [&"engine", &"engine_on", &"container", &"speaker", &"speaker_seat"] as Array[StringName]:
+		check(_hangar._model.get_node_or_null(NodePath(id)) == null, "the model of the room has no %s" % id)
+	_check_seen("endless", true, false, true)
+	_hangar.set_story(true)
+	_check_seen("story", true, false, true)
+	_hangar.begin_act(&"engine_on")
+	_check_seen("engine_on", false, true, true)
+	_hangar.begin_act(&"speaker_on_seat")
+	_check_seen("speaker_on_seat", false, true, false)
+	_hangar.free()
+
+
+func _check_seen(when: String, is_engine_loose: bool, is_engine_on: bool, is_speaker_on_wall: bool) -> void:
+	check(_hangar.tow_load(&"container").is_visible_in_tree(), "%s: the container" % when)
+	check_eq(_hangar.tow_load(&"engine").is_visible_in_tree(), is_engine_loose, "%s: the engine on its stand" % when)
+	check_eq((_hangar.get_node(^"engine_on") as Node3D).is_visible_in_tree(), is_engine_on, "%s: the engine in the ship" % when)
+	check_eq((_hangar.get_node(^"speaker") as Node3D).is_visible_in_tree(), is_speaker_on_wall, "%s: the loudspeaker on the wall" % when)
+	check_eq((_hangar.get_node(^"speaker_seat") as Node3D).is_visible_in_tree(), not is_speaker_on_wall, "%s: the loudspeaker in its seat" % when)
+
+
+## Their shadow is not in the light of the floor, in any mode: without one of their own they would seem to float.
+func test_what_can_be_moved_throws_its_own_shadow() -> void:
+	for is_story: bool in [false, true] as Array[bool]:
+		await _setup(is_story)
+		await tree.process_frame
+		for id: StringName in Hangar.LOADS:
+			var load_node: Node3D = _hangar.tow_load(id)
+			check((load_node.get_node(^"ContactShadow") as Node3D).is_visible_in_tree(), "%s, story %s: the floor is dark under it" % [id, is_story])
+			check((load_node.get_child(0) as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "%s, story %s: it throws one" % [id, is_story])
+		_hangar.free()
+
 ## What is modelled once for both sides can be turned, but not mirrored, if it has something written: the same place of the
 ## textures would go around one way on a side and the other way on the other one.
 func test_the_numbers_of_the_loads_can_be_read_on_both_sides() -> void:

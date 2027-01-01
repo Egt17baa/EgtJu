@@ -4,7 +4,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // rams, or those between the barrels of its gun, light up one after the other. What burns inside it always shines, and
 // more when it has to cool down: it is where it breaks. The plates that it has lost, the weights of its rams, the flaps
 // and the fan of its motor are here too: each of them tells which it is in the fourth value of CUSTOM0.
-// See Miniboss and tools/assetlib/miniboss.py. Its small detail is in textures: see sentinel.gdshader.
+// See Miniboss and tools/blender/things/miniboss.py. Its small detail is in textures: see sentinel.gdshader.
 #include "res://src/game/machine.gdshaderinc"
 #include "res://src/game/robot.gdshaderinc"
 
@@ -15,6 +15,8 @@ const float HEAT = 3.0;
 /// Of a light of the scale that waits.
 const float ASLEEP = 0.12;
 const float PAINT_LIGHT = 0.1;
+/// Of what its lights light around them.
+const float SPILL = 1.2;
 const float PAINT_LIGHT_AFAR = 0.24;
 /// What moves by itself, or goes: as in miniboss.py.
 const int DOORS = 1;
@@ -104,8 +106,9 @@ void fragment() {
 	if (is_veiled(FRAGCOORD.xy, -VERTEX.z)) {
 		discard;
 	}
-	float is_lamp = step(0.01, UV2.x);
-	vec3 albedo = mix(texture(albedo_map, UV).rgb, vec3(0.01), is_lamp);
+	float is_lamp = step(0.5, UV2.x);
+	vec4 painted = texture(albedo_map, UV);
+	vec3 albedo = mix(painted.rgb, vec3(0.01), is_lamp);
 	vec3 orm = mix(texture(orm_map, UV).rgb, vec3(1.0, 0.4, 0.0), is_lamp);
 	float metallic = orm.b;
 	float roughness = orm.g;
@@ -125,7 +128,9 @@ void fragment() {
 	// Its upper faces burn more than those below.
 	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	light += alert_color * alert * alert * mix(0.05 + 0.1 * shade * (0.4 + 0.6 * up.y) + 0.9 * rim * rim, 0.3 + 0.9 * rim * rim, striker);
-	if (is_lamp > 0.5) {
+	// What a light gives, or what falls of it on what is around.
+	vec3 falls = mix((albedo + 0.03) * painted.a * painted.a * SPILL, vec3(UV2.x), is_lamp);
+	if (is_lamp + painted.a > 0.05) {
 		float order = UV2.y;
 		float lit = 1.0;
 		if (order > HEAT) {
@@ -136,8 +141,9 @@ void fragment() {
 		} else if (order < SCALE) {
 			lit = mix(ASLEEP, 1.6, max(1.0 - smoothstep(charge - 0.03, charge + 0.03, order + 0.03), 0.0));
 		}
-		light += color * UV2.x * lit * power;
-	} else {
+		light += color * falls * lit * power;
+	}
+	if (is_lamp < 0.5) {
 		// What burns lights its throat, and more of it with fewer plates over it.
 		float near = max(1.0 - distance(place, vec3(0.0, 1.2, 0.8)) / 0.62, 0.0);
 		light += heat_color * albedo * near * near * (1.2 + 2.0 * vent + 2.2 * afar) * power;

@@ -136,15 +136,17 @@ EYES = 500
 #: Textures whose red becomes teal.
 COOLER = (("tile_tech_panels_color", "albedo"), ("container2", "albedo"), ("MI_Trim_01", "emission"))
 #: Of things that are small, plain or seen from afar: half of the size is enough for how they shine.
-PLAIN = ("container2", "container3", "container4", "mid_cargo_box", "door", "column", "train_texture", "trim_misc_2",
-         "trim_emission_lights", "reactor_cylinder", "tile_rivet_panels", "tile_tech_panels_color", "tile_painted_gun_metal", "trim_misc_1",
+PLAIN = ("container2", "container3", "container4", "train_texture", "trim_misc_2", "trim_emission_lights", "tile_rivet_panels",
+         "tile_tech_panels_color", "tile_painted_gun_metal", "trim_misc_1",
          "tile_tech_panels", "MI_Trim_02", "MI_Trim_03")
 #: Their small pieces close the big ones: without them, a hole would be seen.
-WHOLE = ("reactor_cylinder", "heart", "stock")
+WHOLE = ("heart", "hall", "craft", "port", "freight", "stock", "sorter")
+#: The sets of pieces of which there is a little of everywhere.
+SMALL = ("stock", "sorter")
 #: The levels, and the models of the demo that each one is made of.
-LEVELS = {"reactor": (reactor, ()), "cargo_deck": (cargo_deck, ("structure", "props")),
+LEVELS = {"reactor": (reactor, ()), "cargo_deck": (cargo_deck, ()),
           "dock": (dock, ()),
-          "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ("props",)),
+          "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ()),
           "plaza": (plaza, ()), "yard": (yard, ()), "beach": (beach, ("stones",))}
 
 
@@ -186,7 +188,7 @@ class Library:
         tune = {"flat_emitter_blue": dict(energy=3.0, power=16.0), "flat_emitter_orange": dict(energy=1.8, power=2.0),
                 "flat_emitter_white": dict(energy=2.4, power=2.0),
                 "flat_emitter_powerful_white": dict(energy=2.6, power=9.0),
-                "trim_emission_lights": dict(energy=1.8, power=4.0), "reactor_cylinder": dict(energy=2.6, power=2.5),
+                "trim_emission_lights": dict(energy=1.8, power=4.0),
                 "tile_steel": dict(metallic=0.75, roughness=0.42, color=(0.62, 0.64, 0.68)),
                 "flat_emitter_red": dict(glow=(1.0, 0.08, 0.03), energy=1.5),
                 "MI_Trim_01": dict(energy=1.5),
@@ -195,7 +197,6 @@ class Library:
                 "trim_misc_2": dict(tint=(0.88, 0.96, 1.0)), "tile_tech_panels": dict(tint=(0.86, 0.95, 1.0)),
                 "MI_Trim_02": dict(tint=(0.72, 0.93, 0.95)),
                 # Flat colors, the ones of a toy: here they have been used for years.
-                "mid_cargo_box": dict(faded=0.5, used=1.8),
                 "container2": dict(faded=0.3, used=1.4), "container3": dict(faded=0.3, used=1.4),
                 "container4": dict(faded=0.3, used=1.4), "tile_tech_panels_color": dict(faded=0.35),
                 "trim_pipes": dict(color=(0.16, 0.15, 0.17), metallic=0.4, roughness=0.45),
@@ -405,8 +406,8 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
         if left_out is not None:
             small |= left_out(whole)
         quarter = (centers[:, 0] > 0) * 1 + (centers[:, 2] > 0) * 2
-        # Few triangles are not worth more draw calls.
-        if len(whole.tris) < 2500:
+        # Few triangles are not worth more draw calls: nor are more of them, in what is small and all over the room.
+        if len(whole.tris) < (8000 if base in SMALL else 2500):
             quarter[:] = 0
         quarter[small if small.sum() > 300 else small & False] = 9
         # Nor are those of a corner with hardly anything: they go with the quarter that has the most.
@@ -542,10 +543,6 @@ def save_loose(title, models, library, wanted):
     log(f"{title}: {path.stat().st_size / 1e6:.1f} MB")
 
 
-def robot_surface(tps):
-    return character_surface("EvilRobo", tps / "enemies/red_robot/textures", "red_robot")
-
-
 def character_surface(material, textures, prefix):
     surface = surfaces.Surface(material)
     for kind in ("albedo", "orm", "normal"):
@@ -571,25 +568,21 @@ def standard(library, name):
 
 
 def build_characters(library):
+    """The player, and of the red robot only its joints and how they move: nobody sees its skin."""
     tps = library.tps
-    for name, model, textures, prefix, material, animations in (
-            ("player", "player/model/player.glb", "player/textures", "player_robot", "playerobot", PLAYER_ANIMATIONS),
-            ("red_robot", "enemies/red_robot/model/red_robot.glb", "enemies/red_robot/textures", "red_robot",
-             "EvilRobo", ROBOT_ANIMATIONS)):
-        library.all[material] = character_surface(material, tps / textures, prefix)
-        if name == "player":
-            # Its metals are all metal: see finish_player.
-            library.all[material].metallic = 1.0
-        materials = {material: standard(library, material)}
-        plain = surfaces.Surface("robotemitter" if name == "player" else "ShadelessBlack")
-        plain.color, plain.roughness = ((0.2, 0.39, 0.64), 0.1) if name == "player" else ((0.0, 0.0, 0.0), 0.6)
-        if name == "player":
-            plain.glow, plain.energy = (0.1, 0.65, 1.0), 2.5
-        library.all[plain.name] = plain
-        materials[plain.name] = standard(library, plain.name)
+    # Its metals are all metal: see finish_player.
+    library.all["playerobot"] = character_surface("playerobot", tps / "player/textures", "player_robot")
+    library.all["playerobot"].metallic = 1.0
+    plain = surfaces.Surface("robotemitter")
+    plain.color, plain.roughness = (0.2, 0.39, 0.64), 0.1
+    plain.glow, plain.energy = (0.1, 0.65, 1.0), 2.5
+    library.all[plain.name] = plain
+    for name, model, materials, animations in (
+            ("player", "player/model/player.glb", ("playerobot", plain.name), PLAYER_ANIMATIONS),
+            ("red_robot", "enemies/red_robot/model/red_robot.glb", (), ROBOT_ANIMATIONS)):
         path = TPS_OUT / f"{name}.glb"
         gltf.filter_animations(tps / model, path, animations)
-        surfaces.model_import(path, materials)
+        surfaces.model_import(path, {material: standard(library, material) for material in materials})
         log(f"{name}: {path.stat().st_size / 1e6:.1f} MB")
     finish_player(tps)
 
@@ -636,8 +629,6 @@ def main():
         (folder / "SOURCE.txt").write_text(source)
     if options.only in (None, "characters"):
         build_characters(library)
-    if options.only in (None, "props"):
-        build_props(library)
     if options.only in (None, "audio"):
         audio.build(options.tps, TPS_OUT / "audio", log)
     if options.only in (None, "reactor"):

@@ -7,10 +7,11 @@ from .outlines import faces, lathe, slab, tube
 from .pieces import placed
 from .ships import NEON, RUBBER, tipped
 
-SHELL, CLOTH, METAL = "seat_shell", "seat_cloth", "plain_steel"
+SHELL, CLOTH, CASE, METAL = "seat_shell", "seat_cloth", "plain_case", "plain_steel"
 #: Plain colors, for the layouts that use them: the plates of a hull are too large for this, and these are all drawn at once.
 OWN = {SHELL: ("paint_white", dict(color=(0.13, 0.17, 0.25), roughness=0.42)),
        CLOTH: ("paint_white", dict(color=(0.80, 0.40, 0.09), roughness=0.88)),
+       CASE: ("paint_white", dict(color=(0.80, 0.83, 0.87), roughness=0.46)),
        METAL: ("paint_white", dict(color=(0.55, 0.59, 0.65), metallic=0.6, roughness=0.36))}
 
 
