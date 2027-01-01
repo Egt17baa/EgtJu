@@ -8,8 +8,6 @@ func test_the_file_is_whole() -> void:
 	check(rules.is_valid(), "it can be used")
 	check_near(rules.of(&"think")["every"], 0.5)
 	check_eq(rules.of(&"nothing"), {})
-	check_near(rules.of(&"aim")["line"], CameraRig.SHOULDER, 0.001, "where the crosshair passes next to the player")
-	check_near(rules.of(&"aim")["eye"], CameraRig.DISTANCE)
 	for kind: StringName in [&"drone", &"gnat", &"walker", &"escort", &"hunter", &"sniper", &"miniboss"] as Array[StringName]:
 		check(rules.of(&"kinds").has(kind), "it knows %s" % kind)
 

@@ -2,6 +2,8 @@ extends TestCase
 ## Godot 4.8 frees the volumes that the audio thread may be reading: see Settings.
 
 const MIX_MSEC: int = 200
+## Of the real time, and a busy machine may leave this thread aside for a good while.
+const LONG_MIX_MSEC: int = 1500
 
 var _is_mixing: bool = false
 
@@ -26,11 +28,11 @@ func test_a_frame_that_is_drawn_goes_on_during_a_mix() -> void:
 		var has_started: Semaphore = Semaphore.new()
 		var thread: Thread = Thread.new()
 		_is_mixing = true
-		thread.start(_mix.bind(has_started))
+		thread.start(_mix.bind(has_started, LONG_MIX_MSEC))
 		has_started.wait()
 		var from: int = Time.get_ticks_msec()
 		guard.begin(true)
-		check(_is_mixing and Time.get_ticks_msec() - from < MIX_MSEC / 2, "it goes on: %d ms" % (Time.get_ticks_msec() - from))
+		check(_is_mixing and Time.get_ticks_msec() - from < LONG_MIX_MSEC / 2, "it goes on: %d ms" % (Time.get_ticks_msec() - from))
 		if i == 1:
 			# Nothing was drawn after all: the next frame does not get ahead of the mix.
 			guard.begin(true)
@@ -46,9 +48,9 @@ func test_a_frame_that_is_drawn_goes_on_during_a_mix() -> void:
 
 
 ## Has the lock for as long as a very slow mix.
-func _mix(has_started: Semaphore) -> void:
+func _mix(has_started: Semaphore, msec: int = MIX_MSEC) -> void:
 	AudioServer.lock()
 	has_started.post()
-	OS.delay_msec(MIX_MSEC)
+	OS.delay_msec(msec)
 	_is_mixing = false
 	AudioServer.unlock()

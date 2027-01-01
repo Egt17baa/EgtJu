@@ -10,6 +10,13 @@ const BLINK_SECONDS: float = 0.1
 ## If there is one now, it is only a blink.
 static var is_blink: bool = false
 
+## Without it, time never slows down: see the comfort mode.
+var is_allowed: bool = true:
+	set(value):
+		is_allowed = value
+		if not is_allowed and is_active():
+			cancel()
+
 var _scale: float = 1.0
 var _time_left: float = 0.0
 
@@ -44,6 +51,8 @@ func is_active() -> bool:
 
 ## If there is already one, the one that takes the most time away stays.
 func slow(to_scale: float, seconds: float) -> void:
+	if not is_allowed:
+		return
 	if (1.0 - _scale) * maxf(_time_left - FADE_SECONDS, 0.0) > (1.0 - to_scale) * seconds:
 		return
 	_scale = to_scale

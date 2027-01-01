@@ -333,8 +333,8 @@ func _show_shot(progress: float) -> void:
 
 
 func _show_hold() -> void:
-	var angle: float = _hold_from.x + SWAY * sin(_time * TAU / SWAY_SECONDS)
-	if not Settings.data.reduce_flashes:
+	var angle: float = _hold_from.x + (0.0 if Settings.data.comfort else SWAY * sin(_time * TAU / SWAY_SECONDS))
+	if not (Settings.data.reduce_flashes or Settings.data.comfort):
 		angle += _hold_turn * (0.5 - 0.5 * cos(_time * TAU / TURN_SECONDS))
 	camera.global_transform = _in_front(angle, _hold_distance, _hold_from.y,
 			HOLD_HEIGHT if _has_bars else _hold_from.z, _hold_side)

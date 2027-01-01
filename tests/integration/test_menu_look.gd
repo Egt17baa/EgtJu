@@ -187,6 +187,7 @@ func _setup() -> void:
 	_settings = Settings.data
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", CAMPAIGN_PATH)
 	_session = _main.get_node("World/GameSession")

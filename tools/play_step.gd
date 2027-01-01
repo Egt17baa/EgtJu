@@ -33,6 +33,7 @@ func _ready() -> void:
 	Settings.data = SettingsData.new()
 	Settings.data.hands = int(_args.get("--hands", "0")) as SettingsData.Hands
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	Settings.data.quality = SettingsData.Quality.LOW if _args.has("--low") else SettingsData.Quality.MEDIUM
 	Settings.data.companion = not _args.has("--no-nexo")
 	Settings.data.reduce_flashes = _args.has("--reduced")

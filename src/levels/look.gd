@@ -59,6 +59,8 @@ const FOG_COLOR: Color = Color(0.13, 0.2, 0.32)
 const FOG_DENSITY: float = 0.0022
 ## Of the glow, by quality, and how many times that with all the energy of the station.
 const GLOW: Array[float] = [0.68, 0.68, 0.8]
+## Of the glow, in the comfort mode.
+const CALM_GLOW: float = 0.5
 const POWERED_GLOW: float = 1.2
 ## Lamps that are painted on the fixed parts get no brighter than this: past it a cyan one turns green.
 const MOST_LAMPS: float = 1.3
@@ -306,9 +308,9 @@ func add_lamp(at: Vector3, color: Color, energy: float, reach: float) -> OmniLig
 func apply_quality(quality: SettingsData.Quality) -> void:
 	var is_high: bool = quality == SettingsData.Quality.HIGH
 	key.shadow_enabled = quality != SettingsData.Quality.LOW
-	life.visible = is_high
+	life.visible = is_high and not Settings.data.comfort
 	environment.glow_enabled = quality != SettingsData.Quality.LOW
-	_glow = GLOW[quality]
+	_glow = GLOW[quality] * (CALM_GLOW if Settings.data.comfort else 1.0)
 	set_power(_power)
 	# The Mobile renderer has none of these.
 	var has_all: bool = is_high and _is_forward_plus()

@@ -379,6 +379,7 @@ func _setup(hands: SettingsData.Hands = SettingsData.Hands.BOTH, auto_launch: bo
 	Settings.data.hands = hands
 	Settings.data.auto_launch = auto_launch
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("campaign_path", _path)
 	_main.set("uses_touch", hands != SettingsData.Hands.BOTH)

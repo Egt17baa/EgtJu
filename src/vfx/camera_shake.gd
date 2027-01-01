@@ -3,13 +3,14 @@ extends Node
 ## Shakes the view. Blows add up, up to a limit, and die out quickly in real time.
 ## Only the picture shakes, never the aim.
 
-const MOST: Vector3 = Vector3(0.022, 0.026, 0.035)
+const MOST: Vector3 = Vector3(0.013, 0.015, 0.018)
 const RECOVERY: float = 1.9
-const FREQUENCY: float = 17.0
+## Each swing makes every hard edge of the picture flicker once: there are three a second, which is what a flash may do.
+const FREQUENCY: float = 3.0
 ## Of a blow that the player takes: how far the view turns towards where it came from, in
 ## radians, and in how long it does and comes back.
-const KICK: float = 0.045
-const KICK_RISE: float = 0.04
+const KICK: float = 0.03
+const KICK_RISE: float = 0.06
 const KICK_SECONDS: float = 0.34
 
 var rig: CameraRig
@@ -28,6 +29,8 @@ var _noise: FastNoiseLite = FastNoiseLite.new()
 
 func _ready() -> void:
 	_noise.frequency = 1.0
+	# Alone: the finer ones that come on top by default made it buzz, over ten times a second.
+	_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
 
 
 func _process(delta: float) -> void:
