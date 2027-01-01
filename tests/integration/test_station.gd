@@ -5,7 +5,7 @@ extends StationCase
 
 func test_each_place_has_one_out_of_the_way() -> void:
 	await _setup()
-	for stop: int in 5:
+	for stop: int in EndlessDirector.PLACES.size():
 		for i: int in 4:
 			if i > 0:
 				_main.call("retry") if stop == 0 else _endless.call("_settle")
@@ -74,10 +74,8 @@ func test_it_runs_only_while_they_fight_and_waits_for_them() -> void:
 	await _ticks(120)
 	check_eq(_station.grid.charge(&"reactor"), left, "it stands still")
 	_heard.clear()
-	await _cross()
-	await _cross()
-	await _cross()
-	await _cross()
+	for i: int in EndlessDirector.PLACES.size() - 1:
+		await _cross()
 	check(_station.place == &"reactor" and _station.is_on, "back, it goes on")
 	check_eq(_heard, ["powered reactor"] as Array[String])
 	check_eq(_station.memory.restored(&"reactor"), 1, "but that is not once more")
@@ -169,8 +167,7 @@ func test_in_the_hangar_only_the_enemies_weigh_more() -> void:
 
 func test_the_plaza_heals_only_in_a_fight() -> void:
 	await _setup()
-	for i: int in 3:
-		await _cross()
+	await _cross_until(&"plaza")
 	_session.health.current = 40.0
 	_calm_enemy()
 	_power()
@@ -178,6 +175,8 @@ func test_the_plaza_heals_only_in_a_fight() -> void:
 	check_near(_session.health.current, 41.0, 0.1)
 	_session.clear_enemies()
 	_session.director.set("_to_spawn", 0)
+	# Nor those that followed them from the place before.
+	(_session.director.get("_returning") as Array).clear()
 	var health: float = _session.health.current
 	await _ticks(60)
 	check_eq(_session.health.current, health)
@@ -186,8 +185,7 @@ func test_the_plaza_heals_only_in_a_fight() -> void:
 
 func test_the_beach_pushes_away_enemies_and_shots() -> void:
 	await _setup()
-	for i: int in 4:
-		await _cross()
+	await _cross_until(&"beach")
 	var at: Vector3 = _player.vortex_center()
 	var near: Enemy = _session.spawn_enemy(&"drone", at + Vector3(4, 1, 0))
 	var far: Enemy = _session.spawn_enemy(&"drone", at + Vector3(0, 1, 14))

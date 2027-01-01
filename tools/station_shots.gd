@@ -13,7 +13,7 @@ const ENEMIES: Dictionary[StringName, Vector3] = {
 }
 ## In ticks from the moment in which it happens, the pictures of the work of each system.
 const WORK: Dictionary[StringName, Array] = {
-	&"defence": [3, 10], &"supply": [12, 45, 70], &"weight": [60, 85], &"repair": [100, 130], &"pulse": [6, 14, 26],
+	&"defence": [3, 10], &"supply": [12, 45, 70], &"weight": [60, 85], &"tide": [150, 300], &"repair": [100, 130], &"pulse": [6, 14, 26],
 }
 
 var _args: Dictionary[String, String] = {}
@@ -37,7 +37,7 @@ func _ready() -> void:
 	Settings.apply()
 	EndlessDirector.starts_anywhere = false
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	for path: String in ["campaign_path", "station_path"]:
+	for path: String in ["campaign_path", "station_path", "companion_path"]:
 		_main.set(path, "user://station_shots_%d_%s.cfg" % [OS.get_process_id(), path])
 	_session = _main.get_node("World/GameSession")
 	_session.record_path = "user://station_shots_%d_record.cfg" % OS.get_process_id()

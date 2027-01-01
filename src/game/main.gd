@@ -19,16 +19,20 @@ const HOME_LEVEL: StringName = &"reactor"
 ## Set it before the scene enters the tree.
 var campaign_path: String = CampaignData.PATH
 var station_path: String = StationData.PATH
+var companion_path: String = CompanionMemory.PATH
 var uses_touch: bool = OS.has_feature("mobile") or OS.get_cmdline_user_args().has(TOUCH_ARG)
 var bot_plays_story: bool = OS.get_cmdline_user_args().has(STORY_ARG)
 var mode: Mode = Mode.MENU
 var campaign: CampaignDirector = CampaignDirector.new()
 var endless: EndlessDirector = EndlessDirector.new()
+## Nexo, in both modes and with one memory.
+var companion: Companion = Companion.new()
 var menu: MainMenu = MainMenu.new()
 var stage: MenuStage = MenuStage.new()
 var meter: Meter = Meter.new()
 var breaks: BreakKeeper = BreakKeeper.new()
 var gravity: GravityKeeper = GravityKeeper.new()
+var senses: PlaceSenses = PlaceSenses.new()
 ## The loading screen is gone.
 var is_loaded: bool = false
 
@@ -67,6 +71,9 @@ func _ready() -> void:
 	gravity.campaign = campaign
 	gravity.endless = endless
 	_world.add_child(gravity)
+	senses.session = _session
+	_world.add_child(senses)
+	_add_companion()
 	_add_meter()
 	_add_breaks()
 	_ui.add_child(menu)
@@ -78,6 +85,7 @@ func _ready() -> void:
 	_add_spectacle()
 	Settings.changed.connect(_on_settings_changed)
 	_on_settings_changed()
+	Settings.slowed_down.connect(_hud.note.bind("screen.slowed"))
 	_session.game_over.connect(_on_game_over)
 	_session.restarted.connect(_refresh)
 	_session.pause_changed.connect(_on_pause_changed)
@@ -291,6 +299,7 @@ func _add_campaign() -> void:
 	campaign.vortex = _vortex
 	campaign.rig = $World/CameraRig
 	campaign.hud = _hud
+	campaign.companion = companion
 	campaign.tutorial.is_touch = _touch_controls != null
 	LastInput.kind = LastInput.Kind.TOUCH if _touch_controls != null else LastInput.Kind.KEYBOARD
 	campaign.data.path = campaign_path
@@ -304,6 +313,7 @@ func _add_endless() -> void:
 	endless.name = "Endless"
 	endless.session = _session
 	endless.hud = _hud
+	endless.companion = companion
 	endless.menu.story = campaign.model.story
 	endless.data = campaign.data
 	endless.answers_alone = _input_source is BotInput
@@ -318,6 +328,17 @@ func _add_endless() -> void:
 	_ui.add_child(endless.curtain)
 	_ui.move_child(endless.curtain, endless.menu.get_index())
 	_world.add_child(endless)
+
+
+func _add_companion() -> void:
+	companion.name = "Companion"
+	companion.session = _session
+	companion.hud = _hud
+	companion.station = endless.station
+	companion.door = endless.door
+	companion.memory.path = companion_path
+	companion.memory.load_file()
+	_world.add_child(companion)
 
 
 ## Over the game, and under all that has to be read or pressed.

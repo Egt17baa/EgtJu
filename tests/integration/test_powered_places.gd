@@ -2,7 +2,7 @@ extends TestCase
 ## What the energy of a generator adds to a place of the endless mode. Without it, a place is as it always was: power adds
 ## light, and its lack never takes any.
 
-const PLACES: Array[StringName] = [&"reactor", &"cargo_deck", &"hangar", &"plaza", &"beach"]
+const PLACES: Array[StringName] = [&"reactor", &"cargo_deck", &"hangar", &"yard", &"plaza", &"beach"]
 const STEPS: Array[float] = [0.0, 0.25, 0.5, 0.75, 1.0]
 ## At a glance: the lines of light, by nearly half at least; the painted lamps, less, or a cyan one would turn green; the
 ## rest, a little, so that nothing burns.

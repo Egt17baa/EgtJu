@@ -1,13 +1,14 @@
 extends SceneTree
 ## The half of tools/build_characters.py that needs the engine: it simplifies what that one models, and saves it as
 ## meshes with levels of detail. Not to be run by hand:
-##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|core|own_pieces|tear:NAME --work=DIR
+##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|player_skin|own_pieces|tear:NAME --work=DIR
 
 const OUT: String = "res://assets/vortice/characters/"
-const CORE_OUT: String = "res://assets/godot_tps_demo/characters/"
+## The skin that everything that VEGA-7 wears hangs from, that tools/blender uses: with --step=player_skin.
+const PLAYER_SKIN: String = "res://assets/godot_tps_demo/characters/vega_skin"
 const PLAYER: PackedScene = preload("res://assets/godot_tps_demo/player.glb")
 const ROBOT: PackedScene = preload("res://assets/godot_tps_demo/red_robot.glb")
-const SKELETONS: Dictionary[String, PackedScene] = {"vega": PLAYER, "sentinel": ROBOT}
+const SKELETONS: Dictionary[String, PackedScene] = {"sentinel": ROBOT}
 ## Of the triangles, what is left in what only casts the shadow.
 const SHADOW_DETAIL: float = 0.12
 ## The same, of those that have their small detail in textures: only what is large is in it.
@@ -32,8 +33,8 @@ func _initialize() -> void:
 			_simplify()
 		"save":
 			_save_machines()
-		"core":
-			_save_core()
+		"player_skin":
+			_save(_skin_of_player(), PLAYER_SKIN)
 		"own_pieces":
 			_save_own_pieces()
 	if step.begins_with("tear:"):
@@ -193,14 +194,10 @@ func _rig(arrays: Array, bones: PackedInt32Array, names: Array, skeleton: String
 
 
 ## The names of what a mesh of that skeleton can hang from, in order: its bones, as those of the
-## models were bound to them where they rest, but not those of the player, that have a skin.
+## models were bound to them where they rest.
 func _binds(skeleton: String) -> Array[StringName]:
 	var names: Array[StringName] = []
-	if skeleton == "vega":
-		var skin: Skin = _skin_of_player()
-		for i: int in skin.get_bind_count():
-			names.append(skin.get_bind_name(i))
-	elif skeleton == "guardian":
+	if skeleton == "guardian":
 		# The game makes it by itself, and its scripts do not compile without the game: see BONES in guardian.py.
 		for machine: Dictionary in (_read("machines.json") as Array).filter(func(one: Dictionary) -> bool: return one["skeleton"] == skeleton):
 			names.assign(machine["binds"] as Array)
@@ -213,7 +210,7 @@ func _binds(skeleton: String) -> Array[StringName]:
 	return names
 
 
-## One for all of its parts, which came with one each.
+## Of VEGA-7: one for all of its parts, which came with one each.
 func _skin_of_player() -> Skin:
 	var robot: Node = PLAYER.instantiate()
 	var bones: Skeleton3D = robot.find_children("*", "Skeleton3D", true, false)[0]
@@ -278,62 +275,6 @@ func _shadow_of(whole: ImporterMesh, arrays: Array, detail: float) -> ArrayMesh:
 		tool.add_vertex((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
 	tool.index()
 	return tool.commit()
-
-
-## What VEGA-7 keeps of the robot of the demo, in a single mesh.
-func _save_core() -> void:
-	var kept: Array = _read("kept.json")
-	var skin: Skin = _skin_of_player()
-	var binds: Dictionary[StringName, int] = {}
-	for i: int in skin.get_bind_count():
-		binds[skin.get_bind_name(i)] = i
-	var robot: Node = PLAYER.instantiate()
-	var skeleton: Skeleton3D = robot.find_children("*", "Skeleton3D", true, false)[0]
-	var tool: SurfaceTool = SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var material: Material
-	for part: MeshInstance3D in robot.find_children("*", "MeshInstance3D", true, false) as Array[Node]:
-		material = part.mesh.surface_get_material(0)
-		_copy_kept(tool, part, kept, binds, skeleton)
-	robot.free()
-	tool.index()
-	tool.generate_tangents()
-	var arrays: Array = tool.commit_to_arrays()
-	var whole: ImporterMesh = _with_details(arrays, material, 0)
-	_save(whole.get_mesh(), CORE_OUT + "vega_core")
-	_save(skin, CORE_OUT + "vega_skin")
-
-
-func _copy_kept(tool: SurfaceTool, part: MeshInstance3D, kept: Array, binds: Dictionary[StringName, int], skeleton: Skeleton3D) -> void:
-	var arrays: Array = part.mesh.surface_get_arrays(0)
-	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	@warning_ignore("integer_division")
-	var each: int = bones.size() / points.size()
-	var names: Array[StringName] = []
-	for i: int in part.skin.get_bind_count():
-		names.append(_bind_name(part.skin, i, skeleton))
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	for corner: int in indices.size():
-		var first: int = indices[corner - corner % 3] * each
-		var strongest: int = first
-		for slot: int in range(first, first + each):
-			if weights[slot] > weights[strongest]:
-				strongest = slot
-		if names[bones[strongest]] not in kept:
-			continue
-		var i: int = indices[corner]
-		var held: PackedInt32Array = []
-		var strength: PackedFloat32Array = []
-		for slot: int in range(i * each, i * each + 4):
-			held.append(binds[names[bones[slot]]])
-			strength.append(weights[slot])
-		tool.set_bones(held)
-		tool.set_weights(strength)
-		tool.set_uv((arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[i])
-		tool.set_normal((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i])
-		tool.add_vertex(points[i])
 
 
 func _save(resource: Resource, path: String) -> void:

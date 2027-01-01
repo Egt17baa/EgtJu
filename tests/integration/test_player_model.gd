@@ -471,13 +471,44 @@ func test_its_armour_hangs_from_its_skeleton() -> void:
 	var skeleton: Skeleton3D = _model.get_node("Robot").get_node(PlayerModel.SKELETON)
 	for i: int in PlayerModel.SKIN.get_bind_count():
 		check(skeleton.find_bone(PlayerModel.SKIN.get_bind_name(i)) >= 0, "there is a bone %s" % PlayerModel.SKIN.get_bind_name(i))
-	for mesh: Mesh in [PlayerModel.CORE, PlayerModel.ARMOUR, PlayerModel.SHADOW] as Array[Mesh]:
+	for mesh: Mesh in [PlayerModel.ARMOUR, PlayerModel.SHADOW] as Array[Mesh]:
 		check_eq(mesh.get_surface_count(), 1, "one draw each")
 	var armour: Mesh = PlayerModel.ARMOUR
 	var triangles: float = armour.surface_get_array_index_len(0) / 3.0
 	check(triangles > 20000.0 and triangles < 45000.0, "%d triangles" % triangles)
 	# The scenes of the story are framed for its height: 2.09 with the aerial, 1.91 without it.
 	check_near(armour.get_aabb().end.y, 2.09, 0.02, "as tall as it was")
+	_teardown()
+
+
+## It is always near the camera: its body and its glove are a draw each, with the same textures, and no more triangles than a
+## phone can take.
+func test_its_body_is_cheap_to_draw() -> void:
+	await _setup()
+	var drawn: Array[ShaderMaterial] = []
+	var triangles: float = 0.0
+	for part: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		var painted: ShaderMaterial = part.get_active_material(0) as ShaderMaterial
+		if painted == null or painted.shader.resource_path.get_file() not in ["vega.gdshader", "gauntlet.gdshader"]:
+			continue
+		check_eq(part.mesh.get_surface_count(), 1, "%s is one draw" % part.name)
+		check(part.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_TANGENT != 0, "%s has what its relief needs" % part.name)
+		check(ImporterMesh.from_mesh(part.mesh).get_surface_lod_count(0) >= 2, "%s gets simpler when it is far" % part.name)
+		triangles += part.mesh.surface_get_array_index_len(0) / 3.0
+		drawn.append(painted)
+	check_eq(drawn.size(), 2, "its body and its glove")
+	check(triangles < 58000.0, "%d triangles" % triangles)
+	for map: StringName in [&"albedo_map", &"orm_map", &"normal_map"] as Array[StringName]:
+		var texture: CompressedTexture2D = drawn[0].get_shader_parameter(map)
+		check(texture != null, "%s is there" % map)
+		if texture != null:
+			check(texture.get_width() <= 2048, "%s is not too large" % map)
+			check_eq(drawn[1].get_shader_parameter(map), texture, "%s is the same one for both" % map)
+	var hung: Array[Mesh] = []
+	for part: Node in _model.get_node("Robot").get_node(PlayerModel.SKELETON).get_children():
+		if part is MeshInstance3D:
+			hung.append((part as MeshInstance3D).mesh)
+	check_eq(hung, [PlayerModel.ARMOUR, PlayerModel.SHADOW] as Array[Mesh], "nothing else hangs from its skeleton")
 	_teardown()
 
 
@@ -790,25 +821,24 @@ func _frames(count: int) -> void:
 func test_a_blow_burns_and_goes_and_death_does_not_stay() -> void:
 	await _setup()
 	var reduced: bool = Settings.data.reduce_flashes
-	var lamp: StandardMaterial3D = (_model.get("_lamps") as Array[StandardMaterial3D])[0]
-	var calm: Color = lamp.emission
-	var white: Color = lamp.albedo_color
+	var body: ShaderMaterial = _model.get("_armour")
 	for reduced_flashes: bool in [true, false] as Array[bool]:
 		Settings.data.reduce_flashes = reduced_flashes
 		_player.show_hurt(Vector3(0, 0, -3))
 		await _frames(3)
-		check(lamp.albedo_color.r > lamp.albedo_color.g * 3.0, "turns red, got %s" % lamp.albedo_color)
-		check_eq(lamp.emission.r > calm.r + 0.05, not reduced_flashes, "shines unless reduced, got %s" % lamp.emission)
+		check((body.get_shader_parameter(&"burn") as float) > 0.9, "turns red")
+		check_eq((body.get_shader_parameter(&"shine") as float) > 0.05, not reduced_flashes, "shines unless reduced")
 		await _frames(60)
-		check(lamp.emission.is_equal_approx(calm) and lamp.albedo_color.is_equal_approx(white), "and it goes")
+		check_eq([body.get_shader_parameter(&"burn"), body.get_shader_parameter(&"shine")], [0.0, 0.0], "and it goes")
 	# Hit on every frame, which the game never does.
 	var rises: int = 0
-	var last: Color = lamp.albedo_color
+	var last: float = body.get_shader_parameter(&"burn")
 	for frame: int in 120:
 		_player.show_hurt(Vector3(0, 0, -3))
 		await _frames(1)
-		rises += int(last.g - lamp.albedo_color.g > 0.1)
-		last = lamp.albedo_color
+		var burn: float = body.get_shader_parameter(&"burn")
+		rises += int(burn - last > 0.12)
+		last = burn
 	check(rises >= 3 and rises <= 5, "two flashes a second at most, got %d in 2 s" % rises)
 	_player.show_swallowed(0.8, Vector3(0, 2, -1))
 	await _frames(10)

@@ -42,6 +42,12 @@ const PLACES: Dictionary[StringName, Dictionary] = {
 		&"transformer": {"at": Vector3(26.4, 2, -5.5), "kind": &"mach_hum", "db": -20.0, "pitch": 0.75},
 		&"crane": {"at": Vector3(2, 14.8, -2), "kind": &"mach_rail", "db": -11.0, "pitch": 0.65, "gap": Vector2(13, 31)},
 	},
+	&"Yard": {
+		&"heart": {"at": Vector3(0, 9, 0), "kind": &"mach_field", "db": -14.0, "pitch": 1.3},
+		&"fountain_east": {"at": Vector3(13.6, 1.5, -13.6), "kind": &"mach_pipe", "db": -17.0, "pitch": 1.35},
+		&"fountain_west": {"at": Vector3(-13.6, 1.5, -13.6), "kind": &"mach_pipe", "db": -17.0, "pitch": 1.25},
+		&"rails": {"at": Vector3(0, 7.2, 21.6), "kind": &"mach_rail", "db": -14.0, "pitch": 1.2, "gap": Vector2(12, 29)},
+	},
 	&"Plaza": {
 		&"airlock": {"at": Vector3(0, 1.75, -31), "kind": &"mach_fan", "db": -16.0, "pitch": 0.85},
 		&"loudspeaker": {"at": Vector3(25.7, 3.8, 6.25), "kind": &"mach_hum", "db": -25.0, "pitch": 0.5},

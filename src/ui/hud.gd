@@ -47,6 +47,8 @@ const SIGN_REACH: float = 24.0
 const BOLT: PackedVector2Array = [Vector2(0.2, -0.65), Vector2(-0.42, 0.1), Vector2(-0.04, 0.1), Vector2(-0.2, 0.65), Vector2(0.42, -0.1), Vector2(0.04, -0.1)]
 const HURT_SECONDS: float = 1.2
 const BANNER_SECONDS: float = 2.2
+## Of a small one: see note().
+const NOTE_SECONDS: float = 5.0
 ## With something to read.
 const HINT_SECONDS: float = 3.0
 const GAIN_SECONDS: float = 0.9
@@ -89,6 +91,8 @@ var _hint: Label
 var _gain: Label
 var _overload: Label
 var _banner_time: float = 0.0
+## What waits to be told: see note().
+var _note: String = ""
 var _gain_time: float = 0.0
 var _hurt_time: float = 0.0
 ## The health that is still seen in white: it was there before the blow.
@@ -229,10 +233,16 @@ func _place_notice() -> void:
 ## The banner of a wave, or of whatever comes.
 func announce(text: String, hint: String = "", seconds: float = BANNER_SECONDS) -> void:
 	_banner.text = text
+	_banner.visible = not text.is_empty()
 	_hint.text = hint
 	_hint.visible = not hint.is_empty()
-	_banner_time = 0.0 if text.is_empty() else seconds
+	_banner_time = 0.0 if text.is_empty() and hint.is_empty() else seconds
 	_place_notice()
+
+
+## Something small, in one line, as soon as nothing else is being said.
+func note(text: String) -> void:
+	_note = text
 
 
 ## If a banner is on the screen.
@@ -292,6 +302,9 @@ func _process(delta: float) -> void:
 	_banner_time = maxf(_banner_time - delta, 0.0)
 	_gain_time = maxf(_gain_time - delta, 0.0)
 	_hurt_time = maxf(_hurt_time - delta, 0.0)
+	if not _note.is_empty() and not is_announcing() and not barks.is_busy():
+		announce("", _note, NOTE_SECONDS)
+		_note = ""
 	var health: float = session.health.current
 	_health.text = str(ceili(health))
 	_ghost = maxf(move_toward(_ghost, 0.0, GHOST_RATE * delta), health / HealthModel.MAX)

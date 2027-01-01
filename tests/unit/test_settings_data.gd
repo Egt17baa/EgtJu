@@ -49,6 +49,7 @@ func test_what_was_saved_is_not_touched() -> void:
 		check_eq(SettingsData.from_dict({"frame_limit": limit}).frame_limit, limit)
 	for is_on: bool in [false, true] as Array[bool]:
 		check_eq(SettingsData.from_dict({"auto_resolution": is_on}).auto_resolution, is_on)
+	check(SettingsData.from_dict({"auto_resolution": false}).phone_resolution, "0.7.0 left the other one off in every phone")
 	for hands: int in SettingsData.Hands.values() as Array[int]:
 		check_eq(SettingsData.from_dict({"hands": hands}).hands, hands)
 	check_eq([SettingsData.Hands.BOTH, SettingsData.Hands.LEFT, SettingsData.Hands.RIGHT], [0, 1, 2], "as they have always been saved")
@@ -60,12 +61,12 @@ func test_goes_through_a_dictionary() -> void:
 	var data: SettingsData = SettingsData.from_dict(
 			{"language": "en", "quality": 0, "reduce_flashes": true, "sensitivity": 2, "volume": 0.0, "music_volume": 0.5, "voice_volume": 0,
 			"hands": 2, "hands_asked": true, "auto_launch": true, "button_scale": 1.5, "swap_sides": true, "vibration": true,
-			"difficulty": 4, "full_screen": false, "frame_limit": 0, "auto_resolution": false, "meter": true, "comfort": true,
+			"difficulty": 4, "full_screen": false, "frame_limit": 0, "auto_resolution": false, "phone_resolution": false, "meter": true, "companion": false, "comfort": true,
 			"notice_read": true, "view_degrees": 105, "break_minutes": 0, "flashes_before": true, "break_before": 60})
 	check_eq(data.to_dict(), {"language": "en", "quality": 0, "reduce_flashes": true, "sensitivity": 2.0, "volume": 0.0,
 			"music_volume": 0.5, "voice_volume": 0.0, "hands": 2, "hands_asked": true, "auto_launch": true,
 			"button_scale": 1.5, "swap_sides": true, "vibration": true, "difficulty": 4,
-			"full_screen": false, "frame_limit": 0, "auto_resolution": false, "meter": true, "comfort": true,
+			"full_screen": false, "frame_limit": 0, "auto_resolution": false, "phone_resolution": false, "meter": true, "companion": false, "comfort": true,
 			"notice_read": true, "view_degrees": 105, "break_minutes": 0, "flashes_before": true, "break_before": 60})
 	check(data.is_one_handed(), "the right one")
 	check_eq(SettingsData.from_dict(data.to_dict()).to_dict(), data.to_dict())
@@ -78,7 +79,7 @@ func test_nonsense_becomes_the_default() -> void:
 				{"quality": bad, "reduce_flashes": bad, "sensitivity": bad, "volume": bad,
 				"music_volume": bad, "voice_volume": bad, "hands": bad, "hands_asked": bad, "auto_launch": bad,
 				"button_scale": bad, "swap_sides": bad, "vibration": bad, "difficulty": bad,
-				"full_screen": bad, "frame_limit": bad, "auto_resolution": bad, "meter": bad, "comfort": bad,
+				"full_screen": bad, "frame_limit": bad, "auto_resolution": bad, "phone_resolution": bad, "meter": bad, "companion": bad, "comfort": bad,
 				"notice_read": bad, "view_degrees": bad, "break_minutes": bad, "flashes_before": bad, "break_before": bad})
 		check_eq(data.to_dict(), defaults, str(bad))
 	check_eq(SettingsData.from_dict({}).to_dict(), defaults)

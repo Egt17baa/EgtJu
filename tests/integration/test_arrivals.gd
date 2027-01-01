@@ -10,7 +10,7 @@ var _settings: SettingsData
 
 
 func test_they_come_from_everywhere() -> void:
-	for level: StringName in [&"reactor", &"cargo_deck", &"hangar"] as Array[StringName]:
+	for level: StringName in [&"reactor", &"cargo_deck", &"hangar", &"yard"] as Array[StringName]:
 		await _setup(level)
 		var shares: Array[int] = [0, 0, 0]
 		var heights: Array[float] = []
@@ -110,7 +110,7 @@ func test_the_story_does_not_know_about_it() -> void:
 
 ## As far as they came from when they only came from the front.
 func test_coming_from_everywhere_does_not_bring_them_closer() -> void:
-	for level: StringName in [&"reactor", &"cargo_deck", &"hangar"] as Array[StringName]:
+	for level: StringName in [&"reactor", &"cargo_deck", &"hangar", &"yard"] as Array[StringName]:
 		await _setup(level)
 		var distances: Array[float] = []
 		for i: int in 60:

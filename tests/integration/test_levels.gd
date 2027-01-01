@@ -2,7 +2,7 @@ extends TestCase
 ## What every level of the campaign has to be: with room for everybody, without traps,
 ## with the shots of the story and light enough for a phone.
 
-const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar", &"plaza", &"beach"]
+const PLAYABLE: Array[StringName] = [&"dock", &"cargo_deck", &"reactor", &"hangar", &"yard", &"plaza", &"beach"]
 ## The scene has to leave room for the characters: the budget of a view is 300 and 500,000.
 const MAX_SURFACES: int = 100
 const MAX_TRIANGLES: int = 340_000
@@ -309,6 +309,8 @@ func test_inside_is_only_where_the_glove_gets() -> void:
 		await _setup(title)
 		var space: PhysicsDirectSpaceState3D = _level.get_world_3d().direct_space_state
 		var ground: WalkGrid = WalkGrid.new(space, _level.player_start().origin, Level.BODY_RADIUS)
+		for at: Vector3 in _level.high_places():
+			ground.add_high(at)
 		var query: PhysicsPointQueryParameters3D = PhysicsPointQueryParameters3D.new()
 		query.collision_mask = Level.LAYER_WORLD | Level.LAYER_BARRIER
 		var wrong: PackedVector3Array = []

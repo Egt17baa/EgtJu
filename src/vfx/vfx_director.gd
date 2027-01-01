@@ -1075,8 +1075,13 @@ func _start_warm_up() -> void:
 	var thread: LightThread = LightThread.new()
 	var ring: MeshInstance3D = MeshInstance3D.new()
 	ring.mesh = ThingPointer.make_ring()
+	var nexo: NexoModel = NexoModel.new()
+	nexo.position = at
+	# It may be a long time until it points at something, or carries it.
+	nexo.pointer.show()
+	nexo.cord.show()
 	var dummies: Array[Node3D] = [Projectile.create(at, Vector3.FORWARD, vortex), zone, mark,
-			_light_outside(), thread, ring]
+			_light_outside(), thread, ring, nexo]
 	var enemies: Array[Enemy] = [Drone.new(), Walker.new(), Guardian.new(), Escort.new(), Hunter.new(),
 			Sniper.new(), Miniboss.new()]
 	# What the special waves draw: the halos of a blackout, and a piece of the rain on its own.

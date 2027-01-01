@@ -24,6 +24,7 @@ const PLACES: Dictionary[StringName, Vector3] = {
 	&"Dock": Vector3(-24.0, 1.0, 0.07), &"CargoDeck": Vector3(-25.0, 0.8, 0.15), &"Reactor": Vector3(-27.0, 0.6, 0.16),
 	# The largest one, open to space: a low wind, far away, and a long echo.
 	&"Hangar": Vector3(-24.5, 0.55, 0.22), &"Plaza": Vector3(-28.0, 1.1, 0.09),
+	&"Yard": Vector3(-26.5, 0.95, 0.15),
 	&"Outside": Vector3(-60.0, 0.5, 0.0), &"Beach": Vector3(-60.0, 0.5, 0.0),
 }
 const ANY_PLACE: Vector3 = Vector3(-26.0, 0.8, 0.08)

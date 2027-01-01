@@ -4,13 +4,15 @@ extends RefCounted
 ## with nothing about who they are, nor when it was: the seconds are those since the game was opened.
 
 const COLUMNS: Array[String] = ["seconds", "mode", "place", "wave", "quality", "fps_limit", "render_scale", "fps", "low",
-		"ms", "enemies", "debris", "draw_calls", "video_mb"]
+		"ms", "enemies", "debris", "draw_calls", "video_mb", "version", "renderer", "graphics"]
 ## The ones that are words. The others are numbers.
-const WORDS: Array[String] = ["mode", "place"]
+const WORDS: Array[String] = ["mode", "place", "version", "renderer", "graphics"]
 ## Decimals of the ones that have any.
 const DECIMALS: Dictionary[String, int] = {"render_scale": 2, "fps": 1, "low": 1, "ms": 2}
 ## Nobody plays in them: they are in no summary.
 const STILL_MODES: Array[String] = ["menu", "pause"]
+## As in SettingsData.Quality.
+const QUALITIES: Array[String] = ["settings.quality_low", "settings.quality_medium", "settings.quality_high"]
 ## What each line of the file tells.
 const LINE_SECONDS: float = 5.0
 ## The frames that are kept, in seconds.
@@ -82,7 +84,7 @@ func write(values: Dictionary) -> Error:
 static func line(values: Dictionary) -> String:
 	var cells: PackedStringArray = []
 	for column: String in COLUMNS:
-		cells.append(str(values[column]) if column in WORDS else String.num(values[column], DECIMALS.get(column, 0)))
+		cells.append(str(values[column]).replace(",", " ") if column in WORDS else String.num(values[column], DECIMALS.get(column, 0)))
 	return ",".join(cells) + "\n"
 
 
@@ -97,25 +99,27 @@ static func erase() -> void:
 			DirAccess.remove_absolute(copy)
 
 
-## From the text of the file. "places": an Array of {place, fps, low, minutes}, in the order in which they were seen.
+## From the text of the file, only with the version of the last one, which "last_row" is. "places": an Array of {place,
+## fps, low, minutes}, in the order in which they were seen. "settings": the same for each {quality, fps_limit}, with
+## its render_scale.
 ## "first" and "last": the mean of the frames when the longest session began and when it ended, or 0 if it was too short.
 static func summarize(text: String) -> Dictionary:
-	var places: Dictionary[String, Dictionary] = {}
+	var rows: Array[Dictionary] = []
 	var longest: Array[Dictionary] = []
-	for session: Array[Dictionary] in _sessions(text):
-		for row: Dictionary in session:
-			var sum: Dictionary = places.get_or_add(row["place"], {"place": row["place"], "fps": 0.0, "low": 0.0, "lines": 0})
-			sum["fps"] += row["fps"]
-			sum["low"] += row["low"]
-			sum["lines"] += 1
+	var sessions: Array[Array] = _sessions(text)
+	var last: Dictionary = {}
+	for session: Array[Dictionary] in sessions:
+		if not session.is_empty():
+			last = session[-1]
+	for session: Array[Dictionary] in sessions:
+		if session.is_empty() or session[0]["version"] != last["version"]:
+			continue
+		rows.append_array(session)
 		if _length(session) > _length(longest):
 			longest = session
-	var all: Array[Dictionary] = []
-	for sum: Dictionary in places.values():
-		var lines: int = sum["lines"]
-		all.append({"place": sum["place"], "fps": sum["fps"] / lines, "low": sum["low"] / lines, "minutes": lines * LINE_SECONDS / 60.0})
 	var is_long: bool = _length(longest) >= HEAT_SECONDS * 2.0
-	return {"places": all, "first": _mean(longest, 0.0, HEAT_SECONDS) if is_long else 0.0,
+	return {"last_row": last, "places": _by(rows, ["place"]), "settings": _by(rows, ["quality", "fps_limit"]),
+			"first": _mean(longest, 0.0, HEAT_SECONDS) if is_long else 0.0,
 			"last": _mean(longest, _length(longest) - HEAT_SECONDS, INF) if is_long else 0.0}
 
 
@@ -124,24 +128,52 @@ static func tell(summary: Dictionary) -> String:
 	var places: Array[Dictionary] = summary["places"]
 	if places.is_empty():
 		return Texts.of("meter.nothing")
-	var lines: PackedStringArray = [Texts.of("meter.summary")]
+	var last: Dictionary = summary["last_row"]
+	var lines: PackedStringArray = [Texts.of("meter.summary", {"version": last["version"]}),
+			"%s, %s" % [last["graphics"], last["renderer"]]]
+	for one: Dictionary in summary["settings"] as Array[Dictionary]:
+		var limit: int = one["fps_limit"]
+		lines.append(Texts.of("meter.summary_settings", {"quality": Texts.of(QUALITIES[clampi(one["quality"], 0, 2)]),
+				"limit": Texts.of("meter.limit", {"limit": limit}) if limit > 0 else Texts.of("meter.no_limit"),
+				"scale": roundi(one["render_scale"] * 100.0), "fps": number(one["fps"]), "low": number(one["low"]),
+				"minutes": number(one["minutes"])}))
 	for one: Dictionary in places:
 		var key: String = "place.%s" % one["place"]
 		var title: String = Texts.of(key)
 		lines.append(Texts.of("meter.summary_place", {"place": one["place"] if title == key else title, "fps": number(one["fps"]),
 				"low": number(one["low"]), "minutes": number(one["minutes"])}))
 	var first: float = summary["first"]
-	var last: float = summary["last"]
+	var end: float = summary["last"]
 	if first <= 0.0:
 		lines.append(Texts.of("meter.no_heat"))
 	else:
-		lines.append(Texts.of("meter.heat", {"first": number(first), "last": number(last),
-				"change": "%+d" % roundi((last / first - 1.0) * 100.0)}))
+		lines.append(Texts.of("meter.heat", {"first": number(first), "last": number(end),
+				"change": "%+d" % roundi((end / first - 1.0) * 100.0)}))
 	return "\n".join(lines)
 
 
 static func number(value: float) -> String:
 	return Texts.number(snappedf(value, 0.1))
+
+
+## The mean of the rows that share those cells, with how long they last.
+static func _by(rows: Array[Dictionary], cells: Array[String]) -> Array[Dictionary]:
+	var sums: Dictionary[Array, Dictionary] = {}
+	for row: Dictionary in rows:
+		var key: Array = cells.map(func(cell: String) -> Variant: return row[cell])
+		var sum: Dictionary = sums.get_or_add(key, {"fps": 0.0, "low": 0.0, "render_scale": 0.0, "lines": 0})
+		for i: int in cells.size():
+			sum[cells[i]] = key[i]
+		for cell: String in ["fps", "low", "render_scale"] as Array[String]:
+			sum[cell] += row[cell]
+		sum["lines"] += 1
+	var all: Array[Dictionary] = []
+	for sum: Dictionary in sums.values():
+		for cell: String in ["fps", "low", "render_scale"] as Array[String]:
+			sum[cell] /= sum["lines"]
+		sum["minutes"] = sum["lines"] * LINE_SECONDS / 60.0
+		all.append(sum)
+	return all
 
 
 static func _header() -> String:

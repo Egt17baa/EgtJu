@@ -517,7 +517,7 @@ func test_the_recoil_of_a_drone_comes_back() -> void:
 func test_the_charge_hums_softly() -> void:
 	await _setup()
 	var bed: AudioStreamPlayer = _audio.charge.get("_bed")
-	var most: float = ChargeSounds.ABOUT[ChargeSounds.CHARACTER][1]
+	var most: float = ChargeSounds.BED_DB
 	_player.intent.absorb = true
 	await _frames(6)
 	check(bed.volume_db < most - 10.0, "it does not jump in: %.1f" % bed.volume_db)

@@ -165,6 +165,11 @@ func _look_out(delta: float) -> void:
 	super(delta)
 
 
+## From up on something it would only watch: it has to run.
+func _belongs_there() -> bool:
+	return super() and not ground.is_high(global_position)
+
+
 func is_light() -> bool:
 	return true
 
@@ -253,6 +258,10 @@ func _stalk(delta: float) -> void:
 	if _step_time > 2.0:
 		_step_time = 0.0
 		stepped.emit(global_position + Vector3.DOWN * CENTER, 0.1)
+
+
+func _ready_in() -> float:
+	return _cool if state == State.STALKING else INF
 
 
 func _choose_way() -> void:

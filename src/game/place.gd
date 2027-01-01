@@ -32,7 +32,7 @@ const SHOT_LEVELS: Dictionary[StringName, StringName] = {
 }
 
 ## The other level is the reactor room.
-const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside", &"hangar", &"plaza", &"beach"]
+const LEVELS: Array[StringName] = [&"dock", &"cargo_deck", &"outside", &"hangar", &"yard", &"plaza", &"beach"]
 
 ## Places that are not levels of the game, by their name: those of the tests.
 static var guests: Dictionary[StringName, GDScript] = {}
@@ -63,6 +63,8 @@ static func create(level: StringName) -> Place:
 			return Outside.new()
 		&"hangar":
 			return Hangar.new()
+		&"yard":
+			return Yard.new()
 		&"plaza":
 			return Plaza.new()
 		&"beach":
@@ -101,6 +103,21 @@ func doors() -> Array[Vector3]:
 	return []
 
 
+## Where one stands up on something that nobody can walk to: a point of each, on its floor. See WalkGrid.add_high().
+func high_places() -> Array[Vector3]:
+	return []
+
+
+## Where the generator of the endless mode suits it, on the floor. Empty: anywhere that is good for it.
+func generator_spots() -> Array[Vector3]:
+	return []
+
+
+## Things of the place that are worth a look, at the height of who looks.
+func sights() -> Array[Vector3]:
+	return []
+
+
 ## Something so bright that whoever is in front of it is not seen. Vector3.INF if there is none.
 func glare() -> Vector3:
 	return Vector3.INF
@@ -127,9 +144,9 @@ func is_inside(point: Vector3) -> bool:
 ## is something overhead.
 static func below_ceiling(node: Node3D, at: Vector3, height: float) -> Vector3:
 	var free: float = height
-	for i: int in 9:
+	for i: int in 17:
 		# In the middle and around it.
-		var from: Vector3 = at + Vector3.UP + (Vector3.ZERO if i == 0 else Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0) * FALLING_RADIUS)
+		var from: Vector3 = at + Vector3.UP + (Vector3.ZERO if i == 0 else Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16.0) * FALLING_RADIUS)
 		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from,
 				from + Vector3.UP * (height + CEILING_GAP - 1.0), Level.LAYER_WORLD | Level.LAYER_BARRIER | Level.LAYER_CAMERA)
 		var hit: Dictionary = node.get_world_3d().direct_space_state.intersect_ray(query)

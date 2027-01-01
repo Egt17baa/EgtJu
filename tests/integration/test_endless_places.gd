@@ -4,7 +4,7 @@ extends TestCase
 const RECORD_PATH: String = "user://test_endless_places_%d.cfg"
 const MOON: Dictionary = {"id": &"test_moon", "name": "Luna", "gravity": 0.4, "light": 0.8,
 		"events": [&"rain", &"swarm"], "kinds": [&"drone", &"walker", &"gnat", &"hunter"], "is_secret": false}
-const ORDER: Array[StringName] = [&"reactor", &"cargo_deck", &"hangar"]
+const ORDER: Array[StringName] = [&"reactor", &"cargo_deck", &"hangar", &"yard"]
 const SECRET: Array[StringName] = [&"plaza", &"beach"]
 
 var _main: Node
@@ -17,7 +17,7 @@ var _settings: SettingsData
 
 func test_from_place_to_place_and_round_again() -> void:
 	await _setup()
-	check_eq(EndlessDirector.PLACES.slice(0, 3).map(func(place: Dictionary) -> StringName: return place["id"]), ORDER)
+	check_eq(EndlessDirector.PLACES.slice(0, ORDER.size()).map(func(place: Dictionary) -> StringName: return place["id"]), ORDER)
 	_session.health.current = 61.0
 	_endless.call("_take", &"fast_legs")
 	_session.score.register_kill(100)
@@ -25,21 +25,21 @@ func test_from_place_to_place_and_round_again() -> void:
 	var debris: Array[PackedFloat32Array] = []
 	var doors: Array[Array] = []
 	var events: Array[Array] = []
-	for stop: int in range(1, 5):
+	for stop: int in range(1, ORDER.size() + 2):
 		await _clear(stop * 5)
 		await _answer()
 		await _ticks(60)
 		check(_endless.crossing == EndlessDirector.Crossing.NONE and _endless.door.visible, "only if they want to")
 		await _go_in()
 		await _until(func() -> bool: return _endless.crossing == EndlessDirector.Crossing.NONE, 900)
-		check(_session.is_at(ORDER[stop % 3]), "stop %d: %s" % [stop, _session.arena])
+		check(_session.is_at(ORDER[stop % ORDER.size()]), "stop %d: %s" % [stop, _session.arena])
 		check_eq(_endless.stop, stop)
 		debris.append(_session.spawner.weights)
 		doors.append(_session.arrivals.doors.duplicate())
 		events.append(_session.director.suited.duplicate())
-	check(debris[0] != debris[3], "other scrap the second time")
-	check(doors[0] != doors[3] and not doors[3].is_empty(), "other doors")
-	check(events[0] != events[3], "other special waves")
+	check(debris[0] != debris[-1], "other scrap the second time")
+	check(doors[0] != doors[-1] and not doors[-1].is_empty(), "other doors")
+	check(events[0] != events[-1], "other special waves")
 	check_near(_session.health.current, 61.0)
 	check_eq(_session.score.score, score)
 	check_eq(_player.base_speed, 10.0, "with its upgrades")
@@ -298,9 +298,9 @@ func test_what_the_story_shows_is_open_afterwards() -> void:
 		data.visit(id)
 	check_eq(_endless.open_places().map(func(place: Dictionary) -> StringName: return place["id"]), ORDER + SECRET)
 	var usual: float = _gravity()
-	for stop: int in range(1, 6):
+	for stop: int in range(1, (ORDER + SECRET).size() + 1):
 		await _cross(stop * 5)
-		var id: StringName = (ORDER + SECRET)[stop % 5]
+		var id: StringName = (ORDER + SECRET)[stop % (ORDER + SECRET).size()]
 		check(_session.is_at(id), "stop %d: %s" % [stop, _session.arena])
 		check_near(_gravity(), usual * (Beach.GRAVITY if id == &"beach" else 1.0), 0.01, "%s: its weight" % id)
 		check_eq(Enemy.fall < 1.0, id == &"beach", "%s: who falls" % id)
@@ -312,7 +312,7 @@ func test_what_the_story_shows_is_open_afterwards() -> void:
 ## The plaza has two hours, and none of them is the one of always. A blackout takes part of either, and gives it back.
 func test_the_plaza_is_found_at_one_hour_or_the_other() -> void:
 	await _setup()
-	_endless.places = [EndlessDirector.PLACES[0], EndlessDirector.PLACES[3]]
+	_endless.places = [EndlessDirector.PLACES[0], EndlessDirector.PLACES[ORDER.size()]]
 	(_main.get("campaign") as CampaignDirector).data.visit(&"plaza")
 	await _cross(5)
 	var plaza: Plaza = _session.arena as Plaza

@@ -2,12 +2,12 @@
 """Models the characters that are made for the game and saves them in assets/vortice/characters.
 
     python3 -m pip install numpy embreex pillow scipy xatlas
-    python3 tools/build_characters.py [--only vega,gauntlet,...] [--draft] [--work DIR]
+    python3 tools/build_characters.py [--only sentinel,drone,...] [--draft] [--work DIR]
 
-They are solids (tools/assetlib/solid.py) that vega.py, gauntlet.py, sentinel.py, drone.py, hunter.py, sniper.py, escort.py,
+They are solids (tools/assetlib/solid.py) that sentinel.py, drone.py, hunter.py, sniper.py, escort.py,
 miniboss.py, guardian.py and generator.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
 needed; and here again each vertex gets its normal and how much light reaches it, which is what a phone has no time to find
-out. Of the enemies all of that, and their small detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
+out. VEGA-7 and its glove are made with Blender: see tools/blender. Of the enemies all of that, and their small detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
 import argparse
 import json
 import os
@@ -22,7 +22,7 @@ from embreex import mesh_construction, rtcore_scene
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import drone, escort, gauntlet, generator, guardian, hunter, machine, miniboss, sentinel, skins, sniper, vega  # noqa: E402
+from assetlib import drone, escort, generator, guardian, hunter, machine, miniboss, sentinel, skins, sniper  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Of what breaks: how far each piece can be from what it was, in metres, and the triangles of the least part that is kept.
@@ -35,9 +35,7 @@ SKIN_SIZES = {"drone": 768, "hunter": 832, "sniper": 768, "escort": 832, "minibo
 MATERIALS = "res://assets/vortice/characters/"
 #: What builds each one, the skeleton that moves it, its material and whether it has a mesh for its shadow.
 MACHINES = {
-    "vega": (vega.build, "vega", "vega.tres", True),
     "sentinel": (sentinel.build, "sentinel", "sentinel.tres", True),
-    "gauntlet": (gauntlet.build, "", "gauntlet.tres", False),
     "drone": (drone.build, "", "drone.tres", True),
     "hunter": (hunter.build, "", "hunter.tres", True),
     "sniper": (sniper.build, "", "sniper.tres", True),
@@ -221,9 +219,6 @@ def main():
         # What flies and lies on the floor needs no more than a draft.
         made = build(1.7)
         break_up(made.parts if skeleton else [stood(part) for part in made.parts], work, "tear:" + name, lambda part, coats=made.coats: color_of(part, coats))
-    if "vega" in options.only.split(","):
-        (work / "kept.json").write_text(json.dumps([bone.replace("*", side) for bone in vega.KEPT for side in "LR"]))
-        engine("core", work)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ func test_the_floor_comes_back_exactly_as_it_was() -> void:
 func test_it_never_stands_where_it_would_cut_a_way() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 7
-	for id: StringName in [&"reactor", &"cargo_deck", &"hangar", &"plaza", &"beach"] as Array[StringName]:
+	for id: StringName in [&"reactor", &"cargo_deck", &"hangar", &"yard", &"plaza", &"beach"] as Array[StringName]:
 		var place: Place = Place.create(id)
 		tree.root.add_child(place)
 		for i: int in 4:

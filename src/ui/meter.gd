@@ -21,6 +21,9 @@ var _label: Label = NeonTheme.label("", FONT_SIZE)
 var _last_frame: int = -1
 var _since_refresh: float = 0.0
 var _since_line: float = 0.0
+## What the graphics said of each frame since the last refresh, and of how many.
+var _gpu_time: float = 0.0
+var _gpu_frames: int = 0
 ## Where what is being measured happens: nothing is mixed with what comes next.
 var _scene: Array = []
 
@@ -55,6 +58,8 @@ func _process(_delta: float) -> void:
 ## One more frame, in real seconds.
 func add(seconds: float) -> void:
 	measures.add(seconds)
+	_gpu_time += _gpu()
+	_gpu_frames += 1
 	_since_refresh += seconds
 	_since_line += seconds
 	if _since_refresh < REFRESH_SECONDS:
@@ -70,19 +75,24 @@ func add(seconds: float) -> void:
 			_write()
 			_since_line = fmod(_since_line, Measures.LINE_SECONDS)
 	_since_refresh = 0.0
+	_gpu_time = 0.0
+	_gpu_frames = 0
 
 
 func text() -> String:
 	return _label.text
 
 
+## Two of these are not what they seem. The engine only tells the longest tick of the last second. And what the graphics
+## tell goes from when they begin a frame until they end it, waiting included, with the next one already begun: in a phone
+## it can be longer than a frame lasts, so it is no cost.
 func _show_values() -> void:
 	var fps: float = measures.fps(REFRESH_SECONDS)
 	var line: String = Texts.of("meter.line", {"fps": roundi(fps), "low": roundi(measures.low(Measures.KEPT_SECONDS)),
 			"ms": Measures.number(1000.0 / fps if fps > 0.0 else 0.0),
 			"physics": Measures.number(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)})
 	# Not every device tells it.
-	var gpu: float = _gpu()
+	var gpu: float = _gpu_time / _gpu_frames
 	_label.text = line + Texts.of("meter.gpu", {"ms": Measures.number(gpu)}) if gpu > 0.0 else line
 
 
@@ -95,7 +105,7 @@ func _write() -> void:
 		"place": _place(),
 		"wave": session.director.wave if session.is_endless and mode != "menu" else 0,
 		"quality": Settings.data.quality,
-		"fps_limit": Engine.max_fps,
+		"fps_limit": Settings.wanted_frames(),
 		"render_scale": get_tree().root.scaling_3d_scale,
 		"fps": fps,
 		"low": measures.low(Measures.LINE_SECONDS),
@@ -104,6 +114,9 @@ func _write() -> void:
 		"debris": Debris.active.size(),
 		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"video_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		"version": ProjectSettings.get_setting("application/config/version"),
+		"renderer": "%s %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name()],
+		"graphics": RenderingServer.get_video_adapter_name(),
 	})
 	if error != OK:
 		push_warning("Could not write the measures: %s" % error_string(error))
