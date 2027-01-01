@@ -26,6 +26,8 @@ ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE.parent))
 from blender import build  # noqa: E402
 
+#: How far from each other the parts are unwrapped.
+APART = 10.0
 #: A room is modelled this small.
 SCALE = 0.1
 #: Of its edges, in degrees: from here on they are sharp.
@@ -96,7 +98,9 @@ def make_low(work, size, name):
     if laid:
         spread = {k: (shapes[k][0][:, [0, 2]] - shapes[k][0][:, [0, 2]].min(0)) / np.ptp(shapes[k][0][:, [0, 2]], axis=0) for k in laid}
     else:
-        source, corners, uv = build.unwrap([shapes[k] for k in owners], [parts[k]["share"] for k in owners], size)
+        # Each part away from the others: two that are alike and in the same place would get the same place in the textures too.
+        apart = [(shapes[k][0] + [APART * i, 0.0, 0.0], *shapes[k][1:]) for i, k in enumerate(owners)]
+        source, corners, uv = build.unwrap(apart, [parts[k]["share"] for k in owners], size)
         starts, faces = np.cumsum([0] + [len(shapes[k][0]) for k in owners]), np.cumsum([0] + [len(shapes[k][1]) for k in owners])
     totals = {}
     for k, part in enumerate(parts):
