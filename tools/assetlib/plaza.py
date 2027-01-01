@@ -904,6 +904,8 @@ def eyes():
 
 #: A material with less triangles is one draw call, wherever one looks.
 FEW = 6000
+#: With more than these, a corner has its own: half of the floor is behind whoever looks at the other half.
+CORNER = 500
 #: See import_assets.py.
 EYES = 3000
 
@@ -911,7 +913,7 @@ EYES = 3000
 def edge_limit(points):
     ground = (points[:, 1] > BEHIND - 0.001) & (points[:, 1] < 0.001)
     near = (points[:, 1] < 5.0) & (np.abs(points[:, 0]) < FRONT_X + 1.5) & (np.abs(points[:, 2]) < FRONT_Z + 1.5)
-    return np.where(ground, 6.0, np.where(near, 1.6, np.where(points[:, 1] < 9.0, 2.4, 4.0)))
+    return np.where(ground, 6.0, np.where(near, 1.6, np.where(points[:, 1] < 9.0, 3.0, 4.0)))
 
 
 def left_out(part):

@@ -361,7 +361,7 @@ def build_level(name, layout, library, sources, draft):
         extras[part.material] = part, {kind: values[start:start + len(part.p)] for kind, values in baked.items()}
         start += len(part.p)
     save_room(name, folder, extras, library, solids, getattr(layout, "left_out", None), layout.marks() if hasattr(layout, "marks") else None,
-              getattr(layout, "PACKED", False), paints, getattr(layout, "FEW", 2500))
+              getattr(layout, "PACKED", False), paints, getattr(layout, "FEW", 2500), getattr(layout, "CORNER", 1200))
 
 
 def thing_of(part):
@@ -374,11 +374,11 @@ def plain_name(material):
     return material.split("@")[0]
 
 
-def save_room(name, folder, extras, library, solids, left_out=None, marks=None, packed=False, paints=None, few=2500):
+def save_room(name, folder, extras, library, solids, left_out=None, marks=None, packed=False, paints=None, few=2500, corner=1200):
     """The model, by material and by quarter of the room, so that what is behind is not drawn.
     left_out: says which triangles of a part the low quality does without, besides the small things.
     marks: points that the game reads, by name. packed: see gltf.Writer. paints: see bake.pack().
-    few: with less triangles than these, a material is not divided."""
+    few: with less triangles than these, a material is not divided. corner: with less than these, one of its quarters goes with another."""
     names = sorted({untinted(m).split(THING)[0] for m in extras if library.all[plain_name(m)].is_flat and m != NEON})
     flat, flat_files = save_palette(names, library, folder)
     has_two = any("uv3" in light for _, light in extras.values())
@@ -423,7 +423,7 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
         quarter[small if small.sum() > 300 else small & False] = 9
         # Nor are those of a corner with hardly anything: they go with the quarter that has the most.
         many = np.bincount(quarter, minlength=10)[:4]
-        quarter[(quarter < 4) & (many[quarter % 4] < 1200)] = many.argmax()
+        quarter[(quarter < 4) & (many[quarter % 4] < corner)] = many.argmax()
         for index in np.unique(quarter):
             used, tris = np.unique(whole.tris[quarter == index], return_inverse=True)
             piece = gltf.Part(clean, whole.p[used], whole.n[used], whole.uv[used], tris.reshape(-1, 3))
