@@ -1,0 +1,25 @@
+The voices of the story, in Spanish (es) and in English (en). They are not of real people talking: they were
+generated with artificial intelligence from the texts of the game, with ElevenLabs, model eleven_v4, on its paid plan Starter.
+From https://elevenlabs.io, in December 2026.
+Three lines of ECO in each language, the ones about the little robot, were made in January 2027, with the same model and
+voices, on its paid plan Creator.
+
+They are not code, and the GNU AGPL-3.0 of Vórtice does not cover them: see LICENSE.
+
+Each file is called as who says it and the first 8 characters of the MD5 of its text in data/campaign_es.json or
+data/campaign_en.json: if a text changes, its recording is no longer used. tools/list_voices.py writes how long each one lasts.
+Modified: cut, some of them joined, all at the same loudness, in Ogg Vorbis.
+
+Who says it, with the public name of its voice in the library of ElevenLabs:
+
+- ECO: "Maite - Bubbly and Impish" in Spanish, "Jessica - Playful, Bright, Warm" in English
+- Ibarra: "Itziar - Husky and Easygoing" in Spanish, "Ann Hawes - Genuine, Clean, Stately" in English
+- The sentinels: "Martin Osborne - Polished and Intense" in Spanish, "Vincent - Cinematic Documentary" in English
+- The log: "Vera - Cultura Guide" in Spanish, "Alice - Clear, Engaging Educator" in English
+- The Guardian: "Juanjo - Warm & Elegant Ads" in Spanish, "Daniel - The Gruff Old British Wizard" in English
+- VEGA-7: "Manu" in Spanish, "Poom - Neutral, Warm, Calm" in English
+- VEGA-4: "Daniel - Young & Incredibly Natural" in Spanish, "Max - Nerd" in English
+- Berrocal: "Gaspar - Raspy, Grumpy Spanish Man" in Spanish, "Joseph Ortman - Deep and Raspy" in English
+- Odile: "Engracia - Sassy and Theatrical" in Spanish, "Dolly - Southern Hospitality" in English
+- Nela: "Almudena - Warm, Calm Storyteller" in Spanish, "Jasmine Midnight - Tender Storyteller" in English
+- Lito: "Kaito Renji - Anime Hero" in Spanish, "Sheldon - Quirky, Clever, Enthusiastic" in English

@@ -1,0 +1,7 @@
+The recordings of this folder are not under the GNU AGPL-3.0 that covers the code of Vórtice.
+
+They were generated with ElevenLabs on a paid plan, and what may be done with them is what its terms say:
+https://elevenlabs.io/terms-of-use
+
+Whoever changes or shares Vórtice can leave the recordings and their lengths (data/voice_lengths.json) out:
+without them the characters make short sounds instead of talking, and the game is complete.

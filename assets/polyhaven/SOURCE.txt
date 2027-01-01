@@ -1,0 +1,35 @@
+Models and textures of Poly Haven, dedicated to the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). See https://polyhaven.com/license
+From https://polyhaven.com, the glTF files with textures of 1K, on 27 December 2026.
+
+They are for the ground of the rock, and are not as the authors published them: tools/import_assets.py left the two textures, regolith
+and crag, gray and without their large stains, to be colored by the game, and the stones with fewer triangles and with crag instead
+of their own textures.
+
+What was taken. The SHA-256 is that of the list of the files, sorted by name, each with its SHA-256, as
+sha256sum writes it.
+
+- Moon Dusted 05, by Greg Zaal, Rico Cilliers, Jenelle van Heerden and Dario Barresi
+  https://polyhaven.com/a/moon_dusted_05
+  SHA-256: b1abc5539b9491fc86ad0edbf168cb03ba73c8f0a3e1dfba2a63af76f460f3ee
+- Rock Face 03, by Dario Barresi and Rico Cilliers
+  https://polyhaven.com/a/rock_face_03
+  SHA-256: d0c613f21f74c604d7e95141aa6c7d30db08534c146c05f8225edc2398eaca25
+- Moon Rock 01, by Greg Zaal, Rico Cilliers, Jenelle van Heerden and Dario Barresi
+  https://polyhaven.com/a/moon_rock_01
+  SHA-256: a9fadbf7826d843ea41f19a90195f0ad4c000e95024743ae344a5c54f5160885
+- Moon Rock 02, by Greg Zaal, Rico Cilliers and Jenelle van Heerden
+  https://polyhaven.com/a/moon_rock_02
+  SHA-256: 64d4f0bdeb947b366c05bd57989445416257f8f57ac6f03cfb8622d85058c2d2
+- Moon Rock 03, by Greg Zaal, Rico Cilliers and Jenelle van Heerden
+  https://polyhaven.com/a/moon_rock_03
+  SHA-256: 0f4fc904d8e93f225c18300e5d9fc3fdd058644c21fdd9cf3bd35d171665d37c
+- Moon Rock 04, by Greg Zaal, Rico Cilliers and Jenelle van Heerden
+  https://polyhaven.com/a/moon_rock_04
+  SHA-256: 9149b8ba11a108ff15c84b0b15ca371c1b0443043610ce06cbecd790258240d9
+- Moon Rock 05, by Greg Zaal, Rico Cilliers and Jenelle van Heerden
+  https://polyhaven.com/a/moon_rock_05
+  SHA-256: f17b4c0751be779ea0d6a5bffce221e1da1c6fd6ed0bc2c80a62324163a5c955
+- Moon Rock 06, by Greg Zaal, Rico Cilliers and Jenelle van Heerden
+  https://polyhaven.com/a/moon_rock_06
+  SHA-256: f64c3ccba06cbc610e14e74ee453d494d7179b1d4e7bb2f894079f033fce4f7b

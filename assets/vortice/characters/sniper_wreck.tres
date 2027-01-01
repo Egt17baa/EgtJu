@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://src/game/torn.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/vortice/characters/sniper_albedo.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/vortice/characters/sniper_orm.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/vortice/characters/sniper_normal.png" id="4"]
+
+[resource]
+resource_name = "sniper_wreck"
+shader = ExtResource("1")
+shader_parameter/albedo_map = ExtResource("2")
+shader_parameter/orm_map = ExtResource("3")
+shader_parameter/normal_map = ExtResource("4")
+shader_parameter/bent = 0.022
+shader_parameter/bend_size = 0.5

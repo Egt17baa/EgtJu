@@ -1,0 +1,67 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/game/main.gd" id="1"]
+[ext_resource type="Script" path="res://src/levels/reactor.gd" id="2"]
+[ext_resource type="Script" path="res://src/game/player.gd" id="3"]
+[ext_resource type="Script" path="res://src/game/camera_rig.gd" id="4"]
+[ext_resource type="Script" path="res://src/game/vortex.gd" id="5"]
+[ext_resource type="Script" path="res://src/game/debris_spawner.gd" id="6"]
+[ext_resource type="Script" path="res://src/game/game_session.gd" id="7"]
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="8"]
+[ext_resource type="Script" path="res://src/ui/pause_menu.gd" id="9"]
+[ext_resource type="Script" path="res://src/ui/game_over.gd" id="10"]
+
+[node name="Main" type="Node3D"]
+process_mode = 3
+script = ExtResource("1")
+
+[node name="World" type="Node3D" parent="."]
+process_mode = 1
+
+[node name="Arena" type="Node3D" parent="World"]
+script = ExtResource("2")
+
+[node name="Player" type="CharacterBody3D" parent="World"]
+script = ExtResource("3")
+
+[node name="CameraRig" type="Node3D" parent="World" node_paths=PackedStringArray("target")]
+script = ExtResource("4")
+target = NodePath("../Player")
+
+[node name="Vortex" type="Node3D" parent="World" node_paths=PackedStringArray("player")]
+script = ExtResource("5")
+player = NodePath("../Player")
+
+[node name="DebrisSpawner" type="Node3D" parent="World" node_paths=PackedStringArray("arena", "player")]
+script = ExtResource("6")
+arena = NodePath("../Arena")
+player = NodePath("../Player")
+
+[node name="GameSession" type="Node" parent="World" node_paths=PackedStringArray("arena", "player", "vortex", "spawner")]
+script = ExtResource("7")
+arena = NodePath("../Arena")
+player = NodePath("../Player")
+vortex = NodePath("../Vortex")
+spawner = NodePath("../DebrisSpawner")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Hud" type="Control" parent="UI" node_paths=PackedStringArray("session", "player", "vortex")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("8")
+session = NodePath("../../World/GameSession")
+player = NodePath("../../World/Player")
+vortex = NodePath("../../World/Vortex")
+
+[node name="PauseMenu" type="Control" parent="UI" node_paths=PackedStringArray("session")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("9")
+session = NodePath("../../World/GameSession")
+
+[node name="GameOver" type="Control" parent="UI" node_paths=PackedStringArray("session")]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("10")
+session = NodePath("../../World/GameSession")

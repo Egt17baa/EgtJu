@@ -1,0 +1,129 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://ck2v638fkm5ub"
+path="res://.godot/imported/cargo_deck.glb-b92dd4592c1b10c7caa0d716a4f55c02.scn"
+
+[deps]
+
+source_file="res://assets/godot_tps_demo/cargo_deck/cargo_deck.glb"
+dest_files=["res://.godot/imported/cargo_deck.glb-b92dd4592c1b10c7caa0d716a4f55c02.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+mesh_library/create_categories_from_hierarchy=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=false
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
+meshes/light_baking=0
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"deck_cream": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_cream.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_cream.tres"
+},
+"deck_grate_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_grate_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_grate_floor.tres"
+},
+"deck_ink": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_ink.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_ink.tres"
+},
+"deck_ivory": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_ivory.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_ivory.tres"
+},
+"deck_lane_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_lane_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_lane_floor.tres"
+},
+"deck_petrol": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_petrol.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_petrol.tres"
+},
+"deck_plate_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_plate_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_plate_floor.tres"
+},
+"deck_yellow": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_yellow.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_yellow.tres"
+},
+"deck_yellow_worn": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_yellow_worn.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/deck_yellow_worn.tres"
+},
+"dock_teal": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/dock_teal.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/dock_teal.tres"
+},
+"flat": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/flat.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/flat.tres"
+},
+"flat_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/flat_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/flat_floor.tres"
+},
+"freight": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/freight.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/freight.tres"
+},
+"neon": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/neon.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/neon.tres"
+},
+"sorter": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/sorter.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/sorter.tres"
+},
+"stock": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/cargo_deck/materials/stock.tres",
+"use_external/path": "res://assets/godot_tps_demo/cargo_deck/materials/stock.tres"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=0

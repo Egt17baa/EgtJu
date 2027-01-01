@@ -1,0 +1,171 @@
+class_name SettingsMenu
+extends OptionsMenu
+## The settings, opened from another menu.
+
+const QUALITIES: Array[String] = ["settings.quality_low", "settings.quality_medium", "settings.quality_high"]
+const HALF_NAME_WIDTH: float = 128.0
+## While the volume moves, the sample starts again this often.
+const SAMPLE_SECONDS: float = 0.15
+
+## The run of the endless mode that is going on keeps the level with which it began.
+static var is_level_fixed: bool = false
+
+var language_button: LanguageButton
+var difficulty_button: NeonButton
+var quality_button: NeonButton
+var screen_menu: ScreenMenu = ScreenMenu.new()
+var screen_button: NeonButton
+var comfort_menu: ComfortMenu = ComfortMenu.new()
+var comfort_button: NeonButton
+var controls_menu: ControlsMenu = ControlsMenu.new()
+var controls_button: NeonButton
+var meter_menu: MeterMenu = MeterMenu.new()
+## Next to the one that goes back: there is no height left for rows of their own.
+var meter_button: NeonButton
+var companion_button: NeonButton
+var volume_slider: NeonSlider
+var music_slider: NeonSlider
+var voice_slider: NeonSlider
+
+var _difficulty_text: Label
+var _quality_text: Label
+var _companion_text: Label
+var _volume_text: Label
+## Lets the volume be heard, also when the game is paused.
+var _sample: AudioStreamPlayer = AudioStreamPlayer.new()
+
+
+func _ready() -> void:
+	super()
+	_add_language()
+	difficulty_button = add_button("", _next_difficulty)
+	_difficulty_text = _name_row(difficulty_button, "")
+	# The row of the language is wider than the others.
+	difficulty_button.size_flags_horizontal = Control.SIZE_FILL
+	_add_screen()
+	_quality_text = _name_row(quality_button, "settings.quality")
+	var pair: HBoxContainer = _add_pair()
+	comfort_button = _add_half(pair, func() -> void: open_submenu(comfort_menu))
+	_name_row(comfort_button, "settings.comfort").text = "»"
+	add_submenu(comfort_menu, comfort_button)
+	controls_button = _add_half(pair, func() -> void: open_submenu(controls_menu))
+	_name_row(controls_button, "settings.controls").text = "»"
+	_share_row(comfort_button, controls_button)
+	_share_row(quality_button, screen_button)
+	add_submenu(controls_menu, controls_button)
+	volume_slider = NeonSlider.new()
+	_volume_text = _add_slider(volume_slider, "settings.volume")
+	var row: HBoxContainer = HBoxContainer.new()
+	row.custom_minimum_size = Vector2(ROW_WIDTH, NeonTheme.TOUCH_SIZE)
+	column.add_child(row)
+	music_slider = _add_half_slider(row, "settings.music")
+	voice_slider = _add_half_slider(row, "settings.voices")
+	var last: HBoxContainer = _add_pair()
+	meter_button = _add_half(last, func() -> void: open_submenu(meter_menu))
+	_name_row(meter_button, "settings.meter").text = "»"
+	add_submenu(meter_menu, meter_button)
+	companion_button = _add_half(last, _toggle_companion)
+	_companion_text = _name_row(companion_button, "settings.companion")
+	var back: NeonButton = _add_half(last, go_back)
+	back.theme_type_variation = NeonButton.PRIMARY
+	back.text = "common.back"
+	_share_row(meter_button, companion_button)
+	_share_row(companion_button, back)
+	_sample.volume_db = -8.0
+	add_child(_sample)
+	_show_values()
+	volume_slider.value_changed.connect(_on_volume_changed)
+	music_slider.value_changed.connect(_on_music_changed)
+	voice_slider.value_changed.connect(_on_voice_changed)
+
+
+## First of all, next to the title: there is no height left for a row of its own.
+func _add_language() -> void:
+	var pair: HBoxContainer = _add_pair()
+	pair.add_theme_constant_override(&"separation", GAP_OF_ROWS * 3)
+	var title: Label = add_title("common.settings", 34)
+	title.reparent(pair)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	language_button = LanguageButton.new("language.setting")
+	pair.add_child(language_button)
+	register(language_button, _show_values)
+
+
+func _add_screen() -> void:
+	var pair: HBoxContainer = _add_pair()
+	quality_button = _add_half(pair, _next_quality)
+	screen_button = _add_half(pair, func() -> void: open_submenu(screen_menu))
+	_name_row(screen_button, "settings.screen").text = "»"
+	add_submenu(screen_menu, screen_button)
+
+
+## Two of them share a row, without a number: all of it has to fit on a phone.
+func _add_half_slider(row: HBoxContainer, text: String) -> NeonSlider:
+	row.add_child(_slider_name(text, HALF_NAME_WIDTH))
+	var slider: NeonSlider = NeonSlider.new()
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(slider)
+	return slider
+
+
+func _show_values() -> void:
+	var data: SettingsData = Settings.data
+	difficulty_button.set_note("settings.difficulty", "settings.difficulty_fixed" if is_level_fixed
+			else "settings.difficulty_when")
+	difficulty_button.set_locked(is_level_fixed)
+	_difficulty_text.text = Difficulty.NAMES[data.difficulty]
+	_difficulty_text.modulate.a = 0.6 if is_level_fixed else 1.0
+	_quality_text.text = QUALITIES[data.quality]
+	_companion_text.text = _yes(data.companion)
+	_volume_text.text = _percent(data.volume)
+	volume_slider.set_value_no_signal(data.volume)
+	music_slider.set_value_no_signal(data.music_volume)
+	voice_slider.set_value_no_signal(data.voice_volume)
+
+
+## The difficulty is above, but one press too many would change it.
+func open() -> void:
+	super()
+	_focus(quality_button)
+
+
+func _next_difficulty() -> void:
+	Settings.data.difficulty = (Settings.data.difficulty + 1) % Difficulty.NAMES.size()
+	_apply()
+
+
+func _next_quality() -> void:
+	Settings.data.quality = (Settings.data.quality + 1) % QUALITIES.size()
+	_apply()
+
+
+func _toggle_companion() -> void:
+	Settings.data.companion = not Settings.data.companion
+	_apply()
+
+
+func _on_volume_changed(value: float) -> void:
+	Settings.data.volume = value
+	_apply()
+	_play_sample(&"absorb", &"Master")
+
+
+func _on_music_changed(value: float) -> void:
+	Settings.data.music_volume = value
+	_apply()
+	_play_sample(&"motif", AudioMix.MUSIC)
+
+
+func _on_voice_changed(value: float) -> void:
+	Settings.data.voice_volume = value
+	_apply()
+	_play_sample(&"voice_eco", AudioMix.VOICE)
+
+
+func _play_sample(kind: StringName, bus: StringName) -> void:
+	if not _sample.playing or _sample.get_playback_position() > SAMPLE_SECONDS:
+		_sample.stream = AudioDirector.sound(kind)
+		_sample.bus = bus
+		_sample.play()

@@ -1,0 +1,19 @@
+# Godot
+.godot/
+/android/
+
+# Exported builds
+/build/
+/build_info.txt
+*.apk
+*.aab
+*.idsig
+
+# Signing material: never commit
+*.keystore
+*.jks
+*.p12
+export_credentials.cfg
+
+# Python
+__pycache__/

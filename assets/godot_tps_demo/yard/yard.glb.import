@@ -1,0 +1,114 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://cqs5cxjpncq2i"
+path="res://.godot/imported/yard.glb-40a40c81dac0047c6d57f9a16256873f.scn"
+
+[deps]
+
+source_file="res://assets/godot_tps_demo/yard/yard.glb"
+dest_files=["res://.godot/imported/yard.glb-40a40c81dac0047c6d57f9a16256873f.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+mesh_library/create_categories_from_hierarchy=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=false
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
+meshes/light_baking=0
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"deck_lane_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/deck_lane_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/deck_lane_floor.tres"
+},
+"deck_plate_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/deck_plate_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/deck_plate_floor.tres"
+},
+"flat": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/flat.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/flat.tres"
+},
+"flat_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/flat_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/flat_floor.tres"
+},
+"leaves": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/leaves.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/leaves.tres"
+},
+"neon": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/neon.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/neon.tres"
+},
+"planks": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/planks.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/planks.tres"
+},
+"slabs_pale_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/slabs_pale_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/slabs_pale_floor.tres"
+},
+"turf": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/turf.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/turf.tres"
+},
+"turf_floor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/turf_floor.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/turf_floor.tres"
+},
+"yard_ivory": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/yard_ivory.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/yard_ivory.tres"
+},
+"yard_petrol": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/yard_petrol.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/yard_petrol.tres"
+},
+"yard_white": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/godot_tps_demo/yard/materials/yard_white.tres",
+"use_external/path": "res://assets/godot_tps_demo/yard/materials/yard_white.tres"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=0

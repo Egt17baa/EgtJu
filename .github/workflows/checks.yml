@@ -1,0 +1,73 @@
+# Checks of every push and pull request. It has no keys nor passwords, and it publishes
+# nothing: the exports only show that they can be made.
+name: checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# With pipefail, so that a pipe into tee does not hide a failure.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  licenses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Check the licenses of the assets
+        run: tools/ci/check_licenses.sh
+
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # For a runner of 4 slow cores: the first import is done from nothing.
+      IMPORT_TIMEOUT: "900"
+      TEST_TIMEOUT: "1200"
+      TEST_PARTS: "3"
+    steps:
+      # The whole history, to look in it for key files.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Cache the Godot archives
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/godot-archives
+          key: godot-${{ hashFiles('tools/ci/godot.sha512') }}
+
+      - name: Install Godot
+        run: |
+          tools/ci/install_godot.sh "$HOME/godot-archives" "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP/godot" >>"$GITHUB_PATH"
+
+      - name: Import, compile check and tests
+        run: tools/test.sh
+
+      - name: Export the Windows version and check it
+        run: tools/build.sh windows
+
+      - name: Export the Android pack
+        run: |
+          log="$RUNNER_TEMP/android-pack.log"
+          godot --headless --path . --export-pack Android build/android-pack.zip 2>&1 | tee "$log"
+          # Godot can fail to export and still exit with 0.
+          if grep -q 'SCRIPT ERROR' "$log"; then exit 1; fi
+          unzip -q build/android-pack.zip -d "$RUNNER_TEMP/android-pack"
+          tools/missing_files.py "$RUNNER_TEMP/android-pack" >"$RUNNER_TEMP/missing.txt"
+          cat "$RUNNER_TEMP/missing.txt"
+          test ! -s "$RUNNER_TEMP/missing.txt"

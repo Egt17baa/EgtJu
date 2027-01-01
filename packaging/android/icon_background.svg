@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 432 432">
+  <!-- Drawn by tools/build_icon.py. -->
+  <defs>
+    <radialGradient id="room" gradientUnits="userSpaceOnUse" cx="256" cy="206" r="380">
+      <stop offset="0" stop-color="#8a3dff"/><stop offset="0.42" stop-color="#4420b4"/><stop offset="1" stop-color="#120a4a"/>
+    </radialGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="256" cy="206" r="200">
+      <stop offset="0.42" stop-color="#ff7ae6" stop-opacity="0.95"/><stop offset="0.62" stop-color="#d24bff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#7a4bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="150" y1="130" x2="360" y2="290">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="0.4" stop-color="#ff9cf0"/><stop offset="1" stop-color="#a04bff"/>
+    </linearGradient>
+    <linearGradient id="disk" gradientUnits="userSpaceOnUse" x1="50" y1="0" x2="462" y2="0">
+      <stop offset="0" stop-color="#ff5fdc" stop-opacity="0"/><stop offset="0.16" stop-color="#ff6fe0"/>
+      <stop offset="0.5" stop-color="#ff9cf0"/><stop offset="0.82" stop-color="#b05bff"/><stop offset="1" stop-color="#5f6bff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="core" gradientUnits="userSpaceOnUse" x1="106" y1="0" x2="406" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.35" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe0fa" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g transform="scale(0.84375)"><rect width="512" height="512" fill="url(#room)"/></g>
+</svg>
