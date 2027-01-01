@@ -69,6 +69,8 @@ var place: StringName = &""
 var manner: StringName = CompanionRules.AWAY
 var may_fetch: bool = false
 var mood: StringName = &"calm"
+## What it has been told to do, or null: see take_part().
+var part: CompanionPart
 
 var _view: CompanionMind.View = CompanionMind.View.new()
 var _is_new_run: bool = true
@@ -183,8 +185,42 @@ func behave(new_manner: StringName, fetches: bool) -> void:
 	_think_again()
 
 
+## From now on it does only this, and nothing of what it would want. null: what it wants again, from where it is.
+func take_part(new_part: CompanionPart) -> void:
+	if part == new_part:
+		return
+	part = new_part
+	if is_here():
+		_end(mind.wish)
+		mind.wish = Wish.FOLLOW
+	body.visible = part == null or not part.is_hidden
+	body.point_at(Vector3.INF)
+	_think_again()
+
+
+## At once, without crossing what is in between.
+func jump_to(at: Vector3) -> void:
+	_lost = 0.0
+	_velocity = Vector3.ZERO
+	_goal = at
+	global_position = at
+	reset_physics_interpolation()
+
+
+## They have been together for long enough, in any game.
+func knows_them() -> bool:
+	return memory.bond >= rules.of(&"bond")["known"]
+
+
+## Glad to see them: with words if it knows them, and with its name if it does not.
+func greet() -> void:
+	_cheer = rules.of(&"bond")["cheer_seconds"]
+	_say("companion.hello" if knows_them() else "companion.name")
+
+
 ## Nothing of it is left there. It does not come back until somebody says how.
 func leave() -> void:
+	part = null
 	place = &""
 	manner = CompanionRules.AWAY
 	may_fetch = false
@@ -224,9 +260,12 @@ func _appear() -> void:
 	body.process_mode = Node.PROCESS_MODE_INHERIT
 	_change_mood(&"calm")
 	_jump_back()
+	if part != null:
+		jump_to(part.at)
 	if _is_new_run:
 		_is_new_run = false
-		if memory.runs > 0:
+		# Whoever gives it a part says when.
+		if memory.runs > 0 and part == null:
 			_say("companion.hello")
 			_cheer = rules.of(&"bond")["cheer_seconds"]
 		memory.note_run()
@@ -268,6 +307,9 @@ func _physics_process(delta: float) -> void:
 	if not session.is_settled():
 		return
 	_count(delta)
+	if part != null:
+		_play_part(delta)
+		return
 	_think_in -= delta
 	if _think_in <= 0.0:
 		_think()
@@ -636,6 +678,17 @@ func _hold_piece() -> void:
 		_piece.move_in_orbit(Transform3D(_piece.global_basis, global_position + Vector3.DOWN * HANG), 0.0)
 
 
+func _play_part(delta: float) -> void:
+	body.visible = not part.is_hidden
+	if not part.is_hidden:
+		_change_mood(part.mood)
+	body.look_at_point(part.look)
+	body.point_at(part.point)
+	_goal = part.at
+	_steer(part.is_hurried, part.carried, delta)
+	global_position += _velocity * delta
+
+
 # ---- How it moves
 
 ## What it does now is next to the player, and goes with them.
@@ -672,13 +725,16 @@ func _free_part(from: Vector3, to: Vector3) -> float:
 
 ## A critically damped spring that goes along with the player.
 func _move(delta: float) -> void:
+	_steer(mind.wish == Wish.WARN or mind.wish == Wish.HIDE, session.player.velocity if _is_beside() else Vector3.ZERO, delta)
+	_advance(_velocity * delta, true)
+
+
+func _steer(is_hurried: bool, carried: Vector3, delta: float) -> void:
 	var move: Dictionary = rules.of(&"move")
-	var stiffness: float = move["hurry"] if mind.wish == Wish.WARN or mind.wish == Wish.HIDE else move["calm"]
-	var carried: Vector3 = session.player.velocity if _is_beside() else Vector3.ZERO
+	var stiffness: float = move["hurry"] if is_hurried else move["calm"]
 	var pull: Vector3 = (_goal - global_position) * stiffness
 	_velocity += (pull - (_velocity - carried) * 2.0) * stiffness * delta
 	_velocity = _velocity.limit_length(move["fastest"])
-	_advance(_velocity * delta, true)
 
 
 ## Along what is in its way, and never through it.
@@ -696,17 +752,13 @@ func _advance(motion: Vector3, slides: bool) -> void:
 
 ## Next to the player at once.
 func _jump_back() -> void:
-	if not is_here():
+	if not is_here() or part != null:
 		return
 	if mind.wish != Wish.FOLLOW:
 		_end(mind.wish)
 		mind.wish = Wish.FOLLOW
-	_lost = 0.0
-	_velocity = Vector3.ZERO
 	global_position = session.player.global_position
-	_goal = _beside(mind.follow_spot())
-	global_position = _goal
-	reset_physics_interpolation()
+	jump_to(_beside(mind.follow_spot()))
 
 
 static func _create_probe() -> ShapeCast3D:

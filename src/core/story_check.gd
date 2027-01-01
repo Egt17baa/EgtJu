@@ -72,8 +72,9 @@ const MARK: Dictionary[String, String] = {"text": "text", "place": "place", "loo
 	"desktop?": "text", "one_finger?": "text", "keys_left?": "text", "keys_right?": "text"}
 const WALK_MARK: Dictionary[String, String] = {"place": "place", "radius": "positive", "barks": "barks", "text?": "text",
 	"look?": "place", "acts?": "acts", "drips?": "yes"}
+## nexo: only if it comes along.
 const SHOT: Dictionary[String, String] = {"id": "id", "seconds": "positive", "speaker?": "speaker", "text?": "text",
-	"ending?": "ending", "if?": "answer", "act?": "id", "point?": "id"}
+	"ending?": "ending", "if?": "answer", "act?": "id", "point?": "id", "nexo?": "yes"}
 const LINE: Dictionary[String, String] = {"speaker": "speaker", "text": "text", "if?": "answer", "ending?": "ending"}
 const OPTION: Dictionary[String, String] = {"id": "id", "title": "text", "text": "text"}
 const WATCHER: Dictionary[String, String] = {"place": "place", "aside?": "place", "if?": "answer"}

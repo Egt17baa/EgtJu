@@ -34,6 +34,8 @@ class View:
 var rules: CompanionRules
 var memory: CompanionMemory
 var wish: Wish = Wish.FOLLOW
+## From 0 to 1, how close the story has made it. It counts only where the bond is less.
+var trust: float = 0.0
 
 
 func _init(all_rules: CompanionRules, its_memory: CompanionMemory) -> void:
@@ -121,8 +123,12 @@ func level() -> int:
 	return int(memory.bond * rules.of(&"bond")["levels"] + EPSILON)
 
 
+func closeness() -> float:
+	return maxf(memory.bond, trust)
+
+
 func cheers() -> bool:
-	return memory.bond >= rules.of(&"bond")["cheer"]
+	return closeness() >= rules.of(&"bond")["cheer"]
 
 
 func glance_seconds() -> float:
@@ -204,4 +210,4 @@ func clear_of_the_way(spot: Vector3, now: Vector3) -> Vector3:
 
 
 func _by_bond(field: String) -> float:
-	return lerpf(rules.of(&"shy")[field], rules.of(&"close")[field], memory.bond)
+	return lerpf(rules.of(&"shy")[field], rules.of(&"close")[field], closeness())

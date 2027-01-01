@@ -1,5 +1,5 @@
 extends TestCase
-## Nexo in the story: there from the first fight on, or since a step says so, and out of the way of what is told.
+## Nexo in the story: there since a step says so, out of the way of what is told, and with its own moments.
 
 const PATH: String = "user://test_companion_story_%d%s.cfg"
 
@@ -11,10 +11,13 @@ var _friend: Companion
 var _hud: Hud
 var _settings: SettingsData
 var _told: Array[String] = []
+var _stage: CompanionStage
+var _ending: StringName = &"close"
 
 
-func test_it_comes_with_the_first_fight() -> void:
+func test_it_comes_with_the_first_fight_if_no_step_says_it() -> void:
 	await _setup()
+	_forget_nexo()
 	var first: int = _campaign.model.story.steps.find_custom(func(step: Dictionary) -> bool: return step["type"] == &"combat")
 	for i: int in first:
 		await _go_to(_campaign.model.story.steps[i]["id"])
@@ -36,6 +39,9 @@ func test_it_is_out_of_the_way_of_what_is_told() -> void:
 		var type: StringName = step["type"]
 		if type in seen or step["chapter"] == 1 or step.has("ending"):
 			continue
+		# After the credits only what comes next is saved.
+		if step.has("nexo") or type == &"credits":
+			continue
 		seen.append(type)
 		await _go_to(step["id"])
 		var manner: StringName = _friend.rules.manner(type)
@@ -48,6 +54,7 @@ func test_it_is_out_of_the_way_of_what_is_told() -> void:
 
 func test_a_step_can_say_it() -> void:
 	await _setup()
+	_forget_nexo()
 	var steps: Array[Dictionary] = _campaign.model.story.steps
 	var second: int = steps.find_custom(func(step: Dictionary) -> bool: return step["chapter"] == 2 and step["type"] == &"marks")
 	var combat: int = steps.find_custom(func(step: Dictionary) -> bool: return step["type"] == &"combat")
@@ -62,6 +69,198 @@ func test_a_step_can_say_it() -> void:
 	check_eq(_told, [] as Array[String], "and does nothing else")
 	await _go_to(steps[second + 1]["id"])
 	check_eq(_friend.manner, _friend.rules.manner(steps[second + 1]["type"]), "from there on, as its type")
+	await _teardown()
+
+
+## Somebody who has never seen it: it was under a crate, it hides, and it comes closer.
+func test_a_stranger_finds_it_in_the_dock() -> void:
+	await _setup()
+	await _go_to(&"hello")
+	check(not _friend.is_here(), "not yet")
+	await _go_to(&"training")
+	check(_friend.is_here() and _friend.part != null, "under the crate")
+	var crate: Debris = _stage.get("_crate")
+	var caught: Vector3 = _friend.global_position
+	check(caught.distance_to(crate.global_position) < 1.2 and caught.y < 0.6, "%s, %s" % [caught, crate.global_position])
+	check(crate.global_position.distance_to(_player.global_position) < 5.0, "in front of them")
+	await _ticks(120)
+	check(_friend.global_position.distance_to(caught) < 0.1, "it cannot get out")
+	crate.capture(Vector3.ZERO)
+	await _ticks(240)
+	check(_friend.global_position.distance_to(Dock.BEHIND_BED) < 0.8, "it hides: %s" % _friend.global_position)
+	await _go_to(&"meet")
+	check(_campaign.cutscene.is_showing(&"dock_meet"), _shot())
+	check(_friend.global_position.distance_to(_player.global_position) > 2.0, "still far")
+	await _ticks(230)
+	check(_friend.global_position.distance_to(_player.vortex_center()) < 1.8, "it has come")
+	check_eq((_friend.get("_text") as Label3D).text, "companion.name")
+	await _until(func() -> bool: return _step() == &"contact", 300)
+	check(not _friend.is_here(), "while they talk")
+	await _teardown()
+
+
+func test_a_friend_comes_straight_to_them() -> void:
+	await _setup()
+	_friend.memory.bond = 0.4
+	_friend.memory.runs = 3
+	await _go_to(&"training")
+	await _ticks(30)
+	check(not (_friend.get("_text") as Label3D).visible, "it does not greet anybody from under a crate")
+	(_stage.get("_crate") as Debris).capture(Vector3.ZERO)
+	await _ticks(150)
+	check(_friend.global_position.distance_to(_player.vortex_center()) < 3.0, "%s" % _friend.global_position)
+	await _go_to(&"meet")
+	await _ticks(230)
+	check_eq((_friend.get("_text") as Label3D).text, "companion.hello")
+	await _teardown()
+
+
+## Whoever learns without that crate finds it all the same.
+func test_the_crate_is_not_needed() -> void:
+	await _setup()
+	await _go_to(&"training")
+	(_stage.get("_crate") as Debris).queue_free()
+	await _ticks(200)
+	check(_friend.global_position.distance_to(Dock.BEHIND_BED) < 0.8, "%s" % _friend.global_position)
+	await _teardown()
+
+
+## Nothing waits for it and nothing is missed.
+func test_without_nexo_the_story_is_whole() -> void:
+	await _setup()
+	Settings.data.companion = false
+	await _go_to(&"training")
+	check(_stage.get("_crate") == null and not _friend.is_here(), "no crate for nobody")
+	await _go_to(&"meet")
+	check_eq(_step(), &"contact", "its scene is not there")
+	for step: Dictionary in _campaign.model.story.steps:
+		if not step.has("nexo") or step["id"] == &"meet" or step.get("ending", &"close") != &"close":
+			continue
+		await _go_to(step["id"])
+		check_eq(_step(), step["id"])
+		await _ticks(20)
+		check(not _friend.is_here(), step["id"])
+	await _teardown()
+
+
+## It can be taken from any of its moments, as if the game had been closed there.
+func test_each_of_its_moments_begins_on_its_own() -> void:
+	await _setup()
+	for ending: StringName in [&"close", &"release"] as Array[StringName]:
+		_ending = ending
+		for step: Dictionary in _campaign.model.story.steps:
+			if step.get("nexo", CompanionRules.AWAY) == CompanionRules.AWAY or step.get("ending", ending) != ending \
+					or (ending == &"release" and not step.has("ending")):
+				continue
+			await _go_to(step["id"])
+			check_eq(_step(), step["id"])
+			await _ticks(10)
+			if step.has("shots") or step.has("shot"):
+				check_eq(_friend.is_here(), _is_in_shot(), "%s/%s" % [step["id"], _shot()])
+			else:
+				check(_friend.is_here(), step["id"])
+			if _friend.is_here():
+				check(_friend.global_position.is_finite() and _friend.global_position.y > 0.1, "%s: %s" % [step["id"], _friend.global_position])
+	await _teardown()
+
+
+func test_it_stays_by_the_last_light() -> void:
+	await _setup()
+	await _go_to(&"farewell")
+	await _ticks(20)
+	var at: Vector3 = _friend.global_position
+	check(_friend.is_here() and at.distance_to((_session.arena as Level).point(&"last_light")) < 1.2, "%s" % at)
+	_campaign.choice_menu.chosen.emit(&"stay")
+	check_eq(_step(), &"farewell_after")
+	check(_friend.is_here(), "the picture is the same")
+	await _ticks(5)
+	check(_friend.global_position.distance_to(at) < 0.3 and _friend.mood == &"curious", "it goes on")
+	await _ticks(int((Dock.LIGHT_CHANGES.back() + 0.3) * 60.0))
+	if _step() == &"farewell_after":
+		check_eq(_friend.mood, &"sleepy", "its light goes down too")
+	await _go_to(&"dock_guard", {&"farewell": &"go"})
+	check(_friend.part != null and _friend.manner == CompanionRules.PRESENT, "it comes from there")
+	await _ticks(420)
+	check(_friend.part == null and _friend.global_position.distance_to(_player.vortex_center()) < 4.0, "and it is with them")
+	await _teardown()
+
+
+func test_it_stops_them_at_the_line_and_goes_after_them() -> void:
+	await _setup()
+	await _go_to(&"hangar_line")
+	var line: Vector3 = (_session.arena as Level).point(&"line")
+	await _ticks(120)
+	check(_friend.global_position.distance_to(line) < 2.8 and _friend.mood == &"alert", "%s" % _friend.global_position)
+	_player.teleport(line + Vector3.FORWARD * 3.0)
+	await _ticks(60)
+	check(_friend.mood == &"scared" and _friend.global_position.z > line.z - 1.6, "it doubts")
+	await _ticks(180)
+	check(_friend.global_position.distance_to(_player.vortex_center()) < 2.5, "it has crossed")
+	check(_friend.mind.closeness() < 0.5, "%s" % _friend.mind.closeness())
+	await _go_to(&"hangar_back")
+	check(_friend.part == null and _friend.mind.closeness() >= 0.5, "now it trusts them")
+	_main.call("go_to_menu")
+	check_eq(_friend.mind.trust, 0.0, "only there")
+	await _teardown()
+
+
+func test_it_sleeps_in_the_house_and_wakes_up() -> void:
+	await _setup()
+	await _go_to(&"house_41")
+	await _until(func() -> bool: return _campaign.cutscene.get("_index") == CompanionStage.SILENT_SHOT, 2400)
+	await _ticks(2)
+	check(_friend.is_here() and not _friend.part.is_hidden, "seen at last")
+	await _ticks(160)
+	check(_friend.mood == &"sleepy" and _friend.global_position.distance_to(CompanionStage.PILLOW) < 0.3, "%s" % _friend.global_position)
+	await _go_to(&"plaza_out")
+	check(_friend.global_position.distance_to(CompanionStage.PILLOW) < 0.3, "still there")
+	await _ticks(500)
+	check(_friend.part == null and _friend.global_position.distance_to(_player.vortex_center()) < 4.0, "with them")
+	await _teardown()
+
+
+func test_it_crosses_the_sky_on_its_own() -> void:
+	await _setup()
+	await _go_to(&"leap_out")
+	await _ticks(400)
+	check(_friend.is_here() and _friend.global_position.distance_to(CompanionStage.IN_LOCK) < 0.4, "it does not dare")
+	await _go_to(&"roof_1")
+	check(not _friend.is_here(), "they are alone")
+	await _go_to(&"leap_home")
+	var meeting: Vector3 = (_session.arena as Level).point(&"land_3")
+	check(_friend.is_here() and _friend.global_position.distance_to(meeting) < 2.6, "%s" % _friend.global_position)
+	_player.teleport(meeting)
+	await _ticks(90)
+	check(_friend.global_position.distance_to(_player.vortex_center()) < 3.5 and _friend.mood in [&"happy", &"calm"], "together")
+	await _teardown()
+
+
+func test_it_stays_with_eco_until_the_last_light() -> void:
+	await _setup()
+	await _go_to(&"close_shift")
+	_campaign.marks.mark_started.emit(&"close_shift", CompanionStage.GLOVE_MARK)
+	_campaign.marks.set_physics_process(false)
+	await _ticks(300)
+	check(_friend.global_position.distance_to(Reactor.PEDESTAL + CompanionStage.BY_CAGE) < 0.5, "%s" % _friend.global_position)
+	await _go_to(&"close_walk")
+	await _ticks(60)
+	check(_friend.part != null and _friend.part.is_hidden, "they go alone")
+	await _ticks(int(CompanionStage.COMES_SECONDS * 60.0) + 240)
+	check(not _friend.part.is_hidden and _friend.global_position.distance_to(_player.vortex_center()) < 3.0, "it has come: %s" % _friend.global_position)
+	await _teardown()
+
+
+func test_it_says_goodbye_to_the_ones_who_stay() -> void:
+	await _setup()
+	_ending = &"release"
+	await _go_to(&"release_run")
+	_campaign.marks.set_physics_process(false)
+	_campaign.marks.mark_started.emit(&"release_run", CompanionStage.STAYING_MARK)
+	await _ticks(300)
+	check(_friend.global_position.distance_to(CompanionStage.STAYING) < 3.0, "%s" % _friend.global_position)
+	_campaign.marks.mark_started.emit(&"release_run", CompanionStage.STAYING_MARK + 1)
+	await _ticks(700)
+	check(_friend.part == null and _friend.global_position.distance_to(_player.vortex_center()) < 4.0, "it does not stay: %s" % _friend.global_position)
 	await _teardown()
 
 
@@ -126,15 +325,32 @@ func _first(type: StringName, chapter: int) -> StringName:
 		return step["type"] == type and step["chapter"] == chapter)[0]["id"]
 
 
-## As if it had been saved there.
-func _go_to(id: StringName) -> void:
+func _forget_nexo() -> void:
+	for step: Dictionary in _campaign.model.story.steps:
+		step.erase("nexo")
+
+
+func _step() -> StringName:
+	return _campaign.model.current()["id"]
+
+
+func _shot() -> StringName:
+	return _campaign.cutscene.shot_id(_campaign.cutscene.get("_index"))
+
+
+func _is_in_shot() -> bool:
+	return (_stage.call("_scene_of", "%s/%s" % [_step(), _shot()]) as Callable).is_valid()
+
+
+## As if it had been saved there. answers: the ones that are not the first one.
+func _go_to(id: StringName, answers: Dictionary[StringName, StringName] = {}) -> void:
 	var model: CampaignModel = CampaignModel.new(_campaign.model.story)
 	while model.current()["id"] != id:
 		var step: Dictionary = model.current()
 		if step["type"] == &"choice":
-			model.choose(&"close")
+			model.choose(_ending)
 		elif step["type"] in CampaignModel.QUESTION_TYPES:
-			model.answer(model.questions()[step["id"]][0])
+			model.answer(answers.get(step["id"], model.questions()[step["id"]][0]))
 		else:
 			model.advance()
 	_campaign.data.record(model, UpgradeModel.new())
@@ -142,6 +358,10 @@ func _go_to(id: StringName) -> void:
 	while _campaign.title.is_blocking():
 		_campaign.title.skip()
 		await tree.process_frame
+	if _step() != id:
+		# Not everything is a checkpoint.
+		_campaign.model = model
+		_campaign.call("_begin", false)
 	await _until(_session.is_settled, 300)
 	await _ticks(2)
 
@@ -156,6 +376,8 @@ func _setup() -> void:
 	for one: String in ["campaign", "station", "companion"] as Array[String]:
 		_main.set("%s_path" % one, PATH % [OS.get_process_id(), one])
 	_campaign = _main.get("campaign")
+	_stage = _campaign.companion_stage
+	_ending = &"close"
 	_friend = _main.get("companion")
 	_session = _main.get_node("World/GameSession")
 	_session.record_path = PATH % [OS.get_process_id(), "record"]

@@ -4,6 +4,7 @@ extends Node
 ## godot --path . --fixed-fps 60 res://tools/play_step.tscn -- --step=ID
 ##   --plain (the places of the tests)  --ending=close|release  --last (its last option in each question)
 ##   --hands=0|1|2 (both, left, right)  --touch  --low  --reduced
+##   --bond=0..1 (how well Nexo knows them; without it, it has never seen them)  --no-nexo
 ##   --shots=DIR  --every=SECONDS  --from=SECONDS  --until=SECONDS
 
 const TICK: float = 1.0 / 60.0
@@ -31,13 +32,18 @@ func _ready() -> void:
 	Settings.data.hands = int(_args.get("--hands", "0")) as SettingsData.Hands
 	Settings.data.hands_asked = true
 	Settings.data.quality = SettingsData.Quality.LOW if _args.has("--low") else SettingsData.Quality.MEDIUM
+	Settings.data.companion = not _args.has("--no-nexo")
 	Settings.data.reduce_flashes = _args.has("--reduced")
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	main.set("campaign_path", "user://play_step_story_%d.cfg" % id)
+	main.set("companion_path", "user://play_step_nexo_%d.cfg" % id)
 	add_child(main)
 	while not main.get("is_loaded"):
 		await get_tree().process_frame
 	_campaign = main.get("campaign")
+	if _args.has("--bond"):
+		_campaign.companion.memory.bond = float(_args["--bond"])
+		_campaign.companion.memory.runs = 5
 	_session = main.get_node("World/GameSession")
 	_player = main.get_node("World/Player")
 	_hud = main.get_node("UI/Hud")

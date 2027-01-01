@@ -104,6 +104,8 @@ func _ready() -> void:
 				_difficulty = value.to_int()
 			"--language":
 				Settings.data.language = value
+			"--no-nexo":
+				Settings.data.companion = false
 			"--budget":
 				_budget = value.to_float()
 	Settings.data.auto_launch = _auto_launch

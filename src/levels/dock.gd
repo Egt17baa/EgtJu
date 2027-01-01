@@ -20,6 +20,8 @@ const REACH: Vector2 = Vector2(8.4, 6.0)
 ## Where the robot slept. The game starts further from the wall, so that the camera fits, but
 ## not in the middle: the enemies need room to arrive away from the player.
 const BED: Vector3 = Vector3(0.0, 0.0, 4.85)
+## Where somebody small is not seen from the room.
+const BEHIND_BED: Vector3 = Vector3(-1.3, 0.75, 5.5)
 ## Lower than from the other places, so that it is seen through the window from all the room.
 const HOLE: Vector3 = Vector3(0.78, 0.03, -0.58)
 
@@ -119,9 +121,12 @@ func _add_shots() -> void:
 	_add_stand([&"dock_door", &"dock_exit"], door, Vector3(0.2, 0.0, -7.0))
 	_add_shot(&"dock_door", Vector3(2.6, 1.9, 1.6), Vector3(-0.4, 1.7, -7.0))
 	_add_shot(&"dock_exit", door + Vector3(-1.2, 1.35, -2.0), door + Vector3(0.1, 1.35, 0.0))
+	_add_stand([&"dock_meet"], Vector3(0.9, 0.0, 2.6), Vector3(-1.1, 0.0, 4.6))
+	_add_shot(&"dock_meet", Vector3(2.5, 1.5, 4.9), Vector3(-0.4, 1.15, 3.4))
 	_add_stand([&"sentinel_down"], Vector3(0.5, 0.0, -2.4), FALLEN)
 	_add_shot(&"sentinel_down", Vector3(2.0, 1.3, 0.6), Vector3(-0.9, 1.0, -3.2))
 	var robot: Node3D = _add_broken_sentinel(_fallen, FALLEN, FALLEN_TURN)
 	_fallen_light.position = FALLEN_LIGHT
 	robot.add_child(_fallen_light)
+	_points[&"last_light"] = (_fallen.transform * robot.transform * _fallen_light.transform).origin
 	_add_extra(_fallen, [&"sentinel_down", &"dock_door"])

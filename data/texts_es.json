@@ -80,6 +80,7 @@
 	"settings.meter": "Medidor",
 	"settings.companion": "Nexo",
 
+	"companion.name": "NEXO · robot de enlace",
 	"companion.hello": "¡Hola otra vez!",
 	"companion.careful": "¡Cuidado!",
 	"companion.here": "¡Aquí!",

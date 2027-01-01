@@ -33,6 +33,7 @@ var vortex: Vortex
 var rig: CameraRig
 var hud: Hud
 var companion: Companion
+var companion_stage: CompanionStage = CompanionStage.new()
 
 var data: CampaignData = CampaignData.new()
 var model: CampaignModel = CampaignModel.new()
@@ -118,6 +119,11 @@ func _ready() -> void:
 		ui.add_child(screen)
 	for part: Node in [cutscene, combat, tutorial, truce, marks, line_keeper, pointer] as Array[Node]:
 		add_child(part)
+	companion_stage.campaign = self
+	companion_stage.companion = companion
+	companion_stage.player = player
+	companion_stage.session = session
+	add_child(companion_stage)
 	for errand: Errand in errands.values() as Array[Errand]:
 		add_child(errand)
 		errand.ended.connect(_next)
@@ -167,6 +173,7 @@ func retry() -> void:
 ## Back to the menu. What was saved stays.
 func leave() -> void:
 	_is_active = false
+	companion_stage.leave()
 	companion.leave()
 	_stop_all()
 	title.stop()
@@ -269,6 +276,7 @@ func _begin(with_title: bool) -> void:
 
 
 func _show_title() -> void:
+	companion_stage.stop()
 	companion.behave(CompanionRules.AWAY, false)
 	_let_go()
 	# It is loaded while the title is read.
@@ -381,8 +389,7 @@ func _enter() -> void:
 func _tell_companion(step: Dictionary) -> void:
 	if companion.place.is_empty():
 		companion.settle(Place.resolve(_level()))
-	companion.behave(step.get("nexo", companion.rules.manner(step["type"])) if _has_nexo_come() else CompanionRules.AWAY,
-			step["type"] == &"combat")
+	companion_stage.enter(step, step.get("nexo", companion.rules.manner(step["type"])) if _has_nexo_come() else CompanionRules.AWAY)
 
 
 func _has_nexo_come() -> bool:
@@ -542,7 +549,8 @@ func _stop_all(keeps_camera: bool = false) -> void:
 
 ## Of some shots, lines or barks, the ones for this game. The model is another one in each.
 func _shown(items: Array) -> Array:
-	return model.shown(items)
+	var is_with_nexo: bool = companion_stage.is_coming()
+	return model.shown(items).filter(func(item: Dictionary) -> bool: return is_with_nexo or not item.get("nexo", false))
 
 
 ## The place of the stretch that comes after this step, or the one that comes after a

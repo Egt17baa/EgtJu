@@ -45,9 +45,9 @@ const FIELDS: Dictionary[String, Dictionary] = {
 	# reach: over the radius of the blast, and dare less with a friend.
 	"hide": {"seconds": [0.1, 10.0], "reach": [0.0, 20.0], "dare": [0.0, 20.0], "behind": [0.3, 3.0], "up": [1.0, 4.0]},
 	"rest": {"calm": [1.0, 300.0], "side": [0.5, 4.0], "up": [1.0, 4.0]},
-	# What it grows with each thing. cheer: from this bond on it is glad.
+	# What it grows with each thing. known: from this bond on it knows the player. cheer: from this one on it is glad.
 	"bond": {"minute": [0.0, 0.1], "run": [0.0, 0.1], "wave": [0.0, 0.1], "warned": [0.0, 0.1], "fetched": [0.0, 0.1],
-			"started": [0.0, 0.1], "levels": [1.0, 20.0], "cheer": [0.0, 1.0], "cheer_seconds": [0.1, 10.0]},
+			"started": [0.0, 0.1], "levels": [1.0, 20.0], "known": [0.0, 1.0], "cheer": [0.0, 1.0], "cheer_seconds": [0.1, 10.0]},
 	"text": {"every": [1.0, 3600.0], "seconds": [0.5, 10.0]},
 }
 ## In "steps": how it is in each type of step of the story, and in the ones that are not there, by DEFAULT. PRESENT does all it

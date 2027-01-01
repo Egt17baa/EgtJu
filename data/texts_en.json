@@ -80,6 +80,7 @@
 	"settings.meter": "Meter",
 	"settings.companion": "Nexo",
 
+	"companion.name": "NEXO · link robot",
 	"companion.hello": "Hello again!",
 	"companion.careful": "Careful!",
 	"companion.here": "Over here!",

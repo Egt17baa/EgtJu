@@ -52,6 +52,7 @@ Junto al agujero negro el tiempo pasa más despacio: **un año en la estación s
 | Del 326 al 340 | Año 9 | ECO busca a VEGA-7 por todos los altavoces, catorce noches. Llega a la Plaza y la gente tapa los altavoces. Nadie se atreve a contestarle. |
 | Día 332 | Año 9 | Nela deja un recado en la casa 41: «Mañana, en la Azotea». |
 | Día 333 | Año 9 | El funeral. La ficha 41 sale por la esclusa: es su última lectura. Al volver, las sillas se quedan arriba y las pasarelas, sin nadie que las cuide, acaban cayendo. |
+| Hacia el 330 | Año 9 | Llega un robot de enlace, NEXO, que Ibarra había pedido al cortar la red. Con VEGA-7 ya apagado, nadie lo estrena: se queda en el muelle. |
 | Día 340 | Año 9 largo | Evacuación: se van los cuarenta, vivos, por miedo a la voz. Berrocal cuenta y le falta uno. Ibarra le manda quitar el motor a la última nave, para que nadie se lleve lejos el guante; él lo deja a mano, engrasado, «por si aparece». Ibarra, con 36, no sabe si dormir a ECO o soltarla, y se va a buscar otra salida. «Vuelvo en un mes». |
 | Tres años después | Año 39 | ECO llega al muelle por los cables y despierta a VEGA-7. Empieza el juego. |
 | El mismo día | Año 39 | Final. Ibarra tiene 66 años. |
@@ -87,6 +88,15 @@ Los cuatro vecinos solo se oyen. Hablan con quien llama a su puerta o entre ello
 **Los centinelas.** Cumplen una orden de VEGA-7 que Ibarra autorizó. Le tienen aprecio, porque era el único que les daba los buenos días, y por eso le piden perdón mientras disparan. El que pide un minuto no vuelve a pelear si se le escucha: espera junto a la cápsula al abrir, y es quien da los buenos días al cerrar. En la Azotea es el cuarto de los que están formados, y se queda en su sitio sin pelear. Si le dispararon, los formados son tres y se ve el hueco.
 
 Bajan las armas ante cualquier ser vivo, aunque sean abejas, y luego siguen donde estaban. No dicen quién era el 41 porque nadie se lo pregunta. El que está ante la esclusa pide a VEGA-7 que no salga: parece que guardan la ficha, y le están ahorrando ver su tumba.
+
+**Nexo.** Un robot de enlace, pequeño y volador. Ibarra lo pidió al quitarles la red a las máquinas: alguien tenía que ir de una a otra con los recados. Llegó tarde y nadie lo encendió. Despierta con la corriente que ECO da al muelle, atrapado debajo de una caja, y VEGA-7 lo saca.
+- **No habla y no le pone voz nadie.** Se le entiende por la luz, los ruidos y los gestos. Nadie lo nombra: ninguna frase, pista u objetivo cuenta con él, porque se puede quitar en los ajustes y la historia tiene que quedar entera.
+- **Su costumbre es su oficio:** se acerca a las máquinas a mirarles la luz. Por eso está junto a las que se apagan: el centinela, el Guardián, ECO.
+- **Su sitio en la historia:** es el único que no conoció al VEGA-7 de antes. Para él no hay otro. Ni le debe nada, ni le prometió nada, ni nadie le manda quedarse.
+- **Su arco:** lo sacan de debajo de una caja (`training`, `meet`); se fía (`hangar_line`: intenta pararlo ante la raya, y luego la cruza detrás de él); descansa (`house_41`); elige (`leap_home`: le daba miedo el cielo, y sale solo a buscarlo); y se queda con ECO o con los centinelas hasta el final, y vuelve con VEGA-7 (`close_walk`, `release_run`).
+- **Dónde no está, a propósito:** en las conversaciones y las preguntas, en el corro de sillas y en las tres peleas de la Azotea, en `truth`, en `last_talk` y en la elección. Ahí VEGA-7 está solo.
+- **Quien ya lo conoce del infinito** lo encuentra igual, debajo de la caja, pero no se esconde: va derecho a él.
+- Sus momentos están en `src/game/companion_stage.gd`. Ninguno hace esperar a nadie.
 
 ## Las respuestas de quien juega
 Cinco veces, antes del final, VEGA-7 contesta sin hablar. Ninguna opción es la buena, no hay puntos ni finales bloqueados. Se guardan y ECO, los centinelas e Ibarra las recuerdan. Quien viene de una partida vieja puede no tener alguna: esas frases no salen y las escenas se entienden igual.
@@ -194,6 +204,8 @@ La otra vez VEGA-7 pidió que lo borraran para no elegir. Esta vez elige, y lueg
 | Los cuarenta | `hello`, `first_log`, `confession` | Los dos epílogos: «A los cuarenta no nos creyeron», y «algo que enseñar» o «un guante que habla» |
 | Las otras nueve | `first_log` | `last_talk`, `final_choice`, epílogo |
 | La jaula es la prueba | `guardian_talk` | `last_talk`, `final_choice`, epílogo |
+| La luz que se apaga, con Nexo al lado | `farewell` | `guardian_falls`; cerrar: `ending_close` |
+| «Que noten que pueden irse» | `bees` | Nexo: nadie lo llama, y vuelve (`leap_home`, `close_walk`, `release_run`) |
 | «Apáguese» | `contact` | Epílogo: «NO TE APAGUES» |
 
 ## ¿Y por qué no...?
@@ -224,7 +236,7 @@ La otra vez VEGA-7 pidió que lo borraran para no elegir. Esta vez elige, y lueg
 25. **¿...le guardan el paso al final, si los ha destrozado?** Regla 10. Es el protocolo, y además le tienen aprecio.
 26. **¿...no sabía ECO que se había ido por voluntad propia?** Supo en el muelle que la firma era de verdad, y quiso creer que lo habían obligado.
 27. **¿...puede hablar ECO con la jaula ya abierta?** Por los altavoces, mientras Horizonte aguante. Después, por el guante.
-28. **¿...queda alguien más en la estación?** Gente, no. Quedan los centinelas, el Guardián y las abejas de la Plaza.
+28. **¿...queda alguien más en la estación?** Gente, no. Quedan los centinelas, el Guardián, las abejas de la Plaza y Nexo, que nadie había encendido.
 29. **¿...le dijo nadie a ECO dónde estaba VEGA-7?** Por miedo a lo que haría con la jaula al saber que se había ido queriendo. Los centinelas y el Guardián sí lo sabían, pero ECO no los alcanza (regla 6), y ellos no le hablan. En la Azotea tampoco pudo oír nada: no hay aire, y hablaron por cable.
 30. **¿...lo encontró entonces?** Buscó cable a cable. El muelle era lo único que no le respondía.
 31. **¿...cuenta ECO el motivo desde el principio?** Le da vergüenza, y un reactor que asusta a cuarenta personas no convence a nadie de seguirlo. Dice la mitad, «un ruido», y en `confession` dice la otra.
@@ -247,6 +259,9 @@ La otra vez VEGA-7 pidió que lo borraran para no elegir. Esta vez elige, y lueg
 48. **¿...sigue buscando una cápsula, si el guante lo ata?** Hasta que no se resuelva lo de la jaula no le sirve. Por eso va al reactor: allí se quita el guante y allí se desbloquean las cápsulas.
 49. **¿...le deja el Guardián hacer la ronda?** Ha fichado. Es su turno, y el Guardián cumple los turnos. Lo que no le deja es tocar la jaula.
 50. **¿...no hay sillas ni piedras flotando al cerrar?** Están sujetas al suelo (regla 14).
+51. **¿...no dice ECO nada de Nexo?** No tiene red: ni lo oye ni le contesta. Para ella es un aparato más, lo mismo que creía de VEGA-7 («apuntado con las grúas»).
+52. **¿...no disparan los centinelas a Nexo?** Su orden es impedir que VEGA-7 llegue al núcleo. Con un robot de enlace no tienen nada.
+53. **¿...vuela Nexo por la Azotea, si no hay aire?** Vuela como los drones de la estación, que también lo hacen allí. Lo que le da miedo es el vacío, no le falta con qué moverse.
 
 ## Hacia la V2
 La historia de Horizonte queda cerrada: ECO tiene un final, Ibarra ha vuelto a encontrar a VEGA-7 y VEGA-7 ha elegido.
