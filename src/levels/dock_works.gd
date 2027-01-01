@@ -102,6 +102,8 @@ func apply_quality(quality: SettingsData.Quality) -> void:
 	set_process(is_moving)
 	for part: Node3D in [_carriage, _upper, _fore, _hand] as Array[Node3D]:
 		part.visible = is_moving
+	if not is_moving:
+		_settle()
 
 
 ## At once: from here on, they sleep or they begin to wake up.
@@ -113,6 +115,17 @@ func sleep(is_on: bool) -> void:
 		_put_arm()
 		_put_head()
 	is_asleep = is_on
+	if not is_processing():
+		_settle()
+
+
+## Where nothing moves by itself: asleep or awake, all at once.
+func _settle() -> void:
+	awake = 0.0 if is_asleep else 1.0
+	_look = Vector2(0.0, BOWED if is_asleep else 0.0)
+	_nod = 0.0
+	_put_head()
+	pulse.set_shader_parameter(&"awake", awake)
 
 
 func feel(what: Level.Feeling, at: Vector3, strength: float) -> void:
