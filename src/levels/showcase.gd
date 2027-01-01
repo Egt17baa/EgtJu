@@ -1,7 +1,7 @@
 extends Node3D
 ## Development aid: a level with the characters in it, seen from fixed cameras. It is how
 ## the look of the game is judged and measured. Arguments, after --:
-## --level=reactor|cargo_deck|dock|outside|hangar|plaza|beach --quality=low|medium|high --shot=FILE.png --shot-after=SECONDS
+## --level=reactor|cargo_deck|dock|outside|hangar|yard|plaza|beach --quality=low|medium|high --shot=FILE.png --shot-after=SECONDS
 ## --cast=no leaves the room alone, to measure it; --cast=all brings one enemy of each kind and the Demoledor, and
 ## --cast=guardian, only the Guardian,
 ## and what to look at: --view=NUMBER, --at=X,Y,Z --to=X,Y,Z, or --framing=ID --ending=close|release
@@ -65,6 +65,15 @@ const VIEWS: Dictionary[StringName, Array] = {
 	],
 	&"outside": [
 		[Vector3(0.0, 3.0, 6.0), Vector3(0.0, 2.0, 0.0)],
+	],
+	&"yard": [
+		[Vector3(1.1, 3.1, 20.6), Vector3(1.1, 3.4, 14.0)],
+		[Vector3(-16.8, 7.0, 6.0), Vector3(4.0, 6.0, -4.0)],
+		[Vector3(9.4, 9.0, -13.0), Vector3(-4.0, 5.0, 8.0)],
+		[Vector3(-4.0, 2.6, -10.0), Vector3(3.0, 5.0, 14.0)],
+		[Vector3(-9.0, 2.4, 14.0), Vector3(6.0, 6.5, -4.0)],
+		[Vector3(9.0, 2.2, -4.0), Vector3(14.6, 3.4, -14.6)],
+		[Vector3(0.0, 12.5, 18.0), Vector3(0.0, 3.0, -4.0)],
 	],
 	&"plaza": [
 		[Vector3(1.1, 3.1, 28.9), Vector3(1.1, 2.7, 23.0)],

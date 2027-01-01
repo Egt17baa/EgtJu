@@ -61,6 +61,13 @@ func _cross(through: GoalMark = _endless.door) -> void:
 	await _ticks(2)
 
 
+## From door to door, until it is that one.
+func _cross_until(place: StringName) -> void:
+	for i: int in EndlessDirector.PLACES.size():
+		if _station.place != place:
+			await _cross()
+
+
 func _go_in(through: GoalMark) -> void:
 	_session.is_harmless = true
 	await _until(func() -> bool: return through.visible, 200)

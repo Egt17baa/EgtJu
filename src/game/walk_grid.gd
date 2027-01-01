@@ -20,6 +20,9 @@ const NEIGHBORS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, 
 var clearance: float = 1.0
 ## The middle of every free cell, on the floor.
 var free_places: PackedVector3Array = []
+## The same of the floors that are higher and that nobody walks to: only whoever is already up there uses them, and they
+## count for nothing else. See add_high().
+var high_places: PackedVector3Array = []
 
 ## The free places without anything of block(); empty while there is nothing.
 var _whole: PackedVector3Array = []
@@ -57,6 +60,17 @@ func is_empty() -> bool:
 func add_from(at: Vector3) -> void:
 	if not is_near(at, 2):
 		_spread(_cell(at), at.y)
+
+
+## What can be walked from there, up on something: at is on its floor. Nothing joins it to the rest.
+func add_high(at: Vector3) -> void:
+	_spread(_cell(at), at.y, true)
+
+
+## If it is there, up on one of those.
+func is_high(at: Vector3) -> bool:
+	var cell: Vector2i = _cell(at)
+	return not high_places.is_empty() and _heights.has(cell) and _is_free_cell(cell) and at.y > _heights[cell] - STEP
 
 
 ## From here on, only what is within an outline, in x and z.
@@ -153,7 +167,10 @@ func height_at(at: Vector3) -> float:
 	if _heights.is_empty():
 		return 0.0
 	var cell: Vector2i = _cell(at)
-	return _heights[cell] if _heights.has(cell) else nearest(at).y
+	if _heights.has(cell):
+		return _heights[cell]
+	# On a flat floor only what is high is written down.
+	return nearest(at).y if _climb > 0.0 else 0.0
 
 
 ## The corners of the way, without the start. Empty if there is none.
@@ -181,13 +198,17 @@ func farthest(from: Vector3) -> Vector3:
 
 
 ## A free place between those distances of a point, on the floor. With an eye height, one
-## from which the point can be seen, if there is any. Vector3.INF if there is no luck.
-func sample(rng: RandomNumberGenerator, around: Vector3, least: float, most: float, eye: float = 0.0) -> Vector3:
+## from which the point can be seen, if there is any. Vector3.INF if there is no luck. walker: who would walk there: from up
+## on something, only to somewhere else of it.
+func sample(rng: RandomNumberGenerator, around: Vector3, least: float, most: float, eye: float = 0.0, walker: Vector3 = Vector3.INF) -> Vector3:
 	var best: Vector3 = Vector3.INF
+	var places: PackedVector3Array = free_places
+	if walker.is_finite() and is_high(walker):
+		places = high_places
 	for attempt: int in SAMPLES * 4:
 		if is_empty():
 			break
-		var place: Vector3 = free_places[rng.randi() % free_places.size()]
+		var place: Vector3 = places[rng.randi() % places.size()]
 		var distance: float = Vector2(place.x - around.x, place.z - around.z).length()
 		if distance < least or distance > most:
 			continue
@@ -235,8 +256,8 @@ func _keep_the_largest() -> void:
 	free_places = kept
 
 
-## height: of the floor at the first one.
-func _spread(first: Vector2i, height: float) -> void:
+## height: of the floor at the first one. is_high_up: they are high places.
+func _spread(first: Vector2i, height: float, is_high_up: bool = false) -> void:
 	var body: CylinderShape3D = CylinderShape3D.new()
 	body.radius = clearance
 	body.height = HEADROOM
@@ -268,20 +289,28 @@ func _spread(first: Vector2i, height: float) -> void:
 				queue.append(other)
 	for cell: Vector2i in queue:
 		_astar.set_point_solid(cell, false)
-		free_places.append(_place(cell))
+		if is_high_up:
+			high_places.append(_place(cell))
+		else:
+			free_places.append(_place(cell))
 
 
 ## from: the height of the floor that it is reached from.
 func _fits(cell: Vector2i, from: float, query: PhysicsShapeQueryParameters3D, floor_query: PhysicsRayQueryParameters3D) -> bool:
-	var at: Vector3 = _place(cell)
 	if _climb > 0.0:
 		return _fits_uneven(cell, from, query, floor_query)
+	var at: Vector3 = _origin + Vector3(cell.x, 0.0, cell.y) * CELL
+	at.y = from
 	query.transform.origin = at + Vector3.UP * (STEP + HEADROOM / 2.0)
 	if not _space.intersect_shape(query, 1).is_empty():
 		return false
 	floor_query.from = at + Vector3.UP * STEP
 	floor_query.to = at + Vector3.DOWN * STEP
-	return not _space.intersect_ray(floor_query).is_empty()
+	if _space.intersect_ray(floor_query).is_empty():
+		return false
+	if from != _origin.y:
+		_heights[cell] = from
+	return true
 
 
 ## On a floor that goes up and down: what is higher than that is a step, and not a slope.

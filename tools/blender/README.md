@@ -58,7 +58,7 @@ large it is in the textures: `--from low`.
   usually, 2 or 3 mm for joints and what is half hidden. `build.py` prints what each part costs: look at it before baking.
 - One mesh, one surface, one material: one draw. The shadow is another mesh, `SHADOW_DETAIL` of the triangles.
 - One set of textures for each set: 1K for the robot, enemies and rooms, 512 for scrap. `test_reactor.gd` sets the most: 1536 a side
-  (`MAX_TEXTURE`) and 229 MB for all of `assets/` (`MAX_ASSETS`), of which 1.5 MB are left. From the player's camera 2K looks the same. `share` gives a part
+  (`MAX_TEXTURE`) and 260 MB for all of `assets/` (`MAX_ASSETS`). From the player's camera 2K looks the same. `share` gives a part
   more or less of them. `half` keeps a texture at half its size: shade, roughness and metal rarely need more.
 
 - What a pixel costs, measured with the processor drawing: nearly all of it is reading the compressed `albedo_map`, that a phone does by

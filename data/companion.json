@@ -18,6 +18,7 @@
 		"default": "away",
 		"tutorial": "still", "truce": "still",
 		"combat": "present", "marks": "present", "tow": "present", "tether": "present", "swarm": "present", "leap": "present",
+		"hover": "present", "ride": "present",
 		"cutscene": "away", "dialogue": "away", "ask": "away", "choice": "away", "upgrade": "away", "credits": "away"
 	}
 }

@@ -2,6 +2,7 @@
 	"reactor": {"system": "defence", "every": 1.5, "damage": 14, "reach": 26},
 	"cargo_deck": {"system": "supply", "every": 7, "light": 2, "heavy": 1, "near": 3, "far": 7},
 	"hangar": {"system": "weight", "pace": 0.7},
+	"yard": {"system": "tide", "wait": 13, "damage": 26},
 	"plaza": {"system": "repair", "health": 1.0},
 	"beach": {"system": "pulse", "every": 6, "reach": 11, "push": 18}
 }

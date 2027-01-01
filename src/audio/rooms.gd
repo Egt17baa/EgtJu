@@ -14,6 +14,8 @@ const KINDS: Dictionary[StringName, Array] = {
 	&"Reactor": [0.76, 0.46, 56.0, 0.3, 0.14, 0.9],
 	# The largest, and open to space at one end.
 	&"Hangar": [0.94, 0.68, 105.0, 0.25, 0.28, 1.0],
+	# High and of glass, but full of leaves.
+	&"Yard": [0.7, 0.62, 66.0, 0.2, 0.24, 1.0],
 	# Earth, leaves and cloth.
 	&"Plaza": [0.5, 0.92, 62.0, 0.1, 0.2, 1.0],
 	# There is nothing to answer.

@@ -199,6 +199,10 @@
 	"endless.repair_note": "Feed it scrap and it heals you little by little",
 	"endless.pulse": "Generator: pulse",
 	"endless.pulse_note": "Feed it scrap and it pushes back enemies and shots",
+	"endless.tide": "The tide",
+	"endless.tide_note": "Everything loses its weight. The floor in the middle holds you",
+	"endless.tide_system": "Generator: tide",
+	"endless.tide_system_note": "Feed it scrap: it comes more often and drops the enemies hard",
 	"endless.next_zone": "Next area: {zone}",
 
 	"place.dock": "Dock",
@@ -206,6 +210,7 @@
 	"place.reactor": "Reactor room",
 	"place.cargo_deck": "Cargo deck",
 	"place.hangar": "Hangar",
+	"place.yard": "Gravity yard",
 	"place.plaza": "Plaza",
 	"place.beach": "The Rooftop",
 	"place.plate": "ALWAYS SAID GOOD MORNING",
