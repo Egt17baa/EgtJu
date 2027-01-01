@@ -39,7 +39,9 @@ COATS = {
     # The paint of the enemies, that are seen from further than the player: with lighter edges.
     "saffron": Coat((0.97, 0.56, 0.035), 0.0, 0.28, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.55)),
     "scarlet": Coat((0.80, 0.055, 0.04), 0.0, 0.28, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.5)),
-    "crimson": Coat((0.62, 0.02, 0.075), 0.1, 0.24, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.5)),
+    # Deep, both: what is as bright as a red of these could be is about to shoot. tools/check_look.sh measures it.
+    "garnet": Coat((0.475, 0.032, 0.023), 0.0, 0.28, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.5)),
+    "crimson": Coat((0.45, 0.014, 0.053), 0.1, 0.24, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.5)),
     "cobalt": Coat((0.035, 0.20, 0.84), 0.15, 0.24, 0.004, 0.25, (0.62, 0.64, 0.68), rim=(0.009, 0.5)),
     "petrol": Coat((0.012, 0.36, 0.44), 0.15, 0.24, 0.004, 0.25, (0.62, 0.66, 0.68), rim=(0.009, 0.5)),
     "gold": Coat((0.95, 0.64, 0.22), 1.0, 0.27, 0.0015, 0.0, smudge=0.4),
