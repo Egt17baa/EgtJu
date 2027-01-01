@@ -6,9 +6,10 @@ const RECORD_PATH: String = "user://test_enemy_bodies_record.cfg"
 const KINDS: Array[StringName] = [&"drone", &"hunter", &"sniper", &"escort"]
 ## Near, each one draws at most so many triangles.
 const MOST_TRIANGLES: float = 22000.0
-const MOST_BYTES: int = 3_000_000
+## What its files take. The escort is twice as large as the others.
+const MOST_BYTES: Dictionary[StringName, int] = {&"drone": 2_000_000, &"hunter": 2_000_000, &"sniper": 2_000_000, &"escort": 3_000_000}
 ## Of all that each one breaks into: many of them can be on the floor.
-const MOST_PIECES: Dictionary[StringName, float] = {&"drone": 5100.0}
+const MOST_PIECES: Dictionary[StringName, float] = {&"drone": 5100.0, &"hunter": 5500.0, &"sniper": 3400.0, &"escort": 11400.0}
 ## Of the escort: over this there is only its cannon, and what the cannon has to turn inside of.
 const OVER_SHELL: float = 1.82
 
@@ -47,7 +48,7 @@ func test_none_of_them_weighs_too_much() -> void:
 		for file: String in DirAccess.get_files_at("res://assets/vortice/characters"):
 			if file.begins_with(kind):
 				total += FileAccess.get_file_as_bytes("res://assets/vortice/characters/" + file).size()
-		check(total > 0 and total <= MOST_BYTES, "%s: %d bytes" % [kind, total])
+		check(total > 0 and total <= MOST_BYTES[kind], "%s: %d bytes" % [kind, total])
 
 
 ## Their shots leave from where they are seen to leave, and none of them is larger than what can be hit.

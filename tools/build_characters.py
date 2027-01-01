@@ -2,10 +2,9 @@
 """Models the characters that are made for the game and saves them in assets/vortice/characters.
 
     python3 -m pip install numpy embreex pillow scipy xatlas
-    python3 tools/build_characters.py [--only ...] [--draft] [--work DIR]
+    python3 tools/build_characters.py [--only miniboss,guardian,generator] [--draft] [--work DIR]
 
-They are solids (tools/assetlib/solid.py) that escort.py,
-miniboss.py, guardian.py and generator.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
+They are solids (tools/assetlib/solid.py) that miniboss.py, guardian.py and generator.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
 needed; and here again each vertex gets its normal and how much light reaches it, which is what a phone has no time to find
 out. VEGA-7, its glove, the sentinel and the drone are made with Blender: see tools/blender. Of the enemies all of that, and their small detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
 import argparse
@@ -14,7 +13,6 @@ import os
 import subprocess
 import sys
 import tempfile
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -22,29 +20,21 @@ from embreex import mesh_construction, rtcore_scene
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import escort, generator, guardian, machine, miniboss, skins  # noqa: E402
+from assetlib import generator, guardian, machine, miniboss, skins  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-#: Of what breaks: how far each piece can be from what it was, in metres, and the triangles of the least part that is kept.
-PIECE_ERROR, PIECE_LEAST = 0.012, 8
 #: Of each side of the textures of a machine that has them.
 SKIN_SIZE = 1024
 #: The same, of those that need less, and of those that are far larger: of these, what they are made of and their relief are
 #: enough at the usual one.
-SKIN_SIZES = {"escort": 832, "miniboss": 1536, "guardian": 1536}
+SKIN_SIZES = {"miniboss": 1536, "guardian": 1536}
 MATERIALS = "res://assets/vortice/characters/"
 #: What builds each one, the skeleton that moves it, its material and whether it has a mesh for its shadow.
 MACHINES = {
-    "escort": (escort.build, "sentinel", "escort.tres", True),
     "miniboss": (miniboss.build, "sentinel", "miniboss.tres", True),
     "guardian": (guardian.build, "guardian", "guardian.tres", True),
     "generator": (generator.build, "", "generator.tres", True),
 }
-#: Those whose pieces, once broken, are in a file of their own, NAME_pieces.res, and wear the color of their coats.
-TORN = ("escort")
-#: From the space of those that have no skeleton to that of the pieces, where all of them are parts of a robot that stands on
-#: the floor and looks to +z: the way back from Drone.wreck_of().
-LIFT, TURN = np.array([0.0, 0.5, 0.0]), np.array([-2.0, 2.0, -2.0])
 #: Those whose pieces, when they break, are their own metal with their own textures: how many triangles they all have.
 SKINNED_PIECES = {"miniboss": 24000, "guardian": 6000}
 #: Those that keep all of them: what they are is in their relief.
@@ -105,44 +95,6 @@ def finish(parts):
     return [np.concatenate(c) for c in zip(*columns)], np.concatenate(triangles)[:, ::-1], names
 
 
-def stood(part):
-    return replace(part, points=(part.points + LIFT) * TURN, copies=tuple(np.array(by) * TURN for by in part.copies))
-
-
-def color_of(part, coats):
-    """Of a vertex of a piece, by the coat of its part. Its alpha tells it from those that have a texture: see enemy.gdshader."""
-    return [*(coats["glass"] if part.glow > 0.0 else coats[part.paint]).color, 0.0]
-
-
-def break_up(parts, work, step, color):
-    """The pieces of a robot when it breaks: far simpler, as they fly, and without textures. color: that of the vertices of a
-    part."""
-    listed = []
-    parts = [p for p in parts if p.stamp != "bolt"]
-    for part in parts:
-        part.error = PIECE_ERROR
-    simplify(parts, work)
-    parts = [replace(p, points=p.points * flip + by, triangles=p.triangles[:, ::int(flip[0])], bone=bone, piece=piece)
-             for p in parts for bone, piece, flip, by in p.everywhere()]
-    for name in sorted({p.piece for p in parts}):
-        columns, triangles, count = [], [], 0
-        for part in [p for p in parts if p.piece == name and len(p.triangles) >= PIECE_LEAST]:
-            points, tris, normals, _ = machine.soften(part.points, part.triangles)
-            columns.append((points, normals, np.tile(color(part), (len(points), 1))))
-            triangles.append(tris + count)
-            count += len(points)
-        points, normals, colors = (np.concatenate(c) for c in zip(*columns))
-        triangles = np.concatenate(triangles)[:, ::-1]
-        middle = (points.min(0) + points.max(0)) / 2.0
-        with open(work / ("piece_" + name), "wb") as file:
-            for column in (points - middle, normals, colors):
-                file.write(column.astype(np.float32).tobytes())
-            file.write(triangles.astype(np.int32).tobytes())
-        listed.append({"name": name, "file": "piece_" + name, "points": len(points), "triangles": len(triangles), "middle": middle.tolist()})
-    (work / "pieces.json").write_text(json.dumps(listed))
-    engine(step, work)
-
-
 def come_apart(name, made, columns, triangles, work):
     """The pieces of a machine with textures when it breaks: the same triangles, that the engine makes fewer."""
     pieces = np.repeat([piece for piece, _ in made.spans], [count for _, count in made.spans])
@@ -199,7 +151,7 @@ def main():
             file.write(columns[-1].astype(np.int32).tobytes() + triangles.astype(np.int32).tobytes())
         listed.append({"name": name, "file": name, "points": len(columns[0]), "triangles": len(triangles), "skeleton": skeleton,
                        "bones": names if skeleton else [], "material": MATERIALS + material, "shadow": has_shadow,
-                       "has_skin": has_skin, "casting": casting, "keeps_lamps": name in TORN,
+                       "has_skin": has_skin, "casting": casting, "keeps_lamps": False,
                        "binds": guardian.BONES if skeleton == "guardian" else []})
     if any(machine["has_skin"] for machine in listed):
         # Its material needs the textures, that have just changed.
@@ -208,11 +160,6 @@ def main():
     engine("save", work)
     for one in broken:
         come_apart(*one, work)
-    for name in [name for name in options.only.split(",") if name in TORN]:
-        build, skeleton, _, _ = MACHINES[name]
-        # What flies and lies on the floor needs no more than a draft.
-        made = build(1.7)
-        break_up(made.parts if skeleton else [stood(part) for part in made.parts], work, "tear:" + name, lambda part, coats=made.coats: color_of(part, coats))
 
 
 if __name__ == "__main__":

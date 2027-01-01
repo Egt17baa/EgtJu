@@ -109,7 +109,6 @@ func wreck_transform() -> Transform3D:
 	return _model.global_transform
 
 
-
 func _act(delta: float) -> void:
 	_time += delta
 	_flicker(delta)

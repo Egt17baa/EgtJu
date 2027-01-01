@@ -1,7 +1,7 @@
 extends SceneTree
 ## The half of tools/build_characters.py that needs the engine: it simplifies what that one models, and saves it as
 ## meshes with levels of detail. Not to be run by hand:
-##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|player_skin|own_pieces|tear:NAME --work=DIR
+##   godot --headless --path . -s res://tools/build_characters.gd -- --step=simplify|save|player_skin|own_pieces --work=DIR
 
 const OUT: String = "res://assets/vortice/characters/"
 ## The skin that everything that VEGA-7 wears hangs from, that tools/blender uses: with --step=player_skin.
@@ -15,8 +15,6 @@ const SHADOW_DETAIL: float = 0.12
 const SKIN_SHADOW_DETAIL: float = 0.22
 ## Of the lights, the first order that is not of a weapon: see UV2 in machine.gdshaderinc.
 const LAST_LAMP: float = 1.25
-## A dark point of the texture that all the debris of robots is drawn with.
-const BLACK: Vector2 = Vector2(0.7715, 0.6055)
 
 var _work: String = ""
 
@@ -37,8 +35,6 @@ func _initialize() -> void:
 			_save(_skin_of_player(), PLAYER_SKIN)
 		"own_pieces":
 			_save_own_pieces()
-	if step.begins_with("tear:"):
-		_save_pieces("%s%s_pieces" % [OUT, step.trim_prefix("tear:")], step.trim_prefix("tear:") + "_")
 	quit()
 
 
@@ -91,42 +87,6 @@ func _save_machines() -> void:
 				arrays[Mesh.ARRAY_INDEX] = (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).slice(0, (machine["casting"] as int) * 3)
 				whole = _with_details(arrays, material, flags)
 			_save(_shadow_of(whole, arrays, detail), "%s%s_shadow" % [OUT, title])
-
-
-## What a robot breaks into, each one around its own middle, as Wreckage wants them: the names of theirs start with that.
-func _save_pieces(path: String, start: String) -> void:
-	var library: MeshLibrary = MeshLibrary.new()
-	for piece: Dictionary in _read("pieces.json") as Array:
-		var file: FileAccess = FileAccess.open(_work.path_join(piece["file"] as String), FileAccess.READ)
-		var count: int = piece["points"]
-		var arrays: Array = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = file.get_buffer(count * 12).to_vector3_array()
-		arrays[Mesh.ARRAY_NORMAL] = file.get_buffer(count * 12).to_vector3_array()
-		arrays[Mesh.ARRAY_COLOR] = file.get_buffer(count * 16).to_color_array()
-		arrays[Mesh.ARRAY_INDEX] = file.get_buffer((piece["triangles"] as int) * 12).to_int32_array()
-		var middle: Array = piece["middle"]
-		var id: int = library.get_item_count()
-		library.create_item(id)
-		library.set_item_name(id, start + (piece["name"] as String))
-		library.set_item_mesh(id, _darkened(arrays))
-		library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(middle[0] as float, middle[1] as float, middle[2] as float)))
-		print("%s: %d triangles" % [piece["name"], piece["triangles"]])
-	_save(library, path)
-
-
-## A mesh that all the debris of robots can be drawn with: every point of it, in the same dark spot of their texture.
-func _darkened(arrays: Array) -> ArrayMesh:
-	var tool: SurfaceTool = SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
-		tool.set_color((arrays[Mesh.ARRAY_COLOR] as PackedColorArray)[i])
-		tool.set_uv(BLACK)
-		tool.set_normal((arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i])
-		tool.add_vertex((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i])
-	tool.index()
-	tool.generate_tangents()
-	return tool.commit()
 
 
 ## What a machine with textures breaks into, each one around its own middle: Wreckage takes them as they are.

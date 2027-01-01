@@ -16,4 +16,3 @@ shader_parameter/wear_map = ExtResource("2")
 shader_parameter/albedo_map = ExtResource("3")
 shader_parameter/orm_map = ExtResource("4")
 shader_parameter/normal_map = ExtResource("5")
-shader_parameter/spill = 1.2

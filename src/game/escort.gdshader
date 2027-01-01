@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-// The escort: see Escort and tools/assetlib/escort.py.
+// The escort: see Escort and tools/blender/things/escort.py.
 #include "res://src/game/plated.gdshaderinc"
 
 /// From here on, the lenses that throw its dome; under it, what feeds them.
