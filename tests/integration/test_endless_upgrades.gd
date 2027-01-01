@@ -251,6 +251,7 @@ func _setup(hands: int = SettingsData.Hands.BOTH, is_touch: bool = false) -> voi
 	Settings.data = SettingsData.new()
 	Settings.data.hands = hands
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("uses_touch", is_touch)
 	_main.set("campaign_path", RECORD_PATH.replace("%d", "%d_story") % OS.get_process_id())

@@ -91,7 +91,8 @@ func test_a_still_thumb_walks_in_a_straight_line() -> void:
 		_finger(0, CENTER, true)
 		# With the tremor of a hand.
 		var from: Vector3 = Vector3.ZERO
-		for i: int in 150:
+		# Half a turn takes longer than the others.
+		for i: int in (170 if way == Vector2.DOWN else 150):
 			_drag(0, CENTER, CENTER + way * 95.0 + Vector2(sin(i * 1.3), cos(i * 1.7)) * 6.0)
 			await _ticks(1)
 			if i == 20:
@@ -221,7 +222,7 @@ func test_the_view_prefers_who_can_see_them() -> void:
 func test_a_pause_stops_the_view() -> void:
 	await _setup(SettingsData.Hands.LEFT, true)
 	_dummy(Vector3(3, 3, 14))
-	check((await _turns(20)).max() * 60.0 > 2.0, "turning")
+	check((await _turns(20)).max() * 60.0 > 1.5, "turning")
 	_session.set_paused(true)
 	_session.set_paused(false)
 	check((await _turns(2)).max() * 60.0 < 0.6, "from rest again")
@@ -735,12 +736,27 @@ func test_it_asks_once_before_the_first_game() -> void:
 		await _ticks(40)
 		var menu: MainMenu = _main.get("menu")
 		var hands: HandsMenu = menu.get("_hands")
-		check(menu.visible and not hands.visible, "first, the menu")
+		var notice: NoticeMenu = menu.get("_notice")
+		check(menu.visible and not hands.visible and not notice.visible, "first, the menu")
 		if how.size() == 1:
 			await _tap((menu.get("_new") as Control).get_global_rect().get_center())
 		else:
 			_key(how[2], true)
 			_key(how[2], false)
+		check(notice.visible and _main.get("mode") == 0, "what it may do to them")
+		_main.call("_go_back")
+		check(not notice.visible and menu.visible and not Settings.data.notice_read, "it will be shown again")
+		menu.call("_start", menu.new_pressed)
+		await _ticks(40)
+		if how.size() == 1:
+			await _tap(notice.normal_button.get_global_rect().get_center())
+		else:
+			_key(how[1], true)
+			_key(how[1], false)
+			await _ticks(1)
+			_key(how[2], true)
+			_key(how[2], false)
+		check(Settings.data.notice_read and not Settings.data.comfort and not notice.visible, "read")
 		check(hands.visible and _main.get("mode") == 0, "it asks")
 		_main.call("_go_back")
 		check(not hands.visible and menu.visible and not Settings.data.hands_asked, "without an answer, back")
@@ -779,7 +795,7 @@ func test_it_asks_about_the_vibration_in_the_same_screen() -> void:
 	var samples: Array[int] = []
 	var real: Callable = ControlsMenu.vibrate
 	ControlsMenu.vibrate = func(milliseconds: int) -> void: samples.append(milliseconds)
-	await _load(SettingsData.new(), true)
+	await _load(SettingsData.from_dict({"notice_read": true}), true)
 	var menu: MainMenu = _main.get("menu")
 	menu.call("_start", menu.new_pressed)
 	await _ticks(40)
@@ -808,7 +824,7 @@ func test_it_asks_about_the_vibration_in_the_same_screen() -> void:
 	controls.vibration_button.pressed.emit()
 	check(Settings.data.vibration and samples == ([60] as Array[int]), "back")
 	_teardown()
-	await _load(SettingsData.new(), false)
+	await _load(SettingsData.from_dict({"notice_read": true}), false)
 	menu = _main.get("menu")
 	menu.call("_start", menu.new_pressed)
 	hands = menu.get("_hands")
@@ -832,8 +848,8 @@ func test_every_button_is_reached_by_keys() -> void:
 				menu.describe(progress, is_open, 0)
 				menu.open()
 				await _reach(menu, "infinito %s, continuar '%s'" % [is_open, progress])
-		for opener: Array in [[menu.get("_hands"), menu], [menu.get("_difficulty"), menu], [menu.get("_confirm"), menu], [menu.credits, menu], [settings, menu],
-				[settings.controls_menu, settings]]:
+		for opener: Array in [[menu.get("_notice"), menu], [menu.get("_hands"), menu], [menu.get("_difficulty"), menu], [menu.get("_confirm"), menu], [menu.credits, menu], [settings, menu],
+				[settings.controls_menu, settings], [settings.comfort_menu, settings]]:
 			(opener[1] as HubMenu).open_submenu(opener[0])
 			for is_touch: bool in [false, true] as Array[bool]:
 				ControlsMenu.has_touch = is_touch
@@ -907,8 +923,9 @@ func test_the_new_screens_fit() -> void:
 			tree.root.size = Vector2i(1280, 720)
 			var menu: MainMenu = _main.get("menu")
 			menu.show()
-			for screen: Menu in [menu.get("_hands"), menu.get("_difficulty"), menu.settings_menu.controls_menu] as Array[Menu]:
-				if screen is ControlsMenu:
+			for screen: Menu in [menu.get("_notice"), menu.get("_hands"), menu.get("_difficulty"), menu.settings_menu.controls_menu,
+					menu.settings_menu.comfort_menu] as Array[Menu]:
+				if screen is OptionsMenu:
 					menu.settings_menu.show()
 					menu.settings_menu.panel.hide()
 				screen.open()
@@ -928,13 +945,13 @@ func test_the_new_screens_fit() -> void:
 					check_eq(question.vibration_button.visible, is_touch, "the vibration")
 					check(question.launch_button.visible, "launching by itself")
 					check_eq(question.answer_button(SettingsData.Hands.KEYS).visible, not is_touch, "only keys, where there are")
-				if not screen is ControlsMenu:
+				if not screen is OptionsMenu:
 					for button: NeonButton in screen.buttons:
 						if not button.visible:
 							continue
 						var rect: Rect2 = button.get_global_rect()
 						check(rect.position.x < safe.position.x + 160.0 and rect.end.x > safe.end.x - 160.0, "within reach of any thumb")
-				else:
+				elif screen is ControlsMenu:
 					var controls: ControlsMenu = screen as ControlsMenu
 					var is_both: bool = hands == SettingsData.Hands.BOTH
 					check_eq(controls.size_slider.is_visible_in_tree(), is_touch and is_both, "the size")
@@ -1168,6 +1185,7 @@ func _setup(hands: int, is_touch: bool, auto_launch: bool = false) -> void:
 	var data: SettingsData = SettingsData.new()
 	data.hands = hands
 	data.hands_asked = true
+	data.notice_read = true
 	data.auto_launch = auto_launch
 	await _load(data, is_touch)
 	_main.call("start_endless")

@@ -5,6 +5,10 @@ const TICK: float = 1.0 / 60.0
 ## turning. It is three times what the player runs in a tick: a quick zoom, that
 ## takes a quarter of a second over the whole arm, instead of a cut.
 const CAMERA_STEP: float = 0.45
+## Whoever sets off another way beside a corner, at once: to be ready for that, the camera would have to come closer beside
+## everything that there is, all the time.
+const SURPRISE_STEP: float = 2.0
+const SURPRISE_TICKS: int = 12
 
 var _arena: Arena
 var _player: Player
@@ -323,6 +327,16 @@ func test_the_character_leaves_the_crosshair_clear() -> void:
 	tree.root.size = window
 
 
+## It is only for that that it is nearer: nothing jumps while the view goes up or down.
+func test_the_camera_comes_nearer_as_the_player_looks_down() -> void:
+	check_near(CameraRig.farthest(0.0), CameraRig.DISTANCE, 0.001, "level")
+	check_near(CameraRig.farthest(Player.MAX_PITCH), CameraRig.DISTANCE, 0.001, "up")
+	check_near(CameraRig.farthest(Player.MIN_PITCH), CameraRig.HIGH_DISTANCE, 0.001, "down")
+	for degree: int in range(-50, 25):
+		var step: float = CameraRig.farthest(deg_to_rad(degree + 1)) - CameraRig.farthest(deg_to_rad(degree))
+		check(step >= 0.0 and step < 0.1, "at %d degrees: %.2f m" % [degree, step])
+
+
 func test_aim_origin_is_on_the_line_of_the_crosshair() -> void:
 	var main: Node = await _add_main()
 	var player: Player = main.get_node("World/Player")
@@ -485,7 +499,7 @@ func _check_beside_a_wall(hollow: bool) -> void:
 					# The camera is between the player and the wall.
 					check(length > 0.5 and length < away, "close, but not on the shoulder, " + note)
 				else:
-					check_near(length, CameraRig.DISTANCE, 0.01, "nothing behind, " + note)
+					check_near(length, CameraRig.farthest(player.look_pitch), 0.01, "nothing behind, " + note)
 				check(not _is_clipping(rig), "outside the wall, " + note)
 	room.free()
 
@@ -509,6 +523,7 @@ func _check_along_walls(hollow: bool) -> void:
 	var rig: CameraRig = room.get_node("CameraRig")
 	var worst: float = 0.0
 	var clipped: int = 0
+	var surprise: float = 0.0
 	var closest: float = CameraRig.DISTANCE
 	# Around the block, then along the outer walls and into their corner.
 	var around: Array[Vector3] = [Vector3(-7.6, 0, 0), Vector3(-7.6, 0, 7.6), Vector3(7.6, 0, 7.6), Vector3(7.6, 0, -7.6),
@@ -540,13 +555,16 @@ func _check_along_walls(hollow: bool) -> void:
 						player.intent.move = Vector2(way.x, -way.z)
 						await _ticks(1)
 						var now: Vector3 = _camera_in_view(rig, player)
-						if not turns:
+						if not turns and tick < SURPRISE_TICKS:
+							surprise = maxf(surprise, now.distance_to(last))
+						elif not turns:
 							worst = maxf(worst, now.distance_to(last))
 						closest = minf(closest, rig.camera.position.z)
 						last = now
 						clipped += int(_is_clipping(rig))
 					check(player.position.distance_to(next) < 0.4, "gets to %s, is at %s" % [next, player.position])
 	check(worst <= CAMERA_STEP, "worst step: %.2f m, hollow %s" % [worst, hollow])
+	check(surprise <= SURPRISE_STEP, "the worst, just after setting off another way: %.2f m, hollow %s" % [surprise, hollow])
 	check(closest > 0.5, "never on the shoulder: %.2f m, hollow %s" % [closest, hollow])
 	check_eq(clipped, 0, "never inside anything")
 	room.free()

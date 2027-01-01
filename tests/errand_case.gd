@@ -50,6 +50,7 @@ func _setup(id: StringName, errand: Errand, hands: int = SettingsData.Hands.BOTH
 	Settings.data = SettingsData.new()
 	Settings.data.hands = hands as SettingsData.Hands
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.set("uses_touch", is_touch)
 	_main.set("campaign_path", _path)
