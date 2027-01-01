@@ -5,7 +5,7 @@ extends Node
 
 ## Far from the player they are not heard.
 const HEARD: float = 26.0
-## In the endless mode, how far from their edge the generator and the door have to be.
+## In the endless mode, how far from their edge the generator and the doors have to be.
 const FROM_GENERATOR: float = 4.5
 const FROM_DOOR: float = 2.5
 
@@ -108,11 +108,13 @@ func _drop_all() -> void:
 	loads.clear()
 
 
-## Of the generator and of the door of the endless mode.
+## Of the generator and of both doors of the endless mode.
 func _is_clear(at: Vector3, wide: float) -> bool:
 	if not endless.station.place.is_empty() and _flat(at, endless.station.generator.global_position) < wide + FROM_GENERATOR:
 		return false
-	return not endless.door.visible or _flat(at, endless.door.position) >= wide + FROM_DOOR
+	# Back in a place that runs, the second one is open before there is any gravity.
+	return [endless.door, endless.side_door].all(func(mark: GoalMark) -> bool:
+		return not mark.visible or _flat(at, mark.position) >= wide + FROM_DOOR)
 
 
 ## Some go on from one step to the next: their time does, too.
