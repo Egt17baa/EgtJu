@@ -371,6 +371,29 @@ func test_what_hangs_wakes_nothing_until_it_falls() -> void:
 	_teardown()
 
 
+## With every body busy, one of them is left in the pile to wake another up: maybe in the very place of that one.
+func test_waking_one_up_loses_none() -> void:
+	await _setup()
+	var wreckage: Wreckage = _vfx.wreckage
+	wreckage.clear()
+	var kind: StringName = &"sentinel_body"
+	var pile: Wreckage.Pile = (wreckage.get("_piles") as Dictionary)[kind]
+	for i: int in 10:
+		wreckage.lay(kind, Transform3D(Basis.IDENTITY, Vector3(12.0, 0.2, i)))
+	var wanted: Vector3 = Vector3(12.0, 0.2, 4.0)
+	pile.next = 4
+	for i: int in Wreckage.BODIES:
+		wreckage.throw(kind, Transform3D(Basis.IDENTITY, Vector3(-8, 3, -9)), Vector3.ZERO)
+	await _ticks(1)
+	check_eq(wreckage.moving(), Wreckage.BODIES, "all of them busy")
+	wreckage._wake(kind, pile, 4)
+	var there: Array = (wreckage.get("_pieces") as Array).filter(func(one: Wreckage.Piece) -> bool:
+			return one.age != INF and one.body.global_position.distance_to(wanted) < 0.01)
+	check_eq(there.size(), 1, "the one that was asked for, where it lay")
+	check(pile.places[4].origin.distance_to(wanted) > 5.0 and pile.sunk[4] < 0.0, "and the other one lies in its place: %s" % pile.places[4].origin)
+	_teardown()
+
+
 ## What stops on something that nobody sees falls to where it is seen to lie.
 func test_no_piece_rests_in_the_air() -> void:
 	await _setup()

@@ -336,12 +336,13 @@ func _wake(kind: StringName, pile: Pile, i: int) -> void:
 	var piece: Piece = _choose()
 	if piece == null:
 		return
-	if piece.age != INF:
-		_leave(piece)
 	var at: Transform3D = pile.places[i]
 	var data: Color = pile.node.multimesh.get_instance_custom_data(i)
 	pile.sunk[i] = SINK_SECONDS
 	pile.node.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), at.origin))
+	# Now that its place is free: it may be the next one to be taken.
+	if piece.age != INF:
+		_leave(piece)
 	piece.seed = data.r
 	piece.paint = data.g
 	_embody(piece, kind, at.orthonormalized(), at.basis.get_scale().x)
