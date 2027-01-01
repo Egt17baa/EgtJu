@@ -11,6 +11,8 @@ import numpy as np
 
 #: The fine model is what is baked; the other one, what the triangles of the game come from.
 fine = True
+#: If something has been written since what it goes to last asked: see Model.add.
+written = False
 
 _AXES = {"x": 0, "y": 1, "z": 2}
 
@@ -526,6 +528,8 @@ def strokes(text, high, wide, axis="z", at=(0.0, 0.0), low=0.0, up=1.0, flip=Fal
                 if flip:
                     quad = quad * [-1.0, 1.0]
                 bars.append(prism(quad + np.array(at), low, up, axis))
+    global written
+    written = True
     result = bars[0]
     for bar in bars[1:]:
         result = result | bar

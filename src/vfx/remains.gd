@@ -69,7 +69,7 @@ var _aside: float = 0.0
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	splinters = _add(VfxKit.splinter(), VfxKit.material("scrap"), SPLINTERS)
+	splinters = _add(VfxKit.splinter(), VfxKit.material("scrap", "PLATE"), SPLINTERS)
 	bolts = _add(VfxKit.screw(), VfxKit.material("scrap"), BOLTS)
 	drops = _add(VfxKit.drop(), VfxKit.material("scrap", "DROP"), DROPS)
 	cables = _add(VfxKit.cable(), VfxKit.material("scrap", "CABLE"), CABLES)

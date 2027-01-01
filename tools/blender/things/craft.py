@@ -8,11 +8,11 @@ from ..model import again
 from ..room_model import Piece, bands, bolts, cube, grid, hull, panels, side, slant
 
 #: The pieces of this set, in the order in which they are made.
-PIECES = ("courier", "livery_azure", "livery_honey", "canopy", "nacelle", "band_azure", "band_honey", "hauler", "pod", "steps", "stand")
+PIECES = ("courier", "livery", "canopy", "nacelle", "band_azure", "band_honey", "hauler", "pod", "steps")
 _ROUND = ((-9, 1.6, -9), (9, 1.6, -9), (-9, 1.6, 9), (9, 1.6, 9), (0, 1.6, -14), (0, 1.6, 14), (-14, 4, 0), (14, 4, 0), (-7, 9, -7), (7, 9, -7), (-7, 9, 7), (7, 9, 7))
 _UNDER = ((-9, 1.6, -12), (9, 1.6, -12), (-9, 1.6, 12), (9, 1.6, 12), (0, 1.2, 0), (-2, 1.2, 4), (2, 1.2, -4), (0, 2, -18), (0, 2, 18), (-18, 2, 0), (18, 2, 0),
           (-12, 7, -12), (12, 7, -12), (-12, 7, 12), (12, 7, 12))
-SEEN = {"courier": _ROUND, "livery_azure": _ROUND, "livery_honey": _ROUND, "canopy": (*_ROUND, (-3, 2.2, -2), (3, 2.2, -2)), "hauler": _UNDER, "pod": _UNDER, "steps": _ROUND}
+SEEN = {"courier": _ROUND, "livery": _ROUND, "canopy": (*_ROUND, (-3, 2.2, -2), (3, 2.2, -2)), "hauler": _UNDER, "pod": _UNDER, "steps": _ROUND}
 CYAN, WHITE, WARM, AMBER = 0, 1, 2, 3
 
 #: Of the courier: z, and its right side from the top to the belly: x and y of each corner.
@@ -146,8 +146,9 @@ def _leg(m, x, z, top, foot):
                 (x - foot * 0.5, 0.24, z - foot * 0.7), (x + foot * 0.5, 0.24, z - foot * 0.7), (x + foot * 0.5, 0.24, z + foot * 0.7), (x - foot * 0.5, 0.24, z + foot * 0.7)]), "rubber")
 
 
-def _livery(coat):
-    m = Piece()
+def livery(_only=()):
+    """Its paint: blue, as orange near the floor is for what attacks."""
+    m, coat = Piece(), "azure"
     m.part("hull", share=0.9)
     m.add(_band(-6.85, -5.45), coat)
     m.add(_band(2.45, 4.25, keep=sh.box(6, 2.2, 9, at=(0, 2.9, 0))), coat)
@@ -158,14 +159,6 @@ def _livery(coat):
     a, b = (0.0, 0.0, 0.0, 2.4, 0.17), (1.65, 0.0, 1.5, 2.7, 0.09)
     m.add(_wing(_between(a, b, 0.55), _between(a, b, 1.01), 0.015).turn("z", 76).move(5.42, 1.40, 2.35), coat)
     return m
-
-
-def livery_azure(_only=()):
-    return _livery("azure")
-
-
-def livery_honey(_only=()):
-    return _livery("honey")
 
 
 def canopy(_only=()):
@@ -324,16 +317,4 @@ def steps(_only=()):
     m.add(sh.tube([(x, 0.25, 1.6), (x, 1.2, 1.55), (x, 2.9, -0.95), (x, 2.9, -1.85)], 0.04, 8), "steel")
     m.add([cube(x - 0.03, x + 0.03, y, 2.9 - d, z - 0.03, z + 0.03, 0) for y, d, z in ((2.0, 0, -1.8), (2.0, 0.0, -1.0), (1.1, 0.85, 0.3))], "steel")
     m.add([sh.drum(0.17, x + 0.02, x + 0.13, axis="x", around=16, at=(0, 0.17, z)) for z in (-1.6, 1.5)], "rubber")
-    return m
-
-
-def stand(_only=()):
-    """What carries an engine that is out of its ship, on wheels: its axis is 1.55 metres high."""
-    m = Piece()
-    m.part("stand", twin=True)
-    for z in (-1.7, 1.5):
-        m.add(slant([(0, 0.25), (1.05, 0.25), (1.05, 0.5), (0.82, 1.2), (0.62, 1.05), (0.42, 0.85), (0, 0.72)], z - 0.17, z + 0.17), "slate")
-        m.add(sh.drum(0.23, 0.86, 1.08, axis="x", around=18, at=(0, 0.23, z)), "rubber")
-        m.add(sh.drum(0.12, 0.9, 1.1, axis="x", around=14, at=(0, 0.23, z)), "azure")
-    m.add(cube(0.5, 0.68, 0.28, 0.48, -2.3, 2.2, 0.02), "azure")
     return m

@@ -224,6 +224,57 @@ func test_scrap_does_not_get_out() -> void:
 		_teardown()
 
 
+## Heaped at a joint of its invisible walls, where the ground also has several, and everywhere: neither lets anything
+## through, nor keeps it up in the wedge between two of them.
+func test_scrap_does_not_get_out_by_a_joint() -> void:
+	const PIECES: int = 160
+	const TICKS: int = 540
+	const JOINT_AT: Vector2 = Vector2(17.0, -19.0)
+	const NEAR: float = 9.0
+	const HIGHEST: float = 9.0
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	await _setup(&"beach")
+	for turn: int in 12:
+		var reach: float = NEAR if turn < 8 else INF
+		rng.seed = turn if turn < 8 else turn + 24
+		var pieces: Array[Debris] = []
+		while pieces.size() < PIECES:
+			var spot: Vector3 = _level.random_point(rng, 1.5, 1.5)
+			if _ground(spot).distance_to(JOINT_AT) >= reach:
+				continue
+			var piece: Debris = Debris.create((pieces.size() % Debris.Kind.size()) as Debris.Kind)
+			_level.add_child(piece)
+			piece.launch(Transform3D(Basis.IDENTITY, spot + Vector3.UP * 1.4), Vector3.FORWARD.rotated(Vector3.RIGHT,
+					rng.randf_range(-0.2, 1.2)).rotated(Vector3.UP, rng.randf_range(-PI, PI)), 1.0)
+			pieces.append(piece)
+		for tick: int in TICKS:
+			await tree.physics_frame
+		var lost: PackedVector3Array = []
+		for piece: Debris in pieces:
+			var at: Vector3 = piece.global_position
+			if at.y < -0.2 or at.y > HIGHEST or _level.edge_distance(_ground(at)) < -0.1:
+				lost.append(at)
+			piece.free()
+		check_eq(lost.size(), 0, "turn %d: scrap is lost at %s" % [turn, lost.slice(0, 6)])
+	_teardown()
+
+
+## From each corner of its outline to the middle there is a line on which the engine may take the inside for the outside.
+func test_the_middle_of_a_place_is_never_outside() -> void:
+	await _setup(&"beach")
+	var outside: PackedVector2Array = []
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 3
+	for i: int in 4000:
+		var at: Vector2 = Vector2(16.59, -17.94) + Vector2(rng.randf_range(-0.01, 0.01), rng.randf_range(-0.01, 0.01))
+		if i % 2 == 1:
+			at = Vector2(4.654401, -44.66821) + Vector2(rng.randf_range(-0.0001, 0.0001), rng.randf_range(-0.0001, 0.0001))
+		if _level.edge_distance(at) < 0.0:
+			outside.append(at)
+	check_eq(outside.size(), 0, "taken for outside: %s" % outside.slice(0, 4))
+	_teardown()
+
+
 ## A piece that flies up to the ceiling comes back: there is no room between it and the top of the invisible walls.
 func test_the_ceiling_is_not_over_the_invisible_walls() -> void:
 	for title: StringName in PLAYABLE:

@@ -274,7 +274,8 @@ func _fall(delta: float) -> void:
 				enemy.is_heavy_blow = true
 				enemy.hit(RAIN_ENEMY_DAMAGE, one.at + Vector3.UP * (gap.y + 3.0))
 				enemy.is_heavy_blow = false
-		session.spawner.drop_at(one.kind, one.at, one.variant)
+		# As it was seen to fall.
+		session.spawner.drop_at(one.kind, one.at, one.variant).look = 0.0
 
 
 ## Faster and faster.

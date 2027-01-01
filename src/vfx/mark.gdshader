@@ -33,8 +33,10 @@ void fragment() {
 	vec2 at = UV * 2.0 - 1.0;
 	float rough = texture(noise, at * 0.35 + turn).r;
 	float r = length(at) + (rough - 0.5) * 0.55;
+	// The blast leaves rays of soot around a burn, and the oil some drops away from its pool.
+	float rays = textureLod(noise, vec2(atan(at.y, at.x) * 0.95493, turn), 1.0).r;
 	float limit = 1.0 - smoothstep(0.85, 1.0, length(at));
-	float burnt = 1.0 - smoothstep(0.3, 0.85, r);
+	float burnt = max(1.0 - smoothstep(0.3, 0.85, r), smoothstep(0.5, 0.75, rays) * 0.55 * (1.0 - smoothstep(0.45, 0.95, length(at))));
 	// What an attack leaves goes out at once: a red that stays would be a warning of nothing. What the player leaves
 	// cools slowly, from its edge, and the last of it is in its cracks.
 	float heat = about.g * exp(-age * mix(COOLING, 5.0, about.b));
@@ -42,7 +44,7 @@ void fragment() {
 	float cracks = (1.0 - smoothstep(0.02, 0.09, abs(rough - 0.5))) * burnt * (1.0 - about.b);
 	float ember = clamp(max(edge * mix(heat * heat, heat, about.b), cracks * heat), 0.0, 1.0);
 	// The oil has an edge; the soot does not.
-	float pool = 1.0 - smoothstep(0.6, 0.66, r);
+	float pool = max(1.0 - smoothstep(0.6, 0.66, r), smoothstep(0.72, 0.76, texture(noise, at * 1.3 + turn).r));
 	// White-hot, gold and amber, and never red but for what attacks: as the scrap.
 	vec3 glow = mix(mix(vec3(1.0, 0.5, 0.1), vec3(1.0, 0.8, 0.42), heat), vec3(1.0, 0.2, 0.02), about.b);
 	ALBEDO = vec3(0.012, 0.01, 0.01) * (1.0 - ember);

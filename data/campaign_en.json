@@ -96,7 +96,8 @@
 					"type": "cutscene",
 					"nexo": "still",
 					"shots": [
-						{"id": "dock_meet", "seconds": 5.5, "nexo": true}
+						{"id": "dock_meet", "seconds": 5.5, "nexo": true},
+						{"id": "dock_meet", "seconds": 5.0, "speaker": "eco", "text": "That little gadget isn't one of mine. I talk to it and it doesn't answer.", "nexo": true}
 					]
 				},
 				{
@@ -1452,6 +1453,7 @@
 							"barks": [
 								{"at": "go", "speaker": "eco", "text": "You stayed with that sentinel to the end. With me too?", "if": "farewell/stay"},
 								{"at": "go", "speaker": "eco", "text": "You didn't stay with that sentinel. Stay with me, will you?", "if": "farewell/go"},
+								{"at": "go", "speaker": "eco", "text": "Is the little one staying with me? Make sure it goes with you afterwards.", "nexo": true},
 								{"at": "stay", "speaker": "eco", "text": "It's that slot. When you're ready."}
 							]
 						}
@@ -1580,7 +1582,8 @@
 							"barks": [
 								{"at": "go", "speaker": "sentinel", "text": "PLEASE BOARD. WE ARE STAYING. IT IS THE PROTOCOL."},
 								{"at": "stay", "speaker": "sentinel", "text": "YOUR SPEAKER IS IN THE OTHER SEAT. WE BROUGHT IT FOR YOU.", "if": "seat/together"},
-								{"at": "stay", "speaker": "sentinel", "text": "THE OTHER SEAT IS EMPTY. WE THOUGHT YOU WOULD PREFER THAT.", "if": "seat/alone"}
+								{"at": "stay", "speaker": "sentinel", "text": "THE OTHER SEAT IS EMPTY. WE THOUGHT YOU WOULD PREFER THAT.", "if": "seat/alone"},
+								{"at": "stay", "speaker": "eco", "text": "Take the little one with you. That one really does weigh nothing.", "nexo": true}
 							]
 						},
 						{

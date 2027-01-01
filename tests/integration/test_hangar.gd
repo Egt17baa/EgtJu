@@ -80,8 +80,13 @@ func test_what_is_towed_has_its_way_free() -> void:
 	for load_node: Node3D in [container, engine] as Array[Node3D]:
 		check(load_node.position.y == 0.0, "%s has its origin on the floor" % load_node.name)
 		check(load_node.find_children("*", "CollisionObject3D", true, false).is_empty(), "and no body of its own")
-		var seen: MeshInstance3D = load_node.find_children("*", "MeshInstance3D", false, false)[0]
-		var box: AABB = seen.transform * seen.get_aabb()
+		# The engine is on a stand, that is apart.
+		var box: AABB = AABB()
+		for seen: MeshInstance3D in load_node.find_children("*", "MeshInstance3D", false, false) as Array[Node]:
+			if seen.name != &"ContactShadow":
+				box = box.merge(seen.transform * seen.get_aabb()) if box.has_volume() else seen.transform * seen.get_aabb()
+		var room: Vector3 = Hangar.LOADS[&"engine" if load_node == engine else &"container"][2]
+		check(box.size.x < room.x + 0.06 and box.size.y < room.y + 0.06 and box.size.z < room.z + 0.06, "%s fits its body: %s" % [load_node.name, box.size])
 		check(Vector2(box.get_center().x, box.get_center().z).length() < 0.3 and absf(box.position.y) < 0.05, "%s is over it: %s" % [load_node.name, box])
 	check(_hits(engine.position), "what is still is solid")
 	engine.position += Vector3(-3.0, 0.0, 0.0)
@@ -232,3 +237,62 @@ func _setup(is_story: bool) -> void:
 	_hangar.set_story(is_story)
 	await tree.physics_frame
 	await tree.physics_frame
+
+
+## They are apart from the room, which was built without them: neither twice nor missing, in the endless mode and after each act.
+func test_what_can_be_moved_is_there_once() -> void:
+	await _setup(false)
+	for id: StringName in [&"engine", &"engine_on", &"container", &"speaker", &"speaker_seat"] as Array[StringName]:
+		check(_hangar._model.get_node_or_null(NodePath(id)) == null, "the model of the room has no %s" % id)
+	_check_seen("endless", true, false, true)
+	_hangar.set_story(true)
+	_check_seen("story", true, false, true)
+	_hangar.begin_act(&"engine_on")
+	_check_seen("engine_on", false, true, true)
+	_hangar.begin_act(&"speaker_on_seat")
+	_check_seen("speaker_on_seat", false, true, false)
+	_hangar.free()
+
+
+func _check_seen(when: String, is_engine_loose: bool, is_engine_on: bool, is_speaker_on_wall: bool) -> void:
+	check(_hangar.tow_load(&"container").is_visible_in_tree(), "%s: the container" % when)
+	check_eq(_hangar.tow_load(&"engine").is_visible_in_tree(), is_engine_loose, "%s: the engine on its stand" % when)
+	check_eq((_hangar.get_node(^"engine_on") as Node3D).is_visible_in_tree(), is_engine_on, "%s: the engine in the ship" % when)
+	check_eq((_hangar.get_node(^"speaker") as Node3D).is_visible_in_tree(), is_speaker_on_wall, "%s: the loudspeaker on the wall" % when)
+	check_eq((_hangar.get_node(^"speaker_seat") as Node3D).is_visible_in_tree(), not is_speaker_on_wall, "%s: the loudspeaker in its seat" % when)
+
+
+## Their shadow is not in the light of the floor, in any mode: without one of their own they would seem to float.
+func test_what_can_be_moved_throws_its_own_shadow() -> void:
+	for is_story: bool in [false, true] as Array[bool]:
+		await _setup(is_story)
+		await tree.process_frame
+		for id: StringName in Hangar.LOADS:
+			var load_node: Node3D = _hangar.tow_load(id)
+			check((load_node.get_node(^"ContactShadow") as Node3D).is_visible_in_tree(), "%s, story %s: the floor is dark under it" % [id, is_story])
+			check((load_node.get_child(0) as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "%s, story %s: it throws one" % [id, is_story])
+		_hangar.free()
+
+## What is modelled once for both sides can be turned, but not mirrored, if it has something written: the same place of the
+## textures would go around one way on a side and the other way on the other one.
+func test_the_numbers_of_the_loads_can_be_read_on_both_sides() -> void:
+	for written: Array in [[&"container", Vector3(0.95, 1.05, 0.0)], [&"engine", Vector3(0.75, 0.02, -1.36)]] as Array[Array]:
+		var arrays: Array = (Hangar.LOAD_MODELS[written[0]] as Mesh).surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var ways: Dictionary[Vector2i, bool] = {}
+		var seen: int = 0
+		var mirrored: int = 0
+		for i: int in range(0, order.size(), 3):
+			var middle: Vector3 = (points[order[i]] + points[order[i + 1]] + points[order[i + 2]]) / 3.0
+			var away: Vector3 = (Vector3(absf(middle.x), middle.y, middle.z) - (written[1] as Vector3)).abs()
+			if away.x > 0.12 or away.y > 0.5 or away.z > 0.45:
+				continue
+			seen += 1
+			var area: float = (uv[order[i + 1]] - uv[order[i]]).cross(uv[order[i + 2]] - uv[order[i]])
+			var place: Vector2i = Vector2i(((uv[order[i]] + uv[order[i + 1]] + uv[order[i + 2]]) / 3.0 * 8192.0).round())
+			if ways.get_or_add(place, area > 0.0) != (area > 0.0):
+				mirrored += 1
+		check(seen > 3, "%s: nothing is seen where its number is" % written[0])
+		check(mirrored == 0, "%s: %d of the %d triangles of its numbers are mirrored" % [written[0], mirrored, seen])
