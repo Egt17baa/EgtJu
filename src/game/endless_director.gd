@@ -522,7 +522,9 @@ func _visit() -> int:
 ## Tells everybody how the place of now is.
 func _settle() -> void:
 	var place: Dictionary = place_at(stop)
-	events.settle(place["gravity"], place["light"])
+	if not session.is_waiting:
+		# Behind the menu there is always the same place, whichever the run began in: leave() left it as usual.
+		events.settle(place["gravity"], place["light"])
 	session.arena.vary(_rng.randf())
 	session.arrivals.forget()
 	session.arrivals.open_doors(session.arena.doors(), session.director.run_seed, _visit())
