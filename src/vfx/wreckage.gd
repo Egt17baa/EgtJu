@@ -317,11 +317,17 @@ func _is_held(piece: Piece) -> bool:
 
 
 func _give_way(load: MovingLoad) -> void:
+	if load.is_out_of_reach:
+		return
+	var middle: Vector3 = load.global_transform * load.middle
 	for kind: StringName in _piles:
 		var pile: Pile = _piles[kind]
 		var room: float = WAKE_ROOM + _shapes[kind].size.length() / 2.0
+		# Further than its corners, nothing else has to be known.
+		var reach: float = (load.half + Vector3.ONE * room).length_squared()
 		for i: int in pile.used:
-			if pile.sunk[i] < 0.0 and load.keep_out(pile.places[i].origin, room) != pile.places[i].origin:
+			var at: Vector3 = pile.places[i].origin
+			if pile.sunk[i] < 0.0 and middle.distance_squared_to(at) < reach and load.keep_out(at, room) != at:
 				_wake(kind, pile, i)
 
 
