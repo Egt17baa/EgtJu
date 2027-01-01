@@ -433,7 +433,7 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
         quarter[small if small.sum() > 300 else small & False] = 9
         # Nor are those of a corner with hardly anything: they go with the quarter that has the most.
         many = np.bincount(quarter, minlength=10)[:4]
-        quarter[(quarter < 4) & (many[quarter % 4] < 600)] = many.argmax()
+        quarter[(quarter < 4) & (many[quarter % 4] < 1200)] = many.argmax()
         for index in np.unique(quarter):
             used, tris = np.unique(whole.tris[quarter == index], return_inverse=True)
             piece = gltf.Part(clean, whole.p[used], whole.n[used], whole.uv[used], tris.reshape(-1, 3))
