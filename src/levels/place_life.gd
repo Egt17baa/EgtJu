@@ -100,6 +100,13 @@ func lose_fire(part: float) -> void:
 		vapor.set_shader_parameter(&"fire_lost", part)
 
 
+## The color of the warm air, with a fire near and without it.
+func set_vapor(color: Color, cold: Color) -> void:
+	for vapor: ShaderMaterial in _vapors:
+		vapor.set_shader_parameter(&"color", color)
+		vapor.set_shader_parameter(&"cold", cold)
+
+
 static func _items(mesh: Mesh, count: int, has_custom: bool = false) -> MultiMesh:
 	var items: MultiMesh = MultiMesh.new()
 	items.transform_format = MultiMesh.TRANSFORM_3D

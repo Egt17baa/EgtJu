@@ -2,14 +2,16 @@
 
 The floor is at y = 0. The cradle of the robot is to the south (+Z), the door to the cargo deck to the north, the window to
 the east and a rover that nobody finished repairing to the west. The room is made by code (see rooms.py and paint.py): its
-walls bend into its ceiling, and nothing in it has a sharp corner. What stands on the floor is of the demo and of the MegaKit."""
+walls bend into its ceiling, and nothing in it has a sharp corner. What stands on the floor, and the arm that hangs from the ceiling,
+are modelled by tools/blender (things/bench.py): see kits.py."""
 import numpy as np
 
 from .bake import Emitters
-from .gltf import Part, scaling, translation, turn
+from .gltf import Part, translation, turn
 from .outlines import faces, lathe, slab, tube
-from .pieces import (DISC, DISC_LIGHT, FLOOR, NEON, add_glowing, backing, box_around, kit, lighter, loose, panel, placed, room_boxes, sheet,
-                     sky_light, standing, wall_light, window_light)
+from .kits import piece
+from .pieces import (DISC, DISC_LIGHT, FLOOR, NEON, THING, add_glowing, backing, panel, placed, room_boxes, sheet, sky_light, wall_light,
+                     window_light)
 from .paint import HEX_METRES, SHELL_METRES
 from .rooms import circle, cushion, down, facing, line, lid, moulding, plate, reach, ring_line, rounded, swept, wall
 
@@ -26,16 +28,14 @@ BAY, HOOPS = 5.0, (-2.5, 2.5)
 #: Of each window: half of its width, its sill, its top and its corners. The sky is painted at SKY_X (src/levels/dock.gd).
 WINDOW, SKY_X = (2.08, 0.95, 4.08, 0.5), 10.6
 
-WHITE, TEAL, DARK, JOINT, HONEY, TIN, SCREEN = "shell_white", "dock_teal", "dock_dark", "dock_joint", "dock_honey", "dock_tin", "kit_screen"
+WHITE, TEAL, DARK, JOINT, HONEY, TIN, SCREEN = "shell_white", "dock_teal", "dock_dark", "dock_joint", "dock_honey", "dock_tin", "dock_screen"
 CREAM, WARM, COVE, MINT, WET = "dock_cream", "dock_warm_lamp", "dock_cove", "dock_mint", "hex_floor"
 #: The plates of the walls are larger than those of the sheet.
 M = SHELL_METRES * 1.35
 
 RESTYLED = {
     NEON: dict(glow=(0.10, 0.92, 0.80), energy=1.2),
-    "scifi_car": dict(used=0.3, faded=0.0), "mid_cargo_box": dict(faded=0.1, used=0.5, tint=(0.95, 1.05, 1.1)),
-    "MI_Trim_02": dict(tint=(0.62, 0.86, 0.88), used=0.3), "MI_Trim_01": dict(tint=(0.9, 0.96, 1.0), used=0.3),
-    "MI_Trim_03": dict(tint=(0.98, 0.97, 0.94), used=0.25), "shell_white": dict(used=0.1, tint=(0.92, 0.87, 0.79)),
+    "shell_white": dict(used=0.1, tint=(0.92, 0.87, 0.79)),
 }
 OWN = {
     TEAL: ("shell_white", dict(tint=(0.10, 0.44, 0.47), used=0.25, mirror=0.8)),
@@ -44,45 +44,37 @@ OWN = {
     HONEY: ("paint_white", dict(color=(0.99, 0.62, 0.20), roughness=0.62)),
     CREAM: ("paint_white", dict(color=(0.88, 0.83, 0.75), roughness=0.38)),
     TIN: ("paint_white", dict(color=(0.60, 0.65, 0.68), roughness=0.3, metallic=1.0)),
+    SCREEN: ("slope_lamp", dict(glow=(0.05, 0.50, 0.50), energy=1.0, power=1.0)),
     WARM: ("work_lamp", dict(glow=(1.0, 0.80, 0.52), energy=1.7, power=3.0)),
     COVE: ("slope_lamp", dict(glow=(1.0, 0.97, 0.90), energy=1.7, power=1.5)),
     # Thin light where a curve is too tight for a line of neon, whose glow is a metre wide to each side.
     MINT: ("slope_lamp", dict(glow=(0.10, 0.92, 0.78), energy=1.6, power=1.0)),
 }
 
-ROVER = ("scificar_body.001", "scificar_bodydoor.001", "scificar_dump.001", "scificar_dumpdoor.001")
-CRATE, TALL, GREEN = ("prop_cargobox5a.019",), ("prop_cargobox3.021",), ("prop_cargobox4.019", "prop_cargobox3lid.020")
-#: What stands on the floor: pieces, x, y, z and the turn in degrees.
+#: What stands on the floor, of things/bench.py: the piece, x, y, z, the turn in degrees and the size of the box that stops who walks
+#: into it.
 COVER = (
-    (ROVER, -7.3, 0.0, -1.9, 0),
-    (CRATE, 5.8, 0.0, -4.9, 8), (TALL, 7.9, 0.0, -4.6, 0),
-    (GREEN, 5.7, 0.83, -4.9, 95),
-    (("prop_gastriple.009",), -9.1, 0.0, 4.4, 90), (("prop_barrel3.013",), -8.9, 0.0, 6.2, 0),
-    (("prop_barrel2.006",), -8.1, 0.0, 6.7, 0),
-    (("prop_tripodlight.002",), -3.9, 0.0, -5.6, 60),
-    (("prop_barrelcart.002",), 8.8, 0.0, 6.4, 200),
+    ("rover", -7.3, 0.0, -1.9, 0, (2.694, 2.444, 5.801)), ("table", 5.8, 0.0, -4.9, 8, (1.665, 1.068, 2.912)),
+    ("drawers", 7.9, 0.0, -4.6, 0, (1.202, 0.917, 2.487)), ("bottles", -9.1, 0.0, 4.4, 90, (0.516, 1.415, 0.551)),
+    ("drum", -8.9, 0.0, 6.2, 0, (0.56, 0.90, 0.56)), ("drum", -8.1, 0.0, 6.7, 0, (0.56, 0.90, 0.56)),
+    ("lamp", -3.9, 0.0, -5.6, 60, (0.849, 1.158, 0.979)), ("trolley", 8.8, 0.0, 6.4, 200, (1.214, 1.689, 0.898)),
+    ("desk", 3.1, 0.0, 6.5, 180, (0.743, 1.593, 0.562)), ("toolbox", -4.6, 0.0, 6.6, 180, (1.503, 0.729, 0.753)),
 )
-#: The same, with pieces of the MegaKit. The ones that lie flat are not solid.
-KIT_COVER = (("Prop_Computer", 3.1, 0.0, 6.5, 180), ("Prop_Chest", -4.6, 0.0, 6.6, 180),
-             ("Prop_Cable_3", 1.4, 0.0, 5.6, 60), ("Prop_Cable_1", -2.4, 0.0, 6.2, 20))
-FLAT_COVER = ("Prop_Cable_3", "Prop_Cable_1")
+#: Who is on the table, looking at the door of the cradle, and the box of it.
+PATIENT, PATIENT_TURN, NECK = (5.8, 1.065, -4.6), -40, 0.62
+PATIENT_BOX = ((5.7, 1.19, -4.9), 95, (1.084, 0.717, 2.029))
+#: The arm of the ceiling, as it is modelled: straight down from its carriage, where nothing is under it. src/levels/dock_works.gd moves it.
+ARM_X, RAIL_Y, ARM_Z = -7.3, 6.19, 3.5
+ARM = {"carriage": RAIL_Y - 0.5, "upper": RAIL_Y - 0.5, "fore": RAIL_Y - 2.5, "hand": RAIL_Y - 4.4}
+#: What the game moves throws no shadow that is baked, but for what stays where it is.
+FROM_THE_START = ("patient_head",)
+#: Small normals and second coordinates: see gltf.Writer.
+PACKED = True
 
 #: The cradle: height of its middle and radius of its mouth, and where the robot stands in front of it (z).
 CRADLE_Y, CRADLE, BED_Z = 2.0, 1.75, 4.85
 #: The door: half of its width, its height and its corners.
 DOOR, DOOR_HIGH, DOOR_ROUND = 3.7, 3.95, 1.15
-
-
-class Kit:
-    """The pieces of the MegaKit that have been read already."""
-
-    def __init__(self, root):
-        self.root, self.known = root, {}
-
-    def __call__(self, name):
-        if name not in self.known:
-            self.known[name] = kit(self.root, name)
-        return self.known[name]
 
 
 WEST_WALL = lambda z: translation(-WALL_X, 0, z) @ turn(90)
@@ -163,8 +155,6 @@ def _niche(kind):
         for x0, x1, y0, y1 in ((-0.95, 0.95, 1.85, 3.0), (-1.62, -1.08, 2.0, 2.85), (1.08, 1.62, 2.0, 2.85)):
             parts += plate(DARK, rounded(x0, y0, x1, y1, 0.09, 3), -1.75, -1.55, M, 0.03)
             parts += plate(SCREEN, rounded(x0 + 0.07, y0 + 0.07, x1 - 0.07, y1 - 0.07, 0.05, 3), -1.56, -1.54, M, 0.004)
-        # Lines on it: no words, only the shape of someone.
-        parts += _chart(-1.535)
         parts += slab(CREAM, (-1.75, 1.28, -1.8), (1.75, 1.40, -0.55), M, 0.04)
         parts += slab(DARK, (-0.75, 1.40, -1.25), (0.75, 1.45, -0.75), M, 0.02)
         for x in (-1.35, 1.2):
@@ -203,19 +193,6 @@ def _niche(kind):
     return parts
 
 
-def _chart(z):
-    """What the screen shows, drawn with bars of light."""
-    parts, rng = [], np.random.default_rng(4)
-    dark = "dock_dark"
-    for k in range(9):
-        high = rng.uniform(0.12, 0.62)
-        parts += slab(dark, (-0.80 + k * 0.085, 2.05, z - 0.01), (-0.75 + k * 0.085, 2.05 + high, z + 0.002), M)
-    ring = [circle(0.45, 2.42, r, 24) for r in (0.36, 0.22)]
-    for one in ring:
-        parts += moulding(dark, one, [(-0.012, z), (0.012, z)], M)
-    return parts
-
-
 def _up():
     """What was made along Z stands up."""
     m = np.eye(4)
@@ -228,18 +205,9 @@ def _west():
     # Seen from the room, x goes to the north.
     for kind, z in ((0, 5.0), (1, 0.0), (2, -5.0)):
         parts += placed(_niche(kind), WEST_WALL(z))
-    # An arm that hangs from a rail over the rover, with a lamp in its hand, over where the camera goes.
-    parts += slab(DARK, (-8.1, CEILING - 0.26, -6.6), (-7.5, CEILING - 0.02, 6.6), M, 0.05)
-    parts += slab(CREAM, (-8.25, CEILING - 0.62, -1.4), (-7.35, CEILING - 0.24, -0.3), M, 0.10)
-    joints = [np.array(p) for p in ((-7.8, 5.6, -0.85), (-7.4, 5.0, -2.0), (-6.4, 4.95, -1.1), (-6.45, 4.15, -1.5))]
-    for (a, b), r in zip(zip(joints, joints[1:]), (0.17, 0.14, 0.10)):
-        parts.append(tube(CREAM, [a, b], r, 12))
-        way = (b - a) / np.linalg.norm(b - a)
-        parts.append(tube(HONEY, [a + way * 0.30, a + way * 0.42], r + 0.015, 12))
-    for at, r in zip(joints[:-1], (0.26, 0.23, 0.19)):
-        parts += _ball(at, r, DARK)
-    parts += placed([lathe(DARK, [(0.30, -0.12), (0.30, -0.14), (0.34, -0.14), (0.34, -0.10), (0.20, 0.12), (0.01, 0.12)], 20, M),
-                     lathe(WARM, [(0.01, -0.12), (0.30, -0.12)], 20, M)], translation(*joints[-1]) @ _up())
+    # What the arm hangs from, over the rover.
+    for z in np.arange(-5.0, 5.1, 2.5):
+        parts += piece("bench", "rail", translation(ARM_X, RAIL_Y, z))
     return parts
 
 
@@ -395,25 +363,9 @@ def _north():
         parts += plate(TEAL, rounded(middle - 1.5, 1.0, middle + 1.5, 3.6, 0.3, 5), 0.0, 0.08, M, 0.04, CREAM)
         parts += plate(DARK, rounded(middle - 1.05, 1.95, middle + 1.05, 3.2, 0.14, 4), 0.08, 0.13, M, 0.03)
         parts += plate(SCREEN, rounded(middle - 0.95, 2.05, middle + 0.95, 3.1, 0.08, 4), 0.13, 0.14, M, 0.005)
-        if side > 0:
-            for k in range(14):
-                high = 0.10 + 0.62 * abs(np.sin(0.9 * k)) * (0.4 + 0.6 * np.sin(np.pi * k / 13))
-                parts += slab(DARK, (middle - 0.82 + 0.12 * k, 2.55 - high / 2, 0.135), (middle - 0.75 + 0.12 * k, 2.55 + high / 2, 0.146), M)
-        else:
-            for x, radius in ((-0.42, 0.40), (-0.42, 0.25), (0.45, 0.32)):
-                parts += moulding(DARK, circle(middle + x, 2.575, radius, 24), [(-0.018, 0.146), (0.018, 0.146)], M)
-            for a, b in ((-0.02, 0.0), (0.0, 0.5)):
-                parts.append(_hand(middle + 0.45, 2.575, 0.30, a + b))
         for k in range(4):
             parts += placed([lathe((TIN, HONEY, TIN, CREAM)[k], [(0.09, 0.08), (0.09, 0.13), (0.07, 0.15), (0.01, 0.15)], 16, M)], translation(middle - 0.75 + 0.5 * k, 1.45, 0))
     return placed(parts, NORTH_WALL)
-
-
-def _hand(x, y, long, turned):
-    """Of a dial."""
-    way, side = np.array([np.sin(turned), np.cos(turned)]), np.array([np.cos(turned), -np.sin(turned)]) * 0.016
-    points = np.array([(x, y) + side * -1, (x, y) + side, (x, y) + way * long + side, (x, y) + way * long - side])
-    return lid(DARK, np.c_[points, np.full(4, 0.147)], M)
 
 
 def _ring(outline, out):
@@ -503,28 +455,23 @@ OWN["dock_step"] = ("deck_channel", dict(color=(0.05, 0.07, 0.085), roughness=0.
 OWN["dock_pale"] = ("paint_white", dict(color=(0.62, 0.68, 0.70), roughness=0.4))
 
 
-def _cover(props, names):
-    """The rover is smaller than it was: the camera sees over it."""
-    parts = loose(props, names)
-    return placed(parts, scaling(0.76)) if names == ROVER else parts
-
-
-def compose(_structure, props, kit_root):
-    pieces = Kit(kit_root)
+def compose():
     parts = _shell() + _west() + _east() + _south() + _north() + _ceiling() + _floor()
-    parts += backing("tile_painted_gun_metal", (-WALL_X - 2.4, -0.3, NORTH - 1.6), (WINDOW_X + 0.2, CEILING + 1.0, SOUTH + 1.6), ("west", "north", "south", "down"))
-    parts.append(sheet("tile_painted_gun_metal@backing", (-WALL_X - 2.4, CEILING + 1.0, NORTH - 1.6), (WALL_X + WINDOW_X + 2.6, 0, 0), (0, 0, SOUTH - NORTH + 3.2), 5.0))
-    for names, x, y, z, degrees in COVER:
-        parts += placed(lighter(_cover(props, names), 0.55 if names == ROVER else 0.25), translation(x, y, z) @ turn(degrees))
-    for name, x, y, z, degrees in KIT_COVER:
-        parts += placed(standing(pieces(name)), translation(x, y, z) @ turn(degrees))
+    parts += backing("wall_back", (-WALL_X - 2.4, -0.3, NORTH - 1.6), (WINDOW_X + 0.2, CEILING + 1.0, SOUTH + 1.6), ("west", "north", "south", "down"))
+    parts.append(sheet("wall_back@backing", (-WALL_X - 2.4, CEILING + 1.0, NORTH - 1.6), (WALL_X + WINDOW_X + 2.6, 0, 0), (0, 0, SOUTH - NORTH + 3.2), 5.0))
+    for title, x, y, z, degrees, _ in COVER:
+        parts += piece("bench", title, translation(x, y, z) @ turn(degrees))
+    place = translation(*PATIENT) @ turn(PATIENT_TURN)
+    parts += piece("bench", "patient", place) + piece("bench", "patient_head", place @ translation(0, NECK, 0), THING + "patient_head")
+    for title, y in ARM.items():
+        parts += piece("bench", title, translation(ARM_X, y, ARM_Z), THING + "arm_" + title)
     return [part for part in parts if len(part.tris)]
 
 
-def solids(_structure, props, kit_root):
-    boxes = [box_around(_cover(props, names), translation(x, y, z) @ turn(degrees)) for names, x, y, z, degrees in COVER]
-    return boxes + [box_around(standing(kit(kit_root, name)), translation(x, y, z) @ turn(degrees))
-                    for name, x, y, z, degrees in KIT_COVER if name not in FLAT_COVER] + room_boxes((-9.4, 0, -6.9), (9.6, 5.7, 6.7))
+def solids():
+    boxes = [(translation(x, y + size[1] / 2, z) @ turn(degrees), np.array(size)) for _, x, y, z, degrees, size in COVER]
+    at, degrees, size = PATIENT_BOX
+    return boxes + [(translation(*at) @ turn(degrees), np.array(size))] + room_boxes((-9.4, 0, -6.9), (9.6, 5.7, 6.7))
 
 
 def emitters(parts, surfaces):

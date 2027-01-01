@@ -1,13 +1,19 @@
 """Where the player can be in a level and what the camera of the game does there: which
 triangles it can see and which ones it must not go through. The same measures as in
 src/game/camera_rig.gd and src/game/player.gd."""
+import re
+from pathlib import Path
+
 import numpy as np
 
 from . import mesh
 from .gltf import Part
 from .pieces import FLOOR
 
-HEIGHT, SHOULDER, DISTANCE, PROBE = 2.85, 1.1, 5.4, 0.3
+#: Read from there, so that no room is made for a camera of before.
+CAMERA = (Path(__file__).resolve().parents[2] / "src/game/camera_rig.gd").read_text()
+HEIGHT, SHOULDER, DISTANCE, PROBE = (float(re.search(rf"^const {name}: float = ([\d.]+)$", CAMERA, re.M)[1])
+                                     for name in ("HEIGHT", "SHOULDER", "DISTANCE", "PROBE_RADIUS"))
 PITCH = np.radians((-50.0, 25.0))
 BODY = 0.4
 #: What is lower than this passes under the shoulder.

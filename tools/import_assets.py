@@ -136,17 +136,16 @@ EYES = 500
 #: Textures whose red becomes teal.
 COOLER = (("tile_tech_panels_color", "albedo"), ("container2", "albedo"), ("MI_Trim_01", "emission"))
 #: Of things that are small, plain or seen from afar: half of the size is enough for how they shine.
-PLAIN = ("scifi_car", "container2", "container3", "container4", "mid_cargo_box", "door", "door_reactor", "column",
-         "train_texture", "trim_misc_2", "trim_emission_lights", "reactor_emitter", "reactor_cylinder", "tile_rivet_panels",
-         "tile_tech_panels_color", "set_asphalt", "tile_painted_gun_metal", "tile_default_metal", "trim_misc_1",
+PLAIN = ("container2", "container3", "container4", "train_texture", "trim_misc_2", "trim_emission_lights", "tile_rivet_panels",
+         "tile_tech_panels_color", "tile_painted_gun_metal", "trim_misc_1",
          "tile_tech_panels", "MI_Trim_02", "MI_Trim_03")
 #: Their small pieces close the big ones: without them, a hole would be seen.
-WHOLE = ("reactor_cylinder", "hall", "craft", "port", "freight", "stock", "sorter")
+WHOLE = ("heart", "hall", "craft", "port", "freight", "stock", "sorter")
 #: The sets of pieces of which there is a little of everywhere.
 SMALL = ("stock", "sorter")
 #: The levels, and the models of the demo that each one is made of.
-LEVELS = {"reactor": (reactor, ("core", "props", "megakit")), "cargo_deck": (cargo_deck, ()),
-          "dock": (dock, ("structure", "props", "megakit")),
+LEVELS = {"reactor": (reactor, ()), "cargo_deck": (cargo_deck, ()),
+          "dock": (dock, ()),
           "outside": (outside, ("structure", "props", "megakit")), "hangar": (hangar, ()),
           "plaza": (plaza, ()), "yard": (yard, ()), "beach": (beach, ("stones",))}
 
@@ -189,26 +188,19 @@ class Library:
         tune = {"flat_emitter_blue": dict(energy=3.0, power=16.0), "flat_emitter_orange": dict(energy=1.8, power=2.0),
                 "flat_emitter_white": dict(energy=2.4, power=2.0),
                 "flat_emitter_powerful_white": dict(energy=2.6, power=9.0),
-                "trim_emission_lights": dict(energy=1.8, power=4.0), "reactor_cylinder": dict(energy=2.6, power=2.5),
+                "trim_emission_lights": dict(energy=1.8, power=4.0),
                 "tile_steel": dict(metallic=0.75, roughness=0.42, color=(0.62, 0.64, 0.68)),
-                "tile_anti_slip_metal": dict(metallic=0.6),
                 "flat_emitter_red": dict(glow=(1.0, 0.08, 0.03), energy=1.5),
-                "door_reactor": dict(energy=2.0), "MI_Trim_01": dict(energy=1.5),
+                "MI_Trim_01": dict(energy=1.5),
                 # The walls of the demo are olive; less yellow, the orange of the core stands out.
                 "tile_painted_gun_metal": dict(tint=(0.84, 0.95, 1.0)), "trim_misc_1": dict(tint=(0.88, 0.96, 1.0)),
                 "trim_misc_2": dict(tint=(0.88, 0.96, 1.0)), "tile_tech_panels": dict(tint=(0.86, 0.95, 1.0)),
-                "tile_default_metal": dict(tint=(0.86, 0.95, 1.0)),
-                "tile_simple_floor": dict(tint=(0.57, 0.63, 0.71), metallic=0.55, roughness=0.8),
-                "tile_scifi_floor_panel": dict(tint=(0.75, 0.86, 1.0)),
                 "MI_Trim_02": dict(tint=(0.72, 0.93, 0.95)),
                 # Flat colors, the ones of a toy: here they have been used for years.
-                "mid_cargo_box": dict(faded=0.5, used=1.8),
                 "container2": dict(faded=0.3, used=1.4), "container3": dict(faded=0.3, used=1.4),
                 "container4": dict(faded=0.3, used=1.4), "tile_tech_panels_color": dict(faded=0.35),
-                "set_asphalt": dict(tint=(1.32, 1.6, 2.1)),
                 "trim_pipes": dict(color=(0.16, 0.15, 0.17), metallic=0.4, roughness=0.45),
-                "tile_black_plastic": dict(color=(0.12, 0.125, 0.16), roughness=0.4),
-                "tile_glass": dict(energy=1.0, metallic=0.2, color=(0.35, 0.45, 0.5))}
+                "tile_black_plastic": dict(color=(0.12, 0.125, 0.16), roughness=0.4)}
         for name, values in tune.items():
             for field, value in values.items():
                 setattr(self.all[name], field, value)
@@ -334,6 +326,8 @@ def build_level(name, layout, library, sources, draft):
         lamps = layout.emitters([p for p in parts if thing_of(p) in (*stays, "")], {plain_name(p.material): plain(p.material) for p in parts}, *state)
         light, flow, tracer, look_up = bake.bake(shades, points[first], normals[first], where[tris], albedo, lamps,
                                                  bounces=2 if draft else 4, samples=48 if draft else 144, log=log, absent=absent(stays), thin=thin)
+        if getattr(layout, "EVEN_LIGHT", False):
+            light, flow = (bake.even_out(values, points[first], normals[first], where[tris]) for values in (light, flow))
         save_floor(folder, layout, tracer, look_up, lamps, draft, suffix=suffix)
         if comes:
             # The same floor as the story has it, and what is only there with the shadows of its own.
@@ -416,6 +410,9 @@ def save_room(name, folder, extras, library, solids, left_out=None, marks=None, 
         if len(whole.tris) < (8000 if base in SMALL else 2500):
             quarter[:] = 0
         quarter[small if small.sum() > 300 else small & False] = 9
+        # Nor are those of a corner with hardly anything: they go with the quarter that has the most.
+        many = np.bincount(quarter, minlength=10)[:4]
+        quarter[(quarter < 4) & (many[quarter % 4] < 1200)] = many.argmax()
         for index in np.unique(quarter):
             used, tris = np.unique(whole.tris[quarter == index], return_inverse=True)
             piece = gltf.Part(clean, whole.p[used], whole.n[used], whole.uv[used], tris.reshape(-1, 3))

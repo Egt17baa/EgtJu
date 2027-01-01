@@ -3,7 +3,8 @@ extends "res://tools/gravity_shots.gd"
 ## As gravity_shots.gd, res://tools/room_shots.tscn -- --out=DIR --level=ID|--step=ID --quality=... --tag=NAME and
 ##   --spots=x,z,yaw,pitch;...  where they are and look, in degrees  --wait=N  ticks at each one, 30 by default
 ##   --film=N  that many pictures from each spot, one each --every=TICKS  --enemies  three of them ahead, that do nothing
-##   --event=wave|calm|blow|hurt  happens as the film begins  --bare  without the texts
+##   --event=wave|calm|blow|hurt  happens as the film begins  --bare  without the texts  --alone  nobody comes
+##   --shots=ID,ID...  these framings of the story instead of the spots, as the cinema has them, without who is in them
 
 const AHEAD: Dictionary[StringName, Vector2] = {&"walker": Vector2(-3.5, 11.0), &"drone": Vector2(1.5, 9.0), &"escort": Vector2(5.0, 13.0)}
 
@@ -14,6 +15,12 @@ func _take_all() -> void:
 	_session.is_harmless = true
 	_session.director.set("_to_spawn", 0)
 	_session.clear_enemies()
+	if _args.has("--alone"):
+		_session.director = Nobody.new()
+		(_main.get("campaign") as Node).process_mode = Node.PROCESS_MODE_DISABLED
+	if _args.has("--shots"):
+		await _take_story((_args["--shots"] as String).split(","))
+		return
 	var spots: PackedStringArray = _args["--spots"].split(";")
 	var films: int = (_args.get("--film", "1") as String).to_int()
 	for i: int in spots.size():
@@ -31,6 +38,19 @@ func _take_all() -> void:
 			print("    %d triangles" % RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 			if films > 1:
 				await _ticks((_args.get("--every", "30") as String).to_int())
+
+
+func _take_story(ids: PackedStringArray) -> void:
+	var level: Level = _session.arena as Level
+	var eye: Camera3D = Camera3D.new()
+	_session.add_child(eye)
+	for id: StringName in ids:
+		level.begin_shot(id, &"")
+		eye.global_transform = level.shot(id)
+		eye.make_current()
+		await _ticks((_args.get("--wait", "30") as String).to_int())
+		await _save("%s_%s" % [_args.get("--tag", "room"), id])
+	level.end_shots()
 
 
 func _bring() -> void:
@@ -58,3 +78,9 @@ func _happen(what: String) -> void:
 			level.feel(Level.Feeling.BLOW, ahead, 1.0)
 		"hurt":
 			level.feel(Level.Feeling.HURT, _player.global_position, 0.85)
+
+
+## Who sends nobody, however long the film is.
+class Nobody extends WaveDirector:
+	func tick(_delta: float, _alive: int, _walkers: int = 0, _specials: Dictionary = {}) -> int:
+		return 0

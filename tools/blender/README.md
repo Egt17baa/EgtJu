@@ -18,6 +18,7 @@ The other Python needs numpy, scipy, pillow, embreex, meshoptimizer and xatlas. 
 | `look.py` | A quick picture of the fine model or of some of its parts, in seconds. |
 | `sets.py` | What can be built, and where it goes. |
 | `build.py` | All the steps, or from one of them on (`--from low`). It runs `model_step.py`, `bake.py` and `save.gd`. |
+| `room.py`, `room_model.py` | The pieces that the rooms are built with: see below. What they make is in `made/` and in `assets/vortice/places`. |
 | `turntable.gd` | A sheet of the saved mesh from all around, with its levels of detail. |
 | `things/` | The models: only these know about a robot, a crate or a door. |
 | `things/machinery.py` | What the enemies share: armour over a shell (`pad`), hoses, coils, pistons, hubs, stripes of danger, and what is seen where one is torn (`tears`). |
@@ -50,6 +51,30 @@ on the floor at once, with no levels of detail.
 
 A limb is what its shader moves by itself, or tells from the rest (`limb=`, in the fourth value of `CUSTOM0`). The orders of its lights
 are in each shader: see `plated.gdshaderinc`.
+
+## The pieces of a room
+
+The reactor, the dock, the hangar and the cargo deck are not one model: they are pieces, modelled in metres, that the layout of the room
+places as many times as it needs (`kits.piece()`, in `tools/assetlib/reactor.py`), and its light is baked in their corners by
+`tools/import_assets.py`.
+
+1. `things/SET.py` has `PIECES`, and a function for each one that returns a `Piece` of `room_model.py`. All of a set share their
+   textures. Their triangles are those of the rough model: no melting, no levels of detail. `SEEN` says from where they are seen, if they
+   are always against a wall, so that their backs cost nothing.
+2. `look.py OUT.png SET.piece,SET.other --apart 3 --view front`, until they are right.
+3. `python3 tools/blender/room.py SET --size 1024 --samples 3`, and then the room: `tools/import_assets.py --only reactor --draft`. The good
+   ones, without `--draft` and with 8 samples or more.
+4. `res://tools/room_shots.tscn` shows it from the camera of the player, with what each view costs. Judge it there, not in Blender.
+
+What the game moves is a piece with `THING + "name"`: it is a node of its own in the model of the room, for the script of that room.
+
+The light of a room is in the corners of its triangles, and three things show it:
+
+- **Two plates in the same place** shade each other, and both come out black. Where two walls meet, one of them ends.
+- **A corner inside a coil or a flange** sees no light, and what is in the open between two of them is made from it. Something turned needs
+  its lines beside each coil and halfway, never under it.
+- Between coils that are close, a lamp is seen from one corner and not from the next one: the paint looks dirty. `EVEN_LIGHT = True` in the
+  layout of the room evens it out (`bake.even_out()`).
 
 ## Times
 
