@@ -62,10 +62,18 @@ needs (`kits.piece()`, in `tools/assetlib/reactor.py`), and its light is baked i
    are always against a wall, so that their backs cost nothing.
 2. `look.py OUT.png SET.piece,SET.other --apart 3 --view front`, until they are right.
 3. `python3 tools/blender/room.py SET --size 1024 --samples 3`, and then the room: `tools/import_assets.py --only reactor --draft`. The good
-   ones, without `--draft` and with 16 samples.
+   ones, without `--draft` and with 8 samples or more.
 4. `res://tools/room_shots.tscn` shows it from the camera of the player, with what each view costs. Judge it there, not in Blender.
 
 What the game moves is a piece with `THING + "name"`: it is a node of its own in the model of the room, for the script of that room.
+
+The light of a room is in the corners of its triangles, and three things show it:
+
+- **Two plates in the same place** shade each other, and both come out black. Where two walls meet, one of them ends.
+- **A corner inside a coil or a flange** sees no light, and what is in the open between two of them is made from it. Something turned needs
+  its lines beside each coil and halfway, never under it.
+- Between coils that are close, a lamp is seen from one corner and not from the next one: the paint looks dirty. `EVEN_LIGHT = True` in the
+  layout of the room evens it out (`bake.even_out()`).
 
 ## Times
 
