@@ -7,6 +7,8 @@ extends Node
 
 ## The last one is done.
 signal ended
+## They have to go to another of the circles of that step.
+signal mark_started(step: StringName, index: int)
 
 ## IDLE between two stretches; LISTENING to what a circle leaves behind, before the next one.
 enum Phase { IDLE, GOING, LISTENING, ENDING }
@@ -171,6 +173,11 @@ func is_active() -> bool:
 	return is_physics_processing()
 
 
+## If something falls around the player.
+func is_striking() -> bool:
+	return is_active() and _step["strikes"] > 0.0
+
+
 ## The one that nothing disturbs, and that waits for each word.
 func _is_calm() -> bool:
 	return _step["ending"] == &"close"
@@ -216,6 +223,7 @@ func _start_mark() -> void:
 	if not _is_calm() and _index == WINDOW_MARK:
 		_open_window()
 	_say(&"go")
+	mark_started.emit(_step["id"], _index)
 
 
 func _fill(delta: float) -> void:

@@ -72,9 +72,10 @@ const MARK: Dictionary[String, String] = {"text": "text", "place": "place", "loo
 	"desktop?": "text", "one_finger?": "text", "keys_left?": "text", "keys_right?": "text"}
 const WALK_MARK: Dictionary[String, String] = {"place": "place", "radius": "positive", "barks": "barks", "text?": "text",
 	"look?": "place", "acts?": "acts", "drips?": "yes"}
+## nexo, here and in what is said: only if it comes along.
 const SHOT: Dictionary[String, String] = {"id": "id", "seconds": "positive", "speaker?": "speaker", "text?": "text",
-	"ending?": "ending", "if?": "answer", "act?": "id", "point?": "id"}
-const LINE: Dictionary[String, String] = {"speaker": "speaker", "text": "text", "if?": "answer", "ending?": "ending"}
+	"ending?": "ending", "if?": "answer", "act?": "id", "point?": "id", "nexo?": "yes"}
+const LINE: Dictionary[String, String] = {"speaker": "speaker", "text": "text", "if?": "answer", "ending?": "ending", "nexo?": "yes"}
 const OPTION: Dictionary[String, String] = {"id": "id", "title": "text", "text": "text"}
 const WATCHER: Dictionary[String, String] = {"place": "place", "aside?": "place", "if?": "answer"}
 const JUMP: Dictionary[String, String] = {"from": "place", "to": "place", "seconds": "positive", "held?": "positive"}
@@ -87,6 +88,7 @@ var _endings: Array[String] = []
 ## Of the step that is being looked at.
 var _level: String = ""
 var _moments: Array[String] = []
+var _has_nexo: bool = false
 ## The options of each question that has already been asked.
 var _asked: Dictionary[String, Array] = {}
 
@@ -144,6 +146,7 @@ func _check_step(step: Dictionary) -> void:
 		_found.append("%s: there is no type '%s'" % [id, step["type"]])
 		return
 	_moments = _moments_of(type, step)
+	_has_nexo = str(step.get("nexo", CompanionRules.AWAY)) != CompanionRules.AWAY
 	var fields: Dictionary[String, String] = COMMON.duplicate()
 	for field: String in STEPS[type]:
 		fields[field] = STEPS[type][field]
@@ -236,12 +239,19 @@ func _check_fields(value: Dictionary, fields: Dictionary, where: String) -> void
 	for field: String in fields:
 		if not field.ends_with("?") and not value.has(field):
 			_found.append("%s lacks '%s'" % [where, field])
+	_check_nexo(value, where)
 	for field: Variant in value:
 		var kind: String = fields.get(field, fields.get("%s?" % field, ""))
 		if kind.is_empty():
 			_found.append("%s has an unknown field '%s'" % [where, field])
 		else:
 			_check_value(value[field], kind, str(field), where)
+
+
+## What is only for when it comes along is never seen nor said in a step that wants it away.
+func _check_nexo(item: Dictionary, where: String) -> void:
+	if item.get("nexo") is bool and item["nexo"] and not _has_nexo:
+		_found.append("%s: something is for Nexo, which is away" % where)
 
 
 func _check_value(value: Variant, kind: String, field: String, where: String) -> void:
@@ -340,7 +350,7 @@ func _check_moment(item: Dictionary, what: String, field: String, where: String)
 			_found.append("%s: %s lacks '%s'" % [where, what, needed])
 	if item.has("at") and item["at"] not in _moments:
 		_found.append("%s: %s at '%s', which never happens" % [where, what, item["at"]])
-	var known: Array[String] = ["at", field, "if", "ending"]
+	var known: Array[String] = ["at", field, "if", "ending", "nexo"]
 	if field == "speaker":
 		known.append("text")
 		_check_text(item.get("text"), false, "text", where)
@@ -350,6 +360,9 @@ func _check_moment(item: Dictionary, what: String, field: String, where: String)
 		_check_name(item["act"], "acts", "act", where)
 	if item.has("if"):
 		_check_answer(item["if"], where.get_slice(":", 0))
+	if item.has("nexo"):
+		_check_nexo(item, where)
+		_check_value(item["nexo"], "yes", "nexo", where)
 	for other: Variant in item:
 		if other not in known:
 			_found.append("%s: %s has an unknown field '%s'" % [where, what, other])

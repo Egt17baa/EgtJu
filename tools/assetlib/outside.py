@@ -4,9 +4,9 @@ import numpy as np
 
 from . import beach, dock, ground
 from .bake import Emitters
-from .furniture import OWN, SHELL, cushion, seat, speaker
+from .furniture import OWN, SHELL, cushion, seat
 from .gltf import scaling, translation, turn
-from .pieces import (DISC, DISC_LIGHT, FLOOR, THING, add_glowing, beam, block, lighter, loose, panel, placed, room_boxes, sheet, size_of,
+from .pieces import (DISC, DISC_LIGHT, FLOOR, add_glowing, beam, block, lighter, loose, panel, placed, room_boxes, sheet, size_of,
                      sky_light, window_light)
 
 FLOOR_HALF = 6.0
@@ -53,13 +53,10 @@ SEAT, SEAT_TURN = (0.95, 0.0, -0.90), -112.0
 
 
 def _seat():
-    """The free one, as those of the ship of the hangar, and the loudspeaker that may go in it."""
+    """The free one, as those of the ship of the hangar. The loudspeaker that may go in it is not here."""
     place = translation(*SEAT) @ turn(SEAT_TURN)
     foot = cushion(SHELL, (-0.12, -0.42, -0.14), (0.12, -0.08, 0.14), 0.03) + cushion(SHELL, (-0.28, -0.44, -0.30), (0.28, -0.36, 0.30), 0.03)
-    friend = placed(speaker(), place @ translation(0, 0.70, 0.10))
-    for part in friend:
-        part.material += THING + "speaker_seat"
-    return placed(seat() + foot, place @ translation(0, 0.42, 0)) + friend
+    return placed(seat() + foot, place @ translation(0, 0.42, 0))
 
 
 def _station(structure, props):
@@ -182,8 +179,7 @@ def emitters(parts, surfaces):
     return lamps
 
 
-#: Its shadow falls on the seat, which has the same color without it.
-FROM_THE_START = ("speaker_seat",)
+FROM_THE_START = ()
 
 
 def can_walk(x, _z):

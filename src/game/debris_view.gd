@@ -3,7 +3,6 @@ extends Node3D
 ## Draws every piece of debris: one draw call for each model, however many there are of
 ## it, and a few more for all their shadows. The pieces themselves show nothing.
 
-const SHADER: Shader = preload("res://src/game/debris.gdshader")
 ## Enemies that the orbit does not hide at once. The same as in the shader.
 const MAX_TARGETS: int = 6
 ## Around the middle of an enemy, in metres.
@@ -25,7 +24,8 @@ const PULL_MEMORY: int = 4
 const PULLED_GLOW: float = 0.45
 const FLYING_GLOW: float = 0.8
 
-static var _materials: Dictionary[Material, ShaderMaterial] = {}
+## Those of the models.
+static var _materials: Dictionary[ShaderMaterial, bool] = {}
 static var _spots: PackedVector4Array = [Vector4(), Vector4(), Vector4(), Vector4(), Vector4(), Vector4()]
 
 ## By variant, and then the simpler ones, again by variant.
@@ -48,7 +48,8 @@ func _ready() -> void:
 	for is_far: bool in [false, true] as Array[bool]:
 		for index: int in Debris.VARIANTS.size():
 			var mesh: Mesh = Debris.variant_mesh(index, is_far)
-			_models.append(_add_group(mesh, _material_like(mesh.surface_get_material(0)), true))
+			_materials[mesh.surface_get_material(0) as ShaderMaterial] = true
+			_models.append(_add_group(mesh, null, true))
 	for variant: Dictionary in Debris.VARIANTS:
 		_is_round.append(variant["round"] as bool)
 	_counts.resize(_models.size())
@@ -86,7 +87,7 @@ func _process(delta: float) -> void:
 			model += _is_round.size()
 		_draw(model, _counts[model], at * piece.placement(),
 				Color(1.0 if piece.state == Debris.State.ORBITING else 0.0, piece.glow,
-				1.0 if piece.kind == Debris.Kind.SCRAP else 0.0, 0.0))
+				1.0 if piece.kind == Debris.Kind.SCRAP else 0.0, piece.look))
 		_counts[model] += 1
 		var shadow: Transform3D = at.scaled_local(piece.size * SHADOW_SCALE)
 		if _is_round[piece.variant]:
@@ -123,8 +124,7 @@ static func keep_clear(center: Vector3, targets: Array[Node3D]) -> void:
 	for i: int in count:
 		var at: Vector3 = targets[i].global_position
 		_spots[i] = Vector4(at.x, at.y, at.z, TARGET_RADIUS)
-	for source: Material in _materials:
-		var material: ShaderMaterial = _materials[source]
+	for material: ShaderMaterial in _materials:
 		material.set_shader_parameter(&"focus", center)
 		material.set_shader_parameter(&"targets", _spots)
 		material.set_shader_parameter(&"target_count", count)
@@ -190,19 +190,3 @@ func _make_room(count: int) -> void:
 		group.instance_count = _room
 	for group: MultiMesh in [_boxes, _cylinders, _contacts] as Array[MultiMesh]:
 		group.instance_count = _room
-
-
-## The textures of a material of the models, with the shader of the debris.
-static func _material_like(source: Material) -> ShaderMaterial:
-	if _materials.has(source):
-		return _materials[source]
-	var plain: StandardMaterial3D = source as StandardMaterial3D
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = SHADER
-	material.set_shader_parameter(&"albedo_map", plain.albedo_texture)
-	material.set_shader_parameter(&"normal_map", plain.normal_texture)
-	material.set_shader_parameter(&"orm_map", plain.ao_texture)
-	material.set_shader_parameter(&"metallic", plain.metallic)
-	material.set_shader_parameter(&"wear_map", Look.WEAR)
-	_materials[source] = material
-	return material

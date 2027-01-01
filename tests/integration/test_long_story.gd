@@ -24,6 +24,7 @@ func _setup() -> void:
 	Settings.path = "user://test_long_story_settings_%d.cfg" % OS.get_process_id()
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	await _start()
 
 

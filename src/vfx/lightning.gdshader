@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 // A bolt along -Z from 0 to 1, made by Lightning. UV.y goes along the bolt, UV.x
 // across, and UV2 says where each branch leaves the trunk and which way.
-// The shape jumps to another several times per second.
+// The shape jumps to another, but fewer than three times per second: each jump is a flash.
 
 #include "res://src/vfx/cover.gdshaderinc"
 
@@ -41,7 +41,7 @@ vec3 place(float t, vec2 branch, float key) {
 }
 
 void vertex() {
-	float key = seed + floor(age * 8.0) * 7.31;
+	float key = seed + floor(age * 2.5) * 7.31;
 	float t = UV.y;
 	vec3 at = (MODELVIEW_MATRIX * vec4(place(t, UV2, key), 1.0)).xyz;
 	vec3 next = (MODELVIEW_MATRIX * vec4(place(t + 0.02, UV2, key), 1.0)).xyz;

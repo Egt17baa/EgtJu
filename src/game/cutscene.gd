@@ -52,6 +52,8 @@ var box: DialogueBox
 var level: StringName = &""
 ## How the story ended, if it has: some shots depend on it.
 var ending: StringName = &""
+## Of an Array of shots, the ones for this game. It can change while they are seen.
+var shown: Callable = func(items: Array) -> Array: return items
 var screen: Control = Control.new()
 var camera: Camera3D = Camera3D.new()
 
@@ -116,7 +118,7 @@ func _process(delta: float) -> void:
 			if _time >= seconds and not _has_settled:
 				_has_settled = true
 				settled.emit()
-		elif _time >= seconds and (not _shots[_index].has("text") or box.is_over(TEXT_REST)):
+		elif not _is_shown(_index) or (_time >= seconds and (not _shots[_index].has("text") or box.is_over(TEXT_REST))):
 			_go_on()
 
 
@@ -216,6 +218,10 @@ func is_last_shot(index: int) -> bool:
 	return index == _shots.size() - 1
 
 
+func _is_shown(index: int) -> bool:
+	return not (shown.call([_shots[index]]) as Array).is_empty()
+
+
 func _on_tapped() -> void:
 	if _is_playing and not _is_staying and (_shots[_index].has("text") or _time >= TAP_WAIT):
 		_go_on()
@@ -228,6 +234,8 @@ func _on_skipped() -> void:
 
 func _go_on() -> void:
 	_index += 1
+	while _index < _shots.size() and not _is_shown(_index):
+		_index += 1
 	if _index < _shots.size():
 		_start_shot(FADE_SHOT)
 	else:
@@ -333,8 +341,8 @@ func _show_shot(progress: float) -> void:
 
 
 func _show_hold() -> void:
-	var angle: float = _hold_from.x + SWAY * sin(_time * TAU / SWAY_SECONDS)
-	if not Settings.data.reduce_flashes:
+	var angle: float = _hold_from.x + (0.0 if Settings.data.comfort else SWAY * sin(_time * TAU / SWAY_SECONDS))
+	if not (Settings.data.reduce_flashes or Settings.data.comfort):
 		angle += _hold_turn * (0.5 - 0.5 * cos(_time * TAU / TURN_SECONDS))
 	camera.global_transform = _in_front(angle, _hold_distance, _hold_from.y,
 			HOLD_HEIGHT if _has_bars else _hold_from.z, _hold_side)

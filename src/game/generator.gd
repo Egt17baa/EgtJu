@@ -3,13 +3,13 @@ extends Node3D
 ## The generator of a place, as it is seen and touched: a mouth that takes scrap, with a gauge around it and a tank behind
 ## that fill up, and the circle where one stands to feed it. It has no rules: whoever has them says how full it is with
 ## show_state(), listens to fed and hands it with swallow() what it takes. It looks to -z and stands on its own origin.
-## See tools/assetlib/generator.py, that models it.
+## See tools/blender/things/generator.py, that models it.
 
 ## A launched piece has just hit it, there. The piece is loose again: whoever does not want it to bounce, swallows it.
 signal fed(piece: Debris, position: Vector3)
 
-const MESH: Mesh = preload("res://assets/vortice/characters/generator.res")
-const SHADOW: Mesh = preload("res://assets/vortice/characters/generator_shadow.res")
+const MESH: Mesh = preload("res://assets/vortice/props/generator.res")
+const SHADOW: Mesh = preload("res://assets/vortice/props/generator_shadow.res")
 const GLOW_SHADER: Shader = preload("res://src/game/generator_glow.gdshader")
 const ZONE_SHADER: Shader = preload("res://src/game/generator_zone.gdshader")
 
@@ -20,7 +20,7 @@ const BODY_RADIUS: float = 1.05
 const BODY_EDGE: float = 2.0
 const BODY_HEIGHT: float = 2.75
 const BODY_SIDES: int = 12
-## Where its mouth is and how far it leans back, as in tools/assetlib/generator.py.
+## Where its mouth is and how far it leans back, as in tools/blender/things/generator.py.
 const PIVOT: Vector3 = Vector3(0.0, 1.45, 0.0)
 const LEAN: float = deg_to_rad(32.0)
 ## The way out of the mouth, its middle and the bottom of its throat.

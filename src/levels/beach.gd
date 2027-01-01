@@ -30,6 +30,8 @@ const FIELD_NORTH: float = -20.5
 ## How deep the ground is, and how far under the walls it goes.
 const GROUND: float = 2.0
 const GROUND_MARGIN: float = 1.0
+## How far each part of the ground goes into the next one.
+const JOINT: float = 1.0
 const DUST_COUNT: int = 150
 const DUST_HEIGHT: float = 9.0
 const DUST_COLOR: Color = Color(1.0, 0.8, 0.52)
@@ -113,7 +115,8 @@ func _add_ground(id: StringName) -> void:
 	for wide: PackedVector2Array in Geometry2D.offset_polygon(outline, GROUND_MARGIN, Geometry2D.JOIN_MITER):
 		for part: PackedVector2Array in Geometry2D.decompose_polygon_in_convex(wide):
 			var points: PackedVector3Array = []
-			for corner: Vector2 in part:
+			# Each one goes on under the next: between two that only touch, what lies there is pushed aside by both, and sinks.
+			for corner: Vector2 in Geometry2D.offset_polygon(part, JOINT, Geometry2D.JOIN_MITER)[0]:
 				points.append(Vector3(corner.x, 0.0, corner.y))
 				points.append(Vector3(corner.x, -GROUND, corner.y))
 			var shape: ConvexPolygonShape3D = ConvexPolygonShape3D.new()

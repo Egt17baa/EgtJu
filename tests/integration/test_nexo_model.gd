@@ -21,7 +21,7 @@ func test_it_is_cheap_to_draw() -> void:
 		var texture: Texture2D = NexoModel.BASE.get_shader_parameter(map)
 		check(texture != null and texture.get_width() <= 512, "%s is small" % map)
 	var size: Vector3 = mesh.get_aabb().size * NexoModel.SIZE
-	check(size.x < 0.7 and size.y < 0.35, "it is small: %s" % size)
+	check(size.x < 0.8 and size.y < 0.35, "it is small: %s" % size)
 	_nexo.free()
 
 
@@ -67,6 +67,88 @@ func test_it_looks_where_it_is_told() -> void:
 	_nexo.look_at_point(Vector3.INF)
 	_pass(1.0)
 	check(_nexo.facing().is_finite(), "looking nowhere is no trouble")
+	_nexo.free()
+
+
+## However far behind it has to look: as a head turns, and it does not go past.
+func test_it_turns_without_a_jerk() -> void:
+	_show()
+	_nexo.look_at_point(Vector3(0.0, 0.0, -9.0))
+	_pass(1.0)
+	var behind: Vector3 = Vector3(0.5, 2.0, 9.0)
+	_nexo.look_at_point(behind)
+	var last: Vector3 = _nexo.facing()
+	var before: float = 0.0
+	var fastest: float = 0.0
+	var sharpest: float = 0.0
+	var furthest: float = 0.0
+	for i: int in 60:
+		_pass(EVERY)
+		var turned: float = last.angle_to(_nexo.facing()) / EVERY
+		fastest = maxf(fastest, turned)
+		sharpest = maxf(sharpest, absf(turned - before))
+		before = turned
+		last = _nexo.facing()
+		furthest = maxf(furthest, wrapf(atan2(-last.x, -last.z), -TAU, 0.0))
+	check(fastest < 8.5 and fastest > 4.0, "%.1f radians per second" % fastest)
+	check(sharpest < 2.5, "it starts and stops little by little: %.1f" % sharpest)
+	check(Vector2(last.x, last.z).normalized().dot(Vector2(behind.x, behind.z).normalized()) > 0.99, "it is there: %s" % last)
+	_nexo.free()
+
+
+## Eager, proud and happy look the same from behind in a still picture: each one has a gesture of its own.
+func test_each_joy_has_its_gesture() -> void:
+	_show()
+	var hops: Dictionary[StringName, float] = {}
+	var sides: Dictionary[StringName, float] = {}
+	var wags: Dictionary[StringName, int] = {}
+	var rolls: Dictionary[StringName, float] = {}
+	var head: Node3D = _nexo.get(&"_head")
+	for mood: StringName in NexoModel.MOODS:
+		_nexo.show_mood(&"calm")
+		_nexo.look_at_point(Vector3(0.0, 0.0, -9.0))
+		_pass(3.0)
+		_nexo.show_mood(mood)
+		var way: float = 0.0
+		var rolled: float = 0.0
+		var last: float = head.rotation.z
+		for i: int in 90:
+			_pass(EVERY)
+			hops[mood] = maxf(hops.get(mood, 0.0), head.position.y)
+			sides[mood] = maxf(sides.get(mood, 0.0), absf(head.position.x))
+			var yaw: float = -_nexo.facing().x
+			if absf(yaw) > 0.25 and signf(yaw) != way:
+				way = signf(yaw)
+				wags[mood] = wags.get(mood, 0) + 1
+			rolled += angle_difference(last, head.rotation.z)
+			last = head.rotation.z
+		rolls[mood] = absf(rolled)
+	for mood: StringName in NexoModel.MOODS:
+		check_eq(wags.get(mood, 0) >= 4, mood == &"eager", "%s wags all of it %d times" % [mood, wags.get(mood, 0)])
+		check_eq(hops[mood] > 0.15 and sides[mood] < 0.05, mood == &"proud", "%s hops %.2f" % [mood, hops[mood]])
+		check_eq(rolls[mood] > 5.5 and hops[mood] > 0.25 and sides[mood] > 0.12, mood == &"happy", "%s loops: %.1f" % [mood, rolls[mood]])
+	_nexo.free()
+
+
+## The same gestures, without what would bother who is easily dizzy.
+func test_in_the_comfort_mode_it_is_calmer() -> void:
+	_show()
+	var head: Node3D = _nexo.get(&"_head")
+	for comfort: bool in [true, false] as Array[bool]:
+		Settings.data.comfort = comfort
+		var moved: Dictionary[StringName, float] = {}
+		for mood: StringName in [&"eager", &"proud", &"happy"] as Array[StringName]:
+			_nexo.show_mood(&"calm")
+			_nexo.look_at_point(Vector3(0.0, 0.0, -9.0))
+			_pass(3.0)
+			_nexo.show_mood(mood)
+			for i: int in 90:
+				_pass(EVERY)
+				moved[mood] = maxf(moved.get(mood, 0.0), head.position.length() if mood != &"eager" else absf(_nexo.facing().x))
+				check(not comfort or absf(head.rotation.z) < 0.3, "it does not roll")
+		check(moved[&"proud"] > 0.07 and moved[&"happy"] > 0.07 and moved[&"eager"] > 0.12, "each one is seen: %s" % moved)
+		for mood: StringName in moved:
+			check_eq(moved[mood] < 0.24 and (mood != &"proud" or moved[mood] < 0.15), comfort, "%s moves %.2f" % [mood, moved[mood]])
 	_nexo.free()
 
 

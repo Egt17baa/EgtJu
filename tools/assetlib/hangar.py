@@ -7,7 +7,7 @@ import numpy as np
 
 from . import mesh, ships
 from .bake import Emitters
-from .furniture import CASE, CLOTH, METAL, OWN as FURNITURE, SHELL, seat, speaker
+from .furniture import CLOTH, METAL, OWN as FURNITURE, SHELL, seat
 from .gltf import Part, scaling, translation, turn
 from .pieces import (DISC_LIGHT, FLOOR, THING, add_glowing, backing, box_around, lighter, loose, panel, placed, room_boxes, sheet, sky_light, wall_light,
                      window_light)
@@ -60,10 +60,7 @@ COVER = (
     (BARRIER, -3.4, 0, -28.6, 96, 1.0), (BARRIER, 3.4, 0, -28.6, 84, 1.0),
     (FLOOD, -24.0, 0, 19.4, 118, 1.0), (FLOOD, 24.0, 0, -14.4, 250, 1.0),
 )
-#: The engine that is out of the third ship, on its stand: x, z and its turn.
-ENGINE = (-22.8, 9.6, 4.0)
-#: The container that can be moved: its piece, its size, and x, z and turn.
-CONTAINER = (GRAY_BOX, 0.66, 18.4, 12.4, 90.0)
+#: The container and the engine that can be moved are apart: see tools/blender/things/loads.py.
 #: Where the first officer kept the count: x of its front and z of its middle, on the wall of the east.
 BOARD, BOARD_SIZE, HOOKS = (26.2, 16.5), (3.2, 2.2), 41
 #: The line that nobody crosses with the glove, and the circle in the middle of it.
@@ -589,18 +586,6 @@ def _steps():
     return parts
 
 
-def _engine():
-    """An engine out of its ship, on a stand with wheels. It is off."""
-    parts = placed(ships.nacelle(AMBER, 0.80, 5.6, DARK, DARK), translation(0, 1.55, -2.8))
-    for z in (-1.7, 1.5):
-        parts += prism(DARK, [(-1.05, 0.2), (1.05, 0.2), (0.75, 1.15), (0.45, 0.88), (-0.45, 0.88), (-0.75, 1.15)], (0, 0, z - 0.16), (1, 0, 0), (0, 1, 0), (0, 0, 0.32), METRES)
-        for x in (-0.95, 0.95):
-            parts += placed([lathe(RUBBER, [(0.01, -0.09), (0.21, -0.09), (0.21, 0.09), (0.01, 0.09)], 12, METRES)], translation(x, 0.21, z) @ turn(90))
-    for x in (-0.6, 0.6):
-        parts += _bar(AMBER, (x, 0.35, -2.2), (x, 0.35, 2.1), 0.16)
-    return parts
-
-
 def _hoses():
     """From the walls to the ships, along the floor."""
     parts = []
@@ -627,8 +612,6 @@ def _ships():
     for (x, z, _radius, _number, degrees), ship in zip(PADS, (_thing("ship_1", ships.courier(BLUE)), ships.hauler(AMBER), last)):
         parts += placed(ship, translation(x, 0, z) @ turn(degrees))
     parts += placed(_thing("canopy", canopy) + _thing("cockpit", _cockpit()) + _mounted(), _at_last_ship())
-    parts += _thing("speaker_seat", placed(speaker(), _at_last_ship() @ translation(0, 1.87, -1.26)))
-    parts += _thing("engine", placed(_engine(), translation(ENGINE[0], 0, ENGINE[1]) @ turn(ENGINE[2])))
     return parts + _thing("ship_1", placed(_steps(), translation(STEPS[0], 0, STEPS[1]) @ turn(STEPS[2])))
 
 
@@ -691,20 +674,14 @@ def _cockpit():
 
 
 def _mounted():
-    """The engine in its place, and what is lit of it."""
+    """What is lit of the engine that is put in its place."""
     place = translation(2.46, 2.02, 1.1)
     fire = [lathe(ships.EXHAUST, [(0.80 * 0.6, 5.6 * 0.895), (0.016, 5.6 * 0.875)], 20, METRES), lathe(NEON, [(0.80 * 0.965, 5.6 * 0.714), (0.80 * 0.965, 5.6 * 0.729)], 20, METRES)]
-    return _thing("engine_on", placed(ships.nacelle(AMBER, 0.80, 5.6, DARK, DARK), place)) + _thing("engine_fire", placed(fire, place))
-
-
-def _speaker_on_wall():
-    x, y, z = SPEAKER
-    parts = placed(speaker(), translation(x, y, z) @ turn(-90 - 12))
-    return _thing("speaker", parts)
+    return _thing("engine_fire", placed(fire, place))
 
 
 def _speaker_arm():
-    """What holds it to the wall, and stays there."""
+    """What holds the loudspeaker to the wall, and stays there."""
     x, y, z = SPEAKER
     return _bar(DARK, (x - 0.6, y + 0.12, z), (x - 0.02, y + 0.12, z), 0.12) + slab(DARK, (x - 0.62, y - 0.1, z - 0.24), (x - 0.48, y + 0.42, z + 0.24), METRES, 0.03)
 
@@ -806,12 +783,12 @@ def _lever():
 
 def _of_the_story():
     parts = _thing("board", placed(_board(), _board_place())) + _thing("line", _line()) + _thing("lever", placed(_lever(), translation(LEVER[0], 0, LEVER[1])))
-    return parts + _speaker_on_wall()
+    return parts
 
 
 #: Of the things that have a name: the ones that throw their shadow on the light of the floor, and those that do in the story.
-FROM_THE_START = ("ship_1", "container", "engine", "canopy", "speaker")
-IN_THE_STORY = ("board", "cockpit", "engine_on", "speaker", "lever")
+FROM_THE_START = ("ship_1", "canopy")
+IN_THE_STORY = ("board", "cockpit", "lever")
 
 
 def story_lamps(lamps):
@@ -872,8 +849,6 @@ def compose(props):
         if (names, size) not in cache:
             cache[names, size] = lighter(_cargo(props, names, size), 0.4)
         parts += placed(cache[names, size], translation(x, y, z) @ turn(degrees))
-    names, size, x, z, degrees = CONTAINER
-    parts += _thing("container", placed(lighter(_cargo(props, names, size), 0.4), translation(x, 0, z) @ turn(degrees)))
     return [part for part in parts if len(part.tris)]
 
 

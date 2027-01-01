@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 // The generator of a place. Amber is what it is given, and it fills its gauge and its tank; cyan, that it runs, and then
 // its mouth turns. Its lines and screens come back one by one each time that it is restored. Neither is ever red.
-// See Generator and tools/assetlib/generator.py. Its small detail is in textures: see sentinel.gdshader.
+// See Generator and tools/blender/things/generator.py. Its small detail is in textures; the alpha of its color is how much of the
+// light of its lamps falls there.
 #include "res://src/game/machine.gdshaderinc"
 #include "res://src/game/robot.gdshaderinc"
 
@@ -22,6 +23,8 @@ const float ASLEEP = 0.1;
 /// Of the lines and screens that are not restored.
 const float BROKEN = 0.02;
 const float RESTORED = 0.7;
+/// Of the light of its lamps on what is around them.
+const float SPILL = 1.5;
 /// Of its own paint, from near and from afar: the rooms are dark.
 const float PAINT_LIGHT = 0.08;
 const float PAINT_LIGHT_AFAR = 0.3;
@@ -87,7 +90,8 @@ void fragment() {
 		discard;
 	}
 	float is_lamp = step(0.01, UV2.x);
-	vec3 albedo = mix(texture(albedo_map, UV).rgb, vec3(0.012), is_lamp);
+	vec4 painted = texture(albedo_map, UV);
+	vec3 albedo = mix(painted.rgb, vec3(0.012), is_lamp);
 	// Its lamps do not shine with the light of the room: they would look lit.
 	vec3 orm = mix(texture(orm_map, UV).rgb, vec3(1.0, 0.7, 0.0), is_lamp);
 	float metallic = orm.b;
@@ -102,35 +106,38 @@ void fragment() {
 	float heart = mix(0.13 + 0.05 * sin(TIME * 1.6) * liveliness, 0.45 + 0.5 * charge, smoothstep(0.0, 0.06, charge));
 	heart = mix(heart, 1.05 + 0.07 * sin(TIME * 7.0) * liveliness, running) + 0.7 * gulp;
 	vec3 light = rim_color * mix(0.04, 0.35, afar) * rim * rim * rim;
-	if (is_lamp > 0.5) {
-		float order = UV2.y;
-		if (order < GAUGE) {
-			float lit = 1.0 - smoothstep(charge - 0.004, charge + 0.004, order);
-			// The next one to be filled is waiting.
-			float next = (1.0 - lit) * (1.0 - smoothstep(charge + 0.05, charge + 0.09, order)) * step(0.01, charge) * (1.0 - running);
-			float wave = fract(order * 0.8 - TIME * 0.45);
-			float flow = mix(1.0 + 0.5 * gulp, 0.86 + 0.5 * wave * wave * liveliness, running);
-			light += mix(empty_color * (ASLEEP + 0.16 * next), color * flow, lit) * UV2.x;
-		} else if (order < LINES) {
-			// Rings of light that go inwards.
-			float deep = order - HEART;
-			float wave = fract(deep * 0.75 - TIME * mix(0.35, 0.8, running));
-			float chase = mix(1.0, 0.45 + 0.9 * wave * wave, liveliness * step(0.01, charge));
-			light += color * UV2.x * heart * mix(chase, 1.25, smoothstep(0.8, 0.95, deep));
-		} else {
-			float which = floor(order - (order < SCREENS ? LINES : SCREENS));
-			float power = mix(BROKEN, RESTORED, clamp(restored - which, 0.0, 1.0));
-			power = max(power, running * (order < SCREENS ? 1.15 : 1.0));
-			if (order < SCREENS) {
-				light += run_color * UV2.x * power;
-			} else {
-				vec2 at = vec2((0.28 - 0.28 * which - place.x) / 0.1075, (place.y - 0.605) / 0.081);
-				float soft = max(fwidth(at.y), 0.03);
-				vec3 shown = mix(run_color, vec3(0.75, 0.95, 1.0), 0.25) * screen(int(which), at, soft) * 1.5 + run_color * 0.16;
-				light += shown * UV2.x * power;
-			}
-		}
+	float order = UV2.y;
+	bool is_screen = order > SCREENS;
+	// Of the lamp, or of the one whose light falls here: its textures know how much.
+	vec3 shines;
+	if (order < GAUGE) {
+		float lit = 1.0 - smoothstep(charge - 0.004, charge + 0.004, order);
+		// The next one to be filled is waiting.
+		float next = (1.0 - lit) * (1.0 - smoothstep(charge + 0.05, charge + 0.09, order)) * step(0.01, charge) * (1.0 - running);
+		float wave = fract(order * 0.8 - TIME * 0.45);
+		float flow = mix(1.0 + 0.5 * gulp, 0.86 + 0.5 * wave * wave * liveliness, running);
+		shines = mix(empty_color * (ASLEEP + 0.16 * next), color * flow, lit);
+	} else if (order < LINES) {
+		// Rings of light that go inwards.
+		float deep = order - HEART;
+		float wave = fract(deep * 0.75 - TIME * mix(0.35, 0.8, running));
+		float chase = mix(1.0, 0.45 + 0.9 * wave * wave, liveliness * step(0.01, charge));
+		shines = color * heart * mix(chase, 1.25, smoothstep(0.8, 0.95, deep));
 	} else {
+		float which = floor(order - (is_screen ? SCREENS : LINES));
+		float power = mix(BROKEN, RESTORED, clamp(restored - which, 0.0, 1.0));
+		shines = run_color * max(power, running * (is_screen ? 1.0 : 1.15));
+		if (is_screen && is_lamp > 0.5) {
+			vec2 at = vec2((0.28 - 0.28 * which - place.x) / 0.1075, (place.y - 0.605) / 0.081);
+			float soft = max(fwidth(at.y), 0.03);
+			vec3 shown = mix(run_color, vec3(0.75, 0.95, 1.0), 0.25) * screen(int(which), at, soft) * 1.5 + run_color * 0.16;
+			shines = shown * max(power, running);
+		}
+	}
+	if (is_lamp > 0.5) {
+		light += shines * UV2.x;
+	} else {
+		light += shines * (albedo + 0.03) * painted.a * painted.a * SPILL;
 		// What burns in its throat lights what is around it.
 		float near = max(1.0 - distance(place, PIVOT + AXIS * BOTTOM) / 0.78, 0.0);
 		light += color * (albedo + 0.02) * near * near * 3.6 * heart;

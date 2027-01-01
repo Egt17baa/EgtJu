@@ -8,6 +8,8 @@ enum Mode { MENU, ENDLESS, CAMPAIGN }
 const BOT_ARG: String = "--bot"
 ## With --bot: it goes on with the saved story, if there is one, instead of the endless mode.
 const STORY_ARG: String = "--story"
+## Development aid: the endless mode happens only there, by its id in EndlessDirector.PLACES.
+const PLACE_ARG: String = "--place="
 ## Development aid: uses the touch controls on a computer.
 const TOUCH_ARG: String = "--touch"
 const SHOT_ARG: String = "--shot="
@@ -22,6 +24,7 @@ var station_path: String = StationData.PATH
 var companion_path: String = CompanionMemory.PATH
 var uses_touch: bool = OS.has_feature("mobile") or OS.get_cmdline_user_args().has(TOUCH_ARG)
 var bot_plays_story: bool = OS.get_cmdline_user_args().has(STORY_ARG)
+var bot_place: StringName = _place_of(OS.get_cmdline_user_args())
 var mode: Mode = Mode.MENU
 var campaign: CampaignDirector = CampaignDirector.new()
 var endless: EndlessDirector = EndlessDirector.new()
@@ -30,6 +33,7 @@ var companion: Companion = Companion.new()
 var menu: MainMenu = MainMenu.new()
 var stage: MenuStage = MenuStage.new()
 var meter: Meter = Meter.new()
+var breaks: BreakKeeper = BreakKeeper.new()
 var gravity: GravityKeeper = GravityKeeper.new()
 var senses: PlaceSenses = PlaceSenses.new()
 ## The loading screen is gone.
@@ -74,6 +78,7 @@ func _ready() -> void:
 	_world.add_child(senses)
 	_add_companion()
 	_add_meter()
+	_add_breaks()
 	_ui.add_child(menu)
 	stage.name = "Stage"
 	stage.player = _player
@@ -315,6 +320,8 @@ func _add_endless() -> void:
 	endless.menu.story = campaign.model.story
 	endless.data = campaign.data
 	endless.answers_alone = _input_source is BotInput
+	if not bot_place.is_empty():
+		endless.places = EndlessDirector.PLACES.filter(func(one: Dictionary) -> bool: return one["id"] == bot_place)
 	endless.station.memory.path = station_path
 	endless.station.memory.load_file()
 	_assist.station = endless.station
@@ -347,6 +354,15 @@ func _add_meter() -> void:
 	meter.tell_mode = func() -> String: return {Mode.MENU: "menu", Mode.ENDLESS: "endless", Mode.CAMPAIGN: "story"}[mode]
 	_ui.add_child(meter)
 	_ui.move_child(meter, _hud.get_index() + 1)
+
+
+func _add_breaks() -> void:
+	breaks.session = _session
+	breaks.campaign = campaign
+	breaks.endless = endless
+	breaks.hud = _hud
+	breaks.is_in_game = func() -> bool: return mode != Mode.MENU
+	add_child(breaks)
 
 
 ## They only listen, but not all is for show: the slow motion of Vfx, through
@@ -382,6 +398,12 @@ func _add_spectacle() -> void:
 	heard.session = _session
 	heard.audio = audio
 	_world.add_child(heard)
+	var friend: CompanionSounds = CompanionSounds.new()
+	friend.name = "CompanionSounds"
+	friend.companion = companion
+	friend.session = _session
+	friend.audio = audio
+	_world.add_child(friend)
 
 
 func _on_close_requested() -> void:
@@ -454,6 +476,13 @@ func _handle_shot_args(args: PackedStringArray) -> void:
 	# For tools/smoke_test.sh.
 	print("Screenshot of %s" % (_session.arena.get_script() as Script).get_global_name())
 	AppExit.quit(get_tree(), 0 if error == OK else 1)
+
+
+func _place_of(args: PackedStringArray) -> StringName:
+	for arg: String in args:
+		if arg.begins_with(PLACE_ARG):
+			return arg.trim_prefix(PLACE_ARG)
+	return &""
 
 
 func _shot_path(args: PackedStringArray) -> String:

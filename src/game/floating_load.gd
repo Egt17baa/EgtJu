@@ -45,11 +45,13 @@ func _init(what: Node3D, of_box: AABB, place: Node) -> void:
 ## faces: the yaw that it should have, or NAN.
 func move(wanted: Vector3, up: float, faces: float, delta: float) -> void:
 	_time += delta
+	# With the comfort mode it stays level.
+	var is_calm: bool = Settings.data.comfort
 	velocity = velocity.move_toward(wanted * Vector3(1, 0, 1), ACCELERATION * delta)
-	height = move_toward(height, up + _over + BOB * sin(_time * 1.7), CLIMB * delta)
+	height = move_toward(height, up + _over + (0.0 if is_calm else BOB * sin(_time * 1.7)), CLIMB * delta)
 	if is_finite(faces):
 		_yaw += wrapf(faces - _yaw, -PI / 2.0, PI / 2.0) * (1.0 - exp(-TURN_RATE * delta))
-	var side: Vector3 = velocity.cross(Vector3.UP) * SWAY
+	var side: Vector3 = velocity.cross(Vector3.UP) * (0.0 if is_calm else SWAY)
 	var turned: Basis = Basis(Vector3.UP, _yaw)
 	if side.length() > 0.001:
 		turned = Basis(side.normalized(), -side.length()) * turned

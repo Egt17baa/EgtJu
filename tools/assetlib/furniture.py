@@ -1,4 +1,5 @@
-"""What is seen from very near in more than one place: the seats of the ships, and the loudspeaker that travels in one."""
+"""What is seen from very near in more than one place: the seats of the ships. The loudspeaker that travels in one is
+tools/blender/things/loads.py."""
 import numpy as np
 
 from .gltf import Part, translation
@@ -6,13 +7,11 @@ from .outlines import faces, lathe, slab, tube
 from .pieces import placed
 from .ships import NEON, RUBBER, tipped
 
-SHELL, CLOTH, CASE, GRILLE, METAL = "seat_shell", "seat_cloth", "speaker_case", "speaker_grille", "plain_steel"
+SHELL, CLOTH, METAL = "seat_shell", "seat_cloth", "plain_steel"
 #: Plain colors, for the layouts that use them: the plates of a hull are too large for this, and these are all drawn at once.
 OWN = {SHELL: ("paint_white", dict(color=(0.13, 0.17, 0.25), roughness=0.42)),
        CLOTH: ("paint_white", dict(color=(0.80, 0.40, 0.09), roughness=0.88)),
-       CASE: ("paint_white", dict(color=(0.80, 0.83, 0.87), roughness=0.46)),
-       METAL: ("paint_white", dict(color=(0.55, 0.59, 0.65), metallic=0.6, roughness=0.36)),
-       GRILLE: ("paint_white", dict(color=(0.07, 0.085, 0.12), roughness=0.7))}
+       METAL: ("paint_white", dict(color=(0.55, 0.59, 0.65), metallic=0.6, roughness=0.36))}
 
 
 def cushion(material, low, high, radius, steps=1):
@@ -67,19 +66,3 @@ def seat():
         back += slab(METAL, (x - 0.032, 0.18, -0.076), (x + 0.032, 0.245, -0.055), 2.0, 0.008)
     back += cushion(SHELL, (-0.17, 0.87, 0.04), (0.17, 1.08, 0.14), 0.045) + cushion(CLOTH, (-0.15, 0.89, -0.05), (0.15, 1.06, 0.09), 0.05)
     return parts + placed(back, translation(0, 0.26, 0.20) @ tipped(12, 0))
-
-
-def speaker():
-    """A loudspeaker of the wall, half a metre high, that looks at -Z. Its back is at z = 0, and it stands on y = 0."""
-    parts = cushion(CASE, (-0.26, 0.0, -0.31), (0.26, 0.56, 0.0), 0.045, 2) + cushion(GRILLE, (-0.21, 0.05, -0.328), (0.21, 0.51, -0.26), 0.02)
-    for y, radius in ((0.21, 0.135), (0.43, 0.055)):
-        cone = [(radius * 1.12, -0.06), (radius * 1.12, 0.0), (radius, 0.0), (radius * 0.86, -0.006), (radius * 0.35, -0.045), (0.01, -0.03)]
-        parts += placed([lathe(METAL, cone, 18, 2.0)], translation(0, y, -0.365) @ np.diag([-1.0, 1.0, -1.0, 1.0]))
-    parts += cushion(CLOTH, (-0.20, 0.545, -0.25), (0.20, 0.595, -0.06), 0.02)
-    parts += slab(NEON, (0.10, 0.42, -0.342), (0.17, 0.44, -0.31), 1.0)
-    for x in (-0.225, 0.225):
-        for y in (0.04, 0.52):
-            parts += placed([lathe(METAL, [(0.014, 0.0), (0.014, 0.008), (0.001, 0.010)], 8, 2.0)], translation(x, y, -0.309) @ np.diag([-1.0, 1.0, -1.0, 1.0]))
-    # What is left of its cable.
-    parts.append(tube(RUBBER, [(0.0, 0.3, 0.0), (0.03, 0.27, 0.09), (0.10, 0.12, 0.12), (0.13, 0.02, 0.06)], 0.018, 6))
-    return parts

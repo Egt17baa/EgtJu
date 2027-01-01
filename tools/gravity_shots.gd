@@ -22,6 +22,7 @@ func _ready() -> void:
 	Settings.path = "user://gravity_shots_%d.cfg" % OS.get_process_id()
 	Settings.data = SettingsData.new()
 	Settings.data.hands_asked = true
+	Settings.data.notice_read = true
 	Settings.data.quality = SettingsData.Quality[(_args.get("--quality", "high") as String).to_upper()]
 	Settings.apply()
 	EndlessDirector.starts_anywhere = false

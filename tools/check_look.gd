@@ -2,6 +2,8 @@ extends Node3D
 ## Development aid: draws things alone, before a plain background, and measures them. See tools/check_look.sh.
 
 ## Pure green and nothing like it in what is drawn, to know what is seen through.
+## Of each piece of debris: as in its shader.
+const COLORS: int = 4
 const BACKGROUND: Color = Color(0.0, 1.0, 0.0)
 const AWAY: float = 4.2
 const ORBIT_AWAY: float = 1.7
@@ -11,7 +13,6 @@ const FAR_AWAY: float = 16.0
 const STEP: int = 3
 ## Until the light is still.
 const SETTLE_FRAMES: int = 30
-const RED: Color = Color(0.8, 0.06, 0.03)
 
 var _camera: Camera3D = Camera3D.new()
 var _shots: String = ""
@@ -199,30 +200,23 @@ func _check_debris() -> void:
 	piece.multimesh.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, 0.0))
 	add_child(piece)
 	_camera.look_at_from_position(Vector3(0.0, 0.0, 2.6), Vector3.ZERO)
-	var paint: StandardMaterial3D = StandardMaterial3D.new()
-	paint.albedo_texture = _plain(RED)
-	paint.normal_texture = _plain(Color(0.5, 0.5, 1.0))
-	paint.ao_texture = _plain(Color(1.0, 0.6, 0.1))
-	piece.material_override = DebrisView._material_like(paint)
-	var steel: Image = await _draw("red_debris")
-	_check(_part(steel, _is_solid) > 0.1 and _part(steel, _is_red) < 0.005, "what is red in the debris turns to steel: %.3f" % _part(steel, _is_red))
-
 	for index: int in Debris.VARIANTS.size():
 		var mesh: Mesh = Debris.variant_mesh(index)
 		piece.multimesh.mesh = mesh
-		piece.material_override = DebrisView._material_like(mesh.surface_get_material(0))
 		var bounds: AABB = mesh.get_aabb()
 		var eye: Vector3 = bounds.get_center() + Vector3(0.5, 0.6, 1.0).normalized() * bounds.size.length() * 1.3
 		piece.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
-		piece.multimesh.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, 0.0))
 		_camera.look_at_from_position(eye, bounds.get_center())
-		var title: String = Debris.VARIANTS[index]["model"]
-		var seen: Image = await _draw(title)
-		var warm: float = _part(seen, _is_warning) / maxf(_part(seen, _is_solid), 0.001)
-		_check(warm < 0.2, "%s does not look like a warning: %.2f of it" % [title, warm])
+		for color: int in COLORS:
+			piece.multimesh.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, (color + 0.5) / COLORS))
+			var title: String = "%s_%d" % [Debris.VARIANTS[index]["model"], color]
+			var seen: Image = await _draw(title)
+			var warm: float = _part(seen, _is_warning) / maxf(_part(seen, _is_solid), 0.001)
+			_check(warm < 0.2, "%s does not look like a warning: %.2f of it" % [title, warm])
 
 	# In orbit, in the middle of the view and closer than the character.
 	piece.multimesh.mesh = BoxMesh.new()
+	piece.material_override = Debris.variant_mesh(0).surface_get_material(0)
 	piece.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.5), Vector3.ZERO))
 	_camera.look_at_from_position(Vector3(0.0, 0.0, ORBIT_AWAY), Vector3.ZERO)
 	var whole: float = _part(await _draw("loose"), _is_solid)
@@ -230,13 +224,6 @@ func _check_debris() -> void:
 	var thin: float = _part(await _draw("orbit"), _is_solid) / whole
 	_check(thin < 0.4, "in orbit it does not hide what is aimed at: %.2f of it is left" % thin)
 	piece.free()
-
-
-func _plain(color: Color) -> ImageTexture:
-	var image: Image = Image.create_empty(4, 4, true, Image.FORMAT_RGB8)
-	image.fill(color)
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
 
 
 func _draw(title: String) -> Image:

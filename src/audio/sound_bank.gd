@@ -23,7 +23,11 @@ const BAKED: Array[StringName] = [&"press", &"focus", &"absorb", &"pad_echo", &"
 		&"barrels", &"vent", &"fountain", &"mach_hum", &"mach_fan", &"mach_pipe", &"mach_field", &"mach_rail", &"mach_knock",
 		&"mach_relay", &"mach_cable", &"servo_turn", &"servo_stop", &"step_tile", &"step_plate", &"step_grate", &"step_stone",
 		&"step_dust", &"gen_feed", &"gen_loop", &"gen_start", &"gen_stop", &"gen_arc", &"gen_pulse", &"gen_repair", &"gen_drop", &"bed_air",
-		&"swell_air", &"warn_air", &"march", &"rush", &"heart", &"glass"]
+		&"swell_air", &"warn_air", &"march", &"rush", &"heart", &"glass",
+		&"nexo_hello_1", &"nexo_hello_2", &"nexo_hello_3", &"nexo_ask_1", &"nexo_ask_2", &"nexo_ask_3", &"nexo_near_1", &"nexo_near_2",
+		&"nexo_near_3", &"nexo_far_1", &"nexo_far_2", &"nexo_proud_1", &"nexo_proud_2", &"nexo_proud_3", &"nexo_happy_1", &"nexo_happy_2",
+		&"nexo_happy_3", &"nexo_scared_1", &"nexo_scared_2", &"nexo_scared_3", &"nexo_sleepy_1", &"nexo_sleepy_2", &"nexo_sad_1", &"nexo_sad_2",
+		&"nexo_fins"]
 
 static var _bank: Dictionary[StringName, AudioStream] = {}
 ## The files that are still being loaded.
