@@ -80,8 +80,13 @@ func test_what_is_towed_has_its_way_free() -> void:
 	for load_node: Node3D in [container, engine] as Array[Node3D]:
 		check(load_node.position.y == 0.0, "%s has its origin on the floor" % load_node.name)
 		check(load_node.find_children("*", "CollisionObject3D", true, false).is_empty(), "and no body of its own")
-		var seen: MeshInstance3D = load_node.find_children("*", "MeshInstance3D", false, false)[0]
-		var box: AABB = seen.transform * seen.get_aabb()
+		# The engine is on a stand, that is apart.
+		var box: AABB = AABB()
+		for seen: MeshInstance3D in load_node.find_children("*", "MeshInstance3D", false, false) as Array[Node]:
+			if seen.name != &"ContactShadow":
+				box = box.merge(seen.transform * seen.get_aabb()) if box.has_volume() else seen.transform * seen.get_aabb()
+		var room: Vector3 = Hangar.LOADS[&"engine" if load_node == engine else &"container"][2]
+		check(box.size.x < room.x + 0.06 and box.size.y < room.y + 0.06 and box.size.z < room.z + 0.06, "%s fits its body: %s" % [load_node.name, box.size])
 		check(Vector2(box.get_center().x, box.get_center().z).length() < 0.3 and absf(box.position.y) < 0.05, "%s is over it: %s" % [load_node.name, box])
 	check(_hits(engine.position), "what is still is solid")
 	engine.position += Vector3(-3.0, 0.0, 0.0)
