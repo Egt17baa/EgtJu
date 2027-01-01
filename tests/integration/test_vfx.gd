@@ -436,6 +436,32 @@ func test_what_comes_soon_after_a_light_is_dim() -> void:
 	_teardown()
 
 
+## Nor with the great ones, which do not wait for the last light: they make room, or they are dim too.
+func test_a_great_burst_is_one_of_the_three() -> void:
+	await _setup()
+	for plan: Array in [[0, 22, 44, -51], [0, -5, 26, 47], [0, 21, 42, 62, -70], [0, 21, -40, 61]] as Array[Array]:
+		_vfx.lights.stop()
+		await _frames(70)
+		var whole: Array[int] = []
+		for frame: int in 80:
+			for at: int in plan:
+				if absi(at) != frame:
+					continue
+				_light_power()
+				(_vfx.get("_flash") as ColorRect).hide()
+				if at < 0:
+					_vfx._burst(Vector3(0, 1, -8), 1.0, 9.0, Color.WHITE, Color.WHITE, VfxDirector.FLASH_SMALL)
+				else:
+					_vfx._light(Vector3(0, 1, -8), Color.WHITE, 9.0, 8.0, 0.5)
+				if _light_power() > 5.0 or (_vfx.get("_flash") as ColorRect).visible:
+					whole.append(frame)
+			await _frames(1)
+		for i: int in whole.size():
+			check(whole.filter(func(at: int) -> bool: return at >= whole[i] and at < whole[i] + 60).size() <= 3, "%s: whole at %s" % [plan, whole])
+		check(whole.size() >= 3, "%s: and no fewer than that: %s" % [plan, whole])
+	_teardown()
+
+
 ## Each swing makes the edges of all that is seen flicker.
 func test_the_shake_is_slow() -> void:
 	await _setup()

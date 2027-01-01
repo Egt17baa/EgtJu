@@ -138,6 +138,8 @@ func set_quality(quality: SettingsData.Quality) -> void:
 
 
 func _process(delta: float) -> void:
+	if Settings.data.comfort:
+		delta *= HangarCrew.CALM_PACE
 	_time += delta
 	_high = move_toward(_high, _strength, delta * 0.9)
 	_clock += delta * (1.0 + 2.5 * _high)

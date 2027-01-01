@@ -173,6 +173,11 @@ func is_active() -> bool:
 	return is_physics_processing()
 
 
+## If something falls around the player.
+func is_striking() -> bool:
+	return is_active() and _step["strikes"] > 0.0
+
+
 ## The one that nothing disturbs, and that waits for each word.
 func _is_calm() -> bool:
 	return _step["ending"] == &"close"

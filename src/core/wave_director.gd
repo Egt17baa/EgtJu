@@ -186,6 +186,12 @@ func break_left() -> float:
 	return BREAK_SECONDS - _break_time if cleared == wave else 0.0
 
 
+## The break that there is now lasts at least so long from here on.
+func give_time(seconds: float) -> void:
+	if cleared == wave:
+		_break_time = minf(_break_time, BREAK_SECONDS - seconds)
+
+
 ## The same one, or another one that the place takes and that is not the one before.
 func _suited(wanted: StringName) -> StringName:
 	if wanted == &"":

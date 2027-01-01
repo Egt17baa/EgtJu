@@ -245,9 +245,9 @@ func note(text: String) -> void:
 	_note = text
 
 
-## If a banner is on the screen.
-func is_announcing() -> bool:
-	return _banner_time > 0.0
+## If a banner is on the screen: that one, or any.
+func is_announcing(text: String = "") -> bool:
+	return _banner_time > 0.0 and (text.is_empty() or _banner.text == text)
 
 
 ## With the health of the boss on top. null when there is none.

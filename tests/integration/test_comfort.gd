@@ -249,6 +249,7 @@ func test_the_reminder_waits_for_a_calm_moment() -> void:
 	var keeper: BreakKeeper = _main.get("breaks")
 	keeper.clock = func() -> float: return _now
 	_session.set_physics_process(false)
+	_session.director.cleared = _session.director.wave
 	Settings.data.break_minutes = 15
 	keeper.timer.played = 15.0 * 60.0
 	var enemy: Enemy = _session.spawn_enemy(&"drone", Vector3(0, 3, 0))
@@ -267,9 +268,91 @@ func test_the_reminder_waits_for_a_calm_moment() -> void:
 	_teardown()
 
 
+## In the story: on a walk, and not while they carry something, run, fly or are struck.
+func test_the_reminder_never_comes_in_the_middle_of_something() -> void:
+	await _setup()
+	_main.set_physics_process(false)
+	_session.set_physics_process(false)
+	_session.clear_enemies()
+	var keeper: BreakKeeper = _main.get("breaks")
+	var campaign: CampaignDirector = _main.get("campaign")
+	_session.director.cleared = _session.director.wave
+	_hud.announce("")
+	check(keeper.is_calm(), "nothing happens")
+	_player.is_carried = true
+	check(not keeper.is_calm(), "nobody reads in the air")
+	_player.is_carried = false
+	_session.is_endless = false
+	campaign.set("_is_active", true)
+	for type: StringName in campaign.errands:
+		campaign.errands[type].set_physics_process(true)
+		check_eq(keeper.is_calm(), type == &"walk", type)
+		campaign.errands[type].set_physics_process(false)
+	for strikes: float in [0.0, 1.6] as Array[float]:
+		campaign.marks.set("_step", {"strikes": strikes})
+		campaign.marks.set_physics_process(true)
+		check_eq(keeper.is_calm(), strikes == 0.0, "a strike every %.1f s" % strikes)
+		campaign.marks.set_physics_process(false)
+	campaign.set("_is_active", false)
+	_session.is_endless = true
+	_teardown()
+
+
+## Between two waves there are three seconds: the next one waits until it has been read.
+func test_the_reminder_is_read_whole_between_two_waves() -> void:
+	await _setup()
+	_session.is_harmless = true
+	var keeper: BreakKeeper = _main.get("breaks")
+	var endless: EndlessDirector = _main.get("endless")
+	endless.answers_alone = true
+	Settings.data.break_minutes = 15
+	var seen: Dictionary[int, int] = {}
+	keeper.timer.played = 16.0 * 60.0
+	for tick: int in 4000:
+		await tree.physics_frame
+		await tree.process_frame
+		var wave: int = _session.director.wave
+		if _hud.visible and _hud.is_announcing() and (_hud.get("_banner") as Label).text == BreakKeeper.TEXT:
+			check(_session.enemies.is_empty(), "not over a fight")
+			seen[wave] = seen.get(wave, 0) + 1
+		if tick % 20 == 0:
+			for enemy: Enemy in _session.enemies.duplicate() as Array[Enemy]:
+				enemy.hit(999.0, enemy.global_position)
+		if wave == 5:
+			break
+	check_eq(_session.director.wave, 5, "it goes on")
+	check_eq(seen.size(), 1, "once: %s" % seen)
+	check(seen.values().max() > 350, "for as long as it takes: %s" % seen)
+	_teardown()
+
+
+## Something else came instead of it: it was not read.
+func test_the_reminder_comes_back_if_it_was_cut_short() -> void:
+	await _setup()
+	var keeper: BreakKeeper = _main.get("breaks")
+	_session.set_physics_process(false)
+	_session.clear_enemies()
+	_session.director.cleared = _session.director.wave
+	Settings.data.break_minutes = 15
+	keeper.timer.played = 16.0 * 60.0
+	for i: int in 300:
+		if (_hud.get("_banner") as Label).text == BreakKeeper.TEXT:
+			break
+		_hud.announce("")
+		await tree.process_frame
+	await _frames(60)
+	check((_hud.get("_banner") as Label).text == BreakKeeper.TEXT, "it is there")
+	_hud.announce("endless.spare_health", "", 0.5)
+	await _frames(20)
+	check(keeper.timer.is_due(15), "it is still to be said")
+	check(await _is_reminded(), "again")
+	check(not keeper.timer.is_due(15), "and now it has been")
+	_teardown()
+
+
 ## In the next moments, without anything else to read.
 func _is_reminded() -> bool:
-	for i: int in 200:
+	for i: int in 400:
 		if (_hud.get("_banner") as Label).text != BreakKeeper.TEXT:
 			_hud.announce("")
 		await tree.process_frame
