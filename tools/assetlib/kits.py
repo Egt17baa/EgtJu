@@ -24,7 +24,7 @@ def surfaces(textures):
         surface = Surface(name)
         for kind in ("albedo", "orm", "normal"):
             setattr(surface, kind, Path(textures) / ("%s_%s.png" % (name, kind)))
-        surface.metallic, surface.faded, surface.used, surface.mirror = 1.0, 0.0, 0.25, 0.7
+        surface.metallic, surface.faded, surface.used, surface.mirror = 1.0, 0.0, 0.1, 0.7
         result[name] = surface
     for name, glow, energy, power in LAMPS:
         lamp = Surface(name)

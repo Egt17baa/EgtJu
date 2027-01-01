@@ -48,7 +48,7 @@ def _chest(m, x, y, z, coat, lid, ribs, band=None):
     m.add(cube(h - 0.22, h, y * 0.76, y, d - 0.22, d, 0.03), "slate")
     for a in ribs:
         m.add(cube(h - 0.06, h - 0.01, 0.1, y * 0.72, a - 0.05, a + 0.05, 0.015), lid)
-    m.fine(lambda: cube(0, h - 0.3, y - 0.03, y + 0.01, 0, d - 0.3, 0.03), coat)
+    m.fine(lambda: cube(0, h - 0.3, y * 0.5, y + 0.005, 0, d - 0.3, 0.03), coat)
     if band:
         m.add(cube(h - 0.055, h - 0.03, y * 0.3, y * 0.5, 0, d - 0.35, 0), band)
     m.part("latch", twin=True, copies=BACK, share=1.3)
@@ -60,14 +60,14 @@ def _chest(m, x, y, z, coat, lid, ribs, band=None):
 def crate(_only=()):
     """1.67 x 1.07 x 2.91."""
     m = Piece()
-    _chest(m, 1.665, 1.068, 2.912, "white", "navy", (0.0, 0.5, 1.0), "azure")
+    _chest(m, 1.665, 1.068, 2.912, "pearl", "navy", (0.0, 0.5, 1.0), "azure")
     return m
 
 
 def box(_only=()):
     """1.20 x 0.92 x 2.49."""
     m = Piece()
-    _chest(m, 1.202, 0.917, 2.487, "azure", "white", (0.0, 0.45, 0.9))
+    _chest(m, 1.202, 0.917, 2.487, "azure", "pearl", (0.0, 0.45, 0.9))
     return m
 
 
