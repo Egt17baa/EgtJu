@@ -1,5 +1,5 @@
 Sounds and characters made for Vórtice, by its own code: tools/bake_audio.gd writes the sounds from the formulas in
-tools/synth; tools/blender models VEGA-7 and its glove, and bakes their textures, with scripts of its own that Blender runs;
+tools/synth; tools/blender models VEGA-7, its glove and Nexo, and bakes their textures, with scripts of its own that Blender runs;
 and tools/build_characters.py models, from the formulas in tools/assetlib, the sentinel, the drone, the hunter, the sniper,
 the escort, the Demoledor, the Guardian and the generator.
 And in ui, the letters of the title, drawn for Vórtice.

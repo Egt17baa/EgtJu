@@ -168,7 +168,7 @@ def unwrap(shapes, shares, size):
     options = xatlas.ChartOptions()
     options.max_cost, options.max_iterations = 5.0, 3
     options.normal_deviation_weight, options.roundness_weight, options.straightness_weight = 1.2, 0.02, 3.0
-    low, high, best = size / 20.0, size / 2.0, None
+    low, high, best = size / 20.0, size * 4.0, None
     for _ in range(9):
         pack = xatlas.PackOptions()
         pack.resolution, pack.padding, pack.bilinear = size, max(size // 512, 2), True
