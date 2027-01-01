@@ -29,7 +29,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assetlib import (audio, bake, beach, cargo_deck, dock, fetch, finish, gltf, ground, hangar, mesh, outside, paint, play, plaza, reactor,  # noqa: E402
-                      scans, surfaces, village, wear, yard)
+                      surfaces, village, wear, yard)
 from assetlib.pieces import BACKING, FLOOR, NEON, THING, loose  # noqa: E402
 
 TPS_URL = "https://github.com/godotengine/tps-demo"
@@ -44,7 +44,7 @@ They are not as the authors published them. For Vórtice, tools/import_assets.py
 in another way, simplified, cut and merged them, changed some colors and finishes, reduced the textures, left out the
 animations that are not used and computed a new light for the rooms, which is in their vertices and in
 floor_light.png, floor_flow.png and surroundings.hdr. Of the red robot, the enemies that walk use its joints and how they
-move. What moves the player, in the folder characters, is the joints and the hands that tools/build_characters.py took out
+move. What moves the player, in the folder characters, is the joints and the hands that tools/blender/player_skin.gd took out
 of the robot of the player. No code of the demo is included.
 
 audio/menu_music.ogg is menu/menu_intro_music.ogg as it was published. The other .ogg files are parts of it (menu_*)
@@ -69,11 +69,11 @@ OWN_OUT = ROOT / "assets/vortice"
 DOWNLOADED = "24 December 2026"
 HAVEN_SOURCE = """Models and textures of Poly Haven, dedicated to the public domain under CC0 1.0
 (https://creativecommons.org/publicdomain/zero/1.0/). See https://polyhaven.com/license
-From https://polyhaven.com, the glTF files with textures of 1K, on {date}.
+From https://polyhaven.com, the glTF files with textures of 1K, on 27 December 2026.
 
-They are not as the authors published them. For Vórtice, tools/import_assets.py picked and joined some pieces,
-left them with fewer triangles, erased their labels, numbers and marks, changed their colors and put their
-textures together in seven of 1024.
+They are for the ground of the rock, and are not as the authors published them: tools/import_assets.py left the two textures, regolith
+and crag, gray and without their large stains, to be colored by the game, and the stones with fewer triangles and with crag instead
+of their own textures.
 
 What was taken. The SHA-256 is that of the list of the files, sorted by name, each with its SHA-256, as
 sha256sum writes it.
@@ -89,11 +89,6 @@ chips of paint and drips, one in each channel, and their relief.
 What was taken, with the SHA-256 of each zip:
 
 """
-GROUND_SOURCE = """
-For the ground of the rock, on 27 December 2026. Its two textures are regolith and crag, in the folder textures: gray and without
-their large stains, to be colored by the game. The stones have fewer triangles and wear crag instead of their own textures.
-
-"""
 CC0 = """CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
 
 The person who associated a work with this deed has dedicated the work to the public domain by waiving all of his
@@ -105,18 +100,6 @@ The full text is at https://creativecommons.org/publicdomain/zero/1.0/legalcode
 """
 #: SHA-256 of what was downloaded, by its name at the source.
 SUMS = {
-    "metal_toolbox": "e87a2425164ee2dfc2c0df117f168a711dca22f2a6fe54f7b914a6b887820b89",
-    "vintage_spacecraft_instrument": "71957eba4f6fcd1382f666b8af27f77a2f4b991ed1288ebc9d0ace14c61a6df1",
-    "industrial_pastic_container": "a7e0941a28125dc123f96d56813b642179f00497ceefd988f34fce42f01e7acf",
-    "Barrel_01": "684b643da406f2022374bcfd9059829cdb19c935eb831a4132ff0f12d49ed332",
-    "Barrel_02": "8eb27813c2f1d79a71ee9b1daa77d5e64086c8177601d58d1586e7d3d507745a",
-    "barrel_03": "0355ba8103a391828a381e857dc231e729419aae604008e3e2ce05c8f3621065",
-    "small_lpg_tank": "116c5e67f78a41d16d5877bebcb011e7d6b6bc5ae558fdbb4b0c2e1719c7c516",
-    "utility_box_01": "40d1222351b96d0b58452ab26d72d87a17e055db30fa0a30862e323f93c3468f",
-    "utility_box_02": "febf90489384c7d3a4f449aebf7ec1bf9b508a6849aa5984dad6a14c2a20945d",
-    "portable_generator": "2f5655cd78d6d501469922a41f159a9db9cdafdb5f903a4a0f03c81059a76b57",
-    "modular_airduct_circular_01": "44a35bc83524e4d9c4c7b470d05469e40d8ac849d818ba62660f03e5e3efe7cc",
-    "modular_industrial_pipes_01": "b8f0e8adb216623f7c6b2c1f6ee6ea24ff48c34b7a46613802b84a3c22965164",
     "Fingerprints002": "7fe5718d9cf635479e3220aed0bcedc2c1cbd71a40f20ae0c206b24d8b081497",
     "PaintedMetal001": "3e766388832357cdb472102368ef4a237c7ce38a540eec7eb415869c7825d0db",
     "PaintedMetal002": "9ab8bf4f8b9246e075804f582ad2da9d6a10188f78e749bd0d078e1c17e39154",
@@ -142,11 +125,6 @@ PLAYER_ANIMATIONS = ("Idle-cycle", "Idlecombat-cycle", "running_nogun-cycle", "r
 ROBOT_ANIMATIONS = ("Idle-cycle", "Idle-Eyes", "Walk-cycle", "TurnLeft-cycle", "TurnRight-cycle", "Damage_heavy",
                     "Damage_take1", "Damage_take2", "Cannon_Fire_Recoil", "Cannon-D", "Cannon-L", "Cannon-N",
                     "Cannon-R", "Cannon-U")
-#: What can be lifted and is a piece of a robot: the name in props.glb, and the file and the node of the
-#: demo. The rest of the debris comes from tools/assetlib/scans.py.
-PROPS = {"robot_plate": ("enemies/red_robot/parts/part_shield.glb", "EvilRoboShield")}
-#: Triangles left in it, and in its other version, "_far", for what is far from the camera.
-PROP_TRIANGLES, FAR_TRIANGLES = 260, 110
 PALETTE_SIZE = 32
 
 
@@ -515,49 +493,11 @@ def save_panorama(folder, layout, parts, plain, tracer, look_up, state=(), suffi
     log("surroundings")
 
 
-def build_props(library):
-    library.all["EvilRobo"] = robot_surface(library.tps)
-    models, wanted = {}, {}
-    for name, (path, node) in PROPS.items():
-        models[name] = models[f"{name}_far"] = loose(gltf.Source(library.tps / path), (node,))
-        wanted[name], wanted[f"{name}_far"] = PROP_TRIANGLES, FAR_TRIANGLES
-    save_loose("props", models, library, wanted)
-
-
-def build_debris(downloads):
-    """Real things, scanned or modelled after them, by the artists of Poly Haven."""
-    sources, sums = scans.read(downloads / "polyhaven", SUMS)
-    writer, names = gltf.Writer(), set()
-    for name, parts in scans.models(sources, log).items():
-        writer.add_mesh(name, [(part, None) for part in parts])
-        names |= {part.material for part in parts}
-    materials = {}
-    for (name, kind), pixels in scans.atlases(downloads / "polyhaven", sources).items():
-        path = HAVEN_OUT / "textures" / f"{name}_{kind}.jpg"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(pixels).save(path, quality=92, subsampling=0, optimize=True)
-        surfaces.texture_import(path, compressed=True, normal=kind == "normal", limit=scans.ATLAS)
-    for name in sorted(names):
-        surface = surfaces.Surface(name)
-        surface.metallic = 1.0
-        target = HAVEN_OUT / "materials" / f"{name}.tres"
-        files = {kind: res(HAVEN_OUT / "textures" / f"{name}_{kind}.jpg") for kind in scans.KINDS}
-        surfaces.save_standard_material(surface, files, target)
-        materials[name] = res(target)
-    path = HAVEN_OUT / "debris.glb"
-    writer.save(path)
-    surfaces.model_import(path, materials, lods=False)
-    log(f"debris: {path.stat().st_size / 1e6:.1f} MB")
-    save_haven_source()
-
-
 def save_haven_source():
     def rows(titles, authors):
         return "\n".join(f"- {titles[name]}, by {authors[name]}\n  https://polyhaven.com/a/{name}\n  SHA-256: {SUMS[name]}" for name in titles) + "\n"
 
-    scanned = {name: scans.SOURCES[name]["author"] for name in scans.SOURCES if "/" not in name}
-    (HAVEN_OUT / "SOURCE.txt").write_text(HAVEN_SOURCE.format(date=DOWNLOADED) + rows({name: scans.TITLES[name] for name in scanned}, scanned)
-                                          + GROUND_SOURCE + rows(ground.TITLES, ground.AUTHORS))
+    (HAVEN_OUT / "SOURCE.txt").write_text(HAVEN_SOURCE + rows(ground.TITLES, ground.AUTHORS))
     (HAVEN_OUT / "LICENSE").write_text(CC0)
 
 
@@ -664,15 +604,15 @@ def main():
     parser.add_argument("--tps", type=Path)
     parser.add_argument("--megakit", type=Path, help="the folder with Textures and glTF")
     parser.add_argument("--downloads", type=Path, help="a folder for what comes from polyhaven.com and ambientcg.com")
-    parser.add_argument("--only", choices=("props", "characters", "finish", "audio", "debris", "wear", *LEVELS))
+    parser.add_argument("--only", choices=("characters", "finish", "audio", "wear", *LEVELS))
     parser.add_argument("--draft", action="store_true")
     options = parser.parse_args()
-    for name, build in (("debris", build_debris), ("wear", build_wear)):
+    for name, build in (("wear", build_wear),):
         if options.only in (None, name):
             if options.downloads is None:
                 parser.error("--downloads is needed")
             build(options.downloads)
-    if options.only in ("debris", "wear"):
+    if options.only == "wear":
         return
     if options.only == "finish":
         if options.tps is None:

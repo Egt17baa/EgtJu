@@ -7,8 +7,6 @@ const MAX_FILE: int = 50_000_000
 const MAX_ASSETS: int = 260_000_000
 ## The two large machines have the largest ones.
 const MAX_TEXTURE: int = 1536
-## What holds the textures of many things.
-const MAX_ATLAS: int = 2048
 
 var _level: Reactor
 
@@ -209,7 +207,7 @@ func _check_files(dir: String) -> int:
 		if file.get_extension() in ["png", "jpg", "hdr"]:
 			var texture: Texture2D = load(path)
 			check(texture != null and maxi(texture.get_width(), texture.get_height())
-					<= (MAX_ATLAS if file.begins_with("debris_") else MAX_TEXTURE),
+					<= MAX_TEXTURE,
 					"%s is too big or cannot be loaded" % path)
 	for subdir: String in DirAccess.get_directories_at(dir):
 		total += _check_files(dir.path_join(subdir))

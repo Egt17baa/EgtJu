@@ -55,6 +55,8 @@ const WAY_NAME: String = "endless.way"
 const DOOR_RADIUS: float = 1.8
 const DOOR_SECONDS: float = 1.0
 const DOOR_DISTANCE: float = 12.0
+## What is around that light. It is not solid.
+const DOOR_RING: Mesh = preload("res://assets/vortice/props/door.res")
 const DOOR_NAME: String = "endless.door"
 const DOOR_ADVICE: String = "endless.door_note"
 const DOOR_NOTE_SECONDS: float = 4.0
@@ -165,6 +167,8 @@ func _ready() -> void:
 	_side_sign = _create_sign()
 	door.add_child(_door_sign)
 	side_door.add_child(_side_sign)
+	for one: GoalMark in [door, side_door] as Array[GoalMark]:
+		one.add_child(create_ring())
 	station.name = "Station"
 	station.session = session
 	station.events = events
@@ -336,6 +340,14 @@ func _on_chosen(id: StringName) -> void:
 	menu.close()
 	session.hold(false)
 	changed.emit()
+
+
+static func create_ring() -> MeshInstance3D:
+	var ring: MeshInstance3D = VfxKit.instance(DOOR_RING, null)
+	ring.name = "Ring"
+	# The light is over the floor.
+	ring.position.y = -StrikeZone.HEIGHT
+	return ring
 
 
 ## By one of the ways in of the place, and never where that says no, if there is anywhere else.

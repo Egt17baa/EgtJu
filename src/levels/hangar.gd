@@ -48,6 +48,19 @@ const SHIP: Vector3 = Vector3(-14.8, 0.0, 12.5)
 const SHIP_TURN: float = -36.0
 const ENGINE_PLACE: Vector3 = Vector3(2.46, 2.02, 3.9)
 const ENGINE_RADIUS: float = 0.8
+## How high its axis is, on its stand.
+const ENGINE_AXIS: float = 1.55
+## What can be moved: see tools/blender/things/loads.py.
+const LOAD_MODELS: Dictionary[StringName, Mesh] = {
+	&"container": preload("res://assets/vortice/props/container.res"),
+	&"engine": preload("res://assets/vortice/props/engine.res"),
+}
+const SPEAKER: Mesh = preload("res://assets/vortice/props/speaker.res")
+## Where it hangs, and its place in the ship, in the space of the ship.
+const SPEAKER_WALL: Vector3 = Vector3(-27.0, 2.75, 11.0)
+const SPEAKER_WALL_TURN: float = -102.0
+const SPEAKER_SEAT: Vector3 = Vector3(0.0, 1.87, -1.26)
+const STAND: Mesh = preload("res://assets/vortice/props/stand.res")
 ## Of its middle, over its own floor.
 const ENGINE_HEIGHT: float = 1.2
 ## Where its canopy turns, and how much.
@@ -294,10 +307,7 @@ func hanging(step: StringName) -> Array[Transform3D]:
 func hanging_view() -> Node3D:
 	var whole: Node3D = Node3D.new()
 	var seen: MeshInstance3D = MeshInstance3D.new()
-	var model: MeshInstance3D = _loads[&"container"].get_child(0) as MeshInstance3D
-	seen.mesh = model.mesh
-	seen.transform = model.transform
-	seen.layers = model.layers
+	seen.mesh = LOAD_MODELS[&"container"]
 	# The ring of its beam says where it would fall.
 	seen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	whole.add_child(seen)
@@ -451,7 +461,8 @@ func _show_acts() -> void:
 	var is_torn: bool = _acts.has(&"engine_torn")
 	_things[&"engine_on"].visible = _acts.has(&"engine_on") or is_torn
 	_things[&"engine_fire"].visible = _acts.has(&"engine_on") and not is_torn
-	_things[&"engine_on"].transform = _torn(_acts.part(&"engine_torn", TORN_SECONDS) * TORN_SECONDS) if is_torn else Transform3D.IDENTITY
+	_things[&"engine_on"].transform = _torn(_acts.part(&"engine_torn", TORN_SECONDS) * TORN_SECONDS) if is_torn \
+			else _ship() * Transform3D(Basis.IDENTITY, ENGINE_PLACE)
 	_make_solid(_torn_solid, _acts.part(&"engine_torn", TORN_SECONDS) >= 1.0)
 	if _are_solids_new:
 		_count_solids()
@@ -462,7 +473,7 @@ func _show_acts() -> void:
 	_things[&"canopy"].transform = hinge * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(CANOPY_OPEN * open)), Vector3.ZERO) * hinge.affine_inverse()
 
 
-## How the engine has moved from its place some seconds after it was torn off: it falls to the floor and rolls across the street.
+## Where the engine is some seconds after it was torn off: it falls to the floor and rolls across the street.
 func _torn(seconds: float) -> Transform3D:
 	var first: Transform3D = _ship() * Transform3D(Basis.IDENTITY, ENGINE_PLACE)
 	var fall: float = minf(seconds / TORN_FALL, 1.0)
@@ -475,7 +486,7 @@ func _torn(seconds: float) -> Transform3D:
 	at.y += absf(sin(gone * TAU * 1.5)) * 0.22 * (1.0 - gone)
 	var turn: float = lerp_angle(deg_to_rad(SHIP_TURN), deg_to_rad(TORN_TURN), smoothstep(0.0, 1.0, fall * 0.3 + rolled * 0.7))
 	var roll: float = -(fall * 1.5 + rolled * TORN_DOWN.distance_to(TORN_TO) / ENGINE_RADIUS)
-	return Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.BACK, roll), at) * first.affine_inverse()
+	return Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.BACK, roll), at)
 
 
 static func _ship() -> Transform3D:
@@ -484,9 +495,16 @@ static func _ship() -> Transform3D:
 
 func _add_story() -> void:
 	_fixed_boxes = _boxes.size()
-	for id: StringName in OF_STORY + OF_ENDLESS + [&"engine_on", &"engine_fire", &"speaker", &"speaker_seat", &"canopy"] as Array[StringName]:
+	for id: StringName in OF_STORY + OF_ENDLESS + [&"engine_fire", &"canopy"] as Array[StringName]:
 		_things[id] = _model.get_node(NodePath(id)) as Node3D
-	(_things[&"engine_on"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var engine: MeshInstance3D = _create_part("engine_on", LOAD_MODELS[&"engine"])
+	add_child(engine)
+	_things[&"engine_on"] = engine
+	for id: StringName in [&"speaker", &"speaker_seat"] as Array[StringName]:
+		_things[id] = _create_part(id, SPEAKER)
+		add_child(_things[id])
+	_things[&"speaker"].transform = _upright(SPEAKER_WALL, SPEAKER_WALL_TURN)
+	_things[&"speaker_seat"].transform = _ship() * Transform3D(Basis.IDENTITY, SPEAKER_SEAT)
 	for id: StringName in LOADS:
 		_add_load(id, LOADS[id][2])
 	_first_ship_solid = _add_loose("FirstShip", COURIER_BOXES)
@@ -500,14 +518,23 @@ func _add_story() -> void:
 	_add_points()
 
 
-## Makes of a thing of the model something that can be taken: its origin is on the floor, under its middle.
+func _create_part(title: String, mesh: Mesh) -> MeshInstance3D:
+	var part: MeshInstance3D = MeshInstance3D.new()
+	part.name = title
+	part.mesh = mesh
+	return part
+
+
+## Something that can be taken: its origin is on the floor, under its middle.
 func _add_load(id: StringName, size: Vector3) -> void:
 	var whole: Node3D = Node3D.new()
 	whole.name = String(id).capitalize()
 	add_child(whole)
-	var seen: MeshInstance3D = _model.get_node(NodePath(id)) as MeshInstance3D
-	seen.reparent(whole, false)
-	seen.transform = _resting(id).affine_inverse()
+	var seen: MeshInstance3D = _create_part(id, LOAD_MODELS[id])
+	whole.add_child(seen)
+	if id == &"engine":
+		seen.position.y = ENGINE_AXIS
+		whole.add_child(_create_part("engine_stand", STAND))
 	whole.add_child(Look.contact_shadow(Vector2(size.x + 0.7, size.z + 0.7)))
 	_loads[id] = whole
 	_load_solids[id] = _add_loose("Solid" + whole.name, [AABB(Vector3(-size.x / 2.0, 0.0, -size.z / 2.0), size)])

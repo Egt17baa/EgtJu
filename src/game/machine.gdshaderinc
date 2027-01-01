@@ -1,4 +1,4 @@
-// What the machines that tools/blender and tools/build_characters.py make have in common. UV2 is for their lights: how
+// What the machines that tools/blender makes have in common. UV2 is for their lights: how
 // bright, and the order of each one, whose meaning depends on the machine. CUSTOM0 is where each vertex was before any bone
 // moved it: what wears or marks the metal goes with it.
 #include "res://src/levels/wear.gdshaderinc"
