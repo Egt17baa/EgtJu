@@ -94,8 +94,9 @@ Motor que ejecuta en el propio dispositivo el modelo de lenguaje opcional. Se in
 Origen y código fuente: <https://github.com/nobodywho-ooo/nobodywho> (versión 14.0.0). La EUPL-1.2 es compatible con la AGPL-3.0.
 
 ## Modelo de lenguaje (Apache-2.0)
-No viene con el juego: se descarga solo si el jugador lo pide en Ajustes.
+No viene con el juego: se descarga solo si el jugador activa la IA.
 - **Gemma 4 E2B**, de Google: <https://ai.google.dev/gemma>. Apache-2.0.
+- **Qwen3 1.7B**, de Alibaba, de relevo si Gemma no funciona en el aparato: <https://github.com/QwenLM/Qwen3>. Apache-2.0.
 
 ## Voces y sonidos
 

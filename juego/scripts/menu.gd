@@ -192,7 +192,7 @@ func abrir(que: String, pestana := "Tu doble vida") -> void:
 		"Ajustes":
 			Ajustes.poner(caja)
 		"Vecinos con IA":
-			_parrafo("Gemma 4 E2B, de Google (licencia Apache 2.0). Mejor con wifi: son 2,6 GB, una sola vez.")
+			_parrafo(Ajustes.que_ia() + " Mejor con wifi.")
 			Ajustes._ia(caja)
 		"Créditos":
 			for c: Array in CREDITOS:

@@ -4,7 +4,7 @@ class_name Vecinos
 ## Con la IA puesta, habla ella; sin ella, frases escritas. En los dos casos funciona sin conexión y no envía nada a ningún sitio.
 
 const TEMAS := ["¿Ha visto algo raro estos días?", "¿Qué piensa del Justiciero?", "¿Cómo va la vida por aquí?", "¿Adónde va cuando quiere desconectar?", "¿Y a usted qué le quita el sueño?", "Nada más. Buen día."]
-const IA := "Que me conteste la IA… (descargar 2,6 GB)"
+const IA := "Que me conteste la IA… (se descarga una vez)"
 const RESPUESTAS := ["Nadie tiene derecho a decidir quién muere.", "A veces la ley llega tarde.", "Si supiera quién es, ¿lo denunciaría?"]
 ## Frases que se locutan. Cada personaje piensa a su manera.
 const HOLA := [["Vecina", "Dígame, agente. Yo desde la ventana lo veo todo."], ["Tendera", "Pase, pase. Hoy no entra ni el frío."], ["Estudiante", "¿He hecho algo? Es broma. Bueno, casi."], ["Conductor", "Rápido, que tengo el coche en doble fila."]]
@@ -76,13 +76,13 @@ static func hablar(n: Npc) -> void:
 		var graba := aqui == Juego.ultimo_barrio and not m.recuerdo.has("graba") and ("testigos" in Juego.pistas or "camaras" in Juego.pistas)
 		if graba:
 			ops.push_front("¿Grabó algo la otra noche?")
-		if Cerebro.hay_motor() and not Cerebro.tiene("completa") and not Cerebro.fallo and Cerebro.descargando == "" and not UI.automatico:
+		if Cerebro.hay_motor() and Cerebro.elegido() == "" and not Cerebro.tiene("completa") and not Cerebro.tiene("ligera") and Cerebro.descargando == "" and not UI.automatico:
 			ops.insert(ops.size() - 1, IA)
 		var q: String = ops[await UI.elegir("Hablar", ops, "Confianza en %s: %s" % [aqui, Juego.animo(aqui)])]
 		if not is_instance_valid(n) or q == TEMAS[-1]:
 			return
 		if q == IA:
-			if await UI.elegir("Vecinos con inteligencia artificial", ["Descargar ahora (2,6 GB, mejor con wifi)", "Ahora no"], "Gemma 4 E2B, de Google, con licencia Apache 2.0. Se descarga una vez y después funciona dentro del aparato, sin conexión: lo que escribas no sale de él." + Ajustes.aviso_memoria("\n")) == 0:
+			if await UI.elegir("Vecinos con inteligencia artificial", ["Descargar ahora (%.1f GB, mejor con wifi)" % (Cerebro.MODELOS[Cerebro.adecuada()].bytes / 1e9), "Ahora no"], Ajustes.que_ia() + " Se descarga una vez y después funciona dentro del aparato, sin conexión: lo que escribas no sale de él.") == 0:
 				Cerebro.descargar_jugando()
 			return
 		m.recuerdo[q] = true
@@ -184,7 +184,7 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 		return true
 	if not lista:
 		UI.callar_vivo()
-		UI.aviso("No se ha podido cargar la IA. Seguirán con sus frases de siempre.", true)
+		UI.aviso("La IA no ha podido cargar. De momento hablan con sus frases de siempre.", true)
 		return false
 	# saluda ella: ni la primera frase está escrita
 	var r: Array = await Cerebro.preguntar("Buenas. ¿Tiene un momento?", func(x: String) -> void: UI.vivo(quien, x))

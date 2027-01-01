@@ -163,7 +163,7 @@ func _ia_rota(n: Ciudad) -> void:
 	_comprobar("la IA ya no se da por lista", not Cerebro.lista() and not Juego.bloqueado)
 	h0 = UI.historial.size()
 	await Vecinos.hablar(v)
-	_comprobar("y no vuelve a intentarlo", UI.historial.slice(h0).all(func(t: String) -> bool: return not t.begins_with("No se ha podido")))
+	_comprobar("y no vuelve a intentarlo", UI.historial.slice(h0).all(func(t: String) -> bool: return not t.begins_with("La IA no ha podido")))
 	# Ajustes, con un archivo en su sitio
 	var puesto := Cerebro.tiene("completa")
 	if not puesto:
@@ -173,7 +173,7 @@ func _ia_rota(n: Ciudad) -> void:
 	add_child(caja)
 	Ajustes._ia_botones(caja)
 	var b := _botones(caja)
-	_comprobar("Ajustes ofrece reintentar o borrar, no descargar", "Volver a intentarlo" in b and b.any(func(t: String) -> bool: return t.begins_with("Borrar")) and not b.any(func(t: String) -> bool: return t.begins_with("Descargar")), b)
+	_comprobar("Ajustes ofrece reintentar, borrar o bajar la otra", "Volver a intentarlo" in b and b.any(func(t: String) -> bool: return t.begins_with("Borrar")) and not b.any(func(t: String) -> bool: return t.begins_with("Descargar Gemma")), b)
 	_pulsar(caja, "Volver a intentarlo")
 	await _f(3)
 	_comprobar("reintentar la reactiva", Cerebro.lista() and "Volver a intentarlo" not in _botones(caja), _botones(caja))

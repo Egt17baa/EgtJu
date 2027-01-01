@@ -59,40 +59,46 @@ static func _ia_botones(caja: VBoxContainer, mensaje := "") -> void:
 		_boton(caja, "Pausar la descarga", func() -> void: Cerebro.pausar())
 		_ia_espera(caja)
 		return
+	var usa := Cerebro.relevo()
+	if mensaje == "":
+		if Cerebro.lista():
+			estado.text = "Activa: %s.%s" % [Cerebro.MODELOS[usa].nombre, "" if usa == Cerebro.elegido() else " La otra no funciona en este aparato."]
+		elif Cerebro.fallo or Cerebro.elegido() != "":
+			estado.text = "La IA descargada no ha podido cargar en este aparato."
+		else:
+			estado.text = que_ia()
+	if Cerebro.fallo or Cerebro.MODELOS.keys().any(func(k: String) -> bool: return Cerebro.tiene(k) and Cerebro.descartada(k)):
+		_boton(caja, "Volver a intentarlo", func() -> void:
+			Cerebro.perdonar()
+			_ia_botones(caja, "Se volverá a cargar la próxima vez que hables con alguien."))
 	for k: String in Cerebro.MODELOS:
 		var m: Dictionary = Cerebro.MODELOS[k]
 		if Cerebro.tiene(k):
-			if Cerebro.elegido() == k:
-				if mensaje == "":
-					estado.text = "%s está descargada, pero no se ha podido cargar: puede faltar memoria o estar dañado el archivo. Los vecinos usan sus frases de siempre." % m.nombre if Cerebro.fallo else "Activa: %s." % m.nombre
-				if Cerebro.fallo:
-					_boton(caja, "Volver a intentarlo", func() -> void:
-						Cerebro.fallo = false
-						_ia_botones(caja, "Se volverá a cargar la próxima vez que hables con alguien."))
-				_boton(caja, "Desactivar", func() -> void:
-					Cerebro.fallo = false
-					Juego.guardar_ajuste("ia", "")
-					Cerebro.descansar()
-					_ia_botones(caja))
-			else:
+			if usa != k:
 				_boton(caja, "Usar " + m.nombre, func() -> void:
+					Cerebro.perdonar()
 					Juego.guardar_ajuste("ia", k)
 					_ia_botones(caja))
 			_boton(caja, "Borrar %s (libera %.1f GB)" % [m.nombre, m.bytes / 1e9], func() -> void:
 				Cerebro.borrar(k)
 				_ia_botones(caja))
 		else:
-			if mensaje == "":
-				estado.text = aviso_memoria()
 			_boton(caja, "Descargar %s, %.1f GB" % [m.nombre, m.bytes / 1e9], func() -> void:
 				Cerebro.descargar(k)
 				_ia_botones(caja))
+	if Cerebro.elegido() != "":
+		_boton(caja, "Desactivar", func() -> void:
+			Juego.guardar_ajuste("ia", "")
+			Cerebro.perdonar()
+			Cerebro.descansar()
+			_ia_botones(caja))
 
 
-## Vacío si al aparato le sobra memoria para la IA.
-static func aviso_memoria(antes := "") -> String:
-	var ram: int = OS.get_memory_info().physical
-	return antes + "Este aparato tiene %.0f GB de memoria. La IA necesita unos 3 libres: puede cerrarse el juego." % (ram / 1e9) if ram > 0 and ram < 7000000000 else ""
+## Qué se va a descargar en este aparato y qué pasa si no va.
+static func que_ia() -> String:
+	if Cerebro.adecuada() == "ligera":
+		return "Qwen3 1.7B, de Alibaba (licencia Apache 2.0, 1,1 GB): la que mejor va en este aparato."
+	return "Gemma 4 E2B, de Google (licencia Apache 2.0, 2,6 GB). Si no funcionara en este aparato, se descargaría sola Qwen3, de Alibaba (Apache 2.0, 1,1 GB)."
 
 
 ## Rehace los botones cuando la descarga se pausa o termina, la haya empezado este panel u otro.

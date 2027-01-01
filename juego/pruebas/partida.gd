@@ -174,6 +174,11 @@ func _caminar(n: Nivel) -> void:
 	var o := n.posicion_objetivo()
 	if o == Vector3.INF:
 		return
+	if n.objetivo is Coche and not (n.objetivo as Coche).ruta.is_empty():      # a un coche en marcha no se le alcanza andando: cortarle el paso
+		j.global_position = o - (n.objetivo as Coche).global_basis.z * 5.0
+		Juego.mover = Vector2.ZERO
+		atasco = 0.0
+		return
 	if n.objetivo is Npc and not (n.objetivo as Npc).muerto:
 		(n.objetivo as Npc).quieto = not (n.objetivo as Npc).huye
 		o -= (n.objetivo as Npc).frente() * 1.2
