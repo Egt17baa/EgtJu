@@ -16,6 +16,17 @@ func test_the_queue_is_empty_before_quitting() -> void:
 		WorkerThreadPool.wait_for_task_completion(task)
 
 
+## Otherwise the fight goes on while it waits, and starts sounds that the engine has no time to let go of.
+func test_the_game_stands_still_while_it_closes() -> void:
+	var one: Node3D = Node3D.new()
+	tree.root.add_child(one)
+	check(one.can_process(), "it was going on")
+	AppExit.settle(tree)
+	check(not one.can_process(), "nothing else happens in it")
+	tree.paused = false
+	one.free()
+
+
 func _work() -> void:
 	_started += 1
 	OS.delay_msec(30)
