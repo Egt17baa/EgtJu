@@ -2,9 +2,9 @@
 """Models the characters that are made for the game and saves them in assets/vortice/characters.
 
     python3 -m pip install numpy embreex pillow scipy xatlas
-    python3 tools/build_characters.py [--only miniboss,guardian,generator] [--draft] [--work DIR]
+    python3 tools/build_characters.py [--only guardian,generator] [--draft] [--work DIR]
 
-They are solids (tools/assetlib/solid.py) that miniboss.py, guardian.py and generator.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
+They are solids (tools/assetlib/solid.py) that guardian.py and generator.py describe. Here they become triangles; tools/build_characters.gd takes away those that are not
 needed; and here again each vertex gets its normal and how much light reaches it, which is what a phone has no time to find
 out. VEGA-7, its glove, the sentinel and the drone are made with Blender: see tools/blender. Of the enemies all of that, and their small detail, go to textures instead: see skins.py. --draft is faster, and rougher."""
 import argparse
@@ -20,23 +20,22 @@ from embreex import mesh_construction, rtcore_scene
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assetlib import generator, guardian, machine, miniboss, skins  # noqa: E402
+from assetlib import generator, guardian, machine, skins  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Of each side of the textures of a machine that has them.
 SKIN_SIZE = 1024
 #: The same, of those that need less, and of those that are far larger: of these, what they are made of and their relief are
 #: enough at the usual one.
-SKIN_SIZES = {"miniboss": 1536, "guardian": 1536}
+SKIN_SIZES = {"guardian": 1536}
 MATERIALS = "res://assets/vortice/characters/"
 #: What builds each one, the skeleton that moves it, its material and whether it has a mesh for its shadow.
 MACHINES = {
-    "miniboss": (miniboss.build, "sentinel", "miniboss.tres", True),
     "guardian": (guardian.build, "guardian", "guardian.tres", True),
     "generator": (generator.build, "", "generator.tres", True),
 }
 #: Those whose pieces, when they break, are their own metal with their own textures: how many triangles they all have.
-SKINNED_PIECES = {"miniboss": 24000, "guardian": 6000}
+SKINNED_PIECES = {"guardian": 6000}
 #: Those that keep all of them: what they are is in their relief.
 WHOLE_PIECES = {"miniboss": ("shield_l", "shield_r")}
 

@@ -163,8 +163,12 @@ func _aim_camera(who: StringName) -> void:
 	if is_instance_valid(_boss):
 		front = _boss.global_rotation.y + PI
 	var way: Vector3 = Vector3.BACK.rotated(Vector3.UP, front + deg_to_rad(-(_picture["around"] as float)))
+	var place: Vector3 = _place
+	if who == &"miniboss" and is_instance_valid(_boss):
+		# Wherever it is: it may be falling still, or held up.
+		place = _boss.global_position + Vector3.DOWN * Miniboss.CENTER * Miniboss.SIZE
 	_camera.fov = FACE_FOV
-	_camera.look_at_from_position(_place + way * away + Vector3.UP * high * 0.42, _place + Vector3.UP * high * 0.46)
+	_camera.look_at_from_position(place + way * away + Vector3.UP * high * 0.42, place + Vector3.UP * high * 0.46)
 	_camera.make_current()
 
 

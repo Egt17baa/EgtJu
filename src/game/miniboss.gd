@@ -6,7 +6,7 @@ extends Walker
 ## which scrap in orbit stops. Each time it comes back it does one thing more.
 ## Once it has no plates left it covers its weak point with its arms, and does one attack
 ## right after the other. Then it has to let them down for a while: that is the moment.
-## Its body is a demolition machine that tools/assetlib/miniboss.py models, moved by the
+## Its body is a demolition machine that tools/blender/things/miniboss.py models, moved by the
 ## skeleton of the others. Its plates, the weights of its rams and the flaps of its motor
 ## are in the same mesh, and miniboss.gdshader moves them or takes them away.
 
