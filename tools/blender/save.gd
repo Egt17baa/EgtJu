@@ -97,20 +97,29 @@ func _add_item(library: MeshLibrary, title: String, mesh: ArrayMesh) -> void:
 	print("%s: %d triangles, %d points, %s" % [title, mesh.surface_get_array_index_len(0) / 3.0, mesh.surface_get_array_len(0), mesh.get_aabb()])
 
 
-## Those triangles, without the points that they do not need.
+## Those triangles, without the points that they do not need. By hand: a SurfaceTool loses what is in CUSTOM0.
 func _plain(arrays: Array, indices: PackedInt32Array, material: Material, flags: int) -> ArrayMesh:
+	var places: Dictionary[int, int] = {}
+	var order: PackedInt32Array = []
+	for index: int in indices:
+		order.append(places.get_or_add(index, places.size()) as int)
+	var count: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var kept: Array = []
+	kept.resize(Mesh.ARRAY_MAX)
+	for kind: int in Mesh.ARRAY_INDEX:
+		if arrays[kind] == null:
+			continue
+		@warning_ignore("integer_division")
+		var each: int = len(arrays[kind]) / count
+		# Another one of its type, as long as it has to be.
+		var some: Variant = arrays[kind].slice(0, places.size() * each)
+		for from: int in places:
+			for k: int in each:
+				some[places[from] * each + k] = arrays[kind][from * each + k]
+		kept[kind] = some
+	kept[Mesh.ARRAY_INDEX] = order
 	var mesh: ArrayMesh = ArrayMesh.new()
-	var kept: Array = arrays.duplicate()
-	kept[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, kept, [], {}, flags)
-	if indices.size() < (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size():
-		var tool: SurfaceTool = SurfaceTool.new()
-		tool.create_from(mesh, 0)
-		if flags != 0:
-			tool.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_HALF)
-		tool.deindex()
-		tool.index()
-		mesh = tool.commit(null, flags)
 	mesh.surface_set_material(0, material)
 	return mesh
 

@@ -364,8 +364,7 @@ func test_the_orbit_is_told_what_to_keep_clear() -> void:
 	for expected: int in [2, DebrisView.MAX_TARGETS] as Array[int]:
 		amount[0] = enemies.size() if expected > 2 else expected
 		await _frames(2)
-		for source: Material in materials:
-			var material: ShaderMaterial = materials[source]
+		for material: ShaderMaterial in materials:
 			check_near((material.get_shader_parameter(&"focus") as Vector3).distance_to(vortex.global_position), 0.0, 0.05, "the player")
 			check_eq(material.get_shader_parameter(&"target_count") as int, expected, "the enemies")
 			var spots: PackedVector4Array = material.get_shader_parameter(&"targets")
@@ -528,7 +527,7 @@ func test_every_model_of_debris_fits_its_kind() -> void:
 
 
 ## How easy it is to hit with a piece is how large its body is seen, from any side. When the models change, each
-## kind has to stay as it was, or the game would be another: see MODELS in tools/assetlib/scans.py.
+## kind has to stay as it was, or the game would be another: see Debris.VARIANTS.
 func test_the_bodies_of_debris_are_as_large_as_ever() -> void:
 	var sums: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 	var counts: Array[int] = [0, 0, 0, 0, 0]
@@ -586,10 +585,44 @@ func test_no_model_of_debris_is_heavy() -> void:
 		check(near.get_faces().size() / 3 <= most, "%s: %d triangles" % [title, near.get_faces().size() / 3])
 		check(far.get_faces().size() <= near.get_faces().size(), "%s: no more of them from afar" % title)
 		check_eq(near.get_surface_count() + far.get_surface_count(), 2, "%s: one draw call each" % title)
+		var body: Vector3 = (Debris.VARIANTS[index]["size"] as Vector3) - near.get_aabb().size
+		check(body.abs()[body.abs().max_axis_index()] < 0.02, "%s: it fills its body, %s" % [title, body])
 		check((near.get_aabb().size - far.get_aabb().size).abs()[(near.get_aabb().size - far.get_aabb().size).abs().max_axis_index()] < 0.12,
 				"%s: the same size from afar" % title)
 		materials[near.surface_get_material(0)] = true
-	check(materials.size() <= 8, "%d materials: seven small atlases, which cost less video memory than two large, and the robot" % materials.size())
+	check_eq(materials.size(), 2, "the textures of all of them are in two sets")
+
+
+## What is loose, as a lid, is not on all of them. Without it, a piece is still as large as its body.
+func test_the_debris_can_lose_what_is_loose() -> void:
+	var with_some: int = 0
+	for index: int in Debris.VARIANTS.size():
+		for is_far: bool in [false, true] as Array[bool]:
+			var arrays: Array = Debris.variant_mesh(index, is_far).surface_get_arrays(0)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var places: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM0]
+			var kept: AABB = AABB(points[0], Vector3.ZERO)
+			var loose: int = 0
+			for i: int in points.size():
+				if places.decode_half(i * 8 + 6) > 0.5:
+					loose += 1
+				else:
+					kept = kept.expand(points[i])
+			with_some += int(loose > 0 and not is_far)
+			var lost: Vector3 = (Debris.VARIANTS[index]["size"] as Vector3) - kept.size
+			check(lost[lost.max_axis_index()] < (0.08 if is_far else 0.05), "%s, far %s: without what is loose it lacks %s" % [Debris.VARIANTS[index]["model"], is_far, lost])
+	check(with_some >= 8, "%d of them have something loose" % with_some)
+
+
+## Not all alike: each one has its own look, and those of the same model that lie together are told apart by it.
+func test_each_piece_of_debris_has_its_own_look() -> void:
+	var looks: Dictionary[float, bool] = {}
+	for i: int in 12:
+		var piece: Debris = Debris.create(Debris.Kind.CRATE, 0)
+		check(piece.look >= 0.0 and piece.look <= 1.0, "%.2f" % piece.look)
+		looks[piece.look] = true
+		piece.free()
+	check(looks.size() > 6, "%d looks" % looks.size())
 
 
 func test_all_the_debris_is_drawn_and_costs_little() -> void:

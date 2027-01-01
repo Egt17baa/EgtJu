@@ -31,9 +31,12 @@ The other Python needs numpy, scipy, pillow, embreex and xatlas. Godot has to be
      that is for both, ask `is_fine()` before cutting what is under half a centimetre.
    - `m.lamp(solid, glow, order)` is a light: it is not baked, it is geometry with its own brightness and order in `UV2`.
 2. Look at it with `look.py OUT.png NAME --only part --view back --at 0,1.4,0,0.8` until it is right. This is the fast loop.
+   Several small models can be in one file, a function for each: `scrap.toolbox` is `toolbox()` in `things/scrap.py`.
+   `look.py OUT.png scrap.toolbox,scrap.tote --apart 1.5` puts them side by side.
 3. Add it to `sets.py`. Things that are seen together can share one set of textures.
 4. Its material (`.tres`) and shader: copy `vega.tres` and `src/game/vega.gdshader`. `albedo_map` has in its alpha how much light
    of its own lamps falls there; `orm_map` is shade, roughness and metal; `normal_map` is as Godot wants it.
+   A coat with `tint` takes its color from the shader: then the alpha is how much of it, and only then. See `debris.gdshader`.
 5. `build.py NAME --size 1024 --samples 8`, then the turntable, then the game. The last one, with neither option.
 
 ## Times
@@ -56,6 +59,8 @@ large it is in the textures: `--from low`.
 - Triangles are set by `error`, how far the game's surface can be from the model: 0.9 mm for what the camera sees large, 1.5 mm
   usually, 2 or 3 mm for joints and what is half hidden. `build.py` prints what each part costs: look at it before baking.
 - One mesh, one surface, one material: one draw. The shadow is another mesh, `SHADOW_DETAIL` of the triangles.
+- What is drawn with a MultiMesh has no levels of detail: `item` saves it in a `MeshLibrary` with its name, and `far` one more, with
+  that part of its triangles, to be drawn from afar. `limbs: "box"` gives its shader the place of each point in its box, for dents.
 - One set of textures for each set: 1K for the robot, enemies and rooms, 512 for scrap. `test_reactor.gd` sets the most: 1536 a side
   (`MAX_TEXTURE`) and 229 MB for all of `assets/` (`MAX_ASSETS`), of which 1.5 MB are left. From the player's camera 2K looks the same. `share` gives a part
   more or less of them. `half` keeps a texture at half its size: shade, roughness and metal rarely need more.

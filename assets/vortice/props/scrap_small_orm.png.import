@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://br8xmbbo36m1k"
-path.s3tc="res://.godot/imported/debris_b2_orm.jpg-b20f767b2c9961b5ee2145748aebf937.s3tc.ctex"
-path.etc2="res://.godot/imported/debris_b2_orm.jpg-b20f767b2c9961b5ee2145748aebf937.etc2.ctex"
+uid="uid://cjo0ot3k4bi0e"
+path.s3tc="res://.godot/imported/scrap_small_orm.png-6a576d7d54dc8a928dbccab7ef41a1c7.s3tc.ctex"
+path.etc2="res://.godot/imported/scrap_small_orm.png-6a576d7d54dc8a928dbccab7ef41a1c7.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/polyhaven/textures/debris_b2_orm.jpg"
-dest_files=["res://.godot/imported/debris_b2_orm.jpg-b20f767b2c9961b5ee2145748aebf937.s3tc.ctex", "res://.godot/imported/debris_b2_orm.jpg-b20f767b2c9961b5ee2145748aebf937.etc2.ctex"]
+source_file="res://assets/vortice/props/scrap_small_orm.png"
+dest_files=["res://.godot/imported/scrap_small_orm.png-6a576d7d54dc8a928dbccab7ef41a1c7.s3tc.ctex", "res://.godot/imported/scrap_small_orm.png-6a576d7d54dc8a928dbccab7ef41a1c7.etc2.ctex"]
 
 [params]
 
@@ -41,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=1024
+process/size_limit=2048
 detect_3d/compress_to=0

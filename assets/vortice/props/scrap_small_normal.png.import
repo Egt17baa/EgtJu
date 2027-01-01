@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eayuakdg0yll"
-path.s3tc="res://.godot/imported/debris_a1_albedo.jpg-0e0bde615867f06b10a3b051e2f2ae90.s3tc.ctex"
-path.etc2="res://.godot/imported/debris_a1_albedo.jpg-0e0bde615867f06b10a3b051e2f2ae90.etc2.ctex"
+uid="uid://cav0owntfk2ru"
+path.s3tc="res://.godot/imported/scrap_small_normal.png-53b518b9dafccdc14d035d3347a33e94.s3tc.ctex"
+path.etc2="res://.godot/imported/scrap_small_normal.png-53b518b9dafccdc14d035d3347a33e94.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/polyhaven/textures/debris_a1_albedo.jpg"
-dest_files=["res://.godot/imported/debris_a1_albedo.jpg-0e0bde615867f06b10a3b051e2f2ae90.s3tc.ctex", "res://.godot/imported/debris_a1_albedo.jpg-0e0bde615867f06b10a3b051e2f2ae90.etc2.ctex"]
+source_file="res://assets/vortice/props/scrap_small_normal.png"
+dest_files=["res://.godot/imported/scrap_small_normal.png-53b518b9dafccdc14d035d3347a33e94.s3tc.ctex", "res://.godot/imported/scrap_small_normal.png-53b518b9dafccdc14d035d3347a33e94.etc2.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=2
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -41,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=1024
+process/size_limit=2048
 detect_3d/compress_to=0

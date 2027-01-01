@@ -8,18 +8,17 @@ extends Node3D
 ## for a shot of the story. --acts=ID,ID (or only --acts=) shows the place as the story has it once those have happened;
 ## --act=ID begins one.
 
-const PROPS: PackedScene = preload("res://assets/polyhaven/debris.glb")
 ## In the reactor room. In the other levels, the player is at the start.
 const PLAYER_AT: Vector3 = Vector3(0.0, 0.0, 17.0)
 ## Where the enemy shot is, from the player.
 const SHOT_OFFSET: Vector3 = Vector3(3.6, 1.6, -4.4)
 const FOV: float = 72.0
 
-## Name in debris.glb, place and turn in degrees.
+## Name in Debris.VARIANTS, place and turn in degrees.
 const LOOSE: Array[Array] = [
 	["switchgear", Vector3(-4.2, 0.0, 8.6), 25.0], ["cabinet", Vector3(3.6, 0.0, 10.4), -20.0],
 	["drum_blue", Vector3(-2.6, 0.0, 8.2), 0.0], ["drum_white", Vector3(5.6, 0.0, 9.0), 60.0],
-	["generator", Vector3(6.4, 0.0, 13.6), 40.0], ["gas_bottle", Vector3(-6.2, 0.0, 12.6), 0.0],
+	["motor", Vector3(6.4, 0.0, 13.6), 40.0], ["gas_bottle", Vector3(-6.2, 0.0, 12.6), 0.0],
 	["drum_steel", Vector3(-6.7, 0.0, 12.2), 0.0], ["tote", Vector3(2.2, 0.0, 13.4), 15.0],
 	["switchgear", Vector3(-9.0, 0.0, 14.2), 80.0], ["drum_steel", Vector3(9.4, 0.0, 9.8), -50.0],
 	["drum_blue", Vector3(-3.4, 0.0, 13.2), -30.0], ["instrument", Vector3(4.6, 0.0, 15.4), 70.0],
@@ -159,16 +158,15 @@ func _add_cast(is_reactor: bool) -> void:
 					robots.append(marker.position)
 			for at: Vector3 in robots:
 				_add_enemy(&"walker", at)
-	var library: Node = PROPS.instantiate()
 	for i: int in LOOSE.size() if is_reactor else _level.debris_spawns.size():
 		var entry: Array = LOOSE[i % LOOSE.size()]
-		var piece: MeshInstance3D = (library.get_node(entry[0] as String) as MeshInstance3D).duplicate()
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.mesh = Debris.variant_mesh(Debris.VARIANTS.find_custom(func(one: Dictionary) -> bool: return one["model"] == entry[0]))
 		add_child(piece)
 		piece.position = entry[1] if is_reactor else _level.debris_spawns[i].position
 		piece.rotation.y = deg_to_rad(entry[2] as float)
 		var size: Vector3 = piece.get_aabb().size
 		piece.add_child(Look.contact_shadow(Vector2(size.x, size.z) * 1.5))
-	library.free()
 	_add_enemy_shot()
 
 

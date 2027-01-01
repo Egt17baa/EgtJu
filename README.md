@@ -198,7 +198,7 @@ Los shaders y muchos de los sonidos se generan con código de este repositorio. 
 - **Personaje, robots, objetos, reactor, animaciones y otros sonidos:** «[Third Person Shooter Demo](https://github.com/godotengine/tps-demo)» de Godot Engine, de Juan Linietsky y Fernando Miguel Calabró, con licencia [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). Muchos de sus materiales los cedió [GameTextures.com](https://gametextures.com).
 - **Música:** Christian Fernando Perucchi, de la misma demostración y con la misma licencia.
 - **Paredes, suelos y puertas:** [Modular SciFi MegaKit](https://quaternius.com/packs/modularscifimegakit.html), de Quaternius, con licencia CC0 1.0.
-- **Bidones, armarios, tuberías y demás objetos:** modelos de [Poly Haven](https://polyhaven.com), con licencia CC0 1.0.
+- **Rocas y su suelo:** modelos de [Poly Haven](https://polyhaven.com), con licencia CC0 1.0.
 - **Arañazos, suciedad y desgaste:** superficies de [ambientCG](https://ambientcg.com), de Lennart Demes, con licencia CC0 1.0.
 - **Voces:** hechas con IA de [ElevenLabs](https://elevenlabs.io), con un plan de pago. No están bajo la AGPL, sino bajo los [términos de ese servicio](https://elevenlabs.io/terms-of-use): si compartes una versión tuya, léelos o quita `assets/voices` y `data/voice_lengths.json`.
 - **Letra:** [Chakra Petch](https://github.com/google/fonts/tree/main/ofl/chakrapetch), de Cadson Demak, con licencia [SIL Open Font License 1.1](https://openfontlicense.org).
