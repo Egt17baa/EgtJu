@@ -1,5 +1,5 @@
 extends TestCase
-## Who lives in the plaza: what they do, what a fight makes of them, and that they are never in the way.
+## What moves in the plaza: what it does, what a fight makes of it, and that it is never in the way.
 
 const TICK: float = 1.0 / 60.0
 
@@ -42,31 +42,26 @@ func test_they_water_and_are_never_where_one_walks() -> void:
 	_plaza.free()
 
 
-func test_the_doves_fly_from_a_fight_and_come_back() -> void:
+## The bees are the first living beings of the game, and the sentinels lower their weapons before anything alive.
+func test_nothing_but_machines_cloth_and_water_moves() -> void:
 	await _setup()
-	var life: PlazaLife = _plaza.creatures
-	_run(life, 1.0)
-	check_eq(_flying(life), 0, "at rest")
-	_plaza.feel(Level.Feeling.WAVE, Vector3.ZERO, 1.0)
-	_run(life, 2.0)
-	check_eq(_flying(life), PlazaLife.DOVES, "a wave begins, and all of them fly")
-	_plaza.be_alarmed(true)
-	_run(life, 8.0)
-	check_eq(_flying(life), PlazaLife.DOVES, "while it lasts")
-	check(life.doves.all(func(one: PlazaLife.Dove) -> bool: return one.at.y > 6.0), "high over the fight")
-	_plaza.be_alarmed(false)
-	_run(life, 40.0)
-	check_eq(_flying(life), 0, "and then they come down")
+	var found: Array = _plaza.creatures.find_children("*", "MultiMeshInstance3D", true, false).map(func(one: Node) -> String: return one.name)
+	found.sort()
+	check_eq(found, ["Body", "Clothes", "Gardeners", "Rain", "Water"], "whoever adds something alive breaks the story")
 	_plaza.free()
 
 
-func test_a_blow_scares_only_the_near_ones() -> void:
+func test_a_blow_moves_the_clothes_but_not_in_the_comfort_mode() -> void:
 	await _setup()
 	var life: PlazaLife = _plaza.creatures
-	_plaza.feel(Level.Feeling.BLOW, Vector3(-5.0, 0.0, -13.0), 1.0)
-	_run(life, 1.0)
-	var count: int = _flying(life)
-	check(count > 2 and count < PlazaLife.DOVES, "%d of %d" % [count, PlazaLife.DOVES])
+	var clothes: ShaderMaterial = (life.get_node(^"Clothes") as MultiMeshInstance3D).material_override as ShaderMaterial
+	var was: bool = Settings.data.comfort
+	for is_calm: bool in [true, false] as Array[bool]:
+		Settings.data.comfort = is_calm
+		_plaza.feel(Level.Feeling.BLOW, Vector3.ZERO, 1.0)
+		_run(life, 0.1)
+		check_eq((clothes.get_shader_parameter(&"wind") as float) > 1.0, not is_calm, "comfort: %s" % is_calm)
+	Settings.data.comfort = was
 	_plaza.free()
 
 
@@ -118,10 +113,6 @@ func test_low_goes_without_them() -> void:
 	_plaza.apply_quality(SettingsData.Quality.HIGH)
 	check_eq(robots.visible_instance_count, PlazaLife.GARDENERS.size(), "high has them all")
 	_plaza.free()
-
-
-func _flying(life: PlazaLife) -> int:
-	return life.doves.filter(func(one: PlazaLife.Dove) -> bool: return one.is_flying).size()
 
 
 func _run(life: PlazaLife, seconds: float) -> void:

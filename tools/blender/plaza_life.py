@@ -1,4 +1,4 @@
-"""What lives in the plaza: the robots that look after its garden, its doves, the balloon that waters it, the clothes that dry and the
+"""What moves in the plaza: the robots that look after its garden, the balloon that waters it, the clothes that dry and the
 water of its fountain.
 
 Run with Blender's Python (pip install bpy==5.3.1), from the root of the repository:
@@ -32,7 +32,7 @@ ROSE = (0.78, 0.12, 0.26, 1.0)
 MINT = (0.20, 1.0, 0.70, 0.0)
 WARM = (1.0, 0.72, 0.36, 0.0)
 #: u of each part. The same in the shader.
-STILL, HIDES, WING, CLOTH, ARM = 0.0, 0.25, 0.5, 0.75, 1.0
+STILL, HIDES, CLOTH, ARM = 0.0, 0.25, 0.75, 1.0
 
 
 class Alive(Thing):
@@ -106,27 +106,6 @@ def gardener():
     g.bar(TEAL, (0, 0.55, 0.49), (0, 0.70, 0.66), 0.014, 5)
     g.bar(STEEL, (0, 0.69, 0.65), (0, 0.72, 0.69), 0.032, 7)
     return g
-
-
-def dove():
-    """0.34 from its beak to its tail. Its wings are open; v is how far a point of them is from the body."""
-    d = Alive("dove")
-    body = (0.80, 0.80, 0.78, 1.0)
-    d.turned([(0.0, -0.13), (0.035, -0.10), (0.055, -0.02), (0.05, 0.05), (0.028, 0.10), (0.0, 0.12)], body, 8, axis="z", squash=(0.9, 1.0))
-    d.turned([(0.0, 0.085), (0.03, 0.095), (0.034, 0.125), (0.02, 0.15), (0.0, 0.16)], body, 8, (0, 0.035, 0), axis="z")
-    d.leaf((0.85, 0.35, 0.10, 1.0), (0, 0.035, 0.15), (0, -0.15, 1), (1, 0, 0), 0.035, 0.016)
-    for x in (-1, 1):
-        d.box(DARK, (x * 0.027 - 0.004, 0.045, 0.125), (x * 0.027 + 0.004, 0.055, 0.135), 0.0)
-    for x in (-0.35, 0.0, 0.35):
-        d.leaf((0.60, 0.64, 0.68, 1.0), (0, 0.0, -0.10), (x, 0.05, -1), (1, 0, 0.2), 0.13, 0.05)
-    d.part = WING
-    for side in (-1, 1):
-        rows = [[(side * x, 0.02 + y, z0), (side * x, 0.02 + y, z1)] for x, y, z0, z1 in ((0.03, 0.0, -0.06, 0.055), (0.12, 0.012, -0.075, 0.06), (0.21, 0.010, -0.085, 0.03), (0.30, 0.0, -0.075, -0.045))]
-        far = [0.0, 0.33, 0.68, 1.0]
-        inks = [body, (0.72, 0.74, 0.76, 1.0), (0.50, 0.54, 0.60, 1.0)]
-        for order in (1, -1):
-            d.skin([row[::order] for row in rows], inks, False, far)
-    return d
 
 
 def balloon():
@@ -214,7 +193,7 @@ def water():
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for make in (gardener, dove, balloon, clothes, water):
+    for make in (gardener, balloon, clothes, water):
         thing = make()
         made = thing.save()
         print(made.name, sum(len(p.vertices) - 2 for p in made.data.polygons), "triangles")

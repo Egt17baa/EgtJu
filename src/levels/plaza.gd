@@ -190,8 +190,8 @@ func be_alarmed(is_on: bool) -> void:
 	creatures.is_alarmed = is_on
 
 
-func feel(what: Feeling, at: Vector3, strength: float) -> void:
-	creatures.feel(what, at, strength)
+func feel(what: Feeling, _at: Vector3, strength: float) -> void:
+	creatures.feel(what, strength)
 
 
 ## The hour, from 0, the sunset, to 1, the morning: the screens, the light of everything and the lamps.

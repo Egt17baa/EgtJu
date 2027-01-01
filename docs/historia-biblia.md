@@ -236,7 +236,7 @@ La otra vez VEGA-7 pidió que lo borraran para no elegir. Esta vez elige, y lueg
 25. **¿...le guardan el paso al final, si los ha destrozado?** Regla 10. Es el protocolo, y además le tienen aprecio.
 26. **¿...no sabía ECO que se había ido por voluntad propia?** Supo en el muelle que la firma era de verdad, y quiso creer que lo habían obligado.
 27. **¿...puede hablar ECO con la jaula ya abierta?** Por los altavoces, mientras Horizonte aguante. Después, por el guante.
-28. **¿...queda alguien más en la estación?** Gente, no. Quedan los centinelas, el Guardián, las abejas de la Plaza y Nexo, que nadie había encendido.
+28. **¿...queda alguien más en la estación?** Gente, no. Quedan los centinelas, el Guardián, las abejas de la Plaza y Nexo, que nadie había encendido. Los cuatro tiestos con ruedas y el globo que riegan su jardín son máquinas de regar: ni hablan ni cuentan como alguien.
 29. **¿...le dijo nadie a ECO dónde estaba VEGA-7?** Por miedo a lo que haría con la jaula al saber que se había ido queriendo. Los centinelas y el Guardián sí lo sabían, pero ECO no los alcanza (regla 6), y ellos no le hablan. En la Azotea tampoco pudo oír nada: no hay aire, y hablaron por cable.
 30. **¿...lo encontró entonces?** Buscó cable a cable. El muelle era lo único que no le respondía.
 31. **¿...cuenta ECO el motivo desde el principio?** Le da vergüenza, y un reactor que asusta a cuarenta personas no convence a nadie de seguirlo. Dice la mitad, «un ruido», y en `confession` dice la otra.
