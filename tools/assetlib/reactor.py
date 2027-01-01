@@ -265,11 +265,12 @@ def eyes():
 
 
 def left_out(part):
-    """The coils and the flanges of the machines, that have their tanks behind, the hoops of the tanks, and the ribs of the stock."""
+    """The coils and the flanges of the machines, that have their tanks behind, and the hoops of the tanks. The corners and the latches of
+    the stock stay: under them it is black."""
     small, middle, large = piece_sizes(part, pieces_of(part)).T
     is_ring = (large > 0.5) & (large - middle < 0.1)
     return {"heart": is_ring & (small < 0.35) & (large < 3.5), "works": is_ring & (small < 0.25) & (large < 4.25),
-            "stock": (is_ring & (small < 0.25)) | ((middle < 0.25) & (large < 2.1))}.get(part.material, np.zeros(len(part.tris), bool))
+            "stock": is_ring & (small < 0.25)}.get(part.material, np.zeros(len(part.tris), bool))
 
 
 def edge_limit(points):

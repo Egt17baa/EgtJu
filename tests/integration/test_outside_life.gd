@@ -46,6 +46,43 @@ func test_low_goes_without_the_pods() -> void:
 	_outside.free()
 
 
+## The small pieces of the station are its wall where it is narrow: without them its lit windows would hang in the void.
+func test_the_station_is_closed_in_low() -> void:
+	const FAR: float = 40.0
+	const BODY: float = 9.0
+	const DEEPER: float = 1.5
+	await _setup()
+	var shapes: Array[TriangleMesh] = []
+	var is_low: Array[bool] = []
+	_outside.apply_quality(SettingsData.Quality.LOW)
+	for node: Node in _outside.find_children("hull_*", "MeshInstance3D", true, false):
+		shapes.append((node as MeshInstance3D).mesh.generate_triangle_mesh())
+		is_low.append((node as MeshInstance3D).is_visible_in_tree())
+	var open: PackedStringArray = []
+	var looked: int = 0
+	for height: float in range(-30, 28, 1) as Array[int]:
+		for i: int in 48:
+			var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 48.0)
+			var middle: Vector3 = Outside.STATION + Vector3.UP * (height + 0.37)
+			var nearest: Vector2 = Vector2(INF, INF)
+			for k: int in shapes.size():
+				var hit: Dictionary = shapes[k].intersect_segment(middle + way * FAR, middle - way * FAR)
+				if not hit.is_empty():
+					var deep: float = FAR - ((hit["position"] as Vector3) - middle).dot(way)
+					nearest.x = minf(nearest.x, deep)
+					if is_low[k]:
+						nearest.y = minf(nearest.y, deep)
+			# What is out of its body is the ring and its arms.
+			if nearest.x < FAR - BODY or nearest.x > FAR:
+				continue
+			looked += 1
+			if nearest.y > nearest.x + DEEPER:
+				open.append("%.0f m, %d" % [height, i])
+	check(looked > 1000, "its wall is there: %d" % looked)
+	check(open.is_empty(), "%d holes of %d: %s" % [open.size(), looked, open.slice(0, 8)])
+	_outside.free()
+
+
 func _setup() -> void:
 	_outside = Place.create(&"outside") as Outside
 	tree.root.add_child(_outside)

@@ -476,10 +476,18 @@ def solids():
 
 
 def left_out(part):
-    """What the low quality does without: bolts, hinges and small caps, higher than one's head."""
+    """What the low quality does without: bolts, hinges and small caps higher than one's head, the knobs of the screens, the slats of the
+    vents by the floor, and the rolls of the shelves of the west."""
     if part.material != "flat":
         return np.zeros(len(part.tris), bool)
-    return (part.centers()[:, 1] > 2.5) & (play.piece_sizes(part, play.pieces_of(part))[:, 2] < 0.5)
+    label, centers = play.pieces_of(part), part.centers()
+    small, middle, large = play.piece_sizes(part, label).T
+    is_slat = (small < 0.05) & (middle < 0.1) & (large < 0.6)
+    is_roll = (centers[:, 0] < -10.2) & (np.abs(centers[:, 2]) > 3.0) & (large < 0.8) & (np.bincount(label)[label] > 100)
+    # Not the elbows of the arms of the cradle, nor what is lit on the robot of the table and in the rover.
+    is_elbow = (np.abs(centers[:, 0]) < 3.5) & (centers[:, 2] > 6.0) & (centers[:, 2] < 7.0) & (large > 0.25)
+    is_by_a_wall = (centers[:, 0] < -9.3) | (centers[:, 0] > 9.3) | (np.abs(centers[:, 2]) > 6.7)
+    return ((centers[:, 1] > 2.5) & (large < 0.5) & ~is_elbow) | ((large < 0.3) & is_by_a_wall) | is_slat | is_roll
 
 
 def emitters(parts, surfaces):

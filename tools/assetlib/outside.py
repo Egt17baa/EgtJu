@@ -2,7 +2,7 @@
 station seen from space, much smaller than it is, at STATION."""
 import numpy as np
 
-from . import beach, ground, kits, station
+from . import beach, ground, kits, play, station
 from .bake import Emitters
 from .furniture import OWN, SHELL, cushion, seat
 from .gltf import scaling, translation, turn
@@ -125,7 +125,10 @@ def compose(_structure, props):
 
 
 def left_out(part):
-    """What the low quality does without: the loose slabs around the rock."""
+    """What the low quality does without: the loose slabs around the rock, and the few small things of the station that are round."""
+    if part.material == station.SET:
+        label = play.pieces_of(part)
+        return play.is_detail(part) & (np.bincount(label)[label] > 80)
     centers = part.centers()
     local = (np.c_[centers, np.ones(len(centers))] @ np.linalg.inv(_rock_place()).T)[:, [0, 2]]
     rings = [beach.outline(name, 5.0) for name in beach.AREAS if name != "rock"]

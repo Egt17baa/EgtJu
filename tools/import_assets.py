@@ -140,7 +140,7 @@ PLAIN = ("container2", "container3", "container4", "trim_misc_2", "trim_emission
          "tile_tech_panels_color", "tile_painted_gun_metal", "trim_misc_1",
          "tile_tech_panels", "MI_Trim_02", "MI_Trim_03")
 #: Their small pieces close the big ones, or hold them: without them, a hole would be seen, or a lamp in the air.
-WHOLE = ("heart", "hall", "craft", "port", "freight", "stock", "sorter", "street")
+WHOLE = ("heart", "hall", "craft", "port", "freight", "stock", "sorter", "street", "hull", "bench")
 #: The sets of pieces of which there is a little of everywhere.
 SMALL = ("stock", "sorter")
 #: The levels, and the models of the demo that each one is made of.
