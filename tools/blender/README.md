@@ -8,18 +8,19 @@ nothing of it goes into the repository or into the game.
     python3 tools/blender/build.py vega --size 1024 --samples 8      # a draft
     python3 tools/blender/build.py vega                              # the good one
 
-The other Python needs numpy, scipy, pillow, embreex and xatlas. Godot has to be `godot` in the path.
+The other Python needs numpy, scipy, pillow, embreex, meshoptimizer and xatlas. Godot has to be `godot` in the path.
 
 | File | What it is for |
 | --- | --- |
-| `shapes.py` | The shapes: `loft`, `lathe`, `prism`, `box`, `tube`, `curve`, `ring`, `ball`, `bolt`... `Solid` has `-`, `&`, `\|`, `move`, `turn`, `mirror`. Over a *shell*, a function that gives a shape larger or smaller by some metres: `inlay` (something fitted into it), `gap` and `slab` (cuts between plates), `under` (what is seen at the bottom of them), `bolts` (screws where some lines meet it) and `strokes` (letters). |
-| `model.py` | `Model`: parts, the bones that carry them, and their solids with their coats (`COATS`: white, blue, steel, copper, rubber...). |
+| `shapes.py` | The shapes: `loft`, `lathe`, `prism`, `box`, `tube`, `curve`, `ring`, `ball`, `bolt`... `Solid` has `-`, `&`, `\|`, `move`, `turn`, `mirror`. Over a *shell*, a function that gives a shape larger or smaller by some metres: `inlay` (something fitted into it), `gap` and `slab` (cuts between plates), `under` (what is seen at the bottom of them), `bolts` (screws where some lines meet it) and `strokes` (letters). `facets` is what is left between some planes, `plate` a prism with its edges cut. |
+| `model.py` | `Model`: parts, the bones that carry them, and their solids with their coats (`COATS`: white, blue, steel, copper, rubber...). `Model(scale, coarse)`: how many times larger than a robot it is, for its screws, its edges and what the light reaches; and how much further the game's surface can be from it. |
 | `surface.py` | The coats as materials: rounded edges, chips where it is used, dirt in the corners, uneven shine. |
 | `look.py` | A quick picture of the fine model or of some of its parts, in seconds. |
 | `sets.py` | What can be built, and where it goes. |
 | `build.py` | All the steps, or from one of them on (`--from low`). It runs `model_step.py`, `bake.py` and `save.gd`. |
 | `turntable.gd` | A sheet of the saved mesh from all around, with its levels of detail. |
 | `things/` | The models: only these know about a robot, a crate or a door. |
+| `things/machinery.py` | What the enemies share: armour over a shell (`pad`), hoses, coils, pistons, hubs, stripes of danger, and what is seen where one is torn (`tears`). |
 
 ## How to add a model
 
@@ -32,10 +33,23 @@ The other Python needs numpy, scipy, pillow, embreex and xatlas. Godot has to be
      that is for both, ask `is_fine()` before cutting what is under half a centimetre.
    - `m.lamp(solid, glow, order)` is a light: it is not baked, it is geometry with its own brightness and order in `UV2`.
 2. Look at it with `look.py OUT.png NAME --only part --view back --at 0,1.4,0,0.8` until it is right. This is the fast loop.
+   Several small models can be in one file, a function for each: `scrap.toolbox` is `toolbox()` in `things/scrap.py`.
+   `look.py OUT.png scrap.toolbox,scrap.tote --apart 1.5` puts them side by side.
 3. Add it to `sets.py`. Things that are seen together can share one set of textures.
 4. Its material (`.tres`) and shader: copy `vega.tres` and `src/game/vega.gdshader`. `albedo_map` has in its alpha how much light
    of its own lamps falls there; `orm_map` is shade, roughness and metal; `normal_map` is as Godot wants it.
+   A coat with `tint` takes its color from the shader: then the alpha is how much of it, and only then. See `debris.gdshader`.
 5. `build.py NAME --size 1024 --samples 8`, then the turntable, then the game. The last one, with neither option.
+
+## What breaks
+
+An enemy is also the pieces it falls apart into. Each part says of which one it is (`piece="wing_l"`), and those with `torn=True`
+only exist in them: the edges of the metal, the cables and the bolts that `tears()` puts where two pieces were joined. The pieces wear
+the same textures; `pieces` in `sets.py` says where they are saved, with `torn.gdshader`, and in how many triangles. Many of them lie
+on the floor at once, with no levels of detail.
+
+A limb is what its shader moves by itself, or tells from the rest (`limb=`, in the fourth value of `CUSTOM0`). The orders of its lights
+are in each shader: see `plated.gdshaderinc`.
 
 ## Times
 
@@ -49,14 +63,18 @@ With 4 cores that are also doing other things; the robot has 390 solids, 60 part
 | bake | 100 s | 8 min |
 | save | 12 s | 30 s |
 
+An enemy, at 1K with 8 samples: 40 s, 15 s, 1 to 3 min and 13 s.
+
 Changing a coat or how it is worn: `--from bake --pictures color,made_of`. Changing only how many triangles a part has, or how
-large it is in the textures: `--from low`.
+large it is in the textures: `--from low`. `--to low` stops there: to see what each part costs.
 
 ## Budgets
 
 - Triangles are set by `error`, how far the game's surface can be from the model: 0.9 mm for what the camera sees large, 1.5 mm
   usually, 2 or 3 mm for joints and what is half hidden. `build.py` prints what each part costs: look at it before baking.
-- One mesh, one surface, one material: one draw. The shadow is another mesh, `SHADOW_DETAIL` of the triangles.
+- One mesh, one surface, one material: one draw. The shadow is another mesh, `SHADOW` of the triangles.
+- What is drawn with a MultiMesh has no levels of detail: `item` saves it in a `MeshLibrary` with its name, and `far` one more, with
+  that part of its triangles, to be drawn from afar. `limbs: "box"` gives its shader the place of each point in its box, for dents.
 - One set of textures for each set: 1K for the robot, enemies and rooms, 512 for scrap. `test_reactor.gd` sets the most: 1536 a side
   (`MAX_TEXTURE`) and 260 MB for all of `assets/` (`MAX_ASSETS`). From the player's camera 2K looks the same. `share` gives a part
   more or less of them. `half` keeps a texture at half its size: shade, roughness and metal rarely need more.
@@ -82,11 +100,22 @@ The robot is 130 pixels high there. Judge from the camera of the game, at the si
 - **A lamp has to be 3 or 4 mm over what is around it.** The rough model has its corners rounded, and a lamp that is lower
   is buried in it: the eyes of the robot were.
 - **What is on one side only leaves its shade on the other one too**, if it is over something with `twin`: the textures are the same.
+- **A part with only `fine` solids has nothing to be baked on.** `model_step.py` says so.
 - **Two solids of the same part must not have a face in the same place.** Make one of them end inside the other one.
 - **A mirror turns triangles inside out.** `Solid.mirror()` and `twin` take care of it; a matrix by hand does not.
 - **Ribs, springs and bellows** are a plain cylinder in the rough model, and ribs in the fine one.
-- **Sharp edges between two islands of the textures are seen as lines.** The game's triangles are all smooth, and the baked normals
-  make the edges: do not split them by angle.
+- **The levels of detail of the engine do not look at the textures**: a straight stripe of paint comes out torn from five metres
+  on. The first ones are made in `build.py` (`LEVELS`), where sliding the picture or turning a normal counts as much as moving a point; only
+  the simpler ones are of the engine.
+- **`process/fix_alpha_border` has to be off for `albedo_map`.** Its alpha is light, not what is seen through: where there was none the engine
+  thought that nobody would see the color, and smeared the nearest one over it.
+- **Blender only looks at the middle of each point of a picture**, whatever the samples: borders of paint were stairs. What is painted and the
+  relief are baked `SHARP` times larger and made smaller, with one sample.
+- **Flat faces have to be flat without the textures.** Those of the relief are blurred from far, and are for the triangles of the
+  first level of detail only: with normals that are smooth around a corner, a box looks like a cushion as soon as it goes away.
+  So large faces count for more in the normals, both of the game's triangles and of what is baked on them (`flatten()`), corners of more than 50 degrees are cut, and each level of detail has its own normals
+  (`CREASE` in `build.py` and `save.gd`, which have to agree). After a change there, or with a set baked before it: `--from low`.
+- **Cut corners are seen as lines if they are where it should be smooth**: give the rough model a round edge there.
 - **White that is too white loses all its detail** under the lights of the rooms: not over 0.87.
 - **Wear is for a few places.** Seen from the camera of the game, chips all over look like noise. `use` is how much each part has.
 - What the rough and the fine model say has to be the same shape. If a part only exists in the fine one, and it sticks out more

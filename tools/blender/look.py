@@ -1,6 +1,8 @@
 """A quick look at the fine model, without the game: the pose is the one in which it is modelled.
 
-    BLENDER_PYTHON tools/blender/look.py OUT.png THING [--only head,pack] [--view back|front|side|top|under|behind] [--at x,y,z,size] [--rough]"""
+    BLENDER_PYTHON tools/blender/look.py OUT.png THING [--only head,pack] [--view back|front|side|top|under|behind] [--at x,y,z,size] [--rough]
+
+Several things, with commas, are put side by side along x, --apart metres from each other. --tint R,G,B: see Coat.tint."""
 import argparse
 import sys
 import time
@@ -37,11 +39,11 @@ def camera(at, to, size):
 
 def lamp(way, size, power, color):
     light = bpy.data.lights.new("lamp", "AREA")
-    light.size, light.energy, light.color = size, power, color
+    light.size, light.energy, light.color = size * surface.scale, power * surface.scale ** 2, color
     thing = bpy.data.objects.new("lamp", light)
     bpy.context.scene.collection.objects.link(thing)
-    at = Vector(way) + Vector((0, 1, 0))
-    thing.matrix_world = Matrix.Translation(at) @ (Vector((0, 1, 0)) - at).to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    at = (Vector(way) + Vector((0, 1, 0))) * surface.scale
+    thing.matrix_world = Matrix.Translation(at) @ (Vector((0, surface.scale, 0)) - at).to_track_quat("-Z", "Y").to_matrix().to_4x4()
 
 
 def main():
@@ -54,22 +56,35 @@ def main():
     parser.add_argument("--samples", type=int, default=24)
     parser.add_argument("--size", default="1000x1000")
     parser.add_argument("--rough", action="store_true")
+    parser.add_argument("--piece", help="only this one of those that it breaks into, or with nothing, all of them, with what their tears show")
+    parser.add_argument("--light", default="0.1,0.78,1.0", help="the color of its lights")
+    parser.add_argument("--apart", type=float, default=1.5)
+    parser.add_argument("--tint", default="")
     options = parser.parse_args()
     began = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     shapes.fine = not options.rough
-    made = build(options.thing, options.only.split(",") if options.only else ())
+    if options.tint:
+        surface.preview = tuple(map(float, options.tint.split(",")))
+    surface.neon = tuple(map(float, options.light.split(",")))
+    models = [build(thing, options.only.split(",") if options.only else ()) for thing in options.thing.split(",")]
+    surface.scale = models[0].scale
+    made = [(k, part) for k, model in enumerate(models) for part in model.parts.values()]
     shown = set()
-    for part in made.parts.values():
+    for k, part in made:
+        if part.torn and options.piece is None or options.piece and part.piece != options.piece:
+            continue
+        aside = Vector(((k - (len(models) - 1) / 2.0) * options.apart, 0.0, 0.0))
         for solid, coat in part.solids:
             surface.dress(solid, coat, part.use)
             shown.add(solid.thing)
             for turn, move in places_of(part)[1:]:
                 copy = solid.thing.copy()
                 copy.matrix_world = Matrix(turn.tolist()).to_4x4()
-                copy.location = move
+                copy.location = Vector(move) + aside
                 bpy.context.scene.collection.objects.link(copy)
                 shown.add(copy)
+            solid.thing.location = aside
     for thing in list(bpy.data.objects):
         if thing not in shown:
             bpy.data.objects.remove(thing)
@@ -84,7 +99,7 @@ def main():
     lamp((1.5, 2.5, 3.0), 1.6, 190.0, (1.0, 0.97, 0.94))
     x, y, z, size = map(float, options.at.split(","))
     way = Vector(VIEWS[options.view]).normalized()
-    camera(Vector((x, y, z)) + way * 5.0, (x, y, z), size)
+    camera(Vector((x, y, z)) + way * 5.0 * surface.scale, (x, y, z), size)
     scene.view_settings.view_transform = "AgX"
     scene.render.resolution_x, scene.render.resolution_y = map(int, options.size.split("x"))
     scene.render.filepath = options.out
