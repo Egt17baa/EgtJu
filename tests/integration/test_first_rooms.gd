@@ -3,7 +3,7 @@ extends TestCase
 
 ## Things of the demo, rusty or with words on them, that these rooms do without.
 const OLD: Array[String] = ["door", "door_reactor", "set_asphalt", "tile_tech_panels", "trim_misc_2", "mi_paddedwall", "container2",
-		"container3", "container4", "scifi_car", "reactor_emitter", "tile_simple_floor", "tile_default_metal"]
+		"container3", "container4", "scifi_car", "reactor_emitter", "tile_simple_floor", "tile_default_metal", "tile_painted_gun_metal"]
 ## How far from where the reader is there has to be something of it.
 const NEAR: float = 0.7
 ## The color of the lines of a room that does not say another: that of neon.gdshader.
