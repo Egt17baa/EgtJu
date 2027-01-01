@@ -27,8 +27,13 @@ PANORAMA_EYE = (0.0, 3.0, 6.0)
 #: What each bay is, in degrees from the south, on both sides. The stations take the place of those at 60 and 80.
 BAYS = {0: "radiator", 20: "control", 40: "tank", 60: "radiator", 80: "radiator", 100: "tank", 120: "radiator", 140: "control",
         160: "tank", 180: "radiator"}
-#: The arms that hold the magnets, in degrees from the south, around the core.
-ARMS = (78.0, -78.0, 148.0, -148.0)
+#: The clamps that close on the core: in degrees from the south around it, and over its middle. src/levels/reactor_works.gd, that
+#: moves their claws, has the same ones and in the same order.
+CLAMPS = ((90.0, -38.0), (-90.0, -38.0), (105.0, 38.0), (-105.0, 38.0))
+#: From the core to the joint of a boom with its turret, and to where it goes through the dome.
+TURRET_FAR, DOME_FAR = 15.6, 13.7
+#: How much thicker than they were modelled: what cannot be longer.
+CLAW_THICK, BOOM_THICK = scaling(1.12, 1.0, 1.12), scaling(1.3, 1.0, 1.3)
 #: The pumps of the pit, in two groups that take turns: in degrees from the south around the core, and how far from it.
 PUMPS = {"pumps_a": (-62.0, -14.0, 38.0), "pumps_b": (-38.0, 14.0, 62.0)}
 PUMP_FAR = 13.5
@@ -76,6 +81,8 @@ ENTRANCE_ANGLE, ENTRANCE_END, ENTRANCE_HEIGHT = 64.5, 34.0, 6.0
 FROM_THE_START = ()
 #: Small normals and second coordinates: see gltf.Writer.
 PACKED = True
+#: It has tanks with coils and flanges that are seen from near: see bake.even_out().
+EVEN_LIGHT = True
 
 
 def _floor():
@@ -155,11 +162,25 @@ def _walls():
     return parts
 
 
+def _pitch(degrees):
+    """Rotation around x: from y towards z."""
+    a = np.radians(degrees)
+    m = np.eye(4)
+    m[1, 1] = m[2, 2] = np.cos(a)
+    m[2, 1], m[1, 2] = np.sin(a), -np.sin(a)
+    return m
+
+
 def _machine():
     """What holds the core, and what is in its pit."""
     parts = piece("heart", "magnet", CORE) + piece("heart", "magnet", CORE @ scaling(1, -1, 1)) + piece("heart", "base", CORE)
-    for degrees in ARMS:
-        parts += piece("heart", "arm", CORE @ turn(degrees))
+    for k, (degrees, over) in enumerate(CLAMPS):
+        # Its pieces go down from the core: with no finger at the magnet.
+        place = CORE @ turn(degrees) @ _pitch(-90.0 - over) @ turn(0.0 if over < 0.0 else 180.0)
+        parts += piece("heart", "claw", place @ CLAW_THICK, THING + "claw_%d" % k) + piece("heart", "boom", place @ BOOM_THICK)
+        joint = np.radians(over)
+        title, far = ("turret", TURRET_FAR) if over < 0.0 else ("hanger", DOME_FAR)
+        parts += piece("heart", title, CORE @ turn(degrees) @ translation(0, np.sin(joint) * far, np.cos(joint) * far) @ scaling(1.3, 1.25, 1.3))
     middle = translation(0, 0, CORE_Z)
     for k in range(12):
         parts += piece("heart", "pit", middle @ turn(30.0 * k))

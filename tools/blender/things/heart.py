@@ -1,6 +1,7 @@
-"""The machine of the reactor around its core: two great magnets, one over the other, that hold it in the air; the arms that hold
-them; a ring that turns around it, and, in the pit, the pumps of the coolant. And the two stations that feed it, at the sides
-of the room. The magnets, the arms and the ring have the middle of the core at the origin; the rest, the floor at y = 0."""
+"""The machine of the reactor around its core: two great magnets, one over the other, that hold it in the air; the clamps that
+close on it, each one with its claw, its boom and what holds it; a ring that turns around it, and, in the pit, the pumps of the
+coolant. And the two stations that feed it, at the sides of the room. The magnets, the claws, the booms and the ring have the
+middle of the core at the origin; the turret and the hanger, their joint; the rest, the floor at y = 0."""
 import numpy as np
 
 from .. import shapes as sh
@@ -8,7 +9,7 @@ from ..model import again
 from ..room_model import (Piece, bands, beam, bolts, cube, grid, half_of, hose, hull, panels, side, slant, slice_of)
 
 #: The pieces of this set, in the order in which they are made.
-PIECES = ("magnet", "base", "arm", "ring", "cylinder", "piston", "brink", "pit", "station", "pedestal", "tender", "tender_head")
+PIECES = ("magnet", "base", "claw", "boom", "turret", "hanger", "ring", "cylinder", "piston", "brink", "pit", "station", "pedestal", "tender", "tender_head")
 #: From where some of them are seen, in metres: what is not seen from there is left out.
 SEEN = {"station": ((-16, 2, 22), (-5, 2, 24), (0, 2, 18), (5, 2, 24), (16, 2, 22), (-15, 4, 12), (15, 4, 12), (0, 9, 26),
                     *((side * x, y, z) for side in (-1, 1) for x, y, z in ((8, 3, 3), (8, 3, 8), (8, 3, 13), (6.5, 5, 10), (10, 6, 14),
@@ -18,6 +19,7 @@ SEEN = {"station": ((-16, 2, 22), (-5, 2, 24), (0, 2, 18), (5, 2, 24), (16, 2, 2
         "base": tuple((20 * x, y, 20 * z) for y in (-10, -4) for x, z in ((0, 1), (0.87, 0.5), (0.87, -0.5), (0, -1), (-0.87, -0.5), (-0.87, 0.5)))}
 CYAN, WHITE, WARM, AMBER = 0, 1, 2, 3
 SIX = tuple(again(turn=("y", 60.0 * k)) for k in range(1, 6))
+THREE = tuple(again(turn=("y", 120.0 * k)) for k in range(1, 3))
 
 
 def _turned(profile, around=48, degrees=60.0):
@@ -68,57 +70,100 @@ def base(_only=()):
     return m
 
 
-def arm(_only=()):
-    """It goes from a magnet to the other one around the core; what is out is its z. Half of it, and its image."""
+def claw(_only=()):
+    """What moves of a clamp: a head with a coil, two fingers that close on the core and the rod that comes out of the boom. The
+    core is at y = 0 and it is under it, from 4.1 to 12.2. It is large, and dark against the light: it has to be seen from
+    afar. There is no finger at -z: a magnet is there."""
     m = Piece()
-    angles = np.radians(np.linspace(-62, 62, 12))
-    path = np.column_stack([0 * angles, 8.6 * np.sin(angles) * 1.06, 1.0 + 7.3 * np.cos(angles)])
-    path = np.vstack([[0, -9.2, 3.0], path, [0, 9.2, 3.0]])
-    thick = 1.25 + 0.35 * np.cos(np.linspace(-np.pi / 2, np.pi / 2, len(path)))
-    m.part("spine", share=0.65)
-    m.add(beam(path, 1.35, thick), "pearl")
-    inner = path * [1, 0.985, 1] - np.column_stack([0 * thick, 0 * thick, thick * 0.42])
-    m.part("rail", share=0.6)
-    m.add(beam(inner[3:-3], 0.7, 0.5), "graphite")
-    m.part("coils", share=0.5)
-    for low, high in ((2, 5), (9, 12)):
-        stretch = path[low:high]
-        for t in np.linspace(0.05, 0.95, 5):
-            k = t * (len(stretch) - 1)
-            i = min(int(k), len(stretch) - 2)
-            at, way = stretch[i] + (stretch[i + 1] - stretch[i]) * (k - i), stretch[i + 1] - stretch[i]
-            way = way / np.linalg.norm(way)
-            m.add(beam([at - way * 0.11, at + way * 0.11], 1.72, 1.9, cut=0.3), "copper")
-    # The shoe that looks at the core, where the arm is the thickest.
-    m.part("shoe", twin=True)
-    m.add(cube(0, 0.95, -1.3, 1.3, 7.35, 9.35, 0.06), "pearl")
-    m.add(cube(0, 0.6, -0.95, 0.95, 6.95, 7.4, 0.04), "graphite")
-    m.add(cube(0.9, 1.1, -0.75, 0.75, 7.9, 8.9, 0.04), "azure")
-    m.fine(lambda: bolts([(0.8, y, 9.35) for y in (-1.1, 1.1)] + [(0.25, y, 9.35) for y in (-1.1, 1.1)], (0, 0, 1), 0.07), "steel")
-    m.glow(cube(0, 0.42, -0.08, 0.08, 6.9, 7.0, 0), CYAN)
-    m.glow([cube(0, 0.10, -1.0, 1.0, 9.33, 9.39, 0)], CYAN)
-    # Two pistons, that push the lower magnet up.
-    m.part("piston", twin=True, share=0.8)
-    a, b = np.array([0.95, -7.9, 4.2]), np.array([0.95, -2.6, 8.9])
-    c = a + (b - a) * 0.55
-    m.add(sh.tube([a, c], 0.24, 20), "azure")
-    m.add(sh.tube([c, b], 0.13, 16), "steel")
-    m.add([sh.tube([p - [0.3, 0, 0], p + [0.28, 0, 0]], 0.36, 20) for p in (a, b)], "gun")
-    m.add(hose([(0.5, -8.2, 4.6), (1.0, -6.0, 7.9), (1.05, -3.0, 9.4), (0.6, -1.2, 9.3)], 0.11, 12, 10), "rubber")
+    turned = lambda *profile: _turned(profile, 48, 120.0)
+    m.part("head", copies=THREE, share=0.9)
+    m.add(turned((0, -5.75), (0.9, -5.75), (1.3, -5.35), (1.45, -5.35), (1.45, -7.6), (0, -7.6)), "graphite")
+    m.add(turned((1.4, -5.2), (1.85, -5.3), (1.97, -5.5), (1.97, -5.95), (1.8, -6.1), (1.4, -6.1)), "slate")
+    m.glow(turned((1.22, -5.38), (1.22, -5.26), (1.42, -5.16), (1.42, -5.28)), CYAN)
+    m.add([turned(*((1.55 + 0.19 * np.cos(t), y + 0.19 * np.sin(t)) for t in np.arange(8) / 8 * 2 * np.pi)) for y in (-6.36, -6.74, -7.12)], "copper")
+    m.add(turned((0, -7.35), (1.75, -7.35), (1.92, -7.55), (1.92, -8.3), (1.5, -8.75), (0, -8.75)), "graphite")
+    m.add(turned((1.85, -7.85), (1.99, -7.85), (1.99, -8.05), (1.85, -8.05)), "azure")
+    m.part("rod", copies=THREE, share=0.6)
+    m.add(turned((0, -8.7), (0.85, -8.7), (0.85, -12.2), (0, -12.2)), "steel")
+    m.part("finger", twin=True)
+    place = lambda solid: solid.turn("y", 60)
+    m.add(place(side([(1.5, -8.2), (2.2, -8.2), (2.72, -6.9), (2.72, -5.2), (2.3, -4.45), (1.98, -4.6), (2.12, -5.3), (2.1, -6.6), (1.5, -7.4)], -0.44, 0.44)), "graphite")
+    m.add(place(beam([(0, -8.0, 2.36), (0, -6.85, 2.82), (0, -5.3, 2.82)], 0.62, 0.16, cut=0.1)), "white")
+    m.add(place(side([(2.0, -4.75), (2.44, -4.75), (2.08, -4.1), (1.9, -4.2)], -0.5, 0.5)), "copper")
+    m.add(place(sh.tube([(-0.62, -7.95, 1.95), (0.62, -7.95, 1.95)], 0.42, 20)), "gun")
+    m.add(place(sh.tube([(-0.70, -7.95, 1.95), (0.70, -7.95, 1.95)], 0.22, 16)), "copper")
+    m.glow(place(cube(-0.07, 0.07, -7.0, -5.5, 2.86, 2.93, 0)), CYAN)
+    return m
+
+
+def boom(_only=()):
+    """The arm of a clamp, that does not move: the rod of the claw goes in by its sleeve, and it ends in its joint, at 15.6."""
+    m = Piece()
+    m.part("sleeve", twin=True, share=0.9)
+    turned = lambda *profile: half_of(sh.lathe(profile, around=40))
+    m.add(turned((0.86, -9.3), (1.4, -9.3), (1.65, -9.55), (1.65, -10.4), (1.4, -10.7), (0.86, -10.7)), "pearl")
+    m.add(turned((1.6, -9.85), (1.76, -9.85), (1.76, -10.15), (1.6, -10.15)), "copper")
+    m.part("body", twin=True)
+    m.add(side([(-1.0, -10.6), (1.0, -10.6), (1.38, -11.6), (1.38, -15.6), (-1.38, -15.6), (-1.38, -11.6)], 0, 1.0), "graphite")
+    m.add(cube(0.98, 1.16, -13.23, -11.75, -0.9, 0.9), "white")
+    m.add(cube(0.98, 1.16, -15.1, -13.27, -0.9, 0.9), "navy")
+    m.add(cube(1.14, 1.24, -14.75, -13.6, -0.55, 0.55), "azure")
+    m.add([cube(0, 0.72, -15.0, -11.8, *sorted((z, z * 1.1))) for z in (-1.37, 1.37)], "navy")
+    m.glow(cube(1.15, 1.2, -12.95, -12.05, -0.08, 0.08, 0), CYAN)
+    m.fine(lambda: bolts([(1.16, y, z) for y in (-14.95, -13.42, -13.08, -11.9) for z in (-0.85, 0.85)], (1, 0, 0), 0.07), "gun")
+    # The pistons that push the sleeve, over it and under it.
+    m.part("pistons", twin=True, share=0.8)
+    for z in (-1.78, 1.78):
+        m.add(sh.tube([(0.5, -15.0, z), (0.5, -12.5, z)], 0.27, 20), "azure")
+        m.add(sh.tube([(0.5, -12.5, z), (0.5, -10.2, z)], 0.14, 14), "steel")
+        m.add(cube(0.2, 0.8, -10.4, -9.95, *sorted((z * 0.86, z * 1.1))), "gun")
+    return m
+
+
+def turret(_only=()):
+    """What holds a boom from the floor of the pit, that is some 5 metres under its joint."""
+    m = Piece()
+    m.part("joint", twin=True)
+    m.add(sh.tube([(0, 0, 0), (1.35, 0, 0)], 1.9, 36), "graphite")
+    m.add(sh.tube([(1.02, 0, 0), (1.22, 0, 0)], 2.02, 36), "copper")
+    m.add(sh.tube([(1.95, 0, 0), (2.2, 0, 0)], 1.15, 32), "white")
+    m.add(sh.tube([(2.2, 0, 0), (2.32, 0, 0)], 0.5, 24), "copper")
+    m.fine(lambda: bolts([(2.2, 0.85 * np.cos(a), 0.85 * np.sin(a)) for a in np.arange(8) / 8 * 2 * np.pi], (1, 0, 0), 0.09), "gun")
+    m.part("cheek", twin=True)
+    m.add(side([(-2.2, -3.7), (2.2, -3.7), (1.75, -0.4), (1.2, 1.1), (0.5, 1.55), (-0.5, 1.55), (-1.2, 1.1), (-1.75, -0.4)], 1.4, 1.95), "graphite")
+    m.add(side([(-1.7, -3.3), (1.7, -3.3), (1.45, -1.5), (-1.45, -1.5)], 1.93, 2.07), "navy")
+    m.glow(cube(2.05, 2.1, -2.45, -2.3, -1.1, 1.1, 0), CYAN)
+    m.part("base", twin=True, share=0.7)
+    turned = lambda *profile: half_of(sh.lathe(profile, around=48))
+    m.add(turned((0, -3.6), (2.45, -3.6), (2.7, -3.85), (2.7, -4.7), (3.0, -5.0), (3.0, -5.6), (0, -5.6)), "plate")
+    m.add(turned((2.65, -4.2), (2.78, -4.2), (2.78, -4.45), (2.65, -4.45)), "azure")
+    return m
+
+
+def hanger(_only=()):
+    """What holds a boom from the dome, around it: its joint is hidden over the plates."""
+    m = Piece()
+    m.part("flange", twin=True)
+    turned = lambda *profile: half_of(sh.lathe(profile, around=48))
+    m.add(turned((0, -0.75), (2.1, -0.75), (2.5, -0.35), (2.5, 1.3), (0, 1.3)), "graphite")
+    m.add(turned((2.42, -0.1), (2.62, -0.1), (2.62, 0.2), (2.42, 0.2)), "copper")
+    m.add(turned((1.9, -0.92), (2.1, -0.92), (2.1, -0.7), (1.9, -0.7)), "white")
+    m.fine(lambda: [sh.bolt((2.28 * np.sin(a), -0.57, 2.28 * np.cos(a)), (np.sin(a) * 0.7, -0.7, np.cos(a) * 0.7), 0.1) for a in np.radians((15, 45, 75, 105, 135, 165))], "steel")
     return m
 
 
 def ring(_only=()):
-    """The one that turns around the core: twelve magnets in a hoop."""
+    """The one that turns around the core: eight magnets in a heavy hoop."""
     m = Piece()
-    copies = tuple(again(turn=("y", 30.0 * k)) for k in range(1, 12))
+    copies = tuple(again(turn=("y", 45.0 * k)) for k in range(1, 8))
     m.part("hoop", copies=copies, share=0.8)
-    m.add(_turned([(5.75, -0.13), (6.05, -0.13), (6.05, 0.13), (5.75, 0.13)], 72, 30.0), "graphite")
+    m.add(_turned([(5.58, -0.4), (6.06, -0.4), (6.24, -0.22), (6.24, 0.22), (6.06, 0.4), (5.58, 0.4)], 72, 45.0), "navy")
+    m.add(_turned([(6.18, -0.09), (6.32, -0.09), (6.32, 0.09), (6.18, 0.09)], 72, 45.0), "copper")
     m.part("magnet", copies=copies)
-    place = lambda solid: solid.turn("y", 15)
-    m.add(place(cube(-0.62, 0.62, -0.36, 0.36, 5.5, 6.3, 0.06)), "white")
-    m.add([place(cube(x - 0.1, x + 0.1, -0.44, 0.44, 5.42, 6.38, 0.05)) for x in (-0.34, 0.34)], "copper")
-    m.glow(place(cube(-0.16, 0.16, -0.2, 0.2, 6.28, 6.34, 0)), CYAN)
+    place = lambda solid: solid.turn("y", 22.5)
+    m.add(place(cube(-0.9, 0.9, -0.62, 0.62, 5.42, 6.56, 0.08)), "pearl")
+    m.add([place(cube(x - 0.13, x + 0.13, -0.7, 0.7, 5.34, 6.64, 0.05)) for x in (-0.5, 0.5)], "copper")
+    m.glow(place(cube(-0.2, 0.2, -0.3, 0.3, 6.54, 6.6, 0)), CYAN)
     return m
 
 
@@ -190,7 +235,7 @@ def station(_only=()):
     m = Piece()
     m.part("gate", twin=True)
     m.add(panels((2.9, 4.1), (0, 2.6, 5.2), 13.4, 15.0), "plate")
-    m.add(panels((0, 1.45, 2.9, 4.1), (4.25, 5.2), 13.4, 15.0), "white")
+    m.add(panels((0, 1.45, 2.9), (4.25, 5.2), 13.4, 15.0), "white")
     m.add(slant([(2.2, 4.25), (2.9, 3.5), (2.9, 4.25)], 13.4, 15.0), "plate")
     m.add(cube(0, 4.3, 5.2, 5.6, 12.6, 15.1), "navy")
     m.add(panels((0.0, 2.9), (0, 1.45, 2.9, 4.25), 13.4, 13.6), "pearl")
@@ -212,8 +257,9 @@ def station(_only=()):
         m.part(name, twin=True, share=1.3)
         turned = lambda *profile: sh.lathe([(r * out, up) for out, up in profile], around=64, at=(x, 0, z))
         coils = np.linspace(low + 1.15, high - 1.45, 4)
-        # With a line at each coil: what a coil hides of a tall triangle is not all of it.
-        m.add(turned((0, low), (0.86, low), *((0.86, float(y)) for y in coils), (0.86, high - 0.42), (0.70, high - 0.12), (0, high - 0.12)), "white")
+        # With lines in the open, beside each coil and halfway: the light is of the corners, and one inside a coil sees none.
+        rows = sorted({round(float(y), 3) for y in (*(coils - 0.17), *(coils + 0.17), *((coils[1:] + coils[:-1]) / 2.0))})
+        m.add(turned((0, low), (0.86, low), *((0.86, y) for y in rows), (0.86, high - 0.42), (0.70, high - 0.12), (0, high - 0.12)), "white")
         m.add([turned((0.8, low), (1.0, low), (1.0, low + 0.3), (0.8, low + 0.3)), turned((0.8, high - 0.75), (0.98, high - 0.75), (0.98, high - 0.5), (0.8, high - 0.5)),
                turned((0, high - 0.14), (0.42, high - 0.14), (0.42, high), (0, high))], "slate")
         m.add([turned((0.8, y - 0.11), (0.96, y - 0.11), (0.96, y + 0.11), (0.8, y + 0.11)) for y in coils], "copper")
