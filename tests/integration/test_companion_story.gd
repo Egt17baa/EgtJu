@@ -342,6 +342,27 @@ func test_after_a_lost_fight_it_is_there_again_and_remembers() -> void:
 	await _teardown()
 
 
+## To try again is not another day.
+func test_a_retry_is_the_same_game() -> void:
+	await _setup()
+	await _go_to(_first(&"combat", 2))
+	var bond: float = _friend.memory.bond
+	check_eq(_friend.memory.runs, 1)
+	_friend.greeted.connect(func() -> void: _told.append("greeted"))
+	for i: int in 3:
+		_session.is_over = true
+		_session.game_over.emit(0, 0)
+		_main.call("retry")
+		await _ticks(40)
+		check(_friend.is_here(), "it is there")
+	check_eq([_friend.memory.runs, _told], [1, [] as Array[String]])
+	check(_friend.memory.bond < bond + _friend.rules.of(&"bond")["run"], "%.4f, and it was %.4f" % [_friend.memory.bond, bond])
+	check((_friend.get("_text") as Label3D).text != "companion.hello", "it has nobody to greet")
+	await _go_to(_first(&"combat", 2))
+	check_eq([_friend.memory.runs, _told], [2, ["greeted"] as Array[String]], "but coming back is")
+	await _teardown()
+
+
 ## The step and the ending of each one.
 func _lines_for_it() -> Array:
 	var found: Array = []
