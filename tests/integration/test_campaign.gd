@@ -388,7 +388,7 @@ func test_the_training_knows_what_the_player_does() -> void:
 		_vortex.model.set("_launch_cooldown", 0.0)
 		_vortex.call("_launch")
 	await _until(func() -> bool: return _step() != &"training", 400)
-	check_eq(_step(), &"contact")
+	check_eq(_step(), &"meet")
 	_teardown()
 
 
@@ -1221,7 +1221,7 @@ func test_the_training_can_be_skipped_from_the_pause() -> void:
 	check((pause.get("_skip") as Control).visible, "offered")
 	pause.skip_pressed.emit()
 	check(not tree.paused, "it goes on")
-	check_eq(_step(), &"contact")
+	check_eq(_step(), &"meet")
 	_jump(&"dock_first")
 	_main.call("_pause")
 	check(not (pause.get("_skip") as Control).visible, "only there")
