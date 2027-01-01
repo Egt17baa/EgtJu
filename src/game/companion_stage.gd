@@ -20,14 +20,14 @@ const BACK_SECONDS: float = 6.0
 ## Where it was all those years, on the floor of the dock, and how far from the middle of the crate it is caught.
 const CRATE: Vector3 = Vector3(1.9, 0.0, -0.9)
 const CRATE_ROOM: float = 1.5
-const CAUGHT: Vector3 = Vector3(-0.34, 0.16, 0.62)
+const CAUGHT: Vector3 = Vector3(-0.3, 0.15, 0.5)
 const LOOSENED: float = 0.35
 ## Its light, while it has no strength: how often it comes, and for how long.
 const BLINK: Vector2 = Vector2(1.5, 0.4)
 ## The goals of the training in which the crate has already been moved, or should have.
 const AFTER_CRATE: Array[StringName] = [&"shield", &"launch"]
 ## Of the line of the hangar: where it stops them, how long it doubts once they have crossed, and how much it goes with them.
-const AT_LINE: Vector3 = Vector3(0.9, 1.5, -0.3)
+const AT_LINE: Vector3 = Vector3(2.5, 1.45, 0.9)
 const DOUBT_SECONDS: float = 1.7
 ## The bed of house 41: over it, and on the pillow.
 const OVER_BED: Vector3 = Vector3(14.0, 1.45, -34.5)
@@ -42,12 +42,13 @@ const SKY_SECONDS: float = 1.5
 ## It comes over where they land, and it takes this long to be with them.
 const LIGHT_HEIGHT: float = 1.9
 const CROSSING_SECONDS: float = 2.6
+const GLAD_SECONDS: float = 1.5
 ## In a leap, ahead of them.
 const AHEAD: Vector3 = Vector3(-1.5, 1.9, -1.6)
 ## On the floor where it lies.
-const BY_GUARDIAN: Vector3 = Vector3(1.6, 2.0, 2.4)
+const BY_GUARDIAN: Vector3 = Vector3(2.2, 2.3, 4.2)
 ## Between them and the core; by the cage; and before the dark, from where it is seen to turn round and leave.
-const WITH_ECO: Vector3 = Vector3(-1.2, 2.2, 2.4)
+const WITH_ECO: Vector3 = Vector3(1.0, 2.2, 1.6)
 const BY_CAGE: Vector3 = Vector3(-1.5, 2.5, -1.0)
 const IN_DARK: Vector3 = Vector3(1.5, 5.5, 18.0)
 const TURNS_SECONDS: float = 2.3
@@ -409,7 +410,7 @@ func _stop_them_at_the_line() -> void:
 		return
 	if _since < DOUBT_SECONDS:
 		# One step, and back.
-		_part.at = line + AT_LINE + Vector3(0.0, 0.0, -0.9 * sin(_since / DOUBT_SECONDS * PI * 2.0))
+		_part.at = line + AT_LINE + Vector3(0.0, 0.0, -1.8 * sin(_since / DOUBT_SECONDS * PI * 2.0))
 		_act(&"scared", _face())
 		return
 	_part.at = _beside(Vector3(-1.1, 1.75, -0.6))
@@ -459,11 +460,11 @@ func _come_for_them() -> void:
 		if way == 1.0:
 			_happen()
 		return
-	if player.is_carried:
+	if player.is_carried and _since > GLAD_SECONDS:
 		var home: Vector3 = _place(&"land_4") + Vector3.UP * 1.0
 		_act(&"alert", home, home)
 	else:
-		_act(&"happy" if _since < 2.0 else &"calm", _face() if _since < 2.0 else _beside(Vector3(0.0, 1.6, -8.0)))
+		_act(&"happy" if _since < GLAD_SECONDS else &"calm", _face() if _since < GLAD_SECONDS else _beside(Vector3(0.0, 1.6, -8.0)))
 	_part.carried = player.velocity
 
 

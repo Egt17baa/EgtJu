@@ -190,7 +190,7 @@ func test_it_stops_them_at_the_line_and_goes_after_them() -> void:
 	await _go_to(&"hangar_line")
 	var line: Vector3 = (_session.arena as Level).point(&"line")
 	await _ticks(120)
-	check(_friend.global_position.distance_to(line) < 2.8 and _friend.mood == &"alert", "%s" % _friend.global_position)
+	check(_friend.global_position.distance_to(line) < 3.4 and _friend.mood == &"alert", "%s" % _friend.global_position)
 	_player.teleport(line + Vector3.FORWARD * 3.0)
 	await _ticks(60)
 	check(_friend.mood == &"scared" and _friend.global_position.z > line.z - 1.6, "it doubts")
