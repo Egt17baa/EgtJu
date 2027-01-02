@@ -320,6 +320,9 @@ func _chocar(antes_v: Vector3) -> void:
 		var en := Vector3(k.get_position().x, .65, k.get_position().z)
 		var o := k.get_collider() as Coche
 		var v := (antes_v - (o.velocity if o else Vector3.ZERO)).dot(-n)
+		if o and conductor and v < 2.0 and not o.conductor and not o is Aeronave and -conductor.entrada().y * rapidez > 0.0:
+			_apartar(o, n)
+			return
 		if v < .25:
 			continue
 		if o:
@@ -353,6 +356,17 @@ func _chocar(antes_v: Vector3) -> void:
 					rapidez *= .985
 			empuje = empuje.slide(n) * .8
 		return
+
+
+const EMPUJON := 4.0            ## A lo que se aparta un coche parado pisando a fondo contra él.
+
+
+## Ya pegado a otro coche y acelerando: lo va moviendo, en vez de quedarse contra él como contra un muro.
+func _apartar(o: Coche, n: Vector3) -> void:
+	var lleva := o.velocity.dot(-n)
+	var p := minf(lleva + 16.0 * get_physics_process_delta_time(), EMPUJON)
+	o.empuje -= n * maxf(0.0, p - lleva)
+	rapidez = signf(rapidez) * minf(absf(rapidez), maxf(p, lleva) + .3)
 
 
 func _ruido_choque(en: Vector3, v: float) -> void:

@@ -12,7 +12,9 @@ var principal: Node
 var t := 0.0
 var pulsando := 0
 var atasco := 0.0
-var ancla := Vector3.INF
+var meta := Vector3.INF
+var falta := 0                ## Lo más cerca de la meta que ha llegado, en celdas de camino.
+var saltos := 0               ## Los que lleva sin avanzar.
 var muro := Vector3.ZERO      ## Hacia dónde empuja lo que le corta el paso.
 var adentro := 0.0            ## Segundos en un local, un piso o una azotea.
 var intentos_prision := 0
@@ -214,6 +216,9 @@ func _caminar(n: Nivel) -> void:
 			if get_tree().get_nodes_in_group("coches").all(func(x: Node3D) -> bool: return x.global_position.distance_to(c[k]) > 3.2):
 				print("  salta un coche: de ", j.global_position, " a ", c[k])
 				j.trasladar(c[k])
+				atasco = 0.0      # y vuelve a intentarlo andando
+				muro = Vector3.ZERO
+				saltos += 1
 				break
 	elif atasco > 3.0 and muro != Vector3.ZERO:
 		var w := Vector2(muro.x, muro.z)
@@ -225,10 +230,17 @@ func _caminar(n: Nivel) -> void:
 		muro = Vector3.ZERO
 	Juego.mover = d
 	atasco += 1.0 / 60.0
-	if j.global_position.distance_to(ancla) > 4.0:
-		ancla = j.global_position
+	# avanzar es que quede menos camino: moverse no basta, que dando vueltas ante un coche también se mueve
+	if o.distance_to(meta) > 3.0:
+		meta = o
+		falta = c.size()
 		atasco = 0.0
-	if atasco > 20.0:
+		saltos = 0
+	elif c.size() < falta - 3:
+		falta = c.size()
+		atasco = 0.0
+		saltos = 0
+	if atasco > 20.0 or saltos > 4:
 		_fin(false, "atascado en %s %s camino a «%s» %s, celdas %s, cerca %s" % [Juego.fase, j.global_position, UI.lb_objetivo.text, o, c.slice(0, 4), j.objetivo_accion.texto if j.objetivo_accion else ""])
 
 

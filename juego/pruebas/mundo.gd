@@ -92,6 +92,26 @@ func _puente() -> void:
 	comprobar(c.global_position.x > 466.0 and alto > 9.0, "cruza en coche (x=%.0f, alto %.1f)" % [c.global_position.x, alto])
 
 
+## Embiste por detrás a un coche y sigue acelerando: el otro se queda averiado, pero se aparta.
+func _embestida() -> void:
+	var j := n.jugador
+	for c: Coche in n.trafico:
+		c.global_position += Vector3(0, 0, 4000)
+	var o := Coche.crear(n, Vector3(330, 0, 31), -PI / 2, 2)
+	o.ruta = [Vector3(330, 0, 31), Vector3(480, 0, 31)] as Array[Vector3]
+	o.aturdido = 9.0
+	var c := Coche.crear(n, Vector3(322, 0, 31), -PI / 2, 1)
+	j.trasladar(c.global_position + Vector3(0, 0, 2.2))
+	j._subir_cercano()
+	comprobar(j.coche == c, "sube al coche")
+	var x := o.global_position.x
+	Juego.mover = Vector2(0, -1)
+	await esperar(5.0)
+	Juego.mover = Vector2.ZERO
+	comprobar(o.global_position.x - x > 8.0, "el de delante se aparta (%.1f m)" % (o.global_position.x - x))
+	comprobar(c.global_position.x < o.global_position.x - 3.0, "sin meterse dentro (%.1f m)" % (o.global_position.x - c.global_position.x))
+
+
 func _agua() -> void:
 	var j := n.jugador
 	j.trasladar(Vector3(785, 0, 0))
