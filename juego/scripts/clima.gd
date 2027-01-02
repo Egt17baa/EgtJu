@@ -32,6 +32,7 @@ static var calidad_forzada := -1
 var nivel: Nivel
 var estado := "despejado"
 var fijo := false                ## No cambia solo.
+var racha := 0.0                 ## Viento acumulado: lo que avanzan olas y ramas.
 var a := {"nubes": 0.0, "lluvia": 0.0, "niebla": 0.0, "viento": .15}
 var mojado := 0.0
 var destello := 0.0
@@ -207,7 +208,7 @@ func _sonda() -> void:
 
 
 func _exit_tree() -> void:
-	for p in ["mojado", "lluvia", "viento"]:
+	for p in ["mojado", "lluvia", "viento", "racha"]:
 		RenderingServer.global_shader_parameter_set(p, 0.0)
 	Sonido.clima(0.0, 0.0)
 
@@ -295,9 +296,11 @@ func _rayos(dt: float) -> void:
 
 
 func _aplicar(ya: bool) -> void:
+	racha += a.viento * get_process_delta_time()
 	RenderingServer.global_shader_parameter_set("mojado", mojado)
 	RenderingServer.global_shader_parameter_set("lluvia", a.lluvia)
 	RenderingServer.global_shader_parameter_set("viento", a.viento)
+	RenderingServer.global_shader_parameter_set("racha", racha)
 	nivel.lluvia = lloviendo()
 	var e := nivel.entorno
 	var cub: float = a.nubes

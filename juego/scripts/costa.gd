@@ -114,7 +114,10 @@ func _mar() -> void:
 	var agua := ShaderMaterial.new()
 	agua.shader = Clima.sombreador("agua")
 	agua.set_shader_parameter("ruido", load("res://texturas/ruido.png"))
-	for r: Rect2 in [Rect2(PUENTE_A - .15, -700, PUENTE_B - PUENTE_A + .15, 1400), Rect2(PUENTE_B, -700, 1200, 700 - FONDO), Rect2(PUENTE_B, FONDO, 1200, 700 - FONDO), Rect2(ESTE + 2.0, -FONDO, 898, FONDO * 2)]:
+	# el agua queda unos centímetros por encima del asfalto: bajo los estribos del puente no hay
+	var largo := PUENTE_B - PUENTE_A + .15
+	var canto := ANCHO - .1
+	for r: Rect2 in [Rect2(PUENTE_A - .15, -700, largo, 700 + PUENTE_Z - canto), Rect2(PUENTE_A - .15, PUENTE_Z + canto, largo, 700 - PUENTE_Z - canto), Rect2(PUENTE_A + 24.0, PUENTE_Z - canto, PUENTE_B - PUENTE_A - 48.0, canto * 2), Rect2(PUENTE_B, -700, 1200, 700 - FONDO), Rect2(PUENTE_B, FONDO, 1200, 700 - FONDO), Rect2(ESTE + 2.0, -FONDO, 898, FONDO * 2)]:
 		var m := MeshInstance3D.new()
 		var p := PlaneMesh.new()
 		p.size = r.size
@@ -210,7 +213,7 @@ func _puente(asfalto: Material, losa: Material) -> void:
 		var dentro := l * 6.0
 		var fuera := l * ANCHO
 		_malla(tira.call(maxf(dentro, fuera), minf(dentro, fuera), .09), losa)
-		_malla(canto.call(dentro, .0 if l > 0 else .09, .09 if l > 0 else .0), hormigon, false)
+		_malla(canto.call(dentro, .09 if l > 0 else -.02, -.02 if l > 0 else .09), hormigon, false)
 		_malla(canto.call(fuera, .12 if l > 0 else -.95, -.95 if l > 0 else .12), hormigon, false)
 	_malla(tira.call(-ANCHO, ANCHO, -.95), hormigon)
 	# estribos macizos hasta que el agua da paso
@@ -337,8 +340,10 @@ func _playa() -> void:
 	add_child(aro)
 	for z: float in [-60.0, 0.0, 60.0]:
 		var b := Recursos.modelo("boya")
-		b.position = Vector3(868.0, -.7, z)
+		b.position = Vector3(868.0, -1.3, z)
+		b.scale = Vector3.ONE * 1.6
 		add_child(b)
+		nivel.colision(Vector3(868.0, 0, z), Vector3(1.7, 7.0, 1.6))      # ni nadando ni navegando se atraviesa
 
 
 func _pantalanes() -> void:

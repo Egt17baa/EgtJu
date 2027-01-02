@@ -8,16 +8,22 @@ uniform float calma = 1.0;      // 1: mar; menos, agua de río o laguna
 uniform float verdor = 0.0;
 varying vec3 w;
 void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-float ola(vec2 p){
-	float t = TIME * (0.6 + viento);
-	return texture(ruido, p / 9.0 + vec2(t * 0.021, t * 0.013)).r + texture(ruido, p / 4.3 - vec2(t * 0.017, -t * 0.026)).g * 0.6;
+// Pendiente del agua: trenes de olas calculados, no sacados de una textura de 8 bits, que dejaba manchas con borde.
+vec2 mareja(vec2 p, float d){
+	float t = TIME * 0.55 + racha * 0.3;
+	vec2 m = texture(ruido, p / 83.0).rg * 9.0 + texture(ruido, p / 29.0).gb * 3.0;      // rompe la repetición
+	float alza = 0.5 + 1.0 * viento;
+	vec2 g = vec2(0.80, 0.60) * cos(dot(p, vec2(0.80, 0.60)) * 0.62 - t * 1.45 + m.x) * 0.050;
+	g += vec2(0.98, -0.20) * cos(dot(p, vec2(0.98, -0.20)) * 1.15 - t * 1.95 + m.y) * 0.055;
+	g += vec2(0.42, 0.91) * cos(dot(p, vec2(0.42, 0.91)) * 2.1 - t * 2.6 - m.x) * 0.050 * (1.0 - smoothstep(60.0, 200.0, d));
+	g += vec2(-0.55, 0.83) * cos(dot(p, vec2(-0.55, 0.83)) * 3.7 - t * 3.4 + m.y * 1.7) * 0.045 * (1.0 - smoothstep(35.0, 120.0, d));
+	g += vec2(0.91, 0.41) * cos(dot(p, vec2(0.91, 0.41)) * 6.3 - t * 4.3 - m.y * 2.1) * 0.040 * (1.0 - smoothstep(18.0, 70.0, d));
+	g += vec2(0.16, -0.99) * cos(dot(p, vec2(0.16, -0.99)) * 10.7 - t * 5.4 + m.x * 2.7) * 0.034 * (1.0 - smoothstep(9.0, 38.0, d));
+	return g * alza;
 }
 void fragment(){
 	float d = -VERTEX.z;
-	float e = 0.12 + d * 0.004;
-	float h = ola(w.xz);
-	vec2 n = vec2(h - ola(w.xz + vec2(e, 0.0)), h - ola(w.xz + vec2(0.0, e))) / e * (0.16 + viento * 0.22) * calma;
-	n *= 1.0 - smoothstep(30.0, 160.0, d) * 0.8;
+	vec2 n = mareja(w.xz, d) * mix(0.55, 1.0, step(0.9, calma)) * calma;
 	if (lluvia > 0.02 && d < 30.0) n += ondas(w.xz, TIME) * 0.22;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	ALBEDO = mix(vec3(0.010, 0.024, 0.026), vec3(0.020, 0.036, 0.040), f);
@@ -32,7 +38,7 @@ void fragment(){
 	float espuma = playa * clamp(rompe * (0.35 + 1.1 * texture(ruido, w.xz / 2.3).b), 0.0, 1.0);
 	ALBEDO = mix(ALBEDO, vec3(0.75, 0.80, 0.82), espuma);
 	ALBEDO = mix(ALBEDO, mix(vec3(0.030, 0.050, 0.026), vec3(0.055, 0.075, 0.045), f), verdor);
-	ROUGHNESS = espuma * 0.6 + 0.06 + smoothstep(20.0, 200.0, d) * 0.16;
+	ROUGHNESS = espuma * 0.6 + 0.07 + viento * 0.09 * calma + smoothstep(20.0, 200.0, d) * 0.16;
 	// a ras de agua el reflejo sería todo cielo claro y el mar desaparecería en blanco
 	float ras = smoothstep(0.78, 0.985, 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * calma;
 	SPECULAR = mix(0.6, 0.17, ras);

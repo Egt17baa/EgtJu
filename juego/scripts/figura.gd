@@ -225,19 +225,70 @@ func _boxear(dt: float) -> void:
 		_girar("Neck", Vector3.UP, .35 * impacto * (1.0 if _punch_f else -1.0))
 
 
+var desplome: Desplome           ## Cayendo o ya caído por su propio peso.
+var _de_pie := 1.0               ## Se está incorporando: 0 tendido, 1 en pie.
+var _tumbada := []
+var _tumbada_en := Transform3D()
+
+
+## Cae por su propio peso si alguien lo está viendo; si no, queda tendido sin más.
+func desplomar(quien: Node3D, niv: Nivel, empuje: Vector3, arriba := .7) -> Desplome:
+	soltar_desplome()
+	if not Desplome.cabe(quien):
+		tumbar()
+		return null
+	_cerrar_ojos()
+	if modelo:
+		modelo.rotation = Vector3.ZERO
+		modelo.position = Vector3.ZERO
+	vertigo = 0.0
+	return Desplome.poner(self, quien, niv, empuje, arriba)
+
+
+func soltar_desplome() -> void:
+	if desplome:
+		desplome.queue_free()
+		desplome.fin = true
+		desplome = null
+
+
+## Se incorpora poco a poco desde como haya quedado.
+func incorporar() -> void:
+	if desplome == null:
+		levantar()
+		return
+	desplome.acabar()
+	var hijo := get_parent() as Node3D
+	var g := global_transform
+	var va := g.basis.y * (1.0 if desplome.de_bruces() else -1.0)      # boca arriba se incorpora hacia los pies
+	var giro := atan2(-va.x, -va.z)
+	_tumbada = postura()
+	soltar_desplome()
+	levantar()
+	rotation.y = giro - hijo.global_rotation.y
+	_tumbada_en = transform.affine_inverse() * (hijo.global_transform.affine_inverse() * g)
+	_de_pie = 0.0
+
+
 ## Vuelve a ponerse en pie tras [method tumbar].
 func levantar() -> void:
+	soltar_desplome()
+	_de_pie = 1.0
 	cerrados = false
 	sombra.visible = true
 	rotation.x = 0.0
 	position.y = 0.0
 
 
-func tumbar() -> void:
+func _cerrar_ojos() -> void:
 	cerrados = true
 	if cara:      # ya no se vuelve a animar: se cierran aquí
 		_gesto["parpadeo"] = 1.0
 		cara.set("blend_shapes/parpadeo", 1.0)
+
+
+func tumbar() -> void:
+	_cerrar_ojos()
 	sombra.visible = false
 	rotation.x = -PI / 2
 	position.y = 0.14
@@ -249,6 +300,7 @@ func tumbar() -> void:
 
 ## Cuerpo sin vida: [param w] va de 0 (tendido) a 1 (doblado sobre un hombro); hasta 2, encogido con las rodillas al pecho.
 func inerte(w: float) -> void:
+	soltar_desplome()
 	var e := maxf(w - 1.0, 0.0)
 	w = minf(w, 1.0)
 	sombra.visible = false
@@ -351,7 +403,7 @@ func mezclar(antes: Array, w: float) -> void:
 
 
 func animar(dt: float, vel: float) -> void:
-	if modelo == null:
+	if modelo == null or desplome:
 		return
 	# los lejanos se animan a menos fotogramas
 	_pendiente += dt
@@ -465,6 +517,18 @@ func animar(dt: float, vel: float) -> void:
 		_bracear()
 	if gesto:
 		gesto.posar()
+	if _de_pie < 1.0:
+		_de_pie = minf(_de_pie + dt / 1.15, 1.0)
+		var w := smoothstep(0.0, 1.0, _de_pie)
+		var encoge := sin(w * PI)
+		for l: String in ["L", "R"]:      # recoge las piernas antes de estirarse
+			_girar(l + " Thigh", X, encoge * 1.1)
+			_girar(l + " Calf", X, -encoge * 1.5)
+		mezclar(_tumbada, w)
+		var b := Transform3D(Basis(_tumbada_en.basis.get_rotation_quaternion().slerp(Quaternion.IDENTITY, w)), Vector3.ZERO)
+		var cadera := Vector3(0, .93, 0)
+		b.origin = (_tumbada_en * cadera).lerp(cadera - Vector3(0, encoge * .3, 0), w) - b.basis * cadera
+		modelo.transform = Transform3D(b.basis.scaled(modelo.scale), b.origin)
 
 
 ## Brazos en molino y el cuerpo que se vence; en el aire, también patalea.

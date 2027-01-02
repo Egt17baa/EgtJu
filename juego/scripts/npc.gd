@@ -134,6 +134,7 @@ func encajar(d: float, jug: Jugador) -> void:
 	figura.impacto = 1.0
 	Sonido.tocar("punetazo", -3.0, randf_range(.9, 1.12))
 	var atras := (global_position - jug.global_position).slide(Vector3.UP).normalized() * .22
+	golpe = atras * 13.0 + Vector3.UP * .5
 	if fijo or nivel.libre(global_position + atras):
 		global_position += atras if not fijo else Vector3.ZERO
 	if mente:
@@ -195,13 +196,16 @@ func _rendirse(jug: Jugador) -> void:
 		mente.percibe("raro", jug.global_position)
 
 
+var golpe := Vector3.ZERO        ## Hacia dónde lo tira lo último que le ha dado.
+
+
 func _caer(a_golpes := true) -> void:
 	_dejar_pelea()
 	ko = 26.0
 	figura.impacto = 0.0
 	figura.guardia = 0.0
 	figura.animar(0.0, 0.0)
-	figura.tumbar()
+	_desplomar(.92 if a_golpes else .35)
 	aviso.text = ""
 	if a_golpes or nivel.coordinados:
 		nivel.vencido(self, true)
@@ -209,13 +213,24 @@ func _caer(a_golpes := true) -> void:
 		suelta.call()
 
 
+## Lo tumba el golpe recibido; sin golpe, las piernas ceden y se va de bruces.
+func _desplomar(arriba: float) -> void:
+	figura.desplomar(self, nivel, golpe if golpe != Vector3.ZERO else frente() * 1.3, arriba)
+	golpe = Vector3.ZERO
+
+
 func _en_el_suelo(dt: float) -> void:
 	ko -= dt
+	if ko < 1.3 and figura.cerrados:
+		figura.incorporar()
+	if not figura.cerrados:
+		figura.animar(dt, 0.0)
 	if ko > 0.0:
 		return
 	ko = 0.0
 	vida = .6
-	figura.levantar()
+	if figura.cerrados or figura.desplome:
+		figura.levantar()
 	gritar("levanta", true)
 	if mente and not fijo:
 		mente.percibe("raro", nivel.jugador.global_position)
@@ -288,15 +303,18 @@ func morir() -> void:
 	aviso.text = ""
 	if pelea:
 		_dejar_pelea()
+	var ya := ko > 0.0 and figura.desplome != null      # ya estaba en el suelo: ahí se queda
 	ko = 0.0
-	figura.levantar()
+	if not ya:
+		figura.levantar()
 	figura.guardia = 0.0
 	if cono:
 		cono.queue_free()
 		cono = null
 	remove_from_group("vigilantes")
-	figura.animar(0.0, 0.0)
-	figura.tumbar()
+	if not ya:
+		figura.animar(0.0, 0.0)
+		_desplomar(.8)
 	add_to_group("cadaveres")
 	if mente:
 		mente.olvidar()
@@ -707,6 +725,7 @@ func _atropellado(c: Coche) -> void:
 			nivel.agresion(self)
 		nivel.suceso("rina", global_position, 16.0, true)
 	Sonido.tocar("choque_leve", -4.0, .75)
+	golpe = c.velocity * .75 + Vector3.UP * minf(v * .22, 3.2)
 	vida = 0.0
 	_caer(false)
 

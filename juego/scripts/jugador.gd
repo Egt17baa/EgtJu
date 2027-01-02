@@ -54,6 +54,7 @@ var _foco: SpotLight3D
 var _en_mano := {}
 var _t_filo := 0.0
 var _caida_de := 0.0
+var _yace := 0.0                ## Segundos en el suelo tras caer.
 var _caida_a := Vector3.ZERO
 
 
@@ -95,6 +96,11 @@ func trasladar(p: Vector3, altura := NAN, giro := NAN) -> void:
 	dejar_trabajo()
 	piso = altura
 	nada = false
+	cae = false
+	if figura.desplome:
+		figura.levantar()
+		figura.rotation = Vector3(0, figura.rotation.y, 0)
+		figura.position = Vector3.ZERO
 	velocity = Vector3.ZERO
 	salto = 0.0
 	figura.salto = 0.0
@@ -346,11 +352,34 @@ func precipitarse(dir: Vector3, lejos := 2.5) -> void:
 	velocity = dir * 3.2 + Vector3.UP * 3.4
 	figura.vertigo = 1.0
 	figura.rotation.y = atan2(-dir.x, -dir.z)
+	figura.animar(0.0, 0.0)
+	var d := figura.desplomar(self, nivel, dir * 3.6 + Vector3.UP * 3.4, 1.0)
+	if d:
+		figura.cerrados = false
+		d.fijo_y = NAN
+		d.aletea = true
+		d.lejos = lejos
+		d.al_dar = _estamparse
 	Juego.correr_fijo = false
 	Sonido.tocar("latido", 2.0)
 
 
+## Ha dado contra el suelo (o contra el agua): se ve cómo queda antes de fundir a negro.
+func _estamparse() -> void:
+	Sonido.tocar("splash" if nivel.suelo(global_position) < -.9 else "choque", -4.0, .7)
+	UI.sacudir()
+
+
 func _caer(dt: float) -> void:
+	var d := figura.desplome
+	if d:
+		cabeceo = lerpf(cabeceo, -1.0 if d.toco < 0.0 else -.5, minf(dt * 2.5, 1.0))
+		_yace = _yace + dt if d.toco >= 0.0 else 0.0
+		if _yace > 1.7:
+			_yace = 0.0
+			cae = false
+			nivel.estrellado(_caida_de - nivel.suelo(global_position))
+		return
 	velocity.y = maxf(velocity.y - 9.8 * dt, -45.0)
 	var q := Vector3(global_position.x, 0, global_position.z).move_toward(Vector3(_caida_a.x, 0, _caida_a.z), 3.2 * dt)
 	global_position = Vector3(q.x, global_position.y + velocity.y * dt, q.z)
@@ -593,6 +622,8 @@ func encajar(d: float, de: Vector3) -> void:
 		UI.sacudir()
 	salud = maxf(salud - d, 0.0)
 	if salud <= 0.0:
+		figura.animar(0.0, 0.0)
+		figura.desplomar(self, nivel, (global_position - de).slide(Vector3.UP).normalized() * 3.0, .92)
 		nivel.noqueado()
 
 

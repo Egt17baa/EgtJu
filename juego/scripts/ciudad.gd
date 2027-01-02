@@ -622,6 +622,13 @@ func _portico(p: Vector3, va: Vector3, texto: String, flecha: String) -> void:
 		m.mesh = Recursos.malla_caja(q[0], Recursos.color(q[1], .6))
 		m.position = Vector3(3.0, 5.75, .14 + q[2])
 		g.add_child(m)
+	# la trasera: chapa gris con sus nervios, que de frente parecía un cartel en blanco
+	for q: Array in [[Vector3(7.0, 2.0, .05), Vector3(3.0, 5.75, .07), Color(.2, .21, .22)], [Vector3(6.8, .09, .07), Vector3(3.0, 6.3, .02), Color(.3, .31, .32)], [Vector3(6.8, .09, .07), Vector3(3.0, 5.2, .02), Color(.3, .31, .32)],
+			[Vector3(.09, 1.9, .07), Vector3(.9, 5.75, .02), Color(.3, .31, .32)], [Vector3(.09, 1.9, .07), Vector3(5.1, 5.75, .02), Color(.3, .31, .32)]]:
+		var m := MeshInstance3D.new()
+		m.mesh = Recursos.malla_caja(q[0], Recursos.color(q[2], .7))
+		m.position = q[1]
+		g.add_child(m)
 	for q: Array in [[texto, Vector3(2.45, 5.75, .25), .62 if "\n" in texto else .7], [flecha, Vector3(5.7, 5.75, .25), 1.3]]:
 		var t := Label3D.new()
 		t.text = q[0]
@@ -685,6 +692,8 @@ func noqueado() -> void:
 		return
 	Juego.bloqueado = true
 	jugador.dejar_trabajo()
+	if not UI.automatico:      # que se vea caer
+		await get_tree().create_timer(1.3, false).timeout
 	await UI.fundir(1.0, .3)
 	if not is_inside_tree():
 		return

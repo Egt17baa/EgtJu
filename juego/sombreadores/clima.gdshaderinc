@@ -5,6 +5,7 @@ global uniform float es_noche;
 global uniform float mojado;     // 0 seco, 1 empapado
 global uniform float lluvia;     // lo que cae ahora
 global uniform float viento;     // 0 calma, 1 temporal
+global uniform float racha;      // viento acumulado: TIME * viento daría un salto enorme al cambiar el tiempo
 
 global uniform vec4 fosa;        // hueco que se está cavando: centro x, z y medios lados
 global uniform float fosa_giro;
@@ -42,6 +43,6 @@ vec2 ondas(vec2 xz, float t0){
 // Balanceo de un árbol entero: nada en la base, más cuanto más alto. Entrada y salida en el mundo.
 vec3 balanceo(vec3 w, float t){
 	float h = clamp(w.y / 7.0, 0.0, 1.3);
-	float a = sin(t * (0.9 + viento) + w.x * 0.07 + w.z * 0.05) * 0.5 + 0.5;
+	float a = sin(t * 0.9 + racha + w.x * 0.07 + w.z * 0.05) * 0.5 + 0.5;
 	return vec3(0.9, 0.0, 0.42) * h * h * viento * (0.12 + 0.34 * a);
 }

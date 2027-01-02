@@ -2214,3 +2214,64 @@ func _sucesos() -> void:
 	# todas las voces de cada frase, no solo las que hayan salido
 	for l: Array in Sucesos.MAREO + Sucesos.MONEDERO + GranVia.PISTAS[0] + GranVia.PISTAS[1] + GranVia.PISTAS[2]:
 		Sonido.hablar(l[0], [l[1]])
+
+
+## Los cuerpos caen por su peso: acaban en el suelo, enteros, y quien solo estaba aturdido se levanta.
+func _desplomes() -> void:
+	var j := n.jugador
+	var aqui := Vector3(28, 0, 8)
+	j.trasladar(aqui)
+	await esperar(.3)
+	for caso: Array in [["golpe", Vector3(0, .5, -3)], ["coche", Vector3(7, 2.5, 0)], ["sin fuerzas", Vector3.ZERO]]:
+		var m := Npc.crear(n, "calle", aqui + Vector3(0, 0, -4), 501 + str(caso[0]).length())
+		await esperar(.3)
+		var largos := _huesos(m.figura)
+		m.golpe = caso[1]
+		m._caer(caso[0] == "golpe")
+		comprobar(m.figura.desplome != null, "%s: cae por su peso" % caso[0])
+		var d := m.figura.desplome
+		await esperar(4.0)
+		comprobar(d.fin, "%s: se queda quieto" % caso[0])
+		var alto := -INF
+		var bajo := INF
+		for h: String in Desplome.PUNTOS:
+			var y := (m.figura.esq.global_transform * m.figura._global(h).origin).y - n.suelo(m.global_position)
+			alto = maxf(alto, y)
+			bajo = minf(bajo, y)
+		comprobar(alto < .62 and bajo > -.1, "%s: tendido en el suelo (de %.2f a %.2f m)" % [caso[0], bajo, alto])
+		var peor := 0.0
+		var ahora := _huesos(m.figura)
+		for k in largos.size():
+			peor = maxf(peor, absf(ahora[k] - largos[k]))
+		comprobar(peor < .01, "%s: los huesos no se estiran (%.3f m)" % [caso[0], peor])
+		var cadera := m.figura.esq.global_transform * m.figura._global("Pelvis").origin
+		comprobar(Vector2(cadera.x - m.global_position.x, cadera.z - m.global_position.z).length() < .3, "%s: el personaje está donde su cuerpo" % caso[0])
+		if caso[0] == "golpe":
+			m.ko = 1.4
+			await esperar(1.7)
+			comprobar(m.ko <= 0.0 and m.figura.desplome == null and not m.figura.cerrados, "se levanta")
+			await esperar(.6)
+			var cabeza := (m.figura.esq.global_transform * m.figura._global("Head").origin).y - m.global_position.y
+			comprobar(cabeza > 1.35, "queda de pie (cabeza a %.2f m)" % cabeza)
+		else:
+			m.morir()
+			comprobar(m.figura.desplome != null, "si muere en el suelo, no vuelve a caerse")
+			j.coger(m)
+			await esperar(.1)
+			comprobar(m.figura.desplome == null, "se le puede cargar")
+			j.soltar_cuerpo()
+		m.queue_free()
+		await esperar(.1)
+	comprobar(Desplome.activos == 0, "no queda ninguno calculándose (%d)" % Desplome.activos)
+	# el mar no se acelera al cambiar el tiempo
+	var c := n.clima
+	c.cambiar("tormenta", true)
+	await esperar(.2)
+	var antes := c.racha
+	c.cambiar("despejado", true)
+	await esperar(1.0)
+	comprobar(c.racha - antes < 1.3, "las olas no dan saltos al cambiar el viento (%.2f)" % (c.racha - antes))
+
+
+func _huesos(f: Figura) -> Array:
+	return Desplome.HUESOS.slice(13).map(func(h: Array) -> float: return f._global(Desplome.PUNTOS[h[0]]).origin.distance_to(f._global(Desplome.PUNTOS[h[1]]).origin))

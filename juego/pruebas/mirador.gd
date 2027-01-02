@@ -111,6 +111,27 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 		for f in int(que.get_slice("_", 1).to_float() * 60.0):
 			await get_tree().process_frame
 		UI.automatico = true
+	elif que.begins_with("tumbado"):      # tumbado_golpe_0.4, tumbado_coche_1, tumbado_nada_2, tumbado_alza_.6: a esos segundos
+		j.trasladar(Vector3(28, 0, 8))
+		var m := Npc.crear(n, "calle", j.global_position + Vector3(.3, 0, -2.2), 503)
+		for f in 20:
+			await get_tree().physics_frame
+		var caso := que.get_slice("_", 1)
+		m.golpe = {"golpe": Vector3(-1.5, .5, -2.6), "coche": Vector3(5.5, 2.5, 0), "nada": Vector3.ZERO, "alza": Vector3(-1.5, .5, -2.6)}[caso]
+		m.figura.rotation.y = .6
+		m._caer(caso != "nada")
+		if caso == "alza":
+			for f in 180:
+				await get_tree().physics_frame
+			m.ko = 1.25
+		for f in int(que.get_slice("_", 2).to_float() * 60.0):
+			await get_tree().physics_frame
+		j.guinada = .5
+		j.cabeceo = -.3
+		j.brazo.spring_length = 3.0
+		j.set_process(false)
+		j.brazo.rotation = Vector3(-.35, .4, 0)
+		j.brazo.global_position = m.global_position + Vector3(0, .9, 0)
 	elif que == "salto":
 		j.trasladar(Vector3(28, 0, -60))
 		for f in 30:
@@ -221,15 +242,15 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 		if que == "azotea":
 			j.trasladar(n.dentro.to_global(Vector3(0, 0, -5.5)), n.dentro.global_position.y, 0.0)
 			j.guinada = .6
-		elif que in ["borde", "caida"]:
+		elif que.get_slice("_", 0) in ["borde", "caida"]:      # caida_4: a los 4 segundos
 			# a punto de caerse, y a media caída
 			var dir := n.dentro.global_basis * Vector3(0, 0, -1)
 			j.trasladar(n.dentro.to_global(Vector3(3, 0, -6.6)), n.dentro.global_position.y, atan2(-dir.x, -dir.z))
 			j.figura.rotation.y = j.guinada
-			if que == "caida":
+			if que.begins_with("caida"):
 				j.precipitarse(dir)
 				j.guinada += .9
-				for f in 75:
+				for f in (75 if que == "caida" else int(que.get_slice("_", 1).to_float() * 60.0)):
 					await get_tree().physics_frame
 			else:
 				j.guinada += .8
@@ -248,7 +269,7 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 			j.trasladar(n.dentro.global_position + Vector3(.6, 0, 1.2), -40.0, PI - .2)
 		elif que != "atico":
 			j.trasladar(n.dentro.global_position + Vector3(.6, 0, 1.2), -40.0, .25)
-		for f in (0 if que == "caida" else 50):
+		for f in (0 if que.begins_with("caida") else 50):
 			await get_tree().physics_frame
 	UI.automatico = false
 	UI.visible = true

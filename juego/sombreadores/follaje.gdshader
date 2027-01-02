@@ -11,7 +11,7 @@ varying vec3 nm;
 void vertex(){
 	float a = azar12(floor(MODEL_MATRIX[3].xz * 3.0));
 	tono = mix(vec3(1.0), mix(vec3(1.35, 1.12, 0.62), vec3(0.78, 0.95, 0.72), step(0.35, a)), 0.55 * fract(a * 7.3));
-	float f = mod(TIME, 600.0) * (3.0 + viento * 5.0);
+	float f = mod(TIME, 600.0) * 3.0 + racha * 5.0;
 	vec3 v = VERTEX;
 	nm = NORMAL;
 	VERTEX += balanceo(v, mod(TIME, 600.0));

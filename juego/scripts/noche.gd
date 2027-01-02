@@ -309,12 +309,22 @@ func _empujar(q: Punto, e: Punto, hacia: Vector3) -> void:
 	Sonido.tocar("golpe")
 	var de := n.global_position
 	var h := de.y
-	var t := n.create_tween()
-	t.tween_property(n, "global_position", de + hacia * 1.6 + Vector3(0, .5, 0), .35)
-	t.tween_property(n, "global_position", Vector3(de.x + hacia.x * 4.0, .1, de.z + hacia.z * 4.0), sqrt(2.0 * h / 9.8)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	t.tween_callback(func() -> void:
+	var abajo := func() -> void:
 		Sonido.tocar("choque", -12.0, .7)
-		suceso("ataque", n.global_position, 20.0, true))
+		suceso("ataque", n.global_position, 20.0, true)
+	n.figura.levantar()
+	n.figura.animar(0.0, 0.0)
+	var d := n.figura.desplomar(n, self, hacia * 3.6 + Vector3.UP * 3.0, 1.0)
+	if d:
+		d.fijo_y = NAN
+		d.aletea = true
+		d.lejos = 3.5
+		d.al_dar = abajo
+	else:
+		var t := n.create_tween()
+		t.tween_property(n, "global_position", de + hacia * 1.6 + Vector3(0, .5, 0), .35)
+		t.tween_property(n, "global_position", Vector3(de.x + hacia.x * 4.0, .1, de.z + hacia.z * 4.0), sqrt(2.0 * h / 9.8)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		t.tween_callback(abajo)
 	casa = poner_punto(Punto.crear("Volver a casa", 3.0), frente_casa())
 	casa.en_coche = true
 	casa.condicion = func() -> bool: return not perseguido()
