@@ -10,6 +10,7 @@ const AJUSTES := "user://ajustes.cfg"
 const NOCHES_MAX := 6        ## Tras esta noche el error es inevitable.
 const LIMITE_PRUEBAS := 100
 const PESO_PISTA := 10
+const BLANDAS := ["testigos", "coartada", "compras"]      ## Lo que se olvida si te portas bien.
 const CATEGORIAS := {
 	"camaras": "Cámaras de seguridad", "cuerpo": "Restos y cuerpos", "testigos": "Testigos",
 	"compras": "Compras sospechosas", "coartada": "Coartadas falsas", "patron": "Patrón de los crímenes",
@@ -38,6 +39,12 @@ var barcos: Array = []        ## Tipos de barco en propiedad.
 var objetos := {}              ## Lo que lleva encima: id -> cuántos.
 var a_mano := "prismaticos"    ## Objeto del acceso rápido.
 var aeronaves: Array = []     ## Avioneta o helicóptero en propiedad.
+var semilla := 1                ## De ella sale el padrón de vecinos de esta partida.
+var hechos: Array = []          ## Lo que ha pasado en la ciudad: lo lleva [Cronica].
+var vecinos := {}               ## Número de vecino -> lo que recuerda de ti.
+var limpio := 0.0               ## Horas de servicio seguidas sin líos.
+var enfriado := -99999          ## Cuándo bajó por última vez la investigación (ms).
+var hora := 8.0                 ## De 8 a 20 de día; de 21 a 29 (las cinco) de noche.
 var servicio_forzado := ""      ## Solo pruebas.
 
 var bloqueado := false         ## Diálogos y menús congelan el mundo.
@@ -90,6 +97,9 @@ func nueva() -> void:
 
 
 func _de_cero() -> void:
+	semilla = randi() % 1000000 + 1
+	hechos = []
+	vecinos = {}
 	dia = 1
 	vidas = 3
 	dinero = 80
@@ -113,9 +123,32 @@ func _de_cero() -> void:
 
 func ir(nueva_fase: String) -> void:
 	fase = nueva_fase
+	if fase in ["dia", "noche"]:
+		hora = 8.0 if fase == "dia" else 21.0
 	if fase != "titulo":
 		comprometer(fase)
 	fase_cambiada.emit(fase)
+
+
+## Pasa el tiempo, sin salirse del turno.
+func pasar(horas: float) -> void:
+	var antes := hora
+	hora = minf(hora + horas, 19.95 if fase == "dia" else 28.95)
+	_portarse_bien(hora - antes)
+
+
+## Horas de servicio sin meterte en líos: a partir de la primera, la investigación afloja.
+func _portarse_bien(horas: float) -> void:
+	if fase != "dia":
+		return
+	var antes := int(limpio)
+	limpio += horas
+	for k in int(limpio) - antes:
+		enfriar(1, .04)
+
+
+func reloj() -> String:
+	return "%02d:%02d" % [int(hora) % 24, int(fposmod(hora, 1.0) * 60.0) / 5 * 5]
 
 
 ## Guarda ya el resultado, antes de cualquier diálogo: cerrar la app no deshace una captura.
@@ -141,7 +174,26 @@ func total_pruebas() -> int:
 	return mini(s, LIMITE_PRUEBAS)
 
 
+## La investigación se enfría con buena conducta. Solo lo que es de palabra: lo que has hecho de noche y los cuerpos quedan.
+## Devuelve cuánto ha bajado.
+func enfriar(minimo: int, parte: float) -> int:
+	var blandas := 0
+	for k: String in BLANDAS:
+		blandas += int(pruebas.get(k, 0))
+	var queda := mini(maxi(minimo, roundi(blandas * parte)), blandas)
+	var total := queda
+	for k: String in BLANDAS:
+		var q := mini(queda, int(pruebas.get(k, 0)))
+		if q > 0:
+			pruebas[k] = int(pruebas[k]) - q
+			queda -= q
+	if total > 0:
+		enfriado = Time.get_ticks_msec()
+	return total
+
+
 func sumar_prueba(cat: String, puntos: int) -> void:
+	limpio = 0.0
 	pruebas[cat] = int(pruebas.get(cat, 0)) + puntos
 
 
@@ -232,6 +284,7 @@ func guardar() -> void:
 		"version": 1, "fase": fase_guardada, "dia": dia, "vidas": vidas, "dinero": dinero, "victimas": victimas, "pruebas": pruebas,
 		"pistas": pistas, "ruta": ruta, "zona_prision": zona_prision, "traidores_muertos": traidores_muertos, "ultimo_barrio": ultimo_barrio, "servicios": servicios,
 		"confianza": confianza, "soplos": soplos, "habitos": habitos, "mochila": mochila, "barcos": barcos, "aeronaves": aeronaves, "objetos": objetos, "a_mano": a_mano,
+		"semilla": semilla, "hechos": hechos, "vecinos": Padron.resumen(),
 	}))
 	f.close()
 	DirAccess.rename_absolute(ARCHIVO + ".tmp", ARCHIVO)
@@ -340,6 +393,9 @@ func continuar_datos() -> bool:
 	if d.get("confianza") is Dictionary:
 		for k in d.confianza:
 			confianza[str(k)] = clampi(int(d.confianza[k]), -3, 5)
+	semilla = clampi(int(d.get("semilla", randi() % 1000000 + 1)), 1, 1000000)      # las de antes de la 0.8 no la traen
+	hechos = Cronica.cargar(d.get("hechos"))
+	vecinos = Padron.cargar(d.get("vecinos"))
 	habitos = {}
 	if d.get("habitos") is Dictionary:
 		for k in d.habitos:

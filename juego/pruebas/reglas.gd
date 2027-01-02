@@ -366,6 +366,16 @@ func _prision() -> void:
 	var n: Nivel = await _abrir("prision")
 	var p := n.jugador.global_position
 	_comprobar("se empieza dentro de la celda", p.z > 21.6 and p.z < 26.4 and p.x < -33.0)
+	# los muebles de la celda no se atraviesan
+	for q: Array in [["la litera", Vector3(-38.4, 0, 24.5), 0.0, Rect2(-39.4, 25.72, 2.0, .95)], ["el lavabo", Vector3(-38.2, 0, 22.3), PI / 2, Rect2(-39.5, 22.02, .5, .55)]]:
+		n.jugador.trasladar(q[1], NAN, q[2] + (PI if q[0] == "la litera" else 0.0))
+		Juego.mover = Vector2(0, -1)
+		var dentro := false
+		for k in 90:
+			await _f(1)
+			dentro = dentro or (q[3] as Rect2).has_point(Vector2(n.jugador.global_position.x, n.jugador.global_position.z))
+		Juego.mover = Vector2.ZERO
+		_comprobar("no se atraviesa " + q[0], not dentro and n.jugador.global_position.distance_to(q[1]) > .2)
 	n.jugador.global_position = Vector3(38, 0, 12)
 	Juego.mover = Vector2(1, 0)
 	n.jugador.guinada = 0.0

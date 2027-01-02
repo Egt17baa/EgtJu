@@ -48,6 +48,8 @@ var _rodeo := 0.0              ## Hacia qué lado esquiva a quien tiene delante.
 var _reloj_rodeo := randf() * .3
 var puntos_busca: Array[Vector3] = []   ## Sitios que aún quiere registrar.
 var _reloj_cuerpos := 0.0
+var look := -1                  ## Cuál de los aspectos de civil lleva.
+var vecino := -1                ## Su número en el [Padron]; -1, alguien de paso.
 var fuera_de_ruta := false     ## Salió corriendo: vuelve por la calle, no a través de las casas.
 var seguir_a: Node3D           ## Acompaña a alguien.
 var seguir_vel := 1.75
@@ -135,7 +137,11 @@ func encajar(d: float, jug: Jugador) -> void:
 		global_position += atras if not fijo else Vector3.ZERO
 	if mente:
 		mente.olvidar()
-		mente.recuerdo["golpeado"] = true
+		# de noche no sabe que eras tú
+		if not mente.recuerdo.has("asaltado" if nivel.noche else "golpeado"):
+			mente.recuerdo["asaltado" if nivel.noche else "golpeado"] = Juego.dia
+			if not nivel.noche:
+				Padron.relacion(self, -3)
 	if primera and not has_meta("rival"):
 		nivel.agresion(self)
 	nivel.suceso("rina", global_position, 13.0, true)

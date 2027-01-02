@@ -22,6 +22,7 @@ var farolas: Array[Vector3] = []
 var luces: Array[OmniLight3D] = []
 var azar := RandomNumberGenerator.new()
 var reloj := 0.0
+const HORA := 1.0 / 50.0        ## Horas de la ciudad por segundo de juego: un turno son diez minutos.
 var reloj_trafico := 0.0       ## Mueve todos los semáforos.
 var _semaforos: ShaderMaterial
 var palmeras: Array[Transform3D] = []
@@ -659,7 +660,7 @@ var _agresiones := 0
 
 func agresion(n: Npc) -> void:
 	_agresiones += 1
-	Juego.fiarse(barrio(n.global_position), -1)
+	Cronica.anotar("asalto" if noche else "agresion", barrio(n.global_position))
 	if noche:
 		return
 	Juego.sumar_prueba("testigos", 2 + _agresiones)
@@ -876,6 +877,7 @@ func poblar(gente: int, coches: int, patrullas := 0) -> void:
 		n.vel = azar.randf_range(1.1, 1.8)
 		n.vel_carrera = azar.randf_range(4.2, 5.4)
 		n.mente = Mente.new(n, k * 5 + 3)
+		n.look = (k + 1) % Figura.ROPAS.civil.size()
 		peatones.append(n)
 		_recolocar(n, 12.0)
 	for k in coches + patrullas:
@@ -891,8 +893,18 @@ func _manzana_cercana() -> Vector2i:
 
 
 func _recolocar(n: Npc, minimo := 45.0) -> void:
+	# a quien le toque estar por aquí a esta hora; si no hay nadie, alguien de paso
+	var id := -1
+	if Juego.fase in ["dia", "noche"]:
+		var fuera := {}
+		for o in peatones:
+			if is_instance_valid(o) and o.vecino >= 0 and o != n:
+				fuera[o.vecino] = true
+		id = Padron.quien(n.look, manzana(jugador.global_position), fuera, Juego.hora)
 	for intento in 8:
-		var b := _manzana_cercana()
+		if intento > 3:
+			id = -1
+		var b: Vector2i = Padron.sitio(Padron.todos()[id], Juego.hora)[1] if id >= 0 else _manzana_cercana()
 		var r := acera(b, azar.randf_range(18.3, 20.2))
 		var k := azar.randi() % 4
 		var p := r[k].lerp(r[(k + 1) % 4], azar.randf())
@@ -905,6 +917,8 @@ func _recolocar(n: Npc, minimo := 45.0) -> void:
 			n.ruta = r
 			n.global_position = p
 			n.mente.renovar()
+			if id >= 0:
+				Padron.encarnar(n, id)
 			n.reset_physics_interpolation()
 			return
 
@@ -987,6 +1001,8 @@ func _process(dt: float) -> void:
 	super(dt)
 	if not Juego.bloqueado:
 		reloj_trafico = fposmod(reloj_trafico + dt, 26.0)
+		if jugador and Juego.fase in ["dia", "noche"]:
+			Juego.pasar(dt * HORA)
 		if _semaforos:
 			_semaforos.set_shader_parameter("reloj", reloj_trafico)
 	reloj -= dt

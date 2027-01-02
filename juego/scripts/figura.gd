@@ -93,6 +93,16 @@ func vestir(ropa: String, semilla := 0) -> Figura:
 	return self
 
 
+## Otra cara con el mismo cuerpo: las cabezas comparten el reparto de la textura.
+func cambiar_cara(de: String) -> void:
+	for m: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			if m.mesh.surface_get_material(i).resource_name in ["head", "cara"]:
+				var x := _material(de, "head")
+				if x:
+					m.set_surface_override_material(i, x)
+
+
 func _quieto() -> String:
 	return "quieta" if mujer else ("quieto2" if _postura else "quieto")
 

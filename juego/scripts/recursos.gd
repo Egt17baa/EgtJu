@@ -363,6 +363,10 @@ static func _del_modelo(nombre: String, base: Material) -> Material:
 		m.vertex_color_use_as_albedo = nombre in MUROS
 	else:
 		m = base.duplicate()
+		if nombre == "acero":      # inoxidable de la prisión
+			m.metallic = .55
+			m.roughness = .33
+			m.albedo_color = c * .55
 		if nombre in ["metal", "cristal", "reja"]:
 			m.metallic = 0.4
 			m.albedo_color = c * .4

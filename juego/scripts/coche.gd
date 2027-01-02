@@ -777,6 +777,9 @@ func _trafico(dt: float) -> float:
 	bloqueo = bloqueo + dt if meta == 0.0 and not en_rojo else maxf(bloqueo - dt * 2.0, 0.0)
 	if bloqueo > 7.0 and adelanta <= 0.0 and deambula:
 		adelanta = 3.0
+	if bloqueo > 13.0 and deambula:      # ni rodeándolo: hace sitio marcha atrás
+		bloqueo = 5.0
+		_recula = 1.6
 	# empotrado contra algo tras un choque: recula girando y vuelve a intentarlo
 	_clavado = _clavado + dt if rapidez > 1.0 and get_real_velocity().length() < .4 else maxf(_clavado - dt, 0.0)
 	if _clavado > 1.0:
@@ -809,7 +812,8 @@ func _velocidad_libre(g: float) -> float:
 	var cerca := adelanta > 0.0
 	for o: Node3D in get_tree().get_nodes_in_group("coches"):
 		if o != self and global_position.distance_squared_to(o.global_position) < 76.0 and _delante(inv * o.global_position, cerca):
-			en_rojo = en_rojo or (o as Coche).en_rojo
+			# el rojo se hereda en la cola, no de quien viene de frente: dos morro con morro se lo contagiaban para siempre
+			en_rojo = en_rojo or ((o as Coche).en_rojo and o.global_basis.z.dot(global_basis.z) > .5)
 			return 0.0
 	if _delante(inv * nivel.jugador.global_position):
 		return 0.0

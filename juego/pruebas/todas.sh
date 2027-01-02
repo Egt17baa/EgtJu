@@ -9,9 +9,9 @@ if [ -z "$HILOS" ]; then
   [ -n "$m" ] && [ "$m" -lt "$HILOS" ] && HILOS=$m
 fi
 [ "$HILOS" -ge 1 ] 2>/dev/null || HILOS=1
-P=${*:-modulos servicios1 servicios2 servicios3 servicios4 servicios5 bueno andar calle malo dia prision toques menus pantallas vida vecinos reglas puente embestida agua barcos comercios azoteas campo pelea nocturnas rescate bronca senderista yate laguna caidas caida_noche peso ascensor cambio finales ladron_playa contrabando tejado busqueda empujon arena salto escaleras perdidas despenado posadas tirarse flota aeropuerto avioneta helicoptero avion linea mapa objetos aereo fugitivo aeroclub}
+P=${*:-modulos servicios1 servicios2 servicios3 servicios4 servicios5 bueno andar calle malo dia prision toques menus pantallas vida vecinos reglas puente embestida vecindario agua barcos comercios azoteas campo pelea nocturnas rescate bronca senderista yate laguna caidas caida_noche peso ascensor cambio finales ladron_playa contrabando tejado busqueda empujon arena salto escaleras perdidas despenado posadas tirarse flota aeropuerto avioneta helicoptero avion linea mapa objetos aereo fugitivo aeroclub}
 printf '%s\n' $P | xargs -P "$HILOS" -I{} sh -c '
-  case {} in modulos|toques|menus|pantallas|reglas|vida|vecinos|finales) e={}; f=60;; puente|embestida|agua|barcos|comercios|azoteas|campo|pelea|nocturnas|rescate|bronca|senderista|yate|laguna|caidas|caida_noche|peso|ascensor|ladron_playa|contrabando|tejado|busqueda|empujon|arena|salto|escaleras|perdidas|despenado|posadas|tirarse|flota|aeropuerto|avioneta|helicoptero|avion|linea|mapa|objetos|aereo|fugitivo|aeroclub) e=mundo; f=60;; *) e=partida; f=30;; esac
+  case {} in modulos|toques|menus|pantallas|reglas|vida|vecinos|finales) e={}; f=60;; puente|embestida|vecindario|agua|barcos|comercios|azoteas|campo|pelea|nocturnas|rescate|bronca|senderista|yate|laguna|caidas|caida_noche|peso|ascensor|ladron_playa|contrabando|tejado|busqueda|empujon|arena|salto|escaleras|perdidas|despenado|posadas|tirarse|flota|aeropuerto|avioneta|helicoptero|avion|linea|mapa|objetos|aereo|fugitivo|aeroclub) e=mundo; f=60;; *) e=partida; f=30;; esac
   T=300; [ {} = calle ] && T=1500
   # cada una con su carpeta de datos: «finales» guarda de verdad
   D=$(mktemp -d); t=$(date +%s); rm -f "$S/{}.fin"

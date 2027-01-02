@@ -16,6 +16,7 @@ COL = {
     "madera": (.3, .17, .08), "hoja": (.09, .24, .07), "hoja2": (.16, .33, .08), "tronco": (.17, .1, .06),
     "contenedor": (.07, .25, .15), "granero": (.42, .07, .05), "blanco": (.8, .78, .72), "patata": (.5, .33, .15),
     "tierra": (.2, .11, .06), "marco": (.05, .05, .048), "bajo": (.3, .29, .27), "caliza": (.62, .56, .46), "ladrillo2": (.4, .3, .22), "rotulo": (.03, .035, .04), "aparato": (.42, .43, .43), "puerta": (.12, .13, .14), "piedra": (.5, .47, .42), "reja": (.03, .035, .04), "luz": (1, .8, .5), "labio": (.5, .24, .2), "ambar": (1, .45, .05), "verde": (.05, .8, .25), "neon": (.2, .8, 1), "vela": (.86, .85, .8), "palma": (.13, .25, .05), "lona": (.75, .72, .62), "casco": (.82, .83, .84), "antideslizante": (.55, .55, .52), "asiento": (.72, .68, .6),
+    "esmalte": (.3, .36, .37), "colchon": (.42, .47, .5), "manta": (.13, .15, .17), "almohada": (.68, .68, .64), "acero": (.55, .57, .58), "taquilla": (.16, .24, .27),
 }
 
 def limpiar():
@@ -234,7 +235,6 @@ def objetos():
     limpiar(); unir("banco", [caja("madera", (0, y, .48), (1.8, .13, .05), .01) for y in (-.18, 0, .18)] + [caja("madera", (0, -.28, z), (1.8, .04, .13), .01) for z in (.7, .88)] + [caja("metal", (x, -.05, .35), (.06, .5, .7)) for x in (-.7, .7)]); exportar("banco")
     limpiar(); unir("caja", [caja("madera", (0, 0, .5), (1, 1, 1), .02)] + [caja("tronco", (0, s * .5, z), (1.04, .05, .1)) for s in (-1, 1) for z in (.08, .92)]); exportar("caja")
     limpiar(); unir("torreta", [caja("metal", (x, y, 4), (.25, .25, 8)) for x in (-1.3, 1.3) for y in (-1.3, 1.3)] + [caja("hormigon", (0, 0, 8.1), (3.6, 3.6, .3)), caja("hormigon", (0, 0, 8.8), (3.3, 3.3, 1.1)), caja("ventana", (0, 0, 9.8), (3.1, 3.1, .9)), caja("techo", (0, 0, 10.4), (4, 4, .3))]); exportar("torreta")
-    limpiar(); unir("litera", [caja("metal", (x, y, .9), (.07, .07, 1.8)) for x in (-.45, .45) for y in (-1, 1)] + [caja("blanco", (0, 0, z), (.9, 2, .16), .04) for z in (.45, 1.45)]); exportar("litera")
     limpiar(); unir("verja", [cil("metal", (-2 + i * .25, 0, 1.6), .025, 3.2, 6) for i in range(17)] + [caja("metal", (0, 0, z), (4.1, .06, .08)) for z in (.2, 1.6, 3.1)]); exportar("verja")
     limpiar(); random.seed(2)
     p = [bola("tierra", (0, 0, .02), (.5, .5, .16), 2)]
@@ -507,5 +507,43 @@ def utiles():
     exportar("cuchillo")
 
 
-QUE = dict(utiles=utiles, edificios=edificios, objetos=objetos, calle=calle, mar=mar, aire=aire)
+def carcel():
+    """Mobiliario de la prisión."""
+    limpiar()   # litera de tubo: 0,95 x 2,05 x 1,85; la cabecera hacia +Y
+    p = [cil("esmalte", (x, y, .92), .028, 1.84, 10) for x in (-.44, .44) for y in (-.99, .99)] + [bola("esmalte", (x, y, 1.84), (.03, .03, .02), 1) for x in (-.44, .44) for y in (-.99, .99)]
+    for z in (.36, 1.32):
+        p += [viga("esmalte", (x, -.99, z), (x, .99, z), (.03, .06)) for x in (-.44, .44)] + [viga("esmalte", (-.44, y, z), (.44, y, z), (.03, .06)) for y in (-.99, .99)]
+        p += [caja("esmalte", (0, -.85 + .17 * t, z), (.86, .035, .012)) for t in range(11)]
+        p += [caja("colchon", (0, 0, z + .075), (.82, 1.9, .11), .035), caja("almohada", (.02, .74, z + .165), (.56, .32, .09), .04, (.06, 0, .05))]
+        p += [caja("manta", (0, -.32, z + .1), (.87, 1.24, .1), .03), caja("almohada", (0, .29, z + .125), (.868, .13, .058), .02)]
+        p += [cil("esmalte", (0, y, z + h), .016, .88, 8, rot=(0, math.pi / 2, 0)) for y in (-.99, .99) for h in (.2, .38)]
+    p += [viga("esmalte", (.47, -.62, .1), (.47, -.62, 1.62), (.03, .03)), viga("esmalte", (.47, -.28, .1), (.47, -.28, 1.62), (.03, .03))] + [cil("esmalte", (.47, -.45, .32 + .27 * t), .013, .34, 8, rot=(math.pi / 2, 0, 0)) for t in range(5)]
+    p += [cil("esmalte", (-.44, y, 1.56), .014, .7, 8, rot=(math.pi / 2, 0, 0)) for y in (.3,)]
+    unir("litera", p); exportar("litera")
+    limpiar()   # lavabo e inodoro de acero en una pieza; la pared queda en -Y
+    p = [caja("acero", (0, -.06, .55), (.5, .34, 1.1), .02), cil("acero", (0, .26, .2), .17, .4, 20, .2), cil("acero", (0, .28, .41), .215, .03, 24), cil("goma", (0, .28, .427), .15, .006, 24), cil("acero", (0, .02, 1.1), .17, .05, 24), cil("goma", (0, .02, 1.127), .13, .004, 24), cil("acero", (0, -.13, 1.17), .016, .14, 8), cil("acero", (0, -.08, 1.235), .014, .11, 8, rot=(math.pi / 2, 0, 0)), caja("acero", (0, -.215, 1.75), (.42, .02, .55), .008), caja("cristal", (0, -.2, 1.75), (.36, .012, .49))]
+    unir("sanitario", p); exportar("sanitario")
+    limpiar()   # cuatro taquillas: 1,6 x 0,5 x 1,85
+    p = [caja("taquilla", (0, 0, .96), (1.6, .5, 1.78), .01), caja("goma", (0, 0, .04), (1.5, .42, .08))]
+    for t in range(4):
+        x = -.6 + .4 * t; p += [caja("taquilla", (x, .255, .97), (.375, .02, 1.7), .006), caja("metal", (x + .14, .272, 1.0), (.02, .02, .12), .004)] + [caja("goma", (x, .2665, 1.55 + .05 * r), (.2, .004, .014)) for r in range(4)] + [caja("blanco", (x, .2665, 1.4), (.09, .003, .045))]
+    unir("taquillas", p); exportar("taquillas")
+    limpiar()   # dos metros de alambre de espino en espiral
+    v, f = [], []; N, L = 78, 3; R = .36
+    for i in range(N + 1):
+        a = i * 2 * math.pi / 13; y = -1 + 2 * i / N; c = Vector((R * math.cos(a), y, R + R * math.sin(a)))
+        for l in range(L): b = 2 * math.pi * l / L; v.append(c + Vector((math.cos(a) * math.cos(b), 0, math.sin(a) * math.cos(b))) * .007 + Vector((0, math.sin(b) * .007, 0)))
+    for i in range(N): f += [(i * L + l, i * L + (l + 1) % L, (i + 1) * L + (l + 1) % L, (i + 1) * L + l) for l in range(L)]
+    p = [malla("acero", v, f, 60)] + [caja("acero", (R * math.cos(a), -1 + 2 * i / N, R + R * math.sin(a)), (.05, .006, .012), 0, (0, -a, .4)) for i in range(0, N, 3) for a in (i * 2 * math.pi / 13,)]
+    unir("concertina", p); exportar("concertina")
+    limpiar()   # canasta
+    p = [cil("reja", (0, -1.1, 1.75), .07, 3.5, 12), viga("reja", (0, -1.1, 3.3), (0, -.05, 3.3), (.09, .09)), caja("blanco", (0, 0, 3.4), (1.5, .04, 1.0), .005)] + [caja("rojo", (x, .022, 3.3), (.03, .004, .4)) for x in (-.3, .3)] + [caja("rojo", (0, .022, z), (.63, .004, .03)) for z in (3.1, 3.5)]
+    p += [viga("rojo", (.23 * math.cos(a), .27 + .23 * math.sin(a), 3.05), (.23 * math.cos(b), .27 + .23 * math.sin(b), 3.05), (.02, .02)) for a, b in ((2 * math.pi * t / 14, 2 * math.pi * (t + 1) / 14) for t in range(14))]
+    unir("canasta", p); exportar("canasta")
+    limpiar()   # tubo fluorescente con rejilla, colgado de y = 0
+    p = [caja("esmalte", (0, 0, -.06), (.3, 1.5, .08), .01), cil("reja", (0, -.5, .2), .01, .5, 6), cil("reja", (0, .5, .2), .01, .5, 6)] + [cil("luz", (x, 0, -.115), .022, 1.4, 10, rot=(math.pi / 2, 0, 0)) for x in (-.07, .07)] + [caja("reja", (0, -.65 + .26 * t, -.15), (.28, .012, .012)) for t in range(6)] + [caja("reja", (x, 0, -.15), (.012, 1.42, .012)) for x in (-.13, .13)]
+    unir("fluorescente", p); exportar("fluorescente")
+
+
+QUE = dict(carcel=carcel, utiles=utiles, edificios=edificios, objetos=objetos, calle=calle, mar=mar, aire=aire)
 for k in ([x for x in sys.argv[1:-1] if x in QUE] or QUE): QUE[k]()

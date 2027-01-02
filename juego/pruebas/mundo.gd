@@ -93,6 +93,76 @@ func _puente() -> void:
 
 
 ## Embiste por detrás a un coche y sigue acelerando: el otro se queda averiado, pero se aparta.
+## Vecinos que duran: te reconocen, siguen estando al volver y cambian de sitio con la hora.
+func _vecindario() -> void:
+	var j := n.jugador
+	var fija := [11.0]      # en una lista: las lambdas copian los números
+	n.tick.connect(func() -> void: Juego.hora = fija[0])
+	Juego.hora = fija[0]
+	j.trasladar(n.acera(Vector2i(4, 4))[0])
+	for p in n.peatones:
+		n._recolocar(p, 12.0)
+	var mios := n.peatones.filter(func(p: Npc) -> bool: return p.vecino >= 0)
+	print("  vecinos a la vista: %d de %d" % [mios.size(), n.peatones.size()])
+	comprobar(mios.size() >= 6, "hay vecinos del padrón en Gran Vía")
+	var ids := {}
+	for p: Npc in mios:
+		ids[p.vecino] = true
+		var v: Dictionary = Padron.todos()[p.vecino]
+		if v.look != p.look or v.mujer != p.figura.mujer:
+			comprobar(false, "el cuerpo no es el de %s" % v.nombre)
+	comprobar(ids.size() == mios.size(), "nadie está en dos sitios")
+	var a: Npc = mios[0]
+	var id := a.vecino
+	await Vecinos.hablar(a)
+	comprobar(Juego.vecinos[str(id)].get("hablado") == true, "recuerda haber hablado contigo")
+	comprobar(a.mente.charla.texto == "Hablar con " + Padron.todos()[id].nombre, "y ya sabes cómo se llama")
+	# lejos: el cuerpo pasa a ser otro
+	j.trasladar(Vector3(-200, 0, 214))
+	await esperar(3.0)
+	comprobar(not n.peatones.any(func(p: Npc) -> bool: return p.vecino == id and p.global_position.distance_to(j.global_position) > 200.0), "al alejarte deja el cuerpo")
+	comprobar(Juego.vecinos[str(id)].get("hablado") == true, "pero no la memoria")
+	# al volver a donde trabaja, está
+	j.trasladar(n.acera(Padron.sitio(Padron.todos()[id], fija[0])[1])[2])
+	var vuelve: Npc = null
+	for k in 60:
+		await esperar(.5)
+		for p in n.peatones:
+			if p.vecino == id:
+				vuelve = p
+		if vuelve:
+			break
+	comprobar(vuelve != null and vuelve.mente.recuerdo.get("hablado") == true, "al volver te reconoce")
+	# cambia la hora y se va andando
+	var anda: Npc = null
+	for h: float in [13.0, 16.5, 18.5, 20.0]:
+		fija[0] = h
+		Juego.hora = h
+		for p in n.peatones:
+			if p.vecino >= 0 and anda == null and not p.huye:
+				p.mente.olvidar()
+				if p.mente._cambia_de_sitio():
+					anda = p
+		if anda:
+			break
+	comprobar(anda != null, "alguien cambia de sitio con la hora")
+	if anda:
+		j.trasladar(anda.global_position + Vector3(3, 0, 0))
+		var meta := anda.mente.sitio
+		var d0 := anda.global_position.distance_to(meta)
+		await esperar(12.0)
+		comprobar(anda.global_position.distance_to(meta) < d0 - 8.0, "y va andando (de %.0f a %.0f m)" % [d0, anda.global_position.distance_to(meta)])
+	# de noche no sabe quién fue
+	var b: Npc = n.peatones.filter(func(p: Npc) -> bool: return p.vecino >= 0 and p.ko <= 0.0)[0]
+	var rel := Padron.relacion(b)
+	n.noche = true
+	b.encajar(.1, j)
+	comprobar(Padron.relacion(b) == rel and not b.mente.recuerdo.has("golpeado"), "de noche no te reconoce")
+	n.noche = false
+	b.encajar(.1, j)
+	comprobar(Padron.relacion(b) == rel - 3 and Juego.hechos.size() > 0, "de día, sí, y se sabe")
+
+
 func _embestida() -> void:
 	var j := n.jugador
 	for c: Coche in n.trafico:

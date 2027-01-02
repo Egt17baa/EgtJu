@@ -702,12 +702,14 @@ func _process(dt: float) -> void:
 	var txt: String = cab.get(Juego.fase, "")
 	var doble := Juego.fase in ["dia", "noche"]
 	if doble:
-		txt += "    VIDAS " + "● ".repeat(Juego.vidas) + "○ ".repeat(3 - Juego.vidas) + "   %d €" % Juego.dinero
+		txt += " · " + Juego.reloj() + "    VIDAS " + "● ".repeat(Juego.vidas) + "○ ".repeat(3 - Juego.vidas) + "   %d €" % Juego.dinero
 	estado.text = txt
 	barra.visible = doble
 	barra_txt.visible = ciudad
 	barra_txt.text = ("Investigación policial · " if doble else "Barrio: ") + Ciudad.barrio(j.global_position)
 	barra.value = Juego.total_pruebas() / 100.0
+	if doble and Time.get_ticks_msec() - Juego.enfriado < 4000:
+		barra_txt.text += "  ▼ baja"
 	var q := j.objetivo_accion
 	var hint := ""
 	if q:

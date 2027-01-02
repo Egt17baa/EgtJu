@@ -48,7 +48,9 @@ func renovar() -> void:
 	olvidar()
 	callado = false
 	_vistos.clear()
-	recuerdo.clear()
+	recuerdo = {}      # no se vacía: puede ser la memoria de un vecino del padrón
+	n.vecino = -1
+	charla.texto = "Hablar"
 	n.fuera_de_ruta = false
 
 
@@ -144,6 +146,17 @@ func paso(dt: float, jug: Jugador, d: float) -> bool:
 						mejor = k
 				n.ruta = r
 				n.i_ruta = mejor
+		"ir":
+			n._ir_a(sitio, n.vel * 1.15, dt, 6.0)
+			if n.global_position.distance_to(sitio) < 1.6 or t <= 0.0:
+				que = ""
+				n.fuera_de_ruta = t <= 0.0
+				if t > 0.0:
+					n.ruta = (n.nivel as Ciudad).acera(Ciudad.manzana(sitio), 19.3)
+					n.i_ruta = 0
+					for k in 4:
+						if n.ruta[k].distance_squared_to(sitio) < n.ruta[n.i_ruta].distance_squared_to(sitio):
+							n.i_ruta = k
 		"mirar", "movil":
 			n.mirar_a(foco, dt)
 			n.figura.telefono = que == "movil"
@@ -161,6 +174,8 @@ func paso(dt: float, jug: Jugador, d: float) -> bool:
 func _costumbre(c: Clima) -> void:
 	prox = randf_range(12.0, 34.0)
 	var p := n.global_position
+	if _cambia_de_sitio():
+		return
 	if c and c.lloviendo():
 		if not con_paraguas and c.a.lluvia > .5 and not n.ruta.is_empty():
 			# se arrima a la fachada más cercana hasta que escampe
@@ -174,8 +189,10 @@ func _costumbre(c: Clima) -> void:
 		return
 	var r := randf()
 	if r < .38 and caracter != "despistado" and not n.fijo:
-		for o: Npc in n.nivel.get_tree().get_nodes_in_group("npcs"):
-			if o != n and o.mente and not o.fijo and o.mente.que == "" and not o.muerto and not o.huye and o.global_position.distance_to(p) < 7.0 and n.nivel.paso_directo(p, o.global_position):
+		var cerca := n.nivel.get_tree().get_nodes_in_group("npcs").filter(func(o: Npc) -> bool: return o != n and o.global_position.distance_to(p) < 7.0)
+		cerca.sort_custom(func(a: Npc, b: Npc) -> bool: return Padron.lazo(n, a) and not Padron.lazo(n, b))      # primero, los suyos
+		for o: Npc in cerca:
+			if o.mente and not o.fijo and o.mente.que == "" and not o.muerto and not o.huye and n.nivel.paso_directo(p, o.global_position):
 				que = "charla"
 				otro = o
 				t = randf_range(8.0, 15.0)
@@ -193,6 +210,25 @@ func _costumbre(c: Clima) -> void:
 		que = "mirar"          # un escaparate
 		t = randf_range(3.0, 7.0)
 		foco = Ciudad.centro(Ciudad.manzana(p))
+
+
+## Ha cambiado la hora: del trabajo a casa, o a donde queda con los suyos. Si está a la vuelta, va andando y se le ve ir.
+func _cambia_de_sitio() -> bool:
+	if n.vecino < 0 or n.fijo or not n.nivel is Ciudad:
+		return false
+	var b: Vector2i = Padron.sitio(Padron.todos()[n.vecino], Juego.hora)[1]
+	var d := b - Ciudad.manzana(n.global_position)
+	if maxi(absi(d.x), absi(d.y)) not in [1, 2]:
+		return false
+	que = "ir"
+	t = 90.0
+	var r := (n.nivel as Ciudad).acera(b, 19.3)
+	sitio = r[0]
+	for q in r:
+		if q.distance_squared_to(n.global_position) < sitio.distance_squared_to(n.global_position):
+			sitio = q
+	n.fuera_de_ruta = true
+	return true
 
 
 var _cruce := Vector2i.ZERO
@@ -224,6 +260,8 @@ func empujado(jug: Jugador) -> void:
 	if que == "charla":
 		olvidar()
 	recuerdo["empujado"] = true
+	if not n.nivel.noche:
+		Padron.relacion(n, -1)
 	que = "mirar"
 	t = 2.0
 	foco = jug.global_position
@@ -246,7 +284,8 @@ func _percibir(jug: Jugador, d: float) -> void:
 		percibe("carga" if cargado else "raro", jug.global_position)
 	elif not n.nivel.noche and d < 3.4 and saludo <= 0.0 and que == "" and jug.coche == null:
 		saludo = randf_range(25.0, 60.0)
-		if randf() < .5:
+		var rel := Padron.relacion(n)
+		if rel >= 0 and randf() < (.9 if rel > 0 else .5):
 			que = "mirar"
 			t = 1.8
 			foco = jug.global_position
@@ -320,7 +359,9 @@ func otro_golpe() -> bool:
 func _llamar() -> void:
 	que = "llamar"
 	# en los barrios donde se fían de ti dudan más antes de llamar
-	t = LLAMADA[caracter] * (1.0 + .15 * int(Juego.confianza.get(Ciudad.barrio(n.global_position), 0)))
+	# y donde hay miedo, menos
+	var b := Ciudad.barrio(n.global_position)
+	t = LLAMADA[caracter] * (1.0 + .15 * int(Juego.confianza.get(b, 0))) * (1.0 - .3 * Cronica.miedo(b))
 	n.figura.telefono = true
 	n.gritar("telefono", true)
 	colgar = Punto.crear("Obligarle a colgar", 2.4, .9, Color.TRANSPARENT).hacer("amenaza")

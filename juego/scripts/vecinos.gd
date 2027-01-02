@@ -46,6 +46,8 @@ static func _contar(m: Mente, aqui: String) -> void:
 		m.recuerdo["hablado"] = true
 		cuenta += 1
 		Juego.fiarse(aqui, -1 if m.recuerdo.get("empujado") else 1)
+		Padron.relacion(m.n, 1)
+		Padron.presentar(m.n)
 	m.recuerdo.erase("empujado")
 
 

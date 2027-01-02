@@ -89,7 +89,7 @@ func conductor_fuera(n: Npc, _c: Coche) -> void:
 	var b := barrio(n.global_position)
 	if b not in _requisado:
 		_requisado.append(b)
-		Juego.fiarse(b, -1)
+		Cronica.anotar("requisa", b)
 		UI.aviso("Requisas el coche. En %s se fiarán menos de ti." % b, true)
 	else:
 		UI.aviso("Requisas el coche.")
@@ -121,10 +121,13 @@ func _turno() -> void:
 	extra = 0
 	await call("_" + id)
 	necesita_coche = false
+	Cronica.anotar("servicio" if extra >= 0 else "fallo", barrio(jugador.global_position), {"s": id})
+	Juego.pasar(2.0)
 	var paga: int = maxi(10, int(SERVICIOS[id][1]) + Juego.dia * 10 + extra)
 	Juego.dinero += paga
 	Sonido.tocar("exito")
-	UI.aviso("Servicio cumplido: +%d €" % paga)
+	var baja := Juego.enfriar(6, .2) if extra >= 0 else 0
+	UI.aviso("Servicio cumplido: +%d €" % paga + (" · investigación -%d" % baja if baja else ""))
 	_limpieza()
 
 

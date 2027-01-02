@@ -22,6 +22,9 @@ func _rodar() -> void:
 	_seleccion()
 	await _relevo()
 	_escala()
+	_cronica()
+	_padron()
+	_enfriar()
 	print("RESULTADO modulos ", "OK" if mal == 0 else "FALLO")
 	get_tree().quit(mal)
 
@@ -141,3 +144,96 @@ func _escala() -> void:
 		e.medir(.6)
 	_ok("los tirones de carga no bajan la resolución", e.escala == 1.0, e.escala)
 	_ok("en menús y pausa, 60", _nueva(120, 120).limite(false) == 60)
+
+
+func _cronica() -> void:
+	Juego._de_cero()
+	Juego.fase = "noche"
+	Juego.dia = 2
+	var h := Cronica.anotar("desaparicion", "La Torre", {"q": "Andrés Lobo", "p": false})
+	_ok("lo de esta noche aún no se sabe", not Cronica.se_sabe(h) and Cronica.sonado([]).is_empty() and Cronica.miedo("La Torre") == 0.0)
+	Juego.fase = "dia"
+	Juego.dia = 3
+	_ok("por la mañana sí", Cronica.contar(h) == "Anoche desapareció Andrés Lobo; la última vez estaba en La Torre", Cronica.contar(h))
+	var antes := Cronica.miedo("La Torre")
+	Cronica.aparece("Andrés Lobo")
+	_ok("si aparece el cuerpo, es un crimen y da más miedo", h.t == "crimen" and Cronica.miedo("La Torre") > antes)
+	_ok("más miedo donde pasó que lejos", Cronica.miedo("La Torre") > Cronica.miedo("Colina Sur") and Cronica.miedo("Colina Sur") > 0.0)
+	antes = Cronica.miedo("La Torre")
+	Juego.dia = 6
+	_ok("el miedo se va pasando", Cronica.miedo("La Torre") < antes)
+	Juego.dia = 12
+	_ok("y se olvida", Cronica.miedo("La Torre") == 0.0 and Cronica.sonado([]).is_empty())
+	Cronica.anotar("requisa", "Gran Vía")
+	_ok("quitar un coche cuesta confianza", Juego.confianza["Gran Vía"] == -1, Juego.confianza)
+	Cronica.anotar("servicio", "Gran Vía", {"s": "incendio"})
+	_ok("y ayudar la devuelve", Juego.confianza["Gran Vía"] == 0, Juego.confianza)
+	for t: String in Cronica.TIPOS:
+		_ok("se puede contar: " + t, not Cronica.contar({"t": t, "b": "La Torre", "d": 12, "n": false, "q": "", "s": "", "p": true}).contains("{"))
+	for s: String in preload("res://scripts/dia.gd").SERVICIOS:
+		_ok("hay frase para " + s, Cronica.SERVICIOS.has(s))
+	Cronica.anotar("crimen", "La Torre", {"q": "Uno"})
+	for k in 200:
+		Cronica.anotar("requisa", "El Pinar")
+	_ok("hay un tope y lo grave no se pierde", Juego.hechos.size() == Cronica.TOPE and Juego.hechos.any(func(x: Dictionary) -> bool: return x.t == "crimen" and x.q == "Uno"))
+	_ok("sobrevive al guardado", Cronica.cargar(JSON.parse_string(JSON.stringify(Juego.hechos))) == Juego.hechos)
+	_ok("y a un guardado estropeado", Cronica.cargar([3, {"t": "nada"}, {"t": "crimen"}, null]).is_empty() and Cronica.cargar("x").is_empty())
+
+
+func _padron() -> void:
+	Juego._de_cero()
+	Juego.semilla = 77
+	var a := Padron.todos().duplicate(true)
+	Juego.semilla = 78
+	var b := Padron.todos().duplicate(true)
+	Juego.semilla = 77
+	_ok("la misma partida, la misma gente", Padron.todos() == a and a != b and a.size() == Padron.CUANTOS)
+	_ok("las casas y los trabajos existen", a.all(func(v: Dictionary) -> bool: return Ciudad.existe(v.casa) and Ciudad.existe(v.trabajo) and Ciudad.existe(v.ocio)))
+	_ok("los lazos son de ida y vuelta", a.all(func(v: Dictionary) -> bool: return v.lazos.all(func(l: Array) -> bool: return l[0] != v.id and a[l[0]].lazos.any(func(m: Array) -> bool: return m[0] == v.id))))
+	_ok("casi todos tienen a alguien", a.filter(func(v: Dictionary) -> bool: return not v.lazos.is_empty()).size() > 80)
+	var tajo := a.filter(func(v: Dictionary) -> bool: return Padron.sitio(v, 11.0)[0] in ["trabajo", "descanso"]).size()
+	_ok("a las once trabaja más que a las diez de la noche", tajo > 40 and tajo > 2 * a.filter(func(v: Dictionary) -> bool: return Padron.sitio(v, 22.0)[0] in ["trabajo", "descanso"]).size(), tajo)
+	_ok("de madrugada casi nadie está en la calle", a.filter(func(v: Dictionary) -> bool: return Padron.sitio(v, 27.5)[2]).size() < 30, a.filter(func(v: Dictionary) -> bool: return Padron.sitio(v, 27.5)[2]).size())
+	# un rumor: pasa algo leve donde vive un amigo, y al día siguiente ya lo sabe
+	Juego.dia = 3
+	var boca: Dictionary = a.filter(func(v: Dictionary) -> bool: return v.lazos.size() == 1 and Ciudad.barrio(Ciudad.centro(a[v.lazos[0][0]].casa)) not in [Ciudad.barrio(Ciudad.centro(v.casa)), Ciudad.barrio(Ciudad.centro(v.trabajo))])[0]
+	var amigo: Dictionary = a[boca.lazos[0][0]]
+	Juego.hechos = []
+	Cronica.anotar("servicio", Ciudad.barrio(Ciudad.centro(amigo.casa)), {"s": "incendio"})
+	_ok("el mismo día no le ha llegado", Padron.enterado(boca).is_empty() and Padron.enterado(amigo).size() == 1)
+	Juego.dia = 4
+	var r := Padron.enterado(boca)
+	_ok("al siguiente sí, y sabe por quién", r.size() == 1 and r[0][1] == amigo.nombre, r)
+	Juego.vecinos = {"3": {"visto": 2}, "5": {"visto": 2, "hablado": true, "rel": 2}}
+	var v := Padron.cargar(JSON.parse_string(JSON.stringify(Padron.resumen())))
+	_ok("se guarda solo a quien conoces", v.size() == 1 and v["5"].hablado == true and int(v["5"].rel) == 2, v)
+	_ok("un guardado raro no rompe", Padron.cargar({"999": {}, "x": {}, "4": 3}).is_empty() and Padron.cargar(null).is_empty())
+
+
+func _enfriar() -> void:
+	Juego._de_cero()
+	Juego.fase = "dia"
+	Juego.hora = 8.0
+	Juego.pruebas = {"testigos": 50, "coartada": 8, "patron": 7, "cuerpo": 6, "camaras": 10}
+	Juego.limpio = 0.0
+	Juego.pasar(.5)
+	_ok("media hora no basta", Juego.total_pruebas() == 81)
+	Juego.pasar(3.6)
+	_ok("cada hora limpia baja un poco", Juego.total_pruebas() in range(72, 76), Juego.total_pruebas())
+	Juego.pasar(.8)
+	Juego.sumar_prueba("testigos", 3)
+	var t := Juego.total_pruebas()
+	Juego.pasar(.9)
+	_ok("si la lías, vuelve a empezar la cuenta", Juego.total_pruebas() == t)
+	_ok("un buen servicio baja más", Juego.enfriar(6, .2) >= 9)
+	for k in 60:
+		Juego.enfriar(6, .2)
+	_ok("los crímenes, los cuerpos y las cámaras no se olvidan", Juego.total_pruebas() == 23 and Juego.pruebas.patron == 7, Juego.pruebas)
+	Juego.hora = 19.9
+	Juego.pruebas.testigos = 20
+	Juego.pasar(50.0)
+	_ok("esperar de brazos cruzados al final del turno no sirve", Juego.pruebas.testigos == 20)
+	Juego.fase = "noche"
+	Juego.hora = 21.0
+	Juego.pasar(5.0)
+	_ok("de noche no baja", Juego.pruebas.testigos == 20)

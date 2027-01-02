@@ -10,8 +10,7 @@ var focos: Array[Dictionary] = []
 var reiniciando := false
 var acabado := false
 var t := 0.0
-var pared := Recursos.tex(Color(.38, .4, .37), "hormigon", 3.0)
-var oscuro := Recursos.tex(Color(.2, .21, .22), "revoco", 2.0, .7)
+var casa: Carcel
 
 
 func _ready() -> void:
@@ -21,49 +20,13 @@ func _ready() -> void:
 	preparar(44, 36)
 	Sonido.poner_ambiente("ambiente_noche")
 	caja(Vector3(0, -.1, 0), Vector3(200, .2, 200), Recursos.tex(Color(.15, .155, .15), "asfalto", 4.0))
-	caja(Vector3(-22, .01, 0), Vector3(56, .02, 68), Recursos.tex(Color(.27, .27, .24), "losa", 3.0, .6))
-	# muros exteriores y divisiones
-	for w in [[0, -34, 80, 1], [0, 34, 80, 1], [-40, 0, 1, 68]]:
-		muro(Vector3(w[0], 0, w[1]), w[2], w[3], 4.5, pared)
+	casa = Carcel.vestir(self)
 	_pared_puerta(-21, 0)
 	_pared_puerta(5, 27)
-	# bloque de celdas
-	for k in 9:
-		var z := -21.0 + k * 6.0
-		muro(Vector3(-36, 0, z), 7, .6, 3.2, pared)
-		if k < 8:
-			var cama := Recursos.modelo("litera")
-			cama.position = Vector3(-38.4, 0, z + 4)
-			add_child(cama)
-			if k != 7:
-				_verja(Vector3(-32.5, 0, z + 3), true)
-	for z in [-16.0, -4.0, 8.0, 20.0]:
-		muro(Vector3(-26, 0, z), 2, 2, 3.4, oscuro)
-	muro(Vector3(-29, 0, -24), 5, .6, 3.2, pared)   # caseta del guardia
-	_mueble(Vector3(-31, 0, -31), 3, 1.4, 1)
-	# taller: estanterías y mesas
-	for x in [-15.0, -7.0, 1.0]:
-		for z in [-24.0, -12.0, 8.0, 20.0]:
-			_mueble(Vector3(x, 0, z), 2, 7, 2.3)
-	for z in [-2.0, 28.0]:
-		_mueble(Vector3(-3, 0, z), 5, 1.6, 1)
-	# patio
-	for p in [Vector3(15, 0, 18), Vector3(25, 0, 10), Vector3(14, 0, 2), Vector3(27, 0, -6), Vector3(16, 0, -14), Vector3(30, 0, 22), Vector3(33, 0, -18), Vector3(22, 0, -24)]:
-		_mueble(p, 4, 2, 1.7)
-	for z in [-30.0, 30.0]:
-		var to := Recursos.modelo("torreta")
-		to.position = Vector3(36, 0, z)
-		add_child(to)
-		obstaculo(to.position, 3, 3, 10)
+	for k in Carcel.CELDAS - 1:
+		_verja(Vector3(-32.5, 0, -18.0 + k * 6.0), true)
 	for k in 17:
 		_verja(Vector3(40, 0, -32 + k * 4), true)
-	for p in [Vector3(-27, 3.5, 24), Vector3(-27, 3.5, -8), Vector3(-7, 3.5, 14), Vector3(-7, 3.5, -18), Vector3(20, 6, 0)]:
-		var l := OmniLight3D.new()
-		l.position = p
-		l.light_color = Color(.85, .95, 1)
-		l.omni_range = 17
-		l.light_energy = 1.6
-		add_child(l)
 	zona = Juego.zona_prision
 	jugador = Jugador.crear(self, "preso", INICIOS[zona], -PI / 2)
 	UI.mostrar_hud(self)
@@ -75,9 +38,20 @@ var puertas := {}
 
 func _pared_puerta(x: float, zp: float) -> void:
 	var a := -34.0
-	muro(Vector3(x, 0, (a + zp - 2) / 2), 1, zp - 2 - a, 4.5, pared)
-	muro(Vector3(x, 0, (zp + 2 + 34) / 2), 1, 34 - zp - 2, 4.5, pared)
-	puertas[x] = muro(Vector3(x, 0, zp), .5, 3.9, 3, Recursos.color(Color(.45, .12, .08)))
+	casa.muro(Vector3(x, 0, (a + zp - 2) / 2), 1, zp - 2 - a, Carcel.TECHO)
+	casa.muro(Vector3(x, 0, (zp + 2 + 34) / 2), 1, 34 - zp - 2, Carcel.TECHO)
+	# dintel: sin él se veía el cielo por encima de la puerta
+	var alto := Carcel.TECHO - 3.0
+	caja(Vector3(x, 3.0 + alto / 2, zp), Vector3(1, alto, 4), casa.pared)
+	colision(Vector3(x, 3.0 + alto / 2, zp), Vector3(1, alto, 4))
+	puertas[x] = muro(Vector3(x, 0, zp), .3, 3.9, 3, casa.acero)
+	var hoja: Node3D = puertas[x][0]
+	for s in [-1, 1]:
+		caja(Vector3(0, .35, s * .97), Vector3(.34, .5, .9), Recursos.color(Color(.03, .05, .06), .1), hoja)
+		caja(Vector3(0, -.6, s * .97), Vector3(.35, .9, 1.5), casa.zocalo, hoja)
+		caja(Vector3(0, 0, s * 1.95), Vector3(.5, 3, .1), casa.negro, hoja)
+	caja(Vector3(0, 0, 0), Vector3(.36, 3, .04), casa.negro, hoja)
+	caja(Vector3(0, -.15, 0), Vector3(.5, .08, 1.3), Recursos.color(Color(.45, .12, .08)), hoja)
 
 
 func _abrir(x: float) -> void:
@@ -106,15 +80,12 @@ func _verja(p: Vector3, solida: bool) -> void:
 		colision(p + Vector3(0, 1.6, 0), Vector3(.25, 3.2, 4.0 if p.x > 0 else 5.4), mobiliario)
 
 
-func _mueble(p: Vector3, w: float, d: float, h: float) -> void:
-	muro(p, w, d, h, oscuro)
-
-
 func _process(dt: float) -> void:
 	super(dt)
 	if Juego.bloqueado:
 		return
 	t += dt
+	casa.animar(dt, jugador.global_position)
 	for f in focos:
 		var c: Vector3 = f.centro + Vector3(sin(t * f.v + f.fase) * f.rx, 0, sin(t * f.v * 1.37 + f.fase) * f.rz)
 		f.luz.look_at_from_position(f.origen, c)

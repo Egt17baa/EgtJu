@@ -131,6 +131,24 @@ func _ready() -> void:
 		if hecho[o] < 25.0:
 			print("    quieto: %.0f m, rojo=%s bloqueo=%.1f aturdido=%.1f rapidez=%.1f a %.0f m del jugador" % [hecho[o], o.en_rojo, o.bloqueo, o.aturdido, o.rapidez, o.global_position.distance_to(j.global_position)])
 	_comprobar("el tráfico no se queda atascado", parados <= n.trafico.size() / 5, "%d de %d casi quietos en 30 s" % [parados, n.trafico.size()])
+	# dos coches morro con morro que se creen en un semáforo: no se contagian el rojo para siempre
+	var libres := n.trafico.filter(func(o: Coche) -> bool: return o.deambula and not o.en_rojo and o.aturdido <= 0.0 and o.parada != Vector3.INF and o.global_position.distance_to(o.parada) > 24.0)
+	if libres.size() > 1:
+		var a: Coche = libres[0]
+		var b: Coche = libres[1]
+		b.global_transform = a.global_transform.translated(-a.global_basis.z * 7.0).rotated_local(Vector3.UP, PI)
+		b.ruta.assign([a.global_position + a.global_basis.z * 60.0])
+		b.parada = Vector3.INF
+		var largo := 0.0
+		for o: Coche in [a, b]:
+			o.rapidez = 0.0
+			o.en_rojo = true
+			o.velocity = Vector3.ZERO
+			o.reset_physics_interpolation()
+		for k in 900:
+			await _f(1)
+			largo = maxf(largo, maxf(a.bloqueo, b.bloqueo))
+		_comprobar("morro con morro acaban rodeándose", largo > 6.0 or a.global_position.distance_to(b.global_position) > 9.0, "espera %.1f s, a %.0f m, rojo %s/%s" % [largo, a.global_position.distance_to(b.global_position), a.en_rojo, b.en_rojo])
 	print("RESULTADO vecinos ", "OK" if mal == 0 else "FALLO")
 	get_tree().quit(mal)
 

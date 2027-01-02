@@ -292,6 +292,7 @@ func _empujar(q: Punto, e: Punto, hacia: Vector3) -> void:
 	n.remove_from_group("cadaveres")      # parece un accidente: nadie lo «encuentra»
 	Juego.victimas.append(i_exp)
 	Juego.ultimo_barrio = barrio(jugador.global_position)
+	Cronica.anotar("caida", Juego.ultimo_barrio, {"q": nombre})
 	Sonido.tocar("golpe")
 	var de := n.global_position
 	var h := de.y
@@ -932,6 +933,7 @@ func _matar(q: Punto) -> void:
 	objetivo_npc.quieto = true
 	Juego.victimas.append(EXPEDIENTES.map(func(e: Array) -> String: return e[0]).find(nombre))
 	Juego.ultimo_barrio = barrio(jugador.global_position)
+	Cronica.anotar("desaparicion", Juego.ultimo_barrio, {"q": nombre, "p": false})      # si el cuerpo aparece, será un crimen
 	Juego.bloqueado = true
 	await UI.fundir(1.0, 0.15)
 	Sonido.tocar("golpe")
@@ -1040,6 +1042,7 @@ func _fin() -> void:
 		return
 	terminado = true
 	if not resuelto:
+		Cronica.aparece(nombre)
 		Juego.agregar_pista("cuerpo")
 		Juego.sumar_prueba("cuerpo", 6)
 	Sonido.tocar("exito", -6.0)
@@ -1072,6 +1075,7 @@ func cuerpo_hallado(n: Npc, cuerpo: Npc) -> void:
 
 func _hallar() -> void:
 	hallado = true
+	Cronica.aparece(nombre)
 	Juego.agregar_pista("cuerpo")
 
 
@@ -1158,6 +1162,7 @@ func estrellado(_metros: float) -> void:
 	terminado = true
 	Juego.bloqueado = true
 	if muerto and not resuelto:
+		Cronica.aparece(nombre)
 		Juego.agregar_pista("cuerpo")
 	var ultima := Juego.perder_vida()
 	var sigue := "traicion" if ultima else Juego.cerrar_noche(muerto)
@@ -1183,6 +1188,7 @@ func pillado(_por: Node3D) -> void:
 	jugador.dejar_trabajo()
 	Sonido.tocar("alerta")
 	if muerto and not resuelto:
+		Cronica.aparece(nombre)
 		Juego.agregar_pista("cuerpo")
 	var ultima := Juego.perder_vida()
 	var sigue := "traicion" if ultima else Juego.cerrar_noche(muerto)
