@@ -24,6 +24,7 @@ const SERVICIOS := {
 	"incendio": "sacó a los vecinos de un portal lleno de humo", "rescate": "salvó a un bañista", "bronca": "calmó una bronca de bar", "senderista": "encontró a un senderista perdido",
 	"aereo": "rescató a un escalador en helicóptero", "fugitivo": "cazó a un fugitivo en el aeropuerto", "playa": "pilló a un ladrón de bolsos en la playa", "contrabando": "paró una lancha de contrabando",
 	"prensa": "destapó en el periódico a un estafador de jubilados", "leo": "apartó a un chaval de una banda", "amparo": "ayudó a una mujer mayor a recuperar su piso",
+	"tiron": "recuperó un bolso robado", "desmayo": "atendió a alguien que se había desmayado", "cartera": "devolvió una cartera perdida", "granvia": "fue a por quien cobra a los comercios",
 	"tejado": "detuvo a un ladrón en una azotea", "busqueda": "encontró una avioneta perdida",
 }
 

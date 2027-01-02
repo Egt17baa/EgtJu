@@ -329,6 +329,8 @@ func gritar(tipo: String, urgente := false) -> void:
 	var ops: Array = FRASES[tipo]
 	var f: Array = ops[2 if figura.mujer else voz] if ops.size() == 3 else ops[randi() % (ops.size() / 4) * 4 + (0 if figura.mujer else 2) + voz]
 	_ultimo_grito = ahora
+	if tipo in ["susto", "cadaver", "golpeado", "atropello"]:
+		nivel.sobresalto(global_position)
 	if globo == null:
 		globo = Label3D.new()
 		globo.position.y = 2.05
@@ -347,7 +349,7 @@ func gritar(tipo: String, urgente := false) -> void:
 		garganta.max_distance = 45.0
 		add_child(garganta)
 	globo.text = f[1]
-	Sonido.voz_en(garganta, f[0], f[1])
+	Sonido.voz_en(garganta, f[0], f[1], figura)
 	get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
 		if globo.text == f[1]:
 			globo.text = "")

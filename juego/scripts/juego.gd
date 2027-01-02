@@ -57,6 +57,8 @@ var mover := Vector2.ZERO      ## Joystick táctil.
 var girar := Vector2.ZERO      ## Arrastre de cámara acumulado.
 var sensibilidad := 1.0
 var persistir := true
+var vitrina := false            ## Se está jugando «Un día en Gran Vía» suelto: tampoco guarda.
+var balance: Array = []        ## Lo que enseña el menú al acabar ese día.
 var repaso := false            ## Se está jugando un final suelto: no se guarda nada. Se apaga en la portada, al continuar y al empezar otra.
 
 
@@ -95,6 +97,7 @@ func _preparar_raton() -> void:
 
 
 func nueva() -> void:
+	vitrina = false
 	repaso = false
 	_de_cero()
 	ir("dia")
@@ -126,7 +129,23 @@ func _de_cero() -> void:
 	ultimo_barrio = ""
 
 
+## Un día entero en Gran Vía, aparte de la partida guardada.
+func ir_a_granvia() -> void:
+	_de_cero()
+	repaso = true
+	vitrina = true
+	dia = 3
+	victimas = [0]
+	servicios = ["patrulla"]
+	hechos = [{"t": "crimen", "b": "Malasombra", "d": 2, "n": true, "q": Noche.EXPEDIENTES[0][0], "s": "", "p": true}]
+	ir("dia")
+
+
 func ir(nueva_fase: String) -> void:
+	if vitrina and not (fase == "titulo" and nueva_fase == "dia" or fase == "dia" and nueva_fase == "noche"):
+		balance = GranVia.balance()
+		vitrina = false
+		nueva_fase = "titulo"
 	fase = nueva_fase
 	if fase in ["dia", "noche"]:
 		hora = 8.0 if fase == "dia" else 21.0
@@ -439,6 +458,7 @@ func continuar_datos() -> bool:
 				barcos.append(str(x))
 	fase_guardada = d.fase
 	repaso = false
+	vitrina = false
 	return true
 
 

@@ -20,6 +20,7 @@ const SERVICIOS := {
 	"rescate": ["Mar: un bañista arrastrado por la corriente", 110], "bronca": ["Bronca en un bar: alguien ha bebido de más", 75], "senderista": ["Valle: un senderista no ha vuelto del Salto", 105],
 	"aereo": ["Aire: un escalador atrapado en lo alto de la cascada", 150], "fugitivo": ["Aeropuerto: un fugitivo quiere coger un avión", 95],
 	"playa": ["Playa: alguien roba bolsos entre las sombrillas", 85], "contrabando": ["Mar: una lancha de contrabandistas", 130],
+	"granvia": ["Gran Vía: el café que no ha abierto", 90],
 	"tejado": ["Azoteas: un ladrón acorralado en lo alto de un edificio", 110], "busqueda": ["Aire: una avioneta no contesta sobre el valle", 140],
 }
 var sospechoso: Npc
@@ -28,6 +29,8 @@ var ladrones: Array[Npc] = []
 var fin_turno := false
 var limpiando := false
 var _requisado: Array[String] = []
+var sucesos: Sucesos
+var libre_de_ruta := false      ## El servicio deja tiempo para lo que pase en la calle.
 
 
 func _ready() -> void:
@@ -38,6 +41,11 @@ func _ready() -> void:
 	c.add_to_group("mio")
 	_patrullas_aparcados()
 	UI.mostrar_hud(self)
+	sucesos = Sucesos.poner(self, func() -> bool: return libre_de_ruta or fin_turno and not limpiando)
+	if Juego.vitrina:
+		jugador.trasladar(centro(Vector2i(4, 5)) + Vector3(-12, 0, 19.5))
+	else:
+		GranVia.manana(self)
 	_turno.call_deferred()
 	_avisos_de_patrulla.call_deferred()
 
@@ -97,7 +105,12 @@ func conductor_fuera(n: Npc, _c: Coche) -> void:
 
 func _turno() -> void:
 	await tick
-	if Juego.dia == 1:
+	if Juego.vitrina:
+		Juego.hora = 9.5
+	await Transicion.bajar(self)
+	if Juego.vitrina:
+		await UI.decir("Tú", "(Gran Vía. Aquí me conocen por el uniforme. Solo por el uniforme.)")
+	elif Juego.dia == 1:
 		await UI.conversar([
 			["Marcos", "Buenos días, compañero. Café, placa y a la calle. Lo de siempre."],
 			["Tú", "(Marcos es mi mejor amigo. Es también quien mejor me conoce. Eso es un problema.)"]])
@@ -133,13 +146,16 @@ func _turno() -> void:
 
 
 func _elegir_servicio() -> String:
+	if Juego.vitrina:
+		return "granvia"
 	if Juego.servicio_forzado != "":
 		return Juego.servicio_forzado
 	if Juego.dia == 1:
 		return "patrulla"
-	var libres := SERVICIOS.keys().filter(func(k: String) -> bool: return k not in Juego.servicios)
+	var caben := SERVICIOS.keys().filter(func(k: String) -> bool: return Director.puntuar(k, false) > 0.0)
+	var libres := caben.filter(func(k: String) -> bool: return k not in Juego.servicios)
 	if libres.size() < 2:
-		libres = SERVICIOS.keys()
+		libres = caben
 	libres = Director.repartir(libres, 2, clima != null and clima.lloviendo(), azar)
 	var ops := []
 	for k in 2:
@@ -1003,8 +1019,17 @@ func _incendio() -> void:
 		await UI.decir("Médica", "Han tragado mucho humo. Saldrán de esta, pero por minutos.")
 
 
+func _granvia() -> void:
+	libre_de_ruta = true
+	await GranVia.dia(self)
+	libre_de_ruta = false
+
+
 func _limpieza() -> void:
 	fin_turno = true
+	if Juego.vitrina:
+		GranVia.tarde(self)
+		return
 	Director.sacar(self)
 	var casa := poner_punto(Punto.crear("Terminar el día", 3.0), frente_casa())
 	casa.condicion = func() -> bool: return not perseguido()
@@ -1097,4 +1122,7 @@ func _a_casa() -> void:
 	terminado = true
 	if not Juego.pistas.is_empty():
 		await UI.decir("Tú", "(He dejado pistas ahí fuera. Mañana estarán en el expediente.)")
-	Juego.ir(Juego.cerrar_dia())
+	var sigue := Juego.cerrar_dia()
+	if sigue == "noche":
+		await Transicion.anochecer(self)
+	Juego.ir(sigue)

@@ -482,6 +482,9 @@ func _draw() -> void:
 	var ob := nivel.posicion_objetivo()
 	if ob != Vector3.INF:
 		_chincheta(a_pantalla(Vector2(ob.x, ob.z)), "objetivo", 17.0)
+	for h: Node3D in get_tree().get_nodes_in_group("historias"):      # quien te busca o te necesita
+		var p := a_pantalla(Vector2(h.global_position.x, h.global_position.z))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -10), p + Vector2(10, 0), p + Vector2(0, 10), p + Vector2(-10, 0)]), Color(.55, .3, .9))
 	_jugador()
 	_escala()
 

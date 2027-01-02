@@ -13,6 +13,9 @@ var sin_voz := {}                     ## Frases sin locución (lo revisan las pr
 var voces_activas := true
 var db_ambiente := -8.0
 var cache := {}
+var orador: Figura                    ## De qué cara sale la voz que suena.
+var boca := Vector2.ZERO              ## Cuánto se abre y cuánto se redondea ahora mismo.
+var _oido: AudioEffectSpectrumAnalyzerInstance
 
 
 func _ready() -> void:
@@ -26,6 +29,17 @@ func _ready() -> void:
 	add_child(habla)
 	add_child(agua)
 	add_child(aire)
+	# las voces van por su propio canal para poder leerles el volumen y mover los labios
+	var k := AudioServer.bus_count
+	AudioServer.add_bus(k)
+	AudioServer.set_bus_name(k, "Voz")
+	AudioServer.set_bus_send(k, "Master")
+	var e := AudioEffectSpectrumAnalyzer.new()
+	e.buffer_length = .1
+	e.fft_size = AudioEffectSpectrumAnalyzer.FFT_SIZE_1024
+	AudioServer.add_bus_effect(k, e)
+	_oido = AudioServer.get_bus_effect_instance(k, 0)
+	habla.bus = "Voz"
 	habla.finished.connect(_siguiente_locucion)
 	voces_activas = Juego.ajuste("voces", true)
 	latido.stream = pista("latido", true)
@@ -136,13 +150,15 @@ func hablar(quien: String, textos: Array) -> void:
 
 
 ## Frase suelta que sale de la boca de un personaje de la calle.
-func voz_en(boca: AudioStreamPlayer3D, quien: String, texto: String) -> void:
+func voz_en(garganta: AudioStreamPlayer3D, quien: String, texto: String, quien_es: Figura = null) -> void:
 	var r := ruta_voz(quien, texto)
 	if not ResourceLoader.exists(r):
 		sin_voz[quien + "|" + texto] = true
 	elif voces_activas and not UI.automatico and not habla.playing:
-		boca.stream = load(r)
-		boca.play()
+		garganta.stream = load(r)
+		garganta.bus = "Voz"
+		garganta.play()
+		orador = quien_es
 
 
 func _siguiente_locucion() -> void:
@@ -159,5 +175,19 @@ func callar() -> void:
 
 
 func _process(dt: float) -> void:
+	# grave = boca abierta; con más agudos que graves, labios más cerrados
+	if is_instance_valid(orador) and _oido:
+		var grave := _oido.get_magnitude_for_frequency_range(150.0, 900.0).length()
+		var medio := _oido.get_magnitude_for_frequency_range(900.0, 2600.0).length()
+		var fuerza := clampf((linear_to_db(maxf(grave + medio, .00001)) + 52.0) / 30.0, 0.0, 1.0)
+		if fuerza <= 0.0 and UI.escribiendo() and not habla.playing:      # sin voces, la boca sigue al subtítulo
+			fuerza = .5 + .5 * sin(Time.get_ticks_msec() * .019)
+			medio = .5 + .5 * sin(Time.get_ticks_msec() * .0071)
+			grave = 1.0 - medio
+		var claro := clampf(medio / maxf(grave + medio, .00001) * 2.2, 0.0, 1.0)
+		boca = Vector2(fuerza * lerpf(.35, .85, claro), fuerza * lerpf(.6, .05, claro))
+	else:
+		orador = null
+		boca = Vector2.ZERO
 	# el ambiente baja mientras alguien habla
 	ambiente.volume_db = move_toward(ambiente.volume_db, db_ambiente - (9.0 if habla.playing else 0.0), dt * (30.0 if habla.playing or ambiente.volume_db < db_ambiente - 5.0 else 6.0))

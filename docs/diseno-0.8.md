@@ -1,6 +1,6 @@
 # Doble Turno 0.8: un mundo con memoria
 
-Estado: diseño. No se programa nada de esto hasta que la integración continua esté en verde.
+Estado: hecho en la 0.8.0. Lo que cambió al programarlo está al final.
 
 ## De dónde se parte (comprobado en el código de la 0.7.4)
 
@@ -78,3 +78,10 @@ Todo se añade; no se quita ni se rebaja nada de lo actual.
 1. Crónica y hora. 2. Padrón. 3. IA con hechos. 4. Director e historias. 5. Gran Vía. 6. Imagen y sonido. 7. Mediciones y revisión.
 
 Cada paso lleva su prueba y la batería completa antes de empezar el siguiente.
+
+## Cómo quedó
+- **Gran Vía** (`gran_via.gd`): «El cobrador». Un día y una noche alrededor del Café Lisboa, con tres salidas (detener al chico, seguirlo hasta quien le manda o soltarlo). Lo decidido cambia la fachada del café, lo que cuentan sus vecinos, la noche y la mañana siguiente. Está dentro de la partida y también suelta en el menú, «Un día en Gran Vía».
+- **Situaciones sueltas** (`sucesos.gd`): un tirón, un desmayo, una cartera perdida y una discusión, con vecinos del padrón.
+- **Caras**: las fuentes de Rocketbox sí traen huesos faciales. `herramientas/caras.py` los convierte en seis formas (parpadeo, dos bocas, sonrisa, pena y enfado) en los 33 personajes. La boca sigue el volumen de la voz y solo se mueve a menos de 12 metros.
+- **Sonido con sitio** (`rincones.gd`): tres altavoces que se mudan a la terraza y al parque más cercanos. Las terrazas se callan si alguien grita de miedo cerca.
+- **Cambios de turno** (`transicion.gd`): la cámara sube mientras cae la tarde y baja al empezar la noche. Se saltan pulsando.

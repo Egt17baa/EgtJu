@@ -92,12 +92,31 @@
    "elevenlabs": "Elena",
    "voice_id": "RTuKyXJgRGAQSx8Qz8Mf"
   },
+  "remedios": {
+   "elevenlabs": "Montserrat",
+   "voice_id": "dubKHhgsG7CuDP2q9AE9"
+  },
+  "nico": {
+   "elevenlabs": "Samuel Martí",
+   "voice_id": "p0BtqOowRRDL0yZSA8ki"
+  },
+  "galvez": {
+   "elevenlabs": "Johnny",
+   "voice_id": "HMCmDsbKeaSZp5LMOYKR"
+  },
   "sole": {
    "elevenlabs": "Estela",
    "voice_id": "iuYybvSfclFoJ9ab2Im6"
   }
  },
  "frases": [
+  {
+   "id": "a5de92d4c5",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Gran Vía. Aquí me conocen por el uniforme. Solo por el uniforme.)",
+   "locucion": "[quietly, thinking to himself] Gran Vía. Aquí me conocen por el uniforme. Solo por el uniforme."
+  },
   {
    "id": "d4a5514ffd",
    "personaje": "Marcos",
@@ -2990,6 +3009,370 @@
    "locucion": "La avioneta: acelera por la pista y, cuando corra, sube. El helicóptero: espera a que el rotor coja vueltas y sube sin más. Y para bajar, despacio."
   },
   {
+   "id": "3836399820",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Viene los viernes, con traje. Se para delante del café y no entra. Mira el cristal y se va.",
+   "locucion": "[whispers] Viene los viernes, con traje. Se para delante del café y no entra. Mira el cristal y se va."
+  },
+  {
+   "id": "1a59eb3d3d",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "A mí también me cobra. Lo llama seguro. Lo único que asegura es que vuelve.",
+   "locucion": "[bitterly] A mí también me cobra. Lo llama seguro. Lo único que asegura es que vuelve."
+  },
+  {
+   "id": "b7635c8a6f",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Tengo la matrícula de su coche en una libreta. Aparca siempre donde no llega la cámara.",
+   "locucion": "[nervous, proud] Tengo la matrícula de su coche en una libreta. Aparca siempre donde no llega la cámara."
+  },
+  {
+   "id": "b1d9b85edb",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "El del traje se llama Gálvez. Lo he llevado dos veces y las dos pagó con billetes arrugados.",
+   "locucion": "El del traje se llama Gálvez. Lo he llevado dos veces y las dos pagó con billetes arrugados."
+  },
+  {
+   "id": "240179cce5",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "El que recoge los sobres es un chico. Nico. Lo he visto crecer. Ahora cruza de acera para no saludarme.",
+   "locucion": "[sad] El que recoge los sobres es un chico. Nico. Lo he visto crecer. Ahora cruza de acera para no saludarme."
+  },
+  {
+   "id": "91a8d22ebf",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Manda a un crío a cobrar. Al sobrino de la del café, fíjese. Así ella no denuncia.",
+   "locucion": "[angry] Manda a un crío a cobrar. Al sobrino de la del café, fíjese. Así ella no denuncia."
+  },
+  {
+   "id": "a28e05483b",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Iba a mi clase. Nico. Dejó de venir cuando empezó a tener dinero, y luego dejó de tener dinero.",
+   "locucion": "Iba a mi clase. Nico. Dejó de venir cuando empezó a tener dinero, y luego dejó de tener dinero."
+  },
+  {
+   "id": "4fe2ee5a39",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "El chaval de los sobres le debe dinero a Gálvez. Lo paga trabajando. Así no se acaba nunca.",
+   "locucion": "El chaval de los sobres le debe dinero a Gálvez. Lo paga trabajando. Así no se acaba nunca."
+  },
+  {
+   "id": "41e2285e2d",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Nico se sienta en el parque a esta hora. Solo. Hace como que mira el teléfono.",
+   "locucion": "Nico se sienta en el parque a esta hora. Solo. Hace como que mira el teléfono."
+  },
+  {
+   "id": "b4be985476",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Lo encontrará en el parque. No le grite. Cuando le gritan, corre.",
+   "locucion": "Lo encontrará en el parque. No le grite. Cuando le gritan, corre."
+  },
+  {
+   "id": "5f83727e28",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Está en el parque, seguro. Le da miedo volver a casa con el sobre encima.",
+   "locucion": "Está en el parque, seguro. Le da miedo volver a casa con el sobre encima."
+  },
+  {
+   "id": "adc9a58b73",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "En el parque, hace cinco minutos. Si va corriendo hacia él, lo pierde. Yo sé de eso.",
+   "locucion": "En el parque, hace cinco minutos. Si va corriendo hacia él, lo pierde. Yo sé de eso."
+  },
+  {
+   "id": "74e56d2307",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Siéntese, que hoy no le cobro. Nico está en la cocina. Friega fatal, pero friega.",
+   "locucion": "[warmly] Siéntese, que hoy no le cobro. Nico está en la cocina. Friega fatal, pero friega."
+  },
+  {
+   "id": "70e730cb8e",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "A mi sobrino lo tienen ustedes. Al otro lo tengo yo, los viernes.",
+   "locucion": "[bitterly] A mi sobrino lo tienen ustedes. Al otro lo tengo yo, los viernes."
+  },
+  {
+   "id": "78ebed7ecc",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Nico ha vuelto a casa. No me ha contado nada y yo no le he preguntado. Cerramos las cortinas y ya está.",
+   "locucion": "[softly] Nico ha vuelto a casa. No me ha contado nada y yo no le he preguntado. Cerramos las cortinas y ya está."
+  },
+  {
+   "id": "0bf7c5f82a",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Ese hombre ha mandado un recado. Dos cristales. Este mes ya van tres.",
+   "locucion": "[tired, scared] Ese hombre ha mandado un recado. Dos cristales. Este mes ya van tres."
+  },
+  {
+   "id": "3325fceb3d",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Han matado a Gálvez. Ya no cobra nadie. Y fíjese, sigo mirando la puerta.",
+   "locucion": "[uneasy] Han matado a Gálvez. Ya no cobra nadie. Y fíjese, sigo mirando la puerta."
+  },
+  {
+   "id": "286e6bc131",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Han matado a Gálvez y mi sobrino sigue dentro. Explíqueme usted cuál de las dos cosas es la justicia.",
+   "locucion": "[bitterly] Han matado a Gálvez y mi sobrino sigue dentro. Explíqueme usted cuál de las dos cosas es la justicia."
+  },
+  {
+   "id": "bc6d5b4d04",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "No ha pasado nada, agente. El cristal se rompió solo. Los cristales hacen esas cosas.",
+   "locucion": "[nervous, lying] No ha pasado nada, agente. El cristal se rompió solo. Los cristales hacen esas cosas."
+  },
+  {
+   "id": "7701a159e8",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Veintiséis años abriendo a las siete. Hoy no me apetecía, ya está.",
+   "locucion": "[tired] Veintiséis años abriendo a las siete. Hoy no me apetecía, ya está."
+  },
+  {
+   "id": "b891ebccf8",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Le he dicho que nadie. Y baje la voz, que nadie vive aquí al lado.",
+   "locucion": "[whispers, tense] Le he dicho que nadie. Y baje la voz, que nadie vive aquí al lado."
+  },
+  {
+   "id": "27f37a1744",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "La escoba está ahí. Oiga. Pregunte por la calle, pero no diga que lo mando yo.",
+   "locucion": "[softly, then whispers] La escoba está ahí. Oiga. Pregunte por la calle, pero no diga que lo mando yo."
+  },
+  {
+   "id": "544414b2e9",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Eso mismo me dijo el último. Y era más alto.",
+   "locucion": "[bitterly] Eso mismo me dijo el último. Y era más alto."
+  },
+  {
+   "id": "58d42807bf",
+   "personaje": "Nico",
+   "voz": "nico",
+   "texto": "¡Vale, no corro más! No corro. Mire, si devuelvo el sobre no pasa nada, ¿no?",
+   "locucion": "[breathless, scared] ¡Vale, no corro más! No corro. Mire, si devuelvo el sobre no pasa nada, ¿no?"
+  },
+  {
+   "id": "9fa0313087",
+   "personaje": "Nico",
+   "voz": "nico",
+   "texto": "No he hecho nada. Bueno. He hecho algo, pero no es lo que parece. Bueno, sí.",
+   "locucion": "[nervous, rambling] No he hecho nada. Bueno. He hecho algo, pero no es lo que parece. Bueno, sí."
+  },
+  {
+   "id": "cddadf6c24",
+   "personaje": "Nico",
+   "voz": "nico",
+   "texto": "Le debo tres mil a Gálvez. Me dijo que cobrando a la gente se iba restando. A mi tía le rompí yo el cristal.",
+   "locucion": "[ashamed] Le debo tres mil a Gálvez. Me dijo que cobrando a la gente se iba restando. A mi tía le rompí yo el cristal."
+  },
+  {
+   "id": "e176cd84a6",
+   "personaje": "Nico",
+   "voz": "nico",
+   "texto": "Dígale a mi tía que el cristal lo pago yo. Que me lo descuente de lo que sea.",
+   "locucion": "[sad] Dígale a mi tía que el cristal lo pago yo. Que me lo descuente de lo que sea."
+  },
+  {
+   "id": "749b7c645b",
+   "personaje": "Nico",
+   "voz": "nico",
+   "texto": "¿En serio? No. ¿En serio? Usted no sabe lo que hace ese hombre cuando falta un sobre.",
+   "locucion": "[incredulous, nervous] ¿En serio? No. ¿En serio? Usted no sabe lo que hace ese hombre cuando falta un sobre."
+  },
+  {
+   "id": "80697cc6d9",
+   "personaje": "Nico",
+   "voz": "nico",
+   "texto": "Le entrego el sobre ahora, a tres calles. Venga detrás, pero lejos. Si lo ve, me mata. No es una forma de hablar.",
+   "locucion": "[whispers, scared] Le entrego el sobre ahora, a tres calles. Venga detrás, pero lejos. Si lo ve, me mata. No es una forma de hablar."
+  },
+  {
+   "id": "8032b0560e",
+   "personaje": "Gálvez",
+   "voz": "galvez",
+   "texto": "Falta un sobre, Nico. Tu tía no ha pagado. Esta noche le rompo algo que no sea de cristal.",
+   "locucion": "[calm, threatening] Falta un sobre, Nico. Tu tía no ha pagado. Esta noche le rompo algo que no sea de cristal."
+  },
+  {
+   "id": "6f0b251b48",
+   "personaje": "Gálvez",
+   "voz": "galvez",
+   "texto": "¿Por unos sobres? Agente, yo vendo tranquilidad. Pregunte en esta calle si alguien había tenido problemas antes.",
+   "locucion": "[smug, calm] ¿Por unos sobres? Agente, yo vendo tranquilidad. Pregunte en esta calle si alguien había tenido problemas antes."
+  },
+  {
+   "id": "718aaad738",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Podría esperar a la noche. Sería más rápido. Sería definitivo.)",
+   "locucion": "[quietly, thinking to himself] Podría esperar a la noche. Sería más rápido. Sería definitivo."
+  },
+  {
+   "id": "e6e82e0cec",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "Queda detenido.",
+   "locucion": "Queda detenido."
+  },
+  {
+   "id": "00f6f4b51a",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Pase, hombre, que esta noche invita la casa. Hacía dos años que no abría con luna.",
+   "locucion": "[happy] Pase, hombre, que esta noche invita la casa. Hacía dos años que no abría con luna."
+  },
+  {
+   "id": "e3f61a5c83",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Lo ha arreglado un policía. Uno de uniforme, a plena luz. Ya ni me acordaba de que eso se podía.",
+   "locucion": "[moved] Lo ha arreglado un policía. Uno de uniforme, a plena luz. Ya ni me acordaba de que eso se podía."
+  },
+  {
+   "id": "6307b2f3fa",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(Nadie ha tenido que morir. Da una sensación rara. Como tener las manos vacías.)",
+   "locucion": "[quietly, thinking to himself] Nadie ha tenido que morir. Da una sensación rara. Como tener las manos vacías."
+  },
+  {
+   "id": "f64cf1bd6b",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Cerrado. A mi sobrino lo han detenido por deberle dinero a quien no debe.",
+   "locucion": "[bitterly] Cerrado. A mi sobrino lo han detenido por deberle dinero a quien no debe."
+  },
+  {
+   "id": "37a0259b10",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Y el que se lo prestó estará cenando caliente. Si es usted quien dicen, no me conteste.",
+   "locucion": "[coldly] Y el que se lo prestó estará cenando caliente. Si es usted quien dicen, no me conteste."
+  },
+  {
+   "id": "ea9f16a374",
+   "personaje": "Nico",
+   "voz": "nico",
+   "texto": "¡No me haga nada! El policía de esta mañana me dejó ir. Dijo que no me había visto.",
+   "locucion": "[terrified] ¡No me haga nada! El policía de esta mañana me dejó ir. Dijo que no me había visto."
+  },
+  {
+   "id": "39baa60442",
+   "personaje": "Nico",
+   "voz": "nico",
+   "texto": "Gálvez sabe que falta un sobre. Está en el parque, haciendo cuentas. Yo solo quiero que no venga aquí.",
+   "locucion": "[scared] Gálvez sabe que falta un sobre. Está en el parque, haciendo cuentas. Yo solo quiero que no venga aquí."
+  },
+  {
+   "id": "90d9a4319f",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Se les escapó. Lo tenían delante y se les escapó. Ahora sabe que alguien habló.",
+   "locucion": "[angry] Se les escapó. Lo tenían delante y se les escapó. Ahora sabe que alguien habló."
+  },
+  {
+   "id": "f54ca0fc4c",
+   "personaje": "Remedios",
+   "voz": "remedios",
+   "texto": "Duermo aquí, con la persiana echada. Si va a romper algo, que me encuentre despierta.",
+   "locucion": "[determined] Duermo aquí, con la persiana echada. Si va a romper algo, que me encuentre despierta."
+  },
+  {
+   "id": "480dbbc8bd",
+   "personaje": "Tú",
+   "voz": "tu",
+   "texto": "(La misma calle, doce horas después. De día me saludan. De noche cruzan de acera.)",
+   "locucion": "[quietly, thinking to himself] La misma calle, doce horas después. De día me saludan. De noche cruzan de acera."
+  },
+  {
+   "id": "430f88a778",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "¿Me he caído? Qué vergüenza. Desde que matan gente no ceno, y luego pasa esto.",
+   "locucion": "[confused, embarrassed] ¿Me he caído? Qué vergüenza. Desde que matan gente no ceno, y luego pasa esto."
+  },
+  {
+   "id": "a76f3c0cb1",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Catorce horas de pie en la tienda. El cuerpo me ha pasado la factura, y sin descuento.",
+   "locucion": "[weak, joking] Catorce horas de pie en la tienda. El cuerpo me ha pasado la factura, y sin descuento."
+  },
+  {
+   "id": "9de7c536eb",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Tres noches sin dormir. No por los exámenes. Por lo que se oye en el portal.",
+   "locucion": "[weak] Tres noches sin dormir. No por los exámenes. Por lo que se oye en el portal."
+  },
+  {
+   "id": "6e5e0f4825",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Ha sido el calor. Bueno, y las dos tortillas. No se lo diga a mi mujer.",
+   "locucion": "[embarrassed] Ha sido el calor. Bueno, y las dos tortillas. No se lo diga a mi mujer."
+  },
+  {
+   "id": "b2ec88b12b",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "¡Mi cartera! Lo de dentro me da igual. Bueno, no. Pero la foto es lo único que no se puede volver a sacar.",
+   "locucion": "[surprised, moved] ¡Mi cartera! Lo de dentro me da igual. Bueno, no. Pero la foto es lo único que no se puede volver a sacar."
+  },
+  {
+   "id": "03a1a9533d",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "¿Y está todo? No, no, si me fío. Es que no estoy acostumbrada.",
+   "locucion": "[suspicious, then embarrassed] ¿Y está todo? No, no, si me fío. Es que no estoy acostumbrada."
+  },
+  {
+   "id": "94b394dbaa",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Ya la daba por perdida. Estaba pensando en a quién echarle la culpa.",
+   "locucion": "[relieved] Ya la daba por perdida. Estaba pensando en a quién echarle la culpa."
+  },
+  {
+   "id": "f134acd495",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Un policía que devuelve dinero. Voy a comprar lotería.",
+   "locucion": "[amused] Un policía que devuelve dinero. Voy a comprar lotería."
+  },
+  {
+   "id": "b72762f437",
+   "personaje": "Ladrón",
+   "voz": "ladron",
+   "texto": "Vale, tenga. Si dentro solo hay caramelos y una estampita. Hasta para robar tengo mala suerte.",
+   "locucion": "[breathless, annoyed] Vale, tenga. Si dentro solo hay caramelos y una estampita. Hasta para robar tengo mala suerte."
+  },
+  {
    "id": "47211cf273",
    "personaje": "Emisora",
    "voz": "emisora",
@@ -3170,6 +3553,13 @@
    "voz": "emisora",
    "texto": "Un senderista salió de madrugada hacia el Salto del Ciervo y no contesta. Carretera del oeste, pasado el puente de madera.",
    "locucion": "Un senderista salió de madrugada hacia el Salto del Ciervo y no contesta. Carretera del oeste, pasado el puente de madera."
+  },
+  {
+   "id": "0df0d87655",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "La dueña del Café Lisboa no ha levantado la persiana. Dice que no pasa nada. Ve a pie y sin sirena.",
+   "locucion": "La dueña del Café Lisboa no ha levantado la persiana. Dice que no pasa nada. Ve a pie y sin sirena."
   },
   {
    "id": "e752e95842",

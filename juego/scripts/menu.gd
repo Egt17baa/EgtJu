@@ -135,6 +135,7 @@ func _botones() -> void:
 		lista.add_child(_boton("Nueva partida", func() -> void: abrir("Nueva partida")))
 	if Cerebro.hay_motor() and not Cerebro.lista():
 		lista.add_child(_boton("Vecinos con IA  ·  " + ("descargando…" if Cerebro.descargando != "" else "no ha cargado" if Cerebro.fallo else "activar"), func() -> void: abrir("Vecinos con IA")))
+	lista.add_child(_boton("Un día en Gran Vía", func() -> void: abrir("Un día en Gran Vía")))
 	lista.add_child(_boton("Cómo se juega", func() -> void: abrir("Cómo se juega")))
 	for fila: Array in [["Finales", "Ajustes"], ["Créditos", "Salir"]]:
 		var h := HBoxContainer.new()
@@ -184,6 +185,15 @@ func abrir(que: String, pestana := "Tu doble vida") -> void:
 			caja.add_child(v)
 			v.grab_focus.call_deferred()
 			return
+		"Un día en Gran Vía":
+			_parrafo("Un día y una noche en un solo barrio, sueltos: un caso con varias salidas, vecinos que se acuerdan de ti y lo que tu decisión cambia doce horas después. Tu partida guardada no se toca.")
+			_parrafo("Dura alrededor de un cuarto de hora, más lo que te entretengas.")
+			caja.add_child(_boton("Jugar", func() -> void: hecho.emit("granvia"), true))
+		"Así queda Gran Vía":
+			for t: String in Juego.balance:
+				_parrafo("· " + t)
+			Juego.balance = []
+			caja.add_child(_boton("Jugarlo otra vez y decidir otra cosa", func() -> void: hecho.emit("granvia")))
 		"Finales":
 			_parrafo("Tarde o temprano te atrapan y acabas en prisión. Al escapar eliges uno de los dos caminos. Aquí puedes jugar cualquiera cuando quieras: tu partida guardada no cambia.")
 			for q: Array in [["malo", "Final malo · La lista infinita", "Vuelves a la ciudad a vengarte de los cuatro policías que te detuvieron."], ["bueno", "Final bueno · Tierra", "Te alejas de todo y empiezas de cero en una granja."]]:

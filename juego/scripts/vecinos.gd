@@ -116,7 +116,7 @@ static func hablar(n: Npc) -> void:
 					await UI.conversar([suya(k, GRABO_NO)])
 					UI.aviso("Aún no se fía de ti. Habla con más gente del barrio.")
 			"¿Ha visto algo raro estos días?":
-				var libres: Array = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return i not in Juego.victimas and i not in Juego.soplos)
+				var libres: Array = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return Noche.disponible(i) and i not in Juego.soplos)
 				if not libres.is_empty() and Juego.soplos.size() < 3 and (randf() < .45 + .15 * Juego.confianza.get(aqui, 0) or en_pruebas):
 					await UI.conversar([suya(k, SOPLO)])
 					var i: int = libres.pick_random()
@@ -184,7 +184,7 @@ static func _saber(n: Npc, t: String, aqui: String) -> String:
 		return "Grabaste algo la otra noche, pero no te fías: dile que se lo darás a otro policía."
 	if es.call(["raro", "visto", "vio ", "sospech", "extrañ"]) and not m.recuerdo.has(TEMAS[0]):
 		m.recuerdo[TEMAS[0]] = true
-		var libres: Array = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return i not in Juego.victimas and i not in Juego.soplos)
+		var libres: Array = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return Noche.disponible(i) and i not in Juego.soplos)
 		if not libres.is_empty() and Juego.soplos.size() < 3 and (randf() < .5 + .15 * Juego.confianza.get(aqui, 0) or en_pruebas):
 			var i: int = libres.pick_random()
 			Juego.soplos.append(i)

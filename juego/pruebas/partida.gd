@@ -55,6 +55,7 @@ func _ready() -> void:
 		Juego.nueva()
 		# el robot no navega: el rescate, el yate y la laguna los prueba mundo.gd
 		Juego.servicios.append("rescate")
+		Juego.servicios.append("granvia")
 		Juego.servicios.append("aereo")
 		Juego.servicios.append("fugitivo")
 		Juego.servicios.append_array(["playa", "contrabando", "tejado", "busqueda"])

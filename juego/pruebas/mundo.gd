@@ -51,8 +51,13 @@ func _rodar() -> void:
 	Juego.nueva()
 	Juego.dia = 2
 	Juego.dinero = 2000
+	if parte == "velada":
+		Juego.fase = "titulo"
+		Juego.ir_a_granvia()
+	if parte.begins_with("gv_"):
+		UI.responder = func(_t: String, _o: Array) -> int: return {"gv_seguir": 1, "gv_soltar": 2}.get(parte, 0)
 	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub", "empujon", "arena"]
-	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "perdidas": "aereo", "fugitivo": "fugitivo", "ladron_playa": "playa", "contrabando": "contrabando", "tejado": "tejado", "busqueda": "busqueda"}.get(parte, "paseo")
+	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "perdidas": "aereo", "fugitivo": "fugitivo", "ladron_playa": "playa", "contrabando": "contrabando", "tejado": "tejado", "busqueda": "busqueda", "gv_detener": "granvia", "gv_seguir": "granvia", "gv_soltar": "granvia"}.get(parte, "paseo")
 	if de_noche:
 		for i in Noche.EXPEDIENTES.size():
 			if Noche.EXPEDIENTES[i][3] != {"yate": "yate", "laguna": "laguna", "aeroclub": "aeroclub", "empujon": "azotea", "arena": "playa"}.get(parte, "calle"):
@@ -1997,3 +2002,175 @@ func _flota() -> void:
 				comprobar(j.coche != null and j.camara.global_position.y > Costa.MAR + .2, "%s: la cámara no baja del agua (%.2f)" % [t, j.camara.global_position.y])
 				j.abandonar()
 				break
+
+
+## Hasta tener a Nico delante, como lo haría cualquiera: la dueña, tres vecinos y el parque.
+func _hasta_nico() -> void:
+	var j := n.jugador
+	await esperar(1.0)
+	comprobar(Director.puntuar("granvia", false) > 0.0, "el caso puede salir el segundo día")
+	comprobar(not GranVia.cafe(n).is_empty() and not GranVia.cafe(n).abre, "el café está cerrado")
+	for k in 5:
+		var q: Punto = null
+		for t in 200:
+			q = punto(["Hablar con Remedios", "Preguntar por el café", "Preguntar por el café", "Preguntar por el café", "Hablar con Nico"][k])
+			if q:
+				break
+			# los puntos lejanos no están disponibles: se va a donde señala el objetivo
+			if is_instance_valid(n.objetivo) or n.posicion_objetivo() != Vector3.INF:
+				j.trasladar(n.posicion_objetivo() + Vector3(0, 0, 1.6))
+			await esperar(.1)
+		comprobar(q != null, "paso %d: %s" % [k + 1, q.texto if q else "nadie"])
+		if q == null:
+			return
+		q.usado.emit()
+		await esperar(.4)
+
+
+func _final_gv(como: String) -> void:
+	for k in 100:
+		if n.fin_turno:
+			break
+		await esperar(.1)
+	comprobar(n.fin_turno, "el servicio termina")
+	comprobar(GranVia.trato() == como, "acaba en «%s» (%s)" % [como, GranVia.trato()])
+	comprobar(Director.puntuar("granvia", false) == 0.0, "no se repite")
+	var v := Director.cargar(JSON.parse_string(JSON.stringify(Juego.historias)))
+	comprobar(v.get("granvia", {}).get("trato") == como and v.granvia.dia == Juego.dia, "se guarda")
+	comprobar(get_tree().get_nodes_in_group("historias").filter(func(x: Node) -> bool: return x is Npc and x.vecino >= 0).is_empty(), "los testigos vuelven a lo suyo")
+
+
+func _gv_detener() -> void:
+	await _hasta_nico()
+	await _final_gv("detenido")
+	comprobar(Noche.disponible(GranVia.i_galvez()), "Gálvez sigue suelto de noche")
+
+
+func _gv_soltar() -> void:
+	await _hasta_nico()
+	await _final_gv("suelto")
+	comprobar(GranVia.i_galvez() in Juego.soplos, "hay soplo sobre Gálvez")
+
+
+func _gv_seguir() -> void:
+	await _hasta_nico()
+	var j := n.jugador
+	var nico: Npc
+	for x in n.get_children():
+		if x is Npc and x.nombre == "Nico":
+			nico = x
+	comprobar(nico != null, "Nico sigue ahí")
+	var q: Punto
+	var t := 0
+	while t < 1500 and not n.fin_turno:
+		t += 1
+		q = null
+		for x in n.get_children():
+			if x is Npc and x.nombre == GranVia.GALVEZ:
+				for h in x.get_children():
+					if h is Punto and h.texto == "Detener a Gálvez":
+						q = h
+		if q:
+			break
+		if is_instance_valid(nico) and j.global_position.distance_to(nico.global_position) > 20.0:
+			var r := n.camino(j.global_position, nico.global_position)
+			for p in r:
+				if p.distance_to(j.global_position) > 2.0:
+					await andar(p, .2)
+					break
+		await esperar(.05)
+	comprobar(q != null, "la entrega se ve de lejos (%d vueltas)" % t)
+	if q:
+		j.trasladar(q.global_position + Vector3(0, 0, 1.5))
+		await esperar(.1)
+		q.usado.emit()
+	await _final_gv("galvez")
+	comprobar(not Noche.disponible(GranVia.i_galvez()), "de noche ya no está en la calle")
+	comprobar(int(Juego.confianza.get("Gran Vía", 0)) >= 2, "Gran Vía se fía más")
+
+
+## El día suelto: no guarda, se hace de noche desde el café y vuelve al menú con el balance.
+func _velada() -> void:
+	comprobar(Juego.vitrina and Juego.repaso, "va aparte de la partida")
+	await _hasta_nico()
+	await _final_gv("detenido")
+	comprobar(punto("Esperar a que anochezca") != null or n.posicion_objetivo() != Vector3.INF, "se puede esperar a la noche")
+	for como: String in GranVia.TRATOS:
+		Juego.victimas = [0]
+		Juego.soplos.clear()
+		GranVia.cerrar(como)
+		n.queue_free()
+		await esperar(.2)
+		UI.responder = func(_t: String, _o: Array) -> int: return 1
+		n = load("res://scripts/noche.gd").new()
+		add_child(n)
+		await esperar(.6)
+		comprobar(GranVia.cafe(n).abre == (como == "galvez"), como + ": el café está " + ("abierto" if como == "galvez" else "cerrado"))
+		n.jugador.trasladar(GranVia.cafe(n).tienda + Vector3(1.4, 0, GranVia._fuera(GranVia.cafe(n)) * 1.6))
+		await esperar(.3)
+		var q := punto("Hablar con Nico" if como == "suelto" else "Hablar con Remedios")
+		comprobar(q != null, como + ": hay quien lo cuente")
+		if q:
+			q.usado.emit()
+		await esperar(.6)
+		comprobar((GranVia.i_galvez() in Juego.soplos) == (como != "galvez"), como + ": el soplo llega solo si Gálvez sigue suelto")
+		comprobar(get_tree().get_nodes_in_group("puntos").any(func(x: Punto) -> bool: return x.texto == "Irte a casa"), como + ": se puede acabar la noche en paz")
+		var b := GranVia.balance()
+		comprobar(b.size() >= 2 and b.all(func(x: Variant) -> bool: return x is String and "%" not in x), como + ": balance de %d líneas" % b.size())
+	# por la mañana
+	for como: String in GranVia.TRATOS:
+		GranVia.cerrar(como)
+		for muerto in [false, true]:
+			if muerto and como != "galvez":
+				Juego.victimas.append(GranVia.i_galvez())
+			await GranVia._de_dia(como)
+			Juego.victimas.erase(GranVia.i_galvez())
+
+
+func _sucesos() -> void:
+	var s: Sucesos = n.sucesos
+	var j := n.jugador
+	j.trasladar(Ciudad.centro(Vector2i(4, 5)) + Vector3(-12, 0, 19.5))
+	await esperar(.5)
+	var textos := {"tiron": ["Agarrarlo"], "desmayo": ["Atender"], "cartera": ["Recoger la cartera", "Devolver la cartera"], "discusion": ["Meterte en la discusión"]}
+	for r in 3:
+		for que: String in Sucesos.TIPOS:
+			UI.responder = func(_t: String, _o: Array) -> int: return r
+			var antes := Juego.hechos.size()
+			s.lanzar(que)
+			await esperar(.3)
+			comprobar(s.ahora == que, "%s: empieza" % que)
+			for t: String in textos[que]:
+				if que == "cartera" and t.begins_with("Devolver") and r != 0:
+					continue
+				var q: Punto = null
+				for x: Punto in get_tree().get_nodes_in_group("puntos"):
+					if x.texto.begins_with(t) and not x.is_queued_for_deletion():
+						q = x
+				comprobar(q != null, "%s: se puede %s" % [que, t.to_lower()])
+				if q:
+					comprobar(n.libre(q.global_position), "%s: en sitio libre" % que)
+					q.usado.emit()
+				await esperar(.4)
+			comprobar(s.ahora == "", "%s: termina" % que)
+			if que != "discusion" and not (que == "cartera" and r > 0):
+				comprobar(Juego.hechos.size() > antes, "%s: se sabe en la calle" % que)
+	# si no haces nada, tampoco se queda colgado
+	for que: String in Sucesos.TIPOS:
+		s.lanzar(que)
+		for k in 120:
+			if s.ahora == "":
+				break
+			await esperar(1.0)
+		comprobar(s.ahora == "", "%s: se acaba solo" % que)
+	comprobar(get_tree().get_nodes_in_group("historias").is_empty(), "no quedan marcas en el mapa")
+	var vistos := {}
+	for k in 300:
+		vistos[s.elegir()] = true
+	comprobar(vistos.size() == 4, "salen los cuatro")
+	for x in n.get_children():
+		if x is Npc and x.vecino >= 0:
+			comprobar(not x.quieto, "%s vuelve a andar" % Padron.todos()[x.vecino].nombre)
+	# todas las voces de cada frase, no solo las que hayan salido
+	for l: Array in Sucesos.MAREO + Sucesos.MONEDERO + GranVia.PISTAS[0] + GranVia.PISTAS[1] + GranVia.PISTAS[2]:
+		Sonido.hablar(l[0], [l[1]])

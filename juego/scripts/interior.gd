@@ -474,7 +474,7 @@ func _oferta(ops: Array, que: Array, texto: String, id: String, precio: int) -> 
 
 
 func _ronda(quien: String) -> void:
-	var libres: Array = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return i not in Juego.victimas and i not in Juego.soplos)
+	var libres: Array = range(Noche.EXPEDIENTES.size()).filter(func(i: int) -> bool: return Noche.disponible(i) and i not in Juego.soplos)
 	Juego.fiarse(Ciudad.barrio(global_position), 1)
 	if libres.is_empty() or Juego.soplos.size() >= 4:
 		await UI.decir(quien, "Poca cosa. La gente tiene miedo hasta de los bares.")

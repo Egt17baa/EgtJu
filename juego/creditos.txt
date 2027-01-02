@@ -1,7 +1,7 @@
 # Créditos y licencias de terceros
 
 ## Microsoft Rocketbox (MIT)
-Avatares y animaciones de `juego/personas/`, adaptados por `herramientas/importar_personas.py`: esqueleto reducido, texturas reescaladas, ropa recoloreada y cabezas combinadas.
+Avatares y animaciones de `juego/personas/`, adaptados por `herramientas/importar_personas.py`: esqueleto reducido, texturas reescaladas, ropa recoloreada, cabezas combinadas y formas faciales sacadas de sus huesos con `herramientas/caras.py`.
 Origen: <https://github.com/microsoft/Microsoft-Rocketbox>
 
 MIT License
@@ -100,6 +100,6 @@ No viene con el juego: se descarga solo si el jugador activa la IA.
 
 ## Voces y sonidos
 
-Las locuciones de `juego/voces/` y los sonidos lluvia, viento, trueno, trueno_lejos, claxon, cortocircuito, pala, tierra, choque, choque_leve, cizalla, palanca, mechero, chapuzon, ganzua, maletero y bolsa de `juego/sonidos/` se han generado con [ElevenLabs](https://elevenlabs.io) (modelos Eleven v4 y Text to Sound v3); las voces,
+Las locuciones de `juego/voces/` y los sonidos lluvia, viento, trueno, trueno_lejos, claxon, cortocircuito, pala, tierra, choque, choque_leve, cizalla, palanca, mechero, chapuzon, ganzua, maletero, bolsa, murmullo, pajaros, grillos, perro y persiana de `juego/sonidos/` se han generado con [ElevenLabs](https://elevenlabs.io) (modelos Eleven v4 y Text to Sound v3); las voces,
 a partir del guion `juego/voces/guion.json`. El guion es AGPL-3.0 como el resto del juego; los audios se rigen por las
 condiciones de ElevenLabs y no forman parte de la licencia AGPL. El juego funciona igual sin ellos, con subtítulos.

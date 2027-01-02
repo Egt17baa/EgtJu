@@ -362,6 +362,8 @@ func construir(de_noche: bool, tiempo := "") -> void:
 			luces.append(l)
 	azar.randomize()
 	Sonido.poner_ambiente("ambiente_noche" if noche else "ambiente_dia")
+	rincones = Rincones.new(self)
+	add_child(rincones)
 
 
 ## Caminos del parque, con bancos y jardineras a los lados.
@@ -537,7 +539,7 @@ func _atender_puertas(pj: Vector3) -> void:
 			if absf(d.q.x - pj.x) > 34.0 or absf(d.q.z - pj.z) > 34.0:
 				continue
 			var a: float = d.tienda.distance_to(pj)
-			if a < da and (not noche or d.clase == "bar" or hash(d.q) % 4 == 0):
+			if a < da and abierta(d):
 				da = a
 				t = d
 			a = d.portal.distance_to(pj)
@@ -655,6 +657,16 @@ func puede_subir(c: Coche) -> bool:
 	return super(c)
 
 
+func abierta(d: Dictionary) -> bool:
+	return d.get("abre", not noche or d.clase == "bar" or hash(d.q) % 4 == 0)
+
+
+func sobresalto(p: Vector3) -> void:
+	if rincones:
+		rincones.sobresalto(p)
+
+
+var rincones: Rincones
 var _agresiones := 0
 
 
@@ -944,7 +956,7 @@ func desalojar(c: Coche) -> void:
 		return
 	var n: Npc = null
 	for x in peatones:
-		if is_instance_valid(x) and not x.muerto and not x.huye and not x.mente.ocupado() and x.global_position.distance_to(p) > 40.0:
+		if is_instance_valid(x) and not x.muerto and not x.huye and not x.quieto and not x.mente.ocupado() and x.global_position.distance_to(p) > 40.0:
 			if n == null or x.global_position.distance_to(p) > n.global_position.distance_to(p):
 				n = x
 	if n == null:
@@ -1019,7 +1031,7 @@ func _process(dt: float) -> void:
 	elif dentro == null and not jugador.mira:
 		jugador.camara.far = 640.0 if absf(pj.x - 100.0) > 340.0 and Clima.calidad() > 0 else 330.0
 	for n in peatones:
-		if is_instance_valid(n) and not n.muerto and not n.huye and not n.mente.ocupado() and n.global_position.distance_to(pj) > LEJOS:
+		if is_instance_valid(n) and not n.muerto and not n.huye and not n.quieto and not n.mente.ocupado() and n.global_position.distance_to(pj) > LEJOS:
 			_recolocar(n)
 	for c in trafico:
 		var lejos := c.global_position.distance_to(pj)

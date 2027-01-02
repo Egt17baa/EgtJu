@@ -132,6 +132,7 @@ static func relacion(n: Npc, cuanto := 0) -> int:
 	var x := clampi(int(n.mente.recuerdo.get("rel", 0)) + cuanto, -5, 5)
 	if cuanto != 0:
 		n.mente.recuerdo["rel"] = x
+		n.figura.animo = "sonrisa" if cuanto > 0 else "enfado"
 	return x
 
 

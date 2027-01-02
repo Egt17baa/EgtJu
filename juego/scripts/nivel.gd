@@ -83,6 +83,11 @@ func dar_alarma(pos: Vector3, radio := 70.0, cuantos := 4) -> int:
 	return van
 
 
+## Se ha oído un grito de verdad: la ciudad puede reaccionar (las terrazas se callan).
+func sobresalto(_p: Vector3) -> void:
+	pass
+
+
 ## Algo que oye y ve la gente de alrededor. Devuelve cuántos se han enterado.
 func suceso(tipo: String, pos: Vector3, radio: float, con_vista := false) -> int:
 	var c := 0

@@ -4,12 +4,12 @@ class_name Figura extends Node3D
 
 const ROPAS := {
 	"heroe": ["heroe"], "policia": ["poli1", "poli2", "poli3"], "asesino": ["asesino"], "preso": ["preso"], "guardia": ["guardia"], "granjero": ["granjero"], "detenido": ["detenido"], "acusado": ["acusado"],
-	"traje": ["traje1", "traje2", "traje3", "traje4", "civil4"], "medica": ["medica"], "amparo": ["amparo"], "leo": ["leo"],
+	"traje": ["traje1", "traje2", "traje3", "traje4", "civil4"], "medica": ["medica"], "amparo": ["amparo"], "leo": ["leo"], "remedios": ["remedios"], "nico": ["nico"],
 	"civil": ["civil1", "civil8", "civil3", "civil10", "civil5", "civil9", "civil2", "civil11", "civil4", "civil12", "civil6", "civil13", "civil7"],
 }
 ## El protagonista con otra ropa: la cabeza es siempre la suya y el cuerpo reutiliza estas texturas.
 const CUERPO := {"detenido": "heroe", "acusado": "traje1"}
-const MUJERES := ["poli3", "traje4", "medica", "civil8", "civil9", "civil10", "civil11", "civil12", "civil13", "amparo"]
+const MUJERES := ["poli3", "traje4", "medica", "civil8", "civil9", "civil10", "civil11", "civil12", "civil13", "amparo", "remedios"]
 const CADERA := 0.895            ## Altura de cadera con la que se grabaron las animaciones.
 const PIERNA := 0.84
 const X := Vector3.RIGHT
@@ -53,6 +53,11 @@ var salto := 0.0                 ## Encoge las piernas para pasar por encima de 
 var guardia := 0.0               ## Puños en alto; 1 = cubierto del todo.
 var impacto := 0.0               ## Acaba de recibir un golpe: se va apagando.
 var vertigo := 0.0               ## Pierde el equilibrio (hasta 1) o cae al vacío (más de 1).
+var cara: MeshInstance3D         ## La cabeza, con sus gestos.
+var animo := ""                  ## «sonrisa», «pena», «enfado» o nada.
+var cerrados := false            ## Ojos cerrados: inconsciente o muerto.
+var _gesto := {}                 ## Cuánto hay puesto de cada gesto.
+var _guino := 2.0                ## Segundos hasta el próximo parpadeo.
 var _punch := 1.0                ## Recorrido del puñetazo, de 0 a 1.
 var _punch_l := "R"
 var _punch_f := false
@@ -70,6 +75,9 @@ func vestir(ropa: String, semilla := 0) -> Figura:
 	for m: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, _material(quien, m.mesh.surface_get_material(i).resource_name))
+	cara = modelo.find_child("Cara", true, false)
+	_gesto.clear()
+	_guino = 1.0 + fposmod(semilla * .73, 3.0)
 	for i in esq.get_bone_count():
 		h[esq.get_bone_name(i).trim_prefix("Bip01 ")] = i
 	esq.motion_scale = esq.get_bone_global_rest(h["Pelvis"]).origin.y / CADERA
@@ -142,6 +150,26 @@ static func _material(quien: String, parte: String) -> StandardMaterial3D:
 	return _mats[k]
 
 
+## Parpadea, mueve la boca con la voz que suena y pone la cara que toca. Solo de cerca: a más de doce metros no se aprecia.
+func _gesticular(dt: float) -> void:
+	_guino -= dt
+	if _guino < -.16:
+		_guino = randf_range(1.6, 5.2)
+	var hablo := Sonido.orador == self
+	var meta := {
+		"parpadeo": 1.0 if cerrados else (sin(clampf(-_guino / .16, 0.0, 1.0) * PI) if _guino < 0.0 else 0.0),
+		"abre": Sonido.boca.x if hablo else 0.0, "redonda": Sonido.boca.y if hablo else 0.0,
+		"sonrisa": .65 if animo == "sonrisa" else 0.0, "pena": .8 if animo == "pena" else 0.0, "enfado": .75 if animo == "enfado" else 0.0,
+	}
+	for k: String in meta:
+		var v: float = meta[k]
+		if k != "parpadeo":
+			v = lerpf(_gesto.get(k, 0.0), v, minf(dt * (22.0 if k in ["abre", "redonda"] else 4.0), 1.0))
+		if absf(v - _gesto.get(k, 0.0)) > .004 or v == 0.0 and _gesto.get(k, 0.0) != 0.0:
+			_gesto[k] = v
+			cara.set("blend_shapes/" + k, v)
+
+
 ## Gira un hueso alrededor de un eje del cuerpo, no del suyo propio.
 func _girar(hueso: String, eje: Vector3, ang: float) -> void:
 	var i: int = h[hueso]
@@ -196,12 +224,14 @@ func _boxear(dt: float) -> void:
 
 ## Vuelve a ponerse en pie tras [method tumbar].
 func levantar() -> void:
+	cerrados = false
 	sombra.visible = true
 	rotation.x = 0.0
 	position.y = 0.0
 
 
 func tumbar() -> void:
+	cerrados = true
 	sombra.visible = false
 	rotation.x = -PI / 2
 	position.y = 0.14
@@ -323,6 +353,8 @@ func animar(dt: float, vel: float) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam and dt > 0.0:
 		var d := cam.global_position.distance_squared_to(global_position)
+		if cara and d < 144.0:
+			_gesticular(_pendiente)
 		if d > 900.0 and _turno % (4 if d > 3600.0 else 2) != 0:
 			return
 	dt = _pendiente

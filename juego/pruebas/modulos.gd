@@ -350,4 +350,11 @@ func _hora() -> void:
 	_ok("al caer la tarde, más cálida y más baja", antes[0].b < .6 and antes[1] < .8, antes)
 	_ok("la Gran Vía suena más que El Pinar", Sonido.bullicio("Gran Vía", 12.0) > Sonido.bullicio("El Pinar", 12.0) + 5.0)
 	_ok("de madrugada se apaga", Sonido.bullicio("Gran Vía", 27.0) < Sonido.bullicio("Gran Vía", 21.5) - 5.0)
+	for q: Vector3 in [Vector3(20, 0, 31), Vector3(-70, 0, 12), Vector3(3, 0, -45)]:
+		var e := Transicion.calle(q)
+		var n := Ciudad.cruce(Vector2i(roundi(q.x / Ciudad.PASO + 4.5), roundi(q.z / Ciudad.PASO + 4.5)))
+		_ok("la cámara del cambio de turno sube por el centro de la calle", is_equal_approx(e[0].x, n.x) or is_equal_approx(e[0].z, n.z))
+	_ok("las terrazas se callan tras un susto y luego vuelven", Rincones.gente(20.0, 0.0, 90.0) == 0.0 and Rincones.gente(20.0, 0.0, 0.0) == 1.0)
+	_ok("de madrugada no queda nadie en la terraza", Rincones.gente(27.0, 0.0, 0.0) == 0.0 and Rincones.gente(24.5, 0.0, 0.0) > 0.0)
+	_ok("lloviendo hay menos gente fuera", Rincones.gente(20.0, 1.0, 0.0) < .3)
 	_ok("a la hora de la siesta baja", Sonido.bullicio("Gran Vía", 15.0) < Sonido.bullicio("Gran Vía", 12.0))

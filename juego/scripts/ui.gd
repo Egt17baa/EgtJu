@@ -282,9 +282,36 @@ func aviso(t: String, mal := false) -> void:
 	Sonido.tocar("alerta" if mal else "clic", -8.0)
 
 
+func escribiendo() -> bool:
+	return en_dialogo and lb_texto.visible_ratio < 1.0
+
+
+## De qué boca sale esa frase: quien se llame así y esté delante. Los pensamientos y la radio no mueven ninguna.
+func _cara_de(quien: String, texto: String) -> Figura:
+	if automatico or not is_instance_valid(minimapa.nivel) or texto.begins_with("("):      # en los cambios de fase el nivel puede haberse ido ya
+		return null
+	var n: Nivel = minimapa.nivel
+	if n.jugador == null:
+		return null
+	if quien == "Tú":
+		return n.jugador.figura
+	var mejor: Figura = null
+	var d := 3.6
+	for x in n.get_children():
+		if x is Npc and not x.muerto and x.ko <= 0.0:
+			var dx: float = x.global_position.distance_to(n.jugador.global_position)
+			if x.nombre == quien and dx < 14.0:
+				return x.figura
+			if dx < d and x.nombre == "":
+				d = dx
+				mejor = x.figura
+	return mejor
+
+
 ## `voz`: frases locutadas que corresponden al texto, si no coinciden con él. Vacío = sin locución.
 func decir(quien: String, texto: String, voz: Array = [texto]) -> void:
 	historial.append(quien + ": " + texto)
+	Sonido.orador = _cara_de(quien, texto)
 	Sonido.hablar(quien, voz)
 	if automatico:
 		await get_tree().process_frame
@@ -299,6 +326,7 @@ func decir(quien: String, texto: String, voz: Array = [texto]) -> void:
 	await seguir
 	_dicho_en = Time.get_ticks_msec()
 	Sonido.callar()
+	Sonido.orador = null
 	panel.visible = false
 	en_dialogo = false
 	Juego.bloqueado = false

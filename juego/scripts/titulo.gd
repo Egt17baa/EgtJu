@@ -69,6 +69,8 @@ func _menu() -> void:
 		return
 	menu = preload("res://scripts/menu.gd").new()
 	UI.poner_portada(menu)
+	if not Juego.balance.is_empty():
+		menu.abrir.call_deferred("Así queda Gran Vía")
 	while true:
 		match await menu.hecho:
 			"continuar":
@@ -83,6 +85,9 @@ func _menu() -> void:
 				break
 			"final_bueno":
 				Juego.ir_a_final("bueno")
+				break
+			"granvia":
+				Juego.ir_a_granvia()
 				break
 			"salir":
 				get_tree().quit()

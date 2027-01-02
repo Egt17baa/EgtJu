@@ -29,10 +29,19 @@ VOCES = {  # personaje -> (identificador, voz de ElevenLabs, voice_id)
     "Vega": ("vega", "Carola", "MRt19tD6rMokUrV2rr6Z"),
     "Leo": ("leo", "Mateo", "oxlXwH38Wog7guFTiUVS"),
     "Amparo": ("amparo", "Elena", "RTuKyXJgRGAQSx8Qz8Mf"),
+    "Remedios": ("remedios", "Montserrat", "dubKHhgsG7CuDP2q9AE9"),
+    "Nico": ("nico", "Samuel Martí", "p0BtqOowRRDL0yZSA8ki"),
+    "Gálvez": ("galvez", "Johnny", "HMCmDsbKeaSZp5LMOYKR"),
     "Sole": ("sole", "Estela", "iuYybvSfclFoJ9ab2Im6"),
 }
 ALIAS = {"Tendero": "Conductor", "Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias", "Patrullera": "Médica", "Testigo": "Agente", "Instructora": "Sole"}
 TONO = [
+    ("No ha pasado nada, agente", "nervous, lying"), ("Veintiséis años", "tired"), ("Le he dicho que nadie", "whispers, tense"), ("La escoba está", "softly, then whispers"), ("Eso mismo me dijo", "bitterly"), ("Siéntese, que hoy", "warmly"),
+    ("A mi sobrino lo tienen", "bitterly"), ("Nico ha vuelto", "softly"), ("Ese hombre ha mandado", "tired, scared"), ("Han matado a Gálvez. Ya", "uneasy"), ("Han matado a Gálvez y", "bitterly"), ("Pase, hombre", "happy"), ("Lo ha arreglado un", "moved"),
+    ("Cerrado. A mi", "bitterly"), ("Y el que se lo", "coldly"), ("Se les escapó. Lo", "angry"), ("Duermo aquí", "determined"), ("¡Vale, no corro", "breathless, scared"), ("No he hecho nada. Bueno", "nervous, rambling"), ("Le debo tres mil", "ashamed"),
+    ("Dígale a mi tía", "sad"), ("¿En serio? No", "incredulous, nervous"), ("Le entrego el sobre", "whispers, scared"), ("¡No me haga nada", "terrified"), ("Gálvez sabe que", "scared"), ("Falta un sobre, Nico", "calm, threatening"), ("¿Por unos sobres", "smug, calm"),
+    ("Viene los viernes", "whispers"), ("A mí también me cobra", "bitterly"), ("Tengo la matrícula", "nervous, proud"), ("El que recoge los", "sad"), ("Manda a un crío", "angry"), ("No le grite", "softly"), ("¿Me he caído", "confused, embarrassed"), ("Catorce horas", "weak, joking"),
+    ("Tres noches sin", "weak"), ("Ha sido el calor", "embarrassed"), ("¡Mi cartera", "surprised, moved"), ("¿Y está todo", "suspicious, then embarrassed"), ("Ya la daba por", "relieved"), ("Un policía que devuelve", "amused"), ("Vale, tenga. Si", "breathless, annoyed"),
     ("Vega, del Diario", "tired, wry"), ("Podría ser usted, mire", "playful, then suspicious"), ("Alivio. Vaya", "surprised"), ("¿En serio? Pensé", "surprised"), ("Ese estafador", "excited"), ("La gente que no tiene", "suspicious"), ("Debería. Qué", "suspicious"), ("He hablado con Duarte", "coldly"), ("Mañana, entonces", "coldly"),
     ("¡Eh, eh, que no", "nervous, fast"), ("¿Me va a detener", "defiant"), ("Usted otra vez. Oiga", "whispers"), ("Me puse una capucha", "in pain, joking"), ("Tres costillas", "in pain"), ("He pintado otra", "proud, shy"), ("¿Trabajar? ¿Trab", "horrified, joking"), ("Ya. Tranquilo. Eso", "hurt"),
     ("Era mi piso", "sad"), ("Lo han matado. Me", "softly"), ("¿Sabe qué pasa ahora", "bitterly"), ("Me han devuelto", "happy"), ("Le he hecho rosq", "warmly"), ("Me voy con mi hija", "sad"), ("Usted quiso ayud", "softly"), ("¿Encargarse cómo", "worried"), ("¿A la prensa? ¿Con", "excited"),
@@ -88,13 +97,13 @@ def pon(q, t):
 
 
 personajes = set(VOCES) | set(ALIAS)
-for n in ("dia", "servicios_fuera", "noche", "escena", "prision", "venganza", "granja", "vecinos", "director", "npc", "interior", "nocturnas", "aeropuerto"):
+for n in ("dia", "servicios_fuera", "noche", "escena", "prision", "venganza", "granja", "vecinos", "director", "npc", "interior", "nocturnas", "aeropuerto", "gran_via", "sucesos"):
     for m in re.finditer(r"\[\s*" + CARA + r",\s*" + CARA + r"\s*(?:,\s*(?:true|false))?\]|UI\.decir\(" + CARA + r",\s*" + CARA, leer(n)):
         q, t = (m[1], m[2]) if m[2] is not None else (m[3], m[4])
         if (q in personajes) and "%" not in t and t != "(...)" and t != "clase":
             pon(q, t)
 barrios = re.findall(CARA, re.search(r"const BARRIOS := (.*)", leer("ciudad"))[1])
-for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia") + leer("servicios_fuera")):
+for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia") + leer("servicios_fuera") + leer("gran_via")):
     pon("Emisora", t)
 for t in ("El Salto.", "Valle del Salto.", "Puente del Estrecho.", "La Marina.", "Paseo del Mar.", "El Faro.", "Parque de la Ribera.", "Aeropuerto de Almudena.", "Playa de Levante.", "Aeroclub."):
     pon("Emisora", t)

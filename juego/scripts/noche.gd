@@ -24,6 +24,7 @@ const EXPEDIENTES := [
 	["Leandro Quiroga", "IMPUNE", "Exboxeador. Cobra deudas tirando a la gente por la ventana. Esta noche fuma solo en una azotea.", "azotea"],
 	["Berta Olmos", "PERSONAL", "Periodista. Le pagaron por escribir que tu hermana iba bebida. Pasea de madrugada por la playa.", "playa"],
 	["Tomás Iriarte", "IMPUNE", "Piloto. Lanza al mar lo que le estorba, y una vez le estorbó gente. Esta noche prepara su avioneta.", "aeroclub"],
+	["Ramiro Gálvez", "IMPUNE", "Cobra a los comercios de Gran Vía por no romperles el cristal. Manda a chavales que le deben dinero.", "trato"],
 ]
 const PISTAS_MODO := {
 	"calle": "Rutina: pasea solo por su manzana.", "escolta": "Protección: lleva dos escoltas.", "trato": "Cita: cierra tratos en el parque, a oscuras.",
@@ -87,13 +88,22 @@ func _calentar(c: Coche) -> void:
 			c.abrir_maletero(0.0)
 
 
+## Sigue vivo y en la calle.
+static func disponible(i: int) -> bool:
+	return i not in Juego.victimas and (EXPEDIENTES[i][0] != GranVia.GALVEZ or GranVia.trato() != "galvez")
+
+
 func _caza() -> void:
 	await tick
+	await Transicion.bajar(self)
+	if Juego.vitrina:
+		await GranVia.velada(self)
+		return
 	if Juego.dia == 1:
 		await UI.decir("Tú", "(El uniforme, en el armario. La ley ya tuvo su oportunidad con ellos.)")
 	var libres: Array[int] = []
 	for i in EXPEDIENTES.size():
-		if i not in Juego.victimas:
+		if disponible(i):
 			libres.append(i)
 	if Juego.dia > 1:
 		libres.shuffle()   # cada partida ofrece un orden distinto; la primera noche siempre es sencilla
@@ -125,6 +135,7 @@ func _caza() -> void:
 	Juego.mochila.clear()
 	_desplegar(i)
 	Nocturnas.poner(self)
+	GranVia.noche(self)
 
 
 func _ficha(i: int) -> String:

@@ -27,6 +27,8 @@ static func puntuar(id: String, lluvia: bool) -> float:
 			p = .25 if lluvia else 1.3
 		"aereo", "busqueda":
 			p = .5 if lluvia else 1.0
+		"granvia":      # una vez, y mientras haya a quién perseguir
+			p = 0.0 if Juego.dia < 2 or GranVia.trato() != "" or not GranVia.galvez_libre() else 6.0
 		"multas":
 			p = 1.0 - .7 * _tension()
 	return p
@@ -283,6 +285,9 @@ static func cargar(v: Variant) -> Dictionary:
 				r[q] = {"paso": clampi(int(d.get("paso", 0)), 0, 3), "desde": maxi(1, int(d.get("desde", 2)))}
 				if d.get("trato") is String:
 					r[q]["trato"] = d.trato
+		var g := GranVia.cargar(v.get("granvia"))
+		if not g.is_empty():
+			r["granvia"] = g
 	return r
 
 

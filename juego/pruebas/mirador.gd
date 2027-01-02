@@ -19,6 +19,8 @@ func _rodar() -> void:
 	if OS.has_environment("CALIDAD"):
 		Clima.calidad_forzada = int(OS.get_environment("CALIDAD"))
 	Juego.nueva()
+	if OS.has_environment("GV"):      # cómo acabó lo de Gran Vía
+		GranVia.cerrar(OS.get_environment("GV"))
 	var n: Ciudad = load({"dia": "res://scripts/dia.gd", "noche": "res://scripts/noche.gd"}[a[1]]).new()
 	add_child(n)
 	if OS.has_environment("TACTIL"):
@@ -90,6 +92,25 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 				break
 		for f in 150:
 			await get_tree().physics_frame
+	elif que.begins_with("cafe"):      # cafe, cafe_cerca: delante del Café Lisboa
+		var d := GranVia.cafe(n)
+		var f := GranVia._fuera(d)
+		j.trasladar(d.tienda + (Vector3(2.0, 0, f * 2.9) if que.ends_with("cerca") else Vector3(-1.5, 0, f * 9.5)))
+		j.guinada = (0.0 if f > 0.0 else PI) + (-.35 if que.ends_with("cerca") else .0)
+		j.figura.rotation.y = j.guinada
+		j.cabeceo = -.05
+		for f2 in 150:
+			await get_tree().physics_frame
+	elif que.begins_with("plano"):      # plano_2.0: la transición al anochecer, a los 2 segundos
+		j.trasladar(GranVia.cafe(n).tienda + Vector3(-1.5, 0, GranVia._fuera(GranVia.cafe(n)) * 9.5))
+		for f in 90:
+			await get_tree().physics_frame
+		Juego.hora = 19.0
+		UI.automatico = false
+		Transicion.anochecer(n)
+		for f in int(que.get_slice("_", 1).to_float() * 60.0):
+			await get_tree().process_frame
+		UI.automatico = true
 	elif que == "salto":
 		j.trasladar(Vector3(28, 0, -60))
 		for f in 30:
@@ -230,7 +251,8 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 	UI.automatico = false
 	UI.visible = true
 	UI.negro.color.a = 0.0
-	j.camara.make_current()
+	if not que.begins_with("plano"):
+		j.camara.make_current()
 	RenderingServer.render_loop_enabled = true
 	get_viewport().disable_3d = false
 	for f in 4:
