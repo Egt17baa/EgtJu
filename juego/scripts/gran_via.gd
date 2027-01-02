@@ -43,7 +43,7 @@ static func galvez_libre() -> bool:
 
 static func cargar(v: Variant) -> Dictionary:
 	if v is Dictionary and v.get("trato") in TRATOS:
-		return {"trato": v.trato, "dia": maxi(1, int(v.get("dia", 1)))}
+		return {"trato": v.trato, "dia": maxi(1, Juego.num(v.get("dia"), 1))}
 	return {}
 
 
@@ -402,7 +402,8 @@ static func _de_dia(t: String) -> void:
 ## Esta noche, en la misma calle.
 static func noche(n: Noche) -> void:
 	var t := trato()
-	if t == "" or Juego.dia - int(Juego.historias.granvia.dia) > 1:
+	# solo la primera noche: lo que cuentan es de esa misma mañana. Y si Gálvez ya ha muerto, no hay nada que temer de él
+	if t == "" or Juego.dia != int(Juego.historias.granvia.dia) or t != "galvez" and i_galvez() in Juego.victimas:
 		return
 	var d := cafe(n)
 	if d.is_empty():
@@ -427,6 +428,12 @@ static func noche(n: Noche) -> void:
 		x.remove_from_group("historias")
 		await _de_noche(t)
 		Juego.historias.granvia["visto"] = true)
+	if t != "galvez":
+		q[0].condicion = func() -> bool:
+			if i_galvez() not in Juego.victimas:
+				return true
+			x.remove_from_group("historias")      # ha muerto esta noche: lo que iba a decir ya no viene a cuento
+			return false
 
 
 static func _de_noche(t: String) -> void:
@@ -473,6 +480,7 @@ static func velada(n: Noche) -> void:
 		await n.tick
 	if galvez_libre() and await UI.elegir("Gálvez sigue suelto", ["Ir a por él esta noche", "Dejárselo al juez"], "Puedes acabar con esto a tu manera o irte a casa con las manos limpias.") == 0:
 		n.nombre = GALVEZ
+		n.objetivo = null      # si no, se quedaría puesto el del café
 		n._desplegar(i_galvez())
 		return
 	var casa := n.poner_punto(Punto.crear("Irte a casa", 3.0), n.frente_casa())

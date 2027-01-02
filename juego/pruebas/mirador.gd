@@ -120,7 +120,9 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 		for f in 15:
 			await get_tree().physics_frame
 	elif que.begins_with("posado"):      # posado_c, posado_e…: el helicóptero en la azotea y el jugador al lado
-		var d: Dictionary = n.puertas.filter(func(x: Dictionary) -> bool: return x.tipo == "edificio_" + que.get_slice("_", 1) and absf(x.q.x) < 120.0)[0]
+		var deesos: Array = n.puertas.filter(func(x: Dictionary) -> bool: return x.tipo == "edificio_" + que.get_slice("_", 1) and absf(x.q.x) < 120.0)
+		deesos.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.alto > y.alto)      # la más alta: ahí se nota si algo no crece con el edificio
+		var d: Dictionary = deesos[0]
 		var a: Aeronave = get_tree().get_nodes_in_group("aeronaves").filter(func(x: Aeronave) -> bool: return x.tipo == "helicoptero")[0]
 		j.global_position = a.global_position + Vector3(3, 0, 0)
 		j._subir_cercano()

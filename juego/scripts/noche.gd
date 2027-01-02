@@ -302,6 +302,8 @@ func _empujar(q: Punto, e: Punto, hacia: Vector3) -> void:
 	n.morir()
 	n.remove_from_group("cadaveres")      # parece un accidente: nadie lo «encuentra»
 	Juego.victimas.append(i_exp)
+	if i_exp == GranVia.i_galvez():      # lo que le iban a contar de él ya no viene a cuento
+		get_tree().call_group("historias", "remove_from_group", "historias")
 	Juego.ultimo_barrio = barrio(jugador.global_position)
 	Cronica.anotar("caida", Juego.ultimo_barrio, {"q": nombre})
 	Sonido.tocar("golpe")

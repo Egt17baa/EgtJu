@@ -8,7 +8,7 @@ const FONDO := 9.0
 const ALTO := 3.4
 const CLASES := ["cafeteria", "bar", "ropa", "ferreteria", "super"]
 const QUE := {"cafeteria": "la cafetería", "bar": "el bar", "ropa": "la tienda de ropa", "ferreteria": "la ferretería", "super": "el supermercado", "nautica": "la náutica"}
-const NOMBRES := {"cafeteria": ["Café Lisboa", "La Tahona", "Café Central"], "bar": ["Bar Morán", "El Ancla", "Bar Cuatro"], "ropa": ["Modas Elia", "Percha 9"], "ferreteria": ["Ferretería Ortiz", "Tornillo y Cía."], "super": ["Súper Díaz", "La Despensa"], "nautica": ["Náutica Farol"]}
+const NOMBRES := {"cafeteria": ["Café Colón", "La Tahona", "Café Central"], "bar": ["Bar Morán", "El Ancla", "Bar Cuatro"], "ropa": ["Modas Elia", "Percha 9"], "ferreteria": ["Ferretería Ortiz", "Tornillo y Cía."], "super": ["Súper Díaz", "La Despensa"], "nautica": ["Náutica Farol"]}
 const COLORES := {"cafeteria": Color(.9, .62, .3), "bar": Color(.85, .3, .3), "ropa": Color(.75, .5, .9), "ferreteria": Color(.6, .65, .7), "super": Color(.4, .8, .45), "nautica": Color(.35, .65, 1)}
 const AZOTEA := {"edificio_a": 20.9, "edificio_b": 17.6, "edificio_c": 40.7, "edificio_d": 27.5, "edificio_e": 83.6, "edificio_f": 24.2, "edificio_g": 34.1}
 const REMATE := 8.0             ## Lo que sube el bloque del rascacielos («edificio_e») sobre su azotea: encima está el helipuerto.
@@ -55,7 +55,7 @@ static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_
 	n.add_child(i)
 	i._montar()
 	if junto_a != Vector3.INF:
-		n.jugador.trasladar(junto_a, cubierta(d) + (REMATE if que == "helipuerto" else 0.0))
+		n.jugador.trasladar(junto_a, cubierta(d) + (REMATE * d.alto if que == "helipuerto" else 0.0))
 	Juego.bloqueado = false
 	await UI.fundir(0.0, .35)
 
@@ -310,10 +310,10 @@ func _local() -> void:
 			if clase == "super":
 				_mueble("fruta", Vector3(3.6, 0, 3.0))
 				_mueble("fruta", Vector3(2.4, 0, 3.0), .2)
-	dependiente = _persona("civil", en_mostrador, PI if calido else -PI / 2, 40 + int(r.randi() % 40))
+	dependiente = _persona("calle", en_mostrador, PI if calido else -PI / 2, 40 + int(r.randi() % 40))
 	for k in (r.randi_range(1, 3) if calido else r.randi_range(0, 2)):
 		var q: Vector3 = [Vector3(-1.7, 0, -1.1), Vector3(3.0, 0, .9), Vector3(.9, 0, -1.1)][k] if calido else [Vector3(2.0, 0, -2.0), Vector3(3.4, 0, 1.7)][k]
-		_persona("civil", q, r.randf() * TAU, 90 + int(r.randi() % 60))
+		_persona("calle", q, r.randf() * TAU, 90 + int(r.randi() % 60))
 	var venta := Punto.crear({"cafeteria": "Pedir algo", "bar": "Acercarse a la barra", "ropa": "Ver ropa", "ferreteria": "Comprar", "super": "Comprar", "nautica": "Ver barcos"}[clase], 2.0, 0.0, Color.TRANSPARENT)
 	venta.position = Vector3(1.0, 0, -1.9) if calido else Vector3(-2.9, 0, .6)
 	venta.prioridad = 2
@@ -548,7 +548,7 @@ func _azotea() -> void:
 
 ## Lo más alto de los rascacielos: aquí se posa el helicóptero y se baja a la azotea por una escala.
 func _helipuerto() -> void:
-	var h := cubierta(dato) + REMATE
+	var h: float = cubierta(dato) + REMATE * dato.alto
 	position = Vector3(dato.q.x, h, dato.q.z)
 	rotation.y = dato.giro
 	_limite = 4.2
@@ -786,5 +786,5 @@ func _atico() -> void:
 				UI.aviso("%d € en un cajón. No hay nadie en casa." % d))
 		add_child(q)
 	else:
-		_persona("civil", Vector3(hacia.x * 2.0, 0, hacia.z * 2.0), atan2(-hacia.x, -hacia.z), 30 + absi(hash(dato.q)) % 60)
+		_persona("calle", Vector3(hacia.x * 2.0, 0, hacia.z * 2.0), atan2(-hacia.x, -hacia.z), 30 + absi(hash(dato.q)) % 60)
 	Sonido.tocar("ascensor", -6.0)

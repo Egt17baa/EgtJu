@@ -207,15 +207,22 @@ static func _ideas(n: Npc, suyas: Array, aqui: String) -> Array:
 	return r.slice(0, 3)
 
 
+## El modelo a veces dice que va a pegarte por una pregunta cualquiera. Nadie llega a las manos sin haberse enfadado antes.
+static func _animo_posible(n: Npc, animo: String) -> String:
+	var m: Dictionary = n.mente.recuerdo
+	return "enfado" if animo == "pelea" and int(m.get("enfado", 0)) == 0 and not m.has("golpeado") else animo
+
+
 ## Conversación abierta con la IA del aparato: escribes lo que quieras y te contesta a su manera.
 ## Devuelve si la IA ha podido ponerse a ello; si no, quien llama sigue con las frases escritas.
 static func charla_libre(n: Npc, extra := "") -> bool:
 	var f := Cerebro.ficha(n)
 	var quien: String = n.nombre if n.nombre != "" else f.nombre
 	var aqui := Ciudad.barrio(n.global_position)
-	var mia: int = Cerebro.abrir()
-	UI.vivo(quien, "")
-	var lista := await Cerebro.presentar(n, extra)
+	var previa_ia := Cerebro.saludo_de(n, extra)
+	var mia: int = Cerebro.charla if not previa_ia.is_empty() else Cerebro.abrir()
+	UI.vivo(quien, previa_ia.get("texto", ""))
+	var lista := not previa_ia.is_empty() or await Cerebro.presentar(n, extra)
 	if Cerebro.charla != mia:      # lo dejó a medias o ya está en otro sitio
 		return true
 	if not lista:
@@ -224,7 +231,15 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 			UI.aviso("No queda memoria para la IA: cierra otras aplicaciones. De momento hablan con sus frases de siempre." if Cerebro.sin_memoria else "La IA no ha podido cargar. De momento hablan con sus frases de siempre.", true)
 		return false
 	# saluda ella: ni la primera frase está escrita
-	var r: Array = await Cerebro.preguntar("Buenas. ¿Tiene un momento?", func(x: String) -> void: UI.vivo(quien, x))
+	var r: Array = ["", "", []]
+	if previa_ia.is_empty():
+		r = await Cerebro.preguntar(Cerebro.SALUDO, func(x: String) -> void: UI.vivo(quien, x))
+	else:      # lo venía pensando desde que te paraste a su lado
+		while previa_ia.r == null and Cerebro.charla == mia:
+			UI.vivo(quien, previa_ia.texto)
+			await UI.get_tree().process_frame
+		if previa_ia.r != null:
+			r = previa_ia.r
 	if Cerebro.charla != mia:
 		return true
 	UI.callar_vivo()
@@ -258,7 +273,7 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 		ideas = _ideas(n, r[2], aqui)
 		dicho = Persona.rematar(r[0], chisme) if r[0] != "" else "(No contesta.)"
 		n.figura.mirada = 0.0
-		match r[1]:
+		match _animo_posible(n, r[1]):
 			"bien":
 				if not subio:
 					subio = true
@@ -277,7 +292,7 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 			"miedo", "pelea":
 				await UI.decir(quien, dicho, [])
 				if is_instance_valid(n):
-					if r[1] == "pelea" and n.mente.caracter != "miedoso":
+					if _animo_posible(n, r[1]) == "pelea" and n.mente.caracter != "miedoso":
 						n.retar()
 					elif not n.fijo:
 						n.mente.percibe("raro" if n.nivel.noche else "alboroto", n.nivel.jugador.global_position)

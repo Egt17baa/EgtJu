@@ -118,7 +118,7 @@ static func vecino(c: Ciudad, p: Vector3, vale := Callable()) -> Npc:
 			var s := Padron.sitio(v, Juego.hora)
 			var m := Ciudad.manzana(p)
 			if paso == 1 or s[2] and maxi(absi(s[1].x - m.x), absi(s[1].y - m.y)) <= 1:
-				var x := Npc.crear(c, "civil", p, v.look)
+				var x := Npc.crear(c, "calle", p, v.look)
 				x.look = v.look
 				x.mente = Mente.new(x, v.id)
 				x.quieto = true
@@ -135,6 +135,7 @@ static func soltar(c: Ciudad, x: Npc) -> void:
 		x.ruta = c.acera(Ciudad.ajustar(Ciudad.manzana(x.global_position)), 19.2)
 		x.i_ruta = 0
 		x.fuera_de_ruta = true
+		x.sobra = true
 
 
 static func suya(x: Npc) -> int:

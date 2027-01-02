@@ -48,6 +48,8 @@ func _ready() -> void:
 		GranVia.manana(self)
 	_turno.call_deferred()
 	_avisos_de_patrulla.call_deferred()
+	if not peatones.is_empty():
+		Cerebro.calentar.call_deferred(peatones[0])
 
 
 ## Algún patrulla aparcado junto a la comisaría y, según el día, en otras calles.
@@ -1030,7 +1032,9 @@ func _limpieza() -> void:
 	if Juego.vitrina:
 		GranVia.tarde(self)
 		return
-	Director.sacar(self)
+	get_tree().create_timer(4.2, false).timeout.connect(func() -> void:      # que dé tiempo a leer lo que has cobrado
+		if is_inside_tree() and fin_turno:
+			Director.sacar(self))
 	var casa := poner_punto(Punto.crear("Terminar el día", 3.0), frente_casa())
 	casa.condicion = func() -> bool: return not perseguido()
 	casa.usado.connect(_a_casa)

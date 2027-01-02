@@ -120,8 +120,12 @@ func _patrullas() -> void:
 	_comprobar("la patrulla no atraviesa edificios (%d fotogramas)" % dentro, dentro == 0)
 	_comprobar("la patrulla retoma la ronda", g.investiga == Vector3.INF and g.velocidad_real > 0.5 or g.espera > 0.0)
 	g.investigar(c + Vector3(9.5, 0, 9.5))   # dentro de un edificio: inalcanzable
-	await _f(60 * 20)
-	_comprobar("no se congela si no puede llegar", g.investiga == Vector3.INF)
+	# a partir de ahí puede volver a ponerse en marcha: cualquier vecino que se asuste en la calle avisa a la patrulla
+	var desiste := false
+	for k in 60 * 20:
+		await get_tree().physics_frame
+		desiste = desiste or g.investiga == Vector3.INF
+	_comprobar("no se congela si no puede llegar", desiste)
 	g.vigilar(14.0, .5, 1.0)
 	n.jugador.global_position = c + Vector3(0, 0, 9)   # callejón
 	g.global_position = c + Vector3(0, 0, 19)

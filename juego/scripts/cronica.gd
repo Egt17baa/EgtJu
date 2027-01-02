@@ -103,5 +103,5 @@ static func cargar(v: Variant) -> Array:
 	if v is Array:
 		for h in v:
 			if h is Dictionary and TIPOS.has(h.get("t")) and h.get("b") is String:
-				r.append({"t": h.t, "b": h.b, "d": maxi(1, int(h.get("d", 1))), "n": h.get("n") == true, "q": str(h.get("q", "")), "s": str(h.get("s", "")), "p": h.get("p") == true})
+				r.append({"t": h.t, "b": h.b, "d": maxi(1, Juego.num(h.get("d"), 1)), "n": h.get("n") == true, "q": str(h.get("q", "")), "s": str(h.get("s", "")), "p": h.get("p") == true})
 	return r.slice(-TOPE)

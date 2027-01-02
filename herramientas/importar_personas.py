@@ -19,6 +19,8 @@ GENTE = {
     "civil1": ("Male_Adult_01", 0), "civil2": ("Male_Adult_03", 0), "civil3": ("Male_Adult_05", 0), "civil4": ("Male_Adult_08", 0), "civil5": ("Male_Adult_12", 0), "civil6": ("Male_Adult_14", 0), "civil7": ("Male_Adult_16", 0),
     "civil8": ("Female_Adult_01", 0), "civil9": ("Female_Adult_02", 0), "civil10": ("Female_Adult_07", 0), "civil11": ("Female_Adult_08", 0), "civil12": ("Female_Adult_13", 0), "civil13": ("Female_Adult_14", 0),
     "amparo": ("Business_Female_02", 0), "leo": ("Male_Adult_10", 0), "remedios": ("Female_Adult_05", 0), "nico": ("Male_Adult_06", 0),
+    # los que solo pasan por la calle
+    "civil14": ("Male_Adult_02", 0), "civil15": ("Male_Adult_04", 0), "civil16": ("Male_Adult_07", 0), "civil17": ("Male_Adult_09", 0), "civil18": ("Male_Adult_11", 0), "civil19": ("Male_Adult_13", 0), "civil20": ("Male_Adult_15", 0), "civil21": ("Male_Adult_17", 0), "civil22": ("Male_Adult_19", 0), "civil23": ("Male_Adult_20", 0), "civil24": ("Male_Adult_21", 0), "civil25": ("Female_Adult_03", 0), "civil26": ("Female_Adult_04", 0), "civil27": ("Female_Adult_06", 0), "civil28": ("Female_Adult_09", 0), "civil29": ("Female_Adult_10", 0), "civil30": ("Female_Adult_11", 0), "civil31": ("Female_Adult_12", 0), "civil32": ("Female_Adult_15", 0),
 }
 def envejecer(im, parte):
     """Amparo: pelo cano, piel más marcada y surcos en la frente, los ojos y la boca. Las medidas van sobre una textura de 500 x 500."""

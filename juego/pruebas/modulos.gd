@@ -73,6 +73,8 @@ func _relevo() -> void:
 	Cerebro.rutas_prueba = {"completa": "user://roto_a.gguf", "ligera": "user://roto_b.gguf"}
 	Cerebro._ajustes["ia"] = "completa"
 	Memoria.forzada = GB
+	var pedidas := Cerebro.descargando
+	_ok("por adelantar no carga ni descarga nada", not await Cerebro.preparar(false) and Cerebro.descargando == pedidas, Cerebro.descargando)
 	_ok("sin memoria no intenta cargar", not await Cerebro.preparar() and Cerebro.sin_memoria)
 	_ok("y no culpa a los modelos", not Cerebro.fallo and not Cerebro.descartada("completa") and not Cerebro.descartada("ligera") and Cerebro.lista())
 	Memoria.forzada = int(3.5 * GB)
@@ -107,6 +109,18 @@ func _nueva(fps: int, hz: float, tope := 1.0) -> Escala:
 	e.elegir_fps(fps)
 	e.elegir_tope(tope)
 	return e
+
+
+## Cuántas veces cambia la resolución en ese rato.
+func _cambios(e: Escala, segundos: int, cpu: float, gpu: float) -> int:
+	var n := 0
+	var antes := e.escala
+	for k in segundos * 2:
+		_jugar(e, .5, cpu, gpu)
+		if e.escala != antes:
+			n += 1
+			antes = e.escala
+	return n
 
 
 func _escala() -> void:
@@ -146,6 +160,12 @@ func _escala() -> void:
 		_jugar(e, 1.0, .004, .010)
 		e.medir(.6)
 	_ok("los tirones de carga no bajan la resolución", e.escala == 1.0, e.escala)
+	e = _nueva(60, 60)
+	_ok("si el límite es el procesador, en diez minutos apenas toca la resolución", _cambios(e, 600, .030, .010) <= 15)
+	e = _nueva(60, 60)
+	_jugar(e, 60, .005, .022)
+	var c := _cambios(e, 600, .005, .022)
+	_ok("si va justa de gráfica, encuentra su punto y se queda", c <= 8, c)
 	_ok("en menús y pausa, 60", _nueva(120, 120).limite(false) == 60)
 
 
@@ -297,8 +317,24 @@ func _director() -> void:
 	var nunca := escritas.keys().filter(func(t: String) -> bool: return not hablado.has(t))
 	_ok("y no hay frases que nunca salgan", escritas.size() > 40 and nunca.is_empty(), nunca)
 	var v := Director.cargar(JSON.parse_string(JSON.stringify(Juego.historias)))
+	Juego._de_cero()
+	Juego.dia = 9
+	Juego.victimas = [Director._rey()]
+	Director.estado("vega").paso = 3
+	Director.estado("leo").paso = 3
+	_ok("Amparo no denuncia a un muerto", Director.quien_toca() == "", Director.quien_toca())
+	Director.estado("amparo").merge({"paso": 2, "trato": "papeles"}, true)
+	_ok("ni se le dice que nadie ha muerto", not "morir" in Director.escena("amparo")[1], Director.escena("amparo")[1])
+	Juego.victimas = []
+	Director.estado("amparo").merge({"paso": 1, "trato": ""}, true)
+	_ok("sin denuncia nadie pide que la retire", Director.escena("amparo")[0].size() == 1)
+	Director.estado("amparo").trato = "denuncia"
+	_ok("y con denuncia, sí", Director.escena("amparo")[0].size() == 2)
 	_ok("las historias se guardan", v.size() == 3 and v.vega.paso == 3 and v.amparo.trato is String, v)
 	_ok("unas historias rotas no rompen", Director.cargar({"vega": 3, "leo": {"paso": 99}}).leo.paso == 3 and Director.cargar(null).is_empty())
+	var roto := {"paso": null, "desde": [], "trato": "denuncia"}
+	_ok("ni unos números que no lo son", Director.cargar({"amparo": roto}).amparo.paso == 0 and GranVia.cargar({"trato": "suelto", "dia": {}}).dia == 1 and Cronica.cargar([{"t": "crimen", "b": "x", "d": null}])[0].d == 1)
+	_ok("ni en lo que recuerdan los vecinos", Padron.cargar({"3": {"rel": [], "visto": null, "ultima": {"dia": "x"}}})["3"].rel == 0)
 
 
 func _enfriar() -> void:

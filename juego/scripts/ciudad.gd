@@ -306,7 +306,7 @@ func construir(de_noche: bool, tiempo := "") -> void:
 				_rotulos(rotulos, q, c, tipo, alto)
 				var forma := obstaculo(q, 15, 15, float(Interior.AZOTEA[tipo]) * alto, true, 0.0)   # sin margen: los callejones de 4 m son transitables
 				_apuntar_puerta(b, k, q, c, tipo, alto, tr.basis.get_euler().y, forma)
-				_remate(tipo, Transform3D(Basis(Vector3.UP, tr.basis.get_euler().y), q + Vector3.UP * float(Interior.AZOTEA[tipo]) * alto))
+				_remate(tipo, Transform3D(Basis(Vector3.UP, tr.basis.get_euler().y), q + Vector3.UP * float(Interior.AZOTEA[tipo]) * alto), alto)
 			if azar.randf() < .7:
 				var q := c + Vector3(1.25, 0, azar.randf_range(-12, 12))
 				basura.append(Transform3D(Basis(Vector3.UP, PI / 2), q))
@@ -343,6 +343,7 @@ func construir(de_noche: bool, tiempo := "") -> void:
 	clima.sembrar(verdes)
 	_paseos(losa_lisa)
 	_marcas()
+	GranVia.cafe(self)      # solo esa cafetería se llama Café Lisboa
 	_aparcados()
 	_indicadores()
 	_flota()
@@ -489,7 +490,7 @@ func _apuntar_puerta(b: Vector2i, k: int, q: Vector3, c: Vector3, tipo: String, 
 
 
 ## Lo que sobresale de la azotea. En una capa propia: solo chocan con ello las aeronaves.
-func _remate(tipo: String, en: Transform3D) -> void:
+func _remate(tipo: String, en: Transform3D, alto: float) -> void:
 	if _remates == null:
 		_remates = StaticBody3D.new()
 		_remates.collision_layer = Aeronave.REMATES
@@ -499,7 +500,7 @@ func _remate(tipo: String, en: Transform3D) -> void:
 	if tipo in Aeronave.CON_DEPOSITO:
 		piezas.append([Vector3(4, 3.2, -4), Vector3(2.7, 6.4, 2.7)])
 	elif tipo == "edificio_e":
-		piezas = [[Vector3(0, Interior.REMATE / 2, 0), Vector3(9, Interior.REMATE, 9)]]      # la antena no cuenta: tan fina no se ve venir
+		piezas = [[Vector3(0, Interior.REMATE * alto / 2, 0), Vector3(9, Interior.REMATE * alto, 9)]]      # la antena no cuenta: tan fina no se ve venir
 	for p: Array in piezas:
 		colision(en * (p[0] as Vector3), p[1], _remates).rotation.y = en.basis.get_euler().y
 
@@ -761,7 +762,7 @@ func _paseantes() -> void:
 	for k in rutas.size():
 		var r: Array[Vector3] = rutas[k]
 		var i := (k * 5) % r.size()
-		var n := Npc.crear(self, "civil", r[i], 60 + k * 3)
+		var n := Npc.crear(self, "calle", r[i], 60 + k * 3)
 		n.ruta = r
 		n.i_ruta = (i + 1) % r.size()
 		n.vel = azar.randf_range(1.0, 1.6)
@@ -885,11 +886,11 @@ func poblar(gente: int, coches: int, patrullas := 0) -> void:
 	gente = int(gente * [1.0, 1.25, 1.5, 1.7][q])
 	coches = int(coches * [1.0, 1.25, 1.5, 1.7][q])
 	for k in gente:
-		var n := Npc.crear(self, "civil", Vector3.ZERO, k + 1)
+		var n := Npc.crear(self, "calle", Vector3.ZERO, k + 1)
 		n.vel = azar.randf_range(1.1, 1.8)
 		n.vel_carrera = azar.randf_range(4.2, 5.4)
 		n.mente = Mente.new(n, k * 5 + 3)
-		n.look = (k + 1) % Figura.ROPAS.civil.size()
+		n.look = (k + 1) % Figura.ROPAS.calle.size()
 		peatones.append(n)
 		_recolocar(n, 12.0)
 	for k in coches + patrullas:
@@ -902,6 +903,14 @@ func poblar(gente: int, coches: int, patrullas := 0) -> void:
 func _manzana_cercana() -> Vector2i:
 	var b := manzana(jugador.global_position)
 	return ajustar(b + Vector2i(azar.randi_range(-1, 1), azar.randi_range(-1, 1)), b.x >= COSTERA.position.x)
+
+
+## Dos personas con el mismo aspecto no se ponen a la vista una de otra.
+func _hay_igual(n: Npc, p: Vector3) -> bool:
+	for o in peatones:
+		if is_instance_valid(o) and o != n and o.look == n.look and o.global_position.distance_squared_to(p) < 2500.0:
+			return true
+	return false
 
 
 func _recolocar(n: Npc, minimo := 45.0) -> void:
@@ -920,7 +929,7 @@ func _recolocar(n: Npc, minimo := 45.0) -> void:
 		var r := acera(b, azar.randf_range(18.3, 20.2))
 		var k := azar.randi() % 4
 		var p := r[k].lerp(r[(k + 1) % 4], azar.randf())
-		if p.distance_to(jugador.global_position) > minimo and p.distance_to(jugador.global_position) < LEJOS:
+		if p.distance_to(jugador.global_position) > minimo and p.distance_to(jugador.global_position) < LEJOS and (intento > 5 or not _hay_igual(n, p)):
 			if azar.randf() < .5:
 				r.reverse()
 				n.i_ruta = 3 - k      # el mismo punto k, contado desde el final
@@ -1020,34 +1029,70 @@ func _process(dt: float) -> void:
 	reloj -= dt
 	if jugador == null or reloj > 0.0:
 		return
-	reloj = 0.4
+	# repartido en tres tandas: todo junto costaba un tirón cada cuatro décimas
+	reloj = .133
+	_tanda = (_tanda + 1) % 3
 	var pj := jugador.global_position
 	pj.y = 0.0      # desde una azotea o un local cuenta la calle de abajo
-	_atender_puertas(jugador.global_position)
-	if dentro == null and Juego.fase in ["dia", "noche"]:
-		Sonido.lugar(barrio(pj), Juego.hora)
-	if dentro == null and jugador.coche is Aeronave:
-		jugador.camara.far = [500.0, 800.0, 1100.0, 1700.0][Clima.calidad()]
-	elif dentro == null and not jugador.mira:
-		jugador.camara.far = 640.0 if absf(pj.x - 100.0) > 340.0 and Clima.calidad() > 0 else 330.0
-	for n in peatones:
-		if is_instance_valid(n) and not n.muerto and not n.huye and not n.quieto and not n.mente.ocupado() and n.global_position.distance_to(pj) > LEJOS:
-			_recolocar(n)
-	for c in trafico:
-		var lejos := c.global_position.distance_to(pj)
-		if (not c.ruta.is_empty() or c.global_position.z > 800.0) and c.conductor == null and (lejos > LEJOS + 15.0 or (c.bloqueo > 12.0 and lejos > 40.0)):
-			_recolocar_coche(c)
-	for c in usados:      # los que dejas tirados vuelven al tráfico cuando ya no los ves
-		if c.conductor == null and c.cuerpo == null and not c.is_in_group("mio") and c.global_position.distance_to(pj) > LEJOS + 15.0:
-			usados.erase(c)
-			trafico.append(c)
-			_recolocar_coche(c)
-			break
-	if not luces.is_empty():
-		var f := farolas.duplicate()
-		f.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(pj) < b.distance_squared_to(pj))
-		for k in luces.size():
-			luces[k].global_position = f[k]
+	match _tanda:
+		0:
+			_atender_puertas(jugador.global_position)
+			if dentro == null and Juego.fase in ["dia", "noche"]:
+				Sonido.lugar(barrio(pj), Juego.hora)
+			if dentro == null and jugador.coche is Aeronave:
+				jugador.camara.far = [500.0, 800.0, 1100.0, 1700.0][Clima.calidad()]
+			elif dentro == null and not jugador.mira:
+				jugador.camara.far = 640.0 if absf(pj.x - 100.0) > 340.0 and Clima.calidad() > 0 else 330.0
+			_mover_luces(pj)
+		1:
+			var quedan := 3
+			peatones.assign(peatones.filter(func(x: Variant) -> bool: return is_instance_valid(x)))
+			for n in peatones.duplicate():
+				if not n.muerto and not n.huye and not n.quieto and not n.mente.ocupado() and n.global_position.distance_to(pj) > LEJOS:
+					if n.sobra:      # vino por un suceso: no se queda, o la calle se iría llenando
+						peatones.erase(n)
+						n.queue_free()
+						continue
+					_recolocar(n)
+					quedan -= 1
+					if quedan == 0:
+						break
+		2:
+			var quedan := 3
+			for c in trafico:
+				var lejos := c.global_position.distance_to(pj)
+				if (not c.ruta.is_empty() or c.global_position.z > 800.0) and c.conductor == null and (lejos > LEJOS + 15.0 or (c.bloqueo > 12.0 and lejos > 40.0)):
+					_recolocar_coche(c)
+					quedan -= 1
+					if quedan == 0:
+						break
+			for c in usados:      # los que dejas tirados vuelven al tráfico cuando ya no los ves
+				if c.conductor == null and c.cuerpo == null and not c.is_in_group("mio") and c.global_position.distance_to(pj) > LEJOS + 15.0:
+					usados.erase(c)
+					trafico.append(c)
+					_recolocar_coche(c)
+					break
+
+
+var _tanda := -1
+
+
+## Las luces de verdad van a las farolas más cercanas.
+func _mover_luces(pj: Vector3) -> void:
+	if luces.is_empty():
+		return
+	var f: Array = []
+	var radio := 45.0
+	while f.size() < luces.size() and radio < 3000.0:
+		f.clear()
+		for p: Vector3 in farolas:
+			if absf(p.x - pj.x) < radio and absf(p.z - pj.z) < radio:
+				f.append([p.distance_squared_to(pj), p])
+		radio *= 1.7
+	f.sort()
+	for k in mini(luces.size(), f.size()):
+		if luces[k].global_position != f[k][1]:
+			luces[k].global_position = f[k][1]
 
 
 func punto_lejano(de: Vector3) -> Vector3:

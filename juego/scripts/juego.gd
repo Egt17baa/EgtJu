@@ -384,31 +384,37 @@ func continuar() -> bool:
 	return true
 
 
+## Número leído de un archivo; lo que no lo sea vale [param si_no], en vez de tirar todo lo que viene detrás.
+static func num(v: Variant, si_no := 0) -> int:
+	return int(v) if v is float or v is int or v is bool or v is String and v.is_valid_float() else si_no
+
+
 ## Carga la partida guardada sin entrar en ella.
 func continuar_datos() -> bool:
 	var d := _leer()
 	if d.is_empty():
 		return false
-	dia = clampi(int(d.get("dia", 1)), 1, NOCHES_MAX + 1)
-	vidas = clampi(int(d.get("vidas", 3)), 0, 3)
-	dinero = maxi(int(d.get("dinero", 0)), 0)
+	dia = clampi(num(d.get("dia"), 1), 1, NOCHES_MAX + 1)
+	vidas = clampi(num(d.get("vidas"), 3), 0, 3)
+	dinero = maxi(num(d.get("dinero"), 0), 0)
 	victimas = []
 	if d.get("victimas") is Array:
 		for v in d.victimas:
-			victimas.append(int(v))
+			if v is float or v is int:
+				victimas.append(int(v))
 	pruebas = {}
 	if d.get("pruebas") is Dictionary:
 		for k in d.pruebas:
 			if CATEGORIAS.has(k):
-				pruebas[k] = int(d.pruebas[k])
+				pruebas[k] = num(d.pruebas[k])
 	pistas = []
 	if d.get("pistas") is Array:
 		for p in d.pistas:
 			if CATEGORIAS.has(p):
 				pistas.append(p)
 	ruta = str(d.get("ruta", ""))
-	zona_prision = clampi(int(d.get("zona_prision", 0)), 0, 2)
-	traidores_muertos = clampi(int(d.get("traidores_muertos", 0)), 0, TRAIDORES.size())
+	zona_prision = clampi(num(d.get("zona_prision"), 0), 0, 2)
+	traidores_muertos = clampi(num(d.get("traidores_muertos"), 0), 0, TRAIDORES.size())
 	servicios = []
 	if d.get("servicios") is Array:
 		for x in d.servicios:
@@ -417,12 +423,12 @@ func continuar_datos() -> bool:
 	soplos = []
 	if d.get("soplos") is Array:
 		for x in d.soplos:
-			soplos.append(int(x))
+			soplos.append(num(x, -1))
 	confianza = {}
 	if d.get("confianza") is Dictionary:
 		for k in d.confianza:
-			confianza[str(k)] = clampi(int(d.confianza[k]), -3, 5)
-	semilla = clampi(int(d.get("semilla", randi() % 1000000 + 1)), 1, 1000000)      # las de antes de la 0.8 no la traen
+			confianza[str(k)] = clampi(num(d.confianza[k]), -3, 5)
+	semilla = clampi(num(d.get("semilla"), randi() % 1000000 + 1), 1, 1000000)      # las de antes de la 0.8 no la traen
 	hechos = Cronica.cargar(d.get("hechos"))
 	vecinos = Padron.cargar(d.get("vecinos"))
 	historias = Director.cargar(d.get("historias"))
@@ -430,7 +436,7 @@ func continuar_datos() -> bool:
 	if d.get("habitos") is Dictionary:
 		for k in d.habitos:
 			if str(k) in ["puerto", "pinar", "obra"]:
-				habitos[str(k)] = clampi(int(d.habitos[k]), 0, 99)
+				habitos[str(k)] = clampi(num(d.habitos[k]), 0, 99)
 	mochila = []
 	if d.get("mochila") is Array:
 		for x in d.mochila:
@@ -441,8 +447,8 @@ func continuar_datos() -> bool:
 		objetos = {}
 		for k in d.objetos:
 			var id := str(k)
-			if Objetos.QUE.has(id) and Objetos.QUE[id][1] in Objetos.RAPIDOS and int(d.objetos[k]) > 0:
-				objetos[id] = mini(int(d.objetos[k]), Objetos.TOPE)
+			if Objetos.QUE.has(id) and Objetos.QUE[id][1] in Objetos.RAPIDOS and num(d.objetos[k]) > 0:
+				objetos[id] = mini(num(d.objetos[k]), Objetos.TOPE)
 	a_mano = str(d.get("a_mano", "prismaticos"))
 	if not Objetos.QUE.has(a_mano):
 		a_mano = "prismaticos"

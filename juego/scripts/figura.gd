@@ -6,15 +6,18 @@ const ROPAS := {
 	"heroe": ["heroe"], "policia": ["poli1", "poli2", "poli3"], "asesino": ["asesino"], "preso": ["preso"], "guardia": ["guardia"], "granjero": ["granjero"], "detenido": ["detenido"], "acusado": ["acusado"],
 	"traje": ["traje1", "traje2", "traje3", "traje4", "civil4"], "medica": ["medica"], "amparo": ["amparo"], "leo": ["leo"], "remedios": ["remedios"], "nico": ["nico"],
 	"civil": ["civil1", "civil8", "civil3", "civil10", "civil5", "civil9", "civil2", "civil11", "civil4", "civil12", "civil6", "civil13", "civil7"],
+	# quien pasa por la calle. Las escenas con papel usan «civil»: su semilla decide si es hombre o mujer, y no debe cambiar
+	"calle": ["civil1", "civil8", "civil3", "civil10", "civil5", "civil9", "civil2", "civil11", "civil4", "civil12", "civil6", "civil13", "civil7", "civil25", "civil14", "civil26", "civil15", "civil27", "civil16", "civil28", "civil17", "civil29", "civil18", "civil30", "civil19", "civil31", "civil20", "civil32", "civil21", "civil22", "civil23", "civil24"],
 }
 ## El protagonista con otra ropa: la cabeza es siempre la suya y el cuerpo reutiliza estas texturas.
 const CUERPO := {"detenido": "heroe", "acusado": "traje1"}
-const MUJERES := ["poli3", "traje4", "medica", "civil8", "civil9", "civil10", "civil11", "civil12", "civil13", "amparo", "remedios"]
+const MUJERES := ["poli3", "traje4", "medica", "civil8", "civil9", "civil10", "civil11", "civil12", "civil13", "amparo", "remedios", "civil25", "civil26", "civil27", "civil28", "civil29", "civil30", "civil31", "civil32"]
 const CADERA := 0.895            ## Altura de cadera con la que se grabaron las animaciones.
 const PIERNA := 0.84
 const X := Vector3.RIGHT
 
 static var _lib: AnimationLibrary
+static var _escenas := {}
 static var _mats := {}
 
 var modelo: Node3D
@@ -45,7 +48,6 @@ var _tela: Node3D
 var _movil: Node3D
 var _brazo := 0.0
 var _pendiente := 0.0
-var _turno := 0
 var _postura := false
 var _brazos := 0.0
 var asiento := 0.0               ## Altura de la cadera sobre el piso del vehículo, si va sentado.
@@ -69,7 +71,9 @@ func vestir(ropa: String, semilla := 0) -> Figura:
 	var ops: Array = ROPAS.get(ropa, ROPAS["civil"])
 	var quien: String = ops[semilla % ops.size()]
 	mujer = quien in MUJERES
-	modelo = (load("res://personas/%s.glb" % quien) as PackedScene).instantiate()
+	if not _escenas.has(quien):      # se guarda: leerlo del disco a mitad de partida es un tirón
+		_escenas[quien] = load("res://personas/%s.glb" % quien)
+	modelo = (_escenas[quien] as PackedScene).instantiate()
 	add_child(modelo)
 	esq = modelo.find_children("*", "Skeleton3D", true, false)[0]
 	for m: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
@@ -87,7 +91,6 @@ func vestir(ropa: String, semilla := 0) -> Figura:
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	anim.playback_default_blend_time = 0.22
 	t = semilla * 1.37
-	_turno = semilla
 	_postura = semilla % 2 == 1
 	anim.play(_quieto())
 	anim.seek(fposmod(t, 6.0), true)
@@ -232,6 +235,9 @@ func levantar() -> void:
 
 func tumbar() -> void:
 	cerrados = true
+	if cara:      # ya no se vuelve a animar: se cierran aquí
+		_gesto["parpadeo"] = 1.0
+		cara.set("blend_shapes/parpadeo", 1.0)
 	sombra.visible = false
 	rotation.x = -PI / 2
 	position.y = 0.14
@@ -349,13 +355,14 @@ func animar(dt: float, vel: float) -> void:
 		return
 	# los lejanos se animan a menos fotogramas
 	_pendiente += dt
-	_turno += 1
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam and dt > 0.0:
 		var d := cam.global_position.distance_squared_to(global_position)
 		if cara and d < 144.0:
 			_gesticular(_pendiente)
-		if d > 900.0 and _turno % (4 if d > 3600.0 else 2) != 0:
+		if d > 900.0 and _pendiente < (.06 if d > 3600.0 else .03):
+			return
+		if d > 225.0 and _pendiente < 1.0 and cam.is_position_behind(global_position):      # nadie lo ve
 			return
 	dt = _pendiente
 	_pendiente = 0.0

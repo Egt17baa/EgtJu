@@ -556,7 +556,7 @@ func _azotea_debajo() -> Dictionary:
 	for d in c.puertas:
 		if absf(d.q.x - global_position.x) < 8.5 and absf(d.q.z - global_position.z) < 8.5:
 			var h := global_position.y - Interior.cubierta(d)
-			if h > -.5 and h < 3.6 + (Interior.REMATE if en_helipuerto(d) else (6.6 if d.tipo in CON_DEPOSITO else 0.0)):
+			if h > -.5 and h < 3.6 + (Interior.REMATE * d.alto if en_helipuerto(d) else (6.6 if d.tipo in CON_DEPOSITO else 0.0)):
 				return d
 	return {}
 
@@ -565,7 +565,7 @@ func _azotea_debajo() -> Dictionary:
 func _reservar(d: Dictionary) -> bool:
 	var base := Transform3D(Basis(Vector3.UP, d.giro), Vector3(d.q.x, Interior.cubierta(d), d.q.z))
 	var arriba := en_helipuerto(d)
-	var a: Vector3 = base * (Vector3(0, Interior.REMATE, 0) if arriba else HUECO)
+	var a: Vector3 = base * (Vector3(0, Interior.REMATE * d.alto, 0) if arriba else HUECO)
 	for o: Node3D in get_tree().get_nodes_in_group("aeronaves"):
 		if o != self and o.global_position.distance_to(a) < 9.0:
 			if Time.get_ticks_msec() > _rechazo:

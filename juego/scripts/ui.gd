@@ -286,6 +286,9 @@ func escribiendo() -> bool:
 	return en_dialogo and lb_texto.visible_ratio < 1.0
 
 
+const DE_RADIO := ["Emisora", "Marcos", "Inspectora Duarte", "Gálvez"]      ## Si no están delante con su nombre, no habla nadie por ellos.
+
+
 ## De qué boca sale esa frase: quien se llame así y esté delante. Los pensamientos y la radio no mueven ninguna.
 func _cara_de(quien: String, texto: String) -> Figura:
 	if automatico or not is_instance_valid(minimapa.nivel) or texto.begins_with("("):      # en los cambios de fase el nivel puede haberse ido ya
@@ -300,12 +303,12 @@ func _cara_de(quien: String, texto: String) -> Figura:
 	for x in n.get_children():
 		if x is Npc and not x.muerto and x.ko <= 0.0:
 			var dx: float = x.global_position.distance_to(n.jugador.global_position)
-			if x.nombre == quien and dx < 14.0:
+			if x.nombre != "" and (x.nombre == quien or x.nombre.ends_with(" " + quien)) and dx < 14.0:
 				return x.figura
 			if dx < d and x.nombre == "":
 				d = dx
 				mejor = x.figura
-	return mejor
+	return null if quien in DE_RADIO else mejor
 
 
 ## `voz`: frases locutadas que corresponden al texto, si no coinciden con él. Vacío = sin locución.
@@ -699,6 +702,9 @@ func alternar_pausa() -> void:
 			b.grab_focus.call_deferred()
 
 
+var _coche_ahi: Coche
+
+
 func _process(dt: float) -> void:
 	if _subir_en >= 0 and Engine.get_physics_frames() > _subir_en and not Input.is_action_pressed("subir"):
 		_subir_en = -1
@@ -739,6 +745,8 @@ func _process(dt: float) -> void:
 	if doble and Time.get_ticks_msec() - Juego.enfriado < 4000:
 		barra_txt.text += "  ▼ baja"
 	var q := j.objetivo_accion
+	var delante: Npc = q.get_parent() as Npc if q and q.texto.begins_with("Hablar") else null
+	Cerebro.atender(delante if delante and delante.mente and delante.mente.charla == q else null, j.velocity.length() < .3 and not Juego.bloqueado, dt)
 	var hint := ""
 	if q:
 		hint = q.texto if es_tactil else "[E] " + q.texto
@@ -746,7 +754,11 @@ func _process(dt: float) -> void:
 			hint = q.texto + ("  ·  mueve el joystick para dejarlo" if es_tactil else "  ·  muévete para dejarlo") if q.duracion >= 2.0 else ""
 	if j.carga and hint == "":
 		hint = "SIGILO: soltar el cuerpo" if es_tactil else "[C] Soltar el cuerpo"
-	var c := j.coche_cercano() if j.coche == null and j.carga == null else null
+	if Engine.get_process_frames() % 6 == 0:
+		_coche_ahi = j.coche_cercano()
+	elif not is_instance_valid(_coche_ahi):
+		_coche_ahi = null
+	var c: Coche = _coche_ahi if j.coche == null and j.carga == null else null
 	tactil.con_coche = c != null or j.coche != null
 	tactil.en_barco = (c if c else j.coche) is Barco
 	if j.mira:

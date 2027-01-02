@@ -7,8 +7,14 @@ var nivel: Nivel
 var alcance := ALCANCE
 
 
-func _process(_dt: float) -> void:
-	queue_redraw()
+var _hace := 0.0
+
+
+func _process(dt: float) -> void:
+	_hace += dt
+	if _hace > .03:      # a 30 por segundo basta, aunque el juego vaya a 120
+		_hace = 0.0
+		queue_redraw()
 
 
 func _draw() -> void:

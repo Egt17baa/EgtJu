@@ -48,6 +48,7 @@ var _rodeo := 0.0              ## Hacia qué lado esquiva a quien tiene delante.
 var _reloj_rodeo := randf() * .3
 var puntos_busca: Array[Vector3] = []   ## Sitios que aún quiere registrar.
 var _reloj_cuerpos := 0.0
+var sobra := false                ## Vino por un suceso: al alejarse se quita.
 var look := -1                  ## Cuál de los aspectos de civil lleva.
 var vecino := -1                ## Su número en el [Padron]; -1, alguien de paso.
 var fuera_de_ruta := false     ## Salió corriendo: vuelve por la calle, no a través de las casas.
@@ -371,6 +372,18 @@ func investigar(pos: Vector3) -> void:
 		investiga = pos
 
 
+var _sobra := 0.0
+var _paso := randi() % 12        ## Repartidos: no les toca a todos en el mismo fotograma.
+
+
+func _ritmo(d: float) -> int:
+	if d < 28.0 or nivel.jugador.mira:      # con los prismáticos lo lejano se ve de cerca
+		return 1
+	if persigue or pelea or huye or vigila or investiga != Vector3.INF or d < 60.0:
+		return 2
+	return 3 if d < 110.0 else 6
+
+
 func _physics_process(dt: float) -> void:
 	if muerto:
 		return
@@ -382,6 +395,13 @@ func _physics_process(dt: float) -> void:
 	if ko > 0.0:
 		_en_el_suelo(dt)
 		return
+	# los lejanos piensan y se mueven a menos pasos, con el tiempo acumulado: a esa distancia no se aprecia
+	_sobra += dt
+	_paso += 1
+	if _paso % _ritmo(d) != 0:
+		return
+	dt = _sobra
+	_sobra = 0.0
 	if solo_cerca and d > 150.0:
 		figura.visible = false
 		return
@@ -457,7 +477,7 @@ func _physics_process(dt: float) -> void:
 			global_position = base * Vector3(clampf(l.x, recinto.position.x, recinto.end.x), l.y, clampf(l.z, recinto.position.y, recinto.end.y))
 	else:
 		if d < 45.0:
-			_solidez(dt)
+			_solidez(dt, d < 14.0 or _paso % 2 == 0)
 			if ko > 0.0:
 				return
 		_apartarse(jug, dt)
@@ -614,7 +634,7 @@ func _separarse(jug: Jugador, d: float) -> void:
 
 
 ## Peso: entre dos personas ceden las dos, o la que pueda moverse; contra un objeto, resbala y lo rodea.
-func _solidez(dt: float) -> void:
+func _solidez(dt: float, objetos := true) -> void:
 	if Engine.get_physics_frames() != _cuadro:
 		_cuadro = Engine.get_physics_frames()
 		_cerca.clear()
@@ -637,6 +657,8 @@ func _solidez(dt: float) -> void:
 					if l < HUECO:
 						dif = dif / l if l > .01 else Vector3.RIGHT.rotated(Vector3.UP, get_index())
 						global_position += dif * (HUECO - l) * (1.0 if o.quieto or o.fijo else .5)
+	if not objetos:
+		return
 	if _tacto == null:
 		_tacto = PhysicsShapeQueryParameters3D.new()
 		var f := CapsuleShape3D.new()

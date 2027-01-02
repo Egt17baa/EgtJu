@@ -600,12 +600,16 @@ func _interactuar(dt: float) -> void:
 	if trabajo:
 		_trabajar(dt)
 		return
+	if Engine.get_physics_frames() % 2 == 0 and not Input.is_action_pressed("accion") and objetivo_accion == null:
+		return
 	var mejor: Punto = null
 	var dist := INF
 	var rango := -99
+	var aqui := Vector2(global_position.x, global_position.z)
 	for q: Punto in get_tree().get_nodes_in_group("puntos"):
-		var d := Vector2(q.global_position.x - global_position.x, q.global_position.z - global_position.z).length()
-		if d < q.radio * (1.6 if coche else 1.0) and absf(q.global_position.y - global_position.y) < 3.6 and (q.prioridad > rango or (q.prioridad == rango and d < dist)) and q.disponible(self):
+		var g := q.global_position
+		var d := Vector2(g.x, g.z).distance_to(aqui)
+		if d < q.radio * (1.6 if coche else 1.0) and absf(g.y - global_position.y) < 3.6 and (q.prioridad > rango or (q.prioridad == rango and d < dist)) and q.disponible(self):
 			mejor = q
 			rango = q.prioridad
 			dist = d

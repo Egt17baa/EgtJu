@@ -172,6 +172,9 @@ func paso(dt: float, jug: Jugador, d: float) -> bool:
 
 ## Algo que hacer además de caminar, según el carácter y el tiempo que haga.
 func _costumbre(c: Clima) -> void:
+	if n.quieto:      # está en una escena: no se marcha
+		prox = 5.0
+		return
 	prox = randf_range(12.0, 34.0)
 	var p := n.global_position
 	if _cambia_de_sitio():
@@ -192,7 +195,7 @@ func _costumbre(c: Clima) -> void:
 		var cerca := n.nivel.get_tree().get_nodes_in_group("npcs").filter(func(o: Npc) -> bool: return o != n and o.global_position.distance_to(p) < 7.0)
 		cerca.sort_custom(func(a: Npc, b: Npc) -> bool: return Padron.lazo(n, a) and not Padron.lazo(n, b))      # primero, los suyos
 		for o: Npc in cerca:
-			if o.mente and not o.fijo and o.mente.que == "" and not o.muerto and not o.huye and n.nivel.paso_directo(p, o.global_position):
+			if o.mente and not o.fijo and not o.quieto and o.mente.que == "" and not o.muerto and not o.huye and n.nivel.paso_directo(p, o.global_position):
 				que = "charla"
 				otro = o
 				t = randf_range(8.0, 15.0)

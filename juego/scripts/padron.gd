@@ -32,8 +32,8 @@ static func _censar() -> void:
 		return l[r.randi() % l.size()]
 	var usados := {}
 	for i in CUANTOS:
-		var look := i % Figura.ROPAS.civil.size()
-		var mujer: bool = Figura.ROPAS.civil[look] in Figura.MUJERES
+		var look := i % Figura.ROPAS.calle.size()
+		var mujer: bool = Figura.ROPAS.calle[look] in Figura.MUJERES
 		var nombres: Array = Persona.NOMBRES_M if mujer else Persona.NOMBRES_H
 		var oficio: String = (Persona.OFICIOS_M if mujer else Persona.OFICIOS_H)[r.randi() % 10]
 		var v := {"id": i, "look": look, "mujer": mujer, "nombre": nombres[r.randi() % nombres.size()], "edad": r.randi_range(21, 62), "oficio": oficio, "secreto": Persona.SECRETOS[r.randi() % Persona.SECRETOS.size()],
@@ -190,7 +190,13 @@ static func cargar(v: Variant) -> Dictionary:
 	if v is Dictionary:
 		for k in v:
 			if str(k).is_valid_int() and int(k) >= 0 and int(k) < CUANTOS and v[k] is Dictionary:
-				r[str(int(k))] = v[k]
+				var m: Dictionary = v[k]
+				for c: String in ["rel", "visto", "golpeado", "asaltado", "enfado"]:
+					if m.has(c):
+						m[c] = Juego.num(m[c], -1 if c in ["golpeado", "asaltado"] else 0)
+				if m.get("ultima") is Dictionary:
+					m.ultima["dia"] = Juego.num(m.ultima.get("dia"), 1)
+				r[str(int(k))] = m
 	return r
 
 

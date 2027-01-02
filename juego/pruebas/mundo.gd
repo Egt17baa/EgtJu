@@ -1380,7 +1380,9 @@ func _posadas() -> void:
 	var j := n.jugador
 	var a := aparato("helicoptero")
 	var vistos := {}
-	for d: Dictionary in n.puertas:
+	var altos := n.puertas.duplicate()      # de cada clase, el más alto: ahí se nota si algo no crece con el edificio
+	altos.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.alto > y.alto)
+	for d: Dictionary in altos:
 		if vistos.has(d.tipo):
 			continue
 		vistos[d.tipo] = true
@@ -1400,7 +1402,7 @@ func _posadas() -> void:
 			await get_tree().physics_frame
 			await bajar_del_todo(a, 20.0)
 			var donde := "%s desde %s" % [d.tipo, de]
-			comprobar(a.en_tierra and a.tejado == d and absf(a.global_position.y - alto - (8.0 if torre else 0.0)) < .1 and a.dano < .05, "%s: se posa (%.1f sobre la azotea, daño %.2f)" % [donde, a.global_position.y - alto, a.dano])
+			comprobar(a.en_tierra and a.tejado == d and absf(a.global_position.y - alto - (8.0 * d.alto if torre else 0.0)) < .08 and a.dano < .05, "%s: se posa (%.1f sobre la azotea, daño %.2f)" % [donde, a.global_position.y - alto, a.dano])
 			j.bajar()
 			await esperar(1.2)
 			var i := n.dentro as Interior
@@ -1436,7 +1438,7 @@ func _posadas() -> void:
 				punto("Subir al helipuerto").usar()
 				await esperar(1.5)
 				i = n.dentro as Interior
-				comprobar(i.sitio == "helipuerto" and absf(j.position.y - alto - 8.0) < .1, "y se vuelve a subir")
+				comprobar(i.sitio == "helipuerto" and absf(j.position.y - alto - 8.0 * d.alto) < .02, "y se vuelve a subir")
 				await andar(i.to_global(Vector3(1.6, 0, 1.6)), 2.0, false)
 				UI.responder = func(_t: String, _o: Array) -> int: return 1
 				punto("Escalera").usar()
@@ -2117,6 +2119,23 @@ func _velada() -> void:
 		comprobar(get_tree().get_nodes_in_group("puntos").any(func(x: Punto) -> bool: return x.texto == "Irte a casa"), como + ": se puede acabar la noche en paz")
 		var b := GranVia.balance()
 		comprobar(b.size() >= 2 and b.all(func(x: Variant) -> bool: return x is String and "%" not in x), como + ": balance de %d líneas" % b.size())
+	# y si se elige ir a por él, el objetivo es él y no el café
+	Juego.victimas = [0]
+	GranVia.cerrar("escapa")
+	n.queue_free()
+	await esperar(.2)
+	UI.responder = func(_t: String, _o: Array) -> int: return 0
+	n = load("res://scripts/noche.gd").new()
+	add_child(n)
+	await esperar(.6)
+	n.jugador.trasladar(GranVia.cafe(n).tienda + Vector3(1.4, 0, GranVia._fuera(GranVia.cafe(n)) * 1.6))
+	await esperar(.3)
+	var r := punto("Hablar con Remedios")
+	comprobar(r != null, "escapa: Remedios está en la puerta")
+	if r:
+		r.usado.emit()
+	await esperar(1.5)
+	comprobar(is_instance_valid(n.objetivo_npc) and n.objetivo == n.objetivo_npc, "ir a por él: la marca señala a Gálvez")
 	# por la mañana
 	for como: String in GranVia.TRATOS:
 		GranVia.cerrar(como)
@@ -2125,6 +2144,24 @@ func _velada() -> void:
 				Juego.victimas.append(GranVia.i_galvez())
 			await GranVia._de_dia(como)
 			Juego.victimas.erase(GranVia.i_galvez())
+
+
+## La calle no parece llena de gemelos, ni al empezar ni después de moverse por la ciudad.
+func _variedad() -> void:
+	for b: Vector2i in [Vector2i(4, 5), Vector2i(2, 3), Vector2i(5, 2)]:
+		n.jugador.trasladar(Ciudad.centro(b) + Vector3(-12, 0, 19.5))
+		await esperar(12.0)
+		var v := n.peatones.filter(func(x: Variant) -> bool: return is_instance_valid(x) and x.global_position.distance_to(n.jugador.global_position) < 60.0)
+		var aspectos := {}
+		var juntos := 0
+		for x: Npc in v:
+			aspectos[x.look] = true
+			for y: Npc in v:
+				juntos += int(x != y and x.look == y.look and x.global_position.distance_to(y.global_position) < 20.0)
+			comprobar(x.figura.mujer == (Figura.ROPAS.calle[x.look] in Figura.MUJERES), "el aspecto %d es el que lleva" % x.look)
+		print("  ", v.size(), " personas cerca, ", aspectos.size(), " aspectos")
+		comprobar(v.size() >= 5 and aspectos.size() >= v.size() * .6, "variedad en %s" % b)
+		comprobar(juntos <= 2, "%s: no hay iguales juntos (%d)" % [b, juntos])
 
 
 func _sucesos() -> void:

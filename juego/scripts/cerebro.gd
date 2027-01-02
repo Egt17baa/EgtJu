@@ -23,6 +23,8 @@ var ruta_forzada := ""          ## Solo pruebas.
 var intermediario := ""         ## Solo pruebas: «máquina:puerto» del proxy.
 var _modelo: Object
 var _charla: Object
+var _charla_de: Object         ## El modelo con el que se abrió.
+var _previa := {}              ## El saludo que se prepara al pararse junto a alguien: {n, papel, texto, r}.
 var _usado := ""
 var _a_gusto := true            ## El cargado es el que toca, no el que cabía.
 var _reloj := 0.0
@@ -365,7 +367,9 @@ func borrar(clave: String) -> void:
 ## Suelta la memoria del modelo.
 func descansar() -> void:
 	_charla = null
+	_charla_de = null
 	_modelo = null
+	_previa = {}
 	_usado = ""
 
 
@@ -379,7 +383,7 @@ func _process(dt: float) -> void:
 			_vigia = 0.0
 			var hay := Memoria.libre()
 			apuro = hay > 0 and hay < APURO
-		if (_reloj > 240.0 or apuro) and not Juego.bloqueado:
+		if (_reloj > 900.0 or apuro) and not Juego.bloqueado:
 			descansar()
 
 
@@ -402,7 +406,8 @@ func cancelar() -> void:
 
 
 ## Deja un modelo cargado: prueba el que toca y, si falla dos veces, pasa al siguiente.
-func preparar() -> bool:
+## [param hablando]: alguien lo está esperando. Si solo es por adelantar, nunca se descarga nada.
+func preparar(hablando := true) -> bool:
 	while _cargando:
 		await get_tree().process_frame
 	_reloj = 0.0
@@ -418,7 +423,8 @@ func preparar() -> bool:
 		if cual == "":      # cargarlo haría que el sistema cerrase el juego
 			_cargando = false
 			sin_memoria = true
-			_pedir_relevo(true)
+			if hablando:
+				_pedir_relevo(true)
 			return false
 		_a_gusto = cual == relevo()
 		for intento in 2:
@@ -440,7 +446,8 @@ func preparar() -> bool:
 		await _no_vale(cual)
 	_cargando = false
 	fallo = true
-	_pedir_relevo()
+	if hablando:
+		_pedir_relevo()
 	return false
 
 
@@ -460,23 +467,88 @@ func _no_vale(cual: String) -> void:
 	_descartar(cual)
 
 
+const SALUDO := "Buenas. ¿Tiene un momento?\n(Salúdale con una sola frase corta.)"
+var _delante: Npc
+var _parado := 0.0
+
+
+## Cada fotograma: con quién se hablaría al pulsar [param n] y si el jugador está quieto. Al pararse junto a alguien va pensando el saludo.
+func atender(n: Npc, quieto: bool, dt: float) -> void:
+	if n != _delante:
+		_delante = n
+		_parado = 0.0
+		if not _previa.is_empty() and _previa.n != n:
+			if not Juego.bloqueado:
+				cancelar()      # se ha ido: que deje de pensar
+			_previa = {}
+	if n == null or not quieto or Juego.bloqueado or UI.automatico or not lista():
+		_parado = 0.0
+		return
+	_parado += dt
+	if _parado > .5 and _previa.is_empty() and not _cargando:
+		_adelantar(n)
+
+
+func _adelantar(n: Npc) -> void:
+	var mia := abrir()
+	var p := {"n": n, "papel": Persona.papel(n), "texto": "", "r": null, "mia": mia}
+	_previa = p
+	if not await presentar(n, "", false) or charla != mia:
+		p.r = ["", "neutral", []]      # por si ya han pulsado «Hablar»: que no espere para siempre
+		if is_same(_previa, p):
+			_previa = {}
+		if charla == mia:      # no ha podido: no se insiste mientras siga al lado
+			_parado = -60.0
+		return
+	var r := await preguntar(SALUDO, func(x: String) -> void: p.texto = x)
+	if charla == mia:
+		p.r = r
+
+
+## El saludo ya pensado (o a medias) de esa persona, si sigue valiendo. Si no, vacío.
+func saludo_de(n: Npc, extra: String) -> Dictionary:
+	var p := _previa
+	_previa = {}
+	return p if not p.is_empty() and p.n == n and extra == "" and p.mia == charla and p.papel == Persona.papel(n) else {}
+
+
+## Carga el modelo y le da a leer lo que es igual para todos, sin esperar a la primera charla.
+func calentar(n: Npc) -> void:
+	if not lista() or UI.automatico or _cargando or _modelo:
+		return
+	var mia := abrir()
+	if await presentar(n, "", false) and charla == mia:
+		await preguntar(SALUDO, func(_x: String) -> void:
+			if charla == mia:
+				cancelar())
+
+
 ## Quién es esta persona.
 func ficha(n: Npc) -> Dictionary:
 	return Persona.ficha(n)
 
 
 ## Empieza una conversación nueva con esa persona.
-func presentar(n: Npc, extra := "") -> bool:
+func presentar(n: Npc, extra := "", hablando := true) -> bool:
 	var hilos := clampi(OS.get_processor_count() / 2, 2, 4)
-	while await preparar():
+	while await preparar(hablando):
 		if not is_instance_valid(n):
 			return false
 		_con = [n, extra]
 		var cual := _usado
+		if _charla and _charla_de == _modelo:      # la misma conversación con otra persona: solo lee lo que cambia
+			var de := _charla
+			de.call("stop_generation")
+			await de.call("set_chat_history", [])
+			await de.call("set_system_prompt", Persona.papel(n, extra, cual == "ligera"))
+			if _charla == de:
+				return true
+			continue      # mientras, se ha soltado el modelo
 		_en_marcha(cual)
 		_charla = await ClassDB.class_call_static("NobodyWhoChat", "create", _modelo, {"system_prompt": Persona.papel(n, extra, cual == "ligera"), "n_ctx": 2048, "n_threads": hilos, "template_variables": {"enable_thinking": false}})
 		_en_marcha("")
 		if _charla:
+			_charla_de = _modelo
 			return true
 		await _no_vale(cual)
 	return false

@@ -501,6 +501,10 @@ func soltar() -> void:
 	motor.stop()
 
 
+var _sobra := 0.0
+var _paso := randi() % 2
+
+
 func _physics_process(dt: float) -> void:
 	t += dt
 	for k in luces.size():
@@ -512,6 +516,15 @@ func _physics_process(dt: float) -> void:
 	if cae:
 		_caer(dt)
 		return
+	# el tráfico lejano avanza a la mitad de pasos y sin buscar choques: lleva su carril y ya frena ante lo que tiene delante
+	var lejos := conductor == null and not persigue and aturdido <= 0.0 and not ruta.is_empty() and empuje == Vector3.ZERO and trompo == 0.0 and not _cerca_del_jugador()
+	if lejos:
+		_sobra += dt
+		_paso += 1
+		if _paso % 2 != 0:
+			return
+		dt = _sobra
+		_sobra = 0.0
 	var giro := 0.0
 	_sin_golpes -= dt
 	var patina := empuje.length() > .05 or absf(trompo) > .02
@@ -554,9 +567,12 @@ func _physics_process(dt: float) -> void:
 			if v.length() < velocity.length() * .7:
 				rapidez *= .8
 			velocity = v
-		move_and_slide()
+		if lejos:
+			global_position += velocity * dt
+		else:
+			move_and_slide()
 		_asentar()
-		if get_slide_collision_count() > 0 and (conductor or patina or persigue):
+		if not lejos and get_slide_collision_count() > 0 and (conductor or patina or persigue):
 			_chocar(antes_v)
 	for k in ruedas.size():
 		ruedas[k].rotate_object_local(Vector3.RIGHT, -rapidez * dt / 0.34) if k > 1 else ruedas[k].set("rotation", Vector3(ruedas[k].rotation.x - rapidez * dt / 0.34, clampf(giro * 0.35, -0.38, 0.38), 0))
@@ -752,6 +768,10 @@ func _hacia(p: Vector3) -> float:
 	return clampf(atan2(-l.x, -l.z) * 2.6, -2.4, 2.4)
 
 
+func _cerca_del_jugador() -> bool:
+	return nivel.jugador.mira or global_position.distance_squared_to(nivel.jugador.global_position) <= 4900.0
+
+
 func _trafico(dt: float) -> float:
 	var p := ruta[i_ruta]
 	if deambula:
@@ -784,7 +804,7 @@ func _trafico(dt: float) -> float:
 		bloqueo = 5.0
 		_recula = 1.6
 	# empotrado contra algo tras un choque: recula girando y vuelve a intentarlo
-	_clavado = _clavado + dt if rapidez > 1.0 and get_real_velocity().length() < .4 else maxf(_clavado - dt, 0.0)
+	_clavado = _clavado + dt if _cerca_del_jugador() and rapidez > 1.0 and get_real_velocity().length() < .4 else maxf(_clavado - dt, 0.0)
 	if _clavado > 1.0:
 		_clavado = 0.0
 		_recula = 1.8

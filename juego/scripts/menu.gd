@@ -135,9 +135,7 @@ func _botones() -> void:
 		lista.add_child(_boton("Nueva partida", func() -> void: abrir("Nueva partida")))
 	if Cerebro.hay_motor() and not Cerebro.lista():
 		lista.add_child(_boton("Vecinos con IA  ·  " + ("descargando…" if Cerebro.descargando != "" else "no ha cargado" if Cerebro.fallo else "activar"), func() -> void: abrir("Vecinos con IA")))
-	lista.add_child(_boton("Un día en Gran Vía", func() -> void: abrir("Un día en Gran Vía")))
-	lista.add_child(_boton("Cómo se juega", func() -> void: abrir("Cómo se juega")))
-	for fila: Array in [["Finales", "Ajustes"], ["Créditos", "Salir"]]:
+	for fila: Array in [["Un día en Gran Vía", "Cómo se juega"], ["Finales", "Ajustes"], ["Créditos", "Salir"]]:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 9)
 		for t: String in fila:

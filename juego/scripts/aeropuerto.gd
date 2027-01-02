@@ -325,7 +325,7 @@ func poblar() -> void:
 	for k in rutas.size():
 		var r: Array[Vector3] = []
 		r.assign(rutas[k])
-		var n := Npc.crear(nivel, "civil", r[0], 140 + k * 3)
+		var n := Npc.crear(nivel, "calle", r[0], 140 + k * 3)
 		n.ruta = r
 		n.i_ruta = 1
 		n.vel = 1.3 + .1 * (k % 4)

@@ -87,6 +87,8 @@ static func quien_toca() -> String:
 		var e := estado(q)
 		if int(e.paso) > 2 or Juego.dia < int(e.desde):
 			continue
+		if q == "amparo" and int(e.paso) == 0 and rey_muerto():
+			continue      # ya no hay a quien denunciar
 		var p := 1.0 + .5 * (Juego.dia - int(e.desde)) + .3 * int(e.paso)
 		if q == "vega":
 			if int(e.paso) == 0 and Juego.victimas.is_empty():
@@ -138,12 +140,13 @@ static func escena(quien: String) -> Array:
 			if rey_muerto():
 				return [[["Amparo", "Lo han matado. Me llamó mi hija, contenta. Yo no supe qué cara poner."], ["Amparo", "¿Sabe qué pasa ahora con mi piso? Nada. Los muertos no firman."]],
 					"¿Qué le dices?", ["Lo siento. De verdad.", "Era un mal hombre.", "Hay otra manera. Busquemos los papeles."]]
-			return [[["Amparo", "Ha venido un señor muy educado a decirme que retire la denuncia. Educado como una puerta que se cierra."], ["Amparo", "Tengo los recibos de toda la vida en una caja de galletas. ¿Eso vale para algo?"]],
+			var recibos := ["Amparo", "Tengo los recibos de toda la vida en una caja de galletas. ¿Eso vale para algo?"]
+			return [[["Amparo", "Ha venido un señor muy educado a decirme que retire la denuncia. Educado como una puerta que se cierra."], recibos] if e.get("trato") == "denuncia" else [recibos],
 				"¿Qué haces con la caja?", ["Llevarla al juzgado.", "Dársela a la prensa.", "Guárdela. Lo arreglaré a mi manera."]]
 		["amparo", 2]:
 			if e.get("trato") == "papeles":
 				return [[["Amparo", "Me han devuelto las llaves. Las mismas. Todavía abren raro, hay que levantar un poco la puerta."], ["Amparo", "Le he hecho rosquillas. No me diga que no puede aceptar regalos, que son de ayer."]],
-					"Nadie ha tenido que morir para esto.", ["Coger una rosquilla.", "Cuídese, Amparo.", "Gracias a usted."]]
+					"Las llaves eran lo único que quería." if rey_muerto() else "Nadie ha tenido que morir para esto.", ["Coger una rosquilla.", "Cuídese, Amparo.", "Gracias a usted."]]
 			return [[["Amparo", "Me voy con mi hija. Tiene un sofá. Dicen que es cómodo; lo dicen los que no duermen en él."], ["Amparo", "Usted quiso ayudarme, eso lo sé. Pero me quedé esperando la parte en que me ayudaba."]],
 				"¿Qué le dices?", ["No decir nada.", "Lo intenté.", "Tiene razón."]]
 	return []
@@ -282,7 +285,7 @@ static func cargar(v: Variant) -> Dictionary:
 		for q: String in GENTE:
 			if v.get(q) is Dictionary:
 				var d: Dictionary = v[q]
-				r[q] = {"paso": clampi(int(d.get("paso", 0)), 0, 3), "desde": maxi(1, int(d.get("desde", 2)))}
+				r[q] = {"paso": clampi(Juego.num(d.get("paso"), 0), 0, 3), "desde": maxi(1, Juego.num(d.get("desde"), 2))}
 				if d.get("trato") is String:
 					r[q]["trato"] = d.trato
 		var g := GranVia.cargar(v.get("granvia"))
