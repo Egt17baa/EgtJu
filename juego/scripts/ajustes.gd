@@ -12,7 +12,7 @@ static func poner(v: VBoxContainer, en_partida := false) -> void:
 	if UI.es_tactil:
 		_grupo(v, "Fotogramas por segundo", "120 se ve más suave y gasta más batería.", ["60", "120"], 1 if int(Juego.ajuste("fps", 60)) > 60 else 0, func(k: int) -> void:
 			Juego.guardar_ajuste("fps", [60, 120][k])
-			Engine.max_fps = [60, 120][k])
+			UI.poner_fps([60, 120][k]))
 	_deslizador(v, "Sensibilidad de la cámara", .3, 2.5, Juego.sensibilidad, func(x: float) -> void:
 		Juego.sensibilidad = x
 		Juego.guardar_ajuste("sensibilidad", x))

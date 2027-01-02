@@ -184,7 +184,7 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 		return true
 	if not lista:
 		UI.callar_vivo()
-		UI.aviso("La IA no ha podido cargar. De momento hablan con sus frases de siempre.", true)
+		UI.aviso("No queda memoria para la IA: cierra otras aplicaciones. De momento hablan con sus frases de siempre." if Cerebro.sin_memoria else "La IA no ha podido cargar. De momento hablan con sus frases de siempre.", true)
 		return false
 	# saluda ella: ni la primera frase está escrita
 	var r: Array = await Cerebro.preguntar("Buenas. ¿Tiene un momento?", func(x: String) -> void: UI.vivo(quien, x))

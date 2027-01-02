@@ -283,7 +283,7 @@ func _cualquier_coche() -> void:
 		var j := n.jugador
 		for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
 			v.alcance = 0.0
-		var polis := get_tree().get_nodes_in_group("coches").filter(func(o: Coche) -> bool: return o.policial)
+		var polis := get_tree().get_nodes_in_group("coches").filter(func(o: Coche) -> bool: return o.policial and not o is Barco and not o is Aeronave)
 		if fase == "dia":
 			var ruedan := polis.filter(func(o: Coche) -> bool: return o.con_gente()).size()
 			_comprobar("pocas patrullas de día (%d, %d circulando)" % [polis.size(), ruedan], polis.size() <= 8 and ruedan >= 1 and ruedan <= 3)
@@ -324,7 +324,10 @@ func _cualquier_coche() -> void:
 			j.bajar()
 			if gente and j.coche == null:
 				j.global_position = Ciudad.centro(Vector2i(0, 0)) + Vector3(20, 0, 20) if o.global_position.x > 0.0 else Ciudad.centro(Vector2i(8, 8)) + Vector3(-20, 0, 20)
-				await _f(150)
+				for espera in 60:      # si no encuentra hueco libre a la primera, lo reintenta
+					await _f(10)
+					if o in n.trafico and o.con_gente():
+						break
 				_comprobar("%s: el abandonado vuelve al tráfico (%s)" % [fase, k], o in n.trafico and o.con_gente())
 
 

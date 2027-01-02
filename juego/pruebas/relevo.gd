@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 extends Node
-## Relevo de la IA con modelos de verdad. Uso: relevo.tscn -- ruta/gemma.gguf ruta/qwen.gguf   (cualquiera de las dos puede ser un archivo roto)
+## Relevo de la IA con modelos de verdad. Uso: relevo.tscn -- ruta/gemma.gguf ruta/qwen.gguf   (la primera, un archivo roto; la segunda, sana)
 ## Comprueba que, si uno no carga, contesta el otro, y que un cierre en plena carga descarta al culpable.
 
 var mal := 0
@@ -79,6 +79,16 @@ func _rodar() -> void:
 	Cerebro.perdonar()
 	_ok("perdonar limpia los dos descartes", not Cerebro.descartada("completa") and not Juego.ajuste("ia_no_completa", false))
 	_ok("vuelve Gemma", await Cerebro.presentar(x) and Cerebro._usado == "completa", Cerebro._usado)
+	# poca memoria libre: esta vez Qwen, sin descartar a Gemma; y vuelve cuando hay sitio
+	Cerebro.descansar()
+	Memoria.forzada = 3500000000
+	_ok("con la memoria justa carga Qwen", await Cerebro.presentar(x) and Cerebro._usado == "ligera" and not Cerebro.descartada("completa"), Cerebro._usado)
+	_ok("y sigue con ella mientras está cargada", await Cerebro.preparar() and Cerebro._usado == "ligera")
+	Memoria.forzada = 1000000000
+	Cerebro.descansar()
+	_ok("sin memoria no carga ninguna", not await Cerebro.presentar(x) and Cerebro.sin_memoria and not Cerebro.fallo)
+	Memoria.forzada = -1
+	_ok("con memoria otra vez, Gemma", await Cerebro.presentar(x) and Cerebro._usado == "completa", Cerebro._usado)
 	var falsa := Falsa.new("[pelea]")
 	Cerebro._charla = falsa
 	r = await Cerebro.preguntar("No digas nada.")

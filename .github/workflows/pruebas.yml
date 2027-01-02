@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Pruebas de Doble Turno
+
+on:
+  push:
+    branches: [claude/sharp-faraday-qb9fiq]
+    paths: ["juego/**", ".github/workflows/pruebas.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:      # si se sube otra vez, la anterior ya no interesa
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION: 4.8-stable
+  SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Recursos ya importados
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: juego/.godot
+          key: importado-${{ env.VERSION }}-${{ hashFiles('juego/**/*.import', 'juego/project.godot') }}
+          restore-keys: importado-${{ env.VERSION }}-
+
+      - name: Godot 4.8
+        run: |
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/g.zip" "https://github.com/godotengine/godot/releases/download/$VERSION/Godot_v${VERSION}_linux.x86_64.zip"
+          echo "$SHA512  $RUNNER_TEMP/g.zip" | sha512sum -c
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP/godot"
+          G="$RUNNER_TEMP/godot/Godot_v${VERSION}_linux.x86_64"
+          v=$("$G" --headless --version); echo "$v"
+          case "$v" in 4.8.stable.*) ;; *) echo "::error::Se esperaba Godot 4.8 estable"; exit 1;; esac
+          echo "GODOT=$G" >> "$GITHUB_ENV"
+
+      - name: El proyecto se abre sin errores
+        run: |
+          # la primera pasada importa y registra las clases; la que cuenta es la segunda
+          timeout 900 "$GODOT" --headless --path juego --import > importar.log 2>&1 || true
+          timeout 300 "$GODOT" --headless --path juego --import > abrir.log 2>&1
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load" -A2 abrir.log; then echo "::error::El proyecto tiene errores"; exit 1; fi
+
+      - name: Batería de pruebas
+        env:
+          HILOS: 3
+          REGISTROS: ${{ github.workspace }}/registros
+        run: |
+          set -o pipefail
+          sh juego/pruebas/todas.sh 2>&1 | tee resultado.txt
+
+      - name: Resumen
+        if: always()
+        run: |
+          [ -f resultado.txt ] || { echo "Las pruebas no han llegado a empezar." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          { echo "### $(grep '^TOTAL' resultado.txt || echo 'No ha terminado')"; grep '^las más lentas' resultado.txt
+            echo; echo "El motor de la IA no está en el repositorio: la carga de modelos no se prueba aquí."
+            echo; echo '```'; grep -v '^registros en' resultado.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Registros si algo falla
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: registros
+          path: |
+            registros/*.log
+            *.log
+            resultado.txt
+          retention-days: 7

@@ -81,13 +81,13 @@ def pon(q, t):
 
 
 personajes = set(VOCES) | set(ALIAS)
-for n in ("dia", "noche", "escena", "prision", "venganza", "granja", "vecinos", "npc", "interior", "nocturnas", "aeropuerto"):
+for n in ("dia", "servicios_fuera", "noche", "escena", "prision", "venganza", "granja", "vecinos", "npc", "interior", "nocturnas", "aeropuerto"):
     for m in re.finditer(r"\[\s*" + CARA + r",\s*" + CARA + r"\s*(?:,\s*(?:true|false))?\]|UI\.decir\(" + CARA + r",\s*" + CARA, leer(n)):
         q, t = (m[1], m[2]) if m[2] is not None else (m[3], m[4])
         if (q in personajes) and "%" not in t and t != "(...)" and t != "clase":
             pon(q, t)
 barrios = re.findall(CARA, re.search(r"const BARRIOS := (.*)", leer("ciudad"))[1])
-for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia")):
+for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia") + leer("servicios_fuera")):
     pon("Emisora", t)
 for t in ("El Salto.", "Valle del Salto.", "Puente del Estrecho.", "La Marina.", "Paseo del Mar.", "El Faro.", "Parque de la Ribera.", "Aeropuerto de Almudena.", "Playa de Levante.", "Aeroclub."):
     pon("Emisora", t)
@@ -98,7 +98,7 @@ for t in re.findall(r'UI\.decir\(quien, "([^"]+)"', i) + re.findall(r'"\w+": "([
 for t in re.findall(CARA, re.search(r'UI\.decir\("Sole", (.*)', leer("nocturnas"))[1]):
     if t != "hablado":
         pon("Sole", t)
-for t in re.findall(r'"Emisora", "([^"]*%s[^"]*)"', leer("dia")):
+for t in re.findall(r'"Emisora", "([^"]*%s[^"]*)"', leer("dia") + leer("servicios_fuera")):
     for b in barrios:
         pon("Emisora", t.replace("%s", b))
 for t in re.findall(r'\n\t\["([^"]+)", \[', leer("dia")):

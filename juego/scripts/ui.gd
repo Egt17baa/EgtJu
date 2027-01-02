@@ -47,7 +47,7 @@ func _ready() -> void:
 	layer = 10
 	es_tactil = OS.has_feature("mobile")
 	if es_tactil:
-		Engine.max_fps = clampi(int(Juego.ajuste("fps", 60)), 60, 120)
+		poner_fps(int(Juego.ajuste("fps", 60)))
 	poner_calidad(Clima.calidad())
 	Ajustes.poner_volumen(clampf(Juego.ajuste("volumen", 1.0), 0.0, 1.0))
 	raiz.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -579,51 +579,29 @@ func _notification(que: int) -> void:
 
 
 const ESCALAS := [[.75, .85, 1.0, 1.0], [.55, .72, .9, 1.0]]      ## Resolución 3D por calidad: ordenador y móvil.
-var escala_tope := 1.0
-var _medida := 0.0
-var _fotogramas := 0
-var _espera_subir := 4.0
+var escala := Escala.new()
 
 
 func poner_calidad(q: int) -> void:
-	escala_tope = ESCALAS[1 if es_tactil else 0][q]
-	get_window().scaling_3d_scale = escala_tope
+	escala.elegir_tope(ESCALAS[1 if es_tactil else 0][q])
+	get_window().scaling_3d_scale = escala.escala
 	get_window().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X if es_tactil else Viewport.MSAA_4X, Viewport.MSAA_4X][q]
 
 
-var _bajadas := 0
-var _fps_antes := 999.0
-var _tope_cpu := false
+## Fotogramas por segundo en el móvil: 60 o 120.
+func poner_fps(n: int) -> void:
+	escala.elegir_fps(clampi(n, 60, 120))
+	Engine.max_fps = escala.limite()
 
 
-## En el móvil baja la resolución 3D si no llega a los FPS elegidos y la recupera poco a poco.
-func _ajustar_escala(dt: float) -> void:
-	_medida += dt
-	_fotogramas += 1
-	if _medida < 1.5:
-		return
-	var fps := _fotogramas / _medida
-	_medida = 0.0
-	_fotogramas = 0
-	var hz := DisplayServer.screen_get_refresh_rate()
-	var meta := minf(Engine.max_fps, hz if hz > 30.0 else 60.0) if not _tope_cpu else 60.0
-	var e := get_window().scaling_3d_scale
-	if fps < meta * .85 and e > .5:
-		# si dos bajadas no dan más fotogramas, el límite no es la resolución: se recupera y se apunta a 60
-		_bajadas = _bajadas + 1 if fps < _fps_antes * 1.05 else 0
-		_fps_antes = fps
-		if _bajadas >= 2 and meta > 60.0:
-			_tope_cpu = true
-			_bajadas = 0
-			get_window().scaling_3d_scale = escala_tope
-			return
-		get_window().scaling_3d_scale = maxf(.5, e - (.12 if fps < meta * .67 else .06))
-		_espera_subir = 20.0
-	elif fps > meta * .95 and e < escala_tope:
-		_espera_subir -= 1.5
-		if _espera_subir <= 0.0:
-			_espera_subir = 12.0
-			get_window().scaling_3d_scale = minf(escala_tope, e + .05)
+func _ajustar_escala(dt: float, jugando: bool) -> void:
+	if jugando:      # en menús y pausa la medida no dice nada de la partida
+		escala.pantalla = DisplayServer.screen_get_refresh_rate()
+		if escala.medir(dt):
+			get_window().scaling_3d_scale = escala.escala
+	var tope := escala.limite(jugando)
+	if Engine.max_fps != tope:
+		Engine.max_fps = tope
 
 
 func alternar_pausa() -> void:
@@ -705,7 +683,7 @@ func _process(dt: float) -> void:
 			Input.mouse_mode = m
 	var ver := es_tactil and jugando
 	if es_tactil and DisplayServer.get_name() != "headless":
-		_ajustar_escala(dt)
+		_ajustar_escala(dt, jugando)
 	if tactil.visible and not ver:
 		tactil.soltar_todo()
 	tactil.visible = ver
@@ -714,9 +692,9 @@ func _process(dt: float) -> void:
 	lb_aviso.modulate.a = clampf(t_aviso, 0.0, 1.0)
 	if not hud.visible:
 		return
-	var n: Nivel = minimapa.nivel
-	if not is_instance_valid(n) or n.jugador == null:
+	if not is_instance_valid(minimapa.nivel) or minimapa.nivel.jugador == null:      # entre un nivel y otro ya está liberado
 		return
+	var n: Nivel = minimapa.nivel
 	var j := n.jugador
 	var ciudad := n is Ciudad
 	minimapa.visible = true
