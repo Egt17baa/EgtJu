@@ -534,7 +534,7 @@ func presentar(n: Npc, extra := "", hablando := true) -> bool:
 	while await preparar(hablando):
 		if not is_instance_valid(n):
 			return false
-		_con = [n, extra]
+		_con = [n, extra, hablando]
 		var cual := _usado
 		if _charla and _charla_de == _modelo:      # la misma conversación con otra persona: solo lee lo que cambia
 			var de := _charla
@@ -566,7 +566,8 @@ func preguntar(texto: String, al_vuelo := Callable()) -> Array:
 		if vuelta > 0:
 			_no[_usado] = true
 			descansar()
-		if charla != mia or not await presentar(_con[0], _con[1]) or charla != mia:
+		_charla = null      # la que se ha quedado muda no se reutiliza
+		if charla != mia or not await presentar(_con[0], _con[1], _con[2]) or charla != mia:
 			break
 	return r
 
