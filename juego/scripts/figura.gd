@@ -298,8 +298,7 @@ func tumbar() -> void:
 	position.y = 0.14
 	_girar("L UpperArm", Vector3.BACK, .7)
 	_girar("R UpperArm", Vector3.BACK, -.35)
-	_girar("R Thigh", X, .35)
-	_girar("R Calf", X, -.6)
+	_girar("R Calf", X, -.3)      # boca abajo: la rodilla en el suelo y el pie un poco en alto
 
 
 ## Cuerpo sin vida: [param w] va de 0 (tendido) a 1 (doblado sobre un hombro); hasta 2, encogido con las rodillas al pecho.
@@ -322,9 +321,9 @@ func inerte(w: float) -> void:
 		_girar(l + " UpperArm", X, 1.75 * w)
 		_girar(l + " Forearm", X, .25 * w)
 	_girar("L Thigh", X, 1.15 * w + .5 * e)
-	_girar("R Thigh", X, .35 + .85 * w + .45 * e)
+	_girar("R Thigh", X, 1.2 * w + .45 * e)
 	_girar("L Calf", X, -.30 * w - 1.7 * e)
-	_girar("R Calf", X, -.6 + .35 * w - 1.6 * e)
+	_girar("R Calf", X, -.3 + .05 * w - 1.6 * e)
 
 
 func _global(hueso: String) -> Transform3D:

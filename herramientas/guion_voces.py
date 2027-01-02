@@ -118,7 +118,7 @@ for n in ("dia", "servicios_fuera", "noche", "escena", "prision", "venganza", "g
 barrios = re.findall(CARA, re.search(r"const BARRIOS := (.*)", leer("ciudad"))[1])
 for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia") + leer("servicios_fuera") + leer("gran_via") + leer("encargos")):
     pon("Emisora", t)
-for t in ("El Salto.", "Valle del Salto.", "Puente del Estrecho.", "La Marina.", "Paseo del Mar.", "El Faro.", "Parque de la Ribera.", "Aeropuerto de Almudena.", "Playa de Levante.", "Aeroclub."):
+for t in ("El Salto.", "Valle del Salto.", "Puente del Estrecho.", "La Marina.", "Paseo del Mar.", "El Faro.", "Parque de la Ribera.", "Aeropuerto de Almudena.", "Playa de Levante.", "Aeroclub.", "La Laguna.", "Granja de los Olmos.", "El Estrecho.", "Mar abierto."):
     pon("Emisora", t)
 i = leer("interior")
 for t in re.findall(r'UI\.decir\(quien, "([^"]+)"', i) + re.findall(r'"\w+": "([^"]+)"', re.search(r"UI\.decir\(quien, \{(.*?)\}", i, re.S)[1]):
@@ -146,6 +146,13 @@ for t in re.findall(r'\n\t\["([^"]+)", \[', leer("dia")):
     pon("Marcos", t)
 for t in re.findall(CARA, re.search(r'UI\.decir\("Instructora", (.* if .*)', leer("aeropuerto"))[1]):
     pon("Instructora", t)
+for q in ("Turista", "Estudiante", "Conductor"):      # el del pasaporte falso puede ser cualquiera de los tres
+    pon(q, "Me dijeron que nadie lee los papeles. Que solo miran la foto.")
+m = re.search(r'UI\.decir\("Tendera" if k == 0 else "Conductor", "([^"]+)" if k == 0 else "([^"]+)"', leer("encargos"))
+pon("Tendera", m[1])
+pon("Conductor", m[2])
+for q, t in re.findall(r'_figurante\("civil", [^\n]*?\), "(Conductor|Músico|Vecina)", "([^"]+)"', leer("encargos")):
+    pon(q, t)
 for q in ("Vecina", "Conductor"):
     pon(q, "¿Yo? Yo estoy paseando, agente. Mire en mi bolsa si quiere: una toalla y arena.")
 pon("", "Despiertas en el hospital. El médico no se explica cómo sigues vivo. Tú tampoco.")

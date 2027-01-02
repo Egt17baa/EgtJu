@@ -123,7 +123,7 @@ func _historias() -> void:
 				continue
 			j.trasladar(p.global_position + Vector3(1.4, 0, 0))
 			await esperar(.4)
-			var q: Punto = p.get_children().filter(func(x: Node) -> bool: return x is Punto)[0]
+			var q: Punto = p.get_children().filter(func(x: Node) -> bool: return x is Punto and x.prioridad == 2)[0]
 			comprobar(q.condicion.call(), "se le puede hablar a %s" % quien)
 			q.usado.emit()
 			for k in 40:
@@ -2615,3 +2615,37 @@ func _hablan() -> void:
 
 func _hablan_noche() -> void:
 	await _hablan()
+
+
+## Muchas caídas a la vez en sitios distintos: ningún hueso acaba bajo el suelo ni flotando.
+func _caidas_muchas() -> void:
+	var j := n.jugador
+	j.trasladar(Vector3(28, 0, 8))
+	await esperar(.3)
+	var malas := 0
+	var total := 0
+	var peor := {}
+	for tanda in 6:
+		var ms: Array[Npc] = []
+		for k in 10:
+			var m := Npc.crear(n, "calle", Vector3(28 + (k % 5) * 3.0 - 6.0, 0, 4.0 - (k / 5) * 4.0), 300 + tanda * 10 + k)
+			ms.append(m)
+		await esperar(.2)
+		for k in 10:
+			ms[k].golpe = [Vector3.ZERO, Vector3.ZERO, Vector3(0, .5, -3), Vector3(7, 2.5, 0)][k % 4]
+			ms[k]._caer(k % 4 == 2)
+		await esperar(3.8)
+		for m in ms:
+			total += 1
+			var mal := ""
+			for h: String in Desplome.PUNTOS:
+				var q := m.figura.esq.global_transform * m.figura._global(h).origin
+				var y := q.y - n.suelo(q) - n.altura(q)
+				if y < -.05 or y > .7:
+					mal += " %s %.2f (punto %.2f)" % [h, y, m.figura.desplome.p[Desplome.PUNTOS.find(h)].y if m.figura.desplome else NAN]
+			if mal != "":
+				malas += 1
+				print("  mal tendido:", mal, " bruces=", m.figura.desplome.de_bruces() if m.figura.desplome else null)
+			m.queue_free()
+		await esperar(.1)
+	comprobar(malas == 0, "nadie acaba hundido ni flotando (%d de %d)" % [malas, total])

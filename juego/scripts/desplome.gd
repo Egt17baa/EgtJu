@@ -241,7 +241,9 @@ func _posar() -> void:
 	e.set_bone_pose_rotation(i, (padre.basis.get_rotation_quaternion().inverse() * (ib * _marco(0) * base_p).get_rotation_quaternion()).normalized())
 	# el pecho, repartido entre dos vértebras
 	var meta := ib * _marco(1)
-	for q: Array in [["Spine", .5], ["Spine1", 1.0]]:
+	for q: Array in [["Spine", .35], ["Spine1", .5], ["Spine2", 1.0]]:
+		if q[0] == "Spine2":      # antes de orientarlo, el pecho va a su sitio: si no, los hombros se hunden en el suelo
+			f._llevar(f.h["Spine"], f._entre(f._global("Spine2").origin - f._global("Spine").origin, inv * p[1] - f._global("Spine").origin))
 		var a := f._global("L UpperArm").origin
 		var b := f._global("R UpperArm").origin
 		var y := (f._global("Neck").origin - f._global("Spine2").origin).normalized()
@@ -249,9 +251,20 @@ func _posar() -> void:
 		x = (x - y * x.dot(y)).normalized()
 		var g := (meta * Basis(x, y, x.cross(y)).inverse()).get_rotation_quaternion()
 		f._llevar(f.h[q[0]], Quaternion.IDENTITY.slerp(g, q[1]))
-	for q: Array in [["Neck", "Head", 2, 3], ["L UpperArm", "L Forearm", 4, 5], ["L Forearm", "L Hand", 5, 6], ["R UpperArm", "R Forearm", 7, 8], ["R Forearm", "R Hand", 8, 9],
-			["L Thigh", "L Calf", 10, 11], ["L Calf", "L Foot", 11, 12], ["R Thigh", "R Calf", 13, 14], ["R Calf", "R Foot", 14, 15]]:
-		f._llevar(f.h[q[0]], f._entre(f._global(q[1]).origin - f._global(q[0]).origin, ib * (p[q[3]] - p[q[2]])))
+	for q: Array in [["Neck", "Head", 3], ["L UpperArm", "L Forearm", 5], ["L Forearm", "L Hand", 6], ["R UpperArm", "R Forearm", 8], ["R Forearm", "R Hand", 9],
+			["L Thigh", "L Calf", 11], ["L Calf", "L Foot", 12], ["R Thigh", "R Calf", 14], ["R Calf", "R Foot", 15]]:
+		f._llevar(f.h[q[0]], f._entre(f._global(q[1]).origin - f._global(q[0]).origin, inv * p[q[2]] - f._global(q[0]).origin))
+		if toco < 0.0:
+			continue
+		var a := e.global_transform * f._global(q[0]).origin
+		var b := e.global_transform * f._global(q[1]).origin
+		var hondo: float = _piso(b) + GROSOR[q[2]] * .5
+		if b.y < hondo:      # el hueso no mide justo lo que su tramo: se tiende hasta apoyar
+			var l := a.distance_to(b)
+			var dy := clampf(hondo - a.y, -l, l)
+			var lado := Vector3(b.x - a.x, 0, b.z - a.z)
+			lado = lado.normalized() if lado.length() > .01 else Vector3.RIGHT
+			f._llevar(f.h[q[0]], f._entre(ib * (b - a), ib * (lado * sqrt(l * l - dy * dy) + Vector3.UP * dy)))
 
 
 ## Boca abajo o boca arriba.

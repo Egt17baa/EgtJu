@@ -4573,6 +4573,34 @@
    "locucion": "Aeroclub."
   },
   {
+   "id": "a0da8e8c2e",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "La Laguna.",
+   "locucion": "La Laguna."
+  },
+  {
+   "id": "0f857a06b1",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Granja de los Olmos.",
+   "locucion": "Granja de los Olmos."
+  },
+  {
+   "id": "65235a2646",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "El Estrecho.",
+   "locucion": "El Estrecho."
+  },
+  {
+   "id": "6aaccd218b",
+   "personaje": "Emisora",
+   "voz": "emisora",
+   "texto": "Mar abierto.",
+   "locucion": "Mar abierto."
+  },
+  {
    "id": "6b458d3200",
    "personaje": "Tendera",
    "voz": "tendera",
@@ -6552,6 +6580,62 @@
    "voz": "sole",
    "texto": "Despegar es fácil. Lo difícil es querer bajar. ¿Qué necesitas?",
    "locucion": "[warmly] Despegar es fácil. Lo difícil es querer bajar. ¿Qué necesitas?"
+  },
+  {
+   "id": "fb95f6558c",
+   "personaje": "Turista",
+   "voz": "turista",
+   "texto": "Me dijeron que nadie lee los papeles. Que solo miran la foto.",
+   "locucion": "Me dijeron que nadie lee los papeles. Que solo miran la foto."
+  },
+  {
+   "id": "5644ab27cc",
+   "personaje": "Estudiante",
+   "voz": "estudiante",
+   "texto": "Me dijeron que nadie lee los papeles. Que solo miran la foto.",
+   "locucion": "Me dijeron que nadie lee los papeles. Que solo miran la foto."
+  },
+  {
+   "id": "69bdb49396",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "Me dijeron que nadie lee los papeles. Que solo miran la foto.",
+   "locucion": "Me dijeron que nadie lee los papeles. Que solo miran la foto."
+  },
+  {
+   "id": "f33f2b0edf",
+   "personaje": "Tendera",
+   "voz": "tendera",
+   "texto": "Me lo dio un chico con prisa. Ni esperó la vuelta. Quién no espera la vuelta.",
+   "locucion": "Me lo dio un chico con prisa. Ni esperó la vuelta. Quién no espera la vuelta."
+  },
+  {
+   "id": "5af17a5854",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "El número acaba en siete, siete, siete. Como los otros tres que tengo en el cajón.",
+   "locucion": "El número acaba en siete, siete, siete. Como los otros tres que tengo en el cajón."
+  },
+  {
+   "id": "6b5b73db10",
+   "personaje": "Conductor",
+   "voz": "conductor",
+   "texto": "¿Una cadena? Se la he visto al músico de la esquina. Brillaba mucho para él.",
+   "locucion": "¿Una cadena? Se la he visto al músico de la esquina. Brillaba mucho para él."
+  },
+  {
+   "id": "32a751733e",
+   "personaje": "Músico",
+   "voz": "musico",
+   "texto": "Me la encontré en el suelo y se la di a una señora que lloraba. No era suya, pero dejó de llorar.",
+   "locucion": "Me la encontré en el suelo y se la di a una señora que lloraba. No era suya, pero dejó de llorar."
+  },
+  {
+   "id": "a03f1d72be",
+   "personaje": "Vecina",
+   "voz": "vecina",
+   "texto": "Tenga. Pone «Lucía». Yo tuve una hija que se llamaba así. Por eso me la quedé un rato.",
+   "locucion": "Tenga. Pone «Lucía». Yo tuve una hija que se llamaba así. Por eso me la quedé un rato."
   },
   {
    "id": "1f2409e9f7",
