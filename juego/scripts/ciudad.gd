@@ -1050,7 +1050,7 @@ func _process(dt: float) -> void:
 				Sonido.lugar(barrio(pj), Juego.hora)
 			if dentro == null and jugador.coche is Aeronave:
 				jugador.camara.far = [500.0, 800.0, 1100.0, 1700.0][Clima.calidad()]
-			elif dentro == null and not jugador.mira:
+			elif dentro == null and not jugador.mira and not VueloPanoramico.en_vuelo:
 				jugador.camara.far = 640.0 if absf(pj.x - 100.0) > 340.0 and Clima.calidad() > 0 else 330.0
 			_mover_luces(pj)
 		1:

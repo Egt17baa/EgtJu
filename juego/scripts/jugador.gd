@@ -399,7 +399,7 @@ func _caer(dt: float) -> void:
 	var d := figura.desplome
 	if d:
 		cabeceo = lerpf(cabeceo, -1.0 if d.toco < 0.0 else -.5, minf(dt * 2.5, 1.0))
-		_yace = _yace + dt if d.toco >= 0.0 else 0.0
+		_yace = _yace + dt if d.toco >= 0.0 or d.fin or d.t > 8.0 else 0.0      # también si se queda encima de algo
 		if _yace > 1.7:
 			_yace = 0.0
 			cae = false

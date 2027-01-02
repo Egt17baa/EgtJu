@@ -36,6 +36,9 @@ static func salir(n: Ciudad, d: Dictionary) -> void:
 	UI.fundir(0.0, .6)
 
 
+static var en_vuelo := false      ## La ciudad no acorta entonces la vista.
+
+
 func _ready() -> void:
 	avion = Recursos.modelo("avion", {"pintura": Color(.08, .32, .4)})
 	add_child(avion)
@@ -44,6 +47,7 @@ func _ready() -> void:
 		var b: Vector3 = VUELTA[mini(k + 1, VUELTA.size() - 1)]
 		var s := (b - a) / 6.0
 		curva.add_point(VUELTA[k], -s, s)
+	en_vuelo = true
 	var j := nivel.jugador
 	j.figura.visible = false
 	j.forma.disabled = true
@@ -122,7 +126,7 @@ func _llegar() -> void:
 	Juego.pasar(.5)
 	Juego.bloqueado = false
 	Terminal.llega = "puerta"
-	Interior.entrar(nivel, dato, "terminal", Aeropuerto.TERMINAL + Vector3(-24, 0, -11))
+	Interior.entrar(nivel, dato, "terminal", Aeropuerto.TERMINAL + Vector3(-24, 0, -11), Vector3.INF, false, true)
 	while nivel.dentro == null:
 		await get_tree().process_frame
 	queue_free()
@@ -130,6 +134,7 @@ func _llegar() -> void:
 
 
 func _exit_tree() -> void:
+	en_vuelo = false
 	var j := nivel.jugador if is_instance_valid(nivel) else null
 	if is_instance_valid(j):
 		j.figura.visible = true

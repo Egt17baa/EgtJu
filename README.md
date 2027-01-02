@@ -40,7 +40,7 @@ godot --headless --path juego --export-release Android ../construido/DobleTurno.
 pip install bpy==5.3.1                                 # Python 3.13
 python herramientas/crear_modelos.py juego/modelos     # rehacer los modelos
 python herramientas/crear_sonidos.py juego/sonidos     # rehacer los sonidos
-python herramientas/musica_radio.py juego/sonidos      # rehacer la radio de los coches
+python herramientas/musica_radio.py ffmpeg             # rehacer la radio de los coches
 python herramientas/crear_iconos.py                    # rehacer los iconos del mapa y los objetos
 python herramientas/icono.py                           # rehacer el logo: dibuja el SVG y saca los PNG (Node con Playwright y Chromium)
 python herramientas/crear_texturas.py juego/texturas   # rehacer rótulos y nubes (numpy y pillow)

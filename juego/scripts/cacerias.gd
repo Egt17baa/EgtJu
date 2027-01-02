@@ -128,10 +128,12 @@ static func _esconder(n: Noche) -> void:
 	o.investiga = Vector3.INF
 	o.puntos_busca.clear()
 	o.global_position.y = -30.0
+	o.process_mode = Node.PROCESS_MODE_DISABLED      # si no, vuelve al suelo y se choca con él sin verlo
 
 
 static func _aparecer(n: Noche, p: Vector3, alcance: float) -> void:
 	var o := n.objetivo_npc
+	o.process_mode = Node.PROCESS_MODE_INHERIT
 	o.global_position = p
 	o.reset_physics_interpolation()
 	o.visible = true

@@ -29,8 +29,10 @@ var andando := false            ## Ha llegado por las escaleras.
 
 
 ## [param junto_a]: sitio de la azotea donde se aparece, si no se sube en ascensor.
-static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_a := Vector3.INF, a_pie := false) -> void:
-	if n.perseguido() or n.alerta_maxima() > .6:
+static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_a := Vector3.INF, a_pie := false, seguro := false) -> void:
+	if seguro:      # quien baja de un avión entra aunque lo busquen
+		pass
+	elif n.perseguido() or n.alerta_maxima() > .6:
 		UI.aviso("Te están viendo. Despístalos antes de entrar.", true)
 		return
 	if n.jugador.carga:

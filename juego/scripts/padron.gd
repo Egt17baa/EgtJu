@@ -117,7 +117,7 @@ static func encarnar(n: Npc, id: int) -> void:
 		Juego.vecinos[str(id)] = {}
 	m.recuerdo = Juego.vecinos[str(id)]
 	if int(m.recuerdo.get("visto", 0)) != Juego.dia:      # otro día: hay cosas nuevas que preguntarle y el empujón ya pasó
-		for k: String in Vecinos.TEMAS + ["graba", "empujado", "enfado", "asaltado"]:
+		for k: String in Vecinos.TEMAS + Vecinos.NOCHE_TEMAS + ["noche", "graba", "empujado", "enfado", "asaltado"]:
 			m.recuerdo.erase(k)
 		m.recuerdo["visto"] = Juego.dia
 	presentar(n)

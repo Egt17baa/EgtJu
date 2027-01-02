@@ -56,7 +56,7 @@ func _rodar() -> void:
 		Juego.ir_a_granvia()
 	if parte.begins_with("gv_"):
 		UI.responder = func(_t: String, _o: Array) -> int: return {"gv_seguir": 1, "gv_soltar": 2}.get(parte, 0)
-	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub", "empujon", "arena", "caza_puente", "caza_corredor", "caza_cascada", "caza_megafonia", "caza_taxi", "hablan_noche"]
+	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub", "empujon", "arena", "caza_puente", "caza_corredor", "caza_cascada", "caza_megafonia", "caza_taxi", "hablan_noche", "tropiezos"]
 	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "perdidas": "aereo", "fugitivo": "fugitivo", "ladron_playa": "playa", "contrabando": "contrabando", "tejado": "tejado", "busqueda": "busqueda", "gv_detener": "granvia", "gv_seguir": "granvia", "gv_soltar": "granvia"}.get(parte, "paseo")
 	if parte.begins_with("enc_"):
 		Juego.servicio_forzado = parte.trim_prefix("enc_")
@@ -2357,6 +2357,11 @@ func _encargo() -> void:
 				b.rotation.y = atan2(-d.x, -d.z)
 			continue
 		if id == "deriva" and n.objetivo is Barco and j.coche == null:
+			for b: Node in get_tree().get_nodes_in_group("coches"):
+				if b is Barco and b.has_meta("cerrado"):
+					j.trasladar(b.global_position + Vector3(1.5, 0, 0))
+					j._subir_cercano()
+					comprobar(j.coche == null, "al velero a la deriva no se sube")
 			j.trasladar(Vector3(625.6, 0, 176))
 			j._subir_cercano()
 			continue
@@ -2372,10 +2377,12 @@ func _encargo() -> void:
 				await esperar(.3)
 				comprobar(j.nada, "el bañista está donde cubre")
 			else:
-				j.trasladar(q.global_position + Vector3(0, 0, 1.2), j.piso if n.dentro else 0.0)
+				j.trasladar(q.global_position + Vector3(0, 30.0, 1.2), j.piso if n.dentro else NAN)      # desde arriba: cae sobre el tablero, no bajo el puente
 			await esperar(.15)
 			if is_instance_valid(q) and not q.is_queued_for_deletion():
 				comprobar(q.disponible(j) or q.get_parent() is Npc and (q.get_parent() as Npc).huye, "«%s» se puede pulsar" % q.texto)
+				if not (q.get_parent() is Npc and (q.get_parent() as Npc).huye):
+					comprobar(j.objetivo_accion == q, "«%s» queda a mano (%s, jugador %s, a mano %s)" % [q.texto, q.global_position, j.global_position, j.objetivo_accion.texto if j.objetivo_accion else "nada"])
 				q.usar()
 			hecho = true
 			break
@@ -2424,7 +2431,7 @@ func _caceria() -> void:
 	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
 		v.alcance = .1
 	if modo == "megafonia":
-		comprobar(not o.visible and noche.encerrado, "está dentro de la terminal")
+		comprobar(not o.visible and noche.encerrado and o.global_position.y < -20.0, "está dentro de la terminal, no invisible en la calle")
 		comprobar(n.camino(n.frente_casa(), punto("Llamar a información").global_position).size() > 20, "se llega a la cabina")
 		punto("Llamar a información").usar()
 		await esperar(7.0)
@@ -2535,6 +2542,7 @@ func _panoramico() -> void:
 	var v: VueloPanoramico = n.get_children().filter(func(x: Node) -> bool: return x is VueloPanoramico)[0]
 	var alto := 0.0
 	var peor := 999.0
+	var corta := 9999.0
 	for k in 76 * 4:
 		await esperar(.25)
 		if not is_instance_valid(v):
@@ -2542,13 +2550,15 @@ func _panoramico() -> void:
 		var p := v.avion.global_position
 		alto = maxf(alto, p.y)
 		if p.y > 30.0:
+			corta = minf(corta, j.camara.far)
 			peor = minf(peor, p.y - maxf(n.suelo(p) + n.altura(p), 0.0))
 	await esperar(1.5)
 	comprobar(alto > 100.0 and peor > 15.0, "vuela alto (%.0f m) y no roza nada (%.0f m)" % [alto, peor])
 	comprobar(not is_instance_valid(v) and n.dentro is Terminal and j.figura.visible and not j.forma.disabled and j.is_physics_processing(), "aterriza y estás en la puerta")
+	comprobar(corta >= 500.0 and not VueloPanoramico.en_vuelo, "la ciudad no se corta (%.0f m)" % corta)
 	comprobar(Juego.hora > antes + .4, "ha pasado media hora")
 	await andar(Vector3(0, 0, 306), 4.0)
-	comprobar(j.velocity.length() >= 0.0 and j.global_position.distance_to(Vector3(-3.85, .1, 313.8)) > 2.0, "puedes andar")
+	comprobar(not Juego.bloqueado and j.global_position.distance_to(Vector3(-3.85, .1, 313.8)) > 2.0, "puedes andar")
 
 
 ## La radio: suena al subir, cambia de emisora, calla al bajar y no está en barcos ni aviones.
@@ -2564,7 +2574,7 @@ func _radio_coche() -> void:
 	j._subir_cercano()
 	await esperar(.6)
 	comprobar(r.playing and r.volume_db > -20.0, "suena al subir (%.0f dB)" % r.volume_db)
-	comprobar(UI.tactil.botones.has("radio") or not UI.tactil.visible, "botón táctil")
+	comprobar(UI.tactil.botones.has("radio"), "botón táctil")
 	for esperado: int in [2, 3, 0, 1]:
 		Input.action_press("radio")
 		await esperar(.1)
@@ -2649,3 +2659,74 @@ func _caidas_muchas() -> void:
 			m.queue_free()
 		await esperar(.1)
 	comprobar(malas == 0, "nadie acaba hundido ni flotando (%d de %d)" % [malas, total])
+
+
+## Lo que encontró la revisión de la 0.9: cita fallida, caer encima de algo, vecinos de noche y aterrizar con la alarma dada.
+func _tropiezos() -> void:
+	var j := n.jugador
+	var noche := n as Noche
+	await esperar(1.0)
+	noche.objetivo_npc.vigila = false
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = .1
+	var x: Npc = get_tree().get_nodes_in_group("nocturnas").filter(func(a: Npc) -> bool: return a.nombre == "Dana")[0]
+	UI.responder = func(t: String, ops: Array) -> int:
+		return 2 if t == "¿Adónde vamos?" else maxi(ops.find("¿Te vienes a tomar algo?"), 0)
+	j.trasladar(x.global_position + x.frente() * 1.2)
+	punto("Hablar con Dana").usar()
+	for k in 60:
+		await esperar(.1)
+		if x.has_meta("guia") and not x.ruta.is_empty() and not Juego.bloqueado:
+			break
+	comprobar(x.has_meta("guia"), "va delante")
+	x.ko = .3
+	await esperar(1.5)
+	comprobar(not x.has_meta("guia") and not x.mente.recuerdo.has("salido"), "si la cita se tuerce, se le puede volver a pedir")
+	UI.responder = func(_t: String, _o: Array) -> int: return 0
+	# encima de una caja no se queda cayendo para siempre
+	var caja := StaticBody3D.new()
+	var f := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(6, 1.4, 6)
+	f.shape = b
+	caja.add_child(f)
+	n.add_child(caja)
+	caja.global_position = Vector3(28, .7, 8)
+	j.trasladar(Vector3(28, 0, 8))
+	j.global_position.y = 9.0
+	j.cae = true
+	j._caida_de = 9.0
+	j.figura.desplomar(j, n, Vector3(0, 0, -.5), .7)
+	comprobar(j.figura.desplome != null, "cae")
+	for k in 150:
+		await esperar(.1)
+		if not j.cae:
+			break
+	comprobar(not j.cae, "la caída termina aunque quede encima de algo")
+	caja.queue_free()
+	await esperar(4.0)
+	# los temas de noche vuelven al día siguiente
+	var vec: Npc = null
+	for p in n.peatones:
+		if p.vecino >= 0:
+			vec = p
+	if vec:
+		for t: String in Vecinos.NOCHE_TEMAS:
+			vec.mente.recuerdo[t] = true
+		Juego.dia += 1
+		Padron.encarnar(vec, vec.vecino)
+		comprobar(not vec.mente.recuerdo.has(Vecinos.NOCHE_TEMAS[0]), "otra noche se le puede volver a preguntar")
+	# aterriza aunque lo estén buscando
+	VueloPanoramico.salir(n, {"q": Aeropuerto.TERMINAL, "clase": "cafeteria", "nombre": "", "tienda": Vector3(-24, 0, 298)})
+	await esperar(1.5)
+	var vuelos := n.get_children().filter(func(h: Node) -> bool: return h is VueloPanoramico)
+	comprobar(vuelos.size() == 1, "despega")
+	var g: Npc = get_tree().get_first_node_in_group("vigilantes")
+	comprobar(g != null, "hay quien vigile")
+	if g and vuelos:
+		g.set_physics_process(false)
+		g.alerta = 1.0
+		comprobar(n.alerta_maxima() > .6, "la alarma está dada")
+		vuelos[0]._llegar()
+		await esperar(3.0)
+		comprobar(n.dentro is Terminal and not Juego.bloqueado and j.figura.visible, "aterriza aunque lo estén buscando")

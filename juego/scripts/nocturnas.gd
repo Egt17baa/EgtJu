@@ -119,7 +119,6 @@ static func _hablar(n: Noche, x: Npc, d: Dictionary) -> void:
 		if r.begins_with("¿Te vienes"):
 			var a := await UI.elegir("¿Adónde vamos?", ["Mejor otro día", "Al bar, a hablar tranquilos", "A la %s, a bailar" % SALA])
 			if a > 0 and is_instance_valid(x):
-				m["salido"] = true
 				_salir_con(n, x, d, a == 2)
 				return
 		elif r.begins_with("¿Has visto"):
@@ -168,6 +167,8 @@ static func _salir_con(n: Noche, x: Npc, d: Dictionary, baile: bool) -> void:
 	while true:
 		await n.tick
 		if not is_instance_valid(x) or x.muerto or x.ko > 0.0 or x.pelea:
+			if is_instance_valid(x):
+				x.remove_meta("guia")
 			return
 		if Juego.bloqueado:
 			continue
@@ -186,6 +187,7 @@ static func _salir_con(n: Noche, x: Npc, d: Dictionary, baile: bool) -> void:
 		if is_instance_valid(x):
 			x.remove_meta("guia")
 		return
+	x.mente.recuerdo["salido"] = true
 	x.visible = false
 	x.process_mode = Node.PROCESS_MODE_DISABLED
 	_dentro(n, x, n.dentro, baile)

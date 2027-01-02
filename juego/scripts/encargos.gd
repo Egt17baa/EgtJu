@@ -329,14 +329,14 @@ func _tesoro() -> void:
 
 
 func _averia() -> void:
-	var c := Coche.crear(self, Vector3(361, 0, 31.2), -PI / 2, 4)
+	var c := Coche.crear(self, Vector3(361, Costa.perfil(361.0), 31.2), -PI / 2, 4)
 	c.cerrado = "No arranca."
-	var n := _figurante("civil", Vector3(364, 0, 35.2), 72, 0.0)
+	var n := _figurante("civil", Vector3(364, Costa.perfil(364.0), 34.6), 72, 0.0)
 	fijar_objetivo("Ve al coche averiado, en mitad del puente", c)
 	await _radio(Vector3(361, 0, 28), "Un turismo parado en lo alto del puente, sin luces. Señaliza y quítalo de en medio antes de que alguien se lo trague.")
 	var conos: Array[Node3D] = []
 	for k in 3:
-		var p := Vector3(352.0 - k * 5.0, 0, 31.6 - k * .8)
+		var p := Vector3(352.0 - k * 5.0, Costa.perfil(352.0 - k * 5.0), 31.6 - k * .8)
 		fijar_objetivo("Pon los conos (%d/3)" % k, p)
 		await _pulsa("Poner un cono", p, 2.4, 1.0, "cono")
 		var x := Recursos.cono()
@@ -363,11 +363,12 @@ func _averia() -> void:
 func _deriva() -> void:
 	var v := Barco.botar(self, "velero", Vector3(640, 0, 262), 1.1, Color(.75, .74, .7))
 	v.set_meta("cerrado", true)
+	v.cerrado = "Está a la deriva. Hay que remolcarlo con la lancha."
 	v.set_physics_process(false)
 	var lancha := Barco.botar(self, "lancha", Vector3(627.8, 0, 176), PI, Color(.06, .1, .22), true)
 	fijar_objetivo("Coge la lancha de la Marina", lancha)
 	await _radio(Vector3(625, 0, 140), "Se ha soltado un velero en la Marina y va hacia las rocas. Hay una lancha en el muelle: tráelo.")
-	while not jugador.coche is Barco or Juego.bloqueado:
+	while not jugador.coche is Barco or jugador.coche == v or Juego.bloqueado:
 		await tick
 	fijar_objetivo("Acércate al velero", v)
 	var t := 0.0
@@ -378,14 +379,14 @@ func _deriva() -> void:
 		t += get_process_delta_time()
 		if t < 120.0:
 			v.global_position += Vector3(.35, 0, .2) * get_process_delta_time()
-		if jugador.coche is Barco and jugador.global_position.distance_to(v.global_position) < 11.0 and absf(jugador.coche.rapidez) < 5.0:
+		if jugador.coche is Barco and jugador.coche != v and jugador.global_position.distance_to(v.global_position) < 11.0 and absf(jugador.coche.rapidez) < 5.0:
 			break
 	UI.aviso("Cabo amarrado. Llévalo despacio al muelle.")
 	var meta := Vector3(577, 0, 200)
 	fijar_objetivo("Remólcalo hasta la Marina", meta)
 	while v.global_position.distance_to(Vector3(meta.x, v.global_position.y, meta.z)) > 26.0:
 		await tick
-		if Juego.bloqueado or not jugador.coche is Barco:
+		if Juego.bloqueado or not jugador.coche is Barco or jugador.coche == v:
 			continue
 		var b := jugador.coche
 		b.rapidez = minf(b.rapidez, 9.0)

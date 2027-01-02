@@ -173,13 +173,15 @@ func _siguiente_locucion() -> void:
 func leer(texto: String, n: Npc) -> void:
 	if not voces_activas or UI.automatico or not Juego.ajuste("voz_ia", true) or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) or texto.begins_with("("):
 		return
-	var v := DisplayServer.tts_get_voices_for_language("es")
-	if v.is_empty():
+	# en Android la lista trae también voces que se generan en un servidor, y lo que se habla aquí no debe salir del aparato
+	var v := Array(DisplayServer.tts_get_voices_for_language("es")).filter(func(id: String) -> bool: return not "network" in id.to_lower())
+	var fuerza := int(85.0 * float(Juego.ajuste("volumen", 1.0)))
+	if v.is_empty() or fuerza <= 0:
 		return
 	_leyendo = true
 	DisplayServer.tts_stop()
 	var tono := 1.22 if n.figura.mujer else .84
-	DisplayServer.tts_speak(texto, v[(n.voz + 2 * n.timbre) % v.size()], 85, tono + .07 * n.voz, 1.05)
+	DisplayServer.tts_speak(texto, v[(n.voz + 2 * n.timbre) % v.size()], fuerza, tono + .07 * n.voz, 1.05)
 
 
 func callar() -> void:

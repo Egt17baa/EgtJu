@@ -276,7 +276,7 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 	var dicho: String = r[0]
 	var ideas := _ideas(n, r[2], aqui) if is_instance_valid(n) else []
 	if is_instance_valid(n):
-		Sonido.leer(dicho, n)
+		Sonido.leer.call_deferred(dicho, n)      # después de abrir el diálogo, que al empezar calla lo anterior
 	var subio := false
 	var mio := []
 	var previa := Persona.antes(n) if is_instance_valid(n) else ""
@@ -303,7 +303,7 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 			return true
 		ideas = _ideas(n, r[2], aqui)
 		dicho = Persona.rematar(r[0], chisme) if r[0] != "" else "(No contesta.)"
-		Sonido.leer(dicho, n)
+		Sonido.leer.call_deferred(dicho, n)
 		n.figura.mirada = 0.0
 		match _animo_posible(n, r[1]):
 			"bien":
