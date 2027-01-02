@@ -5,7 +5,8 @@ class_name Director
 
 # --- Servicios ---
 
-const LUGAR := {"rescate": "Playa de Levante", "playa": "Playa de Levante", "senderista": "Valle", "aereo": "Valle", "busqueda": "Valle"}
+const LUGAR := {"rescate": "Playa de Levante", "playa": "Playa de Levante", "senderista": "Valle", "aereo": "Valle", "busqueda": "Valle",
+	"socorro": "Playa de Levante", "toallas": "Playa de Levante", "cepos": "Valle", "fogatas": "Valle"}
 
 
 ## Cuánto pega hoy un servicio. 1 es lo normal; 0, que hoy no tiene sentido.
@@ -23,10 +24,16 @@ static func puntuar(id: String, lluvia: bool) -> float:
 			p = 1.0 + 1.5 * _tension()
 		"accidente", "herido":
 			p = 2.5 if lluvia else 1.0
-		"rescate", "playa":
+		"rescate", "playa", "socorro", "toallas":
 			p = .25 if lluvia else 1.3
 		"aereo", "busqueda":
 			p = .5 if lluvia else 1.0
+		"fogatas", "musico":      # lloviendo no arde nada ni hay quien toque en la calle
+			p = .1 if lluvia else 1.0
+		"averia":
+			p = 2.0 if lluvia else 1.0
+		"desahucio", "silencio":
+			p = 1.5 if Juego.confianza.values().any(func(c: Variant) -> bool: return int(c) < 0) else 1.0
 		"granvia":      # una vez, y mientras haya a quién perseguir
 			p = 0.0 if Juego.dia < 2 or GranVia.trato() != "" or not GranVia.galvez_libre() else 6.0
 		"multas":

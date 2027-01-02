@@ -132,6 +132,44 @@ func _escena(n: Ciudad, nombre: String, que: String, carpeta: String) -> void:
 		j.set_process(false)
 		j.brazo.rotation = Vector3(-.35, .4, 0)
 		j.brazo.global_position = m.global_position + Vector3(0, .9, 0)
+	elif que.begins_with("disco") or que == "neon":      # disco_0_3_0
+		while not n.has_meta("sala"):
+			await get_tree().physics_frame
+		var d := Nocturnas.calle(n)
+		if que == "neon":
+			var s: Node3D = n.get_meta("sala")
+			var f: Vector3 = (d.tienda - d.q) * Vector3(1, 0, 1)
+			j.trasladar(s.global_position + f.normalized() * 9.0)
+			j.guinada = atan2(f.x, f.z)
+			j.figura.rotation.y = j.guinada
+		else:
+			await Interior.entrar(n, d, "disco", d.tienda)
+			for f in 60:
+				await get_tree().physics_frame
+			var v := que.split("_")
+			j.trasladar(n.dentro.to_global(Vector3(v[1].to_float(), 0, v[2].to_float())), Interior.HONDO)
+			j.guinada = v[3].to_float()
+			j.figura.rotation.y = j.guinada
+			if v.size() > 4:
+				j.figura.baile = 1.0
+	elif que.begins_with("terminal"):      # terminal_0_-5_1.5: dónde está (visto desde el vestíbulo) y hacia dónde mira
+		await Interior.entrar(n, {"q": Aeropuerto.TERMINAL, "clase": "cafeteria", "nombre": "", "tienda": Vector3(-24, 0, 298)}, "terminal", Vector3(-24, 0, 297))
+		for f in 90:
+			await get_tree().physics_frame
+		var v := que.split("_")
+		j.trasladar(Terminal.CENTRO + Vector3(v[1].to_float(), 0, v[2].to_float()), Terminal.CENTRO.y)
+		j.guinada = v[3].to_float()
+		j.figura.rotation.y = j.guinada
+		j.cabeceo = -.05
+	elif que.begins_with("panoramico"):      # panoramico_30, panoramico_30_fuera
+		VueloPanoramico.salir(n, {"q": Aeropuerto.TERMINAL, "clase": "cafeteria", "nombre": "", "tienda": Vector3(-24, 0, 298)})
+		for f in 30:
+			await get_tree().physics_frame
+		var v: VueloPanoramico = n.get_children().filter(func(x: Node) -> bool: return x is VueloPanoramico)[0]
+		v.t = que.get_slice("_", 1).to_float()
+		v.ventana = not que.ends_with("fuera")
+		for f in 30:
+			await get_tree().process_frame
 	elif que == "salto":
 		j.trasladar(Vector3(28, 0, -60))
 		for f in 30:

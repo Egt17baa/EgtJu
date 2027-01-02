@@ -45,7 +45,7 @@ static func entrar(n: Ciudad, d: Dictionary, que: String, calle: Vector3, junto_
 		n.dentro = null
 		n.remove_child(viejo)
 		viejo.queue_free()
-	var i := Interior.new()
+	var i: Interior = Terminal.new() if que == "terminal" else (Discobar.new() if que == "disco" else Interior.new())
 	i.nivel = n
 	i.dato = d
 	i.sitio = que
@@ -80,8 +80,9 @@ func salir(otro := "", a_pie := false) -> void:
 static func despegar(n: Ciudad) -> void:
 	var viejo := n.dentro
 	n.dentro = null
-	n.remove_child(viejo)
-	viejo.queue_free()
+	if viejo:
+		n.remove_child(viejo)
+		viejo.queue_free()
 
 
 func _exit_tree() -> void:

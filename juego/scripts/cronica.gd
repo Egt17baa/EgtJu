@@ -11,7 +11,7 @@ const TIPOS := {
 }
 const FRASES := {
 	"crimen": "{cuando} mataron a {q} en {b}", "desaparicion": "{cuando} desapareció {q}; la última vez estaba en {b}",
-	"caida": "{cuando} {q} cayó desde una azotea en {b}: unos dicen accidente y otros no", "asalto": "{cuando} un encapuchado atacó a un vecino en {b}",
+	"caida": "{cuando} {q} se mató al caer al vacío en {b}: unos dicen accidente y otros no", "asalto": "{cuando} un encapuchado atacó a un vecino en {b}",
 	"agresion": "{cuando} un policía de uniforme pegó a un vecino en {b}", "requisa": "{cuando} un policía le quitó el coche a un vecino en {b}",
 	"servicio": "{cuando} un policía {s} en {b}", "fallo": "{cuando} la policía acudió a un aviso en {b} y no salió bien",
 }
@@ -26,6 +26,12 @@ const SERVICIOS := {
 	"prensa": "destapó en el periódico a un estafador de jubilados", "leo": "apartó a un chaval de una banda", "amparo": "ayudó a una mujer mayor a recuperar su piso",
 	"tiron": "recuperó un bolso robado", "desmayo": "atendió a alguien que se había desmayado", "cartera": "devolvió una cartera perdida", "granvia": "fue a por quien cobra a los comercios",
 	"tejado": "detuvo a un ladrón en una azotea", "busqueda": "encontró una avioneta perdida",
+	"pasaporte": "descubrió un pasaporte falso en la terminal", "maleta": "encontró al dueño de una maleta abandonada", "embarque": "habló con un pasajero que no quería volar",
+	"pista": "limpió la pista del aeropuerto con un avión encima", "socorro": "se tiró al mar a por un hombre", "toallas": "puso paz en la playa por una sombrilla",
+	"tesoro": "siguió las pistas de un mensaje en una botella", "averia": "sacó un coche averiado del puente", "deriva": "remolcó un velero a la deriva",
+	"cepos": "quitó los cepos del valle", "fogatas": "apagó tres fogatas en el valle", "musico": "se paró a escuchar a un músico",
+	"silencio": "encontró a una mujer mayor caída en su casa", "desahucio": "estuvo en un desahucio", "impago": "arregló lo de un cliente que no pagaba",
+	"billetes": "pilló a quien pasaba billetes falsos", "cadena": "buscó por media ciudad una cadena perdida",
 }
 
 

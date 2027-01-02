@@ -74,6 +74,46 @@ static func poner(fig: Figura, quien: Node3D, niv: Nivel, empuje: Vector3, arrib
 	return d
 
 
+## Gira en el aire hacia delante: el pecho sale antes que los pies, como quien se va de cabeza por encima de un pretil.
+func volcar(hacia: Vector3, ritmo: float) -> void:
+	var eje := Vector3.UP.cross(hacia).normalized()
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	for k in p.size():
+		antes[k] -= (eje * ritmo).cross(p[k] - p[0]) * dt
+
+
+## Lo que levanta un cuerpo al dar contra el suelo.
+static func polvo(n: Nivel, donde: Vector3) -> void:
+	var q := CPUParticles3D.new()
+	q.one_shot = true
+	q.explosiveness = .95
+	q.amount = 18
+	q.lifetime = 1.1
+	q.direction = Vector3.UP
+	q.spread = 85.0
+	q.initial_velocity_min = .6
+	q.initial_velocity_max = 2.0
+	q.gravity = Vector3(0, -1.2, 0)
+	q.damping_min = 1.5
+	q.damping_max = 2.5
+	q.scale_amount_min = .25
+	q.scale_amount_max = .7
+	q.color = Color(.5, .47, .42, .16)
+	var m := QuadMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = Recursos.mancha()
+	m.material = mat
+	q.mesh = m
+	n.add_child(q)
+	q.global_position = donde + Vector3(0, .15, 0)
+	q.emitting = true
+	n.get_tree().create_timer(2.0, false).timeout.connect(q.queue_free)
+
+
 func _exit_tree() -> void:
 	if _contado:
 		_contado = false
@@ -101,7 +141,7 @@ func _physics_process(dt: float) -> void:
 	var mundo := f.get_world_3d().direct_space_state
 	var cae := -9.8 * dt * dt
 	var previa := p.duplicate()
-	var freno := .999 if toco < 0.0 else .97
+	var freno := 1.0 if toco < 0.0 else .97
 	var plano := Vector2(p[0].x - de.x, p[0].z - de.z).length()
 	for k in p.size():
 		var v := (p[k] - antes[k]) * freno
@@ -111,8 +151,11 @@ func _physics_process(dt: float) -> void:
 			v.x *= .86
 			v.z *= .86
 		v.y += cae
+		if toco < 0.0:      # el aire frena más cuanto más rápido: unos 50 m/s de tope, tendido
+			v *= 1.0 - .0039 * v.length()
 		if aletea and toco < 0.0 and k in [6, 9, 12, 15]:
-			v += Vector3(sin(t * 9.0 + k * 1.9), .5 * cos(t * 11.0 + k), cos(t * 8.0 + k * 2.7)) * dt * dt * 46.0
+			var g := (34.0 if k < 10 else 20.0) * clampf(1.5 - t * .45, .35, 1.0)      # al principio busca dónde agarrarse; luego se rinde
+			v += Vector3(sin(t * 6.5 + k * 1.9), .7 * cos(t * 7.5 + k), cos(t * 5.5 + k * 2.7)) * dt * dt * g
 		antes[k] = p[k]
 		p[k] += v
 	for vez in 7:

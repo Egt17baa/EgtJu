@@ -247,7 +247,7 @@ func fijar_objetivo(texto: String, donde: Variant = null) -> void:
 
 
 func posicion_objetivo() -> Vector3:
-	if dentro:
+	if dentro and not dentro is Terminal:      # la terminal está en su sitio: allí el mapa sigue valiendo
 		return Vector3.INF
 	if objetivo is Vector3:
 		return objetivo

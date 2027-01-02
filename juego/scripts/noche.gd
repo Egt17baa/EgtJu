@@ -25,6 +25,11 @@ const EXPEDIENTES := [
 	["Berta Olmos", "PERSONAL", "Periodista. Le pagaron por escribir que tu hermana iba bebida. Pasea de madrugada por la playa.", "playa"],
 	["Tomás Iriarte", "IMPUNE", "Piloto. Lanza al mar lo que le estorba, y una vez le estorbó gente. Esta noche prepara su avioneta.", "aeroclub"],
 	["Ramiro Gálvez", "IMPUNE", "Cobra a los comercios de Gran Vía por no romperles el cristal. Manda a chavales que le deben dinero.", "trato"],
+	["Fermín Costa", "IMPUNE", "Ingeniero. Firmó que el puente aguantaba sabiendo que no. Cayeron tres coches. Va cada noche a mirarlo.", "puente"],
+	["Marcelo Brun", "IMPUNE", "Entrenador. Ocho denuncias archivadas. Corre de madrugada por el mismo parque que sus alumnos.", "corredor"],
+	["Ginés Lobato", "IMPUNE", "Guía de montaña. Cortó una cuerda para cobrar un seguro. Le gusta volver al sitio y mirar abajo.", "cascada"],
+	["Aurelio Conde", "PERSONAL", "Abogado de Lobo. Compró a dos testigos. Su avión sale esta noche y no piensa volver.", "megafonia"],
+	["Basilio Mena", "IMPUNE", "Banquero. Echó a cien familias en un mes y una no lo soportó. No conduce: pide taxis.", "taxi"],
 ]
 const PISTAS_MODO := {
 	"calle": "Rutina: pasea solo por su manzana.", "escolta": "Protección: lleva dos escoltas.", "trato": "Cita: cierra tratos en el parque, a oscuras.",
@@ -36,6 +41,9 @@ const PISTAS_MODO := {
 	"yate": "En el mar: su yate está fondeado al norte del puente. Hace falta un barco, o nadar mucho.", "laguna": "En el valle: acampa a oscuras junto al agua con un vigilante. Lejos de la ciudad, sin cámaras.",
 	"aeroclub": "En la pista: prepara su avioneta en el aeroclub, con un vigilante y cámaras en los hangares. Al sur de la ciudad.",
 	"azotea": "En lo alto: sube por las escaleras y no hagas ruido. Si te ve, no huye: pelea.", "playa": "En la arena: pasea junto al agua con un escolta. Al otro lado del puente, sin cámaras.",
+	"puente": "En el puente: se asoma a la barandilla, en lo más alto. Hay un guardaespaldas en la cuesta.", "corredor": "En el parque: corre sin parar por los paseos. Solo se detiene a atarse los cordones.",
+	"cascada": "En el Salto: sube solo a lo alto de la cascada. Sin cámaras ni guardias, pero el camino es largo.", "megafonia": "En la terminal: no sale hasta su vuelo, salvo que lo llamen. Hay una cabina fuera.",
+	"taxi": "De viaje: espera un taxi en la acera. Cualquier coche que no sea de policía le sirve.",
 	"huida": "Contrarreloj: va a pie hacia un coche. Si llega, tendrás que sacarla de la carretera.", "papeles": "Sin rostro: nadie sabe qué aspecto tiene. Su agenda está en un coche vigilado.",
 }
 const VISTA := PI / 2 + .03        ## Los policías ven algo más de 180° por delante.
@@ -165,6 +173,8 @@ func _desplegar(i: int) -> void:
 		r = _vuelta_laguna()
 	elif modo == "aeroclub":
 		r = _vuelta_hangares()
+	elif modo in Cacerias.MODOS:
+		r = Cacerias.ruta(self)
 	elif modo == "apagon":
 		m = OBRA
 		r = acera(m, 9.0)
@@ -196,6 +206,10 @@ func _desplegar(i: int) -> void:
 		fijar_objetivo("Cruza el puente y busca a %s en la playa" % nombre, objetivo_npc)
 		UI.aviso("Todo recto por el puente: la playa está al final de Puerto Claro.")
 		_rondas_ciudad()
+		return
+	if modo in Cacerias.MODOS:
+		_rondas_ciudad()
+		Cacerias.preparar(self, r)
 		return
 	if modo == "aeroclub":
 		_guardar_hangares()
@@ -310,15 +324,22 @@ func _empujar(q: Punto, e: Punto, hacia: Vector3) -> void:
 	var de := n.global_position
 	var h := de.y
 	var abajo := func() -> void:
+		if suelo(n.global_position) < -.5:      # al agua: no se le vuelve a ver
+			Sonido.tocar("chapuzon", -4.0)
+			n.visible = false
+			return
 		Sonido.tocar("choque", -12.0, .7)
+		Desplome.polvo(self, n.global_position)
 		suceso("ataque", n.global_position, 20.0, true)
 	n.figura.levantar()
 	n.figura.animar(0.0, 0.0)
-	var d := n.figura.desplomar(n, self, hacia * 3.6 + Vector3.UP * 3.0, 1.0)
+	var risco := modo == "cascada"      # un cortado no es una fachada: hay que salvar la ladera
+	var d := n.figura.desplomar(n, self, hacia * (5.6 if risco else 3.2) + Vector3.UP * 3.0, 1.0)
 	if d:
+		d.volcar(hacia, 1.9)
 		d.fijo_y = NAN
 		d.aletea = true
-		d.lejos = 3.5
+		d.lejos = 7.0 if risco else 3.5
 		d.al_dar = abajo
 	else:
 		var t := n.create_tween()
@@ -329,10 +350,10 @@ func _empujar(q: Punto, e: Punto, hacia: Vector3) -> void:
 	casa.en_coche = true
 	casa.condicion = func() -> bool: return not perseguido()
 	casa.usado.connect(_fin)
-	fijar_objetivo("Baja y vuelve a casa antes de que acordonen la calle", casa)
+	fijar_objetivo("Vuelve a casa antes de que alguien se asome", casa)
 	if azar.randf() < .35:
 		Juego.agregar_pista("testigos")
-		UI.aviso("Parece un accidente. Pero alguien ha oído dos voces ahí arriba.", true)
+		UI.aviso("Parece un accidente. Pero alguien ha oído dos voces.", true)
 	else:
 		UI.aviso("Parece un accidente.")
 	_sala_de_pruebas()

@@ -39,6 +39,8 @@ var _t_golpe := 0.0
 var _t_herido := 9.0
 var _combo := 0
 var _pega_a: Npc
+var _hacia := Vector3.ZERO
+var _tambaleo := 0.0            ## Segundos manoteando en el borde antes de caer.
 var cae := false                ## Se precipita desde una azotea.
 var _far := 330.0
 var salto := 0.0                ## Segundos que le quedan en el aire.
@@ -349,28 +351,48 @@ func precipitarse(dir: Vector3, lejos := 2.5) -> void:
 	agachado = false
 	_caida_de = global_position.y
 	_caida_a = global_position + dir * lejos
-	velocity = dir * 3.2 + Vector3.UP * 3.4
-	figura.vertigo = 1.0
+	_hacia = dir
 	figura.rotation.y = atan2(-dir.x, -dir.z)
+	_tambaleo = .55 if figura.vertigo > .3 else .12      # quien venía corriendo no llega a tambalearse
+	figura.vertigo = 1.0
+	Juego.correr_fijo = false
+	Sonido.tocar("latido", 2.0)
+
+
+## Se le van los pies: primero manotea contra el pretil, luego pasa la cintura y detrás van las piernas.
+func _volcarse() -> void:
+	var dir := _hacia
+	var lejos := Vector2(_caida_a.x - global_position.x, _caida_a.z - global_position.z).length()
+	velocity = dir * 3.2 + Vector3.UP * 3.4
 	figura.animar(0.0, 0.0)
-	var d := figura.desplomar(self, nivel, dir * 3.6 + Vector3.UP * 3.4, 1.0)
+	var d := figura.desplomar(self, nivel, dir * 2.9 + Vector3.UP * 3.4, 1.0)
 	if d:
+		d.volcar(dir, 2.2)
 		figura.cerrados = false
 		d.fijo_y = NAN
 		d.aletea = true
 		d.lejos = lejos
 		d.al_dar = _estamparse
-	Juego.correr_fijo = false
-	Sonido.tocar("latido", 2.0)
 
 
 ## Ha dado contra el suelo (o contra el agua): se ve cómo queda antes de fundir a negro.
 func _estamparse() -> void:
 	Sonido.tocar("splash" if nivel.suelo(global_position) < -.9 else "choque", -4.0, .7)
 	UI.sacudir()
+	if nivel.suelo(global_position) >= -.9:
+		Sonido.tocar("golpe", 0.0, .6)
+		Desplome.polvo(nivel, global_position)
 
 
 func _caer(dt: float) -> void:
+	if _tambaleo > 0.0:
+		_tambaleo -= dt
+		figura.vertigo = 1.0
+		figura.animar(dt, 0.0)
+		cabeceo = lerpf(cabeceo, -.55, minf(dt * 3.0, 1.0))
+		if _tambaleo <= 0.0:
+			_volcarse()
+		return
 	var d := figura.desplome
 	if d:
 		cabeceo = lerpf(cabeceo, -1.0 if d.toco < 0.0 else -.5, minf(dt * 2.5, 1.0))

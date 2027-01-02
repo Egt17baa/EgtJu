@@ -37,6 +37,7 @@ var en_dialogo := false
 var en_menu := false
 var t_aviso := 0.0
 var pensando := false          ## La IA está contestando: la pausa la interrumpe.
+var ultimo_detalle := ""
 var automatico := false        ## Pruebas: los diálogos avanzan solos.
 var responder := func(_titulo: String, _ops: Array) -> int: return 0
 var historial: Array[String] = []
@@ -453,6 +454,7 @@ func conversar(lineas: Array) -> void:
 
 func elegir(titulo: String, opciones: Array, detalle := "") -> int:
 	historial.append("? " + titulo)
+	ultimo_detalle = detalle
 	if automatico:
 		await get_tree().process_frame
 		return responder.call(titulo, opciones)

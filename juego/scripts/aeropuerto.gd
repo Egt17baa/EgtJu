@@ -25,6 +25,14 @@ const CIELO := Rect2(-690, -430, 1675, 1130)     ## Espacio aéreo (x, z).
 
 var nivel: Ciudad
 var linea: AvionLinea
+var _terminal: Node3D
+var _forma_terminal: CollisionShape3D
+
+
+## Estando dentro se quita el edificio macizo que se ve desde la calle.
+func mostrar_terminal(si: bool) -> void:
+	_terminal.visible = si
+	_forma_terminal.disabled = not si
 
 
 static func dentro(p: Vector3) -> bool:
@@ -152,8 +160,13 @@ func _pieza(nombre: String, p: Vector3, giro := 0.0, colores := {}, escala := Ve
 
 
 func _edificios() -> void:
-	_pieza("terminal", TERMINAL, PI)
-	nivel.obstaculo(TERMINAL, 86, 13.6, 9.2)
+	_terminal = _pieza("terminal", TERMINAL, PI)
+	_forma_terminal = nivel.obstaculo(TERMINAL, 86, 13.6, 9.2)
+	for x: float in Terminal.ACCESOS:
+		var d := {"q": TERMINAL, "clase": "cafeteria", "nombre": "Café Pista Sur", "tienda": TERMINAL + Vector3(x, 0, -9.6)}
+		var q := nivel.poner_punto(Punto.crear("Entrar en la terminal", 2.6, 0.0, Color(.3, .7, 1)), d.tienda)
+		q.condicion = func() -> bool: return nivel.dentro == null
+		q.usado.connect(func() -> void: Interior.entrar(nivel, d, "terminal", d.tienda + Vector3(0, 0, -1)))
 	var rot := Color(.95, .97, 1.0)
 	_texto("AEROPUERTO DE ALMUDENA", TERMINAL + Vector3(0, 7.0, -7.1), PI, 1.5, false, rot)
 	_texto("LLEGADAS", TERMINAL + Vector3(24, 3.75, -9.05), PI, .5, false, Color(1, .8, .25))

@@ -54,6 +54,9 @@ var asiento := 0.0               ## Altura de la cadera sobre el piso del vehíc
 var salto := 0.0                 ## Encoge las piernas para pasar por encima de algo.
 var guardia := 0.0               ## Puños en alto; 1 = cubierto del todo.
 var impacto := 0.0               ## Acaba de recibir un golpe: se va apagando.
+var semilla_baile := 0
+static var pulsos := 0.0         ## Por dónde va la música que se baila.
+var baile := 0.0                ## Cuánto baila (0 a 1).
 var vertigo := 0.0               ## Pierde el equilibrio (hasta 1) o cae al vacío (más de 1).
 var cara: MeshInstance3D         ## La cabeza, con sus gestos.
 var animo := ""                  ## «sonrisa», «pena», «enfado» o nada.
@@ -90,6 +93,7 @@ func vestir(ropa: String, semilla := 0) -> Figura:
 	anim.add_animation_library("", _animaciones())
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	anim.playback_default_blend_time = 0.22
+	semilla_baile = semilla
 	t = semilla * 1.37
 	_postura = semilla % 2 == 1
 	anim.play(_quieto())
@@ -513,6 +517,8 @@ func animar(dt: float, vel: float) -> void:
 		_nadar(vel)
 	elif gesto == null and not cargando:
 		_boxear(dt)
+	if baile > .01 and vel < .1 and gesto == null:
+		_bailar()
 	if vertigo > .01:
 		_bracear()
 	if gesto:
@@ -529,6 +535,26 @@ func animar(dt: float, vel: float) -> void:
 		var cadera := Vector3(0, .93, 0)
 		b.origin = (_tumbada_en * cadera).lerp(cadera - Vector3(0, encoge * .3, 0), w) - b.basis * cadera
 		modelo.transform = Transform3D(b.basis.scaled(modelo.scale), b.origin)
+
+
+## Peso de un pie a otro al compás, rodillas blandas y brazos sueltos. Cada cual con su estilo.
+func _bailar() -> void:
+	var f := (pulsos + (semilla_baile % 2)) * PI
+	var estilo := semilla_baile % 3
+	var s := sin(f)
+	var c: int = h["Pelvis"]
+	esq.set_bone_pose_position(c, esq.get_bone_pose_position(c) + Vector3(.055 * s, -.045 - .028 * cos(f * 2.0), 0) * baile)
+	_girar("Spine", Vector3.BACK, -.10 * s * baile)
+	_girar("Spine1", Vector3.UP, .20 * sin(f * (.5 if estilo == 1 else 1.0)) * baile)
+	_girar("Head", X, .07 * cos(f * 2.0) * baile)
+	for l: String in ["L", "R"]:
+		var lado := 1.0 if l == "L" else -1.0
+		var g := f + (0.0 if l == "L" else PI)
+		var arriba := 1.75 if estilo == 2 else (.55 if estilo == 0 else .35)
+		_girar(l + " UpperArm", X, (arriba + .28 * sin(g)) * baile)
+		_girar(l + " UpperArm", Vector3.BACK, lado * (.22 + .10 * cos(g)) * baile)
+		_girar(l + " Forearm", X, (1.25 + .35 * sin(g + .9) if estilo != 2 else .7 + .3 * sin(g)) * baile)
+		pie(l, Vector3(-.15 if l == "L" else .15, .10 + maxf(0.0, sin(g)) * .05 * baile, -.02), 0.0)
 
 
 ## Brazos en molino y el cuerpo que se vence; en el aire, también patalea.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-extends ServiciosFuera
+extends Encargos
 ## Turno de policía: un servicio fácil y, después, limpiar el rastro de anoche.
 
 const COARTADAS := [
@@ -21,6 +21,15 @@ const SERVICIOS := {
 	"aereo": ["Aire: un escalador atrapado en lo alto de la cascada", 150], "fugitivo": ["Aeropuerto: un fugitivo quiere coger un avión", 95],
 	"playa": ["Playa: alguien roba bolsos entre las sombrillas", 85], "contrabando": ["Mar: una lancha de contrabandistas", 130],
 	"granvia": ["Gran Vía: el café que no ha abierto", 90],
+	"pasaporte": ["Terminal: uno de tres viajeros lleva papeles falsos", 95], "maleta": ["Terminal: una maleta sin dueño", 90],
+	"embarque": ["Terminal: un pasajero no quiere subir al avión", 80], "pista": ["Pista: hay restos en mitad de la pista", 105],
+	"socorro": ["Playa: alguien nada mar adentro y no vuelve", 110], "toallas": ["Playa: una guerra por una sombrilla", 60],
+	"tesoro": ["Marina: un mensaje en una botella", 100], "averia": ["Puente: un coche parado en mitad del Estrecho", 75],
+	"deriva": ["Marina: un velero se ha soltado", 115], "cepos": ["Valle: alguien pone cepos junto a la laguna", 100],
+	"fogatas": ["Valle: tres fogatas mal apagadas", 110], "musico": ["Gran Vía: un músico sin permiso", 55],
+	"silencio": ["Piso: una vecina que no abre la puerta", 95], "desahucio": ["Desahucio: la orden está firmada", 85],
+	"impago": ["Cafetería: un cliente que no paga", 60], "billetes": ["Comercios: circulan billetes falsos", 95],
+	"cadena": ["Objetos perdidos: una cadena con un nombre", 70],
 	"tejado": ["Azoteas: un ladrón acorralado en lo alto de un edificio", 110], "busqueda": ["Aire: una avioneta no contesta sobre el valle", 140],
 }
 var sospechoso: Npc
@@ -158,9 +167,9 @@ func _elegir_servicio() -> String:
 	var libres := caben.filter(func(k: String) -> bool: return k not in Juego.servicios)
 	if libres.size() < 2:
 		libres = caben
-	libres = Director.repartir(libres, 2, clima != null and clima.lloviendo(), azar)
+	libres = Director.repartir(libres, 3, clima != null and clima.lloviendo(), azar)
 	var ops := []
-	for k in 2:
+	for k in libres.size():
 		ops.append("%s · %d €" % [SERVICIOS[libres[k]][0], int(SERVICIOS[libres[k]][1]) + Juego.dia * 10])
 	return libres[await UI.elegir("¿Qué servicio coges hoy?", ops)]
 

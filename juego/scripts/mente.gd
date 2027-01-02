@@ -71,7 +71,7 @@ func paso(dt: float, jug: Jugador, d: float) -> bool:
 		reloj = .35
 		_percibir(jug, d)
 	var c := n.nivel.clima
-	n.figura.paraguas = con_paraguas and c != null and c.lloviendo() and que not in ["escapar", "llamar"]
+	n.figura.paraguas = con_paraguas and not (n.fijo and n.nivel is Ciudad and n.nivel.dentro) and c != null and c.lloviendo() and que not in ["escapar", "llamar"]
 	t -= dt
 	match que:
 		"escapar":

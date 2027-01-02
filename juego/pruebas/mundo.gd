@@ -56,16 +56,19 @@ func _rodar() -> void:
 		Juego.ir_a_granvia()
 	if parte.begins_with("gv_"):
 		UI.responder = func(_t: String, _o: Array) -> int: return {"gv_seguir": 1, "gv_soltar": 2}.get(parte, 0)
-	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub", "empujon", "arena"]
+	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub", "empujon", "arena", "caza_puente", "caza_corredor", "caza_cascada", "caza_megafonia", "caza_taxi"]
 	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "perdidas": "aereo", "fugitivo": "fugitivo", "ladron_playa": "playa", "contrabando": "contrabando", "tejado": "tejado", "busqueda": "busqueda", "gv_detener": "granvia", "gv_seguir": "granvia", "gv_soltar": "granvia"}.get(parte, "paseo")
+	if parte.begins_with("enc_"):
+		Juego.servicio_forzado = parte.trim_prefix("enc_")
+		UI.responder = _respuesta_encargo
 	if de_noche:
 		for i in Noche.EXPEDIENTES.size():
-			if Noche.EXPEDIENTES[i][3] != {"yate": "yate", "laguna": "laguna", "aeroclub": "aeroclub", "empujon": "azotea", "arena": "playa"}.get(parte, "calle"):
+			if Noche.EXPEDIENTES[i][3] != {"yate": "yate", "laguna": "laguna", "aeroclub": "aeroclub", "empujon": "azotea", "arena": "playa"}.get(parte, parte.trim_prefix("caza_") if parte.begins_with("caza_") else "calle"):
 				Juego.victimas.append(i)
 	n = load("res://scripts/noche.gd" if de_noche else "res://scripts/dia.gd").new()
 	add_child(n)
 	await esperar(.5)
-	await call("_" + parte)
+	await call("_encargo" if parte.begins_with("enc_") else "_caceria" if parte.begins_with("caza_") else "_" + parte)
 	for t: String in Sonido.sin_voz:
 		comprobar(false, "sin voz: " + t)
 	print("RESULTADO %s: %s" % [parte, "bien" if fallos == 0 else "%d fallos" % fallos])
@@ -636,7 +639,10 @@ func _nocturnas() -> void:
 			q = p
 	comprobar(q != null, "hay un cliente violento")
 	var cuantas := get_tree().get_nodes_in_group("puntos").filter(func(p: Punto) -> bool: return p.texto.begins_with("Hablar con ") and p.texto != "Hablar con la instructora").size()
-	comprobar(cuantas == 4, "cuatro mujeres (%d)" % cuantas)
+	comprobar(cuantas == 3, "tres mujeres (%d)" % cuantas)
+	var todas := get_tree().get_nodes_in_group("nocturnas")
+	for a: Npc in todas:
+		comprobar(a.global_position.distance_to(todas[0].global_position) < 24.0 and n.libre(a.global_position) and Ciudad.barrio(a.global_position) == "Malasombra", "%s está en la calle del Neón" % a.nombre)
 	if q:
 		var t: Npc = q.get_parent()
 		j.trasladar(t.global_position + Vector3(1.3, 0, 0))
@@ -653,13 +659,54 @@ func _nocturnas() -> void:
 		comprobar(t.ko > 0.0, "lo tumba")
 		await esperar(4.0)
 		comprobar(UI.historial.any(func(h: String) -> bool: return "Nadie había hecho" in h), "ella da la coartada")
-	UI.responder = func(t: String, ops: Array) -> int: return 1 if t == "Irina" and ops.size() > 1 else 0
+	UI.responder = func(t: String, ops: Array) -> int: return ops.find("¿Cómo estás?") if t == "Irina" and "¿Cómo estás?" in ops else 0
 	for p: Punto in get_tree().get_nodes_in_group("puntos"):
 		if p.texto == "Hablar con Irina":
 			var antes := UI.historial.size()
 			p.usar()
 			await esperar(1.5)
 			comprobar(UI.historial.size() - antes >= 5, "conversación completa (%d)" % (UI.historial.size() - antes))
+	n.objetivo_npc.vigila = false
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = .1
+	for plan: Array in [["Dana", 2, "disco"], ["Irina", 1, "local"]]:      # a bailar con una, al bar con otra
+		var x: Npc = todas.filter(func(a: Npc) -> bool: return a.nombre == plan[0])[0]
+		var dicho := {}
+		UI.responder = func(t: String, ops: Array) -> int:
+			if t == "¿Adónde vamos?":
+				return plan[1]
+			for o: String in ["¿Te vienes a tomar algo?", "Brindar (8 € por los dos)", "Sacarla a bailar", "Hablar un rato", "Despedirte"]:
+				if t == plan[0] and o in ops and not dicho.has(o):
+					dicho[o] = true
+					return ops.find(o)
+			return 0
+		j.trasladar(x.global_position + x.frente() * 1.2)
+		punto("Hablar con " + plan[0]).usar()
+		for k in 300:
+			await esperar(.1)
+			if n.dentro:
+				break
+			j.trasladar(x.global_position + Vector3(.9, 0, .9))
+		await esperar(1.0)
+		comprobar(n.dentro != null and n.dentro.sitio == plan[2], "%s te lleva a «%s»" % [plan[0], plan[2]])
+		if n.dentro == null:
+			continue
+		for k in 4:
+			var e := punto("Estar con " + plan[0])
+			if e == null:
+				break
+			e.usar()
+			await esperar(.6)
+			if dicho.has("Sacarla a bailar") and not dicho.has("Hablar un rato"):
+				comprobar(j.figura.baile > 0.0, "bailas")
+				Juego.mover = Vector2(0, -1)
+				await esperar(.3)
+				Juego.mover = Vector2.ZERO
+				comprobar(j.figura.baile <= 0.0, "al moverte lo dejas")
+		comprobar(dicho.has("Despedirte") and punto("Estar con " + plan[0]) == null, "copa, charla y despedida")
+		punto("Salir a la calle").usar()
+		await esperar(1.5)
+		comprobar(n.dentro == null and x.visible and n.libre(j.global_position), "de vuelta en la calle")
 
 
 func _servicio(seg: float) -> void:
@@ -2275,3 +2322,230 @@ func _desplomes() -> void:
 
 func _huesos(f: Figura) -> Array:
 	return Desplome.HUESOS.slice(13).map(func(h: Array) -> float: return f._global(Desplome.PUNTOS[h[0]]).origin.distance_to(f._global(Desplome.PUNTOS[h[1]]).origin))
+
+
+# --- Encargos: los juega de principio a fin, yendo a cada sitio al que manda el objetivo ---
+
+func _respuesta_encargo(t: String, ops: Array) -> int:
+	if t == "En su documento pone":      # lo que no cuadra con lo que han dicho
+		return 1 if UI.ultimo_detalle.contains("1979") or UI.ultimo_detalle.contains("Casablanca") or UI.ultimo_detalle.contains("dentista") else 0
+	return 0
+
+
+func _encargo() -> void:
+	var j := n.jugador
+	var id := Juego.servicio_forzado
+	var vistos := {}
+	var quieto := 0.0
+	await esperar(.5)
+	for paso in 900:
+		await esperar(.2)
+		if Juego.servicios.has(id) and Juego.dinero != 2000:
+			break
+		if Juego.bloqueado:
+			continue
+		j.salud = 1.0
+		vistos[n.objetivo_texto] = true
+		var hecho := false
+		if j.coche is Barco and id == "deriva":
+			var b: Barco = j.coche
+			var v: Vector3 = n.posicion_objetivo()
+			var d := v - b.global_position
+			d.y = 0.0
+			if d.length() > 9.0:
+				b.global_position += d.normalized() * minf(d.length() - 8.0, 3.0)
+				b.rotation.y = atan2(-d.x, -d.z)
+			continue
+		if id == "deriva" and n.objetivo is Barco and j.coche == null:
+			j.trasladar(Vector3(625.6, 0, 176))
+			j._subir_cercano()
+			continue
+		for q: Punto in get_tree().get_nodes_in_group("encargo"):
+			if q.is_queued_for_deletion() or q.texto == "Pedir el pasaporte" and q.get_parent() != n.objetivo and n.objetivo is Npc:
+				continue
+			if n.dentro and not n.dentro is Terminal and q.global_position.y > -50.0 and not n.dentro.is_ancestor_of(q) and q.global_position.distance_to(j.global_position) > 60.0:
+				continue
+			if not q.get_parent() is Npc and n.dentro == null:
+				comprobar(n.camino(n.frente_casa(), q.global_position).size() > 1 or id in ["pista", "socorro"], "se llega andando a «%s»" % q.texto)
+			if id == "socorro":
+				j.trasladar(Vector3(q.global_position.x - 1.5, -1.3, q.global_position.z))
+				await esperar(.3)
+				comprobar(j.nada, "el bañista está donde cubre")
+			else:
+				j.trasladar(q.global_position + Vector3(0, 0, 1.2), j.piso if n.dentro else 0.0)
+			await esperar(.15)
+			if is_instance_valid(q) and not q.is_queued_for_deletion():
+				comprobar(q.disponible(j) or q.get_parent() is Npc and (q.get_parent() as Npc).huye, "«%s» se puede pulsar" % q.texto)
+				q.usar()
+			hecho = true
+			break
+		if hecho:
+			continue
+		if id == "socorro" and n.objetivo is Vector3:
+			await andar(n.objetivo, 1.0)
+			continue
+		var o := n.posicion_objetivo()
+		if n.dentro and not n.dentro is Terminal:
+			quieto += .2
+			if quieto > 1.5:
+				quieto = 0.0
+				n.dentro.salir()
+				await esperar(1.0)
+			continue
+		for d in n.puertas:
+			if d.tienda.is_equal_approx(o) or d.portal.is_equal_approx(o):
+				j.trasladar(o)
+				await Interior.entrar(n, d, "local" if d.tienda.is_equal_approx(o) else "atico", o)
+				hecho = true
+				break
+		if not hecho and o != Vector3.INF and n.dentro == null:
+			if o.is_equal_approx(Aeropuerto.TERMINAL + Vector3(-24, 0, -9.6)):
+				var q := punto("Entrar en la terminal")
+				if q == null:
+					j.trasladar(o)
+				else:
+					q.usar()
+				await esperar(1.5)
+			else:
+				j.trasladar(o + Vector3(0, 0, 1.0))
+	print("  pasos: ", vistos.keys())
+	comprobar(Juego.dinero > 2000 or id == "desahucio" and Juego.dinero != 2000, "termina y se cobra (%d €) · extra %d" % [Juego.dinero - 2000, n.get("extra")])
+	if Juego.dinero == 2000:
+		print("  se queda en: ", n.objetivo_texto, " ", n.posicion_objetivo(), " jugador ", j.global_position, " bloqueado ", Juego.bloqueado, " ", UI.historial.slice(-3))
+
+
+func _caceria() -> void:
+	var noche := n as Noche
+	var j := n.jugador
+	await esperar(.5)
+	var o := noche.objetivo_npc
+	var modo := noche.modo
+	comprobar(modo in Cacerias.MODOS, "toca «%s»" % modo)
+	for v: Npc in get_tree().get_nodes_in_group("vigilantes"):
+		v.alcance = .1
+	if modo == "megafonia":
+		comprobar(not o.visible and noche.encerrado, "está dentro de la terminal")
+		comprobar(n.camino(n.frente_casa(), punto("Llamar a información").global_position).size() > 20, "se llega a la cabina")
+		punto("Llamar a información").usar()
+		await esperar(7.0)
+		comprobar(o.visible and not noche.encerrado, "sale al llamarlo")
+		await esperar(14.0)
+		comprobar(o.global_position.x > 42.0, "se va al lado oscuro (%.0f, %.0f)" % [o.global_position.x, o.global_position.z])
+	elif modo == "taxi":
+		var c := Coche.crear(n, o.global_position + Vector3(0, 0, 4.5), PI / 2, 1)
+		j.trasladar(c.global_position + Vector3(0, 0, 2.2))
+		j._subir_cercano()
+		comprobar(j.coche == c, "al volante")
+		await esperar(1.5)
+		comprobar(not o.visible, "sube al coche")
+		var q: Array = n.calzada(Noche.BOSQUE)
+		c.global_position = q[0]
+		await esperar(1.5)
+		comprobar(o.visible and o.global_position.distance_to(c.global_position) < 8.0 and n.libre(o.global_position), "se baja en el pinar, junto al coche (%s; coche %s; libre %s)" % [o.global_position, c.global_position, n.libre(o.global_position)])
+		j.bajar()
+		await esperar(.3)
+		comprobar(j.coche == null, "tú también te bajas")
+	else:
+		if modo != "cascada":
+			comprobar(n.camino(n.frente_casa(), o.global_position).size() > 20, "se llega andando desde casa")
+		var p0 := o.global_position
+		var lejos := 0.0
+		var agachado := false
+		for k in 120:
+			await esperar(.2)
+			lejos = maxf(lejos, o.global_position.distance_to(p0))
+			agachado = agachado or o.quieto
+			comprobar(absf(o.global_position.y - n.suelo(o.global_position + Vector3(0, .5, 0))) < 1.0, "pisa el suelo") if k % 40 == 0 else null
+		comprobar(lejos > 4.0, "se mueve (%.0f m)" % lejos)
+		if modo == "corredor":
+			comprobar(agachado and lejos > 20.0, "corre y se para a atarse los cordones")
+	var que: String = {"puente": "Empujarlo al agua", "cascada": "Empujarlo por la cascada"}.get(modo, "Atacar por la espalda")
+	var q: Punto = null
+	for k in 400:
+		o.alcance = .1
+		j.trasladar(o.global_position - o.frente() * 1.0, 0.0)
+		await esperar(.1)
+		q = punto(que)
+		if q:
+			break
+	comprobar(q != null, "puede «%s»" % que)
+	if q == null:
+		return
+	q.usar()
+	await esperar(4.0)
+	comprobar(noche.muerto, "hecho")
+	if que.begins_with("Empujar"):
+		comprobar(noche.resuelto and noche.casa != null, "parece un accidente y toca volver a casa")
+		comprobar(o.global_position.y < 3.0 or modo == "cascada" and o.global_position.y < 18.0, "ha caído (%s)" % o.global_position)
+		if modo == "puente":
+			comprobar(not o.visible, "se lo traga el agua")
+	else:
+		comprobar(punto("Cargar el cuerpo") != null, "se puede cargar el cuerpo")
+
+
+## La terminal por dentro: se entra, se ve la pista, el panel cuenta lo que hace el avión, el arco pita y se vuela de pasajero.
+func _terminal() -> void:
+	var j := n.jugador
+	var a := n.aeropuerto
+	comprobar(n.camino(n.frente_casa(), Vector3(-24, 0, 297)).size() > 20, "se llega andando a la puerta")
+	for lado: float in Terminal.ACCESOS:
+		j.trasladar(Vector3(lado, 0, 296))
+		await esperar(.2)
+		var q: Punto = null
+		for p: Punto in get_tree().get_nodes_in_group("puntos"):
+			if p.texto == "Entrar en la terminal" and absf(p.global_position.x - lado) < 3.0:
+				q = p
+		q.usar()
+		await esperar(1.2)
+		var t := n.dentro as Terminal
+		comprobar(t != null and absf(j.global_position.x - lado) < 1.0 and j.global_position.z > 301.0, "entras por la puerta %d (%s)" % [lado, j.global_position])
+		comprobar(not a._terminal.visible and a._forma_terminal.disabled, "el edificio macizo se aparta")
+		await andar(Vector3(lado, 0, 307), 5.0)
+		comprobar(j.global_position.z > 305.0 and absf(j.global_position.y - .1) < .05, "se anda por el vestíbulo (%s)" % j.global_position)
+		await andar(Vector3(lado, 0, 330), 4.0)
+		comprobar(j.global_position.z < 310.5, "la mampara no se atraviesa")
+		await andar(Vector3(lado, 0, 305.5), 3.0)
+		await andar(Vector3(0, 0, 305.5), 9.0)
+		Juego.objetos["cuchillo"] = 1
+		await andar(Vector3(0, 0, 313), 5.0)
+		comprobar(j.global_position.z > 311.0, "se pasa por el arco (%s)" % j.global_position)
+		comprobar(t._pitado, "el arco pita con un cuchillo")
+		await andar(Vector3(0, 0, 340), 3.0)
+		comprobar(j.global_position.z < 316.0, "el ventanal no se atraviesa")
+		Juego.objetos.erase("cuchillo")
+		for g: Npc in t.gente:
+			comprobar(g.global_position.z > 301.0 and g.global_position.z < 316.5 and absf(g.global_position.y - .1) < .1, "el pasaje está dentro (%s)" % g.global_position) if g == t.gente[0] or not g.quieto else null
+		j.trasladar(t.to_global(Vector3(lado, 0, -6.0)), Terminal.CENTRO.y)
+		punto("Salir a la calle").usar()
+		await esperar(1.0)
+		comprobar(n.dentro == null and j.global_position.z < 300.0 and n.libre(j.global_position) and a._terminal.visible and not a._forma_terminal.disabled, "fuera otra vez (%s)" % j.global_position)
+	for f: int in [AvionLinea.ESPERA, AvionLinea.CARRERA, AvionLinea.LEJOS, AvionLinea.FRENA]:
+		a.linea.fase = f
+		comprobar(Terminal.estado_linea(a.linea) == {AvionLinea.ESPERA: "EMBARCADO", AvionLinea.CARRERA: "DESPEGANDO", AvionLinea.LEJOS: "EN VUELO", AvionLinea.FRENA: "EN TIERRA"}[f], "el panel dice lo que hace el avión")
+	for h: float in [8.0, 12.3, 19.9, 23.9, 28.5]:
+		var v := Terminal.vuelos(h, 3)
+		comprobar(v.size() == 6 and v.all(func(x: Array) -> bool: return x[0] > h * 60.0) and v[0][0] <= v[1][0], "panel de las %.1f: seis vuelos por salir y en orden" % h)
+
+
+func _panoramico() -> void:
+	var j := n.jugador
+	var antes := Juego.hora
+	VueloPanoramico.salir(n, {"q": Aeropuerto.TERMINAL, "clase": "cafeteria", "nombre": "", "tienda": Vector3(-24, 0, 298)})
+	await esperar(1.0)
+	var v: VueloPanoramico = n.get_children().filter(func(x: Node) -> bool: return x is VueloPanoramico)[0]
+	var alto := 0.0
+	var peor := 999.0
+	for k in 76 * 4:
+		await esperar(.25)
+		if not is_instance_valid(v):
+			break
+		var p := v.avion.global_position
+		alto = maxf(alto, p.y)
+		if p.y > 30.0:
+			peor = minf(peor, p.y - maxf(n.suelo(p) + n.altura(p), 0.0))
+	await esperar(1.5)
+	comprobar(alto > 100.0 and peor > 15.0, "vuela alto (%.0f m) y no roza nada (%.0f m)" % [alto, peor])
+	comprobar(not is_instance_valid(v) and n.dentro is Terminal and j.figura.visible and not j.forma.disabled and j.is_physics_processing(), "aterriza y estás en la puerta")
+	comprobar(Juego.hora > antes + .4, "ha pasado media hora")
+	await andar(Vector3(0, 0, 306), 4.0)
+	comprobar(j.velocity.length() >= 0.0 and j.global_position.distance_to(Vector3(-3.85, .1, 313.8)) > 2.0, "puedes andar")
