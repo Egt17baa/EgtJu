@@ -121,7 +121,7 @@ func _pulsar(si: bool) -> void:
 func _jugar(n: Nivel) -> void:
 	var j := n.jugador
 	# si se ha metido en un edificio sin querer, sale; los dos segundos dejan empezar lo que se hace dentro
-	adentro = adentro + 1.0 / 30.0 if n.dentro is Interior else 0.0
+	adentro = adentro + 1.0 / 30.0 if n.dentro is Interior and not _en_este_piso(n) else 0.0
 	if adentro > 2.0:
 		adentro = 0.0
 		_pulsar(false)
@@ -162,6 +162,12 @@ func _jugar(n: Nivel) -> void:
 		_al_volante(n)
 		return
 	_ir_y_usar(n)
+
+
+## El objetivo está dentro, en el mismo piso que el jugador.
+func _en_este_piso(n: Nivel) -> bool:
+	var o := n.posicion_objetivo()
+	return n.dentro is Interior and o != Vector3.INF and not is_nan(n.jugador.piso) and absf(o.y - n.jugador.piso) < 2.0
 
 
 ## Servicios que se hacen conduciendo: sube al patrulla y lo coloca junto al objetivo.
@@ -276,7 +282,7 @@ func _ir_y_usar(n: Nivel) -> void:
 	var atras := Vector3.ZERO
 	if n.objetivo is Npc:
 		atras = -(n.objetivo as Npc).frente() * (12.0 if n.get("sospechoso") == n.objetivo else 1.2)
-	j.global_position = Vector3(o.x, o.y if n.get("dentro") and o.y < -10.0 else 0.0, o.z) + atras      # los locales están bajo tierra
+	j.global_position = Vector3(o.x, o.y if n.get("dentro") and o.y < -10.0 else (j.piso if _en_este_piso(n) else 0.0), o.z) + atras      # los locales están bajo tierra
 	# al seguir a alguien pasa ante portales y tiendas: ahí no llama
 	_pulsar(j.objetivo_accion != null and not (n.objetivo is Npc and j.objetivo_accion in [n.get("p_tienda"), n.get("p_portal")]))
 

@@ -294,6 +294,9 @@ func _cerrar_ojos() -> void:
 func tumbar() -> void:
 	_cerrar_ojos()
 	sombra.visible = false
+	anim.stop()      # desde la zancada que llevase, una mano o un pie quedaban bajo el suelo
+	anim.play("quieto", 0.0)
+	anim.seek(0.0, true)
 	rotation.x = -PI / 2
 	position.y = 0.14
 	_girar("L UpperArm", Vector3.BACK, .7)

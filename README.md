@@ -36,6 +36,7 @@ godot --path juego                                     # jugar
 sh juego/pruebas/todas.sh                              # partidas completas automáticas
 godot --headless --path juego --export-release Windows ../construido/DobleTurno.exe
 godot --headless --path juego --export-release Android ../construido/DobleTurno.apk
+python herramientas/manifiesto_voz.py construido/DobleTurno.apk   # declara la voz del aparato; después, zipalign y apksigner
 
 pip install bpy==5.3.1                                 # Python 3.13
 python herramientas/crear_modelos.py juego/modelos     # rehacer los modelos

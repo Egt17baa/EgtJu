@@ -2337,6 +2337,7 @@ func _encargo() -> void:
 	var id := Juego.servicio_forzado
 	var vistos := {}
 	var quieto := 0.0
+	var volvio := id != "silencio"
 	await esperar(.5)
 	for paso in 900:
 		await esperar(.2)
@@ -2346,6 +2347,17 @@ func _encargo() -> void:
 			continue
 		j.salud = 1.0
 		vistos[n.objetivo_texto] = true
+		if not volvio and n.dentro and n.objetivo is Npc:      # se va a media misión y vuelve: tiene que poder seguir
+			volvio = true
+			var d0: Dictionary = n.dentro.dato
+			await n.dentro.salir()
+			await esperar(2.0)
+			j.trasladar(d0.portal)
+			await esperar(.3)
+			comprobar(j.objetivo_accion != null, "al volver, el portal se puede abrir (%s)" % (j.objetivo_accion.texto if j.objetivo_accion else "nada"))
+			await Interior.entrar(n, d0, "atico", d0.portal)
+			await esperar(.5)
+			comprobar(n.dentro != null and is_instance_valid(n.objetivo) and absf(n.objetivo.global_position.y - j.piso) < 1.0, "y ella sigue en su piso")
 		var hecho := false
 		if j.coche is Barco and id == "deriva":
 			var b: Barco = j.coche
@@ -2698,6 +2710,8 @@ func _tropiezos() -> void:
 	j._caida_de = 9.0
 	j.figura.desplomar(j, n, Vector3(0, 0, -.5), .7)
 	comprobar(j.figura.desplome != null, "cae")
+	if j.figura.desplome:
+		j.figura.desplome.fijo_y = NAN      # como al saltar de verdad: el suelo es el de la calle y choca con la caja
 	for k in 150:
 		await esperar(.1)
 		if not j.cae:
