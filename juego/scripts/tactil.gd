@@ -30,6 +30,8 @@ func _process(_dt: float) -> void:
 		botones.coche = [Vector2(s.x - 255, s.y - 90), 44.0, "SALIR"]
 	elif en_aire:
 		botones.coche[2] = "VOLAR"
+	if al_volante() and RadioCoche.suena_en(_jugador().coche):
+		botones.radio = [Vector2(s.x - 355, s.y - 178), 42.0, "RADIO"]
 	queue_redraw()
 
 

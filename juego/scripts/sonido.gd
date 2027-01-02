@@ -13,6 +13,7 @@ var sin_voz := {}                     ## Frases sin locución (lo revisan las pr
 var voces_activas := true
 var db_ambiente := -8.0
 var cache := {}
+var _leyendo := false
 var orador: Figura                    ## De qué cara sale la voz que suena.
 var boca := Vector2.ZERO              ## Cuánto se abre y cuánto se redondea ahora mismo.
 var _oido: AudioEffectSpectrumAnalyzerInstance
@@ -168,7 +169,23 @@ func _siguiente_locucion() -> void:
 	habla.play()
 
 
+## Lo que improvisa la IA no está grabado: lo lee la voz en español del propio aparato, si la tiene. Nada sale de él.
+func leer(texto: String, n: Npc) -> void:
+	if not voces_activas or UI.automatico or not Juego.ajuste("voz_ia", true) or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) or texto.begins_with("("):
+		return
+	var v := DisplayServer.tts_get_voices_for_language("es")
+	if v.is_empty():
+		return
+	_leyendo = true
+	DisplayServer.tts_stop()
+	var tono := 1.22 if n.figura.mujer else .84
+	DisplayServer.tts_speak(texto, v[(n.voz + 2 * n.timbre) % v.size()], 85, tono + .07 * n.voz, 1.05)
+
+
 func callar() -> void:
+	if _leyendo:
+		_leyendo = false
+		DisplayServer.tts_stop()
 	cola.clear()
 	habla.stop()
 	habla.stream = null

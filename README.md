@@ -3,7 +3,7 @@
 De día eres policía. De noche, asesino en serie. Que nadie una los dos turnos.
 
 Juego 3D en tercera persona para **Android 16 y 17** y **Windows**, hecho con Godot 4.8 y Blender 5.3.1.
-Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.7**.
+Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta 0.9**.
 
 ## Controles
 
@@ -23,6 +23,7 @@ Ficción para adultos: contiene violencia, sin sangre explícita. Estado: **beta
 | Caminar (nadie te oye) | X | CAMINAR, o inclinar poco el joystick |
 | Correr | Mantener Mayús | CORRER (un toque) |
 | Saltar | Espacio (al trote, lo bajo se salta solo) | SALTAR |
+| Radio del coche: cambiar de emisora | T | RADIO |
 | Pausa | Esc | II |
 
 También admite mando.
@@ -39,6 +40,7 @@ godot --headless --path juego --export-release Android ../construido/DobleTurno.
 pip install bpy==5.3.1                                 # Python 3.13
 python herramientas/crear_modelos.py juego/modelos     # rehacer los modelos
 python herramientas/crear_sonidos.py juego/sonidos     # rehacer los sonidos
+python herramientas/musica_radio.py juego/sonidos      # rehacer la radio de los coches
 python herramientas/crear_iconos.py                    # rehacer los iconos del mapa y los objetos
 python herramientas/icono.py                           # rehacer el logo: dibuja el SVG y saca los PNG (Node con Playwright y Chromium)
 python herramientas/crear_texturas.py juego/texturas   # rehacer rótulos y nubes (numpy y pillow)
@@ -69,6 +71,6 @@ Sin modelo, el juego funciona igual con sus diálogos escritos.
 
 ## Voces
 
-Todos los diálogos escritos están locutados con ElevenLabs (las respuestas de la IA van solo con subtítulos); se apagan en Ajustes. Para rehacerlas:
+Todos los diálogos escritos están locutados con ElevenLabs (lo que improvisa la IA lo lee la voz en español del propio aparato, si tiene una); se apagan en Ajustes. Para rehacerlas:
 `python herramientas/guion_voces.py --lotes` saca el guion por personaje y `herramientas/procesar_voces.py` prepara los audios.
 Si cambias una frase, la prueba `reglas` avisa de que le falta la locución.

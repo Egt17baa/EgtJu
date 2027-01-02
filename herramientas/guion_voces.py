@@ -33,8 +33,21 @@ VOCES = {  # personaje -> (identificador, voz de ElevenLabs, voice_id)
     "Nico": ("nico", "Samuel Martí", "p0BtqOowRRDL0yZSA8ki"),
     "Gálvez": ("galvez", "Johnny", "HMCmDsbKeaSZp5LMOYKR"),
     "Sole": ("sole", "Estela", "iuYybvSfclFoJ9ab2Im6"),
+    "Irina": ("irina", "Almudena", "yCLssSosdMTxyB24Ts1n"),
+    "Dana": ("dana", "Candela", "lK0ONLTrmcFYJ2Of0rej"),
+    "Portera": ("portera", "Alicia", "gJRiPFmdtnzy8AZHi9ZF"),
+    "Panadera": ("panadera", "Mónica", "tMIUJmi6IZdUQ0uSyjWu"),
+    "Becario": ("becario", "Ivan", "tiLLtV9wMMOH9veLVjTi"),
+    "Taxista": ("taxista", "Santino Oseina", "uC6hqNAXd5MFykznIdPu"),
+    "Megafonía": ("megafonia", "Vera", "tDswH7a7ZrRe2vorUfDe"),
+    "Azafata": ("azafata", "Laura", "tDswH7a7ZrRe2vorUfDe"),
+    "Piloto": ("piloto", "Pablo", "f87TLULJcj26JlZe4ovm"),
+    "Turista": ("turista", "Pepe Joker", "VS8EG6AwAt596OVil44L"),
+    "Guardabosques": ("guardabosques", "Gabriel Jiménez", "0ax9MLYGdJqDICkrcrJ0"),
+    "Músico": ("musico", "Gerard", "HKmS7A8aSPcIanvSuj1q"),
+    "Pasajero": ("pasajero", "la del piloto, sin filtro de radio", "f87TLULJcj26JlZe4ovm"),
 }
-ALIAS = {"Tendero": "Conductor", "Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias", "Patrullera": "Médica", "Testigo": "Agente", "Instructora": "Sole"}
+ALIAS = {"Tendero": "Conductor", "Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias", "Patrullera": "Médica", "Testigo": "Agente", "Instructora": "Sole", "Pescador": "Anciano", "Doña Pilar": "Amparo"}
 TONO = [
     ("No ha pasado nada, agente", "nervous, lying"), ("Veintiséis años", "tired"), ("Le he dicho que nadie", "whispers, tense"), ("La escoba está", "softly, then whispers"), ("Eso mismo me dijo", "bitterly"), ("Siéntese, que hoy", "warmly"),
     ("A mi sobrino lo tienen", "bitterly"), ("Nico ha vuelto", "softly"), ("Ese hombre ha mandado", "tired, scared"), ("Han matado a Gálvez. Ya", "uneasy"), ("Han matado a Gálvez y", "bitterly"), ("Pase, hombre", "happy"), ("Lo ha arreglado un", "moved"),
@@ -97,13 +110,13 @@ def pon(q, t):
 
 
 personajes = set(VOCES) | set(ALIAS)
-for n in ("dia", "servicios_fuera", "noche", "escena", "prision", "venganza", "granja", "vecinos", "director", "npc", "interior", "nocturnas", "aeropuerto", "gran_via", "sucesos"):
+for n in ("dia", "servicios_fuera", "noche", "escena", "prision", "venganza", "granja", "vecinos", "director", "npc", "interior", "nocturnas", "aeropuerto", "gran_via", "sucesos", "encargos", "cacerias", "terminal", "vuelo_panoramico"):
     for m in re.finditer(r"\[\s*" + CARA + r",\s*" + CARA + r"\s*(?:,\s*(?:true|false))?\]|UI\.decir\(" + CARA + r",\s*" + CARA, leer(n)):
         q, t = (m[1], m[2]) if m[2] is not None else (m[3], m[4])
         if (q in personajes) and "%" not in t and t != "(...)" and t != "clase":
             pon(q, t)
 barrios = re.findall(CARA, re.search(r"const BARRIOS := (.*)", leer("ciudad"))[1])
-for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia") + leer("servicios_fuera") + leer("gran_via")):
+for t in [b + "." for b in barrios] + re.findall(r'_radio\([^"]*"([^"]+)"\)', leer("dia") + leer("servicios_fuera") + leer("gran_via") + leer("encargos")):
     pon("Emisora", t)
 for t in ("El Salto.", "Valle del Salto.", "Puente del Estrecho.", "La Marina.", "Paseo del Mar.", "El Faro.", "Parque de la Ribera.", "Aeropuerto de Almudena.", "Playa de Levante.", "Aeroclub."):
     pon("Emisora", t)
@@ -111,10 +124,22 @@ i = leer("interior")
 for t in re.findall(r'UI\.decir\(quien, "([^"]+)"', i) + re.findall(r'"\w+": "([^"]+)"', re.search(r"UI\.decir\(quien, \{(.*?)\}", i, re.S)[1]):
     pon("Tendera", t)
     pon("Tendero", t)
-for t in re.findall(CARA, re.search(r'UI\.decir\("Sole", (.*)', leer("nocturnas"))[1]):
-    if t != "hablado":
-        pon("Sole", t)
-for t in re.findall(r'"Emisora", "([^"]*%s[^"]*)"', leer("dia") + leer("servicios_fuera")):
+for q, t in re.findall(r'"(Sole|Irina|Dana)": "([^"]+)"', leer("nocturnas")):
+    pon(q, t)
+for q, l in re.findall(r'"(Sole|Irina|Dana)": \[("[^\n]*?")\]', re.search(r"const HOLA := .*?\n.*?\n.*?\n", leer("nocturnas"), re.S)[0]):
+    for t in re.findall(CARA, l):
+        pon(q, t)
+# la otra mitad de la gente de la calle dice lo mismo con otra voz
+otra = dict(re.findall(r'"(\w+)": "(\w+)"', re.search(r"const OTRA_VOZ := (.*)", leer("vecinos"))[1]))
+for n, parte in (("vecinos", r"const NOCHE_TEMAS.*?static var"), ("npc", r"const FRASES := \{.*?\n\}")):
+    for q, t in re.findall(r"\[" + CARA + ", " + CARA + r"\]", re.search(parte, leer(n), re.S)[0]):
+        if q in otra:
+            pon(otra[q], t)
+for t in ("Buenos días. ¿En qué puedo ayudarle?", "Buenas noches. Ya queda poca gente. ¿Qué necesita?"):
+    pon("Azafata", t)
+for t in ("Torre, pista a la vista y limpia. Dele las gracias a ese loco de ahí abajo.", "Torre, nos desviamos. Aquí abajo sigue habiendo alguien recogiendo basura."):
+    pon("Piloto", t)
+for t in re.findall(r'"Emisora", "([^"]*%s[^"]*)"', leer("dia") + leer("servicios_fuera") + leer("encargos")):
     for b in barrios:
         pon("Emisora", t.replace("%s", b))
 for t in re.findall(r'\n\t\["([^"]+)", \[', leer("dia")):

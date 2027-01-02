@@ -98,6 +98,12 @@ No viene con el juego: se descarga solo si el jugador activa la IA.
 - **Gemma 4 E2B**, de Google: <https://ai.google.dev/gemma>. Apache-2.0.
 - **Qwen3 1.7B**, de Alibaba, de relevo si Gemma no funciona en el aparato: <https://github.com/QwenLM/Qwen3>. Apache-2.0.
 
+## Música
+
+La música de la Sala Neón (`musica_sala.ogg`) y las seis canciones de la radio de los coches (`radio_pop_*`, `radio_regueton_*`,
+`radio_hiphop_*`) son originales de este proyecto: las compone y sintetiza nota a nota el código de `herramientas/musica_sala.py` y
+`herramientas/musica_radio.py`, sin muestras ni grabaciones ajenas. Van bajo la AGPL-3.0, como el resto del juego.
+
 ## Voces y sonidos
 
 Las locuciones de `juego/voces/` y los sonidos lluvia, viento, trueno, trueno_lejos, claxon, cortocircuito, pala, tierra, choque, choque_leve, cizalla, palanca, mechero, chapuzon, ganzua, maletero, bolsa, murmullo, pajaros, grillos, perro y persiana de `juego/sonidos/` se han generado con [ElevenLabs](https://elevenlabs.io) (modelos Eleven v4 y Text to Sound v3); las voces,

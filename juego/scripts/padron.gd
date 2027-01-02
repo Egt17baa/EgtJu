@@ -109,6 +109,7 @@ static func encarnar(n: Npc, id: int) -> void:
 	var v := todos()[id]
 	n.vecino = id
 	n.voz = v.voz
+	n.timbre = id / 2 % 2
 	n.figura.modelo.scale = Vector3.ONE * v.talla
 	var m := n.mente
 	m.caracter = v.caracter

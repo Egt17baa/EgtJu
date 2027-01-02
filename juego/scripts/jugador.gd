@@ -5,6 +5,7 @@ class_name Jugador extends CharacterBody3D
 var nivel: Nivel
 var figura := Figura.new()
 var brazo := SpringArm3D.new()
+var radio := RadioCoche.new()
 var camara := Camera3D.new()
 var forma := CollisionShape3D.new()
 var guinada := 0.0
@@ -85,6 +86,8 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, giro := 0.0) -> Jugador:
 	j.brazo.top_level = true
 	j.brazo.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	j.brazo.add_child(j.camara)
+	j.radio.jugador = j
+	j.add_child(j.radio)
 	j.camara.fov = 68
 	j.camara.far = 330
 	j.add_child(j.brazo)

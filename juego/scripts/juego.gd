@@ -68,9 +68,9 @@ func _ready() -> void:
 	sensibilidad = clampf(ajuste("sensibilidad", 1.0), .3, 2.5)
 	var t := {
 		"adelante": [KEY_W, KEY_UP], "atras": [KEY_S, KEY_DOWN], "izquierda": [KEY_A, KEY_LEFT], "derecha": [KEY_D, KEY_RIGHT],
-		"accion": [KEY_E], "coche": [KEY_F], "agachar": [KEY_C, KEY_CTRL], "correr": [KEY_SHIFT], "ritmo": [KEY_X, KEY_CAPSLOCK], "golpear": [KEY_Q], "pausa": [KEY_ESCAPE], "subir": [KEY_SPACE], "descender": [KEY_C, KEY_CTRL], "mapa": [KEY_ENTER, KEY_KP_ENTER, KEY_M], "objetos": [KEY_I], "usar": [KEY_R],
+		"accion": [KEY_E], "coche": [KEY_F], "agachar": [KEY_C, KEY_CTRL], "correr": [KEY_SHIFT], "ritmo": [KEY_X, KEY_CAPSLOCK], "golpear": [KEY_Q], "pausa": [KEY_ESCAPE], "subir": [KEY_SPACE], "descender": [KEY_C, KEY_CTRL], "mapa": [KEY_ENTER, KEY_KP_ENTER, KEY_M], "objetos": [KEY_I], "radio": [KEY_T], "usar": [KEY_R],
 	}
-	var mando := {"accion": JOY_BUTTON_X, "coche": JOY_BUTTON_Y, "agachar": JOY_BUTTON_B, "correr": JOY_BUTTON_LEFT_SHOULDER, "ritmo": JOY_BUTTON_LEFT_STICK, "golpear": JOY_BUTTON_RIGHT_SHOULDER, "subir": JOY_BUTTON_A, "descender": JOY_BUTTON_B, "mapa": JOY_BUTTON_BACK, "usar": JOY_BUTTON_DPAD_UP, "pausa": JOY_BUTTON_START}
+	var mando := {"accion": JOY_BUTTON_X, "coche": JOY_BUTTON_Y, "agachar": JOY_BUTTON_B, "correr": JOY_BUTTON_LEFT_SHOULDER, "ritmo": JOY_BUTTON_LEFT_STICK, "golpear": JOY_BUTTON_RIGHT_SHOULDER, "subir": JOY_BUTTON_A, "descender": JOY_BUTTON_B, "mapa": JOY_BUTTON_BACK, "usar": JOY_BUTTON_DPAD_UP, "radio": JOY_BUTTON_DPAD_LEFT, "pausa": JOY_BUTTON_START}
 	var ejes := {"adelante": [JOY_AXIS_LEFT_Y, -1.0], "atras": [JOY_AXIS_LEFT_Y, 1.0], "izquierda": [JOY_AXIS_LEFT_X, -1.0], "derecha": [JOY_AXIS_LEFT_X, 1.0]}
 	for a in t:
 		InputMap.add_action(a, 0.2)

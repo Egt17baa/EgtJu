@@ -3,6 +3,14 @@ class_name Vecinos
 ## Conversaciones con la gente de la calle: opinan, recuerdan, sueltan pistas y se forman una idea de ti.
 ## Con la IA puesta, habla ella; sin ella, frases escritas. En los dos casos funciona sin conexión y no envía nada a ningún sitio.
 
+const OTRA_VOZ := {"Vecina": "Portera", "Tendera": "Panadera", "Estudiante": "Becario", "Conductor": "Taxista"}
+const NOCHE_TEMAS := ["¿Ha visto pasar a alguien?", "¿Qué hace en la calle a estas horas?", "¿No le da miedo el Justiciero?", "Nada. Buenas noches."]
+const NOCHE_HOLA := [["Vecina", "¿Qué quiere? Llevo las llaves en la mano, se lo aviso."], ["Tendera", "Está cerrado. Y yo también, a estas horas."], ["Estudiante", "Tío, qué susto. ¿Siempre te acercas así?"], ["Conductor", "No llevo suelto. Ni ganas de charla."]]
+const NOCHE_OTRA := [["Vecina", "¿Otra vez usted? Me está poniendo nerviosa."], ["Tendera", "Ya le he dicho lo que sabía. Buenas noches."], ["Estudiante", "Vale, esto empieza a ser raro."], ["Conductor", "Mire, amigo, cada uno por su acera."]]
+const NOCHE_VISTO := [["Vecina", "Una patrulla, hace cinco minutos. Y a usted, que no me gusta nada."], ["Tendera", "Gente con prisa. De noche todo el mundo camina como si debiera dinero."], ["Estudiante", "A un tipo con traje y a dos que lo seguían. No he preguntado."], ["Conductor", "Veo de todo y no recuerdo nada. Así llevo treinta años al volante."]]
+const NOCHE_HORAS := [["Vecina", "Vengo de cuidar a mi hermana. Y a usted qué le importa."], ["Tendera", "Sacar la basura. Es mi única salida del día, no me la estropee."], ["Estudiante", "No puedo dormir. Camino hasta que se me pasa."], ["Conductor", "Buscar dónde aparcar. Cuarenta minutos llevo."]]
+const NOCHE_MIEDO := [["Vecina", "Me da más miedo la gente que se tapa la cara."], ["Tendera", "Yo no he hecho nada malo. Nada gordo, vaya."], ["Estudiante", "Dicen que lleva capucha. Como tú. Bueno, me voy a ir yendo."], ["Conductor", "Ese solo mata a quien se lo busca. O eso me repito."]]
+
 const TEMAS := ["¿Ha visto algo raro estos días?", "¿Qué piensa del Justiciero?", "¿Qué se cuenta por el barrio?", "¿Cómo va la vida por aquí?", "¿Adónde va cuando quiere desconectar?", "¿Y a usted qué le quita el sueño?", "Nada más. Buen día."]
 const IA := "Que me conteste la IA… (se descarga una vez)"
 const RESPUESTAS := ["Nadie tiene derecho a decidir quién muere.", "A veces la ley llega tarde.", "Si supiera quién es, ¿lo denunciaría?"]
@@ -46,11 +54,16 @@ static var cuenta := 0           ## Conversaciones terminadas.
 
 ## La frase que le corresponde a esta persona.
 static func suya(k: int, frases: Array) -> Array:
-	return frases[k]
+	return frases[k] if k < 4 else [OTRA_VOZ[frases[k - 4][0]], frases[k - 4][1]]
+
+
+## De 0 a 3, quién es; de 4 a 7, lo mismo dicho por otra persona con otra voz.
+static func cual(n: Npc) -> int:
+	return (0 if n.figura.mujer else 2) + n.voz + 4 * n.timbre
 
 
 static func disponible(n: Npc) -> bool:
-	return (not n.nivel.noche or n.fijo and Cerebro.lista()) and n.ko <= 0.0 and not n.pelea and not n.muerto and not n.huye and n.mente != null and n.mente.que not in ["escapar", "llamar", "cruzar"] and (en_pruebas or not UI.automatico)
+	return n.ko <= 0.0 and not n.pelea and not n.muerto and not n.huye and n.mente != null and n.mente.que not in ["escapar", "llamar", "cruzar"] and (en_pruebas or not UI.automatico)
 
 
 ## La primera vez que hablas con alguien cuenta, y el barrio se fía más; o menos, si antes lo has empujado.
@@ -66,7 +79,7 @@ static func _contar(m: Mente, aqui: String) -> void:
 
 static func hablar(n: Npc) -> void:
 	var m := n.mente
-	var k := (0 if n.figura.mujer else 2) + n.voz   # se guarda: quien habla puede irse a mitad de frase
+	var k := cual(n)   # se guarda: quien habla puede irse a mitad de frase
 	var aqui := Ciudad.barrio(n.global_position)
 	m.olvidar()
 	m.que = "mirar"
@@ -75,7 +88,8 @@ static func hablar(n: Npc) -> void:
 	n.mirar_a(m.foco, 1.0)
 	n.nivel.jugador.figura.rotation.y = n.rotation.y + PI
 	if n.nivel.noche:      # de noche no hablas como policía
-		await charla_libre(n)
+		if not (Cerebro.lista() and await charla_libre(n)) and is_instance_valid(n):
+			await _de_noche(n, k)
 		return
 	if Cerebro.lista() and await charla_libre(n) or not is_instance_valid(n):
 		return
@@ -128,7 +142,7 @@ static func hablar(n: Npc) -> void:
 				await UI.conversar([suya(k, JUSTICIA)])
 				var r := await UI.elegir("¿Qué le dices?", RESPUESTAS)
 				await UI.conversar([suya(k, [CONTRA, FAVOR, DENUNCIA][r])])
-				var quien: String = suya(k, HOLA)[0]
+				var quien: String = HOLA[k % 4][0]
 				if r == 0:
 					Juego.fiarse(aqui, 1)
 				elif r == 1:
@@ -151,6 +165,20 @@ static func hablar(n: Npc) -> void:
 					UI.aviso("Se comenta: %s%s." % [Cronica.contar(h), " (se lo contó %s)" % h.de if h.get("de", "") != "" else ""])
 			_:
 				await UI.conversar([suya(k, BARRIO)])
+
+
+## Un encapuchado que pregunta de noche: contestan, pero con prisa y sin quitarte ojo.
+static func _de_noche(n: Npc, k: int) -> void:
+	var m := n.mente
+	await UI.conversar([suya(k, NOCHE_OTRA if m.recuerdo.get("noche") else NOCHE_HOLA)])
+	m.recuerdo["noche"] = true
+	while is_instance_valid(n):
+		var ops: Array = NOCHE_TEMAS.filter(func(x: String) -> bool: return not m.recuerdo.has(x))
+		var q: String = ops[await UI.elegir("Hablar", ops)]
+		if not is_instance_valid(n) or q == NOCHE_TEMAS[-1]:
+			return
+		m.recuerdo[q] = true
+		await UI.conversar([suya(k, [NOCHE_VISTO, NOCHE_HORAS, NOCHE_MIEDO][NOCHE_TEMAS.find(q)])])
 
 
 ## Lo más sonado de lo que esta persona sabe. Vacío si no hay nada.
@@ -247,6 +275,8 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 		_contar(n.mente, aqui)
 	var dicho: String = r[0]
 	var ideas := _ideas(n, r[2], aqui) if is_instance_valid(n) else []
+	if is_instance_valid(n):
+		Sonido.leer(dicho, n)
 	var subio := false
 	var mio := []
 	var previa := Persona.antes(n) if is_instance_valid(n) else ""
@@ -254,6 +284,7 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 		if not is_instance_valid(n) or n.muerto:
 			return true
 		var t := await UI.preguntar(quien, dicho if dicho != "" else "%s, %d años. Le has parado en la calle." % [(f.oficio as String).capitalize() if extra == "" else "Te mira de arriba abajo", f.edad], ideas)
+		Sonido.callar()
 		if t == "" or not is_instance_valid(n) or Cerebro.charla != mia:
 			return true
 		mio.append(t)
@@ -272,6 +303,7 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 			return true
 		ideas = _ideas(n, r[2], aqui)
 		dicho = Persona.rematar(r[0], chisme) if r[0] != "" else "(No contesta.)"
+		Sonido.leer(dicho, n)
 		n.figura.mirada = 0.0
 		match _animo_posible(n, r[1]):
 			"bien":

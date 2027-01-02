@@ -43,6 +43,7 @@ var _t_pega := 0.0
 var _pega_en := 0.0
 var _aturdido := 0.0
 var _t_pelea := 0.0
+var timbre := 0                ## 1: lo dice otra persona, con otra voz.
 var voz := 0                   ## Cuál de las dos voces de su sexo tiene.
 var _rodeo := 0.0              ## Hacia qué lado esquiva a quien tiene delante.
 var _reloj_rodeo := randf() * .3
@@ -74,6 +75,10 @@ static var _cerca := {}        ## Casilla de 1 m -> personajes, rehecho en cada 
 static var _tacto: PhysicsShapeQueryParameters3D
 
 const FRASES := {
+	"ocupado": [["Vecina", "Ahora no, que estoy pendiente de otra cosa."], ["Tendera", "Luego hablamos, ¿sí?"], ["Estudiante", "Un segundo, que ando liado."], ["Conductor", "No es buen momento, de verdad."],
+		["Vecina", "Ya he contado todo lo que sabía."], ["Tendera", "Haga lo suyo, que yo hago lo mío."], ["Estudiante", "Todo bien. Más o menos."], ["Conductor", "¿Sigue usted aquí? Menos mal."]],
+	"companero": [["Policía", "Sin novedad por aquí. Y que dure."], ["Agente", "¿Te queda mucho de turno? A mí, una vida."], ["Patrullera", "Ojo esta semana. Duarte está revisando todos los partes."],
+		["Policía", "Anoche otra vez doblando turno. Mi mujer ya me presenta como su primo."], ["Agente", "Si ves a Marcos, dile que me debe un café."], ["Patrullera", "Tú también tienes cara de no haber dormido."]],
 	"saluda": [["Vecina", "Buenos días, agente."], ["Tendera", "Con usted aquí me quedo más tranquila."], ["Estudiante", "Eh, agente. ¿Todo bien por el barrio?"], ["Conductor", "Buenas. Mucho trabajo, ¿no?"],
 		["Vecina", "¿Ya ha desayunado, agente? Tiene mala cara."], ["Tendera", "A ver si duerme más, hombre de Dios."], ["Estudiante", "Bonita placa. ¿Pesa mucho?"], ["Conductor", "Oiga, el semáforo de la esquina lleva tres días en rojo."]],
 	"lluvia": [["Vecina", "¡Vaya manera de llover!"], ["Tendera", "Ay, la colada."], ["Estudiante", "Genial. Me voy a empapar."], ["Conductor", "Esto no para en toda la noche."]],
@@ -109,6 +114,7 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, semilla: int) -> Npc:
 	x.add_child(x.figura)
 	x.figura.vestir(ropa, semilla)
 	x.voz = semilla / 2 % 2
+	x.timbre = semilla / 4 % 2
 	x.policial = ropa in ["policia", "guardia"]
 	x.position = pos
 	x.aviso.position.y = 2.25
@@ -120,7 +126,21 @@ static func crear(n: Nivel, ropa: String, pos: Vector3, semilla: int) -> Npc:
 	x.add_child(x.aviso)
 	x.add_to_group("npcs")
 	n.add_child(x)
+	if n is Ciudad:
+		x._responder_a_todos()
 	return x
+
+
+## Nadie se queda mudo: quien no tiene conversación propia (agentes, gente de un servicio) suelta al menos una frase.
+func _responder_a_todos() -> void:
+	var q := Punto.crear("Saludar", 2.0, 0.0, Color.TRANSPARENT)
+	q.prioridad = -3
+	q.condicion = func() -> bool: return mente == null and ko <= 0.0 and not muerto and not pelea and not huye and not figura.desplome and velocidad_real < 2.5 and not nivel.perseguido() and not (nivel.noche and (policial or nivel.get("objetivo_npc") == self)) and (Vecinos.en_pruebas or not UI.automatico)
+	q.usado.connect(func() -> void:
+		mirar_a(nivel.jugador.global_position, 1.0)
+		_ultimo_grito = -99.0
+		gritar("companero" if policial else "ocupado"))
+	add_child(q)
 
 
 ## Recibe un puñetazo del jugador.
@@ -346,7 +366,10 @@ func gritar(tipo: String, urgente := false) -> void:
 	if j == null or global_position.distance_to(j.global_position) > (34.0 if urgente else 18.0) or ahora - _ultimo_grito < (.8 if urgente else 5.0):
 		return
 	var ops: Array = FRASES[tipo]
-	var f: Array = ops[2 if figura.mujer else voz] if ops.size() == 3 else ops[randi() % (ops.size() / 4) * 4 + (0 if figura.mujer else 2) + voz]
+	var agentes: bool = ops[0][0] == "Policía"
+	var f: Array = ops[randi() % (ops.size() / 3) * 3 + (2 if figura.mujer else voz)] if agentes else ops[randi() % (ops.size() / 4) * 4 + (0 if figura.mujer else 2) + voz]
+	if not agentes and timbre == 1:
+		f = [Vecinos.OTRA_VOZ[f[0]], f[1]]
 	_ultimo_grito = ahora
 	if tipo in ["susto", "cadaver", "golpeado", "atropello"]:
 		nivel.sobresalto(global_position)

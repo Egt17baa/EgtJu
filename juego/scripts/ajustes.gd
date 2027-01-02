@@ -16,6 +16,8 @@ static func poner(v: VBoxContainer, en_partida := false) -> void:
 	_deslizador(v, "Sensibilidad de la cámara", .3, 2.5, Juego.sensibilidad, func(x: float) -> void:
 		Juego.sensibilidad = x
 		Juego.guardar_ajuste("sensibilidad", x))
+	_deslizador(v, "Radio del coche", 0.0, 1.0, float(Juego.ajuste("radio", .7)), func(x: float) -> void:
+		Juego.guardar_ajuste("radio", x))
 	_deslizador(v, "Volumen", 0.0, 1.0, float(Juego.ajuste("volumen", 1.0)), func(x: float) -> void:
 		poner_volumen(x)
 		Juego.guardar_ajuste("volumen", x))
@@ -30,6 +32,17 @@ static func poner(v: VBoxContainer, en_partida := false) -> void:
 		if not si:
 			Sonido.callar())
 	v.add_child(vz)
+	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		var vi := CheckButton.new()
+		vi.text = "Leer en voz alta lo que improvisa la IA"
+		vi.button_pressed = Juego.ajuste("voz_ia", true)
+		vi.custom_minimum_size.y = 48
+		vi.mouse_filter = Control.MOUSE_FILTER_PASS
+		vi.toggled.connect(func(si: bool) -> void:
+			Juego.guardar_ajuste("voz_ia", si)
+			if not si:
+				Sonido.callar())
+		v.add_child(vi)
 	if Cerebro.hay_motor():
 		_ia(v)
 

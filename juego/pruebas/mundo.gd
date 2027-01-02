@@ -56,7 +56,7 @@ func _rodar() -> void:
 		Juego.ir_a_granvia()
 	if parte.begins_with("gv_"):
 		UI.responder = func(_t: String, _o: Array) -> int: return {"gv_seguir": 1, "gv_soltar": 2}.get(parte, 0)
-	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub", "empujon", "arena", "caza_puente", "caza_corredor", "caza_cascada", "caza_megafonia", "caza_taxi"]
+	var de_noche := parte in ["nocturnas", "yate", "laguna", "caida_noche", "aeroclub", "empujon", "arena", "caza_puente", "caza_corredor", "caza_cascada", "caza_megafonia", "caza_taxi", "hablan_noche"]
 	Juego.servicio_forzado = {"rescate": "rescate", "bronca": "bronca", "senderista": "senderista", "aereo": "aereo", "perdidas": "aereo", "fugitivo": "fugitivo", "ladron_playa": "playa", "contrabando": "contrabando", "tejado": "tejado", "busqueda": "busqueda", "gv_detener": "granvia", "gv_seguir": "granvia", "gv_soltar": "granvia"}.get(parte, "paseo")
 	if parte.begins_with("enc_"):
 		Juego.servicio_forzado = parte.trim_prefix("enc_")
@@ -304,7 +304,7 @@ func _comercios() -> void:
 		vistas[d.clase] = true
 		j.trasladar(d.tienda + (d.tienda - d.q).normalized() * .9)
 		await esperar(.6)
-		var q := punto("Entrar en")
+		var q: Punto = n.p_tienda
 		if q == null:
 			comprobar(false, "puerta de " + d.clase)
 			continue
@@ -2549,3 +2549,69 @@ func _panoramico() -> void:
 	comprobar(Juego.hora > antes + .4, "ha pasado media hora")
 	await andar(Vector3(0, 0, 306), 4.0)
 	comprobar(j.velocity.length() >= 0.0 and j.global_position.distance_to(Vector3(-3.85, .1, 313.8)) > 2.0, "puedes andar")
+
+
+## La radio: suena al subir, cambia de emisora, calla al bajar y no está en barcos ni aviones.
+func _radio_coche() -> void:
+	var j := n.jugador
+	var r: RadioCoche = j.radio
+	r.emisora = 1
+	await esperar(.3)
+	comprobar(not r.playing, "a pie no suena")
+	var c := Coche.crear(n, Vector3(246, 0, 31), -PI / 2, 1)
+	j.trasladar(c.global_position + Vector3(0, 0, 2.2))
+	await esperar(.2)
+	j._subir_cercano()
+	await esperar(.6)
+	comprobar(r.playing and r.volume_db > -20.0, "suena al subir (%.0f dB)" % r.volume_db)
+	comprobar(UI.tactil.botones.has("radio") or not UI.tactil.visible, "botón táctil")
+	for esperado: int in [2, 3, 0, 1]:
+		Input.action_press("radio")
+		await esperar(.1)
+		Input.action_release("radio")
+		await esperar(.5)
+		comprobar(r.emisora == esperado and r.playing == (esperado > 0), "emisora %s" % RadioCoche.EMISORAS[esperado][1])
+	for e in RadioCoche.EMISORAS.slice(1):
+		for k in RadioCoche.TEMAS:
+			comprobar(Sonido.pista("radio_%s_%d" % [e[0], k + 1]).get_length() > 35.0, "tema %s %d" % [e[0], k + 1])
+	var tema := r.tema
+	r.finished.emit()
+	comprobar(r.tema != tema and r.playing, "al acabar pone el otro tema")
+	j.bajar()
+	await esperar(.8)
+	comprobar(not r.playing, "calla al bajar")
+
+
+## Todo el que está en la calle contesta: o tiene conversación, o al menos suelta una frase con voz.
+func _hablan() -> void:
+	Vecinos.en_pruebas = true
+	var c: Ciudad = n
+	await esperar(2.0)
+	var mudos := 0
+	var gente := 0
+	var timbres := {}
+	for x: Node in get_tree().get_nodes_in_group("npcs"):
+		var p := x as Npc
+		if p == null or p.ko > 0.0 or p.muerto or p.velocidad_real >= 2.5:
+			continue
+		gente += 1
+		if p.mente:
+			timbres[Vecinos.cual(p)] = true
+			if not Vecinos.disponible(p) and p.mente.que != "cruzar":      # a media calzada nadie se para a charlar
+				mudos += 1
+				print("  mudo: ", p.mente.que, " ", p.global_position, " huye ", p.huye, " pelea ", p.pelea)
+			continue
+		var s := p.get_children().filter(func(h: Node) -> bool: return h is Punto and h.texto == "Saludar")
+		if s.is_empty():
+			mudos += 1
+			print("  mudo: ", p.name, " ", p.global_position)
+	comprobar(gente > 10 and mudos == 0, "%d personas, %d mudas" % [gente, mudos])
+	comprobar(timbres.size() >= 6, "%d voces distintas" % timbres.size())
+	for p: Npc in c.peatones.slice(0, 8):
+		UI.responder = func(_t: String, ops: Array) -> int: return 0 if randf() < .6 else ops.size() - 1
+		await Vecinos.hablar(p)
+		comprobar(not Juego.bloqueado, "la conversación con %s termina" % Vecinos.cual(p))
+
+
+func _hablan_noche() -> void:
+	await _hablan()

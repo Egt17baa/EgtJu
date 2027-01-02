@@ -53,14 +53,14 @@ func _ready() -> void:
 		Juego.ir("prision")
 	else:
 		Juego.nueva()
-		# el robot no navega: el rescate, el yate y la laguna los prueba mundo.gd
+		# el robot no navega: lo del agua y las alturas lo prueba mundo.gd
 		Juego.servicios.append("rescate")
 		Juego.servicios.append("granvia")
 		Juego.servicios.append("aereo")
 		Juego.servicios.append("fugitivo")
-		Juego.servicios.append_array(["playa", "contrabando", "tejado", "busqueda"])
+		Juego.servicios.append_array(["playa", "contrabando", "tejado", "busqueda", "deriva", "socorro"])
 		for i in Noche.EXPEDIENTES.size():
-			if Noche.EXPEDIENTES[i][3] in ["yate", "laguna", "aeroclub", "azotea", "playa"]:
+			if Noche.EXPEDIENTES[i][3] in ["yate", "laguna", "aeroclub", "azotea", "playa", "puente", "cascada"]:
 				Juego.victimas.append(i)
 
 
@@ -276,7 +276,7 @@ func _ir_y_usar(n: Nivel) -> void:
 	var atras := Vector3.ZERO
 	if n.objetivo is Npc:
 		atras = -(n.objetivo as Npc).frente() * (12.0 if n.get("sospechoso") == n.objetivo else 1.2)
-	j.global_position = Vector3(o.x, 0, o.z) + atras
+	j.global_position = Vector3(o.x, o.y if n.get("dentro") and o.y < -10.0 else 0.0, o.z) + atras      # los locales están bajo tierra
 	# al seguir a alguien pasa ante portales y tiendas: ahí no llama
 	_pulsar(j.objetivo_accion != null and not (n.objetivo is Npc and j.objetivo_accion in [n.get("p_tienda"), n.get("p_portal")]))
 

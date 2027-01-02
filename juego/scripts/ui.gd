@@ -684,7 +684,7 @@ func alternar_pausa() -> void:
 	Ajustes.poner(v, true)
 	if not es_tactil:
 		var c := Label.new()
-		c.text = "WASD mover · Ratón cámara · E acción · F coche\nC sigilo o cubrirse · Q o clic golpear · X caminar o trotar · Mayús correr · Espacio saltar\nEnter mapa y objetos · I objetos · R usar lo que tienes a mano · Esc pausa\nVolando: W y S potencia · A y D girar · Espacio subir · C bajar"
+		c.text = "WASD mover · Ratón cámara · E acción · F coche · T radio\nC sigilo o cubrirse · Q o clic golpear · X caminar o trotar · Mayús correr · Espacio saltar\nEnter mapa y objetos · I objetos · R usar lo que tienes a mano · Esc pausa\nVolando: W y S potencia · A y D girar · Espacio subir · C bajar"
 		c.modulate = Color(1, 1, 1, .65)
 		v.add_child(c)
 	var i: Interior = minimapa.nivel.dentro if is_instance_valid(minimapa.nivel) and minimapa.nivel.dentro is Interior else null

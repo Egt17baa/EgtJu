@@ -32,7 +32,7 @@ def una(f):
     o = mp3 / (g["id"] + ".mp3")
     if not o.exists():
         subprocess.run(["curl", "-sSfL", "--retry", "3", "-o", str(o), enlaces[g["id"]]], check=True)
-    filtro = RADIO if f["personaje"] in ("Emisora", "Radio", "Noticias") else ""
+    filtro = RADIO if f["personaje"] in ("Emisora", "Radio", "Noticias", "Megafonía", "Piloto") else ""
     recorte = "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.12,areverse,"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(o), "-af", recorte + filtro + "loudnorm=I=-17:TP=-1.5:LRA=11",
                     "-ac", "1", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "3", str(R / f"juego/voces/{f['id']}.ogg")], check=True)
