@@ -2721,6 +2721,21 @@ func _tropiezos() -> void:
 	comprobar(not j.cae, "la caída termina aunque quede encima de algo")
 	caja.queue_free()
 	await esperar(4.0)
+	# junto a una puerta, por la espalda manda el ataque
+	var o := noche.objetivo_npc
+	var puerta := punto("Entrar en la terminal")
+	comprobar(puerta != null, "hay una puerta")
+	if puerta:
+		o.quieto = true
+		o.solo_cerca = false
+		o.global_position = puerta.global_position + Vector3(0, 0, -1.2)
+		o.rotation.y = 0.0
+		await esperar(.1)
+		j.trasladar(Vector3(puerta.global_position.x, 0, puerta.global_position.z) + Vector3(0, 0, -.2))
+		if o.frente().z > 0.0:
+			o.rotation.y = PI
+		await esperar(.2)
+		comprobar(j.objetivo_accion != null and j.objetivo_accion.texto == "Atacar por la espalda", "junto a la puerta se ataca, no se entra (%s, puerta a %.1f, objetivo a %.1f)" % [j.objetivo_accion.texto if j.objetivo_accion else "nada", j.global_position.distance_to(puerta.global_position), j.global_position.distance_to(o.global_position)])
 	# los temas de noche vuelven al día siguiente
 	var vec: Npc = null
 	for p in n.peatones:

@@ -190,6 +190,7 @@ func _desplegar(i: int) -> void:
 	_preparar_modo(m, r)
 	_presentir()
 	var q := Punto.crear("Atacar por la espalda", 1.9, 0.0, Color.TRANSPARENT)
+	q.prioridad = 1      # junto a una puerta, antes que entrar
 	q.ilegal = true
 	q.condicion = _por_la_espalda
 	objetivo_npc.add_child(q)
@@ -285,6 +286,7 @@ func _en_la_azotea() -> void:
 	objetivo_npc.vigilar(7.0, .75, .8)
 	_presentir()
 	var q := Punto.crear("Atacar por la espalda", 1.9, 0.0, Color.TRANSPARENT)
+	q.prioridad = 1      # junto a una puerta, antes que entrar
 	q.ilegal = true
 	q.condicion = _por_la_espalda
 	objetivo_npc.add_child(q)
@@ -454,6 +456,7 @@ func _en_el_yate() -> void:
 	add_child(borda)
 	_presentir()
 	var q := Punto.crear("Atacar por la espalda", 1.9, 0.0, Color.TRANSPARENT)
+	q.prioridad = 1      # junto a una puerta, antes que entrar
 	q.ilegal = true
 	q.condicion = _por_la_espalda
 	objetivo_npc.add_child(q)
@@ -785,6 +788,7 @@ func _doble(m: Vector2i, r: Array[Vector3], i: int) -> void:
 	d.policial = true
 	d.vigilar(8.0, .75, .75)
 	var q := Punto.crear("Atacar por la espalda", 1.9, 0.0, Color.TRANSPARENT)
+	q.prioridad = 1      # junto a una puerta, antes que entrar
 	q.ilegal = true
 	d.add_child(q)
 	q.condicion = func() -> bool: return not muerto and d.frente().dot((jugador.global_position - d.global_position).normalized()) < .25

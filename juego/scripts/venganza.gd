@@ -54,6 +54,7 @@ func _traidor(k: int) -> void:
 		n.vel_carrera = 5.5
 		escolta.append(n)
 	var q := Punto.crear("Atacar por la espalda", 1.9, 0.0, Color.TRANSPARENT)
+	q.prioridad = 1
 	actual.add_child(q)
 	q.condicion = func() -> bool: return actual.frente().dot((jugador.global_position - actual.global_position).normalized()) < 0.25
 	fijar_objetivo("Encuentra a: %s (%d/4)" % [Juego.TRAIDORES[k], k + 1], actual)
