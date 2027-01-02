@@ -2337,7 +2337,7 @@ func _encargo() -> void:
 	var id := Juego.servicio_forzado
 	var vistos := {}
 	var quieto := 0.0
-	var volvio := id != "silencio"
+	var volvio := not id in ["silencio", "impago"]
 	await esperar(.5)
 	for paso in 900:
 		await esperar(.2)
@@ -2350,14 +2350,16 @@ func _encargo() -> void:
 		if not volvio and n.dentro and n.objetivo is Npc:      # se va a media misión y vuelve: tiene que poder seguir
 			volvio = true
 			var d0: Dictionary = n.dentro.dato
+			var sitio: String = n.dentro.sitio
+			var puerta: Vector3 = d0.portal if sitio == "atico" else d0.tienda
 			await n.dentro.salir()
 			await esperar(2.0)
-			j.trasladar(d0.portal)
+			j.trasladar(puerta)
 			await esperar(.3)
-			comprobar(j.objetivo_accion != null, "al volver, el portal se puede abrir (%s)" % (j.objetivo_accion.texto if j.objetivo_accion else "nada"))
-			await Interior.entrar(n, d0, "atico", d0.portal)
+			comprobar(j.objetivo_accion != null, "al volver, la puerta se puede abrir (%s)" % (j.objetivo_accion.texto if j.objetivo_accion else "nada"))
+			await Interior.entrar(n, d0, sitio, puerta)
 			await esperar(.5)
-			comprobar(n.dentro != null and is_instance_valid(n.objetivo) and absf(n.objetivo.global_position.y - j.piso) < 1.0, "y ella sigue en su piso")
+			comprobar(n.dentro != null and is_instance_valid(n.objetivo) and absf(n.objetivo.global_position.y - j.piso) < 1.0, "y sigue ahí")
 		var hecho := false
 		if j.coche is Barco and id == "deriva":
 			var b: Barco = j.coche

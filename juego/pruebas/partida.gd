@@ -33,6 +33,8 @@ func _ready() -> void:
 	UI.responder = func(titulo: String, ops: Array) -> int:
 		if titulo.begins_with("¿Qué camino"):      # "cambio": le traicionan, pero elige la granja
 			return 0 if Juego.ruta == "malo" and modo != "cambio" else 1
+		if titulo == "En su documento pone":      # lo que no cuadra con lo que han dicho
+			return 1 if ["1979", "Casablanca", "dentista"].any(func(x: String) -> bool: return x in UI.ultimo_detalle) else 0
 		return mini(1, ops.size() - 1) if titulo.begins_with("Equipo") and modo == "bueno" else 0
 	Juego.fase_cambiada.connect(func(f: String) -> void: fases.append(f); print("FASE ", f, " dia=", Juego.dia, " vidas=", Juego.vidas, " pruebas=", Juego.pruebas, " pistas=", Juego.pistas, " t=", int(t)))
 	if modo == "calle":
@@ -64,14 +66,15 @@ func _ready() -> void:
 				Juego.victimas.append(i)
 
 
-## servicios1 a servicios5 repasan entre todos los servicios de día y los expedientes de noche.
+## servicios1 a servicios9 repasan entre todos los servicios de día y los expedientes de noche.
 var hechos: Array[String] = []
 var modos_noche: Array[String] = []
 func _siguiente_servicio(f: String) -> void:
 	var todos := ["patrulla", "ladron", "testigos", "persecucion", "herido", "vigilancia", "atraco", "multas",
-			"escena", "negociacion", "accidente", "extraviado", "paquete", "proteccion", "alarma", "control", "convoy", "pelea", "paseo", "incendio"]
+			"escena", "negociacion", "accidente", "extraviado", "paquete", "proteccion", "alarma", "control", "convoy", "pelea", "paseo", "incendio",
+			"pasaporte", "maleta", "embarque", "pista", "toallas", "tesoro", "averia", "cepos", "fogatas", "musico", "silencio", "desahucio", "impago", "billetes", "cadena"]
 	var k := hechos.size() + 4 * (int(modo.right(1)) - 1)
-	if (hechos.size() == 4 or k >= todos.size()) and f == "dia":
+	if (hechos.size() == 4 or k >= todos.size()) and f == "dia":      # el último grupo trae tres
 		_fin(true, " ".join(hechos) + " | noches: " + " ".join(modos_noche))
 	elif f == "dia":
 		Juego.dia = 2 + k % 3
@@ -166,8 +169,12 @@ func _jugar(n: Nivel) -> void:
 
 ## El objetivo está dentro, en el mismo piso que el jugador.
 func _en_este_piso(n: Nivel) -> bool:
-	var o := n.posicion_objetivo()
-	return n.dentro is Interior and o != Vector3.INF and not is_nan(n.jugador.piso) and absf(o.y - n.jugador.piso) < 2.0
+	# dentro, posicion_objetivo() no da nada: la flecha del mapa no vale
+	return n.dentro is Interior and not n.dentro is Terminal and not is_nan(n.jugador.piso) and absf(_sitio(n).y - n.jugador.piso) < 2.0
+
+
+func _sitio(n: Nivel) -> Vector3:
+	return n.objetivo if n.objetivo is Vector3 else ((n.objetivo as Node3D).global_position if is_instance_valid(n.objetivo) and n.objetivo is Node3D else Vector3.INF)
 
 
 ## Servicios que se hacen conduciendo: sube al patrulla y lo coloca junto al objetivo.
@@ -271,7 +278,7 @@ func _ir_y_usar(n: Nivel) -> void:
 			j.global_position = c.global_position + c.global_basis.z * 3.0
 			_pulsar(j.objetivo_accion != null and j.objetivo_accion.gesto == "sacar")
 			return
-	var o := n.posicion_objetivo()
+	var o: Vector3 = _sitio(n) if _en_este_piso(n) else n.posicion_objetivo()
 	if o == Vector3.INF:
 		_pulsar(false)
 		return
@@ -282,7 +289,7 @@ func _ir_y_usar(n: Nivel) -> void:
 	var atras := Vector3.ZERO
 	if n.objetivo is Npc:
 		atras = -(n.objetivo as Npc).frente() * (12.0 if n.get("sospechoso") == n.objetivo else 1.2)
-	j.global_position = Vector3(o.x, o.y if n.get("dentro") and o.y < -10.0 else (j.piso if _en_este_piso(n) else 0.0), o.z) + atras      # los locales están bajo tierra
+	j.global_position = Vector3(o.x, o.y if n.get("dentro") and o.y < -10.0 else (j.piso if _en_este_piso(n) else (o.y if Costa.en_puente(o) else 0.0)), o.z) + atras      # los locales están bajo tierra
 	# al seguir a alguien pasa ante portales y tiendas: ahí no llama
 	_pulsar(j.objetivo_accion != null and not (n.objetivo is Npc and j.objetivo_accion in [n.get("p_tienda"), n.get("p_portal")]))
 
