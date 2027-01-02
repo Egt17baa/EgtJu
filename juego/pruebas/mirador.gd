@@ -31,6 +31,9 @@ func _rodar() -> void:
 		if q.size() == 2:
 			await _escena(n, q[0], q[1], a[0])
 			continue
+		if OS.has_environment("HORAS"):      # una por captura, separadas por comas
+			Juego.hora = float(OS.get_environment("HORAS").get_slice(",", a.slice(3).find(k)))
+			n.clima.hora = -1.0
 		var de := _v(q[1])
 		RenderingServer.render_loop_enabled = false      # sin GPU: solo se dibujan los últimos fotogramas (exige --fixed-fps)
 		get_viewport().disable_3d = true

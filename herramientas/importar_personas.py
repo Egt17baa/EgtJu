@@ -7,7 +7,7 @@ Sin nombres convierte todo. El nombre «animaciones» genera la biblioteca de mo
 import bpy, sys, os, glob, math
 import numpy as np
 from mathutils import Matrix, Vector, Quaternion
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 RB, SAL = sys.argv[1], sys.argv[2]
 Image.MAX_IMAGE_PIXELS = None
@@ -18,7 +18,27 @@ GENTE = {
     "traje1": ("Business_Male_01", 0), "traje2": ("Business_Male_02", 0), "traje3": ("Business_Male_04", 0), "traje4": ("Business_Female_01", 0), "medica": ("Medical_Female_02", 0),
     "civil1": ("Male_Adult_01", 0), "civil2": ("Male_Adult_03", 0), "civil3": ("Male_Adult_05", 0), "civil4": ("Male_Adult_08", 0), "civil5": ("Male_Adult_12", 0), "civil6": ("Male_Adult_14", 0), "civil7": ("Male_Adult_16", 0),
     "civil8": ("Female_Adult_01", 0), "civil9": ("Female_Adult_02", 0), "civil10": ("Female_Adult_07", 0), "civil11": ("Female_Adult_08", 0), "civil12": ("Female_Adult_13", 0), "civil13": ("Female_Adult_14", 0),
+    "amparo": ("Business_Female_02", 0), "leo": ("Male_Adult_10", 0),
 }
+def envejecer(im, parte):
+    """Amparo: pelo cano, piel más marcada y surcos en la frente, los ojos y la boca. Las medidas van sobre una textura de 500 x 500."""
+    if parte not in ("head", "opacity"): return im
+    a = np.asarray(im.convert("RGB")).astype(float); g = a.mean(2, keepdims=True); cano = np.clip(g * 1.12 + 34, 0, 238) * np.array([1.04, 1, .95])
+    if parte == "opacity":
+        return Image.merge("RGBA", (*Image.fromarray(cano.clip(0, 255).astype("u1")).split(), im.getchannel("A")))
+    k = im.width / 500; esc = lambda l: [(x * k, y * k) for x, y in l]
+    m = Image.new("L", im.size); d = ImageDraw.Draw(m)
+    d.polygon(esc([(0, 250), (85, 260), (100, 165), (108, 148), (138, 158), (170, 104), (200, 82), (250, 64), (305, 68), (330, 98), (352, 166), (388, 164), (394, 196), (412, 252), (500, 250), (500, 360), (0, 360)]), fill=255)
+    d.rectangle(esc([(0, 300), (64, 500)]), fill=255); d.ellipse(esc([(94, 426), (166, 500)]), fill=255)
+    piel = np.asarray(m.filter(ImageFilter.GaussianBlur(4 * k))).astype(float)[..., None] / 255
+    s = Image.new("L", im.size); d = ImageDraw.Draw(s); n = max(1, round(1.6 * k))
+    for l in ([(228, 176), (219, 192), (217, 208)], [(268, 176), (277, 192), (280, 208)], [(200, 104), (248, 100), (300, 104)], [(204, 114), (248, 111), (296, 114)], [(200, 155), (212, 158), (226, 154)], [(272, 154), (286, 158), (298, 155)], [(194, 142), (184, 138)], [(194, 146), (184, 149)], [(305, 142), (315, 138)], [(305, 146), (315, 149)], [(227, 215), (224, 226)], [(271, 215), (274, 226)]):
+        d.line(esc(l), fill=255, width=n, joint="curve")
+    surco = np.asarray(s.filter(ImageFilter.GaussianBlur(1.5 * k))).astype(float)[..., None] / 255
+    f = np.asarray(im.filter(ImageFilter.UnsharpMask(6 * k, 90, 0)).convert("RGB")).astype(float) * np.array([.97, .96, .95]) * (1 - .42 * surco)
+    return Image.fromarray((f * piel + cano * (1 - piel)).clip(0, 255).astype("u1"))
+
+
 def disfraz(im, parte):
     """El asesino es el mismo hombre que el policía: pasamontañas, guantes, sudadera oscura y su tono de piel en los ojos."""
     a = np.asarray(im.convert("RGB")).astype(float); h, w = a.shape[:2]; y, x = np.mgrid[0:h, 0:w]; y, x = y / h, x / w; g = a.mean(2, keepdims=True)
@@ -116,13 +136,15 @@ def persona(nombre, dedos):
         cab = parte == "head"
         for tipo, lado in (("color", 1024 if grande or not cab else 512), ("normal", 1024 if grande else 512)):
             f = f"{base}/Textures/{tex}_{tipo}.tga"
+            if parte == "glasses" and tipo == "color": f = f"{base}/Textures/{tex}_opacity_color.tga"
             if not os.path.exists(f): print("  sin", os.path.basename(f)); continue
             im = Image.open(f); lado = min(lado, im.width if parte in ("head", "body", "opacity") else 256)
-            alfa = parte == "opacity" and tipo == "color" and im.mode == "RGBA"
+            alfa = parte in ("opacity", "glasses") and tipo == "color" and im.mode == "RGBA"
             im = im.convert("RGBA" if alfa else "RGB").resize((lado, lado * im.height // im.width), Image.LANCZOS)
             if nombre == "preso" and tipo == "color" and parte == "body":   # mono azul -> naranja penitenciario
                 q = np.asarray(im.convert("HSV")).copy(); z = (q[..., 0] > 125) & (q[..., 0] < 190) & (q[..., 1] > 50)
                 q[..., 0][z] = 15; q[..., 1][z] = 225; q[..., 2][z] = np.clip(q[..., 2][z] * 1.5 + 25, 0, 235); im = Image.fromarray(q, "HSV").convert("RGB")
+            if nombre == "amparo" and tipo == "color": im = envejecer(im, parte)
             if nombre == "asesino" and tipo == "color": im = disfraz(im, parte)
             im.save(f"{SAL}/{nombre}_{parte}_{'c' if tipo == 'color' else 'n'}.{'png' if alfa else 'jpg'}", quality=90)
         n = bpy.data.materials.new(parte); s.material = n

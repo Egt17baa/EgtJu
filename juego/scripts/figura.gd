@@ -4,12 +4,12 @@ class_name Figura extends Node3D
 
 const ROPAS := {
 	"heroe": ["heroe"], "policia": ["poli1", "poli2", "poli3"], "asesino": ["asesino"], "preso": ["preso"], "guardia": ["guardia"], "granjero": ["granjero"], "detenido": ["detenido"], "acusado": ["acusado"],
-	"traje": ["traje1", "traje2", "traje3", "traje4", "civil4"], "medica": ["medica"],
+	"traje": ["traje1", "traje2", "traje3", "traje4", "civil4"], "medica": ["medica"], "amparo": ["amparo"], "leo": ["leo"],
 	"civil": ["civil1", "civil8", "civil3", "civil10", "civil5", "civil9", "civil2", "civil11", "civil4", "civil12", "civil6", "civil13", "civil7"],
 }
 ## El protagonista con otra ropa: la cabeza es siempre la suya y el cuerpo reutiliza estas texturas.
 const CUERPO := {"detenido": "heroe", "acusado": "traje1"}
-const MUJERES := ["poli3", "traje4", "medica", "civil8", "civil9", "civil10", "civil11", "civil12", "civil13"]
+const MUJERES := ["poli3", "traje4", "medica", "civil8", "civil9", "civil10", "civil11", "civil12", "civil13", "amparo"]
 const CADERA := 0.895            ## Altura de cadera con la que se grabaron las animaciones.
 const PIERNA := 0.84
 const X := Vector3.RIGHT
@@ -122,7 +122,7 @@ static func _material(quien: String, parte: String) -> StandardMaterial3D:
 	if not _mats.has(k):
 		var m := StandardMaterial3D.new()
 		var ruta: String = "res://personas/" + ("heroe_head" if parte == "cara" else (k if parte == "cuello" else CUERPO.get(quien, quien) + "_" + parte))
-		var pelo := parte == "opacity"
+		var pelo := parte in ["opacity", "glasses"]
 		if not ResourceLoader.exists(ruta + "_c.jpg") and not ResourceLoader.exists(ruta + "_c.png"):
 			return null
 		m.albedo_texture = load(ruta + ("_c.png" if pelo and ResourceLoader.exists(ruta + "_c.png") else "_c.jpg"))
@@ -134,6 +134,9 @@ static func _material(quien: String, parte: String) -> StandardMaterial3D:
 		if pelo:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			m.alpha_scissor_threshold = .45
+			m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE      # sin esto, mechones enteros salen negros
+			m.alpha_antialiasing_edge = .3
+			m.metallic_specular = .2
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_mats[k] = m
 	return _mats[k]

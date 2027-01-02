@@ -33,6 +33,7 @@ var ultimo_barrio := ""
 var confianza := {}            ## Barrio -> de -3 a 5: lo que se fían de ti los vecinos.
 var soplos: Array = []         ## Expedientes de los que un vecino te ha contado algo.
 var habitos := {}              ## Dónde te deshaces de los cuerpos: la policía lo estudia.
+var historias := {}            ## En qué punto está cada persona que te busca (ver director.gd).
 var servicios: Array = []      ## Servicios de día ya hechos, para no repetir.
 var mochila: Array = []       ## Comprado de día para usarlo esta noche.
 var barcos: Array = []        ## Tipos de barco en propiedad.
@@ -103,6 +104,7 @@ func _de_cero() -> void:
 	semilla = randi() % 1000000 + 1
 	hechos = []
 	vecinos = {}
+	historias = {}
 	dia = 1
 	vidas = 3
 	dinero = 80
@@ -292,7 +294,7 @@ func guardar() -> void:
 		"version": 1, "fase": fase_guardada, "dia": dia, "vidas": vidas, "dinero": dinero, "victimas": victimas, "pruebas": pruebas,
 		"pistas": pistas, "ruta": ruta, "zona_prision": zona_prision, "traidores_muertos": traidores_muertos, "ultimo_barrio": ultimo_barrio, "servicios": servicios,
 		"confianza": confianza, "soplos": soplos, "habitos": habitos, "mochila": mochila, "barcos": barcos, "aeronaves": aeronaves, "objetos": objetos, "a_mano": a_mano,
-		"semilla": semilla, "hechos": hechos, "vecinos": Padron.resumen(),
+		"semilla": semilla, "hechos": hechos, "vecinos": Padron.resumen(), "historias": historias,
 	}))
 	f.close()
 	DirAccess.rename_absolute(ARCHIVO + ".tmp", ARCHIVO)
@@ -404,6 +406,7 @@ func continuar_datos() -> bool:
 	semilla = clampi(int(d.get("semilla", randi() % 1000000 + 1)), 1, 1000000)      # las de antes de la 0.8 no la traen
 	hechos = Cronica.cargar(d.get("hechos"))
 	vecinos = Padron.cargar(d.get("vecinos"))
+	historias = Director.cargar(d.get("historias"))
 	habitos = {}
 	if d.get("habitos") is Dictionary:
 		for k in d.habitos:

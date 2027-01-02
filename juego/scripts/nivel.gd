@@ -446,6 +446,7 @@ uniform float nubes = 0.0;
 uniform float rayo = 0.0;
 uniform float energia = 1.0;
 uniform float energia2 = 1.0;
+uniform vec3 tono = vec3(1.0);
 uniform sampler2D foto : filter_linear, repeat_enable, source_color;
 uniform sampler2D foto2 : filter_linear, repeat_enable, source_color;
 void sky(){
@@ -455,7 +456,7 @@ void sky(){
 	n = mix(vec3(g), n, 0.6) * energia2 * mix(vec3(1.0), vec3(0.86, 0.72, 0.66), noche);   // de noche las nubes devuelven la luz naranja de la ciudad
 	c = mix(c, n, smoothstep(0.0, 0.95, nubes));
 	c += noche * vec3(0.115, 0.080, 0.062) * exp(-max(EYEDIR.y, 0.0) * 6.0) * 0.5 + noche * vec3(0.006, 0.008, 0.016);
-	COLOR = c + rayo * vec3(0.55, 0.62, 0.85) * (0.25 + smoothstep(0.1, 1.0, g));
+	COLOR = c * tono + rayo * vec3(0.55, 0.62, 0.85) * (0.25 + smoothstep(0.1, 1.0, g));
 }"""
 ## Dirección hacia el sol medida en cada fotografía del cielo.
 const SOLES := {"dia": Vector3(-.375, .743, .554), "ocaso": Vector3(-.55, .3, .76), "noche": Vector3(-.45, .75, .48)}

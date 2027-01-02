@@ -1012,6 +1012,8 @@ func _process(dt: float) -> void:
 	var pj := jugador.global_position
 	pj.y = 0.0      # desde una azotea o un local cuenta la calle de abajo
 	_atender_puertas(jugador.global_position)
+	if dentro == null and Juego.fase in ["dia", "noche"]:
+		Sonido.lugar(barrio(pj), Juego.hora)
 	if dentro == null and jugador.coche is Aeronave:
 		jugador.camara.far = [500.0, 800.0, 1100.0, 1700.0][Clima.calidad()]
 	elif dentro == null and not jugador.mira:

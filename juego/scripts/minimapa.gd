@@ -62,6 +62,9 @@ func _draw() -> void:
 		var p := m + Vector2(c.global_position.x - o.x, c.global_position.z - o.z) * esc
 		if marco.has_point(p):
 			draw_rect(Rect2(p - Vector2(2.5, 2.5), Vector2(5, 5)), Color(1, .5, .3))
+	for n: Node3D in get_tree().get_nodes_in_group("historias"):      # alguien te busca: rombo violeta, también si queda fuera
+		var p := (m + Vector2(n.global_position.x - o.x, n.global_position.z - o.z) * esc).clamp(Vector2(7, 7), size - Vector2(7, 7))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6), p + Vector2(-6, 0)]), Color(.76, .55, 1))
 	var ob := nivel.posicion_objetivo()
 	if ob != Vector3.INF:
 		var p := (m + Vector2(ob.x - o.x, ob.z - o.z) * esc).clamp(Vector2(7, 7), size - Vector2(7, 7))

@@ -3,7 +3,7 @@ class_name Vecinos
 ## Conversaciones con la gente de la calle: opinan, recuerdan, sueltan pistas y se forman una idea de ti.
 ## Con la IA puesta, habla ella; sin ella, frases escritas. En los dos casos funciona sin conexión y no envía nada a ningún sitio.
 
-const TEMAS := ["¿Ha visto algo raro estos días?", "¿Qué piensa del Justiciero?", "¿Cómo va la vida por aquí?", "¿Adónde va cuando quiere desconectar?", "¿Y a usted qué le quita el sueño?", "Nada más. Buen día."]
+const TEMAS := ["¿Ha visto algo raro estos días?", "¿Qué piensa del Justiciero?", "¿Qué se cuenta por el barrio?", "¿Cómo va la vida por aquí?", "¿Adónde va cuando quiere desconectar?", "¿Y a usted qué le quita el sueño?", "Nada más. Buen día."]
 const IA := "Que me conteste la IA… (se descarga una vez)"
 const RESPUESTAS := ["Nadie tiene derecho a decidir quién muere.", "A veces la ley llega tarde.", "Si supiera quién es, ¿lo denunciaría?"]
 ## Frases que se locutan. Cada personaje piensa a su manera.
@@ -26,6 +26,19 @@ const SUENO := [["Vecina", "Que llamen al timbre de madrugada. Desde lo de mi ve
 	["Estudiante", "Pensar que me he cruzado con él. Que quizá me ha dado los buenos días."], ["Conductor", "Una noche llevé a un hombre que no dijo nada en todo el viaje. Dejó el asiento mojado. Agua, me dije. Era agua."]]
 const GRABO_SI := [["Vecina", "Mi nieto me puso una cámara en la ventana. Tenga, lléveselo. Confío en usted."], ["Tendera", "Algo grabé con el móvil. Se lo paso y lo borro, que no quiero líos."], ["Estudiante", "Tengo un vídeo, sí. Se lo doy a usted antes que a la prensa."], ["Conductor", "La cámara del coche lo pilló. Quédese la tarjeta y yo no he estado aquí."]]
 const GRABO_NO := [["Vecina", "Eso ya se lo daré a la inspectora. A usted no lo conozco tanto."], ["Tendera", "Prefiero hablarlo en comisaría, con un abogado delante."], ["Estudiante", "¿Por qué lo pide usted y no el grupo especial? Mejor se lo llevo a ellos."], ["Conductor", "¿Y qué gano yo? No, no. Esto lo entrego donde toca."]]
+
+## De qué se habla: una frase por tipo de hecho. El hecho exacto sale escrito debajo.
+const RUMOR := {
+	"crimen": [["Vecina", "Otro muerto. Esta mañana había menos gente en la cola del pan y nadie decía por qué."], ["Tendera", "Han matado a uno. Y lo peor es que la mitad de mis clientes sonreía."], ["Estudiante", "Otro más. He puesto un mapa en la pared y no me gusta la forma que tiene."], ["Conductor", "Anoche cayó otro. Hoy todos los viajeros miran quién se sienta detrás."]],
+	"desaparicion": [["Vecina", "Falta uno del barrio. Su persiana lleva bajada desde anoche."], ["Tendera", "Hay uno que no aparece. Me debía dinero, así que lo busco más que nadie."], ["Estudiante", "Alguien ha desaparecido. Lo raro es que nadie ha puesto un cartel."], ["Conductor", "Uno no ha vuelto a casa. Yo no lo llevé, que conste."]],
+	"caida": [["Vecina", "Se cayó de una azotea, dicen. Una no se cae así como así."], ["Tendera", "Lo de la azotea. Oí el golpe desde la cama y pensé que era la basura."], ["Estudiante", "¿Un accidente en una azotea? He mirado esa barandilla. Me llega por el pecho."], ["Conductor", "Uno se fue de la azotea abajo. Ahora aparco lejos de las fachadas."]],
+	"asalto": [["Vecina", "A un vecino lo atacó uno con capucha. Uno normal, de los que saludan."], ["Tendera", "Le pegaron a uno de aquí que no había hecho nada. De eso no se ríe nadie."], ["Estudiante", "Un encapuchado atacó a un cualquiera. Entonces, ¿quién está a salvo?"], ["Conductor", "Ese de la capucha ya pega a quien se cruza. Yo esta noche no salgo."]],
+	"agresion": [["Vecina", "Un policía le levantó la mano a un vecino. Lo vi yo, a mí no me lo han contado."], ["Tendera", "Dicen que uno de los suyos anda pegando a la gente. Usted sabrá."], ["Estudiante", "Hay un vídeo de un policía pegando a alguien. Está movido, pero se entiende."], ["Conductor", "Uno de uniforme repartiendo golpes. Y luego quieren que paremos en los controles."]],
+	"requisa": [["Vecina", "Un policía se llevó el coche de un vecino. Dijo que era urgente. Siempre es urgente."], ["Tendera", "Le quitaron el coche a un cliente mío. Vino a pie y de muy mal humor."], ["Estudiante", "¿Es legal que un policía te quite el coche? Lo he buscado. Depende."], ["Conductor", "A un compañero le quitaron el coche con la compra dentro. Yo ya cierro por dentro."]],
+	"servicio": [["Vecina", "Hablan bien de un policía, mire qué cosa. Ya era hora de contar algo bueno."], ["Tendera", "Uno de los suyos hizo algo decente por aquí. Le he guardado una barra, por si pasa."], ["Estudiante", "La policía ha ayudado de verdad a alguien. He tenido que leerlo dos veces."], ["Conductor", "Dicen que un agente se portó. Si fue usted, la próxima carrera la pago yo."]],
+	"fallo": [["Vecina", "Llamaron a la policía y salió mal. La próxima vez llamarán al cura."], ["Tendera", "Vinieron, hicieron ruido y se fueron. Aquí nos quedamos los mismos con lo mismo."], ["Estudiante", "El aviso del otro día acabó mal. Nadie explica por qué, y eso también se apunta."], ["Conductor", "La policía llegó y fue peor. No lo digo yo, lo dice el asiento de atrás."]],
+	"": [["Vecina", "Nada nuevo. Y cuando no hay nada nuevo, yo duermo con un ojo abierto."], ["Tendera", "Tranquilidad. No la nombre muy alto, que se asusta."], ["Estudiante", "Días sin noticias. Empiezo a echar de menos quejarme."], ["Conductor", "Poca cosa. Atascos, obras, el de siempre vendiendo relojes."]],
+}
 
 static var en_pruebas := false
 static var cuenta := 0           ## Conversaciones terminadas.
@@ -73,6 +86,7 @@ static func hablar(n: Npc) -> void:
 		return
 	await UI.conversar([suya(k, OTRA_VEZ if m.recuerdo.get("hablado") else HOLA)])
 	_contar(m, aqui)
+	var dicho := []
 	while is_instance_valid(n):
 		var ops: Array = TEMAS.filter(func(x: String) -> bool: return not m.recuerdo.has(x))
 		var graba := aqui == Juego.ultimo_barrio and not m.recuerdo.has("graba") and ("testigos" in Juego.pistas or "camaras" in Juego.pistas)
@@ -88,6 +102,8 @@ static func hablar(n: Npc) -> void:
 				Cerebro.descargar_jugando()
 			return
 		m.recuerdo[q] = true
+		dicho.append(q)
+		Persona.apuntar(n, dicho, "bien")
 		match q:
 			"¿Grabó algo la otra noche?":
 				m.recuerdo["graba"] = true
@@ -128,8 +144,26 @@ static func hablar(n: Npc) -> void:
 				await UI.conversar([suya(k, SUENO)])
 				if randf() < .5:
 					Juego.fiarse(aqui, 1)
+			"¿Qué se cuenta por el barrio?":
+				var h := rumor(n, aqui)
+				await UI.conversar([suya(k, RUMOR[h.get("t", "")])])
+				if not h.is_empty():
+					UI.aviso("Se comenta: %s%s." % [Cronica.contar(h), " (se lo contó %s)" % h.de if h.get("de", "") != "" else ""])
 			_:
 				await UI.conversar([suya(k, BARRIO)])
+
+
+## Lo más sonado de lo que esta persona sabe. Vacío si no hay nada.
+static func rumor(n: Npc, aqui: String) -> Dictionary:
+	if n.vecino < 0:
+		var s := Cronica.sonado([aqui], 1)
+		return s[0].duplicate() if not s.is_empty() else {}
+	var e := Padron.enterado(Padron.todos()[n.vecino], 1)
+	if e.is_empty():
+		return {}
+	var h: Dictionary = e[0][0].duplicate()
+	h["de"] = e[0][1]
+	return h
 
 
 ## Las reglas deciden qué sabe esta persona; la IA solo lo cuenta a su manera. Devuelve la nota que se le pasa.
@@ -199,14 +233,22 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 	var dicho: String = r[0]
 	var ideas := _ideas(n, r[2], aqui) if is_instance_valid(n) else []
 	var subio := false
+	var mio := []
+	var previa := Persona.antes(n) if is_instance_valid(n) else ""
 	for turno in 12:
 		if not is_instance_valid(n) or n.muerto:
 			return true
 		var t := await UI.preguntar(quien, dicho if dicho != "" else "%s, %d años. Le has parado en la calle." % [(f.oficio as String).capitalize() if extra == "" else "Te mira de arriba abajo", f.edad], ideas)
 		if t == "" or not is_instance_valid(n) or Cerebro.charla != mia:
 			return true
+		mio.append(t)
+		Persona.apuntar(n, mio, "bien" if subio else "")
 		UI.vivo(quien, "")
 		var nota := _saber(n, t, aqui)
+		var chisme := ""
+		if nota == "":
+			nota = Persona.pista(n, t, previa)
+			chisme = "" if nota.contains("habláis") or nota.contains("hablasteis") else nota      # de la charla anterior no se remata
 		r = await Cerebro.preguntar(t if nota == "" else "%s\n(Contéstale contando esto, que es verdad: %s)" % [t, nota], func(x: String) -> void: UI.vivo(quien, x))
 		if Cerebro.charla != mia:
 			return true
@@ -214,16 +256,20 @@ static func charla_libre(n: Npc, extra := "") -> bool:
 		if not is_instance_valid(n):
 			return true
 		ideas = _ideas(n, r[2], aqui)
-		dicho = r[0] if r[0] != "" else "(No contesta.)"
+		dicho = Persona.rematar(r[0], chisme) if r[0] != "" else "(No contesta.)"
 		n.figura.mirada = 0.0
 		match r[1]:
 			"bien":
 				if not subio:
 					subio = true
+					Padron.relacion(n, 1)
+					Persona.apuntar(n, mio, "bien")
 					Juego.fiarse(aqui, 1)
 			"enfado":
 				n.mente.recuerdo["enfado"] = int(n.mente.recuerdo.get("enfado", 0)) + 1
+				Persona.apuntar(n, mio, "mal")
 				if n.mente.recuerdo["enfado"] == 2:
+					Padron.relacion(n, -1)
 					Juego.fiarse(aqui, -1)
 					await UI.decir(quien, dicho, [])
 					UI.aviso("Se da la vuelta y se va.", true)

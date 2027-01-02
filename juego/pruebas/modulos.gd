@@ -24,6 +24,9 @@ func _rodar() -> void:
 	_escala()
 	_cronica()
 	_padron()
+	_social()
+	_director()
+	_hora()
 	_enfriar()
 	print("RESULTADO modulos ", "OK" if mal == 0 else "FALLO")
 	get_tree().quit(mal)
@@ -210,6 +213,94 @@ func _padron() -> void:
 	_ok("un guardado raro no rompe", Padron.cargar({"999": {}, "x": {}, "4": 3}).is_empty() and Padron.cargar(null).is_empty())
 
 
+## Lo que un vecino cuenta sale de los hechos, y su opinión también.
+func _social() -> void:
+	Juego._de_cero()
+	Juego.semilla = 77
+	Juego.dia = 3
+	var v: Dictionary = Padron.todos().filter(func(x: Dictionary) -> bool: return x.caracter != "miedoso" and x.opina == 0)[0]
+	var suyo := Ciudad.barrio(Ciudad.centro(v.casa))
+	_ok("sin hechos, piensa lo suyo", Padron.opinion(v) == 0, Padron.opinion(v))
+	Juego.hechos = []
+	Cronica.anotar("asalto", suyo)
+	_ok("si atacan a un vecino, al Justiciero lo quiere menos", Padron.opinion(v) == -1, Padron.opinion(v))
+	Juego.hechos = []
+	for i in 3:
+		Cronica.anotar("fallo", suyo)
+	_ok("si la policía falla, lo entiende más", Padron.opinion(v) == 1, Padron.opinion(v))
+	_ok("hay frases para cada hecho y cada voz", Cronica.TIPOS.keys().all(func(t: String) -> bool: return Vecinos.RUMOR.has(t) and Vecinos.RUMOR[t].size() == 4) and Vecinos.RUMOR[""].size() == 4)
+	var n := Npc.new()
+	n.mente = Mente.new(n, 1)
+	n.vecino = v.id
+	n.mente.recuerdo = {}
+	_ok("sin haber hablado no hay última vez", Persona.antes(n) == "")
+	n.mente.recuerdo["ultima"] = {"dia": 1, "temas": ["el Justiciero"], "fin": "mal"}
+	var t := Persona.antes(n)
+	_ok("recuerda cuándo, de qué y cómo acabó", "hace 2 días" in t and "el Justiciero" in t and "mal" in t, t)
+	n.mente.recuerdo = {"ultima": {"temas": 4}}
+	_ok("un recuerdo raro no rompe", Persona.antes(n) != "")
+	Juego.hechos = []
+	Cronica.anotar("crimen", suyo, {"q": "Nadie Conocido"})
+	Juego.dia = 4
+	var r := Vecinos.rumor(n, suyo)
+	_ok("el rumor es el hecho, no un invento", r.get("q") == "Nadie Conocido" and r.b == suyo, r)
+	var dato := "Anoche mataron a Nadie Conocido en Gran Vía"
+	_ok("si la IA lo cuenta, no se repite", Persona.rematar("Anoche cayó Nadie Conocido.", dato) == "Anoche cayó Nadie Conocido.")
+	_ok("si se va por las ramas, lo cuentan las reglas", Persona.rematar("Hace viento.", dato) == "Hace viento. En fin: anoche mataron a Nadie Conocido en Gran Vía.", Persona.rematar("Hace viento.", dato))
+	_ok("la IA recibe lo mismo", Persona.hechos(n, suyo).any(func(x: String) -> bool: return "Nadie Conocido" in x))
+	for p in n.get_property_list():      # lo que cuelga de él fuera del árbol no se va solo
+		if not p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			continue
+		var o: Variant = n.get(p.name)
+		if o is Node and is_instance_valid(o) and o != n and o.get_parent() == null:
+			o.free()
+	n.free()
+
+
+## El director mira lo que ha pasado, y todas las decisiones posibles llevan a algún sitio.
+func _director() -> void:
+	Juego._de_cero()
+	Juego.dia = 3
+	var azar := RandomNumberGenerator.new()
+	azar.seed = 5
+	_ok("sin crimen casi no toca escena del crimen", Director.puntuar("escena", false) < .5)
+	Juego.hechos = [{"t": "crimen", "b": "Gran Vía", "d": 2, "n": true, "q": "X", "s": "", "p": true}]
+	_ok("con un crimen reciente, sí", Director.puntuar("escena", false) > 2.0)
+	_ok("si llueve no hay bañistas", Director.puntuar("rescate", true) < Director.puntuar("rescate", false))
+	var r := Director.repartir(["a", "b", "c"], 2, false, azar)
+	_ok("dos servicios distintos", r.size() == 2 and r[0] != r[1], r)
+	var mudas := 0
+	var hablado := {}
+	for rey in [false, true]:
+		for k in 27:
+			for orden: Array in [["vega", "leo", "amparo"], ["amparo", "leo", "vega"]]:
+				Juego._de_cero()
+				Juego.victimas = [0]
+				var ops := [k % 3, k / 3 % 3, k / 9 % 3]
+				for paso in 3:
+					if rey and paso == 1:
+						Juego.victimas = [0, Director._rey()]
+					Juego.dia += 2
+					for q: String in orden:
+						var e := Director.escena(q)
+						var d := Director.decidir(q, ops[paso], Director.GENTE[q].barrio) if e.size() == 3 and e[2].size() == 3 else [[], ""]
+						mudas += int(d[0].is_empty())
+						for f: Array in (e[0] if not e.is_empty() else []) + d[0]:
+							hablado[f[1]] = true
+				mudas += int(Director.quien_toca() != "")
+	_ok("ninguna rama de las historias se queda muda", mudas == 0, mudas)
+	var fuente := FileAccess.get_file_as_string("res://scripts/director.gd")
+	var escritas := {}
+	var re := RegEx.create_from_string("\\[\"(Vega|Leo|Amparo)\", \"([^\"]+)\"\\]")
+	for m in re.search_all(fuente):
+		escritas[m.get_string(2)] = true
+	var nunca := escritas.keys().filter(func(t: String) -> bool: return not hablado.has(t))
+	_ok("y no hay frases que nunca salgan", escritas.size() > 40 and nunca.is_empty(), nunca)
+	var v := Director.cargar(JSON.parse_string(JSON.stringify(Juego.historias)))
+	_ok("las historias se guardan", v.size() == 3 and v.vega.paso == 3 and v.amparo.trato is String, v)
+	_ok("unas historias rotas no rompen", Director.cargar({"vega": 3, "leo": {"paso": 99}}).leo.paso == 3 and Director.cargar(null).is_empty())
+
+
 func _enfriar() -> void:
 	Juego._de_cero()
 	Juego.fase = "dia"
@@ -244,3 +335,19 @@ func _enfriar() -> void:
 	Juego.hora = 21.0
 	Juego.pasar(5.0)
 	_ok("de noche no baja", Juego.pruebas.testigos == 20)
+
+
+func _hora() -> void:
+	var m := Clima.luz_a(12.0)
+	_ok("a mediodía, la luz de siempre", m[0].is_equal_approx(Color(1, .95, .88)) and m[1] == 1.0 and m[2].is_equal_approx(Color.WHITE), m)
+	var salto := 0.0
+	var antes := Clima.luz_a(7.0)
+	for k in 140:
+		var l := Clima.luz_a(7.0 + k * .1)
+		salto = maxf(salto, maxf(absf(l[0].b - antes[0].b), absf(l[1] - antes[1])))
+		antes = l
+	_ok("la luz cambia sin saltos", salto < .03, salto)
+	_ok("al caer la tarde, más cálida y más baja", antes[0].b < .6 and antes[1] < .8, antes)
+	_ok("la Gran Vía suena más que El Pinar", Sonido.bullicio("Gran Vía", 12.0) > Sonido.bullicio("El Pinar", 12.0) + 5.0)
+	_ok("de madrugada se apaga", Sonido.bullicio("Gran Vía", 27.0) < Sonido.bullicio("Gran Vía", 21.5) - 5.0)
+	_ok("a la hora de la siesta baja", Sonido.bullicio("Gran Vía", 15.0) < Sonido.bullicio("Gran Vía", 12.0))

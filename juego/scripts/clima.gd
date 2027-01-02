@@ -20,6 +20,12 @@ const AVISOS := {
 	"niebla": "Se echa la niebla: nadie ve lejos. Tú tampoco.", "ventoso": "Se levanta viento.",
 }
 
+## Luz del sol a cada hora: [hora, color, fuerza del sol, tono del cielo]. A mediodía, exactamente la luz de siempre.
+const LUZ := [
+	[8.0, Color(1, .84, .68), .80, Color(1.04, .97, .92)], [10.0, Color(1, .95, .88), 1.0, Color.WHITE], [16.0, Color(1, .95, .88), 1.0, Color.WHITE],
+	[18.5, Color(1, .80, .58), .92, Color(1.06, .94, .84)], [20.0, Color(1, .74, .53), .74, Color(1.05, .88, .78)],
+]
+
 static var forzado := ""         ## Fija el tiempo (pruebas y capturas).
 static var calidad_forzada := -1
 
@@ -46,6 +52,9 @@ var sonda: ReflectionProbe
 var lente: ColorRect
 var capa := CanvasLayer.new()
 var _refresco := 0.0
+var hora := -1.0                 ## La que enseña la luz; persigue a la del reloj sin dar saltos.
+var tono := Color.WHITE
+var fuerza := 1.0
 var _cielo_puesto := Vector2(-1, -1)
 var _nubes_sonda := 0.0
 
@@ -239,7 +248,28 @@ func _process(dt: float) -> void:
 	# el suelo tarda más en secarse que en empaparse
 	mojado = move_toward(mojado, 1.0 if a.lluvia > .3 else (.45 if a.lluvia > .05 else 0.0), dt * (.05 + a.lluvia * .08 if a.lluvia > .05 else .012))
 	_rayos(dt)
+	if nivel is Ciudad and not nivel.noche:
+		hora = Juego.hora if hora < 0.0 else move_toward(hora, Juego.hora, dt * .5)
+		_a_su_hora()
 	_aplicar(false)
+
+
+func _a_su_hora() -> void:
+	var l := luz_a(hora)
+	nivel.sol.light_color = l[0]
+	fuerza = l[1]
+	# tocar el cielo obliga a recalcular sus reflejos: solo cuando se nota
+	if absf(l[2].b - tono.b) + absf(l[2].g - tono.g) > .012:
+		tono = l[2]
+		cielo.set_shader_parameter("tono", Vector3(tono.r, tono.g, tono.b))
+
+
+static func luz_a(h: float) -> Array:
+	for k in range(1, LUZ.size()):
+		if h < LUZ[k][0]:
+			var x := clampf(inverse_lerp(LUZ[k - 1][0], LUZ[k][0], h), 0.0, 1.0)
+			return [(LUZ[k - 1][1] as Color).lerp(LUZ[k][1], x), lerpf(LUZ[k - 1][2], LUZ[k][2], x), (LUZ[k - 1][3] as Color).lerp(LUZ[k][3], x)]
+	return LUZ[-1].slice(1)
 
 
 func _rayos(dt: float) -> void:
@@ -271,7 +301,7 @@ func _aplicar(ya: bool) -> void:
 	nivel.lluvia = lloviendo()
 	var e := nivel.entorno
 	var cub: float = a.nubes
-	nivel.sol.light_energy = luz_sol * lerpf(1.0, .10, cub) + destello * (2.6 if nivel.noche else 1.6)
+	nivel.sol.light_energy = luz_sol * fuerza * lerpf(1.0, .10, cub) + destello * (2.6 if nivel.noche else 1.6)
 	nivel.sol.shadow_opacity = lerpf(1.0, .5, cub)
 	e.ambient_light_energy = luz_ambiente * lerpf(1.0, .86 if nivel.noche else 1.0, cub) * (1.0 + destello * 1.8)
 	e.fog_density = base_niebla + a.lluvia * .0022 + a.niebla * (.022 if nivel.noche else .026)

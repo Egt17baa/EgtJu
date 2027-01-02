@@ -158,6 +158,22 @@ static func enterado(v: Dictionary, cuantos := 4) -> Array:
 	return r
 
 
+## Qué piensa del Justiciero, de -2 a 2: lo suyo de siempre, movido por lo que ha pasado cerca.
+static func opinion(v: Dictionary) -> int:
+	var o := float(v.opina)
+	for x: Array in enterado(v, 6):
+		match x[0].t:
+			"crimen", "caida":
+				o += -.7 if v.caracter == "miedoso" else .4      # a unos los asusta; a otros les parece que limpia la calle
+			"asalto":
+				o -= 1.2      # pegar a un vecino cualquiera no es justicia
+			"servicio":
+				o -= .3      # si la policía funciona, hace menos falta
+			"agresion", "requisa", "fallo":
+				o += .4
+	return clampi(roundi(o), -2, 2)
+
+
 ## Cómo está hoy.
 static func animo(v: Dictionary, rel: int) -> String:
 	var a := Cronica.miedo(Ciudad.barrio(Ciudad.centro(v.casa)))

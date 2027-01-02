@@ -138,9 +138,9 @@ func _elegir_servicio() -> String:
 	if Juego.dia == 1:
 		return "patrulla"
 	var libres := SERVICIOS.keys().filter(func(k: String) -> bool: return k not in Juego.servicios)
-	libres.shuffle()
 	if libres.size() < 2:
 		libres = SERVICIOS.keys()
+	libres = Director.repartir(libres, 2, clima != null and clima.lloviendo(), azar)
 	var ops := []
 	for k in 2:
 		ops.append("%s · %d €" % [SERVICIOS[libres[k]][0], int(SERVICIOS[libres[k]][1]) + Juego.dia * 10])
@@ -1005,6 +1005,7 @@ func _incendio() -> void:
 
 func _limpieza() -> void:
 	fin_turno = true
+	Director.sacar(self)
 	var casa := poner_punto(Punto.crear("Terminar el día", 3.0), frente_casa())
 	casa.condicion = func() -> bool: return not perseguido()
 	casa.usado.connect(_a_casa)

@@ -23,6 +23,7 @@ const SERVICIOS := {
 	"control": "montó un control de carretera", "convoy": "escoltó un furgón blindado", "pelea": "separó a dos que se iban a pegar", "paseo": "hizo la ronda a pie hablando con la gente",
 	"incendio": "sacó a los vecinos de un portal lleno de humo", "rescate": "salvó a un bañista", "bronca": "calmó una bronca de bar", "senderista": "encontró a un senderista perdido",
 	"aereo": "rescató a un escalador en helicóptero", "fugitivo": "cazó a un fugitivo en el aeropuerto", "playa": "pilló a un ladrón de bolsos en la playa", "contrabando": "paró una lancha de contrabando",
+	"prensa": "destapó en el periódico a un estafador de jubilados", "leo": "apartó a un chaval de una banda", "amparo": "ayudó a una mujer mayor a recuperar su piso",
 	"tejado": "detuvo a un ladrón en una azotea", "busqueda": "encontró una avioneta perdida",
 }
 

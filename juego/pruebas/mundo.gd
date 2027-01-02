@@ -94,6 +94,39 @@ func _puente() -> void:
 
 ## Embiste por detrás a un coche y sigue acelerando: el otro se queda averiado, pero se aparta.
 ## Vecinos que duran: te reconocen, siguen estando al volver y cambian de sitio con la hora.
+## Alguien te busca por la calle: sale en su barrio, se llega andando y lo que decides queda.
+func _historias() -> void:
+	var j := n.jugador
+	Juego.dia = 3
+	Juego.victimas = [0]
+	for quien: String in Director.GENTE:
+		for o: String in Director.GENTE:      # los demás, servidos
+			Director.estado(o).paso = 0 if o == quien else 3
+		for donde: Vector3 in [n.frente_casa(), n.centro(Vector2i(1, 1)) + Vector3(0, 0, -20)]:
+			j.trasladar(donde)
+			var p := Director.sacar(n)
+			comprobar(p != null, "%s sale a la calle" % quien)
+			if p == null:
+				continue
+			comprobar(Ciudad.barrio(p.global_position) == Director.GENTE[quien].barrio and n.libre(p.global_position), "%s está en su barrio y en sitio libre" % quien)
+			comprobar(n.camino(donde, p.global_position).size() > 1, "se puede ir andando hasta %s" % quien)
+			if donde.is_equal_approx(n.frente_casa()):
+				p.free()
+				continue
+			j.trasladar(p.global_position + Vector3(1.4, 0, 0))
+			await esperar(.4)
+			var q: Punto = p.get_children().filter(func(x: Node) -> bool: return x is Punto)[0]
+			comprobar(q.condicion.call(), "se le puede hablar a %s" % quien)
+			q.usado.emit()
+			for k in 40:
+				await esperar(.5)
+				if int(Director.estado(quien).paso) == 1 and not Juego.bloqueado:
+					break
+			comprobar(int(Director.estado(quien).paso) == 1 and not Juego.bloqueado, "la charla con %s termina y avanza" % quien)
+			comprobar(Director.quien_toca() == "", "no vuelve el mismo día")
+			p.free()
+
+
 func _vecindario() -> void:
 	var j := n.jugador
 	var fija := [11.0]      # en una lista: las lambdas copian los números

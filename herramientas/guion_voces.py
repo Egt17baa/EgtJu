@@ -26,10 +26,17 @@ VOCES = {  # personaje -> (identificador, voz de ElevenLabs, voice_id)
     "Estudiante": ("estudiante", "Diego", "QsTDFJEiyr4lxTvPVk8E"),
     "Conductor": ("conductor", "Toribio", "iQXWnPwmu2KxbSS9c8R6"),
     "Anciano": ("anciano", "Alejandro", "BsKnJiNFINLoFHTDzR0f"),
+    "Vega": ("vega", "Carola", "MRt19tD6rMokUrV2rr6Z"),
+    "Leo": ("leo", "Mateo", "oxlXwH38Wog7guFTiUVS"),
+    "Amparo": ("amparo", "Elena", "RTuKyXJgRGAQSx8Qz8Mf"),
     "Sole": ("sole", "Estela", "iuYybvSfclFoJ9ab2Im6"),
 }
 ALIAS = {"Tendero": "Conductor", "Salcedo": "Comisario Salcedo", "Herido": "Agente", "Quiosquero": "Guardia", "Radio": "Noticias", "Patrullera": "Médica", "Testigo": "Agente", "Instructora": "Sole"}
 TONO = [
+    ("Vega, del Diario", "tired, wry"), ("Podría ser usted, mire", "playful, then suspicious"), ("Alivio. Vaya", "surprised"), ("¿En serio? Pensé", "surprised"), ("Ese estafador", "excited"), ("La gente que no tiene", "suspicious"), ("Debería. Qué", "suspicious"), ("He hablado con Duarte", "coldly"), ("Mañana, entonces", "coldly"),
+    ("¡Eh, eh, que no", "nervous, fast"), ("¿Me va a detener", "defiant"), ("Usted otra vez. Oiga", "whispers"), ("Me puse una capucha", "in pain, joking"), ("Tres costillas", "in pain"), ("He pintado otra", "proud, shy"), ("¿Trabajar? ¿Trab", "horrified, joking"), ("Ya. Tranquilo. Eso", "hurt"),
+    ("Era mi piso", "sad"), ("Lo han matado. Me", "softly"), ("¿Sabe qué pasa ahora", "bitterly"), ("Me han devuelto", "happy"), ("Le he hecho rosq", "warmly"), ("Me voy con mi hija", "sad"), ("Usted quiso ayud", "softly"), ("¿Encargarse cómo", "worried"), ("¿A la prensa? ¿Con", "excited"),
+    ("Otro muerto. Esta", "whispers"), ("Han matado a uno", "whispers"), ("Falta uno del", "worried"), ("Un policía le lev", "angry"), ("Hablan bien de un", "amused"), ("Le pegaron a uno de aquí", "angry"), ("Ese de la capucha ya", "nervous"), ("Un encapuchado atacó", "worried"),
     ("Están robando", "urgent"), ("Lancha negra", "urgent"), ("Un ladrón de pisos", "urgent"), ("Una avioneta ha", "urgent"), ("¡No se acerque", "panicked"), ("Cuatro plantas", "breathless"), ("¡Vale! ¡Paro", "nervous"), ("¡Aquí! ¡Aqu", "shouting"), ("¿Yo? Yo est", "annoyed"),
      # comienzo de la frase -> indicación
     ("Despegar es", "warmly"), ("Un escalador her", "urgent"), ("Un hombre buscado", "urgent"), ("Llevo seis horas", "breathless"), ("Cuatro minutos. Me", "breathless"), ("Negocios. Solo", "nervous"), ("El escalador est", "annoyed"),
@@ -81,7 +88,7 @@ def pon(q, t):
 
 
 personajes = set(VOCES) | set(ALIAS)
-for n in ("dia", "servicios_fuera", "noche", "escena", "prision", "venganza", "granja", "vecinos", "npc", "interior", "nocturnas", "aeropuerto"):
+for n in ("dia", "servicios_fuera", "noche", "escena", "prision", "venganza", "granja", "vecinos", "director", "npc", "interior", "nocturnas", "aeropuerto"):
     for m in re.finditer(r"\[\s*" + CARA + r",\s*" + CARA + r"\s*(?:,\s*(?:true|false))?\]|UI\.decir\(" + CARA + r",\s*" + CARA, leer(n)):
         q, t = (m[1], m[2]) if m[2] is not None else (m[3], m[4])
         if (q in personajes) and "%" not in t and t != "(...)" and t != "clase":

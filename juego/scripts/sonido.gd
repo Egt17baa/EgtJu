@@ -59,9 +59,34 @@ func tocar(nombre: String, db := 0.0, tono := 1.0) -> void:
 			return
 
 
+## Cuánto bulle la calle según el barrio y la hora: cambia el volumen y el brillo del rumor de fondo, sin más pistas.
+const BULLICIO := {
+	"Gran Vía": 2.5, "La Torre": 1.5, "Ensanche Norte": 1.0, "Paseo del Mar": 1.0, "Las Letras": 0.0, "La Marina": 0.0, "Malasombra": -1.0, "Puerto Gris": -1.5, "Almacenes": -2.0,
+	"El Faro": -3.0, "Colina Sur": -4.0, "El Pinar": -6.0,
+}
+
+
+static func bullicio(barrio: String, hora: float) -> float:
+	var h := 0.0
+	if hora >= 21.0:
+		h = lerpf(1.0, -6.0, clampf((hora - 22.0) / 4.0, 0.0, 1.0))      # de madrugada se apaga
+	elif hora < 9.5 or (hora > 17.5 and hora < 20.0):
+		h = 1.5                                                         # entrada y salida del trabajo
+	elif hora > 14.0 and hora < 16.5:
+		h = -2.0                                                        # la siesta
+	return BULLICIO.get(barrio, -5.0) + h
+
+
+func lugar(barrio: String, hora: float) -> void:
+	var x := bullicio(barrio, hora)
+	db_ambiente = -8.0 + x
+	ambiente.pitch_scale = clampf(1.0 + x * .008, .93, 1.03)
+
+
 func poner_ambiente(nombre: String, db := -8.0) -> void:
 	ambiente.stream = pista(nombre, true)
 	db_ambiente = db
+	ambiente.pitch_scale = 1.0
 	ambiente.volume_db = db
 	ambiente.play()
 
@@ -135,4 +160,4 @@ func callar() -> void:
 
 func _process(dt: float) -> void:
 	# el ambiente baja mientras alguien habla
-	ambiente.volume_db = move_toward(ambiente.volume_db, db_ambiente - (9.0 if habla.playing else 0.0), dt * 30.0)
+	ambiente.volume_db = move_toward(ambiente.volume_db, db_ambiente - (9.0 if habla.playing else 0.0), dt * (30.0 if habla.playing or ambiente.volume_db < db_ambiente - 5.0 else 6.0))
