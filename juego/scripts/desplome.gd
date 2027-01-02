@@ -251,20 +251,30 @@ func _posar() -> void:
 		x = (x - y * x.dot(y)).normalized()
 		var g := (meta * Basis(x, y, x.cross(y)).inverse()).get_rotation_quaternion()
 		f._llevar(f.h[q[0]], Quaternion.IDENTITY.slerp(g, q[1]))
+	if toco >= 0.0:      # los hombros van fijos al pecho
+		_apoyar("Spine2", "L UpperArm", GROSOR[4])
+		_apoyar("Spine2", "R UpperArm", GROSOR[7])
 	for q: Array in [["Neck", "Head", 3], ["L UpperArm", "L Forearm", 5], ["L Forearm", "L Hand", 6], ["R UpperArm", "R Forearm", 8], ["R Forearm", "R Hand", 9],
 			["L Thigh", "L Calf", 11], ["L Calf", "L Foot", 12], ["R Thigh", "R Calf", 14], ["R Calf", "R Foot", 15]]:
 		f._llevar(f.h[q[0]], f._entre(f._global(q[1]).origin - f._global(q[0]).origin, inv * p[q[2]] - f._global(q[0]).origin))
-		if toco < 0.0:
-			continue
-		var a := e.global_transform * f._global(q[0]).origin
-		var b := e.global_transform * f._global(q[1]).origin
-		var hondo: float = _piso(b) + GROSOR[q[2]] * .5
-		if b.y < hondo:      # el hueso no mide justo lo que su tramo: se tiende hasta apoyar
-			var l := a.distance_to(b)
-			var dy := clampf(hondo - a.y, -l, l)
-			var lado := Vector3(b.x - a.x, 0, b.z - a.z)
-			lado = lado.normalized() if lado.length() > .01 else Vector3.RIGHT
-			f._llevar(f.h[q[0]], f._entre(ib * (b - a), ib * (lado * sqrt(l * l - dy * dy) + Vector3.UP * dy)))
+		if toco >= 0.0:
+			_apoyar(q[0], q[1], GROSOR[q[2]])
+
+
+## El hueso no mide justo lo que su tramo: si su punta queda bajo el suelo, se gira hasta apoyarla.
+func _apoyar(hueso: String, punta: String, grosor: float) -> void:
+	var g := f.esq.global_transform
+	var ib := g.basis.orthonormalized().inverse()
+	var a := g * f._global(hueso).origin
+	var b := g * f._global(punta).origin
+	var hondo := _piso(b) + grosor * .5
+	if b.y >= hondo:
+		return
+	var l := a.distance_to(b)
+	var dy := clampf(hondo - a.y, -l, l)
+	var lado := Vector3(b.x - a.x, 0, b.z - a.z)
+	lado = lado.normalized() if lado.length() > .01 else Vector3.RIGHT
+	f._llevar(f.h[hueso], f._entre(ib * (b - a), ib * (lado * sqrt(l * l - dy * dy) + Vector3.UP * dy)))
 
 
 ## Boca abajo o boca arriba.
