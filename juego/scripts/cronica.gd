@@ -6,7 +6,7 @@ class_name Cronica
 const TOPE := 80
 ## tipo -> [gravedad, días que se comenta, miedo que deja, lo que cambia la confianza en ti]
 const TIPOS := {
-	"crimen": [5, 6, 3, 0], "desaparicion": [3, 5, 1, 0], "caida": [5, 5, 2, 0], "asalto": [3, 3, 2, -1],
+	"crimen": [5, 6, 3, 0], "desaparicion": [3, 5, 1, 0], "caida": [5, 5, 2, 0], "asalto": [3, 3, 2, 0],
 	"agresion": [3, 4, 1, -1], "requisa": [1, 2, 0, -1], "servicio": [2, 3, -1, 1], "fallo": [2, 3, 0, 0],
 }
 const FRASES := {
@@ -31,6 +31,7 @@ const SERVICIOS := {
 static func anotar(tipo: String, barrio: String, datos := {}) -> Dictionary:
 	if int(TIPOS[tipo][3]) < 0 and Juego.fase == "dia":
 		Juego.limpio = 0.0
+		Juego.lios += 1
 	var h := {"t": tipo, "b": barrio, "d": Juego.dia, "n": Juego.fase == "noche", "q": str(datos.get("q", "")), "s": str(datos.get("s", "")), "p": datos.get("p", true) == true}
 	Juego.hechos.append(h)
 	if Juego.hechos.size() > TOPE:      # se olvida antes lo leve y lo viejo

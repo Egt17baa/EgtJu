@@ -47,7 +47,9 @@ static func papel(n: Npc, extra := "", esqueleto := false) -> String:
 		t += "Te habla un agente de policía de uniforme. El barrio se fía de él: %s. " % Juego.animo(aqui)
 	if n.mente.recuerdo.get("empujado"):
 		t += "Hace un momento te ha empujado y estás molesto. "
-	if n.mente.recuerdo.get("golpeado"):
+	if nivel.noche and int(n.mente.recuerdo.get("asaltado", -1)) == Juego.dia:
+		t += "¡El de la capucha te acaba de pegar! Le tienes rabia y miedo. "
+	elif n.mente.recuerdo.get("golpeado"):
 		t += "¡Te ha pegado! Le tienes rabia y miedo. " if int(n.mente.recuerdo.golpeado) == Juego.dia else "Hace unos días te pegó y no se lo has perdonado. "
 	elif n.mente.recuerdo.get("hablado") and n.vecino >= 0 and not nivel.noche:
 		t += "Ya lo conoces: habéis hablado otras veces. "

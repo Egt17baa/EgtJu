@@ -257,7 +257,7 @@ func recibir_golpe(en: Vector3, hacia: Vector3, dv: float) -> void:
 	else:
 		rapidez = 0.0
 		if ruta.is_empty():
-			collision_mask |= 8      # empujado, choca con farolas y bancos
+			collision_mask |= SUELTO
 	if dv > 1.2:
 		abollar(en, dv * 1.7)
 		if not conductor and not ruta.is_empty():
@@ -358,6 +358,7 @@ func _chocar(antes_v: Vector3) -> void:
 		return
 
 
+const SUELTO := 8 | 16 | 32      ## Empujado, choca con farolas y bancos, y con las barreras del muelle.
 const EMPUJON := 4.0            ## A lo que se aparta un coche parado pisando a fondo contra él.
 
 
@@ -366,6 +367,8 @@ func _apartar(o: Coche, n: Vector3) -> void:
 	var lleva := o.velocity.dot(-n)
 	var p := minf(lleva + 16.0 * get_physics_process_delta_time(), EMPUJON)
 	o.empuje -= n * maxf(0.0, p - lleva)
+	if o.ruta.is_empty():
+		o.collision_mask |= SUELTO
 	rapidez = signf(rapidez) * minf(absf(rapidez), maxf(p, lleva) + .3)
 
 

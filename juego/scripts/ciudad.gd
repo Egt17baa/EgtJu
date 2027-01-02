@@ -1021,7 +1021,7 @@ func _process(dt: float) -> void:
 			_recolocar(n)
 	for c in trafico:
 		var lejos := c.global_position.distance_to(pj)
-		if (not c.ruta.is_empty() or c.global_position.z > 800.0) and c.conductor == null and (lejos > LEJOS + 15.0 or (c.bloqueo > 18.0 and lejos > 40.0)):
+		if (not c.ruta.is_empty() or c.global_position.z > 800.0) and c.conductor == null and (lejos > LEJOS + 15.0 or (c.bloqueo > 12.0 and lejos > 40.0)):
 			_recolocar_coche(c)
 	for c in usados:      # los que dejas tirados vuelven al tráfico cuando ya no los ves
 		if c.conductor == null and c.cuerpo == null and not c.is_in_group("mio") and c.global_position.distance_to(pj) > LEJOS + 15.0:

@@ -229,6 +229,13 @@ func _enfriar() -> void:
 	for k in 60:
 		Juego.enfriar(6, .2)
 	_ok("los crímenes, los cuerpos y las cámaras no se olvidan", Juego.total_pruebas() == 23 and Juego.pruebas.patron == 7, Juego.pruebas)
+	Juego.pruebas.testigos = 60
+	Juego.hora = 8.0
+	Juego.aflojado = 0
+	Juego.limpio = 0.0
+	for k in 110:
+		Juego.pasar(.1)
+	_ok("un día entero quieto baja cuatro veces y no más", Juego.pruebas.testigos in range(48, 53), Juego.pruebas.testigos)
 	Juego.hora = 19.9
 	Juego.pruebas.testigos = 20
 	Juego.pasar(50.0)

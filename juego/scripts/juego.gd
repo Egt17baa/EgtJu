@@ -42,6 +42,9 @@ var aeronaves: Array = []     ## Avioneta o helicóptero en propiedad.
 var semilla := 1                ## De ella sale el padrón de vecinos de esta partida.
 var hechos: Array = []          ## Lo que ha pasado en la ciudad: lo lleva [Cronica].
 var vecinos := {}               ## Número de vecino -> lo que recuerda de ti.
+var lios := 0                   ## Cuántas veces has dado que hablar; quien quiera saber si algo ha ido limpio, compara antes y después.
+var aflojado := 0               ## Horas de buena conducta ya premiadas hoy.
+const PREMIOS_AL_DIA := 4
 var limpio := 0.0               ## Horas de servicio seguidas sin líos.
 var enfriado := -99999          ## Cuándo bajó por última vez la investigación (ms).
 var hora := 8.0                 ## De 8 a 20 de día; de 21 a 29 (las cinco) de noche.
@@ -125,6 +128,8 @@ func ir(nueva_fase: String) -> void:
 	fase = nueva_fase
 	if fase in ["dia", "noche"]:
 		hora = 8.0 if fase == "dia" else 21.0
+		limpio = 0.0
+		aflojado = 0
 	if fase != "titulo":
 		comprometer(fase)
 	fase_cambiada.emit(fase)
@@ -144,7 +149,9 @@ func _portarse_bien(horas: float) -> void:
 	var antes := int(limpio)
 	limpio += horas
 	for k in int(limpio) - antes:
-		enfriar(1, .04)
+		if aflojado < PREMIOS_AL_DIA:      # quedarse quieto todo el día no lo borra todo
+			aflojado += 1
+			enfriar(1, .04)
 
 
 func reloj() -> String:
@@ -193,6 +200,7 @@ func enfriar(minimo: int, parte: float) -> int:
 
 
 func sumar_prueba(cat: String, puntos: int) -> void:
+	lios += 1
 	limpio = 0.0
 	pruebas[cat] = int(pruebas.get(cat, 0)) + puntos
 

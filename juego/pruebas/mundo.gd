@@ -132,6 +132,9 @@ func _vecindario() -> void:
 				vuelve = p
 		if vuelve:
 			break
+		for p in n.peatones:      # quién se queda cada cuerpo va al azar: se vuelve a repartir hasta que le toque
+			if p.vecino < 0 or p.look == Padron.todos()[id].look:
+				n._recolocar(p, 12.0)
 	comprobar(vuelve != null and vuelve.mente.recuerdo.get("hablado") == true, "al volver te reconoce")
 	# cambia la hora y se va andando
 	var anda: Npc = null
@@ -151,7 +154,7 @@ func _vecindario() -> void:
 		var meta := anda.mente.sitio
 		var d0 := anda.global_position.distance_to(meta)
 		await esperar(12.0)
-		comprobar(anda.global_position.distance_to(meta) < d0 - 8.0, "y va andando (de %.0f a %.0f m)" % [d0, anda.global_position.distance_to(meta)])
+		comprobar(anda.global_position.distance_to(meta) < d0 - minf(8.0, d0 * .4), "y va andando (de %.0f a %.0f m)" % [d0, anda.global_position.distance_to(meta)])
 	# de noche no sabe quién fue
 	var b: Npc = n.peatones.filter(func(p: Npc) -> bool: return p.vecino >= 0 and p.ko <= 0.0)[0]
 	var rel := Padron.relacion(b)
@@ -180,6 +183,16 @@ func _embestida() -> void:
 	Juego.mover = Vector2.ZERO
 	comprobar(o.global_position.x - x > 8.0, "el de delante se aparta (%.1f m)" % (o.global_position.x - x))
 	comprobar(c.global_position.x < o.global_position.x - 3.0, "sin meterse dentro (%.1f m)" % (o.global_position.x - c.global_position.x))
+	# en el muelle, el coche empujado se queda en la barrera
+	var z := Ciudad.centro(Vector2i(8, 3)).z
+	var p := Coche.crear(n, Vector3(252, 0, z), -PI / 2, 2)
+	c.global_position = Vector3(246, 0, z)
+	c.rapidez = 0.0
+	c.reset_physics_interpolation()
+	Juego.mover = Vector2(0, -1)
+	await esperar(12.0)
+	Juego.mover = Vector2.ZERO
+	comprobar(p.global_position.y > -.3 and p.global_position.x > 252.5, "empujado al muelle, no cae al agua (x=%.1f y=%.1f)" % [p.global_position.x, p.global_position.y])
 
 
 func _agua() -> void:

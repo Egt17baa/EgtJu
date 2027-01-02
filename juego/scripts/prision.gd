@@ -28,6 +28,7 @@ func _ready() -> void:
 	for k in 17:
 		_verja(Vector3(40, 0, -32 + k * 4), true)
 	zona = Juego.zona_prision
+	casa.ver(zona)
 	jugador = Jugador.crear(self, "preso", INICIOS[zona], -PI / 2)
 	UI.mostrar_hud(self)
 	_fuga.call_deferred()
@@ -91,8 +92,9 @@ func _process(dt: float) -> void:
 		f.luz.look_at_from_position(f.origen, c)
 		f.disco.position = c + Vector3(0, .06, 0)
 		var dentro: bool = Vector2(jugador.global_position.x - c.x, jugador.global_position.z - c.z).length() < 3.4
+		# se mira desde fuera de la torreta, que si no se tapa a sí misma
 		# a cubierto del foco si hay un obstáculo entre medias y vas agachado
-		if dentro and jugador.agachado and not linea_libre(f.origen):
+		if dentro and jugador.agachado and not linea_libre(f.origen + (c - f.origen).normalized() * 4.0):
 			dentro = false
 		f.alerta = clampf(f.alerta + (dt * 1.5 if dentro else -dt), 0.0, 1.0)
 		if f.alerta >= 1.0:
@@ -156,8 +158,8 @@ func _vigilancia() -> void:
 			_guardia([Vector3(10, 0, 10), Vector3(36, 0, 14)], 12.0, 1.5, 2.0)
 			_guardia([Vector3(36, 0, -10), Vector3(9, 0, -8)], 12.0, 1.5, 2.0)
 			_guardia([Vector3(20, 0, -29), Vector3(29, 0, -20), Vector3(27, 0, -29)], 9.0, 2.5, 1.5)
-			_foco(Vector3(36, 9.5, -30), Vector3(22, 0, -10), 11, 12, .42, 0.0)
-			_foco(Vector3(36, 9.5, 30), Vector3(24, 0, 14), 10, 11, .5, 2.0)
+			_foco(Vector3(36, 10.6, -30), Vector3(22, 0, -10), 11, 12, .42, 0.0)
+			_foco(Vector3(36, 10.6, 30), Vector3(24, 0, 14), 10, 11, .5, 2.0)
 
 
 func _fuga() -> void:
@@ -240,6 +242,7 @@ func _abrir_celda() -> void:
 
 func _avanzar(z: int) -> void:
 	zona = z
+	casa.ver(z)
 	Juego.zona_prision = z
 	Juego.guardar()
 	Sonido.tocar("exito", -4.0)

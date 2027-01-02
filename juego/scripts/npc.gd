@@ -138,8 +138,9 @@ func encajar(d: float, jug: Jugador) -> void:
 	if mente:
 		mente.olvidar()
 		# de noche no sabe que eras tú
-		if not mente.recuerdo.has("asaltado" if nivel.noche else "golpeado"):
-			mente.recuerdo["asaltado" if nivel.noche else "golpeado"] = Juego.dia
+		var k := "asaltado" if nivel.noche else "golpeado"
+		if int(mente.recuerdo.get(k, -1)) != Juego.dia:
+			mente.recuerdo[k] = Juego.dia
 			if not nivel.noche:
 				Padron.relacion(self, -3)
 	if primera and not has_meta("rival"):
@@ -172,6 +173,7 @@ func retar() -> void:
 		return
 	pelea = true
 	_t_pelea = 0.0
+	recalcular = 0.0
 	_t_pega = randf_range(.5, 1.0)
 	add_to_group("pelean")
 	gritar("pelea", true)

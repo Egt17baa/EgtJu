@@ -119,6 +119,7 @@ func _turno() -> void:
 	var id := await _elegir_servicio()
 	Juego.servicios.append(id)
 	extra = 0
+	var lios := Juego.lios
 	await call("_" + id)
 	necesita_coche = false
 	Cronica.anotar("servicio" if extra >= 0 else "fallo", barrio(jugador.global_position), {"s": id})
@@ -126,7 +127,7 @@ func _turno() -> void:
 	var paga: int = maxi(10, int(SERVICIOS[id][1]) + Juego.dia * 10 + extra)
 	Juego.dinero += paga
 	Sonido.tocar("exito")
-	var baja := Juego.enfriar(6, .2) if extra >= 0 else 0
+	var baja := Juego.enfriar(6, .2) if extra >= 0 and lios == Juego.lios else 0
 	UI.aviso("Servicio cumplido: +%d €" % paga + (" · investigación -%d" % baja if baja else ""))
 	_limpieza()
 

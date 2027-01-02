@@ -19,18 +19,32 @@ var cristal := Recursos.brillo(Color(.3, .38, .48), .55)
 var presos: Array[Figura] = []
 var _piezas := {}
 var _tubos: Array[Transform3D] = []
+var _partes := [[], [], []]           ## Lo que se ve de cada zona: módulo, taller y patio.
+var _lamparas := [[], [], []]
 
 
 static func vestir(nivel: Nivel) -> Carcel:
 	var c := Carcel.new()
 	c.n = nivel
 	c._suelos()
-	c._modulo()
-	c._taller()
-	c._patio()
+	for k in 3:
+		var antes := nivel.get_child_count()
+		[c._modulo, c._taller, c._patio][k].call()
+		for i in range(antes, nivel.get_child_count()):
+			if nivel.get_child(i) is Node3D:
+				c._partes[k].append(nivel.get_child(i))
 	c._luces()
 	c._juntar()
 	return c
+
+
+## Solo se dibuja e ilumina la zona en la que estás y la que se ve por la puerta ya abierta: el móvil no pasa de ocho luces por malla.
+func ver(zona: int) -> void:
+	for k in 3:
+		for o: Node3D in _partes[k]:
+			o.visible = k <= zona
+		for l: OmniLight3D in _lamparas[k]:
+			l.visible = k <= zona and not (zona == 2 and k == 0)
 
 
 ## Pieza lisa: se juntan por material y por zona para dibujarlas de una vez.
@@ -45,7 +59,7 @@ func _juntar() -> void:
 	for k: Array in _piezas:
 		var b := BoxMesh.new()
 		b.material = k[0]
-		Recursos.multiplicar(n, b, _piezas[k])
+		_partes[k[1]].append(Recursos.multiplicar(n, b, _piezas[k]))
 	_piezas.clear()
 
 
@@ -80,6 +94,7 @@ func rotulo(texto: String, p: Vector3, giro: float, alto := .3, c := Color(.75, 
 	l.outline_size = 0
 	l.modulate = c
 	l.shaded = true
+	l.double_sided = false      # desde detrás se leería al revés
 	l.position = p
 	l.rotation.y = giro
 	n.add_child(l)
@@ -101,12 +116,14 @@ func _suelos() -> void:
 	muro(Vector3(-40, 0, 0), 1, 68, TECHO)
 	# cerchas
 	for k in 9:
-		pieza(Vector3(-17.5, TECHO - .2, -32 + k * 8), Vector3(45, .3, .2), acero)
+		pieza(Vector3(-30.75, TECHO - .2, -32 + k * 8), Vector3(18.5, .3, .2), acero)      # una por zona
+		pieza(Vector3(-8.25, TECHO - .2, -32 + k * 8), Vector3(26.5, .3, .2), acero)
 	for x in [-29.0, -10.0]:
 		n.caja(Vector3(x, TECHO - .45, 0), Vector3(.5, .4, 66), Recursos.color(Color(.4, .42, .42), .4))
 
 
 func _modulo() -> void:
+	rotulo("TALLER", Vector3(-21.54, 3.5, 0), -PI / 2, .5)
 	var rejas: Array[Transform3D] = []
 	var camas: Array[Transform3D] = []
 	var banos: Array[Transform3D] = []
@@ -115,6 +132,7 @@ func _modulo() -> void:
 		var z := -21.0 + k * 6.0
 		muro(Vector3(-36, 0, z), 7, .5, PISO2)
 		n.caja(Vector3(-36, 5.1, z), Vector3(7, 3.5, .5), pared)
+		n.colision(Vector3(-36, 5.1, z), Vector3(7, 3.5, .5))      # la cámara tampoco lo atraviesa
 		pieza(Vector3(-32.5, PISO2 / 2, z), Vector3(.22, PISO2, .6), acero)
 		if k == CELDAS:
 			break
@@ -233,7 +251,6 @@ func _taller() -> void:
 			pieza(Vector3(x, 5.1, 33.48 * s), Vector3(2.6, 1.3, .06), cristal)
 			for b in 9:
 				pieza(Vector3(x - 1.2 + b * .3, 5.1, 33.43 * s), Vector3(.04, 1.4, .04), negro)
-	rotulo("TALLER", Vector3(-21.54, 3.5, 0), -PI / 2, .5)
 	rotulo("PATIO", Vector3(4.46, 3.5, 27), -PI / 2, .5)
 	poner("taquillas", Vector3(-20.2, 0, 12), -PI / 2)
 	poner("taquillas", Vector3(-20.2, 0, 13.7), -PI / 2)
@@ -303,3 +320,4 @@ func _luces() -> void:
 		l.omni_range = p[3]
 		l.light_energy = p[4]
 		n.add_child(l)
+		_lamparas[0 if p[0] < -21.5 else (1 if p[0] < 5 else 2)].append(l)

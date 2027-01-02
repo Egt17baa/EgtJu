@@ -300,6 +300,7 @@ func percibe(tipo: String, pos: Vector3) -> void:
 		olvidar()
 	n.figura.telefono = false
 	foco = pos
+	n.recalcular = 0.0      # lo de antes ya no vale: camino nuevo
 	if n.fijo:      # en un local o a bordo no hay calle por la que huir
 		que = "mirar"
 		t = 4.0
