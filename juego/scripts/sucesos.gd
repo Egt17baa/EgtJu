@@ -164,7 +164,10 @@ func _tiron() -> void:
 	var v := vecino(n, p, func(f: Dictionary) -> bool: return f.mujer)
 	if v == null:
 		return
-	var l := Npc.crear(n, "civil", p + (n.jugador.global_position - p).normalized().rotated(Vector3.UP, PI / 2) * 1.4, 6)
+	var s := p + (n.jugador.global_position - p).normalized().rotated(Vector3.UP, PI / 2) * 1.4
+	if not n.libre(s):      # al otro lado de ella, o pegado: nunca dentro de un banco o de un árbol
+		s = p * 2.0 - s if n.libre(p * 2.0 - s) else p
+	var l := Npc.crear(n, "civil", s, 6)
 	l.huye = true
 	l.vel_carrera = 5.2
 	n._cansar(l)

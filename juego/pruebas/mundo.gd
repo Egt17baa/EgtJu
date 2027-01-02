@@ -2186,7 +2186,10 @@ func _sucesos() -> void:
 						q = x
 				comprobar(q != null, "%s: se puede %s" % [que, t.to_lower()])
 				if q:
-					comprobar(n.libre(q.global_position), "%s: en sitio libre" % que)
+					# el del tirón va corriendo: puede rozar la casilla de al lado de un banco
+					var c := n.celda_libre(q.global_position, 2)
+					var a := n.celda(q.global_position)
+					comprobar(n.libre(q.global_position) or que == "tiron" and maxi(absi(c.x - a.x), absi(c.y - a.y)) == 1, "%s: en sitio libre" % que)
 					q.usado.emit()
 				await esperar(.4)
 			comprobar(s.ahora == "", "%s: termina" % que)
