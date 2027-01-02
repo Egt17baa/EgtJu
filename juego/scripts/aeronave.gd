@@ -302,8 +302,26 @@ func _volar(dt: float) -> void:
 	var antes := velocity
 	move_and_slide()
 	_tocar(antes)
+	_mirar_encallado(dt)
 	if conductor:
 		_posarse(antes)
+
+
+var encallado := false         ## Averiada y trabada contra algo sin llegar al suelo: se puede salir de ella.
+var _quieta := 0.0
+var _donde := Vector3.INF
+
+
+func _mirar_encallado(dt: float) -> void:
+	if en_tierra or dano < 1.0 or global_position.distance_to(_donde) > 1.0:
+		_donde = global_position
+		_quieta = 0.0
+		encallado = false
+		return
+	_quieta += dt
+	if _quieta > 3.0 and not encallado:
+		encallado = true
+		UI.aviso("Te has quedado trabado. Ya puedes bajar.", true)
 
 
 func _helicoptero(dt: float, gas: float, giro: float, sube: float, d: Array, punta: float) -> void:

@@ -51,6 +51,14 @@ func _fijar_60() -> void:
 	_olvidar()
 
 
+## Con menos resolución no va más rápido: se recupera la imagen y no se insiste en un rato.
+func _rendirse() -> void:
+	_olvidar()
+	escala = _desde
+	_espera = 30.0
+	_reposo = 30.0
+
+
 func meta() -> float:
 	return 60.0 if a_60 else minf(pedidos, pantalla if pantalla > 30.0 else 60.0)
 
@@ -83,7 +91,10 @@ func medir(dt: float) -> bool:
 	if fps < m * .85 and _reposo <= 0.0:
 		if escala <= MINIMA:      # ya no hay de dónde bajar
 			if m <= 60.0:
-				return false
+				if _bajadas == 0 or fps >= _antes * 1.05:
+					return false
+				_rendirse()
+				return true
 			_fijar_60()
 			return true
 		if _bajadas == 0:
@@ -97,9 +108,7 @@ func medir(dt: float) -> bool:
 			if m > 60.0:
 				_fijar_60()
 			else:
-				escala = _desde
-				_espera = 30.0
-				_reposo = 30.0
+				_rendirse()
 			return true
 		escala = maxf(MINIMA, escala - (.12 if fps < m * .67 else .06))
 		_espera = 20.0

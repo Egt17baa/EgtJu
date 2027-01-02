@@ -95,7 +95,8 @@ func _rescate() -> void:
 		await tick
 		if not Juego.bloqueado:
 			t += get_process_delta_time()
-			n.global_position += Vector3(.16, 0, -.28) * get_process_delta_time()
+			if n.global_position.distance_to(p) < 80.0:      # más allá se saldría del mapa
+				n.global_position += Vector3(.16, 0, -.28) * get_process_delta_time()
 	n.reparent(jugador.coche.modelo, false)
 	n.figura.nado = 0.0
 	n.position = Vector3(.35, .3, 1.9)

@@ -383,7 +383,7 @@ func _en_el_yate() -> void:
 	sube.position = b.global_transform * Vector3(0, 0, 9.6)
 	sube.en_coche = true
 	sube.prioridad = 3
-	sube.condicion = func() -> bool: return is_nan(jugador.piso) and jugador.carga == null
+	sube.condicion = func() -> bool: return is_nan(jugador.piso) and jugador.carga == null and not jugador.coche is Aeronave
 	add_child(sube)
 	sube.usado.connect(func() -> void:
 		if jugador.coche:

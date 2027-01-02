@@ -33,6 +33,7 @@ var fallo := false              ## Ninguno de los modelos descargados funciona: 
 var rutas_prueba := {}          ## Solo pruebas: {modelo: archivo}, para ensayar el relevo.
 var sin_memoria := false        ## La última vez no cabía ningún modelo. No es culpa suya: se vuelve a mirar en la próxima charla.
 var _vigia := 0.0
+var _pausada := false           ## La paró el jugador: no se reanuda sola.
 var _mudo := false              ## La última pregunta no ha dado ni un carácter. Contestar solo con la etiqueta no es callarse.
 var _con: Array = []            ## Con quién se habla: si hay relevo a media conversación, el otro modelo sigue el papel.
 
@@ -92,7 +93,7 @@ func hay_motor() -> bool:
 
 ## La que le conviene a este aparato: Gemma si tiene memoria, le queda libre y no ha fallado ya; si no, Qwen.
 func adecuada() -> String:
-	var ram: int = OS.get_memory_info().physical
+	var ram := Memoria.total()
 	if descartada("completa") or ram > 0 and ram < 7000000000:
 		return "ligera"
 	var hay := Memoria.libre()
@@ -149,7 +150,9 @@ func relevo() -> String:
 ## Ninguno de los descargados sirve: se baja Qwen sin preguntar otra vez, que es lo que se avisó al activar la IA.
 ## [param por_memoria]: Gemma funciona, pero ahora no cabe; cuando quepa, volverá a ser ella.
 func _pedir_relevo(por_memoria := false) -> void:
-	if descargando != "" or tiene("ligera") or descartada("ligera") or not Juego.persistir:
+	if descargando != "" or tiene("ligera") or descartada("ligera") or not Juego.persistir or _pausada:
+		return
+	if por_memoria and Memoria.libre() < MODELOS.ligera.memoria * Memoria.MARGEN:      # Qwen tampoco cabría
 		return
 	while UI.hud == null:
 		await get_tree().process_frame
@@ -226,6 +229,7 @@ func _direccion(m: Dictionary) -> String:
 
 ## Corta ya la petición en curso; lo bajado se conserva.
 func pausar() -> void:
+	_pausada = true
 	parar = true
 	if _peticion:
 		_peticion.cancel_request()
@@ -238,6 +242,7 @@ func descargar(clave: String) -> String:
 		return "Ya hay una descarga en marcha."
 	descargando = clave
 	parar = false
+	_pausada = false
 	ultimo = await _descargar(clave)
 	var e := ultimo
 	descargando = ""
@@ -424,6 +429,10 @@ func preparar() -> bool:
 			# en la CPU: la gráfica ya está ocupada dibujando la ciudad
 			_modelo = await ClassDB.class_call_static("NobodyWhoModel", "create", r, {"use_gpu": false})
 			_en_marcha("")
+			if not lista():      # la han desactivado o borrado mientras cargaba
+				descansar()
+				_cargando = false
+				return false
 			if _modelo:
 				_cargando = false
 				return true

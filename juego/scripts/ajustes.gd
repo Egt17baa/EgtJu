@@ -50,6 +50,12 @@ static func _ia_botones(caja: VBoxContainer, mensaje := "") -> void:
 	estado.add_theme_font_size_override("font_size", 16)
 	estado.text = mensaje
 	caja.add_child(estado)
+	var ram := Memoria.total()
+	var nota := Label.new()
+	nota.text = "Memoria: %.1f GB libres de %.1f GB." % [Memoria.libre() / 1e9, ram / 1e9] if ram > 0 else "Memoria: este aparato no dice cuánta queda."
+	nota.add_theme_font_size_override("font_size", 15)
+	nota.modulate = Color(1, 1, 1, .6)
+	caja.add_child(nota)
 	var al_bajar := func(hecho: int, total: int, que: String) -> void:
 		estado.text = "%s… %d %% (%.2f de %.2f GB)" % [que, hecho * 100 / total, hecho / 1e9, total / 1e9]
 	Cerebro.progreso.connect(al_bajar)

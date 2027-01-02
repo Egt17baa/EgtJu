@@ -61,7 +61,7 @@ El diseño y las reglas están en [docs/diseno.md](docs/diseno.md).
 ## Vecinos con inteligencia artificial (opcional)
 
 Se activa desde el menú principal («Vecinos con IA»), en Ajustes o al hablar con cualquiera: descarga Gemma 4 E2B, de Google (2,6 GB, Apache-2.0).
-Si Gemma no carga en ese aparato, no contesta o cierra el juego, toma el relevo Qwen3 1.7B, de Alibaba (1,1 GB, Apache-2.0), que se descarga sola. Con menos de 7 GB de memoria se ofrece Qwen desde el principio.
+Si Gemma no carga en ese aparato, no contesta o cierra el juego, toma el relevo Qwen3 1.7B, de Alibaba (1,1 GB, Apache-2.0), que se descarga sola. Con menos de 7 GB de memoria se ofrece Qwen desde el principio. Si en un momento dado no queda sitio para Gemma, se usa Qwen esa vez, y si no cabe ninguna, los vecinos hablan con sus frases escritas.
 Para probar el relevo: `godot --headless --path juego pruebas/relevo.tscn -- gemma.gguf qwen.gguf` (el primero puede ser un archivo roto).
 Después los vecinos no usan frases fijas: contestan con la IA, y se les escribe o se toca una de las preguntas que ella misma propone. Las reglas del juego deciden qué saben; la IA, cómo lo cuentan.
 Todo se calcula en el dispositivo: la conexión solo se usa para esa descarga y lo que escribes no sale de él.

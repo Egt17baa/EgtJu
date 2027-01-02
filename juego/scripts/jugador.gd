@@ -784,11 +784,11 @@ func _subir_cercano() -> void:
 
 
 func bajar() -> void:
-	if coche == null or coche.cae or absf(coche.rapidez) > 6.0:
+	if coche == null or coche.cae or absf(coche.rapidez) > 6.0 and not (coche is Aeronave and coche.encallado):
 		return
 	var c := coche
 	if c is Aeronave:
-		if not c.en_tierra:
+		if not c.en_tierra and not c.encallado:
 			UI.aviso("Aterriza antes de bajar.")
 			return
 		if not c.tejado.is_empty():

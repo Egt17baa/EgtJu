@@ -673,6 +673,7 @@ const PIE := 5.0                ## La escalera del último piso arranca aquí, j
 const ALTA := 1.0               ## …y llega aquí al rellano de la puerta de la azotea.
 const SUBE := 2.3
 var _hacia := Vector3.ONE
+var _otra_vez := 0
 
 
 func _altura_escalera(p: Vector3) -> float:
@@ -689,7 +690,8 @@ func _peldanos() -> void:
 		return
 	var p := to_local(j.global_position)
 	j.piso = position.y + _altura_escalera(p)
-	if j.piso > position.y + SUBE - .01 and p.x * _hacia.x < .45:
+	if j.piso > position.y + SUBE - .01 and p.x * _hacia.x < .45 and Time.get_ticks_msec() > _otra_vez:
+		_otra_vez = Time.get_ticks_msec() + 2500      # si lo están viendo no sale, y se le repetiría el aviso sin parar
 		_a_pie("azotea")
 
 

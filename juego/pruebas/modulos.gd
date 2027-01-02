@@ -27,9 +27,15 @@ func _rodar() -> void:
 
 
 func _memoria() -> void:
-	_ok("lee MemAvailable", Memoria.leer("MemAvailable:    2048 kB") == 2097152)
-	_ok("y no otras líneas", Memoria.leer("MemTotal:    2048 kB") == 0 and Memoria.leer("") == 0)
-	_ok("da una cifra en este equipo", Memoria.libre() > 0, Memoria.libre())
+	_ok("lee MemAvailable", Memoria.leer("MemTotal: 9 kB\nMemAvailable:    2048 kB\n", "MemAvailable") == 2097152)
+	_ok("y no otras líneas", Memoria.leer("MemTotal:    2048 kB", "MemAvailable") == 0 and Memoria.leer("", "MemTotal") == 0)
+	_ok("da una cifra en este equipo", Memoria.libre() > 0 and Memoria.total() > Memoria.libre(), [Memoria.libre(), Memoria.total()])
+	if OS.get_name() == "Linux":      # las otras dos vías, que son las de Android
+		var bien := Memoria.total()
+		for via in [1, 2]:
+			Memoria._via = via
+			_ok("vía %d" % via, Memoria.total() == bien and Memoria._via == via, Memoria._via)
+		Memoria._via = 0
 
 
 func _seleccion() -> void:
@@ -46,7 +52,7 @@ func _seleccion() -> void:
 	Memoria.forzada = int(1.2 * GB)
 	_ok("no se ofrece bajar Gemma si no cabría", Cerebro.adecuada() == "ligera")
 	Memoria.forzada = 8 * GB
-	_ok("y sí con memoria, salvo en aparatos pequeños", Cerebro.adecuada() == ("completa" if OS.get_memory_info().physical >= 7 * GB else "ligera"))
+	_ok("y sí con memoria, salvo en aparatos pequeños", Cerebro.adecuada() == ("completa" if Memoria.total() >= 7 * GB else "ligera"))
 
 
 ## Con archivos rotos: ninguno carga, pero se prueban los dos y nada se queda colgado.
@@ -117,6 +123,12 @@ func _escala() -> void:
 	e = _nueva(60, 60)
 	_jugar(e, 20, .030, .010)
 	_ok("si a 60 el límite es el procesador, no empobrece la imagen", e.escala == 1.0, e.escala)
+	e = _nueva(60, 60, .7)
+	_jugar(e, 14, .030, .010)
+	_ok("ni aunque llegue antes al mínimo", e.escala == .7, e.escala)
+	e = _nueva(60, 60, .55)
+	_jugar(e, 12, .030, .010)
+	_ok("ni en calidad «Bajos»", e.escala == .55, e.escala)
 	e = _nueva(120, 60)
 	_jugar(e, 60, .004, .010)
 	_ok("una pantalla de 60 no pide 120", e.escala == 1.0 and not e.a_60, e.escala)
