@@ -2736,6 +2736,12 @@ func _tropiezos() -> void:
 			o.rotation.y = PI
 		await esperar(.2)
 		comprobar(j.objetivo_accion != null and j.objetivo_accion.texto == "Atacar por la espalda", "junto a la puerta se ataca, no se entra (%s, puerta a %.1f, objetivo a %.1f)" % [j.objetivo_accion.texto if j.objetivo_accion else "nada", j.global_position.distance_to(puerta.global_position), j.global_position.distance_to(o.global_position)])
+		if j.objetivo_accion and j.objetivo_accion.texto == "Atacar por la espalda":
+			j.objetivo_accion.usar()
+			await esperar(2.0)
+			j.trasladar(Vector3(puerta.global_position.x, 0, puerta.global_position.z) + Vector3(0, 0, -.2))
+			await esperar(.2)
+			comprobar(noche.muerto and j.objetivo_accion != null and j.objetivo_accion.texto == "Cargar el cuerpo", "y se carga el cuerpo, no se entra (%s)" % (j.objetivo_accion.texto if j.objetivo_accion else "nada"))
 	# los temas de noche vuelven al día siguiente
 	var vec: Npc = null
 	for p in n.peatones:

@@ -997,6 +997,7 @@ func _matar(q: Punto) -> void:
 	else:
 		UI.aviso("Nadie ha visto nada.")
 	var c := Punto.crear("Cargar el cuerpo", 2.2, 2.8, Color.TRANSPARENT)
+	c.prioridad = 1      # junto a una puerta, antes que entrar
 	c.hacer("cargar", _junto_al_cuerpo)
 	c.ilegal = true
 	objetivo_npc.add_child(c)
